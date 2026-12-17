@@ -32,6 +32,8 @@ docker compose ps
 | `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
 | `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
 
+> **实时流式、WebSocket 与背压边界说明**：纯标准库 HTTP（`serve-multitenant`）与 Option A2/A3 ASGI（`serve-asgi`）支持 HTTP + SSE 传输、单租户/全局流式并发背压限流（`429`）以及有界超时停机排水（`RUNNING -> DRAINING -> CLOSED`）。`MultiTenantAsgiAdapter` 同理实现纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`，握手前校验 `Origin`、禁止查询串传密与 `X-Veronica-Sig-Version: 2` 签名），但 A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）尚未包含 `websockets`/`wsproto`，开启真实网络 WebSocket 监听需外配支持 WebSocket 的 ASGI 服务器组件；WebRTC 媒体与 DataChannel 始终收敛在外部 **Realtime Session Broker** 边界之后。
+
 > 生产环境严禁使用全零占位 Ed25519 公钥；密钥加载器会对全零公钥、非 64 位小写十六进制及符号链接文件执行 fail-closed 拒绝。
 
 ## 2. Kubernetes 部署（`deploy/k8s/`）
@@ -70,7 +72,7 @@ pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.du
 
 恢复后可调用 `GET /v1/tenants/{tenant}/agent/audit` 导出审计快照，并使用 Python CLI 或 Go Witness 离线验签确认恢复结果与备份时间点状态一致（见 [离线验证与审计指南](VERIFICATION.zh-CN.md)）。
 
-> **数据擦除语义边界**：SQLite 本地模式下会话删除启用 `PRAGMA secure_delete = ON`，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过并落盘确认标志（含 `erasure_proof_version` 证明版本）后才返回 `sqlite-secure-delete-and-wal-checkpoint`；若删除时因外部旧读事务导致 WAL 检查点未完成，调用将 fail-closed 报错，后续查询返回 `sqlite-logical-delete-checkpoint-pending`，待读事务释放后重试删除即可恢复完成检查点（无论直接从早期版本升级，还是经中间未带证明版本的数据库连续升级，缺少可验证证明版本的历史墓碑在升级后均会重置为 `pending`，待重跑删除确认检查点后方可返回完整擦除回执）。PostgreSQL 模式下删除操作执行表记录删除、字段清空与防篡改墓碑留存（返回 `postgresql-logical-delete-tombstone`），属于逻辑删除语义，历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
+> **数据擦除语义边界**：SQLite 本地模式下会话删除经 `deleting` -> `deleted` 状态转换，开启 `PRAGMA secure_delete = ON`，清理整棵分叉树与历史条目并写入 `bp03r2_tombstone_v2` 摘要，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过并落盘确认标志（含 `erasure_proof_version` 证明版本）后才返回 `sqlite-secure-delete-and-wal-checkpoint`；若删除时因外部旧读事务导致 WAL 检查点未完成，调用将 fail-closed 报错，后续查询返回 `sqlite-logical-delete-checkpoint-pending`，待读事务释放后重试删除即可恢复完成检查点（无论直接从早期版本升级，还是经中间未带证明版本的数据库连续升级，缺少可验证证明版本的历史墓碑在升级后均会重置为 `pending`，待重跑删除确认检查点后方可返回完整擦除回执）。PostgreSQL 模式下删除操作执行表记录、分叉节点与 `reasoning_content` 清除，并写入防篡改 v2 逻辑墓碑（返回 `postgresql-logical-delete-tombstone`），历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
 
 ### SQLite（本地数据目录）
 
@@ -80,4 +82,4 @@ pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.du
 
 - **存活探针**：`GET /health`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/health?probe=1`），正常返回 HTTP `200`。
 - **就绪探针**：`GET /ready`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/ready?probe=1`），会实时检查本地存储目录可写性、SQLite 引擎或 PostgreSQL 连通性（含存量 `veronica_replay_nonces` 持久性核验）并报告当前 `llm_provider_mode`（`stub` / `external`）；任一存储依赖不可用时立即返回 HTTP `503`，便于负载均衡自动摘除故障实例。
-- **指标监控**：`GET /metrics?format=prometheus`（在启用认证模式下需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次、LRU 缓存 Agent Runner 数与审计导出指标，且**不包含任何租户 ID、主体 ID 或敏感负载（零 PII）**。
+- **指标监控**：`GET /metrics?format=prometheus`（在启用认证模式下需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次、流式并发/限流/取消计数、LRU 缓存 Agent Runner 数与审计导出指标，且**不包含任何租户 ID、主体 ID、`reasoning_content` 或敏感负载（零 PII）**。

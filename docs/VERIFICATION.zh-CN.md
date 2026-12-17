@@ -29,7 +29,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-校验通过时返回包含 `"verified": true` 的结构化结果；任何字段篡改、顺序篡改、伪造摘要或非法状态声明都会立即以非零退出码拒绝（fail-closed）。
+校验通过时返回包含 `"verified": true` 的结构化结果（其中 `verify-agent-audit-snapshot` 离线校验 `bp01` / `bp03` / `bp03r1` 数据库文件摘要、规范快照摘要与聚合授权/轮次/令牌计数）；任何字段篡改、顺序篡改、伪造摘要或非法状态声明都会立即以非零退出码拒绝（fail-closed）。
 
 ## 工程门禁与发布前自检
 

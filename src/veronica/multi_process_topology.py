@@ -66,6 +66,136 @@ ALLOWED_ROLES = frozenset(('bp01', 'bp02', 'bp03', 'bp04', 'gateway'))
 EXPECTED_STORE_COUNTS = {'bp03': 8, 'bp01': 2, 'bp02': 1, 'bp04': 6, 'gateway': 0}
 MAX_CLOCK_SKEW_SECONDS = 60
 MAX_NONCE_CACHE = 4096
+SIG_VERSION_HEADER = 'X-Veronica-Sig-Version'
+SIGNED_HEADERS_HEADER = 'X-Veronica-Signed-Headers'
+SENSITIVE_ROUTING_HEADERS = frozenset((
+    'x-veronica-tenant-id',
+    'x-veronica-principal-id',
+    'x-veronica-role',
+    'x-veronica-grant-id',
+    'x-veronica-work-order-id',
+    'authorization',
+    'mcp-protocol-version',
+))
+_SINGLE_VALUE_SECURITY_PREFIXES = ('x-veronica-',)
+_SINGLE_VALUE_SECURITY_EXACT = frozenset(('authorization', 'mcp-protocol-version', 'host', 'origin'))
+
+
+_AUTH_ENVELOPE_SINGLE_HEADERS = frozenset((
+    'x-veronica-sig-version',
+    'x-veronica-signed-headers',
+    'x-veronica-signature',
+    'x-veronica-ed25519-signature',
+    'x-veronica-key-id',
+    'x-veronica-timestamp',
+    'x-veronica-nonce',
+    'x-veronica-tenant-id',
+    'x-veronica-principal-id',
+    'x-veronica-role',
+))
+
+
+def _iter_raw_header_pairs(headers) -> List[tuple]:
+    if headers is None:
+        return []
+    raw_items_fn = getattr(headers, 'raw_items', None)
+    if callable(raw_items_fn):
+        return list(raw_items_fn())
+    items_fn = getattr(headers, 'items', None)
+    if callable(items_fn):
+        return list(items_fn())
+    return list(headers)
+
+
+def normalize_unique_headers(
+    headers,
+    *,
+    extra_single_names: tuple = (),
+    err_cls=PermissionError,
+) -> tuple:
+    """Normalize HTTP headers case-insensitively while tracking duplicate counts."""
+    strict_always = set(_AUTH_ENVELOPE_SINGLE_HEADERS)
+    for n in extra_single_names:
+        if isinstance(n, str) and n.strip():
+            strict_always.add(n.strip().lower())
+    out: Dict[str, str] = {}
+    seen_counts: Dict[str, int] = {}
+    for k, v in _iter_raw_header_pairs(headers):
+        if not isinstance(k, str):
+            continue
+        lk = k.strip().lower()
+        if not lk:
+            continue
+        val = str(v).strip()
+        seen_counts[lk] = seen_counts.get(lk, 0) + 1
+        if seen_counts[lk] > 1 and lk in strict_always:
+            raise err_cls(f'auth-duplicate-header:{lk}')
+        out[lk] = val
+    return out, seen_counts
+
+
+def extract_v2_signing_context(
+    headers,
+    *,
+    extra_signed_headers: tuple = (),
+    require_v2: bool = False,
+    err_cls=PermissionError,
+) -> tuple:
+    """Resolve explicit signature version (`'1'` vs `'2'`) and verify anti-downgrade header binding."""
+    clean, seen_counts = normalize_unique_headers(headers, extra_single_names=extra_signed_headers, err_cls=err_cls)
+    sig_ver = clean.get('x-veronica-sig-version')
+    raw_signed_hdrs = clean.get('x-veronica-signed-headers')
+    if sig_ver is None:
+        if raw_signed_hdrs is not None:
+            raise err_cls('auth-invalid-sig-version')
+        if require_v2:
+            raise err_cls('auth-signature-v2-required')
+        return '1', {}, clean
+    if sig_ver == '1':
+        if raw_signed_hdrs is not None:
+            raise err_cls('auth-invalid-sig-version')
+        if require_v2:
+            raise err_cls('auth-signature-v2-required')
+        return '1', {}, clean
+    if sig_ver != '2':
+        raise err_cls('auth-invalid-sig-version')
+
+    for sens in SENSITIVE_ROUTING_HEADERS | _SINGLE_VALUE_SECURITY_EXACT:
+        if seen_counts.get(sens, 0) > 1:
+            raise err_cls(f'auth-duplicate-header:{sens}')
+
+    if not raw_signed_hdrs:
+        raise err_cls('auth-signed-headers-missing')
+    declared: List[str] = []
+    seen: set = set()
+    for token in raw_signed_hdrs.split(','):
+        name = token.strip().lower()
+        if not name or any(ch.isspace() for ch in name):
+            raise err_cls('auth-signed-headers-invalid')
+        if name in seen:
+            raise err_cls(f'auth-signed-headers-duplicate:{name}')
+        if seen_counts.get(name, 0) > 1 or name.startswith(_SINGLE_VALUE_SECURITY_PREFIXES) and seen_counts.get(name, 0) > 1:
+            raise err_cls(f'auth-duplicate-header:{name}')
+        seen.add(name)
+        declared.append(name)
+
+    for req_extra in extra_signed_headers:
+        rn = req_extra.strip().lower()
+        if rn not in seen:
+            raise err_cls(f'auth-signed-header-missing:{rn}')
+    for sens in SENSITIVE_ROUTING_HEADERS:
+        if sens in clean and sens not in seen:
+            raise err_cls(f'auth-sensitive-header-unsigned:{sens}')
+
+    bound_map: Dict[str, str] = {
+        'x-veronica-sig-version': '2',
+        'x-veronica-signed-headers': ','.join(sorted(declared)),
+    }
+    for name in sorted(declared):
+        if name not in clean:
+            raise err_cls(f'auth-signed-header-missing:{name}')
+        bound_map[name] = clean[name]
+    return '2', bound_map, clean
 
 
 def _validate_secret(secret: str) -> bytes:
@@ -82,8 +212,23 @@ def _canonical_sig_input(
     body: bytes,
     *,
     extra_headers: Optional[dict] = None,
+    sig_version: str = '1',
+    v2_bound_headers: Optional[dict] = None,
 ) -> bytes:
     body_hash = hashlib.sha256(body).hexdigest()
+    if sig_version == '2':
+        lines = [
+            'veronica-hmac-req-v2',
+            method.upper(),
+            path,
+            timestamp,
+            nonce,
+            body_hash,
+        ]
+        if v2_bound_headers:
+            for k in sorted(v2_bound_headers, key=lambda s: s.lower()):
+                lines.append(f'{k.lower()}:{v2_bound_headers[k]}')
+        return '\n'.join(lines).encode('utf-8')
     base = f'{method.upper()}\n{path}\n{timestamp}\n{nonce}\n{body_hash}'
     if extra_headers:
         suffix = ''.join(f'\n{k.lower()}:{extra_headers[k]}' for k in sorted(extra_headers, key=lambda s: s.lower()))
@@ -99,10 +244,46 @@ def sign_interservice_headers(
     *,
     now: Optional[int] = None,
     extra_headers: Optional[dict] = None,
+    sig_version: int = 1,
+    signed_headers: Optional[tuple] = None,
 ) -> dict:
     key = _validate_secret(secret)
     ts = str(int(time.time()) if now is None else int(now))
     nonce = secrets.token_hex(16)
+    if sig_version == 2:
+        hdrs_map = {str(k).strip().lower(): str(v).strip() for k, v in (extra_headers or {}).items()}
+        decl = sorted({str(k).strip().lower() for k in (signed_headers or hdrs_map.keys()) if str(k).strip()})
+        for name in decl:
+            if name not in hdrs_map:
+                raise ValueError(f'sign-v2-missing-header:{name}')
+        sh_val = ','.join(decl)
+        v2_bound = dict({k: hdrs_map[k] for k in decl}, **{
+            'x-veronica-sig-version': '2',
+            'x-veronica-signed-headers': sh_val,
+        })
+        sig_in = _canonical_sig_input(
+            method,
+            path,
+            ts,
+            nonce,
+            body,
+            sig_version='2',
+            v2_bound_headers=v2_bound,
+        )
+        mac = hmac.new(key, sig_in, hashlib.sha256).hexdigest()
+        result = {
+            'X-Veronica-Timestamp': ts,
+            'X-Veronica-Nonce': nonce,
+            'X-Veronica-Signature': 'sha256:' + mac,
+            SIG_VERSION_HEADER: '2',
+            SIGNED_HEADERS_HEADER: sh_val,
+        }
+        if extra_headers:
+            for k, v in extra_headers.items():
+                result[k] = str(v)
+        return result
+    if sig_version != 1:
+        raise ValueError('auth-invalid-sig-version')
     mac = hmac.new(
         key,
         _canonical_sig_input(method, path, ts, nonce, body, extra_headers=extra_headers),
@@ -161,17 +342,24 @@ class InterserviceAuthVerifier:
         body: bytes,
         *,
         extra_signed_headers: tuple = (),
+        require_v2: bool = False,
     ) -> None:
-        ts_raw = headers.get('X-Veronica-Timestamp')
-        nonce = headers.get('X-Veronica-Nonce')
-        sig = headers.get('X-Veronica-Signature')
+        sig_ver, v2_bound, clean_headers = extract_v2_signing_context(
+            headers,
+            extra_signed_headers=extra_signed_headers,
+            require_v2=require_v2,
+            err_cls=PermissionError,
+        )
+        ts_raw = clean_headers.get('x-veronica-timestamp')
+        nonce = clean_headers.get('x-veronica-nonce')
+        sig = clean_headers.get('x-veronica-signature')
         if not ts_raw or not nonce or not sig:
             raise PermissionError('auth-headers-missing')
         extra_map = None
-        if extra_signed_headers:
+        if sig_ver == '1' and extra_signed_headers:
             extra_map = {}
             for hdr_name in extra_signed_headers:
-                hdr_val = headers.get(hdr_name)
+                hdr_val = clean_headers.get(hdr_name.lower())
                 if not hdr_val:
                     raise PermissionError('auth-headers-missing')
                 extra_map[hdr_name] = str(hdr_val)
@@ -184,7 +372,16 @@ class InterserviceAuthVerifier:
             raise PermissionError('auth-timestamp-expired')
         if not isinstance(nonce, str) or len(nonce) < 16 or len(nonce) > 128:
             raise PermissionError('auth-nonce-invalid')
-        sig_input = _canonical_sig_input(method, path, ts_raw, nonce, body, extra_headers=extra_map)
+        sig_input = _canonical_sig_input(
+            method,
+            path,
+            ts_raw,
+            nonce,
+            body,
+            extra_headers=extra_map,
+            sig_version=sig_ver,
+            v2_bound_headers=v2_bound if sig_ver == '2' else None,
+        )
         sig_str = str(sig)
         matched = False
         for key in self._keys:

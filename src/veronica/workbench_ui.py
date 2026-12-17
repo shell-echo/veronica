@@ -16,29 +16,13 @@ Security & Honesty Invariants:
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import re
 from typing import Tuple
 
 
 WORKBENCH_CONTENT_TYPE = 'text/html; charset=utf-8'
-
-WORKBENCH_CSP = (
-    "default-src 'none'; "
-    "script-src 'unsafe-inline'; "
-    "style-src 'unsafe-inline'; "
-    "connect-src 'self'; "
-    "img-src 'self' data:; "
-    "form-action 'self'; "
-    "base-uri 'none'; "
-    "frame-ancestors 'none'"
-)
-
-WORKBENCH_SECURITY_HEADERS: Tuple[Tuple[str, str], ...] = (
-    ('content-security-policy', WORKBENCH_CSP),
-    ('x-content-type-options', 'nosniff'),
-    ('x-frame-options', 'DENY'),
-    ('referrer-policy', 'no-referrer'),
-    ('cache-control', 'no-store'),
-)
 
 _WORKBENCH_HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -297,6 +281,13 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         <button class="primary" id="createSessionBtn" type="button">Create Session</button>
         <button class="danger" id="eraseSessionBtn" type="button">BP03R2 Erase Selected</button>
       </div>
+      <div class="inline-form">
+        <div class="field">
+          <label for="branchSelect">Tree Branch Node</label>
+          <select id="branchSelect" class="mono"></select>
+        </div>
+        <button class="small" id="switchBranchBtn" type="button">Switch Branch</button>
+      </div>
       <div class="list" id="sessionsList"></div>
     </section>
 
@@ -332,6 +323,10 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       </div>
       <div class="actions">
         <button class="primary" id="sendTurnBtn" type="button">Send Governed Turn</button>
+        <button class="danger" id="stopTurnBtn" type="button" disabled>Stop Stream</button>
+        <label style="display:flex;align-items:center;gap:5px;text-transform:none;color:var(--text);">
+          <input type="checkbox" id="streamTurnChk" checked /> Stream SSE
+        </label>
         <span class="row-meta" id="lastTurnMeta"></span>
       </div>
     </section>
@@ -383,6 +378,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 
       var state = {
         activeSessionId: '',
+        activeSessionVersion: null,
+        activeRunId: '',
+        activeAbortController: null,
         lastAuditJson: null,
         lastAuditFilename: 'veronica_audit.json',
         turnSeq: 1
@@ -459,7 +457,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         return parseInt(s, 10);
       }
 
-      async function buildSignedHeaders(method, path, bodyBytes, tenantId, principalId, includeCaller) {
+      async function buildSignedHeaders(method, path, bodyBytes, tenantId, principalId, includeCaller, sigVersion) {
         var headers = {};
         if (!includeCaller) {
           return headers;
@@ -475,8 +473,21 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           var ts = String(Math.floor(Date.now() / 1000));
           var nonce = randomNonceHex();
           var bodyHash = hexOf(await window.crypto.subtle.digest('SHA-256', bodyBytes));
-          var canonical = method.toUpperCase() + '\\n' + path + '\\n' + ts + '\\n' + nonce + '\\n' + bodyHash +
-            '\\nx-veronica-principal-id:' + principalId + '\\nx-veronica-tenant-id:' + tenantId;
+          var useV2 = (sigVersion === 2);
+          var canonical = '';
+          if (useV2) {
+            var signedList = 'x-veronica-principal-id,x-veronica-tenant-id';
+            canonical = 'veronica-hmac-req-v2\\n' + method.toUpperCase() + '\\n' + path + '\\n' + ts + '\\n' + nonce + '\\n' + bodyHash +
+              '\\nx-veronica-principal-id:' + principalId +
+              '\\nx-veronica-sig-version:2' +
+              '\\nx-veronica-signed-headers:' + signedList +
+              '\\nx-veronica-tenant-id:' + tenantId;
+            headers['X-Veronica-Sig-Version'] = '2';
+            headers['X-Veronica-Signed-Headers'] = signedList;
+          } else {
+            canonical = method.toUpperCase() + '\\n' + path + '\\n' + ts + '\\n' + nonce + '\\n' + bodyHash +
+              '\\nx-veronica-principal-id:' + principalId + '\\nx-veronica-tenant-id:' + tenantId;
+          }
           var key = await window.crypto.subtle.importKey(
             'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
           );
@@ -503,11 +514,11 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         };
       }
 
-      async function apiCall(method, path, payload, includeCaller) {
+      async function apiCall(method, path, payload, includeCaller, sigVersion) {
         var ids = callerIds();
         var bodyText = payload !== undefined && payload !== null ? JSON.stringify(payload) : '';
         var bodyBytes = new TextEncoder().encode(bodyText);
-        var headers = await buildSignedHeaders(method, path, bodyBytes, ids.tenant, ids.principal, includeCaller);
+        var headers = await buildSignedHeaders(method, path, bodyBytes, ids.tenant, ids.principal, includeCaller, sigVersion);
         var opts = { method: method, headers: headers };
         if (method === 'POST' || (method === 'DELETE' && bodyText)) {
           headers['Content-Type'] = 'application/json';
@@ -721,8 +732,32 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           return;
         }
         var d = res.data;
+        state.activeSessionVersion = (typeof d.version === 'number') ? d.version : null;
         $('activeSessionHeading').textContent = 'Active Session: ' + d.session_id + ' (grant: ' + d.grant_id + ')';
-        setPill($('activeSessionStatePill'), 'state: ' + d.state, d.state === 'active' ? 'ok' : 'err');
+        setPill($('activeSessionStatePill'), 'state: ' + d.state + (state.activeSessionVersion ? ' v' + state.activeSessionVersion : ''), d.state === 'active' ? 'ok' : 'err');
+        var branchSel = $('branchSelect');
+        clearNode(branchSel);
+        if (d.state === 'active') {
+          var tr = await apiCall('GET', '/v1/tenants/' + t + '/agent/sessions/' + sid + '/tree', null, true, 2);
+          if (tr.ok && tr.data && Array.isArray(tr.data.entries)) {
+            if (typeof tr.data.version === 'number') {
+              state.activeSessionVersion = tr.data.version;
+            }
+            var rootOpt = document.createElement('option');
+            rootOpt.value = '';
+            rootOpt.textContent = '(root / empty leaf)';
+            if (!tr.data.active_leaf_id) { rootOpt.selected = true; }
+            branchSel.appendChild(rootOpt);
+            tr.data.entries.forEach(function (ent) {
+              var opt = document.createElement('option');
+              opt.value = ent.entry_id;
+              var snip = String(ent.content || '').slice(0, 36);
+              opt.textContent = ent.created_seq + ': ' + ent.role + ' — ' + snip;
+              if (ent.entry_id === tr.data.active_leaf_id) { opt.selected = true; }
+              branchSel.appendChild(opt);
+            });
+          }
+        }
         if (d.state !== 'active') {
           var tomb = makeEl('div', 'msg tool');
           tomb.appendChild(makeEl('div', 'msg-role', 'BP03R2 IMMUTABLE DELETION TOMBSTONE'));
@@ -837,6 +872,41 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         }
       }));
 
+      $('switchBranchBtn').addEventListener('click', safeAction(async function () {
+        if (!state.activeSessionId) {
+          toast('Select a session first', true);
+          return;
+        }
+        var ids = callerIds();
+        var t = encodeURIComponent(ids.tenant);
+        var sid = encodeURIComponent(state.activeSessionId);
+        var target = $('branchSelect').value || null;
+        var payload = { target_entry_id: target };
+        if (typeof state.activeSessionVersion === 'number') {
+          payload.expected_version = state.activeSessionVersion;
+        }
+        var r = await apiCall('POST', '/v1/tenants/' + t + '/agent/sessions/' + sid + '/branch', payload, true, 2);
+        if (r.ok) {
+          toast('Switched branch leaf');
+          await loadActiveSession();
+        } else {
+          toast('Branch switch failed (' + r.status + '): ' + JSON.stringify(r.data), true);
+        }
+      }));
+
+      $('stopTurnBtn').addEventListener('click', safeAction(async function () {
+        if (state.activeAbortController) {
+          state.activeAbortController.abort();
+        }
+        if (state.activeRunId) {
+          var ids = callerIds();
+          var t = encodeURIComponent(ids.tenant);
+          var rid = encodeURIComponent(state.activeRunId);
+          await apiCall('POST', '/v1/tenants/' + t + '/agent/runs/' + rid + '/cancel', { reason: 'workbench-stop-clicked' }, true, 2);
+          toast('Cancellation requested for ' + state.activeRunId);
+        }
+      }));
+
       $('sendTurnBtn').addEventListener('click', safeAction(async function () {
         if (!state.activeSessionId) {
           toast('Create or select a session first', true);
@@ -857,34 +927,130 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         var t = encodeURIComponent(ids.tenant);
         var sid = encodeURIComponent(state.activeSessionId);
         var woBase = $('turnWorkOrderInput').value.trim() || 'wo-ui';
+        var runId = 'run-ui-' + String(Date.now()) + '-' + String(state.turnSeq);
         var payload = {
           work_order_id: woBase + '-t' + String(state.turnSeq++),
           model: $('turnModelInput').value.trim(),
           message: msg,
           max_tokens: parsePositiveInt($('turnMaxTokensInput').value, 'Max Tokens'),
-          tools: tools
+          tools: tools,
+          run_id: runId
         };
+        var useStream = Boolean($('streamTurnChk').checked);
         $('sendTurnBtn').disabled = true;
+        $('stopTurnBtn').disabled = !useStream;
+        state.activeRunId = runId;
+        state.activeAbortController = new AbortController();
         try {
-          var r = await apiCall('POST', '/v1/tenants/' + t + '/agent/sessions/' + sid + '/turns', payload, true);
-          if (r.ok && r.data) {
-            $('turnMessageInput').value = '';
-            var totalTokens = (typeof r.data.total_tokens_used_in_loop === 'number')
-              ? r.data.total_tokens_used_in_loop
-              : ((r.data.response && r.data.response.usage && r.data.response.usage.total_tokens) || 0);
-            var tc = Array.isArray(r.data.tool_invocations) ? r.data.tool_invocations.length : 0;
-            $('lastTurnMeta').textContent =
-              'Last turn: status=' + r.data.status + ' | tokens=' + totalTokens +
-              ' | tool_calls=' + tc + ' | msgs=' + (r.data.message_count || 0);
-            toast('Turn completed (tokens=' + totalTokens + ', tools=' + tc + ')');
-            await loadGrants();
-            await loadSessions();
+          if (!useStream) {
+            var r = await apiCall('POST', '/v1/tenants/' + t + '/agent/sessions/' + sid + '/turns', payload, true);
+            if (r.ok && r.data) {
+              $('turnMessageInput').value = '';
+              var totalTokens = (typeof r.data.total_tokens_used_in_loop === 'number')
+                ? r.data.total_tokens_used_in_loop
+                : ((r.data.response && r.data.response.usage && r.data.response.usage.total_tokens) || 0);
+              var tc = Array.isArray(r.data.tool_invocations) ? r.data.tool_invocations.length : 0;
+              $('lastTurnMeta').textContent =
+                'Last turn: status=' + r.data.status + ' | tokens=' + totalTokens +
+                ' | tool_calls=' + tc + ' | msgs=' + (r.data.message_count || 0);
+              toast('Turn completed (tokens=' + totalTokens + ', tools=' + tc + ')');
+              await loadGrants();
+              await loadSessions();
+              await loadActiveSession();
+            } else {
+              toast('Turn blocked (' + r.status + '): ' + JSON.stringify(r.data), true);
+            }
+            return;
+          }
+
+          var path = '/v1/tenants/' + t + '/agent/sessions/' + sid + '/turns/stream';
+          var bodyText = JSON.stringify(payload);
+          var bodyBytes = new TextEncoder().encode(bodyText);
+          var headers = await buildSignedHeaders('POST', path, bodyBytes, ids.tenant, ids.principal, true, 2);
+          headers['Content-Type'] = 'application/json';
+          headers['Accept'] = 'text/event-stream';
+          var res = await fetch(path, {
+            method: 'POST',
+            headers: headers,
+            body: bodyText,
+            signal: state.activeAbortController.signal
+          });
+          if (!res.ok) {
+            var errTxt = await res.text();
+            toast('Stream blocked (' + res.status + '): ' + errTxt, true);
+            return;
+          }
+          var streamEl = $('chatStream');
+          var userBox = makeEl('div', 'msg user');
+          userBox.appendChild(makeEl('div', 'msg-role', 'user'));
+          userBox.appendChild(makeEl('div', '', msg));
+          streamEl.appendChild(userBox);
+          var liveBox = makeEl('div', 'msg assistant');
+          liveBox.appendChild(makeEl('div', 'msg-role', 'assistant (streaming)'));
+          var liveBody = makeEl('div', '', '');
+          liveBox.appendChild(liveBody);
+          streamEl.appendChild(liveBox);
+          streamEl.scrollTop = streamEl.scrollHeight;
+          $('turnMessageInput').value = '';
+
+          var reader = res.body ? res.body.getReader() : null;
+          if (!reader) {
             await loadActiveSession();
+            return;
+          }
+          var decoder = new TextDecoder('utf-8');
+          var sseBuf = '';
+          while (true) {
+            var step = await reader.read();
+            if (step.done) { break; }
+            sseBuf += decoder.decode(step.value, { stream: true }).replace(/\\r\\n/g, '\\n');
+            var parts = sseBuf.split('\\n\\n');
+            sseBuf = parts.pop() || '';
+            for (var pIdx = 0; pIdx < parts.length; pIdx++) {
+              var blockLines = parts[pIdx].split('\\n');
+              var dataLines = [];
+              for (var lIdx = 0; lIdx < blockLines.length; lIdx++) {
+                if (blockLines[lIdx].indexOf('data:') === 0) {
+                  var dVal = blockLines[lIdx].slice(5);
+                  if (dVal.charAt(0) === ' ') { dVal = dVal.slice(1); }
+                  dataLines.push(dVal);
+                }
+              }
+              if (!dataLines.length) { continue; }
+              var rawData = dataLines.join('\\n').trim();
+              if (rawData === '[DONE]') { continue; }
+              try {
+                var evObj = JSON.parse(rawData);
+                if (evObj.type === 'text_delta' && evObj.payload) {
+                  liveBody.textContent += String(evObj.payload.delta || '');
+                  streamEl.scrollTop = streamEl.scrollHeight;
+                } else if (evObj.type === 'tool_call_start' && evObj.payload) {
+                  var tBox = makeEl('div', 'msg tool', 'Tool call: ' + (evObj.payload.tool_name || ''));
+                  streamEl.appendChild(tBox);
+                } else if (evObj.type === 'error' || evObj.type === 'cancelled') {
+                  toast('Stream ' + evObj.type + ': ' + JSON.stringify(evObj.payload || {}), true);
+                } else if (evObj.type === 'agent_end' && evObj.payload && evObj.payload.turn_result) {
+                  var tr = evObj.payload.turn_result;
+                  var uTok = (tr.response && tr.response.usage && tr.response.usage.total_tokens) || 0;
+                  $('lastTurnMeta').textContent = 'Stream finished: status=' + tr.status + ' | tokens=' + uTok;
+                }
+              } catch (_jsonErr) {}
+            }
+          }
+          await loadGrants();
+          await loadSessions();
+          await loadActiveSession();
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            toast('Stream aborted by user');
           } else {
-            toast('Turn blocked (' + r.status + '): ' + JSON.stringify(r.data), true);
+            throw err;
           }
         } finally {
+          state.activeAbortController = null;
+          state.activeRunId = '';
           $('sendTurnBtn').disabled = false;
+          $('stopTurnBtn').disabled = true;
         }
       }));
 
@@ -1005,3 +1171,37 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 def render_workbench_html() -> str:
     """Return the deterministic zero-CDN Governed Agent & Operator Workbench HTML."""
     return _WORKBENCH_HTML
+
+
+def _build_workbench_csp(html: str) -> str:
+    style_m = re.search(r'<style>(.*?)</style>', html, flags=re.DOTALL)
+    script_m = re.search(r'<script>(.*?)</script>', html, flags=re.DOTALL)
+    style_src = "'none'"
+    script_src = "'none'"
+    if style_m is not None:
+        style_dig = base64.b64encode(hashlib.sha256(style_m.group(1).encode('utf-8')).digest()).decode('ascii')
+        style_src = f"'sha256-{style_dig}'"
+    if script_m is not None:
+        script_dig = base64.b64encode(hashlib.sha256(script_m.group(1).encode('utf-8')).digest()).decode('ascii')
+        script_src = f"'sha256-{script_dig}'"
+    return (
+        "default-src 'none'; "
+        f'script-src {script_src}; '
+        f'style-src {style_src}; '
+        "connect-src 'self'; "
+        "img-src 'self' data:; "
+        "form-action 'self'; "
+        "base-uri 'none'; "
+        "frame-ancestors 'none'"
+    )
+
+
+WORKBENCH_CSP = _build_workbench_csp(_WORKBENCH_HTML)
+
+WORKBENCH_SECURITY_HEADERS: Tuple[Tuple[str, str], ...] = (
+    ('content-security-policy', WORKBENCH_CSP),
+    ('x-content-type-options', 'nosniff'),
+    ('x-frame-options', 'DENY'),
+    ('referrer-policy', 'no-referrer'),
+    ('cache-control', 'no-store'),
+)

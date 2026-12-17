@@ -599,14 +599,14 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
 
         checks.append(_run_check('SEC-05', 'b08_json_policy_strict_bounds', _sec05))
 
-        # SEC-06: OpenAI gateway duplicate Authorization conflict, stream rejection, and BP03 budget cap
+        # SEC-06: OpenAI gateway duplicate Authorization conflict, SSE stream + invalid stream, and BP03 budget cap
         def _sec06() -> str:
             rt = MultiTenantPlatformRuntime(tmp_root / 'sec06', modules_root=modules_root, llm_provider=stub_llm)
             try:
                 app = MultiTenantAsgiAdapter(rt)
                 rt.issue_agent_grant(
                     't-oa', 'p-oa', 't-oa',
-                    {'grant_id': 'g-oa', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 30, 'max_tokens_per_call': 30},
+                    {'grant_id': 'g-oa', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 34, 'max_tokens_per_call': 30},
                 )
                 chat_path = '/v1/tenants/t-oa/openai/v1/chat/completions'
                 base_hdrs = (('X-Veronica-Tenant-Id', 't-oa'), ('X-Veronica-Principal-Id', 'p-oa'))
@@ -616,12 +616,24 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
                     body=b'{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}]}',
                 )
                 _require(st_dup == 400, f'expected 400 dup auth got {st_dup}')
-                st_str, _ = _asgi_call_sync(
+                st_bad_str, _ = _asgi_call_sync(
                     app, 'POST', chat_path,
                     headers=base_hdrs + (('Authorization', 'Bearer g-oa'),),
-                    body=b'{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}],"stream":true}',
+                    body=b'{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}],"stream":"bad"}',
                 )
-                _require(st_str == 400, f'expected 400 stream got {st_str}')
+                _require(st_bad_str == 400, f'expected 400 invalid stream got {st_bad_str}')
+                st_str = app.handle_request(
+                    HttpAdapterRequest(
+                        method='POST',
+                        path=chat_path,
+                        headers=base_hdrs + (('Authorization', 'Bearer g-oa'),),
+                        body=b'{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}],"max_tokens":4,"stream":true}',
+                    )
+                )
+                _require(
+                    st_str.status_code == 200 and 'chat.completion.chunk' in st_str.body.decode('utf-8'),
+                    f'expected 200 sse stream got {st_str.status_code}',
+                )
                 st_ok, _ = _asgi_call_sync(
                     app, 'POST', chat_path,
                     headers=base_hdrs + (('Authorization', 'Bearer g-oa'),),
@@ -634,7 +646,7 @@ def run_security_gate_evidence(repo_root: Path) -> dict:
                     body=b'{"model":"gpt-4o-mini","messages":[{"role":"user","content":"hi"}],"max_tokens":30}',
                 )
                 _require(st_bud == 403, f'expected 403 budget got {st_bud}')
-                return 'dup-auth-400,stream-rejected-400,bp03-budget-403'
+                return 'dup-auth-400,stream-sse-200,invalid-stream-400,bp03-budget-403'
             finally:
                 rt.close()
 
@@ -1153,6 +1165,12 @@ def run_reliability_gate_evidence(repo_root: Path) -> dict:
                 async def execute(self, sql: str, *args: Any) -> str:
                     return 'OK'
 
+                async def fetch(self, sql: str, *args: Any) -> List[Any]:
+                    return []
+
+                async def fetchrow(self, sql: str, *args: Any) -> Any:
+                    return None
+
                 async def fetchval(self, sql: str, *args: Any) -> Any:
                     self.calls += 1
                     if self.fail_first and self.calls == 1:
@@ -1307,7 +1325,7 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
     with _hermetic_probe_env(), TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
 
-        # CMP-01: OpenAPI 3.1.0 schema contract stability (25 canonical paths + maturity metadata)
+        # CMP-01: OpenAPI 3.1.0 schema contract stability (30 canonical paths + maturity metadata)
         def _cmp01() -> str:
             rt = MultiTenantPlatformRuntime(tmp_root / 'cmp01', modules_root=modules_root, llm_provider=stub_llm)
             try:
@@ -1316,11 +1334,11 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
                 _require(st == 200 and isinstance(doc, dict), f'expected 200 openapi got {st}')
                 _require(doc.get('openapi') == '3.1.0', f'unexpected openapi version {doc.get("openapi")}')
                 paths = doc.get('paths')
-                _require(isinstance(paths, dict) and len(paths) == 25, f'expected 25 paths got {len(paths) if isinstance(paths, dict) else None}')
+                _require(isinstance(paths, dict) and len(paths) == 30, f'expected 30 paths got {len(paths) if isinstance(paths, dict) else None}')
                 _require(isinstance(doc.get('x-veronica-maturity'), dict), 'missing x-veronica-maturity')
                 canonical_expected = build_openapi_schema()
                 _require(_canonical_digest(doc) == _canonical_digest(canonical_expected), 'openapi runtime/schema drift')
-                return 'openapi-3.1.0,paths=25,maturity-present,schema-digest-matched'
+                return 'openapi-3.1.0,paths=30,maturity-present,schema-digest-matched'
             finally:
                 rt.close()
 
@@ -1387,9 +1405,11 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
                 hdrs = (('X-Veronica-Tenant-Id', 't-mcp'), ('X-Veronica-Principal-Id', 'p-mcp'))
                 mcp_path = '/v1/tenants/t-mcp/mcp'
                 for req_id, requested, expected in (
-                    (1, '2025-03-26', '2025-03-26'),
-                    (2, '2024-11-05', '2024-11-05'),
-                    (3, '2099-01-01', '2025-03-26'),
+                    (1, '2025-11-25', '2025-11-25'),
+                    (2, '2025-06-18', '2025-06-18'),
+                    (3, '2025-03-26', '2025-03-26'),
+                    (4, '2024-11-05', '2024-11-05'),
+                    (5, '2099-01-01', '2025-11-25'),
                 ):
                     st, body = _asgi_call_sync(
                         app, 'POST', mcp_path, headers=hdrs,

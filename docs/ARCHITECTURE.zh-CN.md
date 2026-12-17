@@ -28,10 +28,10 @@ Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/ver
 
 | 层次 | 关键源码路径 | 职责说明 |
 |---|---|---|
-| **接入协议与工作台** | `src/veronica/workbench_ui.py`、`src/veronica/adapters/openai_gateway_boundary.py`、`src/veronica/adapters/mcp_server_boundary.py` | 零 CDN 与严格 CSP `/ui` 工作台、OpenAI 非流式受治理代理子集、MCP HTTP/`stdio` 双传输宿主 |
-| **网关与访问边界** | `src/veronica/adapters/http_boundary.py`、`src/veronica/adapters/ed25519_boundary.py`、`src/veronica/adapters/signature_boundary.py`、`src/veronica/adapters/rbac_boundary.py` | HTTP/ASGI 适配、HMAC-SHA256 与三阶段 Ed25519 请求验签、防重放 Nonce、RBAC 鉴权、`/health`、`/ready`、`/openapi.json` 及零 PII `/metrics` |
-| **受治理运行时** | `src/veronica/tenant_runtime.py`、`src/veronica/first_loop_runtime.py`、`src/veronica/governed_agent_runner.py`、`src/veronica/module_host.py` | 租户/主体隔离、8 步工作单闭环、有界 Agent LRU 缓存与可重入关闭排水、组合令牌预算熔断、崩溃对账、模块 SHA-256 准入与生命周期 |
-| **持久化适配器** | `src/veronica/adapters/store_boundary.py`、`src/veronica/adapters/platform_state_boundary.py`、`src/veronica/adapters/postgres_store_boundary.py` | 本地 SQLite WAL（17 个工作单库 + 4 个 Agent 库 + `secure_delete` 与证明版本）与分布式 PostgreSQL 16（Agent 5 张表、共享 CAS 快照、`pg_advisory_lock`、WAL 持久 Nonce） |
+| **接入协议与工作台** | `src/veronica/workbench_ui.py`、`src/veronica/adapters/openai_gateway_boundary.py`、`src/veronica/adapters/mcp_server_boundary.py` | 零 CDN 与严格 CSP `/ui` 流式分支工作台、OpenAI Chat Completions（同步与 SSE）与 Responses API（同步/SSE/ASGI WebSocket）代理、MCP HTTP/`stdio` 多版本宿主（`2025-11-25`..`2024-11-05`） |
+| **网关与访问边界** | `src/veronica/adapters/http_boundary.py`、`src/veronica/adapters/ed25519_boundary.py`、`src/veronica/adapters/signature_boundary.py`、`src/veronica/adapters/rbac_boundary.py` | HTTP/ASGI/WebSocket 适配、`X-Veronica-Sig-Version: 2` 与 v1 HMAC-SHA256 / 三阶段 Ed25519 验签、防重放 Nonce、RBAC 鉴权、有界背压限流（`429`）、`/health`、`/ready`、`/openapi.json` 及零 PII `/metrics` |
+| **受治理运行时** | `src/veronica/tenant_runtime.py`、`src/veronica/first_loop_runtime.py`、`src/veronica/governed_agent_runner.py`、`src/veronica/module_host.py` | 租户/主体隔离、8 步工作单闭环、有界 Agent LRU 缓存与 `RUNNING -> DRAINING -> CLOSED` 排水、原子 `BP03R1` 预算预留与租约/纪元防脑裂、工具幂等声明、协作式运行取消与模块 SHA-256 生命周期 |
+| **持久化适配器** | `src/veronica/adapters/store_boundary.py`、`src/veronica/adapters/platform_state_boundary.py`、`src/veronica/adapters/postgres_store_boundary.py` | 本地 SQLite WAL（17 个工作单库 + 4 个 Agent 库、`agent_session_entries` 树、`secure_delete` 与证明版本）与分布式 PostgreSQL 16（Agent 表与树节点/意图/声明、共享 CAS 快照、`pg_advisory_lock`、WAL 持久 Nonce） |
 | **契约与双语言见证** | `spec/`、`src/veronica/*verifier*.py`、`tools/witness_go/` | 可执行契约套件、Python 离线校验器与零依赖 Go Witness（13 项子命令、孤立代理码位拒绝及 4300 位整数严格跨语言一致性） |
 
 ---
@@ -61,9 +61,10 @@ Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/ver
 ## 持久化与一致性模型
 
 - **17 个独立工作单存储**：单个工作单按各自逻辑权威域维护独立 SQLite 库并绑定 `workorder_owner.json` 完整性校验。共享快照拒绝 0 字节 SQLite 载荷，并在快速路径全程持 `SHARED` 读事务核验前后的文件与 WAL 变化，遇并发修改自动回退 SQLite `Online Backup` 与 `PRAGMA quick_check`。
-- **Agent 跨独立库崩溃对账（`BP03R1` ↔ `BP01`）**：用量账本（`BP03R1`）与轮次回执（`BP01`）分别提交于独立存储；调用前先落盘待决（Pending）意图，若在用量记账后与完成回执写入之间进程中断，系统会在后续轮次或审计导出时自动完成幂等对账与超额结算。
-- **证明版本化会话擦除**：SQLite 会话删除开启 `PRAGMA secure_delete = ON`，先写入待确认墓碑（`erasure_checkpoint_verified=0`、`erasure_proof_version=0`），若遇旧读事务阻塞 `PRAGMA wal_checkpoint(TRUNCATE)` 则 fail-closed 报错并保留 `sqlite-logical-delete-checkpoint-pending`；从早期或中间未带证明版本的数据库升级后，历史已删除墓碑同样安全重设为 pending，待读事务释放并重试完成截断检查点后才写入证明版本 `1` 并返回完整擦除回执。PostgreSQL 模式则执行记录清除与防篡改逻辑墓碑（`postgresql-logical-delete-tombstone`）。
-- **PostgreSQL 16 多副本（Option A3）**：使用租户/工作单粒度的 `pg_advisory_lock` 实现跨副本互斥，使用乐观 CAS 版本控制共享状态快照，并在 `pg_advisory_xact_lock` 下保证 Nonce 有界容量约束与启动/就绪持久表校验。
+- **Agent 跨独立库崩溃对账（`BP03R1` ↔ `BP01`）**：调用前先通过 `BP03R1` 原子预算预留表（`agent_budget_reservations`）、单调序列 `turn_id`（`agent_turn_seq`）与租约/纪元锁落盘意图，配合工具幂等声明表（`agent_tool_call_claims`），在用量记账与完成回执之间崩溃或过期租约并发恢复时自动完成幂等对账与超额熔断；来自早期数据库的未完成待决记录升级时保守归类为 `'legacy_unknown'` 并安全回收。
+- **分叉树形会话与 `BP03R2` v2 全树擦除**：会话采用仅追加树形结构（`agent_session_entries`、`parent_entry_id`、`active_leaf_id`），配合空值安全的 `version` CAS、未闭合工具调用分叉守卫及 `reasoning_content` 三重隔离（严禁进入日志、指标、审计快照或未开启外显字段的客户端响应）。SQLite 删除时开启 `PRAGMA secure_delete = ON`，经 `deleting` -> `deleted` 状态清除全树消息与分支并写入 v2 格式墓碑（`bp03r2_tombstone_v2`，同步落盘 `erasure_proof_version=2` 格式版本号与初始 `erasure_checkpoint_verified=0`），将早期/未验证历史记录保守降级为 `pending`，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过后将 `erasure_checkpoint_verified` 置为 `1`。PostgreSQL 同样执行全树原子清理与防篡改 v2 墓碑留存。
+- **实时流式、WebSocket 与受控 WebRTC 实时会话代理边界**：Chat Completions、Responses API 与会话轮次均支持纯标准库 SSE 流式传输（配 ASGI 有界队列背压、慢消费者超时与断连取消联动）。`MultiTenantAsgiAdapter` 支持纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`），握手前强制核验 `Origin`、禁止查询串传密与 `X-Veronica-Sig-Version: 2` 签名（锁定 A2/A3 轮子尚未打包 `websockets`/`wsproto`）。WebRTC 媒体/DataChannel 保持在独立的 **Realtime Session Broker（实时会话代理）** 架构边界之外。
+- **PostgreSQL 16 多副本（Option A3）**：使用租户/工作单及 Grant 粒度的 `pg_advisory_lock` / `pg_advisory_xact_lock` 实现跨副本互斥，使用乐观 CAS 版本控制共享状态快照，并在事务级建议锁下保证 Nonce 有界容量约束与启动/就绪持久表校验。
 
 ---
 
@@ -71,5 +72,5 @@ Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/ver
 
 1. **双栈零强制依赖**：核心 Python 运行时（`pyproject.toml`）与 Go 离线校验器（`tools/witness_go/go.mod`）不依赖任何第三方包；`uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 严格隔离在可选适配器中。
 2. **启动与探针 Fail-Closed**：HMAC 密钥校验先于 PostgreSQL Nonce 线程创建；全零 Ed25519 公钥、符号链接、认证模式下的存量 `UNLOGGED` Nonce 表、开启 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 时缺失外置 LLM 地址以及就绪探针临时文件删除失败均直接拒绝并无泄漏清理后台资源。
-3. **在途操作平滑排水关闭**：`MultitenantPlatformRuntime.close()` 立即拦截新请求，同时通过线程可重入租约保护已进入的调用（包括工具循环跨模块调用）安全执行完毕，并在最后一个租约退出后单次关闭运行期缓存资源与共享存储。
+3. **`RUNNING -> DRAINING -> CLOSED` 在途操作平滑排水**：`MultiTenantPlatformRuntime.close(drain_timeout_seconds=...)` 立即切换至 `DRAINING` 并拒绝新请求，在有界超时内等待在途操作（含流式 SSE、WebSocket 与嵌套工具循环）完成；若超时仍有未结束租约则安全停留在 `DRAINING` 状态而不粗暴销毁底层存储，全部排水完成后再单次关闭资源。
 4. **诚实门禁边界**：工程自检仅产出客观候选证据，绝不自动篡改 `FORMAL_CONTRACT_GATE_PASSED`、`APPLICATION_DEPENDENCY_LOCK_PASSED`、`PLATFORM_INTEGRATION_GATE_PASSED` 或 `PRODUCTION_APPROVED` 等正式治理标志。

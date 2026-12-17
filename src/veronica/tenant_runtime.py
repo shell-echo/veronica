@@ -48,14 +48,26 @@ from veronica.adapters.llm_provider_boundary import (
     LlmProviderError,
     LlmProviderPort,
     LlmToolDefinition,
+    ModelCompatibility,
     OpenAICompatibleHttpAdapter,
 )
-from veronica.adapters.mcp_server_boundary import dispatch_mcp_jsonrpc
+from veronica.adapters.mcp_server_boundary import (
+    MCP_PROTOCOL_VERSION,
+    dispatch_mcp_jsonrpc,
+    validate_mcp_protocol_header,
+)
 from veronica.adapters.openai_gateway_boundary import (
+    AgentEvent,
+    format_openai_chat_chunk_payload,
     format_openai_chat_completions_response,
     format_openai_models_response,
-    parse_openai_chat_completions_request,
+    format_openai_responses_response,
+    format_responses_sse_event,
+    format_sse_frame,
+    parse_openai_chat_completions_stream_request,
+    parse_openai_responses_request,
 )
+from veronica.adapters.store_boundary import AgentBudgetReservationPort
 from veronica.adapters.platform_state_boundary import (
     PlatformStateStorePort,
     pack_module_bp02_store,
@@ -119,6 +131,39 @@ ALLOWED_LIFECYCLE_STEPS = ('step1', 'step2', 'step3', 'step4', 'step6-7', 'step8
 
 class WorkOrderNotFoundError(LookupError):
     """Raised when a requested work order does not exist."""
+
+
+class TooManyStreamsError(RuntimeError):
+    """Raised when concurrent active stream limits are exceeded (maps to HTTP 429)."""
+
+
+def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
+    """Return True when the route is a newly introduced real-time/control endpoint requiring X-Veronica-Sig-Version: 2."""
+    m = method.upper()
+    parts = [p for p in path.split('?', 1)[0].split('/') if p]
+    if len(parts) < 4 or parts[0] != 'v1' or parts[1] != 'tenants':
+        return False
+    if m == 'POST' and len(parts) == 6 and parts[3:] == ['openai', 'v1', 'responses']:
+        return True
+    if m == 'GET' and len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'tree':
+        return True
+    if m == 'POST' and len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'branch':
+        return True
+    if m == 'POST' and len(parts) == 8 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'turns' and parts[7] == 'stream':
+        return True
+    if m == 'POST' and len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'runs' and parts[6] == 'cancel':
+        return True
+    if m == 'POST' and body and (
+        (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])
+        or (len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'turns')
+    ):
+        try:
+            doc = json.loads(body.decode('utf-8'))
+            if isinstance(doc, dict) and doc.get('stream') is True:
+                return True
+        except Exception:
+            pass
+    return False
 
 
 class WorkOrderMetadataCorruptedError(RuntimeError):
@@ -214,6 +259,10 @@ def build_default_llm_provider_from_env() -> LlmProviderPort:
 class MultiTenantPlatformRuntime:
     """Thread-safe dynamic multi-tenant / multi-work-order orchestrator over isolated SQLite store sets."""
 
+    DEFAULT_MAX_STREAMS_PER_PRINCIPAL = 4
+    DEFAULT_MAX_STREAMS_PER_TENANT = 16
+    DEFAULT_MAX_STREAMS_GLOBAL = 64
+
     def __init__(
         self,
         data_dir: Path,
@@ -224,6 +273,10 @@ class MultiTenantPlatformRuntime:
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_state_store: Optional[PlatformStateStorePort] = None,
         max_cached_agent_runners: Optional[int] = None,
+        model_compat_map: Optional[Dict[str, ModelCompatibility]] = None,
+        max_streams_per_principal: int = DEFAULT_MAX_STREAMS_PER_PRINCIPAL,
+        max_streams_per_tenant: int = DEFAULT_MAX_STREAMS_PER_TENANT,
+        max_streams_global: int = DEFAULT_MAX_STREAMS_GLOBAL,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -290,8 +343,25 @@ class MultiTenantPlatformRuntime:
                 raise ValueError('multitenant-invalid-max-cached-agent-runners')
             self._max_cached_agent_runners = max_cached_agent_runners
         self._closed = False
+        self._lifecycle_state = 'RUNNING'
+        self._drain_done_event = threading.Event()
         self._inflight_ops = 0
         self._op_thread_local = threading.local()
+        self._model_compat_map: Dict[str, ModelCompatibility] = dict(model_compat_map or {})
+        self._max_streams_per_principal = max(1, int(max_streams_per_principal))
+        self._max_streams_per_tenant = max(1, int(max_streams_per_tenant))
+        self._max_streams_global = max(1, int(max_streams_global))
+        self._active_streams_global = 0
+        self._active_streams_by_tenant: Dict[str, int] = {}
+        self._active_streams_by_principal: Dict[Tuple[str, str], int] = {}
+        self._stream_telemetry: Dict[str, int] = {
+            'started': 0,
+            'completed': 0,
+            'cancelled': 0,
+            'interrupted': 0,
+            'rejected': 0,
+            'usage_unresolved': 0,
+        }
         self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
         self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
@@ -380,10 +450,87 @@ class MultiTenantPlatformRuntime:
                 ]] = None
                 with self._registry_lock:
                     self._inflight_ops = max(0, self._inflight_ops - 1)
-                    if self._closed and self._inflight_ops == 0:
+                    if self._closed and self._inflight_ops == 0 and self._active_streams_global == 0:
                         to_close = self._collect_resources_for_close_locked()
+                        self._lifecycle_state = 'CLOSED'
+                        self._drain_done_event.set()
                 if to_close is not None:
                     self._finalize_closed_resources(*to_close)
+
+    def lifecycle_state(self) -> str:
+        with self._registry_lock:
+            return self._lifecycle_state
+
+    @contextlib.contextmanager
+    def _lease_stream_slot(self, tenant_id: str, principal_id: str):
+        p_key = (tenant_id, principal_id)
+        with self._registry_lock:
+            if self._closed or self._lifecycle_state != 'RUNNING':
+                raise RuntimeError('multitenant-runtime-closed')
+            if self._active_streams_global >= self._max_streams_global:
+                self._stream_telemetry['rejected'] += 1
+                raise TooManyStreamsError('too-many-active-streams:global')
+            if self._active_streams_by_tenant.get(tenant_id, 0) >= self._max_streams_per_tenant:
+                self._stream_telemetry['rejected'] += 1
+                raise TooManyStreamsError('too-many-active-streams:tenant')
+            if self._active_streams_by_principal.get(p_key, 0) >= self._max_streams_per_principal:
+                self._stream_telemetry['rejected'] += 1
+                raise TooManyStreamsError('too-many-active-streams:principal')
+            self._active_streams_global += 1
+            self._active_streams_by_tenant[tenant_id] = self._active_streams_by_tenant.get(tenant_id, 0) + 1
+            self._active_streams_by_principal[p_key] = self._active_streams_by_principal.get(p_key, 0) + 1
+            self._stream_telemetry['started'] += 1
+        try:
+            yield
+        finally:
+            to_close: Optional[Tuple[
+                list[FirstLoopPlatformRuntime],
+                list[GovernedModuleHost],
+                list[GovernedAgentLlmRunner],
+                Optional[PlatformStateStorePort],
+            ]] = None
+            with self._registry_lock:
+                self._active_streams_global = max(0, self._active_streams_global - 1)
+                t_cnt = self._active_streams_by_tenant.get(tenant_id, 0) - 1
+                if t_cnt <= 0:
+                    self._active_streams_by_tenant.pop(tenant_id, None)
+                else:
+                    self._active_streams_by_tenant[tenant_id] = t_cnt
+                p_cnt = self._active_streams_by_principal.get(p_key, 0) - 1
+                if p_cnt <= 0:
+                    self._active_streams_by_principal.pop(p_key, None)
+                else:
+                    self._active_streams_by_principal[p_key] = p_cnt
+                if self._closed and self._inflight_ops == 0 and self._active_streams_global == 0:
+                    to_close = self._collect_resources_for_close_locked()
+                    self._lifecycle_state = 'CLOSED'
+                    self._drain_done_event.set()
+            if to_close is not None:
+                self._finalize_closed_resources(*to_close)
+
+    @staticmethod
+    def _is_unresolved_stream_error(err_msg: str) -> bool:
+        m = str(err_msg or '')
+        return any(
+            tok in m
+            for tok in (
+                'missing-usage',
+                'incomplete',
+                'aborted',
+                'eof-before-done',
+                'fenced',
+                'unresolved',
+                'llm-provider-',
+                'agent-stream-',
+            )
+        )
+
+    def _record_stream_outcome(self, outcome: str, *, unresolved: bool = False) -> None:
+        with self._registry_lock:
+            if outcome in ('completed', 'cancelled', 'interrupted'):
+                self._stream_telemetry[outcome] = self._stream_telemetry.get(outcome, 0) + 1
+            if unresolved:
+                self._stream_telemetry['usage_unresolved'] = self._stream_telemetry.get('usage_unresolved', 0) + 1
 
     def _wo_shared_lock(self, tenant_id: str, work_order_id: str) -> contextlib.AbstractContextManager:
         if self._platform_state_store is not None:
@@ -1258,13 +1405,24 @@ class MultiTenantPlatformRuntime:
                 return runner
             if self._agent_postgres_dsn is not None:
                 pg_store = PostgresAgentStoreBundle(self._agent_postgres_dsn, t_tenant)
-                runner = GovernedAgentLlmRunner(None, t_tenant, self._llm_provider, store=pg_store)
+                runner = GovernedAgentLlmRunner(
+                    None,
+                    t_tenant,
+                    self._llm_provider,
+                    store=pg_store,
+                    model_compat_map=self._model_compat_map,
+                )
             else:
                 tenant_dir = self._tenants_root / t_tenant
                 agent_dir = self._tenant_agent_dir(t_tenant)
                 if tenant_dir.is_symlink() or agent_dir.is_symlink():
                     raise ValueError('multitenant-symlink-forbidden')
-                runner = GovernedAgentLlmRunner(agent_dir, t_tenant, self._llm_provider)
+                runner = GovernedAgentLlmRunner(
+                    agent_dir,
+                    t_tenant,
+                    self._llm_provider,
+                    model_compat_map=self._model_compat_map,
+                )
             self._agent_runners[t_tenant] = runner
             if lease:
                 self._agent_runner_inflight[runner] = 1
@@ -1452,7 +1610,9 @@ class MultiTenantPlatformRuntime:
         headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
-        grant_id, work_order_id, req = parse_openai_chat_completions_request(headers or {}, payload)
+        grant_id, work_order_id, req, stream_requested = parse_openai_chat_completions_stream_request(headers or {}, payload)
+        if stream_requested:
+            raise ValueError('openai-gateway-use-stream-handler')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             res = runner.execute_turn(
                 caller_tenant_id=caller_tenant_id,
@@ -1463,6 +1623,377 @@ class MultiTenantPlatformRuntime:
             )
         return format_openai_chat_completions_response(res, maturity=_honest_maturity())
 
+    @staticmethod
+    def _prime_byte_stream(gen: Iterator[bytes]) -> Tuple[bytes, Iterator[bytes]]:
+        try:
+            first = next(gen)
+        except BaseException:
+            try:
+                gen.close()  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            raise
+        return first, gen
+
+    def open_openai_chat_completions_stream(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+        headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[bytes, Iterator[bytes]]:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        grant_id, work_order_id, req, _ = parse_openai_chat_completions_stream_request(headers or {}, payload)
+        maturity = _honest_maturity()
+        created_unix = int(time.time())
+
+        def _gen() -> Iterator[bytes]:
+            outcome = 'interrupted'
+            unresolved_flag = False
+            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+            ) as runner:
+                turn_id = ''
+                model_out = req.model
+                role_sent = False
+                ev_gen = runner.stream_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=work_order_id,
+                    request=req,
+                    cancel_event=cancel_event,
+                )
+                try:
+                    for ev in ev_gen:
+                        if ev.event_type == 'turn_start':
+                            turn_id = ev.turn_id
+                            role_sent = True
+                            chunk = format_openai_chat_chunk_payload(
+                                turn_id=turn_id,
+                                created_unix=created_unix,
+                                model=model_out,
+                                delta={'role': 'assistant', 'content': ''},
+                                x_veronica={'run_id': (ev.payload or {}).get('run_id', ''), 'turn_id': turn_id},
+                            )
+                            yield format_sse_frame(chunk)
+                        elif ev.event_type == 'text_delta':
+                            chunk = format_openai_chat_chunk_payload(
+                                turn_id=turn_id,
+                                created_unix=created_unix,
+                                model=model_out,
+                                delta={'content': (ev.payload or {}).get('delta', '')},
+                            )
+                            yield format_sse_frame(chunk)
+                        elif ev.event_type == 'thinking_delta':
+                            chunk = format_openai_chat_chunk_payload(
+                                turn_id=turn_id,
+                                created_unix=created_unix,
+                                model=model_out,
+                                delta={'reasoning_content': (ev.payload or {}).get('delta', '')},
+                            )
+                            yield format_sse_frame(chunk)
+                        elif ev.event_type == 'tool_call_delta':
+                            pl = ev.payload or {}
+                            tc_delta: dict = {'index': int(pl.get('tool_call_index', 0)), 'type': 'function'}
+                            if pl.get('call_id'):
+                                tc_delta['id'] = pl['call_id']
+                            fn_delta: dict = {}
+                            if pl.get('name'):
+                                fn_delta['name'] = pl['name']
+                            if pl.get('arguments_delta'):
+                                fn_delta['arguments'] = pl['arguments_delta']
+                            if fn_delta:
+                                tc_delta['function'] = fn_delta
+                            chunk = format_openai_chat_chunk_payload(
+                                turn_id=turn_id,
+                                created_unix=created_unix,
+                                model=model_out,
+                                delta={'tool_calls': [tc_delta]},
+                            )
+                            yield format_sse_frame(chunk)
+                        elif ev.event_type == 'turn_end':
+                            tr = (ev.payload or {}).get('turn_result') or {}
+                            resp = tr.get('response') or {}
+                            model_out = resp.get('model', model_out)
+                            fin = resp.get('finish_reason', 'stop')
+                            usage = resp.get('usage')
+                            xv = {
+                                'tenant_id': tr.get('tenant_id'),
+                                'grant_id': tr.get('grant_id'),
+                                'work_order_id': tr.get('work_order_id'),
+                                'turn_id': tr.get('turn_id'),
+                                'provider_id': resp.get('provider_id'),
+                                'request_digest': tr.get('request_digest'),
+                                'usage_entry_digest': tr.get('usage_entry_digest'),
+                                'receipt_digest': tr.get('receipt_digest'),
+                                'remaining_budget_tokens': tr.get('remaining_budget_tokens'),
+                                'maturity': maturity,
+                            }
+                            end_chunk = format_openai_chat_chunk_payload(
+                                turn_id=turn_id,
+                                created_unix=created_unix,
+                                model=model_out,
+                                finish_reason=fin,
+                                usage=usage,
+                                x_veronica=xv,
+                            )
+                            outcome = 'completed'
+                            yield format_sse_frame(end_chunk)
+                            yield format_sse_frame('[DONE]')
+                        elif ev.event_type in ('error', 'cancelled'):
+                            err_msg = str((ev.payload or {}).get('error') or ev.event_type)
+                            if ev.event_type == 'cancelled':
+                                outcome = 'cancelled'
+                            if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
+                                unresolved_flag = True
+                            if not role_sent:
+                                raise PermissionError(err_msg) if 'budget' in err_msg or 'grant' in err_msg else LlmProviderError(err_msg)
+                            yield format_sse_frame({'error': {'message': err_msg, 'type': ev.event_type}}, event='error')
+                finally:
+                    try:
+                        ev_gen.close()  # type: ignore[attr-defined]
+                    except Exception:
+                        pass
+                    self._record_stream_outcome(outcome, unresolved=unresolved_flag)
+
+        return self._prime_byte_stream(_gen())
+
+    def execute_openai_responses(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+        headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        grant_id, work_order_id, req, stream_requested = parse_openai_responses_request(headers or {}, payload)
+        if stream_requested:
+            raise ValueError('openai-gateway-use-stream-handler')
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.execute_turn(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                work_order_id=work_order_id,
+                request=req,
+            )
+        return format_openai_responses_response(res, maturity=_honest_maturity())
+
+    def open_openai_responses_stream(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+        headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[bytes, Iterator[bytes]]:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        grant_id, work_order_id, req, _ = parse_openai_responses_request(headers or {}, payload)
+        maturity = _honest_maturity()
+        created_unix = int(time.time())
+
+        def _gen() -> Iterator[bytes]:
+            outcome = 'interrupted'
+            unresolved_flag = False
+            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+            ) as runner:
+                seq_num = 0
+                raw_turn_id = ''
+                resp_id = ''
+                item_msg_started = False
+                msg_out_idx: Optional[int] = None
+                next_out_idx = 0
+                output_order: list = []
+                fc_started: Dict[int, dict] = {}
+                text_acc: list = []
+                ev_gen = runner.stream_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=work_order_id,
+                    request=req,
+                    cancel_event=cancel_event,
+                )
+                try:
+                    for ev in ev_gen:
+                        if ev.event_type == 'turn_start':
+                            raw_turn_id = ev.turn_id
+                            resp_id = f'resp_{raw_turn_id}'
+                            base_resp = {
+                                'id': resp_id,
+                                'object': 'response',
+                                'created_at': created_unix,
+                                'status': 'in_progress',
+                                'model': req.model,
+                                'x_veronica': {'run_id': (ev.payload or {}).get('run_id', ''), 'turn_id': raw_turn_id},
+                            }
+                            yield format_responses_sse_event(event_type='response.created', sequence_number=seq_num, body={'response': base_resp})
+                            seq_num += 1
+                            yield format_responses_sse_event(event_type='response.in_progress', sequence_number=seq_num, body={'response': base_resp})
+                            seq_num += 1
+                        elif ev.event_type == 'text_delta':
+                            msg_id = f'msg_{raw_turn_id}'
+                            if not item_msg_started:
+                                item_msg_started = True
+                                msg_out_idx = next_out_idx
+                                next_out_idx += 1
+                                output_order.append(('message', None))
+                                msg_item = {'id': msg_id, 'type': 'message', 'status': 'in_progress', 'role': 'assistant', 'content': []}
+                                yield format_responses_sse_event(event_type='response.output_item.added', sequence_number=seq_num, body={'output_index': msg_out_idx, 'item': msg_item})
+                                seq_num += 1
+                                yield format_responses_sse_event(
+                                    event_type='response.content_part.added',
+                                    sequence_number=seq_num,
+                                    body={'item_id': msg_id, 'output_index': msg_out_idx, 'content_index': 0, 'part': {'type': 'output_text', 'text': '', 'annotations': []}},
+                                )
+                                seq_num += 1
+                            delta_txt = (ev.payload or {}).get('delta', '')
+                            text_acc.append(delta_txt)
+                            yield format_responses_sse_event(
+                                event_type='response.output_text.delta',
+                                sequence_number=seq_num,
+                                body={'item_id': msg_id, 'output_index': msg_out_idx, 'content_index': 0, 'delta': delta_txt},
+                            )
+                            seq_num += 1
+                        elif ev.event_type == 'tool_call_delta':
+                            pl = ev.payload or {}
+                            tc_idx = int(pl.get('tool_call_index', 0))
+                            if tc_idx not in fc_started:
+                                out_idx = next_out_idx
+                                next_out_idx += 1
+                                output_order.append(('function_call', tc_idx))
+                                fc_id = f'fc_{raw_turn_id}_{tc_idx}'
+                                fc_started[tc_idx] = {'id': fc_id, 'out_idx': out_idx, 'call_id': pl.get('call_id', ''), 'name': pl.get('name', ''), 'args': []}
+                                yield format_responses_sse_event(
+                                    event_type='response.output_item.added',
+                                    sequence_number=seq_num,
+                                    body={
+                                        'output_index': out_idx,
+                                        'item': {'id': fc_id, 'type': 'function_call', 'status': 'in_progress', 'call_id': fc_started[tc_idx]['call_id'], 'name': fc_started[tc_idx]['name'], 'arguments': ''},
+                                    },
+                                )
+                                seq_num += 1
+                            else:
+                                if pl.get('call_id') and not fc_started[tc_idx]['call_id']:
+                                    fc_started[tc_idx]['call_id'] = pl['call_id']
+                                if pl.get('name') and not fc_started[tc_idx]['name']:
+                                    fc_started[tc_idx]['name'] = pl['name']
+                            arg_delta = pl.get('arguments_delta', '')
+                            if arg_delta:
+                                fc_started[tc_idx]['args'].append(arg_delta)
+                                yield format_responses_sse_event(
+                                    event_type='response.function_call_arguments.delta',
+                                    sequence_number=seq_num,
+                                    body={'item_id': fc_started[tc_idx]['id'], 'output_index': fc_started[tc_idx]['out_idx'], 'delta': arg_delta},
+                                )
+                                seq_num += 1
+                        elif ev.event_type == 'turn_end':
+                            tr = (ev.payload or {}).get('turn_result') or {}
+                            final_tcs = list((tr.get('response') or {}).get('tool_calls') or [])
+                            msg_id = f'msg_{raw_turn_id}'
+                            if not item_msg_started and not fc_started:
+                                msg_out_idx = next_out_idx
+                                next_out_idx += 1
+                                output_order.append(('message', None))
+                                part_empty = {'type': 'output_text', 'text': '', 'annotations': []}
+                                yield format_responses_sse_event(
+                                    event_type='response.output_item.added',
+                                    sequence_number=seq_num,
+                                    body={'output_index': msg_out_idx, 'item': {'id': msg_id, 'type': 'message', 'status': 'in_progress', 'role': 'assistant', 'content': []}},
+                                )
+                                seq_num += 1
+                                yield format_responses_sse_event(
+                                    event_type='response.content_part.added',
+                                    sequence_number=seq_num,
+                                    body={'item_id': msg_id, 'output_index': msg_out_idx, 'content_index': 0, 'part': part_empty},
+                                )
+                                seq_num += 1
+                                item_msg_started = True
+                            for kind, item_key in output_order:
+                                if kind == 'message':
+                                    full_t = ''.join(text_acc)
+                                    part_done = {'type': 'output_text', 'text': full_t, 'annotations': []}
+                                    yield format_responses_sse_event(
+                                        event_type='response.output_text.done',
+                                        sequence_number=seq_num,
+                                        body={'item_id': msg_id, 'output_index': msg_out_idx, 'content_index': 0, 'text': full_t},
+                                    )
+                                    seq_num += 1
+                                    yield format_responses_sse_event(
+                                        event_type='response.content_part.done',
+                                        sequence_number=seq_num,
+                                        body={'item_id': msg_id, 'output_index': msg_out_idx, 'content_index': 0, 'part': part_done},
+                                    )
+                                    seq_num += 1
+                                    yield format_responses_sse_event(
+                                        event_type='response.output_item.done',
+                                        sequence_number=seq_num,
+                                        body={'output_index': msg_out_idx, 'item': {'id': msg_id, 'type': 'message', 'status': 'completed', 'role': 'assistant', 'content': [part_done]}},
+                                    )
+                                    seq_num += 1
+                                elif kind == 'function_call' and item_key is not None:
+                                    info = fc_started[item_key]
+                                    tc_meta = final_tcs[item_key] if item_key < len(final_tcs) and isinstance(final_tcs[item_key], dict) else {}
+                                    final_call_id = str(tc_meta.get('call_id') or info['call_id'] or '')
+                                    final_name = str(tc_meta.get('name') or info['name'] or '')
+                                    full_args = ''.join(info['args'])
+                                    yield format_responses_sse_event(
+                                        event_type='response.function_call_arguments.done',
+                                        sequence_number=seq_num,
+                                        body={'item_id': info['id'], 'output_index': info['out_idx'], 'arguments': full_args},
+                                    )
+                                    seq_num += 1
+                                    yield format_responses_sse_event(
+                                        event_type='response.output_item.done',
+                                        sequence_number=seq_num,
+                                        body={'output_index': info['out_idx'], 'item': {'id': info['id'], 'type': 'function_call', 'status': 'completed', 'call_id': final_call_id, 'name': final_name, 'arguments': full_args}},
+                                    )
+                                    seq_num += 1
+                            completed_doc = format_openai_responses_response(
+                                tr,
+                                maturity=maturity,
+                                created_unix=created_unix,
+                                output_order=output_order,
+                            )
+                            outcome = 'completed'
+                            yield format_responses_sse_event(
+                                event_type='response.completed',
+                                sequence_number=seq_num,
+                                body={'response': completed_doc},
+                            )
+                        elif ev.event_type in ('error', 'cancelled'):
+                            err_msg = str((ev.payload or {}).get('error') or ev.event_type)
+                            if ev.event_type == 'cancelled':
+                                outcome = 'cancelled'
+                            if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
+                                unresolved_flag = True
+                            ev_name = 'response.incomplete' if ev.event_type == 'cancelled' else 'response.failed'
+                            yield format_responses_sse_event(
+                                event_type=ev_name,
+                                sequence_number=seq_num,
+                                body={'response': {'id': resp_id, 'object': 'response', 'status': 'incomplete' if ev.event_type == 'cancelled' else 'failed', 'error': {'message': err_msg}}},
+                            )
+                finally:
+                    try:
+                        ev_gen.close()  # type: ignore[attr-defined]
+                    except Exception:
+                        pass
+                    self._record_stream_outcome(outcome, unresolved=unresolved_flag)
+
+        return self._prime_byte_stream(_gen())
+
     def handle_mcp_jsonrpc(
         self,
         caller_tenant_id: str,
@@ -1471,6 +2002,7 @@ class MultiTenantPlatformRuntime:
         request_obj: object,
         *,
         propagate_auth_errors: bool = True,
+        protocol_version: Optional[str] = None,
     ) -> Optional[dict]:
         return dispatch_mcp_jsonrpc(
             request_obj,
@@ -1486,7 +2018,38 @@ class MultiTenantPlatformRuntime:
             ),
             maturity=_honest_maturity(),
             propagate_auth_errors=propagate_auth_errors,
+            protocol_version=protocol_version,
         )
+
+    def resolve_mcp_http_request(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        request_obj: Any,
+        *,
+        headers: Any = None,
+    ) -> Tuple[Optional[dict], str]:
+        """Validate `MCP-Protocol-Version` HTTP header, dispatch JSON-RPC, and return `(resp_or_none, reply_version)`."""
+        header_version = validate_mcp_protocol_header(headers)
+        mcp_resp = self.handle_mcp_jsonrpc(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            request_obj,
+            propagate_auth_errors=True,
+            protocol_version=header_version,
+        )
+        reply_version = header_version or MCP_PROTOCOL_VERSION
+        if (
+            isinstance(mcp_resp, dict)
+            and isinstance(request_obj, dict)
+            and request_obj.get('method') == 'initialize'
+            and isinstance(mcp_resp.get('result'), dict)
+            and isinstance(mcp_resp['result'].get('protocolVersion'), str)
+        ):
+            reply_version = mcp_resp['result']['protocolVersion']
+        return mcp_resp, reply_version
 
     def execute_agent_tool_loop(
         self,
@@ -1730,6 +2293,199 @@ class MultiTenantPlatformRuntime:
             )
         return {**res, 'maturity': _honest_maturity()}
 
+    def get_agent_session_tree(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        allow_override = False
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+            allow_override = ('agent:grant:write' in perms) or ('agent:audit' in perms)
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.get_session_tree(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=session_id,
+                include_reasoning=False,
+                allow_tenant_admin_override=allow_override,
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def branch_agent_session(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        if not isinstance(payload, dict):
+            raise ValueError('agent-session-branch-payload-must-be-object')
+        if 'target_entry_id' not in payload:
+            raise ValueError('agent-invalid-entry-id')
+        target_entry_id = payload.get('target_entry_id')
+        expected_version = payload.get('expected_version')
+        allow_override = False
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+            allow_override = ('agent:grant:write' in perms)
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.branch_session(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=session_id,
+                target_entry_id=target_entry_id,
+                expected_version=expected_version,
+                allow_tenant_admin_override=allow_override,
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def cancel_agent_run(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        run_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('cross-tenant-access-denied')
+        admin_override = False
+        if self._rbac_policy is not None:
+            perms = self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            if 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms:
+                raise PermissionError('rbac-permission-denied:agent:turn:execute')
+            admin_override = ('agent:grant:write' in perms)
+        reason = 'user-cancelled'
+        if payload is not None:
+            if not isinstance(payload, dict):
+                raise ValueError('agent-run-cancel-payload-must-be-object')
+            if isinstance(payload.get('reason'), str) and payload['reason'].strip():
+                reason = payload['reason'].strip()[:128]
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            res = runner.request_run_cancellation(
+                run_id=run_id,
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                reason=reason,
+                allow_tenant_admin_override=admin_override,
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def open_agent_session_turn_stream(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[bytes, Iterator[bytes]]:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        if not isinstance(payload, dict):
+            raise ValueError('agent-session-turn-payload-must-be-object')
+        max_tokens = payload.get('max_tokens', 256)
+        max_steps = payload.get('max_steps', 4)
+        temperature = payload.get('temperature', 0.0)
+        if type(temperature) is bool or not isinstance(temperature, (int, float)):
+            raise ValueError('agent-turn-temperature-invalid')
+        run_id = payload.get('run_id')
+        if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
+            raise ValueError('invalid-identifier:run_id')
+
+        tool_defs = []
+        raw_tools = payload.get('tools')
+        if raw_tools is not None:
+            if not isinstance(raw_tools, list):
+                raise ValueError('agent-tool-loop-invalid-tools')
+            for t_item in raw_tools:
+                if not isinstance(t_item, dict):
+                    raise ValueError('agent-tool-loop-invalid-tools')
+                params = t_item.get('parameters', {'type': 'object', 'properties': {}})
+                if isinstance(params, dict):
+                    params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                elif isinstance(params, str):
+                    params_json = params
+                else:
+                    raise ValueError('llm-tool-parameters-must-be-object')
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name=t_item.get('name'),  # type: ignore[arg-type]
+                        description=t_item.get('description'),  # type: ignore[arg-type]
+                        parameters_json=params_json,
+                    )
+                )
+        allowed_tools = payload.get('allowed_tools')
+
+        def _gen() -> Iterator[bytes]:
+            outcome = 'interrupted'
+            unresolved_flag = False
+            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+            ) as runner:
+                ev_gen = runner.stream_session_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=session_id,
+                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                    model=payload.get('model'),  # type: ignore[arg-type]
+                    user_message=payload.get('message'),  # type: ignore[arg-type]
+                    max_tokens=max_tokens,
+                    temperature=float(temperature),
+                    tools=tuple(tool_defs),
+                    allowed_tools=allowed_tools,
+                    tool_executor=(
+                        (lambda name, args: self.invoke_module(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            name,
+                            args,
+                        ))
+                        if tool_defs
+                        else None
+                    ),
+                    max_steps=max_steps,
+                    cancel_event=cancel_event,
+                    run_id=run_id,
+                )
+                try:
+                    for ev in ev_gen:
+                        if ev.event_type == 'agent_end':
+                            outcome = 'completed'
+                        elif ev.event_type == 'cancelled':
+                            outcome = 'cancelled'
+                        elif ev.event_type == 'error':
+                            err_s = str((ev.payload or {}).get('error', ''))
+                            if self._is_unresolved_stream_error(err_s):
+                                unresolved_flag = True
+                        ev_doc = ev.to_dict()
+                        if isinstance(ev_doc.get('payload'), dict) and 'internal_reasoning_content' in ev_doc['payload']:
+                            clean_pl = dict(ev_doc['payload'])
+                            clean_pl.pop('internal_reasoning_content', None)
+                            ev_doc['payload'] = clean_pl
+                        yield format_sse_frame(ev_doc, event=ev.event_type)
+                    yield format_sse_frame('[DONE]', event='done')
+                finally:
+                    try:
+                        ev_gen.close()  # type: ignore[attr-defined]
+                    except Exception:
+                        pass
+                    self._record_stream_outcome(outcome, unresolved=unresolved_flag)
+
+        return self._prime_byte_stream(_gen())
+
     def get_agent_audit_snapshot(
         self,
         caller_tenant_id: str,
@@ -1743,14 +2499,37 @@ class MultiTenantPlatformRuntime:
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
-            return {
-                'tenant_count': len(tenants),
-                'work_order_count': len(self._owners),
-                'loaded_runtime_count': len(self._runtimes),
-                'cached_agent_runner_count': len(self._agent_runners),
-            }
+            runners = list(self._agent_runners.values())
+            work_order_count = len(self._owners)
+            loaded_runtime_count = len(self._runtimes)
+            cached_agent_runner_count = len(runners)
+            active_streams = int(self._active_streams_global)
+            telemetry = dict(self._stream_telemetry)
+            lifecycle_state = self._lifecycle_state
+        active_res = 0
+        for r in runners:
+            if isinstance(r._store, AgentBudgetReservationPort):
+                try:
+                    active_res += len(r._store.list_budget_reservations(state='active'))
+                except Exception:
+                    pass
+        return {
+            'tenant_count': len(tenants),
+            'work_order_count': work_order_count,
+            'loaded_runtime_count': loaded_runtime_count,
+            'cached_agent_runner_count': cached_agent_runner_count,
+            'active_streams': active_streams,
+            'streams_started_total': int(telemetry.get('started', 0)),
+            'streams_completed_total': int(telemetry.get('completed', 0)),
+            'streams_cancelled_total': int(telemetry.get('cancelled', 0)),
+            'streams_interrupted_total': int(telemetry.get('interrupted', 0)),
+            'streams_rejected_total': int(telemetry.get('rejected', 0)),
+            'usage_unresolved_total': int(telemetry.get('usage_unresolved', 0)),
+            'budget_reservations_active': int(active_res),
+            'lifecycle_state': lifecycle_state,
+        }
 
-    def close(self) -> None:
+    def close(self, *, drain_timeout_seconds: float = 0.0) -> None:
         to_close: Optional[Tuple[
             list[FirstLoopPlatformRuntime],
             list[GovernedModuleHost],
@@ -1758,23 +2537,30 @@ class MultiTenantPlatformRuntime:
             Optional[PlatformStateStorePort],
         ]] = None
         idle_runners: list[GovernedAgentLlmRunner] = []
+        need_wait = False
         with self._registry_lock:
             self._closed = True
-            if self._inflight_ops == 0:
+            if self._lifecycle_state == 'RUNNING':
+                self._lifecycle_state = 'DRAINING'
+            if self._inflight_ops == 0 and self._active_streams_global == 0:
                 to_close = self._collect_resources_for_close_locked()
+                self._lifecycle_state = 'CLOSED'
+                self._drain_done_event.set()
             else:
-                # Evict all cached runners on close: close idle runners now and defer active
-                # runners so concurrent leases neither double-close nor observe closed cache hits.
                 for r in list(self._agent_runners.values()):
                     if self._agent_runner_inflight.get(r, 0) > 0:
                         self._agent_runners_deferred_close.add(r)
                     else:
                         idle_runners.append(r)
                 self._agent_runners.clear()
+                need_wait = float(drain_timeout_seconds) > 0.0
         if idle_runners:
             self._finalize_closed_resources([], [], idle_runners, None)
         if to_close is not None:
             self._finalize_closed_resources(*to_close)
+        elif need_wait:
+            # Never force-close active Store/Runner instances or report CLOSED if workers remain active past timeout.
+            self._drain_done_event.wait(timeout=float(drain_timeout_seconds))
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -1885,6 +2671,14 @@ class _MultiTenantMetrics:
                 'work_order_count': counts['work_order_count'],
                 'loaded_runtime_count': counts['loaded_runtime_count'],
                 'cached_agent_runner_count': counts.get('cached_agent_runner_count', 0),
+                'active_streams': counts.get('active_streams', 0),
+                'streams_started_total': counts.get('streams_started_total', 0),
+                'streams_completed_total': counts.get('streams_completed_total', 0),
+                'streams_cancelled_total': counts.get('streams_cancelled_total', 0),
+                'streams_interrupted_total': counts.get('streams_interrupted_total', 0),
+                'streams_rejected_total': counts.get('streams_rejected_total', 0),
+                'usage_unresolved_total': counts.get('usage_unresolved_total', 0),
+                'budget_reservations_active': counts.get('budget_reservations_active', 0),
                 'requests_total': self._requests_total,
                 'requests_by_status': dict(self._requests_by_status),
                 'auth_rejections_401': self._auth_rejections_401,
@@ -1948,6 +2742,30 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_agent_turns_total Total BP03 governed agent LLM turns completed.',
         '# TYPE veronica_agent_turns_total counter',
         f"veronica_agent_turns_total {int(snapshot.get('agent_turns_total', 0))}",
+        '# HELP veronica_active_streams Currently active real-time SSE/WebSocket streams.',
+        '# TYPE veronica_active_streams gauge',
+        f"veronica_active_streams {int(snapshot.get('active_streams', 0))}",
+        '# HELP veronica_streams_started_total Total real-time streams admitted.',
+        '# TYPE veronica_streams_started_total counter',
+        f"veronica_streams_started_total {int(snapshot.get('streams_started_total', 0))}",
+        '# HELP veronica_streams_completed_total Total real-time streams settled cleanly.',
+        '# TYPE veronica_streams_completed_total counter',
+        f"veronica_streams_completed_total {int(snapshot.get('streams_completed_total', 0))}",
+        '# HELP veronica_streams_cancelled_total Total real-time streams stopped via cooperative cancellation.',
+        '# TYPE veronica_streams_cancelled_total counter',
+        f"veronica_streams_cancelled_total {int(snapshot.get('streams_cancelled_total', 0))}",
+        '# HELP veronica_streams_interrupted_total Total real-time streams interrupted before completion.',
+        '# TYPE veronica_streams_interrupted_total counter',
+        f"veronica_streams_interrupted_total {int(snapshot.get('streams_interrupted_total', 0))}",
+        '# HELP veronica_streams_rejected_total Total real-time streams rejected by concurrency limits.',
+        '# TYPE veronica_streams_rejected_total counter',
+        f"veronica_streams_rejected_total {int(snapshot.get('streams_rejected_total', 0))}",
+        '# HELP veronica_usage_unresolved_total Total dispatched executions whose final usage remained unresolved.',
+        '# TYPE veronica_usage_unresolved_total counter',
+        f"veronica_usage_unresolved_total {int(snapshot.get('usage_unresolved_total', 0))}",
+        '# HELP veronica_budget_reservations_active Active pre-call BP03R1 budget reservations.',
+        '# TYPE veronica_budget_reservations_active gauge',
+        f"veronica_budget_reservations_active {int(snapshot.get('budget_reservations_active', 0))}",
         '# HELP veronica_formal_gate_passed Honest formal gate status (0=not_executed, 1=passed).',
         '# TYPE veronica_formal_gate_passed gauge',
     ])
@@ -2068,11 +2886,16 @@ def build_openapi_schema() -> dict:
             **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'get', 'Inspect persistent BP01 agent session history or BP03R2 deletion tombstone', responses=auth_responses),
             **_op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'delete', 'BP03R2 explicit session erasure leaving immutable deletion tombstone', responses=auth_responses, request_body_schema='DeleteAgentSessionRequest', request_body_required=False),
         },
-        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='AgentSessionTurnRequest'),
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'post', 'Execute stateful multi-turn BP03/B08 governed turn within a persistent session (supports stream=true SSE)', responses={**auth_responses, '409': {'description': 'Session version/branch CAS conflict'}, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='AgentSessionTurnRequest'),
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns/stream': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns/stream', 'post', 'Stream stateful multi-turn BP03/B08 AgentEvents over SSE (requires X-Veronica-Sig-Version: 2)', responses={**auth_responses, '409': {'description': 'Session CAS conflict'}, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='AgentSessionTurnRequest'),
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/tree': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/tree', 'get', 'Inspect persistent BP01 branching session entry tree & active leaf (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/branch': _op('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/branch', 'post', 'Switch session active leaf branch with CAS & open tool-call guards (requires X-Veronica-Sig-Version: 2)', responses={**auth_responses, '409': {'description': 'Session CAS conflict'}}, request_body_schema='BranchAgentSessionRequest'),
+        '/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel': _op('/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel', 'post', 'Cooperatively cancel an owned active streaming run across replicas (requires X-Veronica-Sig-Version: 2)', responses={**auth_responses, '404': {'description': 'Run not found'}}, request_body_schema='EmptyObjectRequest', request_body_required=False),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/models': _op('/v1/tenants/{tenant_id}/openai/v1/models', 'get', 'OpenAI-compatible model list scoped to caller active BP03 grants', responses=auth_responses),
-        '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway (non-streaming subset) enforcing BP03 grant budget, allowlist, RBAC, and 3-store audit', responses={**auth_responses, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='OpenAiChatCompletionsRequest'),
-        '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host exposing active B08 modules with RBAC and module audit', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
+        '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway (sync & stream=true SSE) enforcing BP03 budget reservation, allowlist, RBAC, and audit', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='OpenAiChatCompletionsRequest'),
+        '/v1/tenants/{tenant_id}/openai/v1/responses': _op('/v1/tenants/{tenant_id}/openai/v1/responses', 'post', 'OpenAI Responses API stateless subset (sync & stream=true SSE; requires X-Veronica-Sig-Version: 2; rejects store/background/hosted tools)', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='OpenAiResponsesRequest'),
+        '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host supporting revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
     }
     schemas = {
@@ -2171,6 +2994,16 @@ def build_openapi_schema() -> dict:
                 'tools': {'type': 'array', 'items': {'$ref': '#/components/schemas/ToolDefinition'}},
                 'allowed_tools': {'type': 'array', 'items': {'type': 'string'}},
                 'max_steps': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 4},
+                'stream': {'type': 'boolean', 'default': False},
+                'run_id': {'type': 'string'},
+            },
+        },
+        'BranchAgentSessionRequest': {
+            'type': 'object',
+            'required': ['target_entry_id'],
+            'properties': {
+                'target_entry_id': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+                'expected_version': {'type': 'integer', 'minimum': 1},
             },
         },
         'OpenAiChatCompletionsRequest': {
@@ -2182,7 +3015,20 @@ def build_openapi_schema() -> dict:
                 'max_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768},
                 'max_completion_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768},
                 'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
-                'stream': {'type': 'boolean', 'enum': [False], 'description': 'Streaming is not supported; stream=true is rejected with HTTP 400.'},
+                'stream': {'type': 'boolean', 'default': False, 'description': 'When true, streams chunked SSE frames ending with usage and [DONE] after verified settlement.'},
+                'tools': {'type': 'array', 'items': {'type': 'object'}},
+            },
+        },
+        'OpenAiResponsesRequest': {
+            'type': 'object',
+            'required': ['model', 'input'],
+            'properties': {
+                'model': {'type': 'string'},
+                'input': {'oneOf': [{'type': 'string'}, {'type': 'array', 'items': {'type': 'object'}}]},
+                'instructions': {'type': 'string'},
+                'max_output_tokens': {'type': 'integer', 'minimum': 1, 'maximum': 32768},
+                'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
+                'stream': {'type': 'boolean', 'default': False},
                 'tools': {'type': 'array', 'items': {'type': 'object'}},
             },
         },
@@ -2254,20 +3100,49 @@ def _make_multitenant_handler(
         def log_message(self, format, *args):
             return
 
-        def _send_json(self, status: int, body: dict) -> None:
+        def _send_json(self, status: int, body: dict, *, extra_headers: Tuple[Tuple[str, str], ...] = ()) -> None:
             metrics.record_response(status)
             raw = json.dumps(body, sort_keys=True, ensure_ascii=False).encode('utf-8')
             self.send_response(status)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Content-Length', str(len(raw)))
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
             self.end_headers()
             self.wfile.write(raw)
 
-        def _send_empty(self, status: int) -> None:
+        def _send_empty(self, status: int, *, extra_headers: Tuple[Tuple[str, str], ...] = ()) -> None:
             metrics.record_response(status)
             self.send_response(status)
             self.send_header('Content-Length', '0')
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
             self.end_headers()
+
+        def _send_sse_stream(self, first_chunk: bytes, rest_iter) -> None:
+            metrics.record_response(200)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('X-Accel-Buffering', 'no')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            self.close_connection = True
+            try:
+                self.wfile.write(first_chunk)
+                self.wfile.flush()
+                for chunk in rest_iter:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                close_fn = getattr(rest_iter, 'close', None)
+                if callable(close_fn):
+                    try:
+                        close_fn()
+                    except Exception:
+                        pass
 
         def _send_text(
             self,
@@ -2290,6 +3165,7 @@ def _make_multitenant_handler(
             if hmac_verifier is None:
                 return
             extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+            require_v2 = is_v2_required_route(method, self.path, raw_body)
             try:
                 hmac_verifier.verify(
                     method,
@@ -2297,6 +3173,7 @@ def _make_multitenant_handler(
                     self.headers,
                     raw_body,
                     extra_signed_headers=extra,
+                    require_v2=require_v2,
                 )
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
@@ -2413,6 +3290,19 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_agent_sessions(c_tenant, c_principal, parts[2]))
                     return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/tree
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'tree'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_agent_session_tree(c_tenant, c_principal, parts[2], parts[5]))
+                    return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>
                 if (
                     len(parts) == 6
@@ -2487,8 +3377,11 @@ def _make_multitenant_handler(
             except (TypeError, ValueError):
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
-            if length < 0 or length > MAX_BODY_BYTES:
+            if length < 0:
                 self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length > MAX_BODY_BYTES:
+                self._send_json(413, {'error': 'request-body-too-large'})
                 return
             raw_body = self.rfile.read(length) if length > 0 else b''
             try:
@@ -2637,9 +3530,35 @@ def _make_multitenant_handler(
                     res = runtime.create_agent_session(c_tenant, c_principal, parts[2], payload)
                     self._send_json(200, res)
                     return
-                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/turns
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/branch
                 if (
                     len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'branch'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.branch_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/runs/<run_id>/cancel
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'runs'
+                    and parts[6] == 'cancel'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    res = runtime.cancel_agent_run(c_tenant, c_principal, parts[2], parts[5], payload)
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/turns[/stream]
+                if (
+                    (len(parts) == 7 or (len(parts) == 8 and parts[7] == 'stream'))
                     and parts[0] == 'v1'
                     and parts[1] == 'tenants'
                     and parts[3] == 'agent'
@@ -2647,6 +3566,20 @@ def _make_multitenant_handler(
                     and parts[6] == 'turns'
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
+                    want_stream = (len(parts) == 8) or (payload.get('stream') is True)
+                    if 'stream' in payload and payload['stream'] is not None and type(payload['stream']) is not bool:
+                        raise ValueError('agent-session-invalid-stream')
+                    if want_stream:
+                        first_chunk, rest_iter = runtime.open_agent_session_turn_stream(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            parts[5],
+                            payload,
+                        )
+                        metrics.record_agent_turn()
+                        self._send_sse_stream(first_chunk, rest_iter)
+                        return
                     res = runtime.execute_agent_session_turn(c_tenant, c_principal, parts[2], parts[5], payload)
                     for _ in range(int(res.get('step_count', 1))):
                         metrics.record_agent_turn()
@@ -2665,12 +3598,56 @@ def _make_multitenant_handler(
                     and parts[6] == 'completions'
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
+                    raw_hdrs = tuple(self.headers.items())
+                    if payload.get('stream') is True:
+                        first_chunk, rest_iter = runtime.open_openai_chat_completions_stream(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            payload,
+                            headers=raw_hdrs,
+                        )
+                        metrics.record_agent_turn()
+                        self._send_sse_stream(first_chunk, rest_iter)
+                        return
                     res = runtime.execute_openai_chat_completions(
                         c_tenant,
                         c_principal,
                         parts[2],
                         payload,
-                        headers=tuple(self.headers.items()),
+                        headers=raw_hdrs,
+                    )
+                    metrics.record_agent_turn()
+                    self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/openai/v1/responses
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'openai'
+                    and parts[4] == 'v1'
+                    and parts[5] == 'responses'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    raw_hdrs = tuple(self.headers.items())
+                    if payload.get('stream') is True:
+                        first_chunk, rest_iter = runtime.open_openai_responses_stream(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            payload,
+                            headers=raw_hdrs,
+                        )
+                        metrics.record_agent_turn()
+                        self._send_sse_stream(first_chunk, rest_iter)
+                        return
+                    res = runtime.execute_openai_responses(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        payload,
+                        headers=raw_hdrs,
                     )
                     metrics.record_agent_turn()
                     self._send_json(200, res)
@@ -2683,15 +3660,16 @@ def _make_multitenant_handler(
                     and parts[3] == 'mcp'
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
-                    mcp_resp = runtime.handle_mcp_jsonrpc(
+                    mcp_resp, reply_ver = runtime.resolve_mcp_http_request(
                         c_tenant,
                         c_principal,
                         parts[2],
                         payload,
-                        propagate_auth_errors=True,
+                        headers=tuple(self.headers.items()),
                     )
+                    mcp_hdrs = (('MCP-Protocol-Version', reply_ver),)
                     if mcp_resp is None:
-                        self._send_empty(202)
+                        self._send_empty(202, extra_headers=mcp_hdrs)
                         return
                     if (
                         isinstance(payload, dict)
@@ -2700,9 +3678,11 @@ def _make_multitenant_handler(
                         and mcp_resp['result'].get('isError') is False
                     ):
                         metrics.record_module_invocation()
-                    self._send_json(200, mcp_resp)
+                    self._send_json(200, mcp_resp, extra_headers=mcp_hdrs)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
+            except TooManyStreamsError as exc:
+                self._send_json(429, {'error': str(exc)})
             except _AuthHeaderMissingError as exc:
                 self._send_json(401, {'error': str(exc)})
             except PermissionError as exc:
@@ -2710,7 +3690,13 @@ def _make_multitenant_handler(
             except (WorkOrderNotFoundError, FileNotFoundError) as exc:
                 self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
-                self._send_json(400, {'error': str(exc)})
+                msg = str(exc)
+                if msg == 'agent-session-cas-conflict':
+                    self._send_json(409, {'error': msg})
+                elif msg.startswith('agent-run-not-found:'):
+                    self._send_json(404, {'error': msg})
+                else:
+                    self._send_json(400, {'error': msg})
             except LlmProviderError as exc:
                 self._send_json(502, {'error': str(exc)})
             except WorkOrderMetadataCorruptedError as exc:

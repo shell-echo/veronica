@@ -10,11 +10,17 @@ Honesty boundary: adapter implementation does NOT alter formal Gate status.
 
 from __future__ import annotations
 
+import codecs
 from dataclasses import dataclass
 import hashlib
+from http import client as httpclient
 import json
+import math
 import re
-from typing import Protocol, Tuple, runtime_checkable
+import ssl
+import threading
+import time
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Protocol, Tuple, runtime_checkable
 from urllib import error as urlerror, parse as urlparse, request as urlrequest
 
 
@@ -23,6 +29,11 @@ DEFAULT_LLM_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _ALLOWED_ROLES = frozenset(('system', 'user', 'assistant', 'tool'))
 _LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
 _TOOL_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+DEFAULT_SSE_MAX_EVENT_BYTES = 64 * 1024
+DEFAULT_TOOL_ARGS_MAX_BYTES = 32 * 1024
+DEFAULT_TOOL_ARGS_MAX_DEPTH = 16
+_REASONING_REPLAY_MODES = frozenset(('disabled', 'same_turn', 'required_for_tool_continuation'))
+_WIRE_PROTOCOLS = frozenset(('openai_chat', 'openai_responses'))
 
 
 class LlmProviderError(RuntimeError):
@@ -90,6 +101,87 @@ class LlmToolDefinition:
 
 
 @dataclass(frozen=True)
+class ModelCompatibility:
+    """Server-governed model wire capabilities and strict tri-split reasoning permissions (AP00/R13)."""
+
+    compat_id: str = 'default-safe'
+    wire_protocol: str = 'openai_chat'
+    capture_reasoning: bool = False
+    reasoning_replay: str = 'disabled'
+    expose_reasoning_to_client: bool = False
+    supports_stream_usage: bool = True
+    supports_remote_cancellation: bool = True
+    supports_store: bool = False
+
+    def __post_init__(self) -> None:
+        _require(isinstance(self.compat_id, str) and bool(self.compat_id.strip()), 'llm-compat-invalid-id')
+        _require(self.wire_protocol in _WIRE_PROTOCOLS, 'llm-compat-invalid-wire-protocol')
+        _require(self.reasoning_replay in _REASONING_REPLAY_MODES, 'llm-compat-invalid-reasoning-replay')
+        for bfield in (
+            'capture_reasoning',
+            'expose_reasoning_to_client',
+            'supports_stream_usage',
+            'supports_remote_cancellation',
+            'supports_store',
+        ):
+            _require(type(getattr(self, bfield)) is bool, f'llm-compat-invalid-{bfield}')
+
+
+DEFAULT_MODEL_COMPATIBILITY = ModelCompatibility()
+
+
+def resolve_model_compatibility(
+    model: str,
+    policy_overrides: Optional[Dict[str, ModelCompatibility]] = None,
+) -> ModelCompatibility:
+    """Resolve authoritative server-side model compatibility without accepting client overrides."""
+    if policy_overrides and model in policy_overrides:
+        override = policy_overrides[model]
+        _require(isinstance(override, ModelCompatibility), 'llm-compat-invalid-override')
+        return override
+    return DEFAULT_MODEL_COMPATIBILITY
+
+
+def _reject_dup_json_pairs(pairs: List[Tuple[str, Any]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f'llm-json-duplicate-key:{k}')
+        out[k] = v
+    return out
+
+
+def _reject_nonfinite_json(val: str) -> Any:
+    raise ValueError(f'llm-json-nonfinite-constant:{val}')
+
+
+def _check_json_depth(obj: Any, *, max_depth: int = DEFAULT_TOOL_ARGS_MAX_DEPTH, depth: int = 0) -> None:
+    if depth > max_depth:
+        raise ValueError('llm-json-max-depth-exceeded')
+    if isinstance(obj, float) and not math.isfinite(obj):
+        raise ValueError('llm-json-nonfinite-float')
+    if isinstance(obj, dict):
+        for v in obj.values():
+            _check_json_depth(v, max_depth=max_depth, depth=depth + 1)
+    elif isinstance(obj, list):
+        for v in obj:
+            _check_json_depth(v, max_depth=max_depth, depth=depth + 1)
+
+
+def strict_parse_json_object(raw: str, *, max_bytes: int = DEFAULT_TOOL_ARGS_MAX_BYTES) -> dict:
+    _require(isinstance(raw, str), 'llm-tool-call-invalid-arguments')
+    _require(len(raw.encode('utf-8')) <= max_bytes, 'llm-provider-tool-args-too-large')
+    parsed = json.loads(
+        raw,
+        object_pairs_hook=_reject_dup_json_pairs,
+        parse_constant=_reject_nonfinite_json,
+    )
+    _require(type(parsed) is dict, 'llm-tool-call-arguments-must-be-object')
+    _check_json_depth(parsed)
+    return parsed
+
+
+@dataclass(frozen=True)
 class LlmToolCall:
     call_id: str
     name: str
@@ -107,6 +199,7 @@ class LlmToolCall:
         except Exception as exc:
             raise ValueError('llm-tool-call-invalid-arguments-json') from exc
         _require(type(parsed) is dict, 'llm-tool-call-arguments-must-be-object')
+        strict_parse_json_object(self.arguments_json)
 
     def to_dict(self) -> dict:
         return {
@@ -132,10 +225,12 @@ class LlmMessage:
     content: str
     tool_call_id: str = ''
     tool_calls: Tuple[LlmToolCall, ...] = ()
+    reasoning_content: str = ''
 
     def __post_init__(self) -> None:
         _require(isinstance(self.role, str) and self.role in _ALLOWED_ROLES, 'llm-message-invalid-role')
         _require(isinstance(self.tool_call_id, str), 'llm-message-invalid-tool-call-id')
+        _require(isinstance(self.reasoning_content, str), 'llm-message-invalid-reasoning-content')
         _require(
             isinstance(self.tool_calls, tuple) and all(isinstance(tc, LlmToolCall) for tc in self.tool_calls),
             'llm-message-invalid-tool-calls',
@@ -153,12 +248,14 @@ class LlmMessage:
             else:
                 _require(isinstance(self.content, str), 'llm-message-empty-content')
 
-    def to_openai_dict(self) -> dict:
+    def to_openai_dict(self, *, include_reasoning: bool = False) -> dict:
         out: dict = {'role': self.role, 'content': self.content}
         if self.role == 'tool':
             out['tool_call_id'] = self.tool_call_id
         elif self.tool_calls:
             out['tool_calls'] = [tc.to_openai_dict() for tc in self.tool_calls]
+        if include_reasoning and self.role == 'assistant' and self.reasoning_content:
+            out['reasoning_content'] = self.reasoning_content
         return out
 
 
@@ -232,8 +329,9 @@ class LlmCompletionResponse:
     usage: LlmUsageRecord
     response_digest: str
     tool_calls: Tuple[LlmToolCall, ...] = ()
+    reasoning_content: str = ''
 
-    def to_dict(self) -> dict:
+    def to_dict(self, *, include_reasoning: bool = False) -> dict:
         out = {
             'content': self.content,
             'finish_reason': self.finish_reason,
@@ -244,7 +342,33 @@ class LlmCompletionResponse:
         }
         if self.tool_calls:
             out['tool_calls'] = [tc.to_dict() for tc in self.tool_calls]
+        if include_reasoning and self.reasoning_content:
+            out['reasoning_content'] = self.reasoning_content
         return out
+
+
+@dataclass(frozen=True)
+class LlmStreamEvent:
+    """Normalized provider/adapter streaming event decoupled from wire SSE/JSON chunks."""
+
+    event_type: str  # 'text_delta' | 'thinking_delta' | 'tool_call_delta' | 'usage' | 'completed' | 'error' | 'cancelled'
+    text_delta: str = ''
+    thinking_delta: str = ''
+    choice_index: int = 0
+    tool_call_index: int = 0
+    item_id: str = ''
+    tool_call_id: str = ''
+    tool_name: str = ''
+    arguments_delta: str = ''
+    finish_reason: str = ''
+    usage: Optional[LlmUsageRecord] = None
+    response_digest: str = ''
+    tool_calls: Tuple[LlmToolCall, ...] = ()
+    content: str = ''
+    reasoning_content: str = ''
+    error_code: str = ''
+    model: str = ''
+    provider_id: str = ''
 
 
 @runtime_checkable
@@ -253,6 +377,254 @@ class LlmProviderPort(Protocol):
 
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
         ...
+
+
+@runtime_checkable
+class StreamingLlmProviderPort(Protocol):
+    """Optional streaming provider port for true incremental SSE/chunked responses."""
+
+    def stream(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> Iterator[LlmStreamEvent]:
+        ...
+
+
+class ToolCallChunkAggregator:
+    """Strict incremental tool-call fragment aggregator keyed by stable wire slot."""
+
+    def __init__(self, *, max_arguments_bytes: int = DEFAULT_TOOL_ARGS_MAX_BYTES) -> None:
+        self._max_arguments_bytes = max_arguments_bytes
+        self._slots: Dict[Tuple[Any, ...], dict] = {}
+        self._slot_order: List[Tuple[Any, ...]] = []
+        self._id_to_slot: Dict[str, Tuple[Any, ...]] = {}
+
+    def add_delta(
+        self,
+        *,
+        slot_key: Tuple[Any, ...],
+        tool_call_id: Optional[str] = None,
+        name: Optional[str] = None,
+        arguments_delta: str = '',
+    ) -> None:
+        for idx_part in slot_key:
+            if isinstance(idx_part, int):
+                if type(idx_part) is bool or idx_part < 0 or idx_part > 64:
+                    raise LlmProviderError('llm-provider-invalid-tool-call-index')
+        slot = self._slots.get(slot_key)
+        if slot is None:
+            if len(self._slots) >= 64:
+                raise LlmProviderError('llm-provider-too-many-tool-calls')
+            slot = {'call_id': '', 'name': '', 'arg_parts': [], 'arg_bytes': 0}
+            self._slots[slot_key] = slot
+            self._slot_order.append(slot_key)
+
+        if tool_call_id is not None:
+            if not isinstance(tool_call_id, str):
+                raise LlmProviderError('llm-provider-invalid-tool-calls')
+            cleaned_id = tool_call_id.strip()
+            if cleaned_id:
+                existing_owner = self._id_to_slot.get(cleaned_id)
+                if existing_owner is not None and existing_owner != slot_key:
+                    raise LlmProviderError(f'llm-provider-duplicate-tool-call-id:{cleaned_id}')
+                if slot['call_id'] and slot['call_id'] != cleaned_id:
+                    raise LlmProviderError(f'llm-provider-tool-call-id-conflict:{cleaned_id}')
+                slot['call_id'] = cleaned_id
+                self._id_to_slot[cleaned_id] = slot_key
+
+        if name is not None:
+            if not isinstance(name, str):
+                raise LlmProviderError('llm-provider-invalid-tool-calls')
+            cleaned_name = name.strip()
+            if cleaned_name:
+                if slot['name'] and slot['name'] != cleaned_name:
+                    raise LlmProviderError(f'llm-provider-tool-name-conflict:{cleaned_name}')
+                slot['name'] = cleaned_name
+
+        if arguments_delta:
+            if not isinstance(arguments_delta, str):
+                raise LlmProviderError('llm-provider-invalid-tool-calls')
+            delta_len = len(arguments_delta.encode('utf-8'))
+            if slot['arg_bytes'] + delta_len > self._max_arguments_bytes:
+                raise LlmProviderError('llm-provider-tool-args-too-large')
+            slot['arg_parts'].append(arguments_delta)
+            slot['arg_bytes'] += delta_len
+
+    def has_pending(self) -> bool:
+        return bool(self._slots)
+
+    def finalize(self) -> Tuple[LlmToolCall, ...]:
+        out: List[LlmToolCall] = []
+        seen_ids: set = set()
+        for key in self._slot_order:
+            slot = self._slots[key]
+            raw_args = ''.join(slot['arg_parts'])
+            try:
+                strict_parse_json_object(raw_args, max_bytes=self._max_arguments_bytes)
+                tc = LlmToolCall(
+                    call_id=slot['call_id'],
+                    name=slot['name'],
+                    arguments_json=raw_args,
+                )
+            except Exception as exc:
+                raise LlmProviderError(f'llm-provider-invalid-tool-calls:{exc}') from exc
+            if tc.call_id in seen_ids:
+                raise LlmProviderError(f'llm-provider-duplicate-tool-call-id:{tc.call_id}')
+            seen_ids.add(tc.call_id)
+            out.append(tc)
+        return tuple(out)
+
+
+def _read_next_chunk(source: Any) -> bytes:
+    read1 = getattr(source, 'read1', None)
+    if callable(read1):
+        return read1(4096)
+    return source.read(4096)
+
+
+def iter_sse_events(
+    chunk_iter: Iterable[bytes],
+    *,
+    max_event_bytes: int = DEFAULT_SSE_MAX_EVENT_BYTES,
+    max_total_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
+    cancel_event: Optional[threading.Event] = None,
+    deadline_monotonic: Optional[float] = None,
+    close_on_cancel: Optional[Callable[[], None]] = None,
+) -> Iterator[dict]:
+    """Pure-stdlib incremental WHATWG SSE parser supporting CRLF/LF, chunk-split UTF-8, comments & bounds."""
+    decoder = codecs.getincrementaldecoder('utf-8')('strict')
+    line_parts: List[str] = []
+    line_bytes_cur = 0
+    pending_cr = False
+    total_decoded_bytes = 0
+    ev_event = ''
+    ev_id: Optional[str] = None
+    ev_data: List[str] = []
+    ev_bytes = 0
+
+    def _emit_event() -> Optional[dict]:
+        nonlocal ev_event, ev_id, ev_data, ev_bytes
+        if not ev_data and not ev_event and ev_id is None:
+            return None
+        evt = {
+            'event': ev_event or 'message',
+            'data': '\n'.join(ev_data),
+        }
+        if ev_id is not None:
+            evt['id'] = ev_id
+        ev_event = ''
+        ev_id = None
+        ev_data = []
+        ev_bytes = 0
+        return evt
+
+    def _process_line(line: str) -> Optional[dict]:
+        nonlocal ev_event, ev_id, ev_bytes
+        if line == '':
+            return _emit_event()
+        if line.startswith(':'):
+            return None
+        if ':' in line:
+            field, val = line.split(':', 1)
+            if val.startswith(' '):
+                val = val[1:]
+        else:
+            field, val = line, ''
+        line_bytes = len(line.encode('utf-8')) + 1
+        ev_bytes += line_bytes
+        if ev_bytes > max_event_bytes:
+            raise LlmProviderError('llm-provider-sse-event-too-large')
+        if field == 'data':
+            ev_data.append(val)
+        elif field == 'event':
+            ev_event = val
+        elif field == 'id' and '\x00' not in val:
+            ev_id = val
+        return None
+
+    def _feed_text(text: str) -> Iterator[dict]:
+        nonlocal line_parts, line_bytes_cur, pending_cr
+        idx = 0
+        n = len(text)
+        while idx < n:
+            if pending_cr:
+                pending_cr = False
+                if text[idx] == '\n':
+                    idx += 1
+                    continue
+            pos_r = text.find('\r', idx)
+            pos_n = text.find('\n', idx)
+            if pos_r == -1 and pos_n == -1:
+                seg = text[idx:]
+                line_bytes_cur += len(seg.encode('utf-8'))
+                if line_bytes_cur + ev_bytes > max_event_bytes:
+                    raise LlmProviderError('llm-provider-sse-event-too-large')
+                if seg:
+                    line_parts.append(seg)
+                break
+            if pos_r == -1:
+                pos = pos_n
+                delim = '\n'
+            elif pos_n == -1:
+                pos = pos_r
+                delim = '\r'
+            elif pos_r < pos_n:
+                pos = pos_r
+                delim = '\r'
+            else:
+                pos = pos_n
+                delim = '\n'
+            seg = text[idx:pos]
+            if seg:
+                line_bytes_cur += len(seg.encode('utf-8'))
+                if line_bytes_cur + ev_bytes > max_event_bytes:
+                    raise LlmProviderError('llm-provider-sse-event-too-large')
+                line_parts.append(seg)
+            line = ''.join(line_parts) if len(line_parts) > 1 else (line_parts[0] if line_parts else '')
+            line_parts = []
+            line_bytes_cur = 0
+            pending_cr = (delim == '\r')
+            ev = _process_line(line)
+            if ev is not None:
+                yield ev
+            idx = pos + 1
+
+    for chunk in chunk_iter:
+        if cancel_event is not None and cancel_event.is_set():
+            if callable(close_on_cancel):
+                close_on_cancel()
+            raise LlmProviderError('llm-provider-stream-cancelled')
+        if deadline_monotonic is not None and time.monotonic() > deadline_monotonic:
+            if callable(close_on_cancel):
+                close_on_cancel()
+            raise LlmProviderError('llm-provider-stream-timeout')
+        if not chunk:
+            continue
+        try:
+            decoded = decoder.decode(chunk, final=False)
+        except UnicodeDecodeError as exc:
+            raise LlmProviderError('llm-provider-invalid-utf8') from exc
+        total_decoded_bytes += len(decoded.encode('utf-8'))
+        if total_decoded_bytes > max_total_bytes:
+            raise LlmProviderError('llm-provider-response-too-large')
+        for ev in _feed_text(decoded):
+            yield ev
+
+    try:
+        tail = decoder.decode(b'', final=True)
+    except UnicodeDecodeError as exc:
+        raise LlmProviderError('llm-provider-invalid-utf8') from exc
+    if tail:
+        total_decoded_bytes += len(tail.encode('utf-8'))
+        if total_decoded_bytes > max_total_bytes:
+            raise LlmProviderError('llm-provider-response-too-large')
+        for ev in _feed_text(tail):
+            yield ev
+    if line_parts or ev_data or ev_event or (ev_id is not None):
+        raise LlmProviderError('llm-provider-stream-incomplete')
 
 
 def _build_normalized_response(
@@ -265,6 +637,7 @@ def _build_normalized_response(
     completion_tokens: int,
     total_tokens: int,
     tool_calls: Tuple[LlmToolCall, ...] = (),
+    reasoning_content: str = '',
 ) -> LlmCompletionResponse:
     usage = LlmUsageRecord(
         prompt_tokens=prompt_tokens,
@@ -282,6 +655,8 @@ def _build_normalized_response(
     }
     if tool_calls:
         digest_body['tool_calls'] = [tc.to_dict() for tc in tool_calls]
+    if reasoning_content:
+        digest_body['reasoning_content'] = reasoning_content
     return LlmCompletionResponse(
         content=content,
         finish_reason=finish_reason,
@@ -290,6 +665,7 @@ def _build_normalized_response(
         usage=usage,
         response_digest=_canonical_digest(digest_body),
         tool_calls=tool_calls,
+        reasoning_content=reasoning_content,
     )
 
 
@@ -370,7 +746,8 @@ class OpenAICompatibleHttpAdapter:
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
         try:
-            doc = json.loads(raw_resp.decode('utf-8'))
+            doc = json.loads(raw_resp.decode('utf-8'), parse_constant=_reject_nonfinite_json)
+            _check_json_depth(doc, max_depth=64)
         except Exception as exc:
             raise LlmProviderError('llm-provider-invalid-json') from exc
 
@@ -436,6 +813,282 @@ class OpenAICompatibleHttpAdapter:
         except ValueError as exc:
             raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
 
+    def _open_streaming_connection(self, payload_bytes: bytes, endpoint_path: str) -> Tuple[Any, Any]:
+        parsed = urlparse.urlsplit(f'{self._base_url}{endpoint_path}')
+        host = parsed.hostname or ''
+        port = parsed.port
+        path = parsed.path + (f'?{parsed.query}' if parsed.query else '')
+        if parsed.scheme == 'https':
+            conn = httpclient.HTTPSConnection(host, port=port, timeout=self._timeout, context=ssl.create_default_context())
+        else:
+            conn = httpclient.HTTPConnection(host, port=port, timeout=self._timeout)
+        try:
+            conn.request(
+                'POST',
+                path,
+                body=payload_bytes,
+                headers={
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
+                    'Authorization': f'Bearer {self._api_key}',
+                },
+            )
+            resp = conn.getresponse()
+            if 300 <= resp.status < 400:
+                code = resp.status
+                resp.close()
+                conn.close()
+                raise LlmProviderError(f'llm-provider-redirect-rejected:{code}')
+            if resp.status >= 400:
+                code = resp.status
+                resp.close()
+                conn.close()
+                raise LlmProviderError(f'llm-provider-http-error:{code}')
+            return conn, resp
+        except LlmProviderError:
+            raise
+        except Exception as exc:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
+
+    def stream(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> Iterator[LlmStreamEvent]:
+        _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
+        _require(isinstance(compat, ModelCompatibility), 'llm-compat-invalid-type')
+        include_reasoning_in = (compat.reasoning_replay != 'disabled')
+        wire_payload: dict = {
+            'model': request.model,
+            'messages': [m.to_openai_dict(include_reasoning=include_reasoning_in) for m in request.messages],
+            'max_tokens': request.max_tokens,
+            'temperature': float(request.temperature),
+            'stream': True,
+        }
+        if compat.supports_stream_usage:
+            wire_payload['stream_options'] = {'include_usage': True}
+        if request.tools:
+            wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
+            wire_payload['tool_choice'] = 'auto'
+        raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+        conn, resp = self._open_streaming_connection(raw_req, '/chat/completions')
+
+        def _close_conn() -> None:
+            try:
+                resp.close()
+            except Exception:
+                pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+        def _chunks() -> Iterator[bytes]:
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    _close_conn()
+                    raise LlmProviderError('llm-provider-stream-cancelled')
+                try:
+                    chunk = _read_next_chunk(resp)
+                except LlmProviderError:
+                    raise
+                except Exception as exc:
+                    raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
+                if not chunk:
+                    break
+                yield chunk
+
+        aggregator = ToolCallChunkAggregator()
+        text_parts: List[str] = []
+        reasoning_parts: List[str] = []
+        seen_usage: Optional[LlmUsageRecord] = None
+        seen_finish_reason = ''
+        saw_choice_zero = False
+        model_out = request.model
+        saw_done = False
+        deadline = time.monotonic() + (self._timeout * 4.0)
+
+        try:
+            for sse_ev in iter_sse_events(
+                _chunks(),
+                max_total_bytes=self._max_response_bytes,
+                cancel_event=cancel_event,
+                deadline_monotonic=deadline,
+                close_on_cancel=_close_conn,
+            ):
+                data_str = sse_ev['data'].strip()
+                if not data_str:
+                    continue
+                if saw_done:
+                    raise LlmProviderError('llm-provider-data-after-done')
+                if data_str == '[DONE]':
+                    if not saw_choice_zero:
+                        raise LlmProviderError('llm-provider-missing-choices')
+                    if not seen_finish_reason:
+                        raise LlmProviderError('llm-provider-stream-incomplete')
+                    saw_done = True
+                    content = ''.join(text_parts)
+                    reasoning_content = ''.join(reasoning_parts)
+                    tool_calls = aggregator.finalize() if aggregator.has_pending() else ()
+                    fin = seen_finish_reason
+                    resp_digest = ''
+                    if seen_usage is not None:
+                        norm = _build_normalized_response(
+                            content=content,
+                            finish_reason=fin,
+                            model=model_out,
+                            provider_id=self._provider_id,
+                            prompt_tokens=seen_usage.prompt_tokens,
+                            completion_tokens=seen_usage.completion_tokens,
+                            total_tokens=seen_usage.total_tokens,
+                            tool_calls=tool_calls,
+                            reasoning_content=reasoning_content,
+                        )
+                        resp_digest = norm.response_digest
+                    yield LlmStreamEvent(
+                        event_type='completed',
+                        finish_reason=fin,
+                        usage=seen_usage,
+                        response_digest=resp_digest,
+                        tool_calls=tool_calls,
+                        content=content,
+                        reasoning_content=reasoning_content,
+                        model=model_out,
+                        provider_id=self._provider_id,
+                    )
+                    continue
+                try:
+                    doc = json.loads(data_str, parse_constant=_reject_nonfinite_json)
+                    _check_json_depth(doc, max_depth=64)
+                except Exception as exc:
+                    raise LlmProviderError('llm-provider-invalid-json') from exc
+                if type(doc) is not dict:
+                    raise LlmProviderError('llm-provider-response-shape')
+                if isinstance(doc.get('model'), str) and doc['model']:
+                    model_out = doc['model']
+
+                usage_raw = doc.get('usage')
+                if usage_raw is not None:
+                    if type(usage_raw) is not dict:
+                        raise LlmProviderError('llm-provider-invalid-usage-counts')
+                    p_tok = usage_raw.get('prompt_tokens')
+                    c_tok = usage_raw.get('completion_tokens')
+                    t_tok = usage_raw.get('total_tokens')
+                    if type(p_tok) is not int or type(c_tok) is not int or type(t_tok) is not int:
+                        raise LlmProviderError('llm-provider-invalid-usage-counts')
+                    try:
+                        usage_rec = LlmUsageRecord(
+                            prompt_tokens=p_tok,
+                            completion_tokens=c_tok,
+                            total_tokens=t_tok,
+                            provider_id=self._provider_id,
+                            model=model_out,
+                        )
+                    except ValueError as exc:
+                        raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
+                    if seen_usage is not None and seen_usage != usage_rec:
+                        raise LlmProviderError('llm-provider-duplicate-terminal-event')
+                    seen_usage = usage_rec
+                    yield LlmStreamEvent(
+                        event_type='usage',
+                        usage=usage_rec,
+                        model=model_out,
+                        provider_id=self._provider_id,
+                    )
+
+                choices = doc.get('choices')
+                if choices is None:
+                    if usage_raw is None:
+                        raise LlmProviderError('llm-provider-missing-choices')
+                    continue
+                if type(choices) is not list:
+                    raise LlmProviderError('llm-provider-missing-choices')
+                for ch in choices:
+                    if type(ch) is not dict:
+                        raise LlmProviderError('llm-provider-missing-choices')
+                    ch_idx = ch.get('index', 0)
+                    if type(ch_idx) is not int or ch_idx < 0:
+                        raise LlmProviderError('llm-provider-invalid-choice-index')
+                    if ch_idx == 0:
+                        saw_choice_zero = True
+                    delta = ch.get('delta')
+                    if isinstance(delta, dict) and ch_idx == 0:
+                        if seen_finish_reason and (
+                            delta.get('reasoning_content')
+                            or delta.get('content')
+                            or delta.get('tool_calls')
+                        ):
+                            raise LlmProviderError('llm-provider-data-after-finish')
+                        r_chunk = delta.get('reasoning_content')
+                        if isinstance(r_chunk, str) and r_chunk and compat.capture_reasoning:
+                            reasoning_parts.append(r_chunk)
+                            yield LlmStreamEvent(
+                                event_type='thinking_delta',
+                                thinking_delta=r_chunk,
+                                choice_index=ch_idx,
+                                model=model_out,
+                                provider_id=self._provider_id,
+                            )
+                        c_chunk = delta.get('content')
+                        if isinstance(c_chunk, str) and c_chunk:
+                            text_parts.append(c_chunk)
+                            yield LlmStreamEvent(
+                                event_type='text_delta',
+                                text_delta=c_chunk,
+                                choice_index=ch_idx,
+                                model=model_out,
+                                provider_id=self._provider_id,
+                            )
+                        raw_tcs = delta.get('tool_calls')
+                        if raw_tcs is not None:
+                            if type(raw_tcs) is not list:
+                                raise LlmProviderError('llm-provider-invalid-tool-calls')
+                            for tc_item in raw_tcs:
+                                if type(tc_item) is not dict:
+                                    raise LlmProviderError('llm-provider-invalid-tool-calls')
+                                tc_idx = tc_item.get('index')
+                                if type(tc_idx) is not int:
+                                    raise LlmProviderError('llm-provider-invalid-tool-call-index')
+                                fn = tc_item.get('function')
+                                if fn is not None and type(fn) is not dict:
+                                    raise LlmProviderError('llm-provider-invalid-tool-calls')
+                                tc_id = tc_item.get('id')
+                                fn_name = fn.get('name') if isinstance(fn, dict) else None
+                                fn_args = fn.get('arguments', '') if isinstance(fn, dict) else ''
+                                if fn_args is None:
+                                    fn_args = ''
+                                aggregator.add_delta(
+                                    slot_key=(ch_idx, tc_idx),
+                                    tool_call_id=tc_id,
+                                    name=fn_name,
+                                    arguments_delta=fn_args,
+                                )
+                                yield LlmStreamEvent(
+                                    event_type='tool_call_delta',
+                                    choice_index=ch_idx,
+                                    tool_call_index=tc_idx,
+                                    tool_call_id=tc_id or '',
+                                    tool_name=fn_name or '',
+                                    arguments_delta=fn_args,
+                                    model=model_out,
+                                    provider_id=self._provider_id,
+                                )
+                    fr = ch.get('finish_reason')
+                    if isinstance(fr, str) and fr and ch_idx == 0:
+                        if seen_finish_reason:
+                            raise LlmProviderError('llm-provider-duplicate-terminal-event')
+                        seen_finish_reason = fr
+            if not saw_done:
+                raise LlmProviderError('llm-provider-stream-eof-before-done')
+        finally:
+            _close_conn()
+
 
 class DeterministicStubLlmAdapter:
     """Offline deterministic `LlmProviderPort` implementation for reproducible CI and local tests."""
@@ -482,4 +1135,85 @@ class DeterministicStubLlmAdapter:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             total_tokens=prompt_tokens + completion_tokens,
+        )
+
+    def stream(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> Iterator[LlmStreamEvent]:
+        _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
+        _require(isinstance(compat, ModelCompatibility), 'llm-compat-invalid-type')
+        if cancel_event is not None and cancel_event.is_set():
+            raise LlmProviderError('llm-provider-stream-cancelled')
+
+        reasoning_text = ''
+        if compat.capture_reasoning and any('[think]' in m.content for m in request.messages):
+            reasoning_text = 'stub-internal-reasoning'
+            yield LlmStreamEvent(
+                event_type='thinking_delta',
+                thinking_delta=reasoning_text,
+                model=request.model,
+                provider_id=self._provider_id,
+            )
+
+        resp = self.complete(request)
+        if resp.tool_calls:
+            for idx, tc in enumerate(resp.tool_calls):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise LlmProviderError('llm-provider-stream-cancelled')
+                args = tc.arguments_json
+                mid = max(1, len(args) // 2)
+                yield LlmStreamEvent(
+                    event_type='tool_call_delta',
+                    choice_index=0,
+                    tool_call_index=idx,
+                    tool_call_id=tc.call_id,
+                    tool_name=tc.name,
+                    arguments_delta=args[:mid],
+                    model=resp.model,
+                    provider_id=self._provider_id,
+                )
+                if args[mid:]:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise LlmProviderError('llm-provider-stream-cancelled')
+                    yield LlmStreamEvent(
+                        event_type='tool_call_delta',
+                        choice_index=0,
+                        tool_call_index=idx,
+                        arguments_delta=args[mid:],
+                        model=resp.model,
+                        provider_id=self._provider_id,
+                    )
+        elif resp.content:
+            words = resp.content.split(' ')
+            for w_idx, w in enumerate(words):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise LlmProviderError('llm-provider-stream-cancelled')
+                piece = w if w_idx == 0 else (' ' + w)
+                yield LlmStreamEvent(
+                    event_type='text_delta',
+                    text_delta=piece,
+                    choice_index=0,
+                    model=resp.model,
+                    provider_id=self._provider_id,
+                )
+        yield LlmStreamEvent(
+            event_type='usage',
+            usage=resp.usage,
+            model=resp.model,
+            provider_id=self._provider_id,
+        )
+        yield LlmStreamEvent(
+            event_type='completed',
+            finish_reason=resp.finish_reason,
+            usage=resp.usage,
+            response_digest=resp.response_digest,
+            tool_calls=resp.tool_calls,
+            content=resp.content,
+            reasoning_content=reasoning_text if compat.capture_reasoning else '',
+            model=resp.model,
+            provider_id=self._provider_id,
         )

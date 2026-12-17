@@ -15,11 +15,14 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import re
 import threading
-from typing import Callable, Iterable, Optional, Tuple
+import time
+from typing import Callable, Dict, Iterable, Iterator, Optional, Tuple
+import uuid
 
 from veronica import (
     APPLICATION_DEPENDENCY_LOCK_PASSED,
@@ -28,19 +31,33 @@ from veronica import (
     PRODUCTION_APPROVED,
 )
 from veronica.adapters.llm_provider_boundary import (
+    DEFAULT_MODEL_COMPATIBILITY,
     LlmCompletionRequest,
     LlmCompletionResponse,
     LlmMessage,
     LlmProviderError,
     LlmProviderPort,
+    LlmStreamEvent,
     LlmToolCall,
     LlmToolDefinition,
     LlmUsageRecord,
+    ModelCompatibility,
+    StreamingLlmProviderPort,
+    ToolCallChunkAggregator,
+    _build_normalized_response,
+    resolve_model_compatibility,
+    strict_parse_json_object,
 )
+from veronica.adapters.openai_gateway_boundary import AgentEvent
 from veronica.adapters.store_boundary import (
     AGENT_STORE_FILENAMES,
+    AgentBudgetReservationPort,
+    AgentRunIntentPort,
     AgentSessionStorePort,
+    AgentSessionTreePort,
     AgentStorePort,
+    AgentToolCallClaimPort,
+    AgentTurnExecutionFencePort,
     SqliteAgentStoreBundle,
 )
 
@@ -67,6 +84,14 @@ def _require(condition: bool, reason: str) -> None:
         raise ValueError(reason)
 
 
+def _accepts_kwarg(fn: object, kw: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    return kw in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 def _validate_id(val: object, label: str) -> str:
     _require(isinstance(val, str) and _SAFE_ID_RE.fullmatch(val) is not None, f'agent-invalid-{label}')
     return val
@@ -77,13 +102,19 @@ def _canonical_digest(obj: dict) -> str:
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
-def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
+def _estimate_prompt_tokens(
+    request: LlmCompletionRequest,
+    *,
+    compat: Optional[ModelCompatibility] = None,
+) -> int:
     """Uniform conservative deterministic prompt token estimate for pre-call budget checks.
 
     Applies a uniform ~4 bytes/token floor across all message roles (`system`, `user`,
-    `assistant`, `tool`) as well as `tool_calls` and `tools` definitions with zero free
-    byte allowances, preventing unspaced payload or caller-supplied history bypasses.
+    `assistant`, `tool`) as well as wire-projected `reasoning_content`, `tool_calls`, and
+    `tools` definitions with zero free byte allowances, preventing unspaced payload,
+    reasoning replay, or caller-supplied history bypasses.
     """
+    include_reasoning = compat is None or compat.reasoning_replay != 'disabled'
     total = 0
     extra_tool_bytes = 0
     for m in request.messages:
@@ -93,6 +124,11 @@ def _estimate_prompt_tokens(request: LlmCompletionRequest) -> int:
             total += max(1, words, (byte_len + 3) // 4)
         else:
             total += 1
+        rc = getattr(m, 'reasoning_content', '') or ''
+        if include_reasoning and rc:
+            r_words = len(rc.split())
+            r_bytes = len(rc.encode('utf-8'))
+            total += max(1, r_words, (r_bytes + 3) // 4)
         if m.tool_call_id:
             extra_tool_bytes += len(m.tool_call_id.encode('utf-8'))
         for tc in m.tool_calls:
@@ -121,6 +157,57 @@ def _honest_maturity() -> dict:
     }
 
 
+class _LeaseHeartbeat:
+    """Periodic lease renewal independent of downstream chunk consumption."""
+
+    def __init__(
+        self,
+        *,
+        store: AgentTurnExecutionFencePort,
+        turn_id: str,
+        execution_id: str,
+        owner_epoch: int,
+        ttl_seconds: float,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> None:
+        self._store = store
+        self._turn_id = turn_id
+        self._execution_id = execution_id
+        self._owner_epoch = owner_epoch
+        self._ttl_seconds = ttl_seconds
+        self._cancel_event = cancel_event
+        self._stop = threading.Event()
+        self.fenced = False
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        interval = max(0.05, min(self._ttl_seconds / 3.0, 5.0))
+
+        def _beat() -> None:
+            while not self._stop.wait(interval):
+                try:
+                    self._store.renew_turn_lease(
+                        turn_id=self._turn_id,
+                        execution_id=self._execution_id,
+                        owner_epoch=self._owner_epoch,
+                        lease_expires_at=time.time() + self._ttl_seconds,
+                    )
+                except Exception:
+                    self.fenced = True
+                    if self._cancel_event is not None:
+                        self._cancel_event.set()
+                    return
+
+        t = threading.Thread(target=_beat, name=f'veronica-lease-{self._turn_id}', daemon=True)
+        self._thread = t
+        t.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None and self._thread is not threading.current_thread():
+            self._thread.join(timeout=1.5)
+
+
 class GovernedAgentLlmRunner:
     """Per-tenant governed LLM execution runner over an injected or SQLite `AgentStorePort`."""
 
@@ -132,15 +219,24 @@ class GovernedAgentLlmRunner:
         *,
         store: Optional[AgentStorePort] = None,
         prompt_token_estimator: Optional[Callable[[LlmCompletionRequest], int]] = None,
+        lease_ttl_seconds: float = 30.0,
+        model_compat_map: Optional[Dict[str, ModelCompatibility]] = None,
     ) -> None:
         self._tenant_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(provider, LlmProviderPort):
             raise ValueError('agent-invalid-llm-provider')
         if prompt_token_estimator is not None and not callable(prompt_token_estimator):
             raise ValueError('agent-invalid-prompt-token-estimator')
+        if isinstance(lease_ttl_seconds, bool) or not isinstance(lease_ttl_seconds, (int, float)) or float(lease_ttl_seconds) <= 0:
+            raise ValueError('agent-invalid-lease-ttl')
         self._provider = provider
         self._prompt_token_estimator = prompt_token_estimator
+        self._lease_ttl_seconds = float(lease_ttl_seconds)
+        self._model_compat_map: Dict[str, ModelCompatibility] = dict(model_compat_map or {})
+        self._owner_id = f'runner-{uuid.uuid4().hex[:12]}'
         self._lock = threading.RLock()
+        self._run_cancel_events: Dict[str, threading.Event] = {}
+        self._session_active_runs: Dict[str, set] = {}
 
         if store is not None:
             if not isinstance(store, AgentStorePort):
@@ -236,6 +332,11 @@ class GovernedAgentLlmRunner:
                 gid = g['grant_id']
                 budget = int(g['budget_token_limit'])
                 used = int(self._store.used_tokens_for_grant(gid))
+                reserved = (
+                    int(self._store.reserved_tokens_for_grant(gid))
+                    if isinstance(self._store, AgentBudgetReservationPort)
+                    else 0
+                )
                 enriched.append({
                     'grant_id': gid,
                     'tenant_id': self._tenant_id,
@@ -244,8 +345,10 @@ class GovernedAgentLlmRunner:
                     'budget_token_limit': budget,
                     'max_tokens_per_call': int(g['max_tokens_per_call']),
                     'state': g['state'],
+                    'budget_frozen': bool(g.get('budget_frozen', False)),
                     'used_tokens': used,
-                    'remaining_tokens': max(0, budget - used),
+                    'reserved_tokens': reserved,
+                    'remaining_tokens': max(0, budget - used - reserved),
                     'overage_tokens': max(0, used - budget),
                 })
         return {
@@ -259,7 +362,104 @@ class GovernedAgentLlmRunner:
         next_seq = self._store.next_turn_seq()
         return f'{work_order_id}-turn-{next_seq:04d}'
 
-    def execute_turn(
+    def _release_lease_best_effort(self, *, turn_id: str, execution_id: str, owner_epoch: int) -> None:
+        if not isinstance(self._store, AgentTurnExecutionFencePort):
+            return
+        release_fn = getattr(self._store, 'release_turn_lease', None)
+        try:
+            if callable(release_fn):
+                release_fn(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+            else:
+                self._store.renew_turn_lease(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                    lease_expires_at=0.0,
+                )
+        except Exception:
+            pass
+
+    @staticmethod
+    def _build_request_digest(
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request: LlmCompletionRequest,
+    ) -> str:
+        serialized_msgs = []
+        for m in request.messages:
+            m_obj: dict = {'role': m.role, 'content': m.content}
+            if m.tool_call_id:
+                m_obj['tool_call_id'] = m.tool_call_id
+            if m.tool_calls:
+                m_obj['tool_calls'] = [tc.to_dict() for tc in m.tool_calls]
+            rc = getattr(m, 'reasoning_content', '') or ''
+            if rc:
+                m_obj['reasoning_content'] = rc
+            serialized_msgs.append(m_obj)
+        req_digest_body: dict = {
+            'turn_id': turn_id,
+            'grant_id': grant_id,
+            'tenant_id': tenant_id,
+            'work_order_id': work_order_id,
+            'model': request.model,
+            'max_tokens': request.max_tokens,
+            'temperature': float(request.temperature),
+            'messages': serialized_msgs,
+        }
+        if request.tools:
+            req_digest_body['tools'] = [t.to_openai_dict() for t in request.tools]
+        return _canonical_digest(req_digest_body)
+
+    def _record_terminal_fail_locked(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        error_code: str,
+        execution_id: Optional[str] = None,
+        owner_epoch: Optional[int] = None,
+        terminal_status: str = 'failed',
+    ) -> str:
+        fail_body = {
+            'turn_id': turn_id,
+            'grant_id': grant_id,
+            'tenant_id': tenant_id,
+            'work_order_id': work_order_id,
+            'status': terminal_status,
+            'request_digest': request_digest,
+            'error_code': error_code,
+        }
+        fail_digest = _canonical_digest(fail_body)
+        kwargs: dict = {
+            'turn_id': turn_id,
+            'grant_id': grant_id,
+            'tenant_id': tenant_id,
+            'work_order_id': work_order_id,
+            'request_digest': request_digest,
+            'error_code': error_code,
+            'receipt_digest': fail_digest,
+        }
+        fn = self._store.record_failed_turn
+        if execution_id is not None and _accepts_kwarg(fn, 'expected_execution_id'):
+            kwargs['expected_execution_id'] = execution_id
+        if owner_epoch is not None and _accepts_kwarg(fn, 'expected_owner_epoch'):
+            kwargs['expected_owner_epoch'] = owner_epoch
+        if terminal_status != 'failed' and _accepts_kwarg(fn, 'terminal_status'):
+            kwargs['terminal_status'] = terminal_status
+        fn(**kwargs)
+        return fail_digest
+
+    def _begin_turn_dispatch(
         self,
         *,
         caller_tenant_id: str,
@@ -267,6 +467,8 @@ class GovernedAgentLlmRunner:
         grant_id: str,
         work_order_id: str,
         request: LlmCompletionRequest,
+        cancel_check: Optional[Callable[[], bool]] = None,
+        defer_dispatch: bool = False,
     ) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -285,6 +487,8 @@ class GovernedAgentLlmRunner:
                 raise PermissionError('agent-grant-principal-mismatch')
             if grant['state'] != 'active':
                 raise PermissionError('agent-grant-revoked')
+            if bool(grant.get('budget_frozen', False)):
+                raise PermissionError('agent-grant-budget-frozen-pending-reconciliation')
             allowed_models = set(grant['allowed_models'])
             if request.model not in allowed_models:
                 raise PermissionError(f'agent-model-not-allowed:{request.model}')
@@ -292,86 +496,338 @@ class GovernedAgentLlmRunner:
             if request.max_tokens > max_per_call:
                 raise PermissionError('agent-max-tokens-exceeded')
 
+            compat = self.resolve_compat(request.model)
             budget_limit = int(grant['budget_token_limit'])
-            used_before = self._store.used_tokens_for_grant(gid)
-            est_prompt_tokens = _estimate_prompt_tokens(request)
+            used_before = int(self._store.used_tokens_for_grant(gid))
+            has_res_port = isinstance(self._store, AgentBudgetReservationPort)
+            reserved_before = int(self._store.reserved_tokens_for_grant(gid)) if has_res_port else 0
+            est_prompt_tokens = _estimate_prompt_tokens(request, compat=compat)
             if self._prompt_token_estimator is not None:
                 custom_est = self._prompt_token_estimator(request)
                 if type(custom_est) is not int or custom_est < 0:
                     raise ValueError('agent-invalid-prompt-token-estimate')
                 est_prompt_tokens = max(est_prompt_tokens, custom_est)
-            if used_before + est_prompt_tokens + request.max_tokens > budget_limit:
+            reserve_amount = est_prompt_tokens + request.max_tokens
+            if used_before + reserved_before + reserve_amount > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 
             turn_id = self._next_turn_id(wid)
-            serialized_msgs = []
-            for m in request.messages:
-                m_obj: dict = {'role': m.role, 'content': m.content}
-                if m.tool_call_id:
-                    m_obj['tool_call_id'] = m.tool_call_id
-                if m.tool_calls:
-                    m_obj['tool_calls'] = [tc.to_dict() for tc in m.tool_calls]
-                serialized_msgs.append(m_obj)
-            req_digest_body: dict = {
-                'turn_id': turn_id,
-                'grant_id': gid,
-                'tenant_id': c_tenant,
-                'work_order_id': wid,
-                'model': request.model,
-                'max_tokens': request.max_tokens,
-                'temperature': float(request.temperature),
-                'messages': serialized_msgs,
-            }
-            if request.tools:
-                req_digest_body['tools'] = [t.to_openai_dict() for t in request.tools]
-            req_digest = _canonical_digest(req_digest_body)
+            execution_id = f'exec-{uuid.uuid4().hex}'
+            owner_epoch = 1
+            req_digest = self._build_request_digest(
+                turn_id=turn_id,
+                grant_id=gid,
+                tenant_id=c_tenant,
+                work_order_id=wid,
+                request=request,
+            )
 
-            # Persist durable BP01 pending intent before external provider invocation so
-            # any crash before or between BP03R1 usage commit and BP01 finalization can
-            # be deterministically reconciled without cross-owner joint transactions.
+            # Stage A: BP01 durable pending intent (`not_dispatched`)
             rec_pending = getattr(self._store, 'record_pending_turn', None)
             if callable(rec_pending):
-                rec_pending(
-                    turn_id=turn_id,
-                    grant_id=gid,
-                    tenant_id=c_tenant,
-                    work_order_id=wid,
-                    request_digest=req_digest,
-                )
-
-            try:
-                res = self._provider.complete(request)
-                if (
-                    not isinstance(res, LlmCompletionResponse)
-                    or not isinstance(res.usage, LlmUsageRecord)
-                    or not isinstance(res.response_digest, str)
-                    or _SHA256_RE.fullmatch(res.response_digest) is None
-                ):
-                    raise LlmProviderError('agent-invalid-provider-response')
-            except Exception as exc:
-                err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
-                fail_body = {
+                lease_exp = time.time() + self._lease_ttl_seconds
+                pend_kwargs: Dict[str, Any] = {
                     'turn_id': turn_id,
                     'grant_id': gid,
                     'tenant_id': c_tenant,
                     'work_order_id': wid,
-                    'status': 'failed',
                     'request_digest': req_digest,
-                    'error_code': err_code,
                 }
-                fail_digest = _canonical_digest(fail_body)
-                self._store.record_failed_turn(
+                for opt_k, opt_v in (
+                    ('execution_id', execution_id),
+                    ('owner_id', self._owner_id),
+                    ('owner_epoch', owner_epoch),
+                    ('lease_expires_at', lease_exp),
+                    ('dispatch_state', 'not_dispatched'),
+                ):
+                    if _accepts_kwarg(rec_pending, opt_k):
+                        pend_kwargs[opt_k] = opt_v
+                rec_pending(**pend_kwargs)
+
+            # Stage B: BP03R1 local atomic budget reservation
+            if has_res_port:
+                try:
+                    res_fn = self._store.reserve_budget_tokens
+                    res_kwargs: Dict[str, Any] = {
+                        'turn_id': turn_id,
+                        'grant_id': gid,
+                        'tenant_id': c_tenant,
+                        'execution_id': execution_id,
+                        'reserved_tokens': reserve_amount,
+                        'budget_limit': budget_limit,
+                    }
+                    if _accepts_kwarg(res_fn, 'owner_epoch'):
+                        res_kwargs['owner_epoch'] = owner_epoch
+                    res_fn(**res_kwargs)
+                except ValueError as exc:
+                    if str(exc) == 'agent-budget-exceeded':
+                        self._record_terminal_fail_locked(
+                            turn_id=turn_id,
+                            grant_id=gid,
+                            tenant_id=c_tenant,
+                            work_order_id=wid,
+                            request_digest=req_digest,
+                            error_code='agent-budget-exceeded',
+                            execution_id=execution_id,
+                            owner_epoch=owner_epoch,
+                        )
+                        raise PermissionError('agent-budget-exceeded') from exc
+                    self._release_lease_best_effort(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                    raise
+                except BaseException:
+                    self._release_lease_best_effort(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                    raise
+
+            # Pre-dispatch cancellation boundary (safe to release Stage B reservation cleanly)
+            if callable(cancel_check) and cancel_check():
+                self._abort_not_dispatched_locked(
                     turn_id=turn_id,
                     grant_id=gid,
                     tenant_id=c_tenant,
                     work_order_id=wid,
                     request_digest=req_digest,
-                    error_code=err_code,
-                    receipt_digest=fail_digest,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                    error_code='agent-turn-cancelled',
+                    terminal_status='cancelled',
+                )
+                raise PermissionError('agent-turn-cancelled')
+
+            # Stage C: BP01 dispatch CAS (`not_dispatched -> dispatched`) unless deferred until provider invoke
+            if not defer_dispatch and isinstance(self._store, AgentTurnExecutionFencePort):
+                try:
+                    self._store.authorize_turn_dispatch(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                        lease_expires_at=time.time() + self._lease_ttl_seconds,
+                    )
+                except ValueError as exc:
+                    if has_res_port:
+                        try:
+                            self._store.transition_reservation_state(
+                                turn_id=turn_id,
+                                grant_id=gid,
+                                tenant_id=c_tenant,
+                                target_state='released',
+                                execution_id=execution_id,
+                                reason='dispatch-fenced',
+                            )
+                        except Exception:
+                            pass
+                    if 'agent-execution-fenced' in str(exc):
+                        raise PermissionError('agent-execution-fenced') from exc
+                    raise
+                except BaseException:
+                    self._release_lease_best_effort(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                    raise
+
+        return {
+            'turn_id': turn_id,
+            'grant_id': gid,
+            'tenant_id': c_tenant,
+            'principal_id': c_principal,
+            'work_order_id': wid,
+            'request_digest': req_digest,
+            'execution_id': execution_id,
+            'owner_epoch': owner_epoch,
+            'budget_limit': budget_limit,
+            'used_before': used_before,
+            'reserve_amount': reserve_amount,
+        }
+
+    def _authorize_deferred_dispatch(self, ctx: dict) -> None:
+        if not isinstance(self._store, AgentTurnExecutionFencePort):
+            return
+        turn_id = ctx['turn_id']
+        gid = ctx['grant_id']
+        c_tenant = ctx['tenant_id']
+        execution_id = ctx['execution_id']
+        owner_epoch = int(ctx['owner_epoch'])
+        has_res_port = isinstance(self._store, AgentBudgetReservationPort)
+        with self._lock, self._store_op_lock():
+            try:
+                self._store.authorize_turn_dispatch(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                    lease_expires_at=time.time() + self._lease_ttl_seconds,
+                )
+            except ValueError as exc:
+                if has_res_port:
+                    try:
+                        self._store.transition_reservation_state(
+                            turn_id=turn_id,
+                            grant_id=gid,
+                            tenant_id=c_tenant,
+                            target_state='released',
+                            execution_id=execution_id,
+                            reason='dispatch-fenced',
+                        )
+                    except Exception:
+                        pass
+                if 'agent-execution-fenced' in str(exc):
+                    raise PermissionError('agent-execution-fenced') from exc
+                raise
+            except BaseException:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
                 )
                 raise
 
-            # Independent BP03R1 usage ledger commit.
+    def _abort_not_dispatched_locked(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        request_digest: str,
+        execution_id: str,
+        owner_epoch: int,
+        error_code: str,
+        terminal_status: str = 'failed',
+    ) -> None:
+        self._record_terminal_fail_locked(
+            turn_id=turn_id,
+            grant_id=grant_id,
+            tenant_id=tenant_id,
+            work_order_id=work_order_id,
+            request_digest=request_digest,
+            error_code=error_code,
+            execution_id=execution_id,
+            owner_epoch=owner_epoch,
+            terminal_status=terminal_status,
+        )
+        if isinstance(self._store, AgentBudgetReservationPort):
+            self._store.transition_reservation_state(
+                turn_id=turn_id,
+                grant_id=grant_id,
+                tenant_id=tenant_id,
+                target_state='released',
+                execution_id=execution_id,
+                reason=error_code,
+            )
+
+    def _record_dispatched_failure(
+        self,
+        ctx: dict,
+        *,
+        error_code: str,
+        terminal_status: str = 'failed',
+        observed_usage: bool = False,
+    ) -> None:
+        turn_id = ctx['turn_id']
+        gid = ctx['grant_id']
+        c_tenant = ctx['tenant_id']
+        wid = ctx['work_order_id']
+        req_digest = ctx['request_digest']
+        execution_id = ctx['execution_id']
+        owner_epoch = int(ctx['owner_epoch'])
+        with self._lock, self._store_op_lock():
+            if isinstance(self._store, AgentBudgetReservationPort):
+                try:
+                    self._store.transition_reservation_state(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        target_state='unresolved',
+                        execution_id=execution_id,
+                        reason=error_code,
+                        observed_usage=observed_usage,
+                    )
+                except Exception:
+                    pass
+            try:
+                self._record_terminal_fail_locked(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code=error_code,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                    terminal_status=terminal_status,
+                )
+            except BaseException:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+                raise
+
+    def _settle_and_finalize_turn(
+        self,
+        ctx: dict,
+        *,
+        res: LlmCompletionResponse,
+        hb_fenced: bool = False,
+    ) -> dict:
+        turn_id = ctx['turn_id']
+        gid = ctx['grant_id']
+        c_tenant = ctx['tenant_id']
+        wid = ctx['work_order_id']
+        req_digest = ctx['request_digest']
+        execution_id = ctx['execution_id']
+        owner_epoch = int(ctx['owner_epoch'])
+        budget_limit = int(ctx['budget_limit'])
+        has_fence = isinstance(self._store, AgentTurnExecutionFencePort)
+
+        with self._lock, self._store_op_lock():
+            if hb_fenced:
+                if isinstance(self._store, AgentBudgetReservationPort):
+                    try:
+                        self._store.transition_reservation_state(
+                            turn_id=turn_id,
+                            grant_id=gid,
+                            tenant_id=c_tenant,
+                            target_state='unresolved',
+                            reason='execution-fenced-during-provider',
+                            observed_usage=True,
+                        )
+                    except Exception:
+                        pass
+                raise PermissionError('agent-execution-fenced')
+
+            if has_fence:
+                rec = self._store.get_turn_record(turn_id)
+                if (
+                    rec is None
+                    or rec['status'] != 'pending'
+                    or rec['execution_id'] != execution_id
+                    or int(rec['owner_epoch']) != owner_epoch
+                ):
+                    if isinstance(self._store, AgentBudgetReservationPort):
+                        try:
+                            self._store.transition_reservation_state(
+                                turn_id=turn_id,
+                                grant_id=gid,
+                                tenant_id=c_tenant,
+                                target_state='unresolved',
+                                reason='execution-fenced-before-settlement',
+                                observed_usage=True,
+                            )
+                        except Exception:
+                            pass
+                    raise PermissionError('agent-execution-fenced')
+
+            # Stage E: independent BP03R1 local atomic usage commit + reservation settlement
             usage_body = {
                 'turn_id': turn_id,
                 'grant_id': gid,
@@ -385,45 +841,101 @@ class GovernedAgentLlmRunner:
                 'response_digest': res.response_digest,
             }
             usage_digest = _canonical_digest(usage_body)
-            self._store.record_usage_entry(
-                turn_id=turn_id,
-                grant_id=gid,
-                tenant_id=c_tenant,
-                work_order_id=wid,
-                provider_id=res.provider_id,
-                model=res.model,
-                prompt_tokens=res.usage.prompt_tokens,
-                completion_tokens=res.usage.completion_tokens,
-                total_tokens=res.usage.total_tokens,
-                response_digest=res.response_digest,
-                entry_digest=usage_digest,
-            )
+            try:
+                if isinstance(self._store, AgentBudgetReservationPort):
+                    settle_fn = self._store.commit_usage_and_settle_reservation
+                    settle_kwargs: Dict[str, Any] = {
+                        'turn_id': turn_id,
+                        'grant_id': gid,
+                        'tenant_id': c_tenant,
+                        'work_order_id': wid,
+                        'provider_id': res.provider_id,
+                        'model': res.model,
+                        'prompt_tokens': res.usage.prompt_tokens,
+                        'completion_tokens': res.usage.completion_tokens,
+                        'total_tokens': res.usage.total_tokens,
+                        'response_digest': res.response_digest,
+                        'entry_digest': usage_digest,
+                        'execution_id': execution_id,
+                        'observed_usage': True,
+                    }
+                    if _accepts_kwarg(settle_fn, 'owner_epoch'):
+                        settle_kwargs['owner_epoch'] = owner_epoch
+                    settle_fn(**settle_kwargs)
+                else:
+                    self._store.record_usage_entry(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        provider_id=res.provider_id,
+                        model=res.model,
+                        prompt_tokens=res.usage.prompt_tokens,
+                        completion_tokens=res.usage.completion_tokens,
+                        total_tokens=res.usage.total_tokens,
+                        response_digest=res.response_digest,
+                        entry_digest=usage_digest,
+                    )
+            except ValueError as exc:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+                if 'agent-execution-fenced' in str(exc):
+                    raise PermissionError('agent-execution-fenced') from exc
+                raise
+            except BaseException:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+                raise
 
-            used_after = used_before + res.usage.total_tokens
+            used_up_to = getattr(self._store, 'used_tokens_for_grant_up_to_turn', None)
+            used_after = (
+                int(used_up_to(gid, turn_id))
+                if callable(used_up_to)
+                else int(self._store.used_tokens_for_grant(gid))
+            )
+            reserved_after = (
+                int(self._store.reserved_tokens_for_grant(gid))
+                if isinstance(self._store, AgentBudgetReservationPort)
+                else 0
+            )
             if used_after > budget_limit:
                 err_code = 'agent-budget-exceeded-post-call'
-                fail_body = {
-                    'turn_id': turn_id,
-                    'grant_id': gid,
-                    'tenant_id': c_tenant,
-                    'work_order_id': wid,
-                    'status': 'failed',
-                    'request_digest': req_digest,
-                    'error_code': err_code,
-                }
-                fail_digest = _canonical_digest(fail_body)
-                self._store.record_failed_turn(
-                    turn_id=turn_id,
-                    grant_id=gid,
-                    tenant_id=c_tenant,
-                    work_order_id=wid,
-                    request_digest=req_digest,
-                    error_code=err_code,
-                    receipt_digest=fail_digest,
-                )
+                try:
+                    self._record_terminal_fail_locked(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        request_digest=req_digest,
+                        error_code=err_code,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                except ValueError as exc:
+                    self._release_lease_best_effort(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                    if 'agent-execution-fenced' in str(exc):
+                        raise PermissionError('agent-execution-fenced') from exc
+                    raise
+                except BaseException:
+                    self._release_lease_best_effort(
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        owner_epoch=owner_epoch,
+                    )
+                    raise
                 raise PermissionError('agent-budget-exceeded')
 
-            # Independent BP01 turn receipt commit.
+            # Stage F: independent BP01 turn receipt commit.
             rcpt_body = {
                 'turn_id': turn_id,
                 'grant_id': gid,
@@ -435,29 +947,591 @@ class GovernedAgentLlmRunner:
                 'usage_entry_digest': usage_digest,
             }
             rcpt_digest = _canonical_digest(rcpt_body)
-            self._store.record_completed_turn(
-                turn_id=turn_id,
-                grant_id=gid,
-                tenant_id=c_tenant,
-                work_order_id=wid,
-                request_digest=req_digest,
-                response_digest=res.response_digest,
-                usage_entry_digest=usage_digest,
-                receipt_digest=rcpt_digest,
-            )
+            comp_kwargs: dict = {
+                'turn_id': turn_id,
+                'grant_id': gid,
+                'tenant_id': c_tenant,
+                'work_order_id': wid,
+                'request_digest': req_digest,
+                'response_digest': res.response_digest,
+                'usage_entry_digest': usage_digest,
+                'receipt_digest': rcpt_digest,
+            }
+            comp_fn = self._store.record_completed_turn
+            if has_fence:
+                if _accepts_kwarg(comp_fn, 'expected_execution_id'):
+                    comp_kwargs['expected_execution_id'] = execution_id
+                if _accepts_kwarg(comp_fn, 'expected_owner_epoch'):
+                    comp_kwargs['expected_owner_epoch'] = owner_epoch
+            try:
+                comp_fn(**comp_kwargs)
+            except ValueError as exc:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+                if 'agent-execution-fenced' in str(exc):
+                    raise PermissionError('agent-execution-fenced') from exc
+                raise
+            except BaseException:
+                self._release_lease_best_effort(
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=owner_epoch,
+                )
+                raise
 
             return {
                 'turn_id': turn_id,
                 'grant_id': gid,
                 'tenant_id': c_tenant,
                 'work_order_id': wid,
+                'execution_id': execution_id,
                 'status': 'completed',
                 'response': res.to_dict(),
                 'request_digest': req_digest,
                 'usage_entry_digest': usage_digest,
                 'receipt_digest': rcpt_digest,
-                'remaining_budget_tokens': budget_limit - used_after,
+                'remaining_budget_tokens': max(0, budget_limit - used_after - reserved_after),
             }
+
+    def execute_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        grant_id: str,
+        work_order_id: str,
+        request: LlmCompletionRequest,
+    ) -> dict:
+        ctx = self._begin_turn_dispatch(
+            caller_tenant_id=caller_tenant_id,
+            caller_principal_id=caller_principal_id,
+            grant_id=grant_id,
+            work_order_id=work_order_id,
+            request=request,
+        )
+
+        hb: Optional[_LeaseHeartbeat] = None
+        if isinstance(self._store, AgentTurnExecutionFencePort):
+            hb = _LeaseHeartbeat(
+                store=self._store,
+                turn_id=ctx['turn_id'],
+                execution_id=ctx['execution_id'],
+                owner_epoch=int(ctx['owner_epoch']),
+                ttl_seconds=self._lease_ttl_seconds,
+            )
+            hb.start()
+
+        try:
+            try:
+                res = self._provider.complete(request)
+                if (
+                    not isinstance(res, LlmCompletionResponse)
+                    or not isinstance(res.usage, LlmUsageRecord)
+                    or not isinstance(res.response_digest, str)
+                    or _SHA256_RE.fullmatch(res.response_digest) is None
+                ):
+                    raise LlmProviderError('agent-invalid-provider-response')
+            except Exception as exc:
+                if hb is not None:
+                    hb.stop()
+                    hb = None
+                err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
+                try:
+                    self._record_dispatched_failure(ctx, error_code=err_code, observed_usage=False)
+                except ValueError as fence_exc:
+                    if 'agent-execution-fenced' in str(fence_exc):
+                        raise PermissionError('agent-execution-fenced') from exc
+                    raise
+                raise
+        finally:
+            if hb is not None:
+                hb.stop()
+
+        return self._settle_and_finalize_turn(
+            ctx,
+            res=res,
+            hb_fenced=bool(hb.fenced) if hb is not None else False,
+        )
+
+    def resolve_compat(self, model: str) -> ModelCompatibility:
+        return resolve_model_compatibility(model, self._model_compat_map)
+
+    def register_run_intent(
+        self,
+        *,
+        run_id: str,
+        principal_id: str,
+        session_id: str = '',
+        execution_id: str = '',
+        cancel_event: Optional[threading.Event] = None,
+    ) -> threading.Event:
+        rid = _validate_id(run_id, 'run_id')
+        ev = cancel_event if cancel_event is not None else threading.Event()
+        with self._lock, self._store_op_lock():
+            if isinstance(self._store, AgentRunIntentPort):
+                reg_fn = self._store.register_run_intent
+                reg_kwargs: Dict[str, Any] = {
+                    'run_id': rid,
+                    'tenant_id': self._tenant_id,
+                    'principal_id': principal_id,
+                    'session_id': session_id,
+                }
+                if _accepts_kwarg(reg_fn, 'execution_id'):
+                    reg_kwargs['execution_id'] = execution_id
+                rec = reg_fn(**reg_kwargs)
+                if rec.get('cancel_requested'):
+                    ev.set()
+            elif rid in self._run_cancel_events:
+                raise ValueError(f'agent-run-id-conflict:{rid}')
+            self._run_cancel_events[rid] = ev
+            if session_id:
+                self._session_active_runs.setdefault(session_id, set()).add(rid)
+        return ev
+
+    def is_run_cancelled(self, run_id: str) -> bool:
+        with self._lock:
+            ev = self._run_cancel_events.get(run_id)
+            if ev is not None and ev.is_set():
+                return True
+        if isinstance(self._store, AgentRunIntentPort):
+            try:
+                if self._store.is_run_cancellation_requested(tenant_id=self._tenant_id, run_id=run_id):
+                    with self._lock:
+                        ev2 = self._run_cancel_events.get(run_id)
+                        if ev2 is not None:
+                            ev2.set()
+                    return True
+            except Exception:
+                pass
+        return False
+
+    def request_run_cancellation(
+        self,
+        *,
+        run_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        reason: str = 'user-cancelled',
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        rid = _validate_id(run_id, 'run_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-run-tenant-mismatch')
+        with self._lock, self._store_op_lock():
+            if not isinstance(self._store, AgentRunIntentPort):
+                ev = self._run_cancel_events.get(rid)
+                if ev is None:
+                    raise ValueError(f'agent-run-not-found:{rid}')
+                ev.set()
+                return {
+                    'tenant_id': c_tenant,
+                    'run_id': rid,
+                    'principal_id': c_principal,
+                    'cancel_requested': True,
+                    'cancel_reason': reason,
+                }
+            res = self._store.request_run_cancellation(
+                run_id=rid,
+                caller_tenant_id=c_tenant,
+                caller_principal_id=c_principal,
+                reason=reason,
+                allow_tenant_admin_override=bool(allow_tenant_admin_override),
+            )
+            ev = self._run_cancel_events.get(rid)
+            if ev is not None and res.get('cancel_requested'):
+                ev.set()
+            return res
+
+    def complete_run_intent(
+        self,
+        *,
+        run_id: str,
+        final_state: str,
+        session_id: str = '',
+        execution_id: Optional[str] = None,
+        principal_id: Optional[str] = None,
+    ) -> None:
+        if isinstance(self._store, AgentRunIntentPort):
+            with self._lock, self._store_op_lock():
+                cmp_intent_fn = self._store.complete_run_intent
+                cmp_intent_kwargs: Dict[str, Any] = {
+                    'tenant_id': self._tenant_id,
+                    'run_id': run_id,
+                    'final_state': final_state,
+                }
+                for opt_k, opt_v in (
+                    ('execution_id', execution_id),
+                    ('principal_id', principal_id),
+                ):
+                    if _accepts_kwarg(cmp_intent_fn, opt_k):
+                        cmp_intent_kwargs[opt_k] = opt_v
+                cmp_intent_fn(**cmp_intent_kwargs)
+        with self._lock:
+            self._run_cancel_events.pop(run_id, None)
+            if session_id and session_id in self._session_active_runs:
+                self._session_active_runs[session_id].discard(run_id)
+                if not self._session_active_runs[session_id]:
+                    self._session_active_runs.pop(session_id, None)
+
+    def stream_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        grant_id: str,
+        work_order_id: str,
+        request: LlmCompletionRequest,
+        cancel_event: Optional[threading.Event] = None,
+        run_id: Optional[str] = None,
+        parent_run_id: Optional[str] = None,
+    ) -> Iterator[AgentEvent]:
+        """Execute a governed streaming turn yielding separated `AgentEvent`s with strict Stage A-F accounting."""
+        compat = self.resolve_compat(request.model)
+        eff_run_id = run_id or f'run-{uuid.uuid4().hex[:12]}'
+        exec_intent_id = f'runexec-{uuid.uuid4().hex[:16]}'
+        ev_cancel = self.register_run_intent(
+            run_id=eff_run_id,
+            principal_id=caller_principal_id,
+            execution_id=exec_intent_id,
+            cancel_event=cancel_event,
+        )
+
+        def _is_cancelled() -> bool:
+            return (
+                ev_cancel.is_set()
+                or self.is_run_cancelled(eff_run_id)
+                or (bool(parent_run_id) and self.is_run_cancelled(parent_run_id))  # type: ignore[arg-type]
+            )
+
+        try:
+            ctx = self._begin_turn_dispatch(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                work_order_id=work_order_id,
+                request=request,
+                cancel_check=_is_cancelled,
+                defer_dispatch=True,
+            )
+        except BaseException as exc:
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='cancelled' if 'cancelled' in str(exc) else 'failed',
+                    execution_id=exec_intent_id,
+                    principal_id=caller_principal_id,
+                )
+            except Exception:
+                pass
+            raise
+
+        turn_id = ctx['turn_id']
+        execution_id = ctx['execution_id']
+        seq = 1
+        hb: Optional[_LeaseHeartbeat] = None
+        settled_or_closed = False
+        provider_dispatched = False
+        try:
+            yield AgentEvent(
+                event_type='turn_start',
+                turn_id=turn_id,
+                execution_id=execution_id,
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'model': request.model,
+                    'grant_id': ctx['grant_id'],
+                    'work_order_id': ctx['work_order_id'],
+                },
+            )
+            seq += 1
+
+            if _is_cancelled():
+                ev_cancel.set()
+                raise PermissionError('agent-turn-cancelled')
+
+            self._authorize_deferred_dispatch(ctx)
+            provider_dispatched = True
+            if isinstance(self._store, AgentTurnExecutionFencePort):
+                hb = _LeaseHeartbeat(
+                    store=self._store,
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=int(ctx['owner_epoch']),
+                    ttl_seconds=self._lease_ttl_seconds,
+                    cancel_event=ev_cancel,
+                )
+                hb.start()
+
+            agg = ToolCallChunkAggregator()
+            text_parts: list = []
+            reasoning_parts: list = []
+            seen_usage: Optional[LlmUsageRecord] = None
+            finish_reason = ''
+            model_out = request.model
+            provider_id_out = 'provider'
+            saw_terminal = False
+
+            if isinstance(self._provider, StreamingLlmProviderPort):
+                event_iter = self._provider.stream(request, cancel_event=ev_cancel, compat=compat)
+                for p_ev in event_iter:
+                    if _is_cancelled() or (hb is not None and hb.fenced):
+                        ev_cancel.set()
+                        raise PermissionError('agent-execution-fenced' if (hb is not None and hb.fenced) else 'agent-turn-cancelled')
+                    if p_ev.model:
+                        model_out = p_ev.model
+                    if p_ev.provider_id:
+                        provider_id_out = p_ev.provider_id
+                    if p_ev.event_type == 'text_delta':
+                        text_parts.append(p_ev.text_delta)
+                        yield AgentEvent(
+                            event_type='text_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={'delta': p_ev.text_delta, 'choice_index': p_ev.choice_index},
+                        )
+                        seq += 1
+                    elif p_ev.event_type == 'thinking_delta':
+                        if compat.capture_reasoning and p_ev.thinking_delta:
+                            reasoning_parts.append(p_ev.thinking_delta)
+                            if compat.expose_reasoning_to_client:
+                                yield AgentEvent(
+                                    event_type='thinking_delta',
+                                    turn_id=turn_id,
+                                    execution_id=execution_id,
+                                    seq=seq,
+                                    payload={'delta': p_ev.thinking_delta},
+                                )
+                                seq += 1
+                    elif p_ev.event_type == 'tool_call_delta':
+                        agg.add_delta(
+                            slot_key=(p_ev.choice_index, p_ev.tool_call_index),
+                            tool_call_id=p_ev.tool_call_id or None,
+                            name=p_ev.tool_name or None,
+                            arguments_delta=p_ev.arguments_delta,
+                        )
+                        yield AgentEvent(
+                            event_type='tool_call_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={
+                                'choice_index': p_ev.choice_index,
+                                'tool_call_index': p_ev.tool_call_index,
+                                'call_id': p_ev.tool_call_id,
+                                'name': p_ev.tool_name,
+                                'arguments_delta': p_ev.arguments_delta,
+                            },
+                        )
+                        seq += 1
+                    elif p_ev.event_type == 'usage':
+                        if p_ev.usage is not None:
+                            seen_usage = p_ev.usage
+                    elif p_ev.event_type == 'completed':
+                        saw_terminal = True
+                        if p_ev.usage is not None:
+                            seen_usage = p_ev.usage
+                        finish_reason = p_ev.finish_reason or finish_reason
+                        if p_ev.tool_calls and not agg.has_pending():
+                            for idx, tc in enumerate(p_ev.tool_calls):
+                                agg.add_delta(
+                                    slot_key=(0, idx),
+                                    tool_call_id=tc.call_id,
+                                    name=tc.name,
+                                    arguments_delta=tc.arguments_json,
+                                )
+            else:
+                res_sync = self._provider.complete(request)
+                if (
+                    not isinstance(res_sync, LlmCompletionResponse)
+                    or not isinstance(res_sync.usage, LlmUsageRecord)
+                    or _SHA256_RE.fullmatch(res_sync.response_digest) is None
+                ):
+                    raise LlmProviderError('agent-invalid-provider-response')
+                model_out = res_sync.model
+                provider_id_out = res_sync.provider_id
+                finish_reason = res_sync.finish_reason
+                if res_sync.content:
+                    text_parts.append(res_sync.content)
+                    yield AgentEvent(
+                        event_type='text_delta',
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        seq=seq,
+                        payload={'delta': res_sync.content, 'choice_index': 0},
+                    )
+                    seq += 1
+                if res_sync.tool_calls:
+                    for idx, tc in enumerate(res_sync.tool_calls):
+                        agg.add_delta(
+                            slot_key=(0, idx),
+                            tool_call_id=tc.call_id,
+                            name=tc.name,
+                            arguments_delta=tc.arguments_json,
+                        )
+                        yield AgentEvent(
+                            event_type='tool_call_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={
+                                'choice_index': 0,
+                                'tool_call_index': idx,
+                                'call_id': tc.call_id,
+                                'name': tc.name,
+                                'arguments_delta': tc.arguments_json,
+                            },
+                        )
+                        seq += 1
+                seen_usage = res_sync.usage
+                saw_terminal = True
+
+            if hb is not None:
+                hb.stop()
+                hb_fenced = bool(hb.fenced)
+                hb = None
+            else:
+                hb_fenced = False
+
+            if not saw_terminal:
+                raise LlmProviderError('llm-provider-stream-incomplete')
+            if seen_usage is None:
+                raise LlmProviderError('llm-provider-missing-usage')
+
+            tool_calls = agg.finalize() if agg.has_pending() else ()
+            content_final = ''.join(text_parts)
+            reasoning_final = ''.join(reasoning_parts) if compat.capture_reasoning else ''
+            eff_finish = finish_reason or ('tool_calls' if tool_calls else 'stop')
+            norm_res = _build_normalized_response(
+                content=content_final,
+                finish_reason=eff_finish,
+                model=model_out,
+                provider_id=provider_id_out,
+                prompt_tokens=seen_usage.prompt_tokens,
+                completion_tokens=seen_usage.completion_tokens,
+                total_tokens=seen_usage.total_tokens,
+                tool_calls=tool_calls,
+                reasoning_content=reasoning_final,
+            )
+            turn_res = self._settle_and_finalize_turn(ctx, res=norm_res, hb_fenced=hb_fenced)
+            settled_or_closed = True
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='completed',
+                    execution_id=exec_intent_id,
+                    principal_id=caller_principal_id,
+                )
+            except Exception:
+                pass
+            yield AgentEvent(
+                event_type='turn_end',
+                turn_id=turn_id,
+                execution_id=execution_id,
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'turn_result': turn_res,
+                    'reasoning_content': reasoning_final if compat.expose_reasoning_to_client else '',
+                    'internal_reasoning_content': reasoning_final if compat.capture_reasoning else '',
+                },
+            )
+        except BaseException as exc:
+            if hb is not None:
+                hb.stop()
+                hb = None
+            if not settled_or_closed:
+                is_cancel = isinstance(exc, GeneratorExit) or 'cancelled' in str(exc)
+                err_code = (
+                    'agent-stream-client-disconnected'
+                    if isinstance(exc, GeneratorExit)
+                    else (str(exc) if str(exc) else type(exc).__name__)
+                )
+                try:
+                    if not provider_dispatched:
+                        with self._lock, self._store_op_lock():
+                            self._abort_not_dispatched_locked(
+                                turn_id=turn_id,
+                                grant_id=ctx['grant_id'],
+                                tenant_id=ctx['tenant_id'],
+                                work_order_id=ctx['work_order_id'],
+                                request_digest=ctx['request_digest'],
+                                execution_id=execution_id,
+                                owner_epoch=int(ctx['owner_epoch']),
+                                error_code=err_code,
+                                terminal_status='cancelled' if is_cancel else 'failed',
+                            )
+                    else:
+                        self._record_dispatched_failure(
+                            ctx,
+                            error_code=err_code,
+                            terminal_status='cancelled' if is_cancel else 'failed',
+                            observed_usage=False,
+                        )
+                except Exception:
+                    pass
+                settled_or_closed = True
+                try:
+                    self.complete_run_intent(
+                        run_id=eff_run_id,
+                        final_state='cancelled' if is_cancel else 'failed',
+                        execution_id=exec_intent_id,
+                        principal_id=caller_principal_id,
+                    )
+                except Exception:
+                    pass
+                if not isinstance(exc, GeneratorExit):
+                    yield AgentEvent(
+                        event_type='cancelled' if is_cancel else 'error',
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        seq=seq,
+                        payload={'run_id': eff_run_id, 'error': err_code},
+                    )
+            if isinstance(exc, GeneratorExit):
+                return
+        finally:
+            if hb is not None:
+                hb.stop()
+            if not settled_or_closed:
+                try:
+                    if not provider_dispatched:
+                        with self._lock, self._store_op_lock():
+                            self._abort_not_dispatched_locked(
+                                turn_id=turn_id,
+                                grant_id=ctx['grant_id'],
+                                tenant_id=ctx['tenant_id'],
+                                work_order_id=ctx['work_order_id'],
+                                request_digest=ctx['request_digest'],
+                                execution_id=execution_id,
+                                owner_epoch=int(ctx['owner_epoch']),
+                                error_code='agent-stream-aborted',
+                                terminal_status='failed',
+                            )
+                    else:
+                        self._record_dispatched_failure(
+                            ctx,
+                            error_code='agent-stream-aborted',
+                            terminal_status='failed',
+                            observed_usage=False,
+                        )
+                except Exception:
+                    pass
+                try:
+                    self.complete_run_intent(
+                        run_id=eff_run_id,
+                        final_state='failed',
+                        execution_id=exec_intent_id,
+                        principal_id=caller_principal_id,
+                    )
+                except Exception:
+                    pass
 
     def execute_tool_loop(
         self,
@@ -475,6 +1549,8 @@ class GovernedAgentLlmRunner:
         max_tokens: int = 256,
         temperature: float = 0.0,
         _appended_messages_out: Optional[list] = None,
+        _session_id: str = '',
+        _session_verify_fn: Optional[Callable[[], bool]] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -534,6 +1610,7 @@ class GovernedAgentLlmRunner:
                             'content': msg.content,
                             'tool_call_id': msg.tool_call_id,
                             'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
+                            'model': model if msg.role == 'assistant' else '',
                         })
                     final_content = turn['response'].get('content', '')
                     if final_content:
@@ -542,6 +1619,7 @@ class GovernedAgentLlmRunner:
                             'content': final_content,
                             'tool_call_id': '',
                             'tool_calls': [],
+                            'model': model,
                         })
                 loop_body = {
                     'tenant_id': turn['tenant_id'],
@@ -568,6 +1646,17 @@ class GovernedAgentLlmRunner:
                 )
                 for tc in raw_tcs
             )
+            seen_call_ids: set = set()
+            validated_calls: list = []
+            for tc in parsed_tcs:
+                if tc.call_id in seen_call_ids:
+                    raise ValueError(f'agent-tool-call-duplicate-id:{tc.call_id}')
+                seen_call_ids.add(tc.call_id)
+                if tc.name not in declared_names or tc.name not in allowed_set:
+                    raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                args_obj = strict_parse_json_object(tc.arguments_json)
+                validated_calls.append((tc, args_obj, _canonical_digest(args_obj)))
+
             history.append(
                 LlmMessage(
                     role='assistant',
@@ -576,25 +1665,73 @@ class GovernedAgentLlmRunner:
                 )
             )
 
-            for tc in parsed_tcs:
-                if tc.name not in declared_names or tc.name not in allowed_set:
-                    raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
-                args_obj = json.loads(tc.arguments_json)
-                tool_res = tool_executor(tc.name, args_obj)
-                if not isinstance(tool_res, dict):
-                    raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+            has_claim_port = isinstance(self._store, AgentToolCallClaimPort)
+            turn_id_for_claims = turn['turn_id']
+            exec_id_for_claims = turn.get('execution_id') or turn_id_for_claims
+            for tc, args_obj, args_digest in validated_calls:
+                current_grant = self._store.get_grant(grant_id)
+                if current_grant is None or current_grant['state'] != 'active':
+                    raise PermissionError('agent-grant-revoked')
+                if bool(current_grant.get('budget_frozen', False)):
+                    raise PermissionError('agent-grant-budget-frozen-pending-reconciliation')
+                if callable(_session_verify_fn) and not _session_verify_fn():
+                    raise ValueError('agent-session-cas-conflict')
+                if has_claim_port:
+                    claim = self._store.claim_tool_call_execution(
+                        tenant_id=self._tenant_id,
+                        turn_id=turn_id_for_claims,
+                        tool_call_id=tc.call_id,
+                        tool_name=tc.name,
+                        args_digest=args_digest,
+                        execution_id=exec_id_for_claims,
+                        session_id=_session_id,
+                    )
+                    if not claim['claimed']:
+                        raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                try:
+                    if callable(_session_verify_fn) and not _session_verify_fn():
+                        raise ValueError('agent-session-cas-conflict')
+                    tool_res = tool_executor(tc.name, args_obj)
+                    if not isinstance(tool_res, dict):
+                        raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                    res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                    res_digest = _canonical_digest(tool_res)
+                except BaseException as exc:
+                    if has_claim_port:
+                        try:
+                            self._store.complete_tool_call_execution(
+                                tenant_id=self._tenant_id,
+                                turn_id=turn_id_for_claims,
+                                tool_call_id=tc.call_id,
+                                execution_id=exec_id_for_claims,
+                                status='failed',
+                                result_json='',
+                                error_code=type(exc).__name__,
+                            )
+                        except Exception:
+                            pass
+                    raise
+                if has_claim_port:
+                    self._store.complete_tool_call_execution(
+                        tenant_id=self._tenant_id,
+                        turn_id=turn_id_for_claims,
+                        tool_call_id=tc.call_id,
+                        execution_id=exec_id_for_claims,
+                        status='completed',
+                        result_json=res_json,
+                    )
                 tool_invocations.append({
                     'step': step_idx,
                     'call_id': tc.call_id,
                     'tool_name': tc.name,
-                    'arguments_digest': _canonical_digest(args_obj),
-                    'result_digest': _canonical_digest(tool_res),
+                    'arguments_digest': args_digest,
+                    'result_digest': res_digest,
                     'result': tool_res,
                 })
                 history.append(
                     LlmMessage(
                         role='tool',
-                        content=json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                        content=res_json,
                         tool_call_id=tc.call_id,
                     )
                 )
@@ -694,6 +1831,68 @@ class GovernedAgentLlmRunner:
             out['messages'] = s_store.list_session_messages(sid)
             return out
 
+    def get_session_tree(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        include_reasoning: bool = False,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        s_store = self._require_session_store()
+        if not isinstance(s_store, AgentSessionTreePort):
+            raise ValueError('agent-session-tree-unsupported')
+        with self._lock, self._store_op_lock():
+            return s_store.get_session_tree(
+                session_id=sid,
+                caller_tenant_id=c_tenant,
+                caller_principal_id=c_principal,
+                include_reasoning=bool(include_reasoning),
+                allow_tenant_admin_override=bool(allow_tenant_admin_override),
+            )
+
+    def branch_session(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        target_entry_id: Optional[str],
+        expected_version: Optional[int] = None,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        if target_entry_id is not None:
+            _require(
+                isinstance(target_entry_id, str) and bool(target_entry_id.strip()) and len(target_entry_id) <= 128,
+                'agent-invalid-entry-id',
+            )
+            target_entry_id = target_entry_id.strip()
+        if expected_version is not None:
+            _require(type(expected_version) is int and expected_version >= 1, 'agent-invalid-session-version')
+        s_store = self._require_session_store()
+        if not isinstance(s_store, AgentSessionTreePort):
+            raise ValueError('agent-session-tree-unsupported')
+        with self._lock, self._store_op_lock():
+            return s_store.switch_session_leaf(
+                session_id=sid,
+                caller_tenant_id=c_tenant,
+                caller_principal_id=c_principal,
+                target_entry_id=target_entry_id,
+                expected_version=expected_version,
+                allow_tenant_admin_override=bool(allow_tenant_admin_override),
+            )
+
     def delete_session(
         self,
         *,
@@ -711,13 +1910,32 @@ class GovernedAgentLlmRunner:
         _require(isinstance(reason, str) and bool(reason.strip()) and len(reason) <= 256, 'agent-session-invalid-delete-reason')
         s_store = self._require_session_store()
         with self._lock, self._store_op_lock():
-            return s_store.delete_session(
+            res = s_store.delete_session(
                 session_id=sid,
                 caller_tenant_id=c_tenant,
                 caller_principal_id=c_principal,
                 reason=reason.strip(),
                 allow_tenant_admin_override=bool(allow_tenant_admin_override),
             )
+            if isinstance(self._store, AgentRunIntentPort):
+                try:
+                    cancel_fn = self._store.cancel_active_session_runs
+                    cancel_kwargs: Dict[str, Any] = {
+                        'tenant_id': c_tenant,
+                        'session_id': sid,
+                        'caller_principal_id': c_principal,
+                        'reason': reason.strip(),
+                    }
+                    if _accepts_kwarg(cancel_fn, 'allow_tenant_admin_override'):
+                        cancel_kwargs['allow_tenant_admin_override'] = bool(allow_tenant_admin_override)
+                    cancel_fn(**cancel_kwargs)
+                except (RuntimeError, ValueError, OSError):
+                    pass
+            for active_rid in list(self._session_active_runs.get(sid, ())):
+                ev = self._run_cancel_events.get(active_rid)
+                if ev is not None:
+                    ev.set()
+            return res
 
     def execute_session_turn(
         self,
@@ -744,6 +1962,10 @@ class GovernedAgentLlmRunner:
         _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
         s_store = self._require_session_store()
 
+        is_tree = isinstance(s_store, AgentSessionTreePort)
+        session_exec_id = f'slot-{uuid.uuid4().hex[:16]}'
+        slot_acquired = False
+
         with self._lock, self._store_op_lock():
             sess = s_store.get_session(sid)
             if sess is None:
@@ -752,10 +1974,23 @@ class GovernedAgentLlmRunner:
                 raise PermissionError('agent-session-tenant-mismatch')
             if sess['principal_id'] != c_principal:
                 raise PermissionError('agent-session-principal-mismatch')
-            if sess['state'] != 'active':
+            if sess['state'] != 'active' or sess.get('deletion_state', 'active') != 'active':
                 raise PermissionError('agent-session-deleted')
 
             gid = sess['grant_id']
+            expected_version = int(sess.get('version', 1))
+            expected_leaf = sess.get('active_leaf_id')
+            if is_tree:
+                s_store.acquire_session_turn_slot(
+                    session_id=sid,
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    expected_version=expected_version,
+                    expected_active_leaf_id=expected_leaf,
+                    execution_id=session_exec_id,
+                    lease_expires_at=time.time() + max(60.0, self._lease_ttl_seconds * max(2, max_steps if tools else 1)),
+                )
+                slot_acquired = True
             prior_rows = s_store.list_session_messages(sid)
             llm_messages: list[LlmMessage] = []
             if sess['system_prompt']:
@@ -780,7 +2015,17 @@ class GovernedAgentLlmRunner:
                 )
             llm_messages.append(LlmMessage(role='user', content=user_message))
 
-            new_msgs: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+        def _verify_sync_slot() -> bool:
+            if not slot_acquired:
+                return True
+            return s_store.verify_session_turn_slot(
+                session_id=sid,
+                execution_id=session_exec_id,
+                expected_version=expected_version,
+            )
+
+        new_msgs: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+        try:
             if tools:
                 if tool_executor is None:
                     raise ValueError('agent-tool-executor-required')
@@ -799,6 +2044,8 @@ class GovernedAgentLlmRunner:
                     max_tokens=max_tokens,
                     temperature=temperature,
                     _appended_messages_out=loop_appended,
+                    _session_id=sid,
+                    _session_verify_fn=_verify_sync_slot if slot_acquired else None,
                 )
                 new_msgs.extend(loop_appended)
             else:
@@ -822,39 +2069,678 @@ class GovernedAgentLlmRunner:
                         'content': assistant_content,
                         'tool_call_id': '',
                         'tool_calls': [],
+                        'model': model,
                     })
 
-            new_count = s_store.append_session_messages(
-                session_id=sid,
-                tenant_id=self._tenant_id,
-                messages=new_msgs,
+            turn_id_tag = result.get('turn_id', '')
+            for m in new_msgs:
+                m.setdefault('turn_id', turn_id_tag)
+
+            with self._lock, self._store_op_lock():
+                if is_tree:
+                    cas_fn = s_store.append_session_entries_cas
+                    cas_kwargs: Dict[str, Any] = {
+                        'session_id': sid,
+                        'tenant_id': self._tenant_id,
+                        'expected_version': expected_version,
+                        'expected_active_leaf_id': expected_leaf,
+                        'entries': new_msgs,
+                    }
+                    if _accepts_kwarg(cas_fn, 'execution_id'):
+                        cas_kwargs['execution_id'] = session_exec_id
+                    cas_res = cas_fn(**cas_kwargs)
+                    return dict(
+                        result,
+                        session_id=sid,
+                        grant_id=gid,
+                        version=cas_res['version'],
+                        active_leaf_id=cas_res['active_leaf_id'],
+                        message_count=int(cas_res['active_path_count']),
+                        appended_message_count=len(new_msgs),
+                    )
+                new_count = s_store.append_session_messages(
+                    session_id=sid,
+                    tenant_id=self._tenant_id,
+                    messages=new_msgs,
+                )
+                return dict(
+                    result,
+                    session_id=sid,
+                    grant_id=gid,
+                    message_count=new_count,
+                    appended_message_count=len(new_msgs),
+                )
+        finally:
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                except Exception:
+                    pass
+
+    def stream_session_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        work_order_id: str,
+        model: str,
+        user_message: str,
+        max_tokens: int = 256,
+        temperature: float = 0.0,
+        tools: Tuple[LlmToolDefinition, ...] = (),
+        allowed_tools: Optional[Iterable[str]] = None,
+        tool_executor: Optional[Callable[[str, dict], dict]] = None,
+        max_steps: int = 4,
+        cancel_event: Optional[threading.Event] = None,
+        run_id: Optional[str] = None,
+    ) -> Iterator[AgentEvent]:
+        """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        wid = _validate_id(work_order_id, 'work_order_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
+        if tools:
+            _require(callable(tool_executor), 'agent-tool-executor-required')
+            _require(type(max_steps) is int and 1 <= max_steps <= 8, 'agent-tool-loop-invalid-max-steps')
+        s_store = self._require_session_store()
+        is_tree = isinstance(s_store, AgentSessionTreePort)
+        compat = self.resolve_compat(model)
+        eff_run_id = run_id or f'run-{uuid.uuid4().hex[:12]}'
+        exec_intent_id = f'runexec-{uuid.uuid4().hex[:16]}'
+        ev_cancel = self.register_run_intent(
+            run_id=eff_run_id,
+            principal_id=c_principal,
+            session_id=sid,
+            execution_id=exec_intent_id,
+            cancel_event=cancel_event,
+        )
+        session_exec_id = f'slot-{exec_intent_id}'
+        slot_acquired = False
+
+        try:
+            with self._lock, self._store_op_lock():
+                sess = s_store.get_session(sid)
+                if sess is None:
+                    raise ValueError(f'agent-session-not-found:{sid}')
+                if sess['tenant_id'] != c_tenant:
+                    raise PermissionError('agent-session-tenant-mismatch')
+                if sess['principal_id'] != c_principal:
+                    raise PermissionError('agent-session-principal-mismatch')
+                if sess['state'] != 'active' or sess.get('deletion_state', 'active') != 'active':
+                    raise PermissionError('agent-session-deleted')
+
+                gid = sess['grant_id']
+                expected_version = int(sess.get('version', 1))
+                expected_leaf = sess.get('active_leaf_id')
+                steps_limit = max_steps if tools else 1
+                if is_tree:
+                    s_store.acquire_session_turn_slot(
+                        session_id=sid,
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        expected_version=expected_version,
+                        expected_active_leaf_id=expected_leaf,
+                        execution_id=session_exec_id,
+                        lease_expires_at=time.time() + max(60.0, self._lease_ttl_seconds * max(2, steps_limit)),
+                    )
+                    slot_acquired = True
+
+                # Project reasoning onto the outbound wire strictly per `ModelCompatibility`:
+                # - 'disabled' / 'same_turn': never replay prior turns' reasoning (only in-flight loop steps).
+                # - 'required_for_tool_continuation': only keep same-model reasoning on an unclosed trailing continuation.
+                load_prior_reasoning = (compat.reasoning_replay == 'required_for_tool_continuation')
+                prior_rows = (
+                    s_store.list_session_messages(sid, include_reasoning=load_prior_reasoning)
+                    if is_tree
+                    else s_store.list_session_messages(sid)
+                )
+                last_user_idx = -1
+                for idx, row in enumerate(prior_rows):
+                    if row.get('role') == 'user':
+                        last_user_idx = idx
+                unclosed_cont_start = -1
+                if load_prior_reasoning and prior_rows:
+                    tail_after_user = prior_rows[last_user_idx + 1:]
+                    has_terminal_assistant = any(
+                        r.get('role') == 'assistant' and not (r.get('tool_calls') or [])
+                        for r in tail_after_user
+                    )
+                    if tail_after_user and not has_terminal_assistant:
+                        unclosed_cont_start = last_user_idx + 1
+
+                history: list[LlmMessage] = []
+                if sess['system_prompt']:
+                    history.append(LlmMessage(role='system', content=sess['system_prompt']))
+                for idx, row in enumerate(prior_rows):
+                    raw_tcs = row.get('tool_calls') or []
+                    parsed_tcs = tuple(
+                        LlmToolCall(
+                            call_id=tc['call_id'],
+                            name=tc['name'],
+                            arguments_json=tc['arguments_json'],
+                        )
+                        for tc in raw_tcs
+                    )
+                    wire_reasoning = ''
+                    if (
+                        unclosed_cont_start != -1
+                        and idx >= unclosed_cont_start
+                        and row.get('role') == 'assistant'
+                        and bool(raw_tcs)
+                        and (row.get('model') or '') == model
+                    ):
+                        wire_reasoning = row.get('reasoning_content', '') or ''
+                    history.append(
+                        LlmMessage(
+                            role=row['role'],
+                            content=row.get('content', ''),
+                            tool_call_id=row.get('tool_call_id', ''),
+                            tool_calls=parsed_tcs,
+                            reasoning_content=wire_reasoning,
+                        )
+                    )
+                history.append(LlmMessage(role='user', content=user_message))
+        except BaseException:
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                except Exception:
+                    pass
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='failed',
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass
+            raise
+
+        declared_names = {t.name for t in tools}
+        allowed_set = declared_names
+        if allowed_tools is not None and tools:
+            allowed_set = {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
+
+        new_entries: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+        seq = 1
+        final_turn_res: Optional[dict] = None
+        last_internal_reasoning = ''
+        aborted = False
+        sess_committed = False
+
+        try:
+            yield AgentEvent(
+                event_type='agent_start',
+                seq=seq,
+                payload={'run_id': eff_run_id, 'session_id': sid, 'grant_id': gid, 'model': model},
             )
-            return dict(
-                result,
-                session_id=sid,
-                grant_id=gid,
-                message_count=new_count,
-                appended_message_count=len(new_msgs),
+            seq += 1
+
+            for step_idx in range(1, steps_limit + 1):
+                if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                    ev_cancel.set()
+                    yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                    aborted = True
+                    return
+
+                req = LlmCompletionRequest(
+                    model=model,
+                    messages=tuple(history),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    tools=tools,
+                )
+                step_turn_res: Optional[dict] = None
+                step_err: Optional[str] = None
+                for tev in self.stream_turn(
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    grant_id=gid,
+                    work_order_id=wid,
+                    request=req,
+                    cancel_event=ev_cancel,
+                    run_id=f'{eff_run_id}-s{step_idx}',
+                    parent_run_id=eff_run_id,
+                ):
+                    if tev.event_type == 'turn_end':
+                        step_turn_res = (tev.payload or {}).get('turn_result')
+                        last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                        sanitized_payload = dict(tev.payload or {})
+                        sanitized_payload.pop('internal_reasoning_content', None)
+                        yield AgentEvent(
+                            event_type=tev.event_type,
+                            turn_id=tev.turn_id,
+                            execution_id=tev.execution_id,
+                            seq=tev.seq,
+                            payload=sanitized_payload,
+                        )
+                    elif tev.event_type in ('error', 'cancelled'):
+                        step_err = str((tev.payload or {}).get('error') or tev.event_type)
+                        yield tev
+                        aborted = True
+                        return
+                    else:
+                        yield tev
+
+                if step_turn_res is None:
+                    if step_err is None:
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-stream-no-result'})
+                    aborted = True
+                    return
+                final_turn_res = step_turn_res
+                raw_tcs = step_turn_res['response'].get('tool_calls') or []
+                if not raw_tcs:
+                    content_out = step_turn_res['response'].get('content', '')
+                    if content_out:
+                        new_entries.append({
+                            'role': 'assistant',
+                            'content': content_out,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                            'turn_id': step_turn_res['turn_id'],
+                            'model': model,
+                            'reasoning_content': last_internal_reasoning,
+                        })
+                    break
+
+                if step_idx >= steps_limit:
+                    yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-tool-loop-max-steps-exceeded'})
+                    aborted = True
+                    return
+
+                parsed_tcs = tuple(
+                    LlmToolCall(call_id=tc['call_id'], name=tc['name'], arguments_json=tc['arguments_json'])
+                    for tc in raw_tcs
+                )
+                seen_ids: set = set()
+                validated: list = []
+                for tc in parsed_tcs:
+                    if tc.call_id in seen_ids:
+                        raise ValueError(f'agent-tool-call-duplicate-id:{tc.call_id}')
+                    seen_ids.add(tc.call_id)
+                    if tc.name not in declared_names or tc.name not in allowed_set:
+                        raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                    args_obj = strict_parse_json_object(tc.arguments_json)
+                    validated.append((tc, args_obj, _canonical_digest(args_obj)))
+
+                keep_reasoning = last_internal_reasoning if compat.reasoning_replay in ('same_turn', 'required_for_tool_continuation') else ''
+                history.append(
+                    LlmMessage(
+                        role='assistant',
+                        content=step_turn_res['response'].get('content', ''),
+                        tool_calls=parsed_tcs,
+                        reasoning_content=keep_reasoning,
+                    )
+                )
+                new_entries.append({
+                    'role': 'assistant',
+                    'content': step_turn_res['response'].get('content', ''),
+                    'tool_call_id': '',
+                    'tool_calls': [tc.to_dict() for tc in parsed_tcs],
+                    'turn_id': step_turn_res['turn_id'],
+                    'model': model,
+                    'reasoning_content': last_internal_reasoning,
+                })
+
+                has_claim = isinstance(self._store, AgentToolCallClaimPort)
+                turn_id_claims = step_turn_res['turn_id']
+                exec_id_claims = step_turn_res.get('execution_id') or turn_id_claims
+                for tc, args_obj, args_dig in validated:
+                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                        yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                        aborted = True
+                        return
+                    cur_grant = self._store.get_grant(gid)
+                    if cur_grant is None or cur_grant['state'] != 'active' or bool(cur_grant.get('budget_frozen', False)):
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-grant-revoked'})
+                        aborted = True
+                        return
+                    cur_sess = s_store.get_session(sid)
+                    if cur_sess is None or cur_sess['state'] != 'active' or cur_sess.get('deletion_state', 'active') != 'active':
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-deleted'})
+                        aborted = True
+                        return
+                    if slot_acquired and not s_store.verify_session_turn_slot(
+                        session_id=sid,
+                        execution_id=session_exec_id,
+                        expected_version=expected_version,
+                    ):
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
+                        aborted = True
+                        return
+                    if has_claim:
+                        claim = self._store.claim_tool_call_execution(
+                            tenant_id=self._tenant_id,
+                            turn_id=turn_id_claims,
+                            tool_call_id=tc.call_id,
+                            tool_name=tc.name,
+                            args_digest=args_dig,
+                            execution_id=exec_id_claims,
+                            session_id=sid,
+                        )
+                        if not claim['claimed']:
+                            raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                    try:
+                        yield AgentEvent(
+                            event_type='tool_call_start',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={'call_id': tc.call_id, 'tool_name': tc.name},
+                        )
+                        seq += 1
+
+                        pre_exec_err: Optional[str] = None
+                        if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                            pre_exec_err = 'agent-turn-cancelled'
+                        else:
+                            cur_grant2 = self._store.get_grant(gid)
+                            if cur_grant2 is None or cur_grant2['state'] != 'active' or bool(cur_grant2.get('budget_frozen', False)):
+                                pre_exec_err = 'agent-grant-revoked'
+                            else:
+                                cur_sess2 = s_store.get_session(sid)
+                                if cur_sess2 is None or cur_sess2['state'] != 'active' or cur_sess2.get('deletion_state', 'active') != 'active':
+                                    pre_exec_err = 'agent-session-deleted'
+                                elif slot_acquired and not s_store.verify_session_turn_slot(
+                                    session_id=sid,
+                                    execution_id=session_exec_id,
+                                    expected_version=expected_version,
+                                ):
+                                    pre_exec_err = 'agent-session-cas-conflict'
+                        if pre_exec_err is not None:
+                            if has_claim:
+                                try:
+                                    self._store.complete_tool_call_execution(
+                                        tenant_id=self._tenant_id,
+                                        turn_id=turn_id_claims,
+                                        tool_call_id=tc.call_id,
+                                        execution_id=exec_id_claims,
+                                        status='cancelled',
+                                        result_json='',
+                                        error_code=pre_exec_err,
+                                    )
+                                except Exception:
+                                    pass
+                            yield AgentEvent(
+                                event_type='cancelled' if pre_exec_err == 'agent-turn-cancelled' else 'error',
+                                turn_id=turn_id_claims,
+                                execution_id=exec_id_claims,
+                                seq=seq,
+                                payload={'run_id': eff_run_id, 'error': pre_exec_err},
+                            )
+                            aborted = True
+                            return
+                        tool_res = tool_executor(tc.name, args_obj)  # type: ignore[misc]
+                        if not isinstance(tool_res, dict):
+                            raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                        res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                        res_digest = _canonical_digest(tool_res)
+                    except BaseException as exc:
+                        if has_claim:
+                            is_gen_exit = isinstance(exc, GeneratorExit)
+                            try:
+                                self._store.complete_tool_call_execution(
+                                    tenant_id=self._tenant_id,
+                                    turn_id=turn_id_claims,
+                                    tool_call_id=tc.call_id,
+                                    execution_id=exec_id_claims,
+                                    status='cancelled' if is_gen_exit else 'failed',
+                                    result_json='',
+                                    error_code='agent-stream-client-disconnected' if is_gen_exit else type(exc).__name__,
+                                )
+                            except Exception:
+                                pass
+                        raise
+                    if has_claim:
+                        self._store.complete_tool_call_execution(
+                            tenant_id=self._tenant_id,
+                            turn_id=turn_id_claims,
+                            tool_call_id=tc.call_id,
+                            execution_id=exec_id_claims,
+                            status='completed',
+                            result_json=res_json,
+                        )
+                    yield AgentEvent(
+                        event_type='tool_result',
+                        turn_id=turn_id_claims,
+                        execution_id=exec_id_claims,
+                        seq=seq,
+                        payload={'call_id': tc.call_id, 'tool_name': tc.name, 'result_digest': res_digest},
+                    )
+                    seq += 1
+                    history.append(LlmMessage(role='tool', content=res_json, tool_call_id=tc.call_id))
+                    new_entries.append({
+                        'role': 'tool',
+                        'content': res_json,
+                        'tool_call_id': tc.call_id,
+                        'tool_calls': [],
+                        'turn_id': turn_id_claims,
+                    })
+
+            if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                aborted = True
+                return
+
+            with self._lock, self._store_op_lock():
+                if is_tree:
+                    cas_kwargs: dict = {
+                        'session_id': sid,
+                        'tenant_id': self._tenant_id,
+                        'expected_version': expected_version,
+                        'expected_active_leaf_id': expected_leaf,
+                        'entries': new_entries,
+                    }
+                    if _accepts_kwarg(s_store.append_session_entries_cas, 'execution_id'):
+                        cas_kwargs['execution_id'] = session_exec_id
+                    cas_res = s_store.append_session_entries_cas(**cas_kwargs)
+                    sess_meta = {
+                        'session_id': sid,
+                        'version': cas_res['version'],
+                        'active_leaf_id': cas_res['active_leaf_id'],
+                        'message_count': int(cas_res['active_path_count']),
+                    }
+                else:
+                    cnt = s_store.append_session_messages(session_id=sid, tenant_id=self._tenant_id, messages=new_entries)
+                    sess_meta = {'session_id': sid, 'message_count': cnt}
+            sess_committed = True
+
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                    slot_acquired = False
+                except Exception:
+                    pass
+
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='completed',
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass
+            yield AgentEvent(
+                event_type='agent_end',
+                turn_id=final_turn_res['turn_id'] if final_turn_res else '',
+                execution_id=final_turn_res.get('execution_id', '') if final_turn_res else '',
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'session': sess_meta,
+                    'turn_result': final_turn_res,
+                },
             )
+        except Exception as exc:
+            was_aborted = aborted
+            aborted = True
+            if not was_aborted:
+                yield AgentEvent(
+                    event_type='error',
+                    seq=seq,
+                    payload={'run_id': eff_run_id, 'error': str(exc) or type(exc).__name__},
+                )
+        except BaseException:
+            aborted = True
+            raise
+        finally:
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                except Exception:
+                    pass
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='cancelled' if ev_cancel.is_set() else ('completed' if (not aborted and sess_committed) else 'failed'),
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass
 
     def _reconcile_pending_turns_locked(self) -> dict:
-        """Deterministically reconcile incomplete BP01 pending turns against BP03R1 usage ledger."""
+        """Deterministically reconcile incomplete BP01 pending turns and BP03R1 reservations."""
         list_pending = getattr(self._store, 'list_pending_turns', None)
         get_usage = getattr(self._store, 'get_usage_entry', None)
         if not callable(list_pending) or not callable(get_usage):
             return {'reconciled_completed': 0, 'reconciled_failed': 0, 'reconciled_total': 0}
 
+        has_res_port = isinstance(self._store, AgentBudgetReservationPort)
+        has_fence_port = isinstance(self._store, AgentTurnExecutionFencePort)
+
+        # Phase 1: Reconcile orphan / crashed reservations (BP01 missing or already terminal) and
+        # idempotently settle any unresolved reservation whose usage entry subsequently arrived.
+        if has_res_port and has_fence_port:
+            for res in self._store.list_budget_reservations(state='unresolved'):
+                if get_usage(res['turn_id']) is not None:
+                    self._store.transition_reservation_state(
+                        turn_id=res['turn_id'],
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='unresolved',
+                        reason='late-usage-settled',
+                        observed_usage=True,
+                    )
+            for res in self._store.list_budget_reservations(state='active'):
+                tid = res['turn_id']
+                turn_rec = self._store.get_turn_record(tid)
+                if turn_rec is None:
+                    self._store.transition_reservation_state(
+                        turn_id=tid,
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='unresolved',
+                        reason='orphan-reservation-no-bp01',
+                    )
+                    continue
+                if turn_rec['status'] == 'pending':
+                    continue
+                identity_ok = (
+                    turn_rec['grant_id'] == res['grant_id']
+                    and turn_rec['tenant_id'] == res['tenant_id']
+                    and (
+                        not res['execution_id']
+                        or not turn_rec['execution_id']
+                        or turn_rec['execution_id'] == res['execution_id']
+                    )
+                )
+                if not identity_ok:
+                    self._store.transition_reservation_state(
+                        turn_id=tid,
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='unresolved',
+                        reason='reservation-identity-mismatch',
+                    )
+                elif get_usage(tid) is not None:
+                    self._store.transition_reservation_state(
+                        turn_id=tid,
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='unresolved',
+                        reason='ledger-settled',
+                        observed_usage=True,
+                    )
+                elif (
+                    turn_rec['status'] in ('failed', 'cancelled')
+                    and turn_rec['dispatch_state'] == 'not_dispatched'
+                    and int(turn_rec.get('owner_epoch', 1)) >= 1
+                ):
+                    self._store.transition_reservation_state(
+                        turn_id=tid,
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='released',
+                        execution_id=res['execution_id'] or None,
+                        reason='bp01-not-dispatched-finalized',
+                    )
+                else:
+                    self._store.transition_reservation_state(
+                        turn_id=tid,
+                        grant_id=res['grant_id'],
+                        tenant_id=res['tenant_id'],
+                        target_state='unresolved',
+                        reason='finalized-without-ledger',
+                    )
+
+        # Phase 2: Reconcile BP01 pending turns (never bypassing active unexpired leases).
         reconciled_completed = 0
         reconciled_failed = 0
         used_up_to = getattr(self._store, 'used_tokens_for_grant_up_to_turn', None)
+        now_ts = time.time()
         for pending in list_pending():
             turn_id = pending['turn_id']
             gid = pending['grant_id']
             c_tenant = pending['tenant_id']
             wid = pending['work_order_id']
             req_digest = pending['request_digest']
+            lease_exp = float(pending.get('lease_expires_at', 0.0) or 0.0)
+            if lease_exp > 0.0 and lease_exp > now_ts:
+                continue
+
+            fence_exec_id: Optional[str] = None
+            fence_epoch: Optional[int] = None
+            dispatch_state = str(pending.get('dispatch_state', 'not_dispatched'))
+            if has_fence_port:
+                takeover = self._store.reconcile_takeover_pending_turn(
+                    turn_id=turn_id,
+                    expected_owner_epoch=int(pending.get('owner_epoch', 1)),
+                    takeover_owner_id=self._owner_id,
+                    now_ts=now_ts,
+                )
+                if takeover is None or not takeover.get('taken_over'):
+                    continue
+                fence_exec_id = takeover.get('execution_id')
+                fence_epoch = int(takeover['owner_epoch'])
+                dispatch_state = str(takeover.get('dispatch_state', dispatch_state))
+
             usage = get_usage(turn_id)
             if usage is not None:
+                if has_res_port:
+                    self._store.transition_reservation_state(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        target_state='unresolved',
+                        reason='reconciled-ledger-present',
+                        observed_usage=True,
+                    )
                 grant = self._store.get_grant(gid)
                 used_at_turn = (
                     int(used_up_to(gid, turn_id))
@@ -863,24 +2749,15 @@ class GovernedAgentLlmRunner:
                 )
                 budget_exceeded = grant is not None and used_at_turn > int(grant['budget_token_limit'])
                 if budget_exceeded:
-                    err_code = 'agent-budget-exceeded-post-call'
-                    fail_body = {
-                        'turn_id': turn_id,
-                        'grant_id': gid,
-                        'tenant_id': c_tenant,
-                        'work_order_id': wid,
-                        'status': 'failed',
-                        'request_digest': req_digest,
-                        'error_code': err_code,
-                    }
-                    self._store.record_failed_turn(
+                    self._record_terminal_fail_locked(
                         turn_id=turn_id,
                         grant_id=gid,
                         tenant_id=c_tenant,
                         work_order_id=wid,
                         request_digest=req_digest,
-                        error_code=err_code,
-                        receipt_digest=_canonical_digest(fail_body),
+                        error_code='agent-budget-exceeded-post-call',
+                        execution_id=fence_exec_id,
+                        owner_epoch=fence_epoch,
                     )
                     reconciled_failed += 1
                 else:
@@ -894,37 +2771,88 @@ class GovernedAgentLlmRunner:
                         'response_digest': usage['response_digest'],
                         'usage_entry_digest': usage['entry_digest'],
                     }
-                    self._store.record_completed_turn(
+                    rcpt_dig = _canonical_digest(rcpt_body)
+                    comp_kwargs = {
+                        'turn_id': turn_id,
+                        'grant_id': gid,
+                        'tenant_id': c_tenant,
+                        'work_order_id': wid,
+                        'request_digest': req_digest,
+                        'response_digest': usage['response_digest'],
+                        'usage_entry_digest': usage['entry_digest'],
+                        'receipt_digest': rcpt_dig,
+                    }
+                    rec_comp_fn = self._store.record_completed_turn
+                    if fence_exec_id is not None and _accepts_kwarg(rec_comp_fn, 'expected_execution_id'):
+                        comp_kwargs['expected_execution_id'] = fence_exec_id
+                    if fence_epoch is not None and _accepts_kwarg(rec_comp_fn, 'expected_owner_epoch'):
+                        comp_kwargs['expected_owner_epoch'] = fence_epoch
+                    rec_comp_fn(**comp_kwargs)
+                    reconciled_completed += 1
+            elif dispatch_state == 'legacy_unknown':
+                if has_res_port:
+                    self._store.transition_reservation_state(
                         turn_id=turn_id,
                         grant_id=gid,
                         tenant_id=c_tenant,
-                        work_order_id=wid,
-                        request_digest=req_digest,
-                        response_digest=usage['response_digest'],
-                        usage_entry_digest=usage['entry_digest'],
-                        receipt_digest=_canonical_digest(rcpt_body),
+                        target_state='unresolved',
+                        reason='legacy-unknown-pending',
                     )
-                    reconciled_completed += 1
-            else:
-                err_code = 'agent-turn-interrupted-before-usage'
-                fail_body = {
-                    'turn_id': turn_id,
-                    'grant_id': gid,
-                    'tenant_id': c_tenant,
-                    'work_order_id': wid,
-                    'status': 'failed',
-                    'request_digest': req_digest,
-                    'error_code': err_code,
-                }
-                self._store.record_failed_turn(
+                    if self._store.get_grant(gid) is not None:
+                        self._store.set_grant_budget_frozen(grant_id=gid, tenant_id=c_tenant, frozen=True)
+                self._record_terminal_fail_locked(
                     turn_id=turn_id,
                     grant_id=gid,
                     tenant_id=c_tenant,
                     work_order_id=wid,
                     request_digest=req_digest,
-                    error_code=err_code,
-                    receipt_digest=_canonical_digest(fail_body),
+                    error_code='agent-turn-legacy-usage-unresolved',
+                    execution_id=fence_exec_id,
+                    owner_epoch=fence_epoch,
                 )
+                reconciled_failed += 1
+            elif dispatch_state == 'dispatched':
+                if has_res_port:
+                    self._store.transition_reservation_state(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        target_state='unresolved',
+                        reason='reconciled-dispatched-usage-missing',
+                    )
+                self._record_terminal_fail_locked(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code='agent-turn-interrupted-after-dispatch',
+                    execution_id=fence_exec_id,
+                    owner_epoch=fence_epoch,
+                )
+                reconciled_failed += 1
+            else:
+                # dispatch_state == 'not_dispatched': fenced takeover succeeded -> safe to fail BP01 first,
+                # then release any remaining active BP03R1 reservation.
+                self._record_terminal_fail_locked(
+                    turn_id=turn_id,
+                    grant_id=gid,
+                    tenant_id=c_tenant,
+                    work_order_id=wid,
+                    request_digest=req_digest,
+                    error_code='agent-turn-interrupted-before-usage',
+                    execution_id=fence_exec_id,
+                    owner_epoch=fence_epoch,
+                )
+                if has_res_port:
+                    self._store.transition_reservation_state(
+                        turn_id=turn_id,
+                        grant_id=gid,
+                        tenant_id=c_tenant,
+                        target_state='released',
+                        execution_id=fence_exec_id,
+                        reason='reconciled-not-dispatched',
+                    )
                 reconciled_failed += 1
 
         return {

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import importlib.util
 import json
 import os
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 from typing import Optional, Tuple
 import unittest
@@ -590,10 +592,32 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
 
         # (j) CT716 mocked-asyncpg PostgresAgentStoreBundle session create/append/list/get/delete (BP03R2)
         class _SessionMockConn(_MockPgConn):
-            def __init__(self) -> None:
+            def __init__(self, *, on_insert_entry=None) -> None:
                 super().__init__(try_lock_ret=True, unlock_ret=True)
                 self.sessions: dict = {}
                 self.messages: list = []
+                self.entries: list = []
+                self.update_sqls: list = []
+                self._on_insert_entry = on_insert_entry
+
+            def transaction(self, **kwargs):
+                conn_ref = self
+
+                class _RollbackTx:
+                    async def __aenter__(self_tx):
+                        self_tx._snap = (
+                            copy.deepcopy(conn_ref.sessions),
+                            copy.deepcopy(conn_ref.messages),
+                            copy.deepcopy(conn_ref.entries),
+                        )
+                        return self_tx
+
+                    async def __aexit__(self_tx, exc_type, exc, tb):
+                        if exc_type is not None:
+                            conn_ref.sessions, conn_ref.messages, conn_ref.entries = self_tx._snap
+                        return False
+
+                return _RollbackTx()
 
             async def execute(self, sql: str, *args):
                 s = ' '.join(sql.split())
@@ -607,31 +631,134 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                         'tenant_id': tid, 'session_id': sid, 'principal_id': pid, 'grant_id': gid,
                         'state': 'active', 'system_prompt': sp, 'erased_message_count': 0,
                         'deleted_by_principal_id': '', 'deleted_reason': '', 'tombstone_digest': '',
+                        'active_leaf_id': None, 'version': 1, 'deletion_state': 'active', 'erasure_proof_version': 0,
+                        'active_turn_exec_id': '', 'active_turn_lease_until': 0.0,
                     }
                     return 'OK'
-                if 'INSERT INTO bp01_agent_session_messages' in s:
-                    tid, sid, role, content, tcid, tcs = args
-                    self.messages.append({
-                        'seq': len(self.messages) + 1, 'tenant_id': tid, 'session_id': sid,
-                        'role': role, 'content': content, 'tool_call_id': tcid, 'tool_calls_json': tcs,
+                if 'INSERT INTO bp01_agent_session_entries' in s:
+                    tid, sid, eid, peid, ekind, turn_id, role, content, tcid, tcs, rc, model_val, cseq = args
+                    if callable(self._on_insert_entry):
+                        self._on_insert_entry(eid)
+                    self.entries.append({
+                        'tenant_id': tid, 'session_id': sid, 'entry_id': eid, 'parent_entry_id': peid,
+                        'entry_kind': ekind, 'turn_id': turn_id, 'role': role, 'content': content,
+                        'tool_call_id': tcid, 'tool_calls_json': tcs, 'reasoning_content': rc,
+                        'model': model_val, 'created_seq': cseq,
+                    })
+                    return 'OK'
+                if 'UPDATE bp01_agent_sessions' in s and "SET active_turn_exec_id = '', active_turn_lease_until = 0.0 WHERE" in s:
+                    tid, sid, exec_id = args
+                    row = self.sessions.get((tid, sid))
+                    if row is not None and row.get('active_turn_exec_id') == exec_id:
+                        row['active_turn_exec_id'] = ''
+                        row['active_turn_lease_until'] = 0.0
+                    return 'OK'
+                if 'DELETE FROM bp01_tool_call_claims' in s or 'UPDATE bp01_agent_run_intents' in s:
+                    return 'OK'
+                if 'UPDATE bp01_agent_sessions' in s and "SET state = 'deleting'" in s:
+                    tid, sid, erased, by_p, reason = args
+                    row = self.sessions[(tid, sid)]
+                    row.update({
+                        'state': 'deleting', 'deletion_state': 'deleting', 'active_leaf_id': None,
+                        'system_prompt': '', 'erased_message_count': erased,
+                        'deleted_by_principal_id': by_p, 'deleted_reason': reason,
                     })
                     return 'OK'
                 if 'DELETE FROM bp01_agent_session_messages' in s:
-                    tid, sid = args
-                    self.messages = [m for m in self.messages if not (m['tenant_id'] == tid and m['session_id'] == sid)]
+                    if args:
+                        tid, sid = args
+                        self.messages = [m for m in self.messages if not (m['tenant_id'] == tid and m['session_id'] == sid)]
                     return 'OK'
-                if 'UPDATE bp01_agent_sessions' in s:
-                    tid, sid, erased, by_p, reason, tomb = args
+                if 'DELETE FROM bp01_agent_session_entries' in s:
+                    tid, sid = args
+                    self.entries = [e for e in self.entries if not (e['tenant_id'] == tid and e['session_id'] == sid)]
+                    return 'OK'
+                if 'UPDATE bp01_agent_sessions' in s and "SET state = 'deleted'" in s:
+                    tid, sid, erased, by_p, reason, tomb, last_v, del_entries = args
                     row = self.sessions[(tid, sid)]
                     row.update({
-                        'state': 'deleted', 'system_prompt': '', 'erased_message_count': erased,
+                        'state': 'deleted', 'deletion_state': 'deleted', 'active_leaf_id': None,
+                        'active_turn_exec_id': '', 'active_turn_lease_until': 0.0,
+                        'version': last_v, 'system_prompt': '', 'erased_message_count': erased,
+                        'deleted_entry_count': del_entries,
                         'deleted_by_principal_id': by_p, 'deleted_reason': reason, 'tombstone_digest': tomb,
+                        'erasure_proof_version': 2,
                     })
                     return 'OK'
+                if 'WHERE tenant_id = $1 AND session_id = $2 AND deletion_state =' in s:
+                    tid, sid, erased, by_p, reason = args
+                    row = self.sessions.get((tid, sid))
+                    if row is not None:
+                        row.update({
+                            'state': 'deleting', 'deletion_state': 'deleting', 'active_leaf_id': None,
+                            'system_prompt': '', 'erased_message_count': erased,
+                            'deleted_by_principal_id': by_p, 'deleted_reason': reason,
+                        })
+                    return 'UPDATE 1'
                 return await super().execute(sql, *args)
 
             async def fetchrow(self, sql: str, *args):
                 s = ' '.join(sql.split())
+                if 'UPDATE bp01_agent_sessions SET active_turn_exec_id = $3, active_turn_lease_until = $4' in s:
+                    tid, sid, exec_id, lease_exp, exp_v, exp_leaf = args
+                    row = self.sessions.get((tid, sid))
+                    if row is None or row['state'] != 'active' or row['deletion_state'] != 'active':
+                        return None
+                    if row['version'] != exp_v or row['active_leaf_id'] != exp_leaf:
+                        return None
+                    row['active_turn_exec_id'] = exec_id
+                    row['active_turn_lease_until'] = float(lease_exp)
+                    return {'session_id': sid}
+                if 'UPDATE bp01_agent_sessions SET active_leaf_id =' in s:
+                    self.update_sqls.append(s)
+                    stmt_now = float(time.time())
+                    if 'active_turn_exec_id = $7' in s:
+                        assert 'EXTRACT(EPOCH FROM clock_timestamp())' in s, s
+                        assert "active_turn_exec_id <> ''" in s, s
+                        tid, sid, leaf, new_v, exp_v, exp_leaf, exec_id = args
+                        row = self.sessions.get((tid, sid))
+                        if row is None or row['state'] != 'active' or row['deletion_state'] != 'active':
+                            return None
+                        if row['version'] != exp_v or row['active_leaf_id'] != exp_leaf:
+                            return None
+                        if not exec_id or row.get('active_turn_exec_id') != exec_id or float(row.get('active_turn_lease_until') or 0.0) <= stmt_now:
+                            return None
+                    elif 'clock_timestamp()' in s:
+                        tid, sid, leaf, new_v, exp_v, exp_leaf = args
+                        row = self.sessions.get((tid, sid))
+                        if row is None or row['state'] != 'active' or row['deletion_state'] != 'active':
+                            return None
+                        if row['version'] != exp_v or row['active_leaf_id'] != exp_leaf:
+                            return None
+                        if row.get('active_turn_exec_id') and float(row.get('active_turn_lease_until') or 0.0) > stmt_now:
+                            return None
+                    elif len(args) == 7:
+                        tid, sid, leaf, new_v, exp_v, exp_leaf, now_val = args
+                        row = self.sessions.get((tid, sid))
+                        if row is None or row['state'] != 'active' or row['deletion_state'] != 'active':
+                            return None
+                        if row['version'] != exp_v or row['active_leaf_id'] != exp_leaf:
+                            return None
+                        if row.get('active_turn_exec_id') and float(row.get('active_turn_lease_until') or 0.0) > float(now_val):
+                            return None
+                    else:
+                        tid, sid, leaf, new_v, exp_v, exp_leaf = args
+                        row = self.sessions.get((tid, sid))
+                        if row is None or row['state'] != 'active' or row['deletion_state'] != 'active':
+                            return None
+                        if row['version'] != exp_v or row['active_leaf_id'] != exp_leaf:
+                            return None
+                    row['active_leaf_id'] = leaf
+                    row['version'] = new_v
+                    row['active_turn_exec_id'] = ''
+                    row['active_turn_lease_until'] = 0.0
+                    return {'session_id': sid}
+                if 'FROM bp01_agent_session_entries' in s:
+                    tid, sid, eid = args
+                    for e in self.entries:
+                        if e['tenant_id'] == tid and e['session_id'] == sid and e['entry_id'] == eid:
+                            return e
+                    return None
                 if 'FROM bp01_agent_sessions' in s:
                     return self.sessions.get((args[0], args[1]))
                 return await super().fetchrow(sql, *args)
@@ -641,6 +768,13 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 if 'COUNT(*) FROM bp01_agent_session_messages' in s:
                     tid, sid = args
                     return sum(1 for m in self.messages if m['tenant_id'] == tid and m['session_id'] == sid)
+                if 'COUNT(*) FROM bp01_agent_session_entries' in s:
+                    tid, sid = args
+                    return sum(1 for e in self.entries if e['tenant_id'] == tid and e['session_id'] == sid)
+                if 'COALESCE(MAX(created_seq), 0) FROM bp01_agent_session_entries' in s:
+                    tid, sid = args
+                    vals = [int(e['created_seq']) for e in self.entries if e['tenant_id'] == tid and e['session_id'] == sid]
+                    return max(vals) if vals else 0
                 return await super().fetchval(sql, *args)
 
             async def fetch(self, sql: str, *args):
@@ -654,9 +788,12 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                             continue
                         if pid is not None and row['principal_id'] != pid:
                             continue
-                        cnt = sum(1 for m in self.messages if m['tenant_id'] == tid and m['session_id'] == row['session_id'])
+                        cnt = sum(1 for e in self.entries if e['tenant_id'] == tid and e['session_id'] == row['session_id'])
                         out.append(dict(row, msg_cnt=cnt))
                     return out
+                if 'FROM bp01_agent_session_entries' in s:
+                    tid, sid = args
+                    return [e for e in self.entries if e['tenant_id'] == tid and e['session_id'] == sid]
                 if 'FROM bp01_agent_session_messages' in s:
                     tid, sid = args
                     return [m for m in self.messages if m['tenant_id'] == tid and m['session_id'] == sid]
@@ -676,12 +813,147 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
                 )
                 self.assertEqual(cnt_after, 2)
                 self.assertEqual(len(bs.list_session_messages('s-pg-1')), 2)
+
+                # Mock PG CAS slot fencing, legacy-append protection, empty execution_id rejection,
+                # and mid-transaction clock_timestamp() lease expiry rollback.
+                tree1 = bs.get_session_tree(session_id='s-pg-1', caller_tenant_id='tenant-pg-sess', caller_principal_id='p1')
+                v1 = int(tree1['version'])
+                leaf1 = tree1['active_leaf_id']
+                for bad_eid in ('', '   ', '\t\n'):
+                    with self.assertRaisesRegex(ValueError, 'agent-invalid-execution-id'):
+                        bs.acquire_session_turn_slot(
+                            session_id='s-pg-1',
+                            caller_tenant_id='tenant-pg-sess',
+                            caller_principal_id='p1',
+                            expected_version=v1,
+                            expected_active_leaf_id=leaf1,
+                            execution_id=bad_eid,
+                            lease_expires_at=time.time() + 10.0,
+                        )
+                    with self.assertRaisesRegex(ValueError, 'agent-invalid-execution-id'):
+                        bs.release_session_turn_slot(session_id='s-pg-1', execution_id=bad_eid)
+                    with self.assertRaisesRegex(ValueError, 'agent-invalid-execution-id'):
+                        bs.append_session_entries_cas(
+                            session_id='s-pg-1',
+                            tenant_id='tenant-pg-sess',
+                            expected_version=v1,
+                            expected_active_leaf_id=leaf1,
+                            entries=[{'role': 'user', 'content': 'bad-exec', 'tool_calls': []}],
+                            execution_id=bad_eid,
+                        )
+                    self.assertFalse(
+                        bs.verify_session_turn_slot(session_id='s-pg-1', execution_id=bad_eid, expected_version=v1)
+                    )
+                bs.acquire_session_turn_slot(
+                    session_id='s-pg-1',
+                    caller_tenant_id='tenant-pg-sess',
+                    caller_principal_id='p1',
+                    expected_version=v1,
+                    expected_active_leaf_id=leaf1,
+                    execution_id='pg-slot-pre-expired',
+                    lease_expires_at=time.time() - 5.0,
+                )
+                self.assertFalse(
+                    bs.verify_session_turn_slot(
+                        session_id='s-pg-1', execution_id='pg-slot-pre-expired', expected_version=v1
+                    )
+                )
+                with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                    bs.append_session_entries_cas(
+                        session_id='s-pg-1',
+                        tenant_id='tenant-pg-sess',
+                        expected_version=v1,
+                        expected_active_leaf_id=leaf1,
+                        entries=[{'role': 'user', 'content': 'pre-expired-slot', 'tool_calls': []}],
+                        execution_id='pg-slot-pre-expired',
+                    )
+                bs.release_session_turn_slot(session_id='s-pg-1', execution_id='pg-slot-pre-expired')
+                bs.acquire_session_turn_slot(
+                    session_id='s-pg-1',
+                    caller_tenant_id='tenant-pg-sess',
+                    caller_principal_id='p1',
+                    expected_version=v1,
+                    expected_active_leaf_id=leaf1,
+                    execution_id='pg-slot-active',
+                    lease_expires_at=time.time() + 30.0,
+                )
+                with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                    bs.append_session_messages(
+                        session_id='s-pg-1',
+                        tenant_id='tenant-pg-sess',
+                        messages=[{'role': 'user', 'content': 'blocked-by-active-slot'}],
+                    )
+                bs.release_session_turn_slot(session_id='s-pg-1', execution_id='pg-slot-active')
+                with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                    bs.append_session_entries_cas(
+                        session_id='s-pg-1',
+                        tenant_id='tenant-pg-sess',
+                        expected_version=v1,
+                        expected_active_leaf_id=leaf1,
+                        entries=[{'role': 'user', 'content': 'stale-pg-released', 'tool_calls': []}],
+                        execution_id='pg-slot-active',
+                    )
+                cas_conn = created_conns[-1]
+                entries_before_mid = len(bs.get_session_tree(session_id='s-pg-1', caller_tenant_id='tenant-pg-sess', caller_principal_id='p1')['entries'])
+                bs.acquire_session_turn_slot(
+                    session_id='s-pg-1',
+                    caller_tenant_id='tenant-pg-sess',
+                    caller_principal_id='p1',
+                    expected_version=v1,
+                    expected_active_leaf_id=leaf1,
+                    execution_id='pg-slot-mid',
+                    lease_expires_at=time.time() + 0.06,
+                )
+                cas_conn._on_insert_entry = lambda _eid: time.sleep(0.10)
+                try:
+                    with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                        bs.append_session_entries_cas(
+                            session_id='s-pg-1',
+                            tenant_id='tenant-pg-sess',
+                            expected_version=v1,
+                            expected_active_leaf_id=leaf1,
+                            entries=[{'role': 'user', 'content': 'mid-tx-expired', 'tool_calls': []}],
+                            execution_id='pg-slot-mid',
+                        )
+                finally:
+                    cas_conn._on_insert_entry = None
+                tree_after_mid = bs.get_session_tree(session_id='s-pg-1', caller_tenant_id='tenant-pg-sess', caller_principal_id='p1')
+                self.assertEqual(int(tree_after_mid['version']), v1)
+                self.assertEqual(tree_after_mid['active_leaf_id'], leaf1)
+                self.assertEqual(len(tree_after_mid['entries']), entries_before_mid)
+                bs.release_session_turn_slot(session_id='s-pg-1', execution_id='pg-slot-mid')
+                self.assertTrue(
+                    any(
+                        'EXTRACT(EPOCH FROM clock_timestamp())' in q
+                        and "active_turn_exec_id <> ''" in q
+                        and 'active_turn_exec_id = $7' in q
+                        for q in cas_conn.update_sqls
+                    )
+                )
+                bs.acquire_session_turn_slot(
+                    session_id='s-pg-1',
+                    caller_tenant_id='tenant-pg-sess',
+                    caller_principal_id='p1',
+                    expected_version=v1,
+                    expected_active_leaf_id=leaf1,
+                    execution_id='pg-slot-ok',
+                    lease_expires_at=time.time() + 10.0,
+                )
+                cas_ok = bs.append_session_entries_cas(
+                    session_id='s-pg-1',
+                    tenant_id='tenant-pg-sess',
+                    expected_version=v1,
+                    expected_active_leaf_id=leaf1,
+                    entries=[{'role': 'user', 'content': 'valid-fenced-cas', 'tool_calls': []}],
+                    execution_id='pg-slot-ok',
+                )
+                self.assertEqual(int(cas_ok['version']), v1 + 1)
                 self.assertEqual(len(bs.list_sessions(principal_id='p1')), 1)
                 del_s = bs.delete_session(
                     session_id='s-pg-1', caller_tenant_id='tenant-pg-sess', caller_principal_id='p1', reason='pg-erasure'
                 )
                 self.assertEqual(del_s['state'], 'deleted')
-                self.assertEqual(del_s['erased_message_count'], 2)
+                self.assertEqual(del_s['erased_message_count'], 3)
                 self.assertTrue(del_s['tombstone_digest'].startswith('sha256:'))
                 self.assertEqual(bs.list_session_messages('s-pg-1'), [])
                 self.assertEqual(bs.get_session('s-pg-1')['system_prompt'], '')
@@ -1330,6 +1602,266 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
             self.assertEqual(snap['completed_turn_count'], 2)
             self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
         finally:
+            runner2.close()
+
+    @unittest.skipUnless(
+        HAS_ASYNCPG and bool(TEST_PG_DSN),
+        'Requires Apache-2.0 asyncpg and VERONICA_TEST_POSTGRES_DSN',
+    )
+    def test_live_postgres_stage124_tree_cas_reservations_and_multi_replica_cancel(self) -> None:
+        """Prove PG Stage 1/2/4: advisory-locked budget reservations, tree CAS branching, tool claims, and cross-replica run cancel."""
+        tenant_id = 'tenant-pg-s124'
+        store1 = PostgresAgentStoreBundle(TEST_PG_DSN, tenant_id)
+        store2 = PostgresAgentStoreBundle(TEST_PG_DSN, tenant_id)
+        runner1 = GovernedAgentLlmRunner(None, tenant_id, DeterministicStubLlmAdapter(), store=store1)
+        runner2 = GovernedAgentLlmRunner(None, tenant_id, DeterministicStubLlmAdapter(), store=store2)
+        try:
+            runner1.issue_grant(
+                grant_id='g-pg-s124',
+                principal_id='p-s124',
+                allowed_models=['gpt-4o-mini'],
+                budget_token_limit=200,
+                max_tokens_per_call=80,
+            )
+
+            # 1. Cross-replica atomic budget reservation & monotonic turn execution.
+            r1_ok = store1.reserve_budget_tokens(
+                turn_id='pg-r-1',
+                grant_id='g-pg-s124',
+                tenant_id=tenant_id,
+                execution_id='exec-pg-r1',
+                reserved_tokens=150,
+                budget_limit=200,
+            )
+            self.assertEqual(r1_ok['reserved_tokens'], 150)
+            self.assertEqual(r1_ok['state'], 'active')
+            with self.assertRaisesRegex(ValueError, 'agent-budget-exceeded'):
+                store2.reserve_budget_tokens(
+                    turn_id='pg-r-2',
+                    grant_id='g-pg-s124',
+                    tenant_id=tenant_id,
+                    execution_id='exec-pg-r2',
+                    reserved_tokens=150,
+                    budget_limit=200,
+                )
+            store1.transition_reservation_state(
+                turn_id='pg-r-1',
+                grant_id='g-pg-s124',
+                tenant_id=tenant_id,
+                target_state='released',
+                execution_id='exec-pg-r1',
+                reason='pg-test-release',
+            )
+
+            # 2. Cross-replica tool-call deduplication claim (ON CONFLICT DO NOTHING).
+            c1 = store1.claim_tool_call_execution(
+                tenant_id=tenant_id,
+                turn_id='wo-pg-tc-1',
+                tool_call_id='call-pg-uniq',
+                tool_name='echo_governed_module',
+                args_digest='sha256:' + ('1' * 64),
+                execution_id='exec-pg-tc-1',
+            )
+            c2 = store2.claim_tool_call_execution(
+                tenant_id=tenant_id,
+                turn_id='wo-pg-tc-1',
+                tool_call_id='call-pg-uniq',
+                tool_name='echo_governed_module',
+                args_digest='sha256:' + ('1' * 64),
+                execution_id='exec-pg-tc-1',
+            )
+            self.assertTrue(c1['claimed'])
+            self.assertFalse(c2['claimed'])
+
+            # 3. Tree session branching & version CAS conflict across replicas.
+            runner1.create_session(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+                grant_id='g-pg-s124',
+            )
+            runner1.execute_session_turn(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+                work_order_id='wo-tree-1',
+                model='gpt-4o-mini',
+                user_message='Branch root question',
+                max_tokens=20,
+            )
+            runner1.execute_session_turn(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+                work_order_id='wo-tree-2',
+                model='gpt-4o-mini',
+                user_message='Branch main leaf',
+                max_tokens=20,
+            )
+            tree = runner2.get_session_tree(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+            )
+            entries = tree['entries']
+            self.assertGreaterEqual(len(entries), 4)
+            target_entry = entries[1]['entry_id']
+            cur_ver = int(tree['version'])
+
+            branched = runner1.branch_session(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+                target_entry_id=target_entry,
+                expected_version=cur_ver,
+            )
+            self.assertEqual(branched['active_leaf_id'], target_entry)
+            self.assertEqual(branched['version'], cur_ver + 1)
+
+            with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                runner2.branch_session(
+                    caller_tenant_id=tenant_id,
+                    caller_principal_id='p-s124',
+                    session_id='sess-pg-tree',
+                    target_entry_id=entries[0]['entry_id'],
+                    expected_version=cur_ver,
+                )
+
+            # 4. Multi-replica cooperative run cancellation.
+            runner1.register_run_intent(
+                run_id='run-pg-replica-cancel',
+                principal_id='p-s124',
+                session_id='sess-pg-tree',
+            )
+            cancel_res = runner2.request_run_cancellation(
+                run_id='run-pg-replica-cancel',
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                reason='pg-replica-cancel',
+            )
+            self.assertTrue(cancel_res['cancel_requested'])
+            self.assertTrue(runner1.is_run_cancelled('run-pg-replica-cancel'))
+
+            # 5. Live PostgreSQL multi-replica governance & fencing checks:
+            #    unauthorized delete must not cancel active runs, atomic session turn slot mutex rejects
+            #    concurrent callers and protects held slots against legacy append_session_messages,
+            #    expired dispatch fences, unresolved reservation requires allow_unresolved_reconcile=True,
+            #    and delete purges tool claims.
+            runner1.register_run_intent(
+                run_id='run-pg-owner-keep',
+                principal_id='p-s124',
+                session_id='sess-pg-tree',
+                execution_id='exec-pg-keep',
+            )
+            with self.assertRaisesRegex(PermissionError, 'agent-session-principal-mismatch'):
+                runner2.delete_session(
+                    caller_tenant_id=tenant_id,
+                    caller_principal_id='p-attacker',
+                    session_id='sess-pg-tree',
+                )
+            self.assertFalse(runner1.is_run_cancelled('run-pg-owner-keep'))
+
+            cur_s = runner1.get_session_tree(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+            )
+            slot_results: list = []
+            slot_barrier = threading.Barrier(2)
+
+            def _try_slot(r_inst, eid: str) -> None:
+                slot_barrier.wait(timeout=5.0)
+                try:
+                    r_inst._store.acquire_session_turn_slot(
+                        session_id='sess-pg-tree',
+                        caller_tenant_id=tenant_id,
+                        caller_principal_id='p-s124',
+                        expected_version=int(cur_s['version']),
+                        expected_active_leaf_id=cur_s['active_leaf_id'],
+                        execution_id=eid,
+                        lease_expires_at=time.time() + 10.0,
+                    )
+                    slot_results.append(('ok', eid))
+                except ValueError as exc:
+                    slot_results.append(('err', str(exc)))
+
+            th_a = threading.Thread(target=_try_slot, args=(runner1, 'slot-a'))
+            th_b = threading.Thread(target=_try_slot, args=(runner2, 'slot-b'))
+            th_a.start()
+            th_b.start()
+            th_a.join(timeout=5.0)
+            th_b.join(timeout=5.0)
+            self.assertEqual(sorted(x[0] for x in slot_results), ['err', 'ok'])
+            won_eid = next(x[1] for x in slot_results if x[0] == 'ok')
+            with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                runner1._store.append_session_messages(
+                    session_id='sess-pg-tree',
+                    tenant_id=tenant_id,
+                    messages=[{'role': 'user', 'content': 'legacy-append-blocked-by-active-slot'}],
+                )
+            runner1._store.release_session_turn_slot(session_id='sess-pg-tree', execution_id=won_eid)
+            with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                runner1._store.append_session_entries_cas(
+                    session_id='sess-pg-tree',
+                    tenant_id=tenant_id,
+                    expected_version=int(cur_s['version']),
+                    expected_active_leaf_id=cur_s['active_leaf_id'],
+                    entries=[{'role': 'user', 'content': 'stale-pg-released', 'tool_calls': []}],
+                    execution_id=won_eid,
+                )
+            runner1._store.acquire_session_turn_slot(
+                session_id='sess-pg-tree',
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                expected_version=int(cur_s['version']),
+                expected_active_leaf_id=cur_s['active_leaf_id'],
+                execution_id='slot-pg-expired',
+                lease_expires_at=time.time() - 5.0,
+            )
+            with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                runner1._store.append_session_entries_cas(
+                    session_id='sess-pg-tree',
+                    tenant_id=tenant_id,
+                    expected_version=int(cur_s['version']),
+                    expected_active_leaf_id=cur_s['active_leaf_id'],
+                    entries=[{'role': 'user', 'content': 'expired-pg-slot', 'tool_calls': []}],
+                    execution_id='slot-pg-expired',
+                )
+            runner1._store.release_session_turn_slot(session_id='sess-pg-tree', execution_id='slot-pg-expired')
+
+            # Claim a tool call on this session and verify owner delete_session purges it transactionally.
+            runner1._store.claim_tool_call_execution(
+                tenant_id=tenant_id,
+                turn_id='wo-tree-1-turn-0001',
+                tool_call_id='call-pg-purge',
+                tool_name='echo_governed_module',
+                args_digest='sha256:' + ('1' * 64),
+                execution_id='exec-pg-tool',
+                session_id='sess-pg-tree',
+            )
+
+            # 6. BP03R2 v2 full-tree erasure across all branches + claim purge + audit verification.
+            erased = runner2.delete_session(
+                caller_tenant_id=tenant_id,
+                caller_principal_id='p-s124',
+                session_id='sess-pg-tree',
+                reason='pg-tree-erasure',
+            )
+            self.assertEqual(erased['state'], 'deleted')
+            self.assertFalse(
+                runner1._store._run_db_op(
+                    lambda c: c.fetchval(
+                        'SELECT COUNT(*) FROM bp01_tool_call_claims WHERE tenant_id = $1 AND session_id = $2',
+                        tenant_id,
+                        'sess-pg-tree',
+                    ),
+                    idempotent_read=True,
+                )
+            )
+            snap = runner1.export_audit_snapshot(caller_tenant_id=tenant_id)
+            self.assertTrue(verify_agent_audit_snapshot(snap)['verified'])
+        finally:
+            runner1.close()
             runner2.close()
 
 

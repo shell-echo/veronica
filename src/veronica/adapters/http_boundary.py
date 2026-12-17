@@ -12,11 +12,15 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+import inspect
 import json
 import os
 from pathlib import Path
+import queue
 import signal
-from typing import Any, Callable, Coroutine, Iterator, Mapping, Optional, Tuple
+import threading
+from typing import Any, Callable, Coroutine, Dict, Iterator, Mapping, Optional, Tuple
+from urllib import parse as urlparse
 
 from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
@@ -36,6 +40,8 @@ from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
     InterserviceAuthVerifier,
+    extract_v2_signing_context,
+    normalize_unique_headers,
 )
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
@@ -43,10 +49,12 @@ from veronica.tenant_runtime import (
     POSTGRES_DSN_ENV_VAR,
     PROMETHEUS_CONTENT_TYPE,
     MultiTenantPlatformRuntime,
+    TooManyStreamsError,
     WorkOrderMetadataCorruptedError,
     WorkOrderNotFoundError,
     _MultiTenantMetrics,
     build_openapi_schema,
+    is_v2_required_route,
     render_prometheus_metrics,
 )
 from veronica.workbench_ui import (
@@ -71,9 +79,13 @@ class _CaseInsensitiveHeaders(Mapping[str, str]):
     """Read-only case-insensitive view over normalized `(name, value)` header pairs."""
 
     def __init__(self, pairs: Tuple[Tuple[str, str], ...]) -> None:
+        self._pairs = tuple(pairs)
         self._map = {}
         for k, v in pairs:
             self._map[k.lower()] = v
+
+    def raw_items(self) -> Tuple[Tuple[str, str], ...]:
+        return self._pairs
 
     def __getitem__(self, key: str) -> str:
         return self._map[key.lower()]
@@ -101,6 +113,14 @@ class HttpAdapterRequest:
         return _CaseInsensitiveHeaders(self.headers)
 
 
+def _accepts_kwarg(fn: object, kw: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+    return kw in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 @dataclass(frozen=True)
 class HttpAdapterResponse:
     """Immutable, framework-free normalized HTTP response."""
@@ -108,17 +128,40 @@ class HttpAdapterResponse:
     status_code: int
     headers: Tuple[Tuple[str, str], ...]
     body: bytes
+    _stream_factory: Optional[Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]]] = None
 
     @classmethod
-    def json_response(cls, status_code: int, payload: dict) -> 'HttpAdapterResponse':
+    def json_response(
+        cls,
+        status_code: int,
+        payload: dict,
+        *,
+        extra_headers: Tuple[Tuple[str, str], ...] = (),
+    ) -> 'HttpAdapterResponse':
         raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')
         return cls(
             status_code=status_code,
             headers=(
                 ('content-type', 'application/json; charset=utf-8'),
                 ('content-length', str(len(raw))),
-            ),
+            ) + tuple(extra_headers),
             body=raw,
+        )
+
+    @classmethod
+    def sse_stream_response(
+        cls,
+        stream_factory: Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]],
+    ) -> 'HttpAdapterResponse':
+        return cls(
+            status_code=200,
+            headers=(
+                ('content-type', 'text/event-stream; charset=utf-8'),
+                ('cache-control', 'no-cache'),
+                ('x-accel-buffering', 'no'),
+            ),
+            body=b'',
+            _stream_factory=stream_factory,
         )
 
     @classmethod
@@ -140,10 +183,15 @@ class HttpAdapterResponse:
         )
 
     @classmethod
-    def empty_response(cls, status_code: int) -> 'HttpAdapterResponse':
+    def empty_response(
+        cls,
+        status_code: int,
+        *,
+        extra_headers: Tuple[Tuple[str, str], ...] = (),
+    ) -> 'HttpAdapterResponse':
         return cls(
             status_code=status_code,
-            headers=(('content-length', '0'),),
+            headers=(('content-length', '0'),) + tuple(extra_headers),
             body=b'',
         )
 
@@ -177,12 +225,30 @@ class MultiTenantAsgiAdapter:
         *,
         signature_verifier: Optional[SignatureVerifierPort] = None,
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+        stream_queue_maxsize: int = 64,
+        stream_send_timeout: float = 15.0,
+        ws_allowed_origins: Optional[Tuple[str, ...]] = None,
+        ws_max_message_bytes: int = 65536,
+        ws_idle_timeout: float = 60.0,
+        ws_max_connections: int = 64,
     ) -> None:
         if type(max_body_bytes) is not int or max_body_bytes <= 0:
             raise ValueError('asgi-invalid-max-body-bytes')
         self._runtime = runtime
         self._signature_verifier = signature_verifier
         self._max_body_bytes = max_body_bytes
+        self._stream_queue_maxsize = max(2, int(stream_queue_maxsize))
+        self._stream_send_timeout = max(0.05, float(stream_send_timeout))
+        self._ws_allowed_origins: Optional[Tuple[str, ...]] = (
+            tuple(o.strip().lower() for o in ws_allowed_origins if o and o.strip())
+            if ws_allowed_origins is not None
+            else None
+        )
+        self._ws_max_message_bytes = max(1024, int(ws_max_message_bytes))
+        self._ws_idle_timeout = max(0.2, float(ws_idle_timeout))
+        self._ws_max_connections = max(1, int(ws_max_connections))
+        self._ws_lock = threading.Lock()
+        self._ws_active_connections = 0
         self._metrics = _MultiTenantMetrics()
 
     def _verify_signature(
@@ -192,17 +258,62 @@ class MultiTenantAsgiAdapter:
         raw_body: bytes,
         *,
         bind_caller_headers: bool = True,
+        force_v2: bool = False,
     ) -> None:
+        extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+        normalize_unique_headers(req.headers, extra_single_names=extra, err_cls=SignatureVerificationError)
         if self._signature_verifier is None:
             return
-        extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
-        self._signature_verifier.verify_request(
-            req.method.upper(),
-            req.path,
-            headers,
-            raw_body,
+        require_v2 = force_v2 or is_v2_required_route(req.method, req.path, raw_body)
+        extract_v2_signing_context(
+            req.headers,
             extra_signed_headers=extra,
+            require_v2=require_v2,
+            err_cls=SignatureVerificationError,
         )
+        verify_fn = self._signature_verifier.verify_request
+        if _accepts_kwarg(verify_fn, 'require_v2'):
+            verify_fn(
+                req.method.upper(),
+                req.path,
+                headers,
+                raw_body,
+                extra_signed_headers=extra,
+                require_v2=require_v2,
+            )
+        else:
+            if require_v2:
+                raise SignatureVerificationError('auth-verifier-v2-unsupported')
+            verify_fn(
+                req.method.upper(),
+                req.path,
+                headers,
+                raw_body,
+                extra_signed_headers=extra,
+            )
+
+    @staticmethod
+    def _exception_to_error_response(exc: Exception) -> HttpAdapterResponse:
+        if isinstance(exc, TooManyStreamsError):
+            return HttpAdapterResponse.json_response(429, {'error': str(exc)})
+        if isinstance(exc, SignatureVerificationError):
+            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        if isinstance(exc, PermissionError):
+            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
+        if isinstance(exc, (WorkOrderNotFoundError, FileNotFoundError)):
+            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
+        if isinstance(exc, ValueError):
+            msg = str(exc)
+            if msg == 'agent-session-cas-conflict':
+                return HttpAdapterResponse.json_response(409, {'error': msg})
+            if msg.startswith('agent-run-not-found:'):
+                return HttpAdapterResponse.json_response(404, {'error': msg})
+            return HttpAdapterResponse.json_response(400, {'error': msg})
+        if isinstance(exc, LlmProviderError):
+            return HttpAdapterResponse.json_response(502, {'error': str(exc)})
+        if isinstance(exc, WorkOrderMetadataCorruptedError):
+            return HttpAdapterResponse.json_response(500, {'error': str(exc)})
+        return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
 
     @staticmethod
     def _require_caller_headers(headers: Mapping[str, str]) -> Tuple[str, str]:
@@ -214,17 +325,19 @@ class MultiTenantAsgiAdapter:
 
     def handle_request(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         """Synchronously dispatch a normalized `HttpAdapterRequest` to the runtime."""
-        method = req.method.upper()
-        if method == 'GET':
-            resp = self._handle_get(req)
-        elif method == 'POST':
-            resp = self._handle_post(req)
-        elif method == 'DELETE':
-            resp = self._handle_delete(req)
-        else:
-            resp = HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+        resp = self._dispatch_request(req, allow_streaming=False)
         self._metrics.record_response(resp.status_code)
         return resp
+
+    def _dispatch_request(self, req: HttpAdapterRequest, *, allow_streaming: bool) -> HttpAdapterResponse:
+        method = req.method.upper()
+        if method == 'GET':
+            return self._handle_get(req)
+        if method == 'POST':
+            return self._handle_post(req, allow_streaming=allow_streaming)
+        if method == 'DELETE':
+            return self._handle_delete(req)
+        return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
 
     def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         headers = req.header_map()
@@ -318,6 +431,20 @@ class MultiTenantAsgiAdapter:
                     self._runtime.list_agent_sessions(c_tenant, c_principal, parts[2]),
                 )
             if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'tree'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_agent_session_tree(c_tenant, c_principal, parts[2], parts[5]),
+                )
+            if (
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
@@ -395,7 +522,7 @@ class MultiTenantAsgiAdapter:
         except Exception as exc:
             return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
 
-    def _handle_post(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+    def _handle_post(self, req: HttpAdapterRequest, *, allow_streaming: bool = False) -> HttpAdapterResponse:
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
         headers = req.header_map()
@@ -532,9 +659,56 @@ class MultiTenantAsgiAdapter:
                 and parts[1] == 'tenants'
                 and parts[3] == 'agent'
                 and parts[4] == 'sessions'
+                and parts[6] == 'branch'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.branch_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'runs'
+                and parts[6] == 'cancel'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                res = self._runtime.cancel_agent_run(c_tenant, c_principal, parts[2], parts[5], payload)
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                (len(parts) == 7 or (len(parts) == 8 and parts[7] == 'stream'))
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
                 and parts[6] == 'turns'
             ):
                 c_tenant, c_principal = self._require_caller_headers(headers)
+                want_stream = (len(parts) == 8) or (payload.get('stream') is True)
+                if 'stream' in payload and payload['stream'] is not None and type(payload['stream']) is not bool:
+                    raise ValueError('agent-session-invalid-stream')
+                if want_stream:
+                    if allow_streaming:
+                        return HttpAdapterResponse.sse_stream_response(
+                            lambda cancel_ev: self._runtime.open_agent_session_turn_stream(
+                                c_tenant,
+                                c_principal,
+                                parts[2],
+                                parts[5],
+                                payload,
+                                cancel_event=cancel_ev,
+                            )
+                        )
+                    first_c, rest_c = self._runtime.open_agent_session_turn_stream(
+                        c_tenant, c_principal, parts[2], parts[5], payload
+                    )
+                    self._metrics.record_agent_turn()
+                    raw_sse = first_c + b''.join(rest_c)
+                    return HttpAdapterResponse(
+                        200,
+                        (('content-type', 'text/event-stream; charset=utf-8'), ('content-length', str(len(raw_sse)))),
+                        raw_sse,
+                    )
                 res = self._runtime.execute_agent_session_turn(c_tenant, c_principal, parts[2], parts[5], payload)
                 for _ in range(int(res.get('step_count', 1))):
                     self._metrics.record_agent_turn()
@@ -551,7 +725,69 @@ class MultiTenantAsgiAdapter:
                 and parts[6] == 'completions'
             ):
                 c_tenant, c_principal = self._require_caller_headers(headers)
+                if payload.get('stream') is True:
+                    if allow_streaming:
+                        return HttpAdapterResponse.sse_stream_response(
+                            lambda cancel_ev: self._runtime.open_openai_chat_completions_stream(
+                                c_tenant,
+                                c_principal,
+                                parts[2],
+                                payload,
+                                headers=req.headers,
+                                cancel_event=cancel_ev,
+                            )
+                        )
+                    first_c, rest_c = self._runtime.open_openai_chat_completions_stream(
+                        c_tenant, c_principal, parts[2], payload, headers=req.headers
+                    )
+                    self._metrics.record_agent_turn()
+                    raw_sse = first_c + b''.join(rest_c)
+                    return HttpAdapterResponse(
+                        200,
+                        (('content-type', 'text/event-stream; charset=utf-8'), ('content-length', str(len(raw_sse)))),
+                        raw_sse,
+                    )
                 res = self._runtime.execute_openai_chat_completions(
+                    c_tenant,
+                    c_principal,
+                    parts[2],
+                    payload,
+                    headers=req.headers,
+                )
+                self._metrics.record_agent_turn()
+                return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'openai'
+                and parts[4] == 'v1'
+                and parts[5] == 'responses'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                if payload.get('stream') is True:
+                    if allow_streaming:
+                        return HttpAdapterResponse.sse_stream_response(
+                            lambda cancel_ev: self._runtime.open_openai_responses_stream(
+                                c_tenant,
+                                c_principal,
+                                parts[2],
+                                payload,
+                                headers=req.headers,
+                                cancel_event=cancel_ev,
+                            )
+                        )
+                    first_c, rest_c = self._runtime.open_openai_responses_stream(
+                        c_tenant, c_principal, parts[2], payload, headers=req.headers
+                    )
+                    self._metrics.record_agent_turn()
+                    raw_sse = first_c + b''.join(rest_c)
+                    return HttpAdapterResponse(
+                        200,
+                        (('content-type', 'text/event-stream; charset=utf-8'), ('content-length', str(len(raw_sse)))),
+                        raw_sse,
+                    )
+                res = self._runtime.execute_openai_responses(
                     c_tenant,
                     c_principal,
                     parts[2],
@@ -567,15 +803,16 @@ class MultiTenantAsgiAdapter:
                 and parts[3] == 'mcp'
             ):
                 c_tenant, c_principal = self._require_caller_headers(headers)
-                mcp_resp = self._runtime.handle_mcp_jsonrpc(
+                mcp_resp, reply_ver = self._runtime.resolve_mcp_http_request(
                     c_tenant,
                     c_principal,
                     parts[2],
                     payload,
-                    propagate_auth_errors=True,
+                    headers=req.headers,
                 )
+                mcp_hdrs = (('mcp-protocol-version', reply_ver),)
                 if mcp_resp is None:
-                    return HttpAdapterResponse.empty_response(202)
+                    return HttpAdapterResponse.empty_response(202, extra_headers=mcp_hdrs)
                 if (
                     isinstance(payload, dict)
                     and payload.get('method') == 'tools/call'
@@ -583,22 +820,10 @@ class MultiTenantAsgiAdapter:
                     and mcp_resp['result'].get('isError') is False
                 ):
                     self._metrics.record_module_invocation()
-                return HttpAdapterResponse.json_response(200, mcp_resp)
+                return HttpAdapterResponse.json_response(200, mcp_resp, extra_headers=mcp_hdrs)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
-        except SignatureVerificationError as exc:
-            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
-        except PermissionError as exc:
-            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
-        except (WorkOrderNotFoundError, FileNotFoundError) as exc:
-            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
-        except ValueError as exc:
-            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
-        except LlmProviderError as exc:
-            return HttpAdapterResponse.json_response(502, {'error': str(exc)})
-        except WorkOrderMetadataCorruptedError as exc:
-            return HttpAdapterResponse.json_response(500, {'error': str(exc)})
         except Exception as exc:
-            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+            return self._exception_to_error_response(exc)
 
     def _handle_delete(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         parts = [p for p in req.path.split('/') if p]
@@ -664,6 +889,696 @@ class MultiTenantAsgiAdapter:
                 break
         return b''.join(chunks)
 
+    async def _send_asgi_sse(
+        self,
+        stream_factory: Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]],
+        receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+        send: Callable[[Mapping[str, Any]], Coroutine[Any, Any, None]],
+    ) -> None:
+        chunk_q: queue.Queue = queue.Queue(maxsize=self._stream_queue_maxsize)
+        cancel_ev = threading.Event()
+        send_timeout = self._stream_send_timeout
+
+        def _producer() -> None:
+            rest_iter = None
+            try:
+                first_chunk, rest_iter = stream_factory(cancel_ev)
+                try:
+                    chunk_q.put(('chunk', first_chunk), timeout=send_timeout)
+                except queue.Full:
+                    cancel_ev.set()
+                    return
+                for c in rest_iter:
+                    if cancel_ev.is_set():
+                        break
+                    try:
+                        chunk_q.put(('chunk', c), timeout=send_timeout)
+                    except queue.Full:
+                        cancel_ev.set()
+                        break
+            except Exception as exc:
+                try:
+                    chunk_q.put(('error', exc), timeout=1.0)
+                except queue.Full:
+                    pass
+            finally:
+                if rest_iter is not None:
+                    close_fn = getattr(rest_iter, 'close', None)
+                    if callable(close_fn):
+                        try:
+                            close_fn()
+                        except Exception:
+                            pass
+                try:
+                    chunk_q.put(('done', None), timeout=1.0)
+                except queue.Full:
+                    pass
+
+        worker = threading.Thread(target=_producer, name='veronica-asgi-sse', daemon=True)
+        worker.start()
+
+        async def _watch_disconnect() -> None:
+            while not cancel_ev.is_set():
+                try:
+                    ev = await receive()
+                except Exception:
+                    cancel_ev.set()
+                    return
+                if ev.get('type') == 'http.disconnect':
+                    cancel_ev.set()
+                    return
+
+        def _next_item() -> Tuple[str, Any]:
+            poll_t = min(0.25, send_timeout)
+            while True:
+                if cancel_ev.is_set():
+                    return ('cancelled', None)
+                try:
+                    return chunk_q.get(timeout=poll_t)
+                except queue.Empty:
+                    if not worker.is_alive():
+                        return ('done', None)
+
+        watch_task = asyncio.create_task(_watch_disconnect())
+        response_started = False
+        try:
+            kind, payload = await asyncio.to_thread(_next_item)
+            if kind == 'cancelled':
+                return
+            if kind == 'error':
+                err_resp = self._exception_to_error_response(payload)
+                self._metrics.record_response(err_resp.status_code)
+                await asyncio.to_thread(worker.join, 2.0)
+                await asyncio.wait_for(
+                    send({
+                        'type': 'http.response.start',
+                        'status': err_resp.status_code,
+                        'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in err_resp.headers],
+                    }),
+                    timeout=send_timeout,
+                )
+                await asyncio.wait_for(
+                    send({'type': 'http.response.body', 'body': err_resp.body, 'more_body': False}),
+                    timeout=send_timeout,
+                )
+                return
+            if kind == 'done':
+                self._metrics.record_response(204)
+                await asyncio.to_thread(worker.join, 2.0)
+                await asyncio.wait_for(
+                    send({'type': 'http.response.start', 'status': 204, 'headers': [(b'content-length', b'0')]}),
+                    timeout=send_timeout,
+                )
+                await asyncio.wait_for(
+                    send({'type': 'http.response.body', 'body': b'', 'more_body': False}),
+                    timeout=send_timeout,
+                )
+                return
+
+            self._metrics.record_response(200)
+            self._metrics.record_agent_turn()
+            try:
+                await asyncio.wait_for(
+                    send({
+                        'type': 'http.response.start',
+                        'status': 200,
+                        'headers': [
+                            (b'content-type', b'text/event-stream; charset=utf-8'),
+                            (b'cache-control', b'no-cache'),
+                            (b'x-accel-buffering', b'no'),
+                        ],
+                    }),
+                    timeout=send_timeout,
+                )
+                response_started = True
+                await asyncio.wait_for(
+                    send({'type': 'http.response.body', 'body': payload, 'more_body': True}),
+                    timeout=send_timeout,
+                )
+            except Exception:
+                cancel_ev.set()
+                return
+            while True:
+                k2, p2 = await asyncio.to_thread(_next_item)
+                if k2 in ('done', 'error', 'cancelled'):
+                    break
+                if cancel_ev.is_set():
+                    break
+                try:
+                    await asyncio.wait_for(
+                        send({'type': 'http.response.body', 'body': p2, 'more_body': True}),
+                        timeout=send_timeout,
+                    )
+                except Exception:
+                    cancel_ev.set()
+                    break
+        finally:
+            cancel_ev.set()
+            watch_task.cancel()
+            try:
+                await watch_task
+            except BaseException:
+                pass
+            await asyncio.to_thread(worker.join, 2.0)
+            if response_started:
+                try:
+                    await asyncio.wait_for(
+                        send({'type': 'http.response.body', 'body': b'', 'more_body': False}),
+                        timeout=send_timeout,
+                    )
+                except Exception:
+                    pass
+
+    @staticmethod
+    def _sse_bytes_to_ws_texts(raw: bytes) -> list:
+        out = []
+        text = raw.decode('utf-8', errors='replace')
+        for block in text.replace('\r\n', '\n').split('\n\n'):
+            stripped = block.strip()
+            if not stripped:
+                continue
+            ev_name = None
+            data_lines = []
+            for line in stripped.split('\n'):
+                if line.startswith(':'):
+                    continue
+                if line.startswith('event:'):
+                    ev_name = line[6:].strip()
+                elif line.startswith('data:'):
+                    val = line[5:]
+                    if val.startswith(' '):
+                        val = val[1:]
+                    data_lines.append(val)
+            if not data_lines:
+                continue
+            data_str = '\n'.join(data_lines)
+            if data_str == '[DONE]':
+                out.append(json.dumps({'type': 'done'}, ensure_ascii=False))
+                continue
+            try:
+                parsed = json.loads(data_str)
+            except Exception:
+                out.append(
+                    json.dumps(
+                        {'type': 'sse.data', 'event': ev_name or 'message', 'data': data_str},
+                        ensure_ascii=False,
+                    )
+                )
+                continue
+            if isinstance(parsed, dict):
+                if ev_name and 'event' not in parsed and 'type' not in parsed:
+                    parsed['event'] = ev_name
+                out.append(json.dumps(parsed, ensure_ascii=False))
+            else:
+                out.append(json.dumps({'type': 'sse.data', 'event': ev_name or 'message', 'data': parsed}, ensure_ascii=False))
+        return out
+
+    async def _handle_websocket(
+        self,
+        scope: Mapping[str, Any],
+        receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+        send: Callable[[Mapping[str, Any]], Coroutine[Any, Any, None]],
+    ) -> None:
+        connect_ev = await receive()
+        if connect_ev.get('type') != 'websocket.connect':
+            return
+
+        async def _reject(code: int, reason: str) -> None:
+            try:
+                await asyncio.wait_for(
+                    send({'type': 'websocket.close', 'code': code, 'reason': reason[:120]}),
+                    timeout=self._stream_send_timeout,
+                )
+            except Exception:
+                pass
+
+        if self._runtime.lifecycle_state() != 'RUNNING':
+            await _reject(1001, 'server-draining')
+            return
+
+        path_only = str(scope.get('path', '/'))
+        parts = [p for p in path_only.split('/') if p]
+        is_responses_ws = (
+            len(parts) == 6
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'openai'
+            and parts[4] == 'v1'
+            and parts[5] == 'responses'
+        )
+        is_agent_ws = (
+            len(parts) == 5
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'ws'
+        )
+        if not (is_responses_ws or is_agent_ws):
+            await _reject(1008, 'ws-unsupported-path')
+            return
+        target_tenant = parts[2]
+
+        qs_raw = scope.get('query_string', b'')
+        qs_str = qs_raw.decode('latin-1') if isinstance(qs_raw, (bytes, bytearray)) else str(qs_raw or '')
+        if qs_str.strip():
+            forbidden_q = {
+                'sig', 'signature', 'secret', 'token', 'access_token', 'auth', 'authorization',
+                'api_key', 'apikey', 'key', 'nonce', 'timestamp',
+                'x-veronica-signature', 'x-veronica-sig-version', 'x-veronica-signed-headers',
+                'x-veronica-grant-id', 'x-veronica-tenant-id', 'x-veronica-principal-id',
+                'x-veronica-timestamp', 'x-veronica-nonce',
+            }
+            for qk, _ in urlparse.parse_qsl(qs_str, keep_blank_values=True):
+                if qk.strip().lower() in forbidden_q:
+                    await _reject(1008, 'ws-query-secrets-forbidden')
+                    return
+            await _reject(1008, 'ws-query-not-supported')
+            return
+
+        raw_headers = _decode_asgi_headers(scope.get('headers', ()))
+        origins = [v for k, v in raw_headers if k == 'origin']
+        hosts = [v for k, v in raw_headers if k == 'host']
+        if len(origins) > 1:
+            await _reject(1008, 'ws-duplicate-origin')
+            return
+        if len(hosts) > 1:
+            await _reject(1008, 'ws-duplicate-host')
+            return
+        if origins:
+            orig_norm = origins[0].strip().lower()
+            if not orig_norm or orig_norm == 'null':
+                await _reject(1008, 'ws-origin-null-forbidden')
+                return
+            parsed_orig = urlparse.urlparse(orig_norm)
+            if (
+                parsed_orig.scheme not in ('http', 'https')
+                or not parsed_orig.netloc
+                or parsed_orig.username
+                or parsed_orig.password
+                or parsed_orig.path
+                or parsed_orig.params
+                or parsed_orig.query
+                or parsed_orig.fragment
+            ):
+                await _reject(1008, 'ws-origin-invalid')
+                return
+            scope_scheme = str(scope.get('scheme') or '').strip().lower()
+            if scope_scheme in ('wss', 'https') and parsed_orig.scheme != 'https':
+                await _reject(1008, 'ws-origin-scheme-mismatch')
+                return
+            orig_base = f'{parsed_orig.scheme}://{parsed_orig.netloc}'
+            if orig_norm != orig_base:
+                await _reject(1008, 'ws-origin-invalid')
+                return
+            if self._ws_allowed_origins is not None:
+                if orig_base not in self._ws_allowed_origins and orig_norm.rstrip('/') not in self._ws_allowed_origins:
+                    await _reject(1008, 'ws-origin-not-allowed')
+                    return
+            else:
+                host_val = hosts[0].strip().lower() if hosts else ''
+                if not host_val or parsed_orig.netloc != host_val:
+                    await _reject(1008, 'ws-origin-host-mismatch')
+                    return
+
+        req = HttpAdapterRequest(method='GET', path=path_only, headers=raw_headers, body=b'')
+        header_map = req.header_map()
+        try:
+            self._verify_signature(req, header_map, b'', bind_caller_headers=True, force_v2=True)
+            c_tenant, c_principal = self._require_caller_headers(header_map)
+        except SignatureVerificationError as exc:
+            await _reject(1008, str(exc))
+            return
+
+        if c_tenant != target_tenant:
+            await _reject(1008, 'tenant-cross-access-denied')
+            return
+
+        too_many_ws = False
+        with self._ws_lock:
+            if self._ws_active_connections >= self._ws_max_connections:
+                too_many_ws = True
+            else:
+                self._ws_active_connections += 1
+        if too_many_ws:
+            await _reject(1008, 'ws-too-many-connections')
+            return
+
+        accepted = False
+        send_lock = asyncio.Lock()
+        active_streams: Dict[str, Tuple[threading.Event, asyncio.Task]] = {}
+        stream_run_ids: Dict[str, List[str]] = {}
+        stream_response_ids: Dict[str, List[str]] = {}
+        stream_seq = 0
+        ws_closed = False
+
+        async def _ws_send_json(obj: Mapping[str, Any]) -> None:
+            nonlocal ws_closed
+            async with send_lock:
+                if ws_closed:
+                    return
+                try:
+                    await asyncio.wait_for(
+                        send({'type': 'websocket.send', 'text': json.dumps(dict(obj), ensure_ascii=False)}),
+                        timeout=self._stream_send_timeout,
+                    )
+                except Exception:
+                    ws_closed = True
+
+        async def _ws_send_text(text_frame: str) -> None:
+            nonlocal ws_closed
+            async with send_lock:
+                if ws_closed:
+                    return
+                try:
+                    await asyncio.wait_for(
+                        send({'type': 'websocket.send', 'text': text_frame}),
+                        timeout=self._stream_send_timeout,
+                    )
+                except Exception:
+                    ws_closed = True
+
+        async def _ws_close(code: int, reason: str) -> None:
+            nonlocal ws_closed
+            async with send_lock:
+                if ws_closed:
+                    return
+                ws_closed = True
+                try:
+                    await asyncio.wait_for(
+                        send({'type': 'websocket.close', 'code': code, 'reason': reason[:120]}),
+                        timeout=self._stream_send_timeout,
+                    )
+                except Exception:
+                    pass
+
+        async def _run_stream_worker(
+            stream_key: str,
+            cancel_ev: threading.Event,
+            stream_fn: Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]],
+        ) -> None:
+            chunk_q: queue.Queue = queue.Queue(maxsize=self._stream_queue_maxsize)
+
+            def _producer() -> None:
+                rest_iter = None
+                try:
+                    first_c, rest_iter = stream_fn(cancel_ev)
+                    try:
+                        chunk_q.put(('chunk', first_c), timeout=self._stream_send_timeout)
+                    except queue.Full:
+                        cancel_ev.set()
+                        return
+                    for nxt in rest_iter:
+                        if cancel_ev.is_set():
+                            break
+                        try:
+                            chunk_q.put(('chunk', nxt), timeout=self._stream_send_timeout)
+                        except queue.Full:
+                            cancel_ev.set()
+                            break
+                except Exception as exc:
+                    try:
+                        chunk_q.put(('error', exc), timeout=1.0)
+                    except queue.Full:
+                        pass
+                finally:
+                    if rest_iter is not None and callable(getattr(rest_iter, 'close', None)):
+                        try:
+                            rest_iter.close()
+                        except Exception:
+                            pass
+                    try:
+                        chunk_q.put(('done', None), timeout=1.0)
+                    except queue.Full:
+                        pass
+
+            worker = threading.Thread(target=_producer, name='veronica-asgi-ws-stream', daemon=True)
+            worker.start()
+            first_seen = False
+
+            def _ws_next_item() -> Tuple[str, Any]:
+                poll_t = min(0.25, self._stream_send_timeout)
+                while True:
+                    if cancel_ev.is_set() and not worker.is_alive():
+                        return ('done', None)
+                    try:
+                        return chunk_q.get(timeout=poll_t)
+                    except queue.Empty:
+                        if not worker.is_alive():
+                            return ('done', None)
+
+            try:
+                while True:
+                    kind, payload_item = await asyncio.to_thread(_ws_next_item)
+                    if kind == 'error':
+                        err_resp = self._exception_to_error_response(payload_item)
+                        try:
+                            err_obj = json.loads(err_resp.body.decode('utf-8'))
+                        except Exception:
+                            err_obj = {'error': 'ws-stream-failed'}
+                        await _ws_send_json({
+                            'type': 'error',
+                            'stream_id': stream_key,
+                            'status_code': err_resp.status_code,
+                            **err_obj,
+                        })
+                        break
+                    if kind == 'done':
+                        break
+                    if not first_seen:
+                        first_seen = True
+                        self._metrics.record_agent_turn()
+                    for txt in self._sse_bytes_to_ws_texts(payload_item):
+                        out_txt = txt
+                        try:
+                            parsed_evt = json.loads(txt)
+                            if isinstance(parsed_evt, dict):
+                                parsed_evt.setdefault('stream_id', stream_key)
+                                rid = parsed_evt.get('run_id')
+                                if not rid and isinstance(parsed_evt.get('payload'), dict):
+                                    rid = parsed_evt['payload'].get('run_id')
+                                resp_obj = parsed_evt.get('response')
+                                if isinstance(resp_obj, dict):
+                                    resp_id_val = str(resp_obj.get('id') or '').strip()
+                                    if resp_id_val:
+                                        resp_list = stream_response_ids.setdefault(stream_key, [])
+                                        if resp_id_val not in resp_list:
+                                            resp_list.append(resp_id_val)
+                                    xv_resp = resp_obj.get('x_veronica')
+                                    if not rid and isinstance(xv_resp, dict):
+                                        rid = xv_resp.get('run_id')
+                                xv_top = parsed_evt.get('x_veronica')
+                                if not rid and isinstance(xv_top, dict):
+                                    rid = xv_top.get('run_id')
+                                if rid:
+                                    r_list = stream_run_ids.setdefault(stream_key, [])
+                                    if str(rid) not in r_list:
+                                        r_list.append(str(rid))
+                                out_txt = json.dumps(parsed_evt, ensure_ascii=False)
+                        except Exception:
+                            pass
+                        await _ws_send_text(out_txt)
+            finally:
+                cancel_ev.set()
+                await asyncio.to_thread(worker.join, 2.0)
+                active_streams.pop(stream_key, None)
+                stream_run_ids.pop(stream_key, None)
+                stream_response_ids.pop(stream_key, None)
+
+        recv_task: Optional[asyncio.Task] = None
+        try:
+            await asyncio.wait_for(
+                send({'type': 'websocket.accept'}),
+                timeout=self._stream_send_timeout,
+            )
+            accepted = True
+            idle_elapsed = 0.0
+            poll_step = min(0.25, self._ws_idle_timeout)
+            while not ws_closed:
+                if self._runtime.lifecycle_state() != 'RUNNING':
+                    await _ws_close(1001, 'server-draining')
+                    break
+                if recv_task is None:
+                    recv_task = asyncio.create_task(receive())
+                done_set, _ = await asyncio.wait({recv_task}, timeout=poll_step)
+                if not done_set:
+                    if active_streams:
+                        idle_elapsed = 0.0
+                    else:
+                        idle_elapsed += poll_step
+                        if idle_elapsed >= self._ws_idle_timeout:
+                            await _ws_close(1001, 'ws-idle-timeout')
+                            break
+                    continue
+                idle_elapsed = 0.0
+                ev = recv_task.result()
+                recv_task = None
+                ev_type = ev.get('type')
+                if ev_type == 'websocket.disconnect':
+                    break
+                if ev_type != 'websocket.receive':
+                    await _ws_close(1008, 'ws-unexpected-event')
+                    break
+
+                if ev.get('bytes') is not None:
+                    raw_msg_bytes = ev['bytes']
+                    if len(raw_msg_bytes) > self._ws_max_message_bytes:
+                        await _ws_close(1009, 'ws-message-too-big')
+                        break
+                    msg_text = raw_msg_bytes.decode('utf-8', errors='replace')
+                else:
+                    msg_text = str(ev.get('text') or '')
+                    if len(msg_text.encode('utf-8')) > self._ws_max_message_bytes:
+                        await _ws_close(1009, 'ws-message-too-big')
+                        break
+
+                try:
+                    msg_obj = json.loads(msg_text)
+                except Exception:
+                    await _ws_send_json({'type': 'error', 'error': 'ws-invalid-json'})
+                    continue
+                if not isinstance(msg_obj, dict):
+                    await _ws_send_json({'type': 'error', 'error': 'ws-message-must-be-object'})
+                    continue
+
+                if self._runtime.lifecycle_state() != 'RUNNING':
+                    await _ws_close(1001, 'server-draining')
+                    break
+
+                msg_type = str(msg_obj.get('type') or '').strip()
+                if msg_type == 'ping':
+                    await _ws_send_json({'type': 'pong', 'id': msg_obj.get('id')})
+                    continue
+
+                if msg_type in ('run.cancel', 'response.cancel', 'stream.cancel'):
+                    target_sid = str(msg_obj.get('stream_id') or '').strip()
+                    target_resp_id = str(msg_obj.get('response_id') or '').strip()
+                    target_rid = str(msg_obj.get('run_id') or '').strip()
+                    lookup_id = target_rid or target_resp_id
+                    if target_sid:
+                        if target_sid not in active_streams and target_sid not in stream_run_ids and not lookup_id:
+                            await _ws_send_json({
+                                'type': 'error',
+                                'status_code': 404,
+                                'stream_id': target_sid,
+                                'error': f'ws-stream-not-found:{target_sid}',
+                            })
+                            continue
+                        if target_sid in active_streams:
+                            active_streams[target_sid][0].set()
+                        if not target_rid and stream_run_ids.get(target_sid):
+                            target_rid = stream_run_ids[target_sid][0]
+                    elif lookup_id:
+                        matched_sid = ''
+                        for sk, rids in list(stream_run_ids.items()):
+                            if lookup_id in rids:
+                                matched_sid = sk
+                                break
+                        if not matched_sid:
+                            for sk, resp_ids in list(stream_response_ids.items()):
+                                if lookup_id in resp_ids:
+                                    matched_sid = sk
+                                    if not target_rid and stream_run_ids.get(sk):
+                                        target_rid = stream_run_ids[sk][0]
+                                    break
+                        if matched_sid:
+                            target_sid = matched_sid
+                            if matched_sid in active_streams:
+                                active_streams[matched_sid][0].set()
+                    else:
+                        await _ws_send_json({
+                            'type': 'error',
+                            'status_code': 400,
+                            'error': 'ws-cancel-target-required',
+                        })
+                        continue
+                    effective_cancel_rid = target_rid or lookup_id
+                    if effective_cancel_rid:
+                        try:
+                            cancel_res = await asyncio.to_thread(
+                                self._runtime.cancel_agent_run,
+                                c_tenant,
+                                c_principal,
+                                target_tenant,
+                                effective_cancel_rid,
+                                {'reason': msg_obj.get('reason') or 'ws-client-cancel'},
+                            )
+                            await _ws_send_json({'type': 'run.cancelled', 'stream_id': target_sid, **cancel_res})
+                        except Exception as exc:
+                            err_resp = self._exception_to_error_response(exc)
+                            await _ws_send_json({
+                                'type': 'error',
+                                'stream_id': target_sid,
+                                'status_code': err_resp.status_code,
+                                'error': str(exc),
+                            })
+                    else:
+                        await _ws_send_json({'type': 'run.cancelled', 'stream_id': target_sid, 'status': 'cancel-signaled'})
+                    continue
+
+                is_resp_create = (msg_type == 'response.create')
+                is_turn_create = (msg_type == 'turn.create') and is_agent_ws
+                if not (is_resp_create or is_turn_create):
+                    await _ws_send_json({'type': 'error', 'error': f'ws-unsupported-message-type:{msg_type}'})
+                    continue
+
+                if len(active_streams) >= 2:
+                    await _ws_close(1008, 'ws-too-many-concurrent-streams')
+                    break
+
+                stream_seq += 1
+                stream_key = str(msg_obj.get('stream_id') or f'ws-stream-{stream_seq}')
+                if stream_key in active_streams:
+                    stream_key = f'{stream_key}-{stream_seq}'
+                req_payload = dict(msg_obj.get('payload') if isinstance(msg_obj.get('payload'), dict) else msg_obj)
+                for envelope_k in ('type', 'stream_id', 'session_id'):
+                    req_payload.pop(envelope_k, None)
+                req_payload['stream'] = True
+
+                cancel_ev = threading.Event()
+                if is_resp_create:
+                    stream_fn = lambda ce, rp=req_payload: self._runtime.open_openai_responses_stream(
+                        c_tenant,
+                        c_principal,
+                        target_tenant,
+                        rp,
+                        headers=raw_headers,
+                        cancel_event=ce,
+                    )
+                else:
+                    session_id = str(msg_obj.get('session_id') or '').strip()
+                    if not session_id:
+                        await _ws_send_json({'type': 'error', 'error': 'ws-session-id-required'})
+                        continue
+                    stream_fn = lambda ce, sid=session_id, rp=req_payload: self._runtime.open_agent_session_turn_stream(
+                        c_tenant,
+                        c_principal,
+                        target_tenant,
+                        sid,
+                        rp,
+                        cancel_event=ce,
+                    )
+
+                task = asyncio.create_task(_run_stream_worker(stream_key, cancel_ev, stream_fn))
+                active_streams[stream_key] = (cancel_ev, task)
+        finally:
+            if recv_task is not None and not recv_task.done():
+                recv_task.cancel()
+                try:
+                    await recv_task
+                except BaseException:
+                    pass
+            for cancel_ev, task in list(active_streams.values()):
+                cancel_ev.set()
+            for _, task in list(active_streams.values()):
+                try:
+                    await asyncio.wait_for(task, timeout=3.0)
+                except BaseException:
+                    pass
+            if accepted and not ws_closed:
+                await _ws_close(1000, 'ws-closed')
+            with self._ws_lock:
+                self._ws_active_connections = max(0, self._ws_active_connections - 1)
+
     async def __call__(
         self,
         scope: Mapping[str, Any],
@@ -703,6 +1618,10 @@ class MultiTenantAsgiAdapter:
                     return
             return
 
+        if scope_type == 'websocket':
+            await self._handle_websocket(scope, receive, send)
+            return
+
         if scope_type != 'http':
             raise ValueError(f'asgi-unsupported-scope-type:{scope_type}')
 
@@ -719,7 +1638,11 @@ class MultiTenantAsgiAdapter:
             resp = HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
         else:
             req = HttpAdapterRequest(method=method, path=raw_path, headers=headers, body=body)
-            resp = await asyncio.to_thread(self.handle_request, req)
+            resp = await asyncio.to_thread(self._dispatch_request, req, allow_streaming=True)
+            if resp._stream_factory is not None:
+                await self._send_asgi_sse(resp._stream_factory, receive, send)
+                return
+            self._metrics.record_response(resp.status_code)
 
         await send({
             'type': 'http.response.start',

@@ -1,6 +1,6 @@
 """Pure-stdlib MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host (CT721).
 
-Protocol Revision pinned: `2025-03-26` (backwards-compatible negotiation with `2024-11-05`).
+Protocol Revisions supported: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`.
 Transport support:
   - HTTP/ASGI: `POST /v1/tenants/<tenant_id>/mcp` (inherits HMAC/Ed25519 + RBAC + tenant isolation)
   - Local stdio: `veronica serve-mcp` (newline-delimited JSON-RPC 2.0 with bounded line cap)
@@ -25,11 +25,78 @@ from typing import Any, BinaryIO, Callable, Dict, Mapping, Optional, Tuple
 from veronica.http_server import MAX_BODY_BYTES
 
 
-MCP_PROTOCOL_VERSION = '2025-03-26'
-MCP_SUPPORTED_VERSIONS: Tuple[str, ...] = ('2025-03-26', '2024-11-05')
+MCP_PROTOCOL_VERSION = '2025-11-25'
+MCP_SUPPORTED_VERSIONS: Tuple[str, ...] = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 MCP_SERVER_NAME = 'veronica-governed-mcp-host'
-MCP_SERVER_VERSION = '0.1.0-ap00'
+MCP_SERVER_VERSION = '0.2.0-ap00'
 MAX_MCP_LINE_BYTES = MAX_BODY_BYTES
+
+_MODULE_TOOL_ANNOTATIONS: Dict[str, dict] = {
+    'echo_governed_module': {
+        'title': 'Echo Governed Module',
+        'readOnlyHint': True,
+        'destructiveHint': False,
+        'idempotentHint': True,
+        'openWorldHint': False,
+    },
+    'audit_summary_module': {
+        'title': 'Audit Summary Module',
+        'readOnlyHint': True,
+        'destructiveHint': False,
+        'idempotentHint': True,
+        'openWorldHint': False,
+    },
+    'workspace_search_module': {
+        'title': 'Workspace Search Module',
+        'readOnlyHint': True,
+        'destructiveHint': False,
+        'idempotentHint': True,
+        'openWorldHint': False,
+    },
+    'json_policy_eval_module': {
+        'title': 'JSON Policy Eval Module',
+        'readOnlyHint': True,
+        'destructiveHint': False,
+        'idempotentHint': True,
+        'openWorldHint': False,
+    },
+}
+
+
+def validate_mcp_protocol_header(headers: Any) -> Optional[str]:
+    """Validate HTTP `MCP-Protocol-Version` header; reject duplicates/conflicts/unsupported with ValueError."""
+    if headers is None:
+        return None
+    if isinstance(headers, Mapping):
+        pairs = list(headers.items())
+    else:
+        pairs = list(headers)
+    found: list = []
+    for k, v in pairs:
+        if isinstance(k, str) and k.lower() == 'mcp-protocol-version':
+            if not isinstance(v, str) or not v.strip() or ',' in v:
+                raise ValueError('mcp-invalid-protocol-version-header')
+            found.append(v.strip())
+    if not found:
+        return None
+    if len(found) > 1:
+        raise ValueError('mcp-duplicate-protocol-version-header')
+    ver = found[0]
+    if ver not in MCP_SUPPORTED_VERSIONS:
+        raise ValueError(f'mcp-unsupported-protocol-version:{ver}')
+    return ver
+
+
+def mcp_version_capabilities(protocol_version: Optional[str]) -> Tuple[bool, bool]:
+    """Return `(include_annotations, include_structured_content)` according to MCP revision matrix."""
+    if protocol_version is None:
+        # Legacy stateless HTTP callers without header retain structuredContent backward compatibility.
+        return True, True
+    if protocol_version == '2024-11-05':
+        return False, False
+    if protocol_version == '2025-03-26':
+        return True, False
+    return True, True
 
 _B08_GOVERNANCE_DENY_PREFIXES: Tuple[str, ...] = (
     'module-not-admitted',
@@ -131,7 +198,7 @@ def _is_valid_jsonrpc_id(val: Any) -> bool:
     return type(val) in (str, int)
 
 
-def _tool_descriptor_from_module(mod_entry: Mapping[str, Any]) -> dict:
+def _tool_descriptor_from_module(mod_entry: Mapping[str, Any], *, include_annotations: bool = True) -> dict:
     mod_dir = str(mod_entry['module_dir'])
     mod_id = str(mod_entry['module_id'])
     ver = str(mod_entry.get('version', '0.1.0'))
@@ -139,7 +206,7 @@ def _tool_descriptor_from_module(mod_entry: Mapping[str, Any]) -> dict:
         mod_dir,
         (f'Veronica B08 governed module {mod_id} (v{ver}).', _FALLBACK_SCHEMA),
     )
-    return {
+    out = {
         'name': mod_dir,
         'description': desc,
         'inputSchema': schema,
@@ -149,6 +216,9 @@ def _tool_descriptor_from_module(mod_entry: Mapping[str, Any]) -> dict:
             'state': mod_entry['state'],
         },
     }
+    if include_annotations and mod_dir in _MODULE_TOOL_ANNOTATIONS:
+        out['annotations'] = dict(_MODULE_TOOL_ANNOTATIONS[mod_dir])
+    return out
 
 
 def dispatch_mcp_jsonrpc(
@@ -160,6 +230,7 @@ def dispatch_mcp_jsonrpc(
     invoke_module: Callable[[str, dict], dict],
     maturity: dict,
     propagate_auth_errors: bool = False,
+    protocol_version: Optional[str] = None,
 ) -> Optional[dict]:
     """Validate and dispatch a single MCP JSON-RPC 2.0 request/notification.
 
@@ -208,7 +279,12 @@ def dispatch_mcp_jsonrpc(
 
     if method == 'initialize':
         req_ver = params.get('protocolVersion')
-        negotiated = req_ver if (type(req_ver) is str and req_ver in MCP_SUPPORTED_VERSIONS) else MCP_PROTOCOL_VERSION
+        if protocol_version is not None and type(req_ver) is str and req_ver.strip() != protocol_version:
+            raise ValueError('mcp-protocol-version-conflict')
+        if protocol_version is not None:
+            negotiated = protocol_version
+        else:
+            negotiated = req_ver if (type(req_ver) is str and req_ver in MCP_SUPPORTED_VERSIONS) else MCP_PROTOCOL_VERSION
         return _jsonrpc_result(
             req_id,
             {
@@ -229,6 +305,8 @@ def dispatch_mcp_jsonrpc(
     if method == 'ping':
         return _jsonrpc_result(req_id, {})
 
+    include_annotations, include_structured = mcp_version_capabilities(protocol_version)
+
     if method == 'tools/list':
         try:
             mods_res = list_modules()
@@ -237,7 +315,7 @@ def dispatch_mcp_jsonrpc(
                 raise
             return _jsonrpc_error(req_id, JSONRPC_GOVERNANCE_DENIED, str(exc))
         active_tools = [
-            _tool_descriptor_from_module(m)
+            _tool_descriptor_from_module(m, include_annotations=include_annotations)
             for m in mods_res.get('modules', [])
             if m.get('state') == 'active'
         ]
@@ -305,20 +383,19 @@ def dispatch_mcp_jsonrpc(
 
         mod_result = inv.get('result', {})
         text_payload = json.dumps(mod_result, sort_keys=True, ensure_ascii=False, allow_nan=False)
-        return _jsonrpc_result(
-            req_id,
-            {
-                'content': [{'type': 'text', 'text': text_payload}],
-                'structuredContent': mod_result,
-                'isError': False,
-                '_meta': {
-                    'veronica_module_id': inv.get('module_id'),
-                    'admission_record_digest': inv.get('admission_record_digest'),
-                    'response_digest': inv.get('response_digest'),
-                    'maturity': maturity,
-                },
+        tool_out: dict = {
+            'content': [{'type': 'text', 'text': text_payload}],
+            'isError': False,
+            '_meta': {
+                'veronica_module_id': inv.get('module_id'),
+                'admission_record_digest': inv.get('admission_record_digest'),
+                'response_digest': inv.get('response_digest'),
+                'maturity': maturity,
             },
-        )
+        }
+        if include_structured:
+            tool_out['structuredContent'] = mod_result
+        return _jsonrpc_result(req_id, tool_out)
 
     return _jsonrpc_error(req_id, JSONRPC_METHOD_NOT_FOUND, f'mcp-method-not-found:{method}')
 
@@ -340,8 +417,10 @@ def serve_mcp_stdio_streams(
     handler: Callable[[Any], Optional[dict]],
     *,
     max_line_bytes: int = MAX_MCP_LINE_BYTES,
+    handler_with_version: Optional[Callable[[Any, Optional[str]], Optional[dict]]] = None,
 ) -> None:
     """Serve bounded newline-delimited strict JSON-RPC 2.0 MCP frames over binary streams."""
+    session_protocol_version: Optional[str] = None
     while True:
         raw_line = in_stream.readline(max_line_bytes + 1)
         if not raw_line:
@@ -366,7 +445,18 @@ def serve_mcp_stdio_streams(
         except Exception:
             resp = _jsonrpc_error(None, JSONRPC_PARSE_ERROR, 'mcp-invalid-json')
         else:
-            resp = handler(req_obj)
+            if callable(handler_with_version):
+                resp = handler_with_version(req_obj, session_protocol_version)
+            else:
+                resp = handler(req_obj)
+            if (
+                isinstance(resp, dict)
+                and isinstance(req_obj, dict)
+                and req_obj.get('method') == 'initialize'
+                and isinstance(resp.get('result'), dict)
+                and isinstance(resp['result'].get('protocolVersion'), str)
+            ):
+                session_protocol_version = resp['result']['protocolVersion']
         if resp is not None:
             _write_jsonrpc_frame(out_stream, resp)
 
@@ -395,6 +485,14 @@ def serve_mcp_stdio(
                 tenant_id,
                 req_obj,
                 propagate_auth_errors=False,
+            ),
+            handler_with_version=lambda req_obj, pver: runtime.handle_mcp_jsonrpc(
+                tenant_id,
+                principal_id,
+                tenant_id,
+                req_obj,
+                propagate_auth_errors=False,
+                protocol_version=pver,
             ),
             max_line_bytes=max_line_bytes,
         )

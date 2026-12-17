@@ -83,12 +83,18 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
 | `POST /v1/tenants/{tenant}/modules/{name}/invoke` | 调用已准入模块 |
 | `POST /v1/tenants/{tenant}/modules/{name}/revoke` | 即时吊销模块（fail-closed） |
 | `POST /v1/tenants/{tenant}/agent/grants` | 为主体签发模型白名单与令牌预算授权 |
-| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | 执行受治理 Agent 会话轮次 |
-| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | 擦除会话数据并生成防篡改墓碑 |
-| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容非流式受治理聊天补全代理（SDK 请将 `base_url` 指向 `/v1/tenants/{tenant}/openai/v1`） |
-| `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 受治理工具入口 |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | 执行受治理 Agent 会话轮次（传入 `"stream": true` SSE 时强制 `X-Veronica-Sig-Version: 2`） |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns/stream` | 执行受治理 SSE 会话轮次（强制 `X-Veronica-Sig-Version: 2`） |
+| `GET /v1/tenants/{tenant}/agent/sessions/{id}/tree` | 查询分叉树形会话节点与 `active_leaf_id`（强制 `X-Veronica-Sig-Version: 2`） |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/branch` | 基于版本 CAS 切换会话分支活跃叶节点（强制 `X-Veronica-Sig-Version: 2`） |
+| `POST /v1/tenants/{tenant}/agent/runs/{run_id}/cancel` | 协作式取消在途 Agent 运行与流（强制 `X-Veronica-Sig-Version: 2`） |
+| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | 擦除整棵会话树并生成 v2 证明版本墓碑 |
+| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | OpenAI 兼容聊天补全网关（支持同步与 SSE `"stream": true`，流式请求强制 `X-Veronica-Sig-Version: 2`；SDK `base_url` 指向 `/v1/tenants/{tenant}/openai/v1`） |
+| `POST /v1/tenants/{tenant}/openai/v1/responses` | OpenAI Responses API 网关（同步/SSE，`X-Veronica-Sig-Version: 2`；同路径支持 ASGI WebSocket） |
+| `GET /v1/tenants/{tenant}/agent/ws` | 纯标准库 ASGI WebSocket 端点（`turn.create`/`response.create`/`run.cancel`，握手前校验 `Origin` 与 v2 签名；生产网络传输需配外部支持 WS 的 ASGI 服务） |
+| `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 工具入口（兼容 `2025-11-25`..`2024-11-05` 并回显 `MCP-Protocol-Version`） |
 
-> 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在配置了 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证的运行模式下，同时强制校验请求级签名头与防重放 Nonce，跨租户或越权请求默认返回 `401` / `403`。
+> 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证模式下同时强制验签与防重放 Nonce；新增流式、Responses、树分支、取消与 WebSocket 路由强制使用 `X-Veronica-Sig-Version: 2`（配 `X-Veronica-Signed-Headers`）。
 
 ## 4. 启动 MCP `stdio` 工具宿主
 

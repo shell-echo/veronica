@@ -136,8 +136,8 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
             self.assertEqual(st, 405)
             self.assertEqual(body['error'], 'method-not-allowed')
 
-            with self.assertRaisesRegex(ValueError, 'asgi-unsupported-scope-type:websocket'):
-                asyncio.run(app({'type': 'websocket'}, None, None))
+            with self.assertRaisesRegex(ValueError, 'asgi-unsupported-scope-type:unknown'):
+                asyncio.run(app({'type': 'unknown'}, None, None))
 
             # 2. /metrics requires HMAC when verifier configured.
             st, _ = asyncio.run(_asgi_call(app, 'GET', '/metrics'))
@@ -436,14 +436,19 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/agent/sessions',
                     '/v1/tenants/{tenant_id}/agent/sessions/{session_id}',
                     '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns/stream',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/tree',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/branch',
+                    '/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel',
                     '/v1/tenants/{tenant_id}/agent/audit',
                     '/v1/tenants/{tenant_id}/openai/v1/models',
                     '/v1/tenants/{tenant_id}/openai/v1/chat/completions',
+                    '/v1/tenants/{tenant_id}/openai/v1/responses',
                     '/v1/tenants/{tenant_id}/mcp',
                     '/v1/tenants/{tenant_id}/rbac/whoami',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 25)
+                self.assertEqual(len(oa['paths']), 30)
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])

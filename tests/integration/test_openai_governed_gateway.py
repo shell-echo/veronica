@@ -289,9 +289,9 @@ class TestOpenAiGovernedGateway(unittest.TestCase):
                 self.assertEqual(st_bm, 403)
                 self.assertIn('agent-model-not-allowed', bm['error'])
 
-                # 6. Negative protocol validations fail closed 400
+                # 6. Negative protocol validations fail closed 400 (while stream=True now serves Chat Completions SSE!)
                 bad_cases = [
-                    ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': True, 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-streaming-not-supported'),
+                    ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'stream': 'invalid', 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-invalid-stream'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'n': 2, 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-invalid-n'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}], 'max_tokens': 10, 'max_completion_tokens': 20, 'grant_id': 'grant-gw-1'}, None, 'openai-gateway-conflicting-max-tokens'),
                     ({'model': 'gpt-4o-mini', 'messages': [{'role': 'user', 'content': 'hi'}]}, None, 'openai-gateway-grant-id-required'),

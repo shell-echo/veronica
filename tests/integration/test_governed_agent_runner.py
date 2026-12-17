@@ -2160,6 +2160,599 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             finally:
                 s_reopen.close()
 
+    def test_stage1_budget_reservations_crash_fencing_legacy_upgrade_and_tool_claims(self) -> None:
+        """Stage 1 (R01-R04, R09): BP03R1 reservations, lease fencing, legacy DB freeze scope, and atomic tool claims."""
+        import concurrent.futures
+        import sqlite3
+        import time
+
+        from veronica.adapters.store_boundary import AGENT_STORE_FILENAMES
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. Legacy upgrade: pending turn without usage/reservation freezes ONLY affected grant.
+            legacy_dir = root / 'legacy-upg'
+            legacy_dir.mkdir(parents=True)
+            turn_db_path = legacy_dir / AGENT_STORE_FILENAMES[2]
+            c_leg = sqlite3.connect(str(turn_db_path))
+            c_leg.execute(
+                """
+                CREATE TABLE agent_turn_log (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    turn_id TEXT NOT NULL UNIQUE,
+                    grant_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    work_order_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    response_digest TEXT NOT NULL,
+                    usage_entry_digest TEXT NOT NULL,
+                    error_code TEXT NOT NULL,
+                    receipt_digest TEXT NOT NULL
+                )
+                """
+            )
+            c_leg.execute(
+                """
+                INSERT INTO agent_turn_log (
+                    turn_id, grant_id, tenant_id, work_order_id, status,
+                    request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
+                ) VALUES ('wo-leg-turn-0001', 'g-affected', 'tenant-leg', 'wo-leg', 'pending', 'sha256:' || printf('%064d', 1), '', '', '', '')
+                """
+            )
+            c_leg.commit()
+            c_leg.close()
+
+            r_leg = GovernedAgentLlmRunner(legacy_dir, 'tenant-leg', DeterministicStubLlmAdapter())
+            try:
+                r_leg.issue_grant(
+                    grant_id='g-affected',
+                    principal_id='p-leg',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=100,
+                    max_tokens_per_call=30,
+                )
+                r_leg.issue_grant(
+                    grant_id='g-healthy',
+                    principal_id='p-leg',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=100,
+                    max_tokens_per_call=30,
+                )
+                rec = r_leg.reconcile_pending_turns()
+                self.assertEqual(rec['reconciled_failed'], 1)
+                turn_row = r_leg._store.get_turn_record('wo-leg-turn-0001')
+                self.assertEqual(turn_row['status'], 'failed')
+                self.assertEqual(turn_row['error_code'], 'agent-turn-legacy-usage-unresolved')
+                self.assertTrue(r_leg._store.get_grant('g-affected')['budget_frozen'])
+                self.assertFalse(r_leg._store.get_grant('g-healthy')['budget_frozen'])
+                with self.assertRaisesRegex(PermissionError, 'agent-grant-budget-frozen-pending-reconciliation'):
+                    r_leg.execute_turn(
+                        caller_tenant_id='tenant-leg',
+                        caller_principal_id='p-leg',
+                        grant_id='g-affected',
+                        work_order_id='wo-leg-next',
+                        request=LlmCompletionRequest(
+                            model='gpt-4o-mini',
+                            messages=(LlmMessage(role='user', content='blocked'),),
+                            max_tokens=10,
+                        ),
+                    )
+                # Unaffected sibling grant still works.
+                ok_res = r_leg.execute_turn(
+                    caller_tenant_id='tenant-leg',
+                    caller_principal_id='p-leg',
+                    grant_id='g-healthy',
+                    work_order_id='wo-leg-ok',
+                    request=LlmCompletionRequest(
+                        model='gpt-4o-mini',
+                        messages=(LlmMessage(role='user', content='healthy'),),
+                        max_tokens=10,
+                    ),
+                )
+                self.assertEqual(ok_res['status'], 'completed')
+            finally:
+                r_leg.close()
+
+            # 2. Crash breakpoints & R01 closure:
+            #    (a) Crash between BP01 fail(not_dispatched) and BP03R1 release -> reconciler releases active reservation!
+            crash_rel_dir = root / 'crash-release'
+            s_rel = SqliteAgentStoreBundle(crash_rel_dir)
+            r_rel = GovernedAgentLlmRunner(None, 'tenant-cr', DeterministicStubLlmAdapter(), store=s_rel)
+            try:
+                r_rel.issue_grant(
+                    grant_id='g-cr',
+                    principal_id='p-cr',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=50,
+                    max_tokens_per_call=20,
+                )
+                s_rel.record_pending_turn(
+                    turn_id='wo-cr-turn-0001',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    work_order_id='wo-cr',
+                    request_digest='sha256:' + ('a' * 64),
+                    execution_id='exec-cr-1',
+                    owner_id='worker-1',
+                    owner_epoch=2,
+                    lease_expires_at=0.0,
+                    dispatch_state='not_dispatched',
+                )
+                s_rel.reserve_budget_tokens(
+                    turn_id='wo-cr-turn-0001',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    execution_id='exec-cr-1',
+                    reserved_tokens=20,
+                    budget_limit=50,
+                )
+                s_rel.record_failed_turn(
+                    turn_id='wo-cr-turn-0001',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    work_order_id='wo-cr',
+                    request_digest='sha256:' + ('a' * 64),
+                    error_code='agent-turn-cancelled',
+                    receipt_digest='sha256:' + ('b' * 64),
+                    expected_execution_id='exec-cr-1',
+                    expected_owner_epoch=2,
+                    terminal_status='failed',
+                )
+                self.assertEqual(s_rel.reserved_tokens_for_grant('g-cr'), 20)
+                r_rel.reconcile_pending_turns()
+                self.assertEqual(s_rel.reserved_tokens_for_grant('g-cr'), 0)
+                self.assertEqual(s_rel.get_budget_reservation('wo-cr-turn-0001')['state'], 'released')
+
+                # (b) Crash AFTER dispatch before usage -> unresolved (NOT released); late usage -> single settled!
+                s_rel.record_pending_turn(
+                    turn_id='wo-cr-turn-0002',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    work_order_id='wo-cr2',
+                    request_digest='sha256:' + ('c' * 64),
+                    execution_id='exec-cr-2',
+                    owner_id='worker-1',
+                    owner_epoch=1,
+                    lease_expires_at=time.time() + 10.0,
+                    dispatch_state='not_dispatched',
+                )
+                s_rel.reserve_budget_tokens(
+                    turn_id='wo-cr-turn-0002',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    execution_id='exec-cr-2',
+                    reserved_tokens=15,
+                    budget_limit=50,
+                )
+                s_rel.authorize_turn_dispatch(
+                    turn_id='wo-cr-turn-0002',
+                    execution_id='exec-cr-2',
+                    owner_epoch=1,
+                    lease_expires_at=time.time() + 10.0,
+                )
+                s_rel.release_turn_lease(
+                    turn_id='wo-cr-turn-0002',
+                    execution_id='exec-cr-2',
+                    owner_epoch=1,
+                )
+                r_rel.reconcile_pending_turns()
+                self.assertEqual(s_rel.get_budget_reservation('wo-cr-turn-0002')['state'], 'unresolved')
+                self.assertEqual(s_rel.reserved_tokens_for_grant('g-cr'), 15)
+                # Disallowed unresolved -> released transition must raise!
+                with self.assertRaisesRegex(ValueError, 'agent-budget-invalid-transition:unresolved->released'):
+                    s_rel.transition_reservation_state(
+                        turn_id='wo-cr-turn-0002',
+                        grant_id='g-cr',
+                        tenant_id='tenant-cr',
+                        target_state='released',
+                    )
+                # Stale worker attempt after reconciler takeover MUST fail with agent-execution-fenced!
+                with self.assertRaisesRegex(ValueError, 'agent-execution-fenced'):
+                    s_rel.renew_turn_lease(
+                        turn_id='wo-cr-turn-0002',
+                        execution_id='exec-cr-2',
+                        owner_epoch=1,
+                        lease_expires_at=time.time() + 10.0,
+                    )
+                # Direct late worker settlement without explicit reconciliation opt-in MUST be fenced!
+                with self.assertRaisesRegex(ValueError, 'agent-execution-fenced'):
+                    s_rel.commit_usage_and_settle_reservation(
+                        turn_id='wo-cr-turn-0002',
+                        grant_id='g-cr',
+                        tenant_id='tenant-cr',
+                        work_order_id='wo-cr2',
+                        provider_id='stub',
+                        model='gpt-4o-mini',
+                        prompt_tokens=3,
+                        completion_tokens=4,
+                        total_tokens=7,
+                        response_digest='sha256:' + ('d' * 64),
+                        entry_digest='sha256:' + ('e' * 64),
+                        execution_id='exec-cr-2',
+                        owner_epoch=1,
+                    )
+                # Explicit reconciler with wrong execution_id/epoch MUST STILL be fenced!
+                with self.assertRaisesRegex(ValueError, 'agent-execution-fenced'):
+                    s_rel.commit_usage_and_settle_reservation(
+                        turn_id='wo-cr-turn-0002',
+                        grant_id='g-cr',
+                        tenant_id='tenant-cr',
+                        work_order_id='wo-cr2',
+                        provider_id='stub',
+                        model='gpt-4o-mini',
+                        prompt_tokens=3,
+                        completion_tokens=4,
+                        total_tokens=7,
+                        response_digest='sha256:' + ('d' * 64),
+                        entry_digest='sha256:' + ('e' * 64),
+                        execution_id='wrong-exec',
+                        owner_epoch=88,
+                        allow_unresolved_reconcile=True,
+                    )
+                # Explicit reconciler settlement with exact reservation identity arrives -> single idempotent settlement (`unresolved -> settled`).
+                s_rel.commit_usage_and_settle_reservation(
+                    turn_id='wo-cr-turn-0002',
+                    grant_id='g-cr',
+                    tenant_id='tenant-cr',
+                    work_order_id='wo-cr2',
+                    provider_id='stub',
+                    model='gpt-4o-mini',
+                    prompt_tokens=3,
+                    completion_tokens=4,
+                    total_tokens=7,
+                    response_digest='sha256:' + ('d' * 64),
+                    entry_digest='sha256:' + ('e' * 64),
+                    execution_id='exec-cr-2',
+                    owner_epoch=1,
+                    allow_unresolved_reconcile=True,
+                )
+                self.assertEqual(s_rel.get_budget_reservation('wo-cr-turn-0002')['state'], 'settled')
+                self.assertEqual(s_rel.reserved_tokens_for_grant('g-cr'), 0)
+                self.assertEqual(s_rel.used_tokens_for_grant('g-cr'), 7)
+            finally:
+                r_rel.close()
+
+            # 3. Active lease protection & concurrent last-budget race (no overspend + reconcile skips active turn).
+            race_dir = root / 'race-dir'
+            entered = threading.Event()
+            release_provider = threading.Event()
+
+            class _SlowRaceProvider:
+                def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                    entered.set()
+                    release_provider.wait(timeout=5.0)
+                    return LlmCompletionResponse(
+                        provider_id='slow-race',
+                        model=request.model,
+                        content='ok',
+                        finish_reason='stop',
+                        usage=LlmUsageRecord(
+                            provider_id='slow-race',
+                            model=request.model,
+                            prompt_tokens=2,
+                            completion_tokens=3,
+                            total_tokens=5,
+                        ),
+                        response_digest='sha256:' + ('1' * 64),
+                    )
+
+            r_race = GovernedAgentLlmRunner(race_dir, 'tenant-race', _SlowRaceProvider(), lease_ttl_seconds=10.0)
+            try:
+                r_race.issue_grant(
+                    grant_id='g-race',
+                    principal_id='p-race',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=12,
+                    max_tokens_per_call=6,
+                )
+                req_r = LlmCompletionRequest(
+                    model='gpt-4o-mini',
+                    messages=(LlmMessage(role='user', content='hi'),),
+                    max_tokens=6,
+                )
+                with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                    fut1 = pool.submit(
+                        r_race.execute_turn,
+                        caller_tenant_id='tenant-race',
+                        caller_principal_id='p-race',
+                        grant_id='g-race',
+                        work_order_id='wo-race-1',
+                        request=req_r,
+                    )
+                    self.assertTrue(entered.wait(timeout=3.0))
+                    # Active lease must NOT be aborted by reconcile_pending_turns() or export_audit_snapshot().
+                    self.assertEqual(r_race.reconcile_pending_turns()['reconciled_total'], 0)
+                    # Second concurrent turn competing for remaining budget must see active reservation & fail budget check!
+                    with self.assertRaisesRegex(PermissionError, 'agent-budget-exceeded'):
+                        r_race.execute_turn(
+                            caller_tenant_id='tenant-race',
+                            caller_principal_id='p-race',
+                            grant_id='g-race',
+                            work_order_id='wo-race-2',
+                            request=req_r,
+                        )
+                    release_provider.set()
+                    res1 = fut1.result(timeout=5.0)
+                    self.assertEqual(res1['status'], 'completed')
+
+                # 4. Atomic tool-call claim prevents duplicate execution on same (tenant, turn, call_id).
+                c1 = r_race._store.claim_tool_call_execution(
+                    tenant_id='tenant-race',
+                    turn_id='wo-tc-turn-1',
+                    tool_call_id='tc-1',
+                    tool_name='transform.echo',
+                    args_digest='sha256:' + ('f' * 64),
+                    execution_id='exec-a',
+                )
+                self.assertTrue(c1['claimed'])
+                c2 = r_race._store.claim_tool_call_execution(
+                    tenant_id='tenant-race',
+                    turn_id='wo-tc-turn-1',
+                    tool_call_id='tc-1',
+                    tool_name='transform.echo',
+                    args_digest='sha256:' + ('f' * 64),
+                    execution_id='exec-b',
+                )
+                self.assertFalse(c2['claimed'])
+                self.assertEqual(c2['status'], 'claimed')
+            finally:
+                release_provider.set()
+                r_race.close()
+
+    def test_stage2_branching_session_tree_cas_migration_and_bp03r2_v2_erasure(self) -> None:
+        """Stage 2 (R05, R06): tree branching, incomplete tool-call reject, CAS conflict, legacy matrix, and v2 erasure."""
+        import concurrent.futures
+        import sqlite3
+
+        from veronica.adapters.store_boundary import AGENT_SESSION_STORE_FILENAME, compute_session_tombstone_digest
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. Legacy migration matrix: active session migrated, v1 verified kept v1, deleted residual & orphan purged.
+            mig_dir = root / 'tree-mig'
+            mig_dir.mkdir(parents=True)
+            sdb_path = mig_dir / AGENT_SESSION_STORE_FILENAME
+            c_mig = sqlite3.connect(str(sdb_path))
+            c_mig.execute(
+                """
+                CREATE TABLE agent_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    system_prompt TEXT NOT NULL,
+                    erased_message_count INTEGER NOT NULL DEFAULT 0,
+                    deleted_by_principal_id TEXT NOT NULL DEFAULT '',
+                    deleted_reason TEXT NOT NULL DEFAULT '',
+                    tombstone_digest TEXT NOT NULL DEFAULT '',
+                    erasure_checkpoint_verified INTEGER NOT NULL DEFAULT 0,
+                    erasure_proof_version INTEGER NOT NULL DEFAULT 0
+                )
+                """
+            )
+            c_mig.execute(
+                """
+                CREATE TABLE agent_session_messages (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL DEFAULT '',
+                    tool_calls_json TEXT NOT NULL DEFAULT '[]'
+                )
+                """
+            )
+            c_mig.execute(
+                "INSERT INTO agent_sessions VALUES ('s-act', 't-m', 'p-m', 'g-m', 'active', 'SYS_KEEP', 0, '', '', '', 0, 0)"
+            )
+            c_mig.execute("INSERT INTO agent_session_messages VALUES (1, 's-act', 'user', 'hi-1', '', '[]')")
+            c_mig.execute("INSERT INTO agent_session_messages VALUES (2, 's-act', 'assistant', 'ans-1', '', '[]')")
+            v1_tomb = compute_session_tombstone_digest(
+                tenant_id='t-m',
+                session_id='s-v1',
+                owner_principal_id='p-m',
+                grant_id='g-m',
+                erased_message_count=1,
+                deleted_by_principal_id='p-m',
+                deleted_reason='old',
+            )
+            c_mig.execute(
+                "INSERT INTO agent_sessions VALUES ('s-v1', 't-m', 'p-m', 'g-m', 'deleted', '', 1, 'p-m', 'old', ?, 1, 1)",
+                (v1_tomb,),
+            )
+            c_mig.execute(
+                "INSERT INTO agent_sessions VALUES ('s-del-res', 't-m', 'p-m', 'g-m', 'deleted', 'LEAK', 1, 'p-m', 'old', 'sha256:' || printf('%064d', 2), 1, 1)"
+            )
+            c_mig.execute("INSERT INTO agent_session_messages VALUES (3, 's-del-res', 'user', 'RESIDUAL_SECRET', '', '[]')")
+            c_mig.execute("INSERT INTO agent_session_messages VALUES (4, 's-orphan', 'user', 'ORPHAN_SECRET', '', '[]')")
+            c_mig.commit()
+            c_mig.close()
+
+            st_mig = SqliteAgentStoreBundle(mig_dir)
+            try:
+                tree_act = st_mig.get_session_tree(
+                    session_id='s-act',
+                    caller_tenant_id='t-m',
+                    caller_principal_id='p-m',
+                )
+                self.assertEqual(len(tree_act['active_path']), 2)
+                self.assertEqual(tree_act['active_leaf_id'], 's-act:legacy:2')
+                # Verified v1 row stays v1 (`erasure_proof_version=1`, NOT auto-promoted to 2).
+                v1_row = st_mig._session_db.execute(
+                    'SELECT erasure_checkpoint_verified, erasure_proof_version FROM agent_sessions WHERE session_id = ?',
+                    ('s-v1',),
+                ).fetchone()
+                self.assertEqual((int(v1_row[0]), int(v1_row[1])), (1, 1))
+                # Residual deleted session had residual wiped and reset to pending until re-verified.
+                res_view = st_mig.get_session('s-del-res')
+                self.assertEqual(res_view['erasure_guarantee'], 'sqlite-logical-delete-checkpoint-pending')
+                self.assertEqual(st_mig.list_session_messages('s-del-res'), [])
+                # Orphan messages were never migrated into active entries.
+                orphan_cnt = st_mig._session_db.execute(
+                    "SELECT COUNT(*) FROM agent_session_messages WHERE session_id = 's-orphan'"
+                ).fetchone()[0]
+                self.assertEqual(int(orphan_cnt), 0)
+            finally:
+                st_mig.close()
+
+            # 2. Branching, unclosed tool_calls block, CAS conflict mid-turn, and v2 full-tree raw erasure.
+            tree_dir = root / 'tree-cas'
+            entered_turn = threading.Event()
+            release_turn = threading.Event()
+
+            class _PausableProvider:
+                def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                    if any(m.content == 'slow-turn' for m in request.messages):
+                        entered_turn.set()
+                        release_turn.wait(timeout=5.0)
+                    return LlmCompletionResponse(
+                        provider_id='tree-prov',
+                        model=request.model,
+                        content='branch-reply',
+                        finish_reason='stop',
+                        usage=LlmUsageRecord(
+                            provider_id='tree-prov',
+                            model=request.model,
+                            prompt_tokens=2,
+                            completion_tokens=3,
+                            total_tokens=5,
+                        ),
+                        response_digest='sha256:' + ('2' * 64),
+                    )
+
+            runner = GovernedAgentLlmRunner(tree_dir, 't-tree', _PausableProvider())
+            try:
+                runner.issue_grant(
+                    grant_id='g-tree',
+                    principal_id='p-tree',
+                    allowed_models=['gpt-4o-mini'],
+                    budget_token_limit=200,
+                    max_tokens_per_call=30,
+                )
+                runner.create_session(
+                    caller_tenant_id='t-tree',
+                    caller_principal_id='p-tree',
+                    session_id='sess-tree',
+                    grant_id='g-tree',
+                    system_prompt='TREE_SYS',
+                )
+                t1 = runner.execute_session_turn(
+                    caller_tenant_id='t-tree',
+                    caller_principal_id='p-tree',
+                    session_id='sess-tree',
+                    work_order_id='wo-t1',
+                    model='gpt-4o-mini',
+                    user_message='root-question',
+                    max_tokens=10,
+                )
+                first_leaf = t1['active_leaf_id']
+
+                # Add an open assistant tool_call entry and confirm switching onto it is rejected.
+                cas_open = runner._store.append_session_entries_cas(
+                    session_id='sess-tree',
+                    tenant_id='t-tree',
+                    expected_version=t1['version'],
+                    expected_active_leaf_id=first_leaf,
+                    entries=[{
+                        'role': 'assistant',
+                        'content': '',
+                        'tool_calls': [{'call_id': 'tc-open', 'name': 'transform.echo', 'arguments_json': '{}'}],
+                        'reasoning_content': 'SECRET_REASONING_MARKER',
+                    }],
+                )
+                open_tc_leaf = cas_open['active_leaf_id']
+                with self.assertRaisesRegex(ValueError, 'agent-session-incomplete-tool-call-branch'):
+                    runner.branch_session(
+                        caller_tenant_id='t-tree',
+                        caller_principal_id='p-tree',
+                        session_id='sess-tree',
+                        target_entry_id=open_tc_leaf,
+                    )
+                # Close the tool call cleanly, then switch back to `first_leaf` to fork a sibling branch.
+                cas_closed = runner._store.append_session_entries_cas(
+                    session_id='sess-tree',
+                    tenant_id='t-tree',
+                    expected_version=cas_open['version'],
+                    expected_active_leaf_id=open_tc_leaf,
+                    entries=[{'role': 'tool', 'content': '{"ok":true}', 'tool_call_id': 'tc-open'}],
+                )
+                self.assertEqual(cas_closed['active_path_count'], 4)
+                branched = runner.branch_session(
+                    caller_tenant_id='t-tree',
+                    caller_principal_id='p-tree',
+                    session_id='sess-tree',
+                    target_entry_id=first_leaf,
+                    expected_version=cas_closed['version'],
+                )
+                self.assertEqual(branched['active_leaf_id'], first_leaf)
+                self.assertEqual(len(runner._store.list_session_messages('sess-tree')), 2)
+
+                # Active turn slot blocks concurrent branch_session mid-flight (zero side-effect races),
+                # while explicit stale CAS version at append_session_entries_cas still rejects cleanly!
+                used_before_slow = runner._store.used_tokens_for_grant('g-tree')
+                stale_ver = int(cas_closed['version']) - 1
+                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                    fut = pool.submit(
+                        runner.execute_session_turn,
+                        caller_tenant_id='t-tree',
+                        caller_principal_id='p-tree',
+                        session_id='sess-tree',
+                        work_order_id='wo-slow',
+                        model='gpt-4o-mini',
+                        user_message='slow-turn',
+                        max_tokens=10,
+                    )
+                    self.assertTrue(entered_turn.wait(timeout=3.0))
+                    with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                        runner.branch_session(
+                            caller_tenant_id='t-tree',
+                            caller_principal_id='p-tree',
+                            session_id='sess-tree',
+                            target_entry_id=cas_closed['active_leaf_id'],
+                        )
+                    release_turn.set()
+                    slow_res = fut.result(timeout=5.0)
+                self.assertGreater(runner._store.used_tokens_for_grant('g-tree'), used_before_slow)
+                with self.assertRaisesRegex(ValueError, 'agent-session-cas-conflict'):
+                    runner._store.append_session_entries_cas(
+                        session_id='sess-tree',
+                        tenant_id='t-tree',
+                        expected_version=stale_ver,
+                        expected_active_leaf_id=first_leaf,
+                        entries=[{'role': 'user', 'content': 'stale-write', 'turn_id': slow_res['turn_id']}],
+                    )
+
+                # Non-reasoning get_session_tree hides reasoning_content; delete_session erases ALL branches + reasoning_content!
+                tree_pub = runner.get_session_tree(
+                    caller_tenant_id='t-tree',
+                    caller_principal_id='p-tree',
+                    session_id='sess-tree',
+                )
+                self.assertGreaterEqual(len(tree_pub['entries']), 4)
+                for e in tree_pub['entries']:
+                    self.assertNotIn('reasoning_content', e)
+
+                deleted = runner.delete_session(
+                    caller_tenant_id='t-tree',
+                    caller_principal_id='p-tree',
+                    session_id='sess-tree',
+                    reason='tree-v2-wipe',
+                )
+                self.assertEqual(deleted['erasure_proof_version'], 2)
+                self.assertEqual(deleted['erasure_guarantee'], 'sqlite-secure-delete-and-wal-checkpoint')
+                self.assertEqual(deleted['erased_entry_count'], 6)
+                db_bytes = (tree_dir / AGENT_SESSION_STORE_FILENAME).read_bytes()
+                self.assertNotIn(b'SECRET_REASONING_MARKER', db_bytes)
+                self.assertNotIn(b'root-question', db_bytes)
+                self.assertNotIn(b'TREE_SYS', db_bytes)
+            finally:
+                release_turn.set()
+                runner.close()
+
 
 if __name__ == '__main__':
     unittest.main()

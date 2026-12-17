@@ -83,12 +83,18 @@ Full machine-readable OpenAPI 3.1 specifications are served dynamically at `GET 
 | `POST /v1/tenants/{tenant}/modules/{name}/invoke` | Invoke an admitted module |
 | `POST /v1/tenants/{tenant}/modules/{name}/revoke` | Immediately revoke a module (`403` fail-closed) |
 | `POST /v1/tenants/{tenant}/agent/grants` | Issue a model allowlist and token-budget grant |
-| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | Execute a governed multi-turn Agent session step |
-| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | Erase session data and issue a tamper-evident tombstone |
-| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | Non-streaming governed OpenAI Chat Completions subset (set client `base_url` to `/v1/tenants/{tenant}/openai/v1`) |
-| `POST /v1/tenants/{tenant}/mcp` | Governed MCP JSON-RPC HTTP tool endpoint |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns` | Execute a governed Agent session turn (`"stream": true` SSE enforces `X-Veronica-Sig-Version: 2`) |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/turns/stream` | Execute a governed SSE session turn (`X-Veronica-Sig-Version: 2`) |
+| `GET /v1/tenants/{tenant}/agent/sessions/{id}/tree` | Read branching session tree entries and `active_leaf_id` (`X-Veronica-Sig-Version: 2`) |
+| `POST /v1/tenants/{tenant}/agent/sessions/{id}/branch` | Switch session `active_leaf_id` across branches with CAS (`X-Veronica-Sig-Version: 2`) |
+| `POST /v1/tenants/{tenant}/agent/runs/{run_id}/cancel` | Cooperatively cancel an active Agent run/stream (`X-Veronica-Sig-Version: 2`) |
+| `DELETE /v1/tenants/{tenant}/agent/sessions/{id}` | Erase session tree and issue a proof-versioned v2 tombstone |
+| `POST /v1/tenants/{tenant}/openai/v1/chat/completions` | Governed OpenAI Chat Completions (sync & SSE `"stream": true`, where streaming enforces `X-Veronica-Sig-Version: 2`; set client `base_url` to `/v1/tenants/{tenant}/openai/v1`) |
+| `POST /v1/tenants/{tenant}/openai/v1/responses` | Governed OpenAI Responses API (sync & SSE; `X-Veronica-Sig-Version: 2`; ASGI WebSocket supported at same path) |
+| `GET /v1/tenants/{tenant}/agent/ws` | Pure-stdlib ASGI WebSocket endpoint (`turn.create`, `response.create`, `run.cancel`; pre-accept `Origin` & v2 sig checks; external WebSocket server required in prod) |
+| `POST /v1/tenants/{tenant}/mcp` | Governed MCP JSON-RPC HTTP tool endpoint (`2025-11-25`..`2024-11-05`, echoes `MCP-Protocol-Version`) |
 
-> Every `/v1/tenants/{tenant}/...` route validates caller tenant/principal headers (`X-Veronica-Tenant-Id`, `X-Veronica-Principal-Id`). Under HMAC-SHA256 (`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`) or Ed25519 (`--ed25519-pubkeys-file`) modes, request signatures and anti-replay nonces are also enforced (`401` / `403` on mismatch).
+> Every `/v1/tenants/{tenant}/...` route validates caller tenant/principal headers (`X-Veronica-Tenant-Id`, `X-Veronica-Principal-Id`). Under HMAC-SHA256 (`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`) or Ed25519 (`--ed25519-pubkeys-file`) modes, request signatures and anti-replay nonces are enforced (`401` / `403` on mismatch), and new streaming/Responses/tree/branch/cancel/WebSocket routes require canonical `X-Veronica-Sig-Version: 2` (`X-Veronica-Signed-Headers`).
 
 ## 4. Launch the MCP `stdio` Tool Host
 

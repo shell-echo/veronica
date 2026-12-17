@@ -9,16 +9,17 @@ This roadmap tracks completed engineering milestones and upcoming evolution prio
 1. **Architecture Blueprint & Contract Baseline**: Defined domain boundaries, multi-tenant isolation, capability module lifecycle, data erasure governance, and reliability invariants across machine-checkable contracts.
 2. **Zero-Dependency Core Runtime**: Delivered pure-stdlib Python multi-tenant runtime, WorkOrder orchestration, RBAC roles, SQLite WAL persistence, and single/multi-process verification topologies.
 3. **ASGI, Ed25519 & PostgreSQL Adapters**: Integrated Uvicorn ASGI hosting, multi-key zero-downtime Ed25519 authentication, and PostgreSQL persistence cleanly behind adapter boundaries.
-4. **Governed Agent Product Loop**: Delivered model allowlists, combined pre-call budget checks with post-call hard circuit breaking, split-commit crash reconciliation, proof-versioned multi-turn session erasure tombstones, zero-CDN `/ui` workbench, OpenAI non-streaming governed proxy subset, and dual-transport MCP tool hosting.
-5. **Cross-Language Audit & Cloud-Native HA**: Delivered the zero-dependency 13-command Go Witness, hardened non-root read-only Kubernetes manifests, unified PostgreSQL 16 shared CAS state + WAL-logged replay nonces with `pg_advisory_lock` fencing, and live multi-replica failover verification.
+4. **Governed Agent Product Loop**: Delivered model allowlists, atomic `BP03R1` budget reservations + lease/epoch fencing + post-call hard circuit breaking, split-commit crash reconciliation, atomic tool-call deduplication (`AgentToolCallClaimPort`), cooperative run cancellation, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, tri-split `reasoning_content` isolation, zero-CDN `/ui` streaming/branch workbench, Chat Completions SSE & Responses API (sync + SSE + ASGI WebSocket), and multi-revision MCP hosting (`2025-11-25` through `2024-11-05`).
+5. **Cross-Language Audit & Cloud-Native HA**: Delivered the zero-dependency 13-command Go Witness, hardened non-root read-only Kubernetes manifests, unified PostgreSQL 16 shared CAS state + WAL-logged replay nonces with `pg_advisory_lock` fencing, `X-Veronica-Sig-Version: 2` canonical request signing, bounded stream backpressure (`429`) + `DRAINING` shutdown, and live multi-replica failover verification.
 
 ## Next Engineering Priorities
 
 | Priority | Initiative | Goal |
 | :--- | :--- | :--- |
-| Medium | Optional Redis anti-replay & rate-limit adapter | Provide an optional Redis `NonceStorePort` backend alongside in-memory, SQLite WAL, and WAL-logged PostgreSQL nonces for ultra-high-QPS deployments |
+| Medium | Controlled Realtime Session Broker (WebRTC Boundary) | Decouple WebRTC media/DataChannel negotiation in an external broker that mints short-lived governed session tokens and streams intent/usage back into the zero-dependency Veronica core |
+| Medium | Optional Redis anti-replay & stream-lease adapter | Provide an optional Redis `NonceStorePort` and active-stream lease backend alongside in-memory, SQLite WAL, and WAL-logged PostgreSQL nonces for ultra-high-QPS deployments |
 | Medium | Standalone release wheel packaging | Bundle `spec/contract/source_inputs` directly in standalone distribution wheels (in-repo runs support auto path discovery, `VERONICA_CONTRACT_ROOT`, and `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1`) |
-| Medium | Expanded governed modules & untrusted container sandboxes | Add domain modules (knowledge retrieval, read-only code analysis) and full container/microVM isolation for untrusted external modules |
+| Medium | Expanded governed modules & untrusted container sandboxes | Add domain modules (knowledge retrieval, read-only code analysis) and full container/microVM isolation for untrusted external modules, plus optional WebSocket protocol server packages (`websockets`/`wsproto`) if bundled in future A3 lockfiles |
 
 ## Evolution Principles
 

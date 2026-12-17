@@ -173,6 +173,7 @@ class HmacSignatureAdapter:
         body: bytes,
         *,
         extra_signed_headers: Sequence[str] = (),
+        require_v2: bool = False,
     ) -> None:
         try:
             self._verifier.verify(
@@ -181,6 +182,7 @@ class HmacSignatureAdapter:
                 headers,
                 body,
                 extra_signed_headers=tuple(extra_signed_headers),
+                require_v2=require_v2,
             )
         except PermissionError as exc:
             raise SignatureVerificationError(str(exc)) from exc

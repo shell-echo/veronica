@@ -653,8 +653,8 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                     ref = rb['content']['application/json']['schema']['$ref']
                     schema_name = ref.split('/')[-1]
                     self.assertIn(schema_name, schemas, msg=f'unresolved schema {ref} on {method.upper()} {path_k}')
-        self.assertEqual(post_ops, 11)
-        self.assertEqual(mutating_ops, 12)
+        self.assertEqual(post_ops, 15)
+        self.assertEqual(mutating_ops, 16)
 
         # 2. P2-05: VERONICA_REQUIRE_EXTERNAL_LLM=1 fails closed when VERONICA_LLM_BASE_URL is unset.
         prev_req = os.environ.get('VERONICA_REQUIRE_EXTERNAL_LLM')

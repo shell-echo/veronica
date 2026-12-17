@@ -8,10 +8,10 @@
 
 | 领域 | 当前状态 | 说明 |
 |---|---|---|
-| 核心运行时与多租户隔离 | 已就绪 | 纯 Python 3.9+ / 3.13 标准库实现，支持租户/主体隔离、RBAC 权限分级、工作单持久化与关闭阶段在途操作安全排水 |
-| ASGI 与 Ed25519 认证 | 已就绪 | 支持 Uvicorn/ASGI 运行、多密钥 ID Ed25519 验签、三阶段零停机密钥轮换、防重放保护与启动失败零线程/连接泄漏回收 |
-| 受治理 Agent 与工作台 | 已就绪 | 支持模型白名单、调用前联合预算预检与调用后超额硬熔断、`BP01`/`BP03R1` 崩溃对账、多轮会话、带 `erasure_proof_version` 证明版本的数据擦除墓碑（SQLite `secure_delete`+WAL 校验 / PostgreSQL 逻辑删除）与零 CDN `/ui` 工作台 |
-| OpenAI 网关与 MCP 宿主 | 已就绪 | 兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），支持 MCP HTTP/`stdio` 双传输工具调用 |
+| 核心运行时与多租户隔离 | 已就绪 | 纯 Python 3.9+ / 3.13 标准库实现，支持租户/主体隔离、RBAC 权限分级、工作单持久化、有界流式背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 停机排水 |
+| ASGI 与 Ed25519 认证 | 已就绪 | 支持 Uvicorn/ASGI 运行、多密钥 ID Ed25519 验签、三阶段零停机密钥轮换、流式/树/取消/WebSocket 接口 `X-Veronica-Sig-Version: 2` 规范签名、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`；锁定 A2/A3 轮子暂不含 `websockets`/`wsproto`）、防重放保护与启动失败零泄漏回收 |
+| 受治理 Agent 与工作台 | 已就绪 | 支持模型白名单、原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、`BP01`/`BP03R1` 崩溃对账、工具调用幂等声明、协作式运行取消、分叉树形会话与 `BP03R2` v2 全树擦除墓碑、`reasoning_content` 三重隔离，以及支持 SSE 流式、中断与分支切换的零 CDN `/ui` 工作台 |
+| OpenAI 网关与 MCP 宿主 | 已就绪 | 兼容带租户前缀的 Chat Completions（同步与 SSE）、Responses API（`/v1/tenants/{tenant}/openai/v1/responses`，同步/SSE/ASGI WS）、`/v1/tenants/{tenant}/openai/v1/models`，以及支持 `2025-11-25` 至 `2024-11-05` 协商矩阵的 MCP HTTP/`stdio` 双传输工具调用 |
 | 受治理模块体系 | 已就绪 | 内置 4 个纯标准库受治理模块，覆盖 SHA-256 准入、依赖闭包校验、可选 `subprocess` 子进程隔离（全退出路径 `killpg` 进程组回收）、弃用与级联 `403` 吊销 |
 | PostgreSQL 16 与多副本共享状态 | 已就绪 | 配置 PostgreSQL 后，Agent 5 张表（Grant、用量账本、轮次日志、会话、会话消息）、工作单在线快照、模块生命周期、分布式防重放 Nonce（默认 WAL 持久表，认证服务启动与 `/ready` 均校验存量表非 `UNLOGGED`）统一托管并经 `pg_advisory_lock` 序列化，支持 `pg_dump`/`pg_restore` 至备份时间点恢复 |
 | 容器与 Kubernetes 部署 | 已就绪 | 统一多目标非 root 只读 `Dockerfile`（`core`/`a2`/`a3`）、默认 Option A3 `compose.yaml`、`deploy/compose/` 专用编排与 `deploy/k8s/` 清单，并通过多副本与 SIGKILL 故障转移验证 |

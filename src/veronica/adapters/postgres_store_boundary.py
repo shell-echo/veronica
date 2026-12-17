@@ -28,7 +28,10 @@ from urllib import parse as urlparse
 
 from veronica.adapters.store_boundary import (
     AGENT_STORE_FILENAMES,
+    MAX_SESSION_TREE_DEPTH,
+    MAX_SESSION_TREE_ENTRIES,
     compute_session_tombstone_digest,
+    compute_session_tombstone_v2_digest,
 )
 
 
@@ -453,9 +456,13 @@ class PostgresAgentStoreBundle:
                     budget_token_limit BIGINT NOT NULL,
                     max_tokens_per_call BIGINT NOT NULL,
                     state TEXT NOT NULL,
+                    budget_frozen BOOLEAN NOT NULL DEFAULT FALSE,
                     PRIMARY KEY (tenant_id, grant_id)
                 )
                 """
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp03_agent_grants ADD COLUMN IF NOT EXISTS budget_frozen BOOLEAN NOT NULL DEFAULT FALSE'
             )
             await self._conn.execute(
                 """
@@ -478,6 +485,28 @@ class PostgresAgentStoreBundle:
             )
             await self._conn.execute(
                 """
+                CREATE TABLE IF NOT EXISTS bp03r1_agent_budget_reservations (
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    grant_id TEXT NOT NULL,
+                    execution_id TEXT NOT NULL,
+                    owner_epoch BIGINT NOT NULL DEFAULT 1,
+                    reserved_tokens BIGINT NOT NULL,
+                    state TEXT NOT NULL,
+                    observed_usage BOOLEAN NOT NULL DEFAULT FALSE,
+                    reason TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (tenant_id, turn_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp03r1_agent_budget_reservations ADD COLUMN IF NOT EXISTS owner_epoch BIGINT NOT NULL DEFAULT 1'
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp03r1_budget_res_tgs ON bp03r1_agent_budget_reservations (tenant_id, grant_id, state)'
+            )
+            await self._conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS bp01_agent_turn_log (
                     seq BIGSERIAL PRIMARY KEY,
                     tenant_id TEXT NOT NULL,
@@ -490,9 +519,74 @@ class PostgresAgentStoreBundle:
                     usage_entry_digest TEXT NOT NULL,
                     error_code TEXT NOT NULL,
                     receipt_digest TEXT NOT NULL,
+                    execution_id TEXT NOT NULL DEFAULT '',
+                    owner_id TEXT NOT NULL DEFAULT '',
+                    owner_epoch BIGINT NOT NULL DEFAULT 1,
+                    dispatch_state TEXT NOT NULL DEFAULT 'not_dispatched',
+                    lease_expires_at DOUBLE PRECISION NOT NULL DEFAULT 0.0,
                     UNIQUE (tenant_id, turn_id)
                 )
                 """
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_agent_turn_log ADD COLUMN IF NOT EXISTS execution_id TEXT NOT NULL DEFAULT ''"
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_agent_turn_log ADD COLUMN IF NOT EXISTS owner_id TEXT NOT NULL DEFAULT ''"
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_turn_log ADD COLUMN IF NOT EXISTS owner_epoch BIGINT NOT NULL DEFAULT 1'
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_turn_log ADD COLUMN IF NOT EXISTS lease_expires_at DOUBLE PRECISION NOT NULL DEFAULT 0.0'
+            )
+            await self._conn.execute(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1
+                        FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'bp01_agent_turn_log'
+                          AND column_name = 'dispatch_state'
+                    ) THEN
+                        ALTER TABLE bp01_agent_turn_log ADD COLUMN dispatch_state TEXT NOT NULL DEFAULT 'not_dispatched';
+                        UPDATE bp01_agent_turn_log SET dispatch_state = 'legacy_unknown' WHERE status = 'pending';
+                    END IF;
+                END $$;
+                """
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_turn_seq (
+                    tenant_id TEXT PRIMARY KEY,
+                    next_seq BIGINT NOT NULL
+                )
+                """
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_tool_call_claims (
+                    tenant_id TEXT NOT NULL,
+                    turn_id TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL,
+                    tool_name TEXT NOT NULL,
+                    args_digest TEXT NOT NULL,
+                    execution_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL,
+                    result_json TEXT NOT NULL DEFAULT '',
+                    error_code TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (tenant_id, turn_id, tool_call_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_tool_call_claims ADD COLUMN IF NOT EXISTS session_id TEXT NOT NULL DEFAULT ''"
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp01_tool_claims_ts ON bp01_tool_call_claims (tenant_id, session_id)'
             )
             await self._conn.execute(
                 """
@@ -504,11 +598,53 @@ class PostgresAgentStoreBundle:
                     state TEXT NOT NULL,
                     system_prompt TEXT NOT NULL,
                     erased_message_count BIGINT NOT NULL DEFAULT 0,
+                    deleted_entry_count BIGINT NOT NULL DEFAULT 0,
                     deleted_by_principal_id TEXT NOT NULL DEFAULT '',
                     deleted_reason TEXT NOT NULL DEFAULT '',
                     tombstone_digest TEXT NOT NULL DEFAULT '',
+                    active_leaf_id TEXT,
+                    version BIGINT NOT NULL DEFAULT 1,
+                    deletion_state TEXT NOT NULL DEFAULT 'active',
+                    erasure_proof_version BIGINT NOT NULL DEFAULT 0,
+                    active_turn_exec_id TEXT NOT NULL DEFAULT '',
+                    active_turn_lease_until DOUBLE PRECISION NOT NULL DEFAULT 0.0,
                     PRIMARY KEY (tenant_id, session_id)
                 )
+                """
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS active_leaf_id TEXT'
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1'
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS erasure_proof_version BIGINT NOT NULL DEFAULT 0'
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS deleted_entry_count BIGINT NOT NULL DEFAULT 0'
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS active_turn_exec_id TEXT NOT NULL DEFAULT ''"
+            )
+            await self._conn.execute(
+                'ALTER TABLE bp01_agent_sessions ADD COLUMN IF NOT EXISTS active_turn_lease_until DOUBLE PRECISION NOT NULL DEFAULT 0.0'
+            )
+            await self._conn.execute(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1
+                        FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'bp01_agent_sessions'
+                          AND column_name = 'deletion_state'
+                    ) THEN
+                        ALTER TABLE bp01_agent_sessions ADD COLUMN deletion_state TEXT NOT NULL DEFAULT 'active';
+                        UPDATE bp01_agent_sessions SET deletion_state = 'deleted' WHERE state = 'deleted';
+                    END IF;
+                END $$;
                 """
             )
             await self._conn.execute(
@@ -527,6 +663,53 @@ class PostgresAgentStoreBundle:
             await self._conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_bp01_agent_session_messages_ts ON bp01_agent_session_messages (tenant_id, session_id, seq)'
             )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_session_entries (
+                    tenant_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    entry_id TEXT NOT NULL,
+                    parent_entry_id TEXT,
+                    entry_kind TEXT NOT NULL DEFAULT 'message',
+                    turn_id TEXT NOT NULL DEFAULT '',
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tool_call_id TEXT NOT NULL DEFAULT '',
+                    tool_calls_json TEXT NOT NULL DEFAULT '[]',
+                    reasoning_content TEXT NOT NULL DEFAULT '',
+                    model TEXT NOT NULL DEFAULT '',
+                    created_seq BIGINT NOT NULL,
+                    PRIMARY KEY (tenant_id, session_id, entry_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_agent_session_entries ADD COLUMN IF NOT EXISTS model TEXT NOT NULL DEFAULT ''"
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp01_agent_session_entries_tss ON bp01_agent_session_entries (tenant_id, session_id, created_seq)'
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_run_intents (
+                    tenant_id TEXT NOT NULL,
+                    run_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL DEFAULT '',
+                    execution_id TEXT NOT NULL DEFAULT '',
+                    state TEXT NOT NULL,
+                    cancel_requested BOOLEAN NOT NULL DEFAULT FALSE,
+                    cancel_reason TEXT NOT NULL DEFAULT '',
+                    cancelled_by_principal_id TEXT NOT NULL DEFAULT '',
+                    requested_at DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+                    PRIMARY KEY (tenant_id, run_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                "ALTER TABLE bp01_agent_run_intents ADD COLUMN IF NOT EXISTS execution_id TEXT NOT NULL DEFAULT ''"
+            )
+            await self._migrate_pg_legacy_sessions()
 
     def issue_grant(
         self,
@@ -609,7 +792,7 @@ class PostgresAgentStoreBundle:
             row = await conn.fetchrow(
                 """
                 SELECT tenant_id, principal_id, allowed_models_json,
-                       budget_token_limit, max_tokens_per_call, state
+                       budget_token_limit, max_tokens_per_call, state, budget_frozen
                 FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2
                 """,
                 self._tenant_id,
@@ -617,13 +800,15 @@ class PostgresAgentStoreBundle:
             )
             if row is None:
                 return None
+            row_map = dict(row)
             return {
-                'tenant_id': row['tenant_id'],
-                'principal_id': row['principal_id'],
-                'allowed_models': list(json.loads(row['allowed_models_json'])),
-                'budget_token_limit': int(row['budget_token_limit']),
-                'max_tokens_per_call': int(row['max_tokens_per_call']),
-                'state': row['state'],
+                'tenant_id': row_map['tenant_id'],
+                'principal_id': row_map['principal_id'],
+                'allowed_models': list(json.loads(row_map['allowed_models_json'])),
+                'budget_token_limit': int(row_map['budget_token_limit']),
+                'max_tokens_per_call': int(row_map['max_tokens_per_call']),
+                'state': row_map['state'],
+                'budget_frozen': bool(row_map.get('budget_frozen', False)),
             }
 
         return self._run_db_op(_op, idempotent_read=True)
@@ -633,7 +818,7 @@ class PostgresAgentStoreBundle:
             rows = await conn.fetch(
                 """
                 SELECT grant_id, tenant_id, principal_id, allowed_models_json,
-                       budget_token_limit, max_tokens_per_call, state
+                       budget_token_limit, max_tokens_per_call, state, budget_frozen
                 FROM bp03_agent_grants
                 WHERE tenant_id = $1 AND principal_id = $2
                 ORDER BY grant_id ASC
@@ -641,20 +826,46 @@ class PostgresAgentStoreBundle:
                 self._tenant_id,
                 principal_id,
             )
-            return [
-                {
-                    'grant_id': r['grant_id'],
-                    'tenant_id': r['tenant_id'],
-                    'principal_id': r['principal_id'],
-                    'allowed_models': list(json.loads(r['allowed_models_json'])),
-                    'budget_token_limit': int(r['budget_token_limit']),
-                    'max_tokens_per_call': int(r['max_tokens_per_call']),
-                    'state': r['state'],
-                }
-                for r in rows
-            ]
+            out: List[dict] = []
+            for r in rows:
+                rm = dict(r)
+                out.append(
+                    {
+                        'grant_id': rm['grant_id'],
+                        'tenant_id': rm['tenant_id'],
+                        'principal_id': rm['principal_id'],
+                        'allowed_models': list(json.loads(rm['allowed_models_json'])),
+                        'budget_token_limit': int(rm['budget_token_limit']),
+                        'max_tokens_per_call': int(rm['max_tokens_per_call']),
+                        'state': rm['state'],
+                        'budget_frozen': bool(rm.get('budget_frozen', False)),
+                    }
+                )
+            return out
 
         return self._run_db_op(_op, idempotent_read=True)
+
+    def set_grant_budget_frozen(self, *, grant_id: str, tenant_id: str, frozen: bool) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    'SELECT tenant_id FROM bp03_agent_grants WHERE tenant_id = $1 AND grant_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    grant_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-grant-not-found:{grant_id}')
+                await conn.execute(
+                    'UPDATE bp03_agent_grants SET budget_frozen = $3 WHERE tenant_id = $1 AND grant_id = $2',
+                    self._tenant_id,
+                    grant_id,
+                    bool(frozen),
+                )
+
+        self._run_db_op(_op, idempotent_read=False)
 
     def used_tokens_for_grant(self, grant_id: str) -> int:
         async def _op(conn: Any) -> int:
@@ -693,18 +904,58 @@ class PostgresAgentStoreBundle:
         return int(self._run_db_op(_op, idempotent_read=True))
 
     def next_turn_seq(self) -> int:
-        async def _op(conn: Any) -> int:
-            t_seq = await conn.fetchval(
-                'SELECT COALESCE(MAX(seq), 0) FROM bp01_agent_turn_log WHERE tenant_id = $1',
-                self._tenant_id,
-            )
-            u_seq = await conn.fetchval(
-                'SELECT COALESCE(MAX(seq), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1',
-                self._tenant_id,
-            )
-            return max(int(t_seq or 0), int(u_seq or 0)) + 1
+        seq_lock_keys = _advisory_lock_keys(f'veronica:pg:turn_seq:{self._tenant_id}')
 
-        return self._run_db_op(_op, idempotent_read=True)
+        async def _op(conn: Any) -> int:
+            async with conn.transaction():
+                await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', seq_lock_keys[0], seq_lock_keys[1])
+                t_seq = await conn.fetchval(
+                    'SELECT COALESCE(MAX(seq), 0) FROM bp01_agent_turn_log WHERE tenant_id = $1',
+                    self._tenant_id,
+                )
+                u_seq = await conn.fetchval(
+                    'SELECT COALESCE(MAX(seq), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1',
+                    self._tenant_id,
+                )
+                cur_next = await conn.fetchval(
+                    'SELECT next_seq FROM bp01_agent_turn_seq WHERE tenant_id = $1 FOR UPDATE',
+                    self._tenant_id,
+                )
+                floor_seq = max(int(t_seq or 0), int(u_seq or 0)) + 1
+                allocated = max(floor_seq, int(cur_next)) if cur_next is not None else floor_seq
+                await conn.execute(
+                    """
+                    INSERT INTO bp01_agent_turn_seq (tenant_id, next_seq)
+                    VALUES ($1, $2)
+                    ON CONFLICT (tenant_id) DO UPDATE SET next_seq = EXCLUDED.next_seq
+                    """,
+                    self._tenant_id,
+                    allocated + 1,
+                )
+                return allocated
+
+        return int(self._run_db_op(_op, idempotent_read=False))
+
+    @staticmethod
+    def _pg_turn_row_to_dict(r: Any) -> dict:
+        rm = dict(r)
+        return {
+            'turn_id': rm['turn_id'],
+            'grant_id': rm['grant_id'],
+            'tenant_id': rm['tenant_id'],
+            'work_order_id': rm['work_order_id'],
+            'status': rm['status'],
+            'request_digest': rm['request_digest'],
+            'response_digest': rm.get('response_digest', ''),
+            'usage_entry_digest': rm.get('usage_entry_digest', ''),
+            'error_code': rm.get('error_code', ''),
+            'receipt_digest': rm.get('receipt_digest', ''),
+            'execution_id': rm.get('execution_id', ''),
+            'owner_id': rm.get('owner_id', ''),
+            'owner_epoch': int(rm.get('owner_epoch', 1)),
+            'dispatch_state': rm.get('dispatch_state', 'not_dispatched'),
+            'lease_expires_at': float(rm.get('lease_expires_at', 0.0)),
+        }
 
     def record_pending_turn(
         self,
@@ -714,60 +965,278 @@ class PostgresAgentStoreBundle:
         tenant_id: str,
         work_order_id: str,
         request_digest: str,
+        execution_id: str = '',
+        owner_id: str = '',
+        owner_epoch: int = 1,
+        lease_expires_at: float = 0.0,
+        dispatch_state: str = 'not_dispatched',
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
+        if dispatch_state not in ('not_dispatched', 'dispatched', 'legacy_unknown'):
+            raise ValueError(f'agent-invalid-dispatch-state:{dispatch_state}')
 
         async def _op(conn: Any) -> None:
             async with conn.transaction():
                 existing = await conn.fetchrow(
-                    'SELECT status, request_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    """
+                    SELECT status, request_digest, execution_id, owner_epoch
+                    FROM bp01_agent_turn_log
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
                     self._tenant_id,
                     turn_id,
                 )
                 if existing is not None:
-                    if existing['status'] == 'pending' and existing['request_digest'] == request_digest:
+                    if (
+                        existing['status'] == 'pending'
+                        and existing['request_digest'] == request_digest
+                        and existing['execution_id'] == execution_id
+                        and int(existing['owner_epoch']) == int(owner_epoch)
+                    ):
                         return
                     raise ValueError(f'agent-turn-already-exists:{turn_id}')
                 await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
                         tenant_id, turn_id, grant_id, work_order_id, status,
-                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                    ) VALUES ($1, $2, $3, $4, 'pending', $5, '', '', '', '')
+                        request_digest, response_digest, usage_entry_digest, error_code, receipt_digest,
+                        execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                    ) VALUES ($1, $2, $3, $4, 'pending', $5, '', '', '', '', $6, $7, $8, $9, $10)
                     """,
                     self._tenant_id,
                     turn_id,
                     grant_id,
                     work_order_id,
                     request_digest,
+                    execution_id,
+                    owner_id,
+                    int(owner_epoch),
+                    dispatch_state,
+                    float(lease_expires_at),
                 )
 
         self._run_db_op(_op, idempotent_read=False)
+
+    def get_turn_record(self, turn_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                       response_digest, usage_entry_digest, error_code, receipt_digest,
+                       execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                FROM bp01_agent_turn_log
+                WHERE tenant_id = $1 AND turn_id = $2
+                """,
+                self._tenant_id,
+                turn_id,
+            )
+            return self._pg_turn_row_to_dict(row) if row is not None else None
+
+        return self._run_db_op(_op, idempotent_read=True)
 
     def list_pending_turns(self) -> List[dict]:
         async def _op(conn: Any) -> List[dict]:
             rows = await conn.fetch(
                 """
-                SELECT turn_id, grant_id, tenant_id, work_order_id, request_digest
+                SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                       response_digest, usage_entry_digest, error_code, receipt_digest,
+                       execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
                 FROM bp01_agent_turn_log
                 WHERE tenant_id = $1 AND status = 'pending'
                 ORDER BY seq ASC
                 """,
                 self._tenant_id,
             )
-            return [
-                {
-                    'turn_id': r['turn_id'],
-                    'grant_id': r['grant_id'],
-                    'tenant_id': r['tenant_id'],
-                    'work_order_id': r['work_order_id'],
-                    'request_digest': r['request_digest'],
-                }
-                for r in rows
-            ]
+            return [self._pg_turn_row_to_dict(r) for r in rows]
 
         return self._run_db_op(_op, idempotent_read=True)
+
+    def authorize_turn_dispatch(
+        self,
+        *,
+        turn_id: str,
+        execution_id: str,
+        owner_epoch: int,
+        lease_expires_at: float,
+        now_ts: Optional[float] = None,
+    ) -> dict:
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                           response_digest, usage_entry_digest, error_code, receipt_digest,
+                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                    FROM bp01_agent_turn_log
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                )
+                now_val = float(time.time() if now_ts is None else now_ts)
+                if (
+                    row is None
+                    or row['status'] != 'pending'
+                    or row['execution_id'] != execution_id
+                    or int(row['owner_epoch']) != int(owner_epoch)
+                    or float(row['lease_expires_at'] or 0.0) <= now_val
+                ):
+                    raise ValueError('agent-execution-fenced')
+                if row['dispatch_state'] == 'dispatched':
+                    return self._pg_turn_row_to_dict(row)
+                if row['dispatch_state'] != 'not_dispatched':
+                    raise ValueError('agent-execution-fenced')
+                updated = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_turn_log
+                    SET dispatch_state = 'dispatched',
+                        lease_expires_at = $5
+                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                      AND dispatch_state = 'not_dispatched' AND execution_id = $3
+                      AND owner_epoch = $4 AND lease_expires_at > $6
+                    RETURNING turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                              response_digest, usage_entry_digest, error_code, receipt_digest,
+                              execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    execution_id,
+                    int(owner_epoch),
+                    float(lease_expires_at),
+                    now_val,
+                )
+                if updated is None:
+                    raise ValueError('agent-execution-fenced')
+                return self._pg_turn_row_to_dict(updated)
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def renew_turn_lease(
+        self,
+        *,
+        turn_id: str,
+        execution_id: str,
+        owner_epoch: int,
+        lease_expires_at: float,
+        now_ts: Optional[float] = None,
+    ) -> None:
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                locked = await conn.fetchrow(
+                    'SELECT turn_id FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    turn_id,
+                )
+                if locked is None:
+                    raise ValueError('agent-execution-fenced')
+                now_val = float(time.time() if now_ts is None else now_ts)
+                row = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_turn_log
+                    SET lease_expires_at = $5
+                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                      AND dispatch_state IN ('not_dispatched', 'dispatched')
+                      AND execution_id = $3 AND owner_epoch = $4 AND lease_expires_at > $6
+                    RETURNING turn_id
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    execution_id,
+                    int(owner_epoch),
+                    float(lease_expires_at),
+                    now_val,
+                )
+                if row is None:
+                    raise ValueError('agent-execution-fenced')
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def release_turn_lease(
+        self,
+        *,
+        turn_id: str,
+        execution_id: str,
+        owner_epoch: int,
+    ) -> None:
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                await conn.execute(
+                    """
+                    UPDATE bp01_agent_turn_log
+                    SET lease_expires_at = 0.0
+                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                      AND execution_id = $3 AND owner_epoch = $4
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    execution_id,
+                    int(owner_epoch),
+                )
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def reconcile_takeover_pending_turn(
+        self,
+        *,
+        turn_id: str,
+        expected_owner_epoch: int,
+        takeover_owner_id: str,
+        now_ts: Optional[float] = None,
+    ) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                           response_digest, usage_entry_digest, error_code, receipt_digest,
+                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                    FROM bp01_agent_turn_log
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                )
+                now_val = float(time.time() if now_ts is None else now_ts)
+                if row is None or row['status'] != 'pending':
+                    return None
+                lease_exp = float(row['lease_expires_at'])
+                if lease_exp > 0.0 and lease_exp > now_val:
+                    out = self._pg_turn_row_to_dict(row)
+                    out['taken_over'] = False
+                    out['reason'] = 'active-lease'
+                    return out
+                if int(row['owner_epoch']) != int(expected_owner_epoch):
+                    out = self._pg_turn_row_to_dict(row)
+                    out['taken_over'] = False
+                    out['reason'] = 'epoch-changed'
+                    return out
+                new_epoch = int(row['owner_epoch']) + 1
+                updated = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_turn_log
+                    SET owner_epoch = $4, owner_id = $5, lease_expires_at = 0.0
+                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending' AND owner_epoch = $3
+                    RETURNING turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                              response_digest, usage_entry_digest, error_code, receipt_digest,
+                              execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    int(expected_owner_epoch),
+                    new_epoch,
+                    takeover_owner_id,
+                )
+                if updated is None:
+                    return {'taken_over': False, 'reason': 'epoch-changed', 'turn_id': turn_id}
+                out = self._pg_turn_row_to_dict(updated)
+                out['taken_over'] = True
+                return out
+
+        return self._run_db_op(_op, idempotent_read=False)
 
     def get_usage_entry(self, turn_id: str) -> Optional[dict]:
         async def _op(conn: Any) -> Optional[dict]:
@@ -809,44 +1278,65 @@ class PostgresAgentStoreBundle:
         request_digest: str,
         error_code: str,
         receipt_digest: str,
+        expected_execution_id: Optional[str] = None,
+        expected_owner_epoch: Optional[int] = None,
+        terminal_status: str = 'failed',
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
+        if terminal_status not in ('failed', 'cancelled'):
+            raise ValueError(f'agent-invalid-terminal-status:{terminal_status}')
 
         async def _op(conn: Any) -> None:
             async with conn.transaction():
                 existing = await conn.fetchrow(
-                    'SELECT status, receipt_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    """
+                    SELECT status, receipt_digest, execution_id, owner_epoch
+                    FROM bp01_agent_turn_log
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
                     self._tenant_id,
                     turn_id,
                 )
                 if existing is not None:
-                    if existing['status'] == 'failed' and existing['receipt_digest'] == receipt_digest:
+                    if existing['status'] == terminal_status and existing['receipt_digest'] == receipt_digest:
                         return
                     if existing['status'] == 'pending':
-                        await conn.execute(
+                        if expected_execution_id is not None and existing['execution_id'] != expected_execution_id:
+                            raise ValueError('agent-execution-fenced')
+                        if expected_owner_epoch is not None and int(existing['owner_epoch']) != int(expected_owner_epoch):
+                            raise ValueError('agent-execution-fenced')
+                        updated = await conn.fetchrow(
                             """
                             UPDATE bp01_agent_turn_log
-                            SET status = 'failed',
+                            SET status = $5,
                                 response_digest = '',
                                 usage_entry_digest = '',
                                 error_code = $3,
-                                receipt_digest = $4
+                                receipt_digest = $4,
+                                lease_expires_at = 0.0
                             WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                            RETURNING turn_id
                             """,
                             self._tenant_id,
                             turn_id,
                             error_code,
                             receipt_digest,
+                            terminal_status,
                         )
+                        if updated is None:
+                            raise ValueError('agent-execution-fenced')
                         return
                     raise ValueError(f'agent-turn-already-finalized:{turn_id}')
+                if expected_execution_id is not None or expected_owner_epoch is not None:
+                    raise ValueError('agent-execution-fenced')
                 await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
                         tenant_id, turn_id, grant_id, work_order_id, status,
                         request_digest, response_digest, usage_entry_digest, error_code, receipt_digest
-                    ) VALUES ($1, $2, $3, $4, 'failed', $5, '', '', $6, $7)
+                    ) VALUES ($1, $2, $3, $4, $8, $5, '', '', $6, $7)
                     """,
                     self._tenant_id,
                     turn_id,
@@ -855,6 +1345,7 @@ class PostgresAgentStoreBundle:
                     request_digest,
                     error_code,
                     receipt_digest,
+                    terminal_status,
                 )
 
         self._run_db_op(_op, idempotent_read=False)
@@ -933,6 +1424,8 @@ class PostgresAgentStoreBundle:
         response_digest: str,
         usage_entry_digest: str,
         receipt_digest: str,
+        expected_execution_id: Optional[str] = None,
+        expected_owner_epoch: Optional[int] = None,
     ) -> None:
         if tenant_id != self._tenant_id:
             raise PermissionError('agent-grant-tenant-mismatch')
@@ -940,7 +1433,12 @@ class PostgresAgentStoreBundle:
         async def _op(conn: Any) -> None:
             async with conn.transaction():
                 existing = await conn.fetchrow(
-                    'SELECT status, receipt_digest FROM bp01_agent_turn_log WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    """
+                    SELECT status, receipt_digest, execution_id, owner_epoch
+                    FROM bp01_agent_turn_log
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
                     self._tenant_id,
                     turn_id,
                 )
@@ -948,15 +1446,21 @@ class PostgresAgentStoreBundle:
                     if existing['status'] == 'completed' and existing['receipt_digest'] == receipt_digest:
                         return
                     if existing['status'] == 'pending':
-                        await conn.execute(
+                        if expected_execution_id is not None and existing['execution_id'] != expected_execution_id:
+                            raise ValueError('agent-execution-fenced')
+                        if expected_owner_epoch is not None and int(existing['owner_epoch']) != int(expected_owner_epoch):
+                            raise ValueError('agent-execution-fenced')
+                        updated = await conn.fetchrow(
                             """
                             UPDATE bp01_agent_turn_log
                             SET status = 'completed',
                                 response_digest = $3,
                                 usage_entry_digest = $4,
                                 error_code = '',
-                                receipt_digest = $5
+                                receipt_digest = $5,
+                                lease_expires_at = 0.0
                             WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                            RETURNING turn_id
                             """,
                             self._tenant_id,
                             turn_id,
@@ -964,8 +1468,12 @@ class PostgresAgentStoreBundle:
                             usage_entry_digest,
                             receipt_digest,
                         )
+                        if updated is None:
+                            raise ValueError('agent-execution-fenced')
                         return
                     raise ValueError(f'agent-turn-already-finalized:{turn_id}')
+                if expected_execution_id is not None or expected_owner_epoch is not None:
+                    raise ValueError('agent-execution-fenced')
                 await conn.execute(
                     """
                     INSERT INTO bp01_agent_turn_log (
@@ -982,6 +1490,494 @@ class PostgresAgentStoreBundle:
                     usage_entry_digest,
                     receipt_digest,
                 )
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    @staticmethod
+    def _pg_reservation_row_to_dict(row: Any) -> dict:
+        rm = dict(row)
+        return {
+            'turn_id': rm['turn_id'],
+            'grant_id': rm['grant_id'],
+            'tenant_id': rm['tenant_id'],
+            'execution_id': rm['execution_id'],
+            'reserved_tokens': int(rm['reserved_tokens']),
+            'state': rm['state'],
+            'observed_usage': bool(rm['observed_usage']),
+            'reason': rm['reason'],
+            'owner_epoch': int(rm.get('owner_epoch', 1)),
+        }
+
+    def reserved_tokens_for_grant(self, grant_id: str) -> int:
+        async def _op(conn: Any) -> int:
+            val = await conn.fetchval(
+                """
+                SELECT COALESCE(SUM(reserved_tokens), 0)
+                FROM bp03r1_agent_budget_reservations
+                WHERE tenant_id = $1 AND grant_id = $2 AND state IN ('active', 'unresolved')
+                """,
+                self._tenant_id,
+                grant_id,
+            )
+            return int(val or 0)
+
+        return int(self._run_db_op(_op, idempotent_read=True))
+
+    def get_budget_reservation(self, turn_id: str) -> Optional[dict]:
+        async def _op(conn: Any) -> Optional[dict]:
+            row = await conn.fetchrow(
+                """
+                SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
+                FROM bp03r1_agent_budget_reservations
+                WHERE tenant_id = $1 AND turn_id = $2
+                """,
+                self._tenant_id,
+                turn_id,
+            )
+            return self._pg_reservation_row_to_dict(row) if row is not None else None
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def list_budget_reservations(
+        self,
+        *,
+        grant_id: Optional[str] = None,
+        state: Optional[str] = None,
+    ) -> List[dict]:
+        async def _op(conn: Any) -> List[dict]:
+            clauses = ['tenant_id = $1']
+            params: List[Any] = [self._tenant_id]
+            if grant_id is not None:
+                params.append(grant_id)
+                clauses.append(f'grant_id = ${len(params)}')
+            if state is not None:
+                params.append(state)
+                clauses.append(f'state = ${len(params)}')
+            rows = await conn.fetch(
+                f"""
+                SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
+                FROM bp03r1_agent_budget_reservations
+                WHERE {' AND '.join(clauses)}
+                ORDER BY turn_id ASC
+                """,
+                *params,
+            )
+            return [self._pg_reservation_row_to_dict(r) for r in rows]
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def reserve_budget_tokens(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        execution_id: str,
+        reserved_tokens: int,
+        budget_limit: int,
+        owner_epoch: int = 1,
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        if isinstance(reserved_tokens, bool) or not isinstance(reserved_tokens, int) or reserved_tokens < 0:
+            raise ValueError('agent-invalid-reserved-tokens')
+        if isinstance(budget_limit, bool) or not isinstance(budget_limit, int) or budget_limit < 0:
+            raise ValueError('agent-invalid-budget-limit')
+        lock_keys = _advisory_lock_keys(f'veronica:pg:grant_budget:{self._tenant_id}:{grant_id}')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lock_keys[0], lock_keys[1])
+                existing = await conn.fetchrow(
+                    """
+                    SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
+                    FROM bp03r1_agent_budget_reservations
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                )
+                if existing is not None:
+                    if (
+                        existing['grant_id'] == grant_id
+                        and existing['tenant_id'] == tenant_id
+                        and existing['execution_id'] == execution_id
+                        and int(existing['reserved_tokens']) == reserved_tokens
+                        and int(existing['owner_epoch']) == int(owner_epoch)
+                        and existing['state'] == 'active'
+                    ):
+                        return self._pg_reservation_row_to_dict(existing)
+                    raise ValueError(f'agent-budget-reservation-conflict:{turn_id}')
+                used_val = await conn.fetchval(
+                    'SELECT COALESCE(SUM(total_tokens), 0) FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND grant_id = $2',
+                    self._tenant_id,
+                    grant_id,
+                )
+                res_val = await conn.fetchval(
+                    """
+                    SELECT COALESCE(SUM(reserved_tokens), 0)
+                    FROM bp03r1_agent_budget_reservations
+                    WHERE tenant_id = $1 AND grant_id = $2 AND state IN ('active', 'unresolved')
+                    """,
+                    self._tenant_id,
+                    grant_id,
+                )
+                used = int(used_val or 0)
+                reserved = int(res_val or 0)
+                if used + reserved + reserved_tokens > budget_limit:
+                    raise ValueError('agent-budget-exceeded')
+                await conn.execute(
+                    """
+                    INSERT INTO bp03r1_agent_budget_reservations (
+                        tenant_id, turn_id, grant_id, execution_id, owner_epoch, reserved_tokens, state, observed_usage, reason
+                    ) VALUES ($1, $2, $3, $4, $5, $6, 'active', FALSE, '')
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    execution_id,
+                    int(owner_epoch),
+                    reserved_tokens,
+                )
+                return {
+                    'turn_id': turn_id,
+                    'grant_id': grant_id,
+                    'tenant_id': tenant_id,
+                    'execution_id': execution_id,
+                    'owner_epoch': int(owner_epoch),
+                    'reserved_tokens': reserved_tokens,
+                    'state': 'active',
+                    'observed_usage': False,
+                    'reason': '',
+                    'used_tokens_before': used,
+                    'reserved_tokens_before': reserved,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def commit_usage_and_settle_reservation(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        work_order_id: str,
+        provider_id: str,
+        model: str,
+        prompt_tokens: int,
+        completion_tokens: int,
+        total_tokens: int,
+        response_digest: str,
+        entry_digest: str,
+        execution_id: Optional[str] = None,
+        owner_epoch: Optional[int] = None,
+        observed_usage: bool = True,
+        allow_unresolved_reconcile: bool = False,
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        lock_keys = _advisory_lock_keys(f'veronica:pg:grant_budget:{self._tenant_id}:{grant_id}')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lock_keys[0], lock_keys[1])
+                existing = await conn.fetchrow(
+                    'SELECT entry_digest FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND turn_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    turn_id,
+                )
+                res = await conn.fetchrow(
+                    """
+                    SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
+                    FROM bp03r1_agent_budget_reservations
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                )
+                if existing is not None:
+                    if existing['entry_digest'] != entry_digest:
+                        raise ValueError(f'agent-usage-turn-id-conflict:{turn_id}')
+                    if res is not None and res['state'] in ('active', 'unresolved'):
+                        if res['grant_id'] != grant_id or res['tenant_id'] != tenant_id:
+                            await conn.execute(
+                                "UPDATE bp03r1_agent_budget_reservations SET state = 'unresolved', reason = 'reservation-identity-mismatch' WHERE tenant_id = $1 AND turn_id = $2",
+                                self._tenant_id,
+                                turn_id,
+                            )
+                            raise ValueError(f'agent-budget-reservation-conflict:{turn_id}')
+                        if res['state'] == 'unresolved':
+                            if not allow_unresolved_reconcile:
+                                raise ValueError('agent-execution-fenced')
+                            if res['execution_id'] and (execution_id is None or res['execution_id'] != execution_id):
+                                raise ValueError('agent-execution-fenced')
+                            if owner_epoch is None or int(res['owner_epoch']) != int(owner_epoch):
+                                raise ValueError('agent-execution-fenced')
+                        elif res['state'] == 'active':
+                            if execution_id is not None and res['execution_id'] != execution_id:
+                                raise ValueError('agent-execution-fenced')
+                            if owner_epoch is not None and int(res['owner_epoch']) != int(owner_epoch):
+                                raise ValueError('agent-execution-fenced')
+                        await conn.execute(
+                            "UPDATE bp03r1_agent_budget_reservations SET state = 'settled', observed_usage = $3, reason = 'settled' WHERE tenant_id = $1 AND turn_id = $2",
+                            self._tenant_id,
+                            turn_id,
+                            bool(observed_usage),
+                        )
+                    return {'turn_id': turn_id, 'state': 'settled', 'idempotent': True}
+                if res is not None:
+                    if res['grant_id'] != grant_id or res['tenant_id'] != tenant_id:
+                        await conn.execute(
+                            "UPDATE bp03r1_agent_budget_reservations SET state = 'unresolved', reason = 'reservation-identity-mismatch' WHERE tenant_id = $1 AND turn_id = $2",
+                            self._tenant_id,
+                            turn_id,
+                        )
+                        raise ValueError(f'agent-budget-reservation-conflict:{turn_id}')
+                    if res['state'] == 'released':
+                        raise ValueError(f'agent-budget-reservation-already-released:{turn_id}')
+                    if res['state'] == 'unresolved':
+                        if not allow_unresolved_reconcile:
+                            raise ValueError('agent-execution-fenced')
+                        if res['execution_id'] and (execution_id is None or res['execution_id'] != execution_id):
+                            raise ValueError('agent-execution-fenced')
+                        if owner_epoch is None or int(res['owner_epoch']) != int(owner_epoch):
+                            raise ValueError('agent-execution-fenced')
+                    elif res['state'] == 'active':
+                        if execution_id is not None and res['execution_id'] != execution_id:
+                            raise ValueError('agent-execution-fenced')
+                        if owner_epoch is not None and int(res['owner_epoch']) != int(owner_epoch):
+                            raise ValueError('agent-execution-fenced')
+                await conn.execute(
+                    """
+                    INSERT INTO bp03r1_llm_usage_ledger (
+                        tenant_id, turn_id, grant_id, work_order_id, provider_id, model,
+                        prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    grant_id,
+                    work_order_id,
+                    provider_id,
+                    model,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
+                    response_digest,
+                    entry_digest,
+                )
+                if res is not None and res['state'] in ('active', 'unresolved'):
+                    await conn.execute(
+                        "UPDATE bp03r1_agent_budget_reservations SET state = 'settled', observed_usage = $3, reason = 'settled' WHERE tenant_id = $1 AND turn_id = $2",
+                        self._tenant_id,
+                        turn_id,
+                        bool(observed_usage),
+                    )
+                return {'turn_id': turn_id, 'state': 'settled', 'idempotent': False}
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def transition_reservation_state(
+        self,
+        *,
+        turn_id: str,
+        grant_id: str,
+        tenant_id: str,
+        target_state: str,
+        execution_id: Optional[str] = None,
+        reason: str = '',
+        observed_usage: bool = False,
+    ) -> Optional[dict]:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        if target_state not in ('released', 'unresolved'):
+            raise ValueError(f'agent-budget-invalid-target-state:{target_state}')
+        lock_keys = _advisory_lock_keys(f'veronica:pg:grant_budget:{self._tenant_id}:{grant_id}')
+
+        async def _op(conn: Any) -> Optional[dict]:
+            async with conn.transaction():
+                await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lock_keys[0], lock_keys[1])
+                res = await conn.fetchrow(
+                    """
+                    SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                    FROM bp03r1_agent_budget_reservations
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                )
+                if res is None:
+                    return None
+                if res['grant_id'] != grant_id or res['tenant_id'] != tenant_id:
+                    row = await conn.fetchrow(
+                        """
+                        UPDATE bp03r1_agent_budget_reservations
+                        SET state = 'unresolved', reason = 'reservation-identity-mismatch'
+                        WHERE tenant_id = $1 AND turn_id = $2
+                        RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                    )
+                    return self._pg_reservation_row_to_dict(row)
+                ledger = await conn.fetchrow(
+                    'SELECT turn_id FROM bp03r1_llm_usage_ledger WHERE tenant_id = $1 AND turn_id = $2',
+                    self._tenant_id,
+                    turn_id,
+                )
+                if ledger is not None:
+                    if res['state'] in ('active', 'unresolved'):
+                        row = await conn.fetchrow(
+                            """
+                            UPDATE bp03r1_agent_budget_reservations
+                            SET state = 'settled', observed_usage = TRUE, reason = 'settled-from-ledger'
+                            WHERE tenant_id = $1 AND turn_id = $2
+                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                            """,
+                            self._tenant_id,
+                            turn_id,
+                        )
+                        return self._pg_reservation_row_to_dict(row)
+                    return self._pg_reservation_row_to_dict(res)
+                if res['state'] == target_state:
+                    if observed_usage and not bool(res['observed_usage']):
+                        row = await conn.fetchrow(
+                            """
+                            UPDATE bp03r1_agent_budget_reservations
+                            SET observed_usage = TRUE
+                            WHERE tenant_id = $1 AND turn_id = $2
+                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                            """,
+                            self._tenant_id,
+                            turn_id,
+                        )
+                        return self._pg_reservation_row_to_dict(row)
+                    return self._pg_reservation_row_to_dict(res)
+                if target_state == 'released':
+                    if res['state'] != 'active':
+                        raise ValueError(f"agent-budget-invalid-transition:{res['state']}->released")
+                    if execution_id is not None and res['execution_id'] != execution_id:
+                        raise ValueError('agent-execution-fenced')
+                else:
+                    if res['state'] in ('settled', 'released'):
+                        raise ValueError(f"agent-budget-invalid-transition:{res['state']}->unresolved")
+                row = await conn.fetchrow(
+                    """
+                    UPDATE bp03r1_agent_budget_reservations
+                    SET state = $3, observed_usage = $4, reason = $5
+                    WHERE tenant_id = $1 AND turn_id = $2
+                    RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    target_state,
+                    bool(observed_usage or bool(res['observed_usage'])),
+                    reason or res['reason'],
+                )
+                return self._pg_reservation_row_to_dict(row)
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def claim_tool_call_execution(
+        self,
+        *,
+        tenant_id: str,
+        turn_id: str,
+        tool_call_id: str,
+        tool_name: str,
+        args_digest: str,
+        execution_id: str,
+        session_id: str = '',
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                inserted = await conn.fetchrow(
+                    """
+                    INSERT INTO bp01_tool_call_claims (
+                        tenant_id, turn_id, tool_call_id, tool_name, args_digest, execution_id, session_id, status, result_json, error_code
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'claimed', '', '')
+                    ON CONFLICT (tenant_id, turn_id, tool_call_id) DO NOTHING
+                    RETURNING tool_call_id
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    tool_call_id,
+                    tool_name,
+                    args_digest,
+                    execution_id,
+                    str(session_id or ''),
+                )
+                if inserted is not None:
+                    return {
+                        'claimed': True,
+                        'status': 'claimed',
+                        'execution_id': execution_id,
+                        'result_json': None,
+                        'error_code': None,
+                    }
+                row = await conn.fetchrow(
+                    """
+                    SELECT tool_name, args_digest, execution_id, status, result_json, error_code
+                    FROM bp01_tool_call_claims
+                    WHERE tenant_id = $1 AND turn_id = $2 AND tool_call_id = $3
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    tool_call_id,
+                )
+                same_call = (row['tool_name'] == tool_name and row['args_digest'] == args_digest)
+                status = row['status'] if same_call else 'conflict'
+                return {
+                    'claimed': False,
+                    'status': status,
+                    'execution_id': row['execution_id'],
+                    'result_json': row['result_json'] if row['result_json'] else None,
+                    'error_code': row['error_code'] if row['error_code'] else None,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def complete_tool_call_execution(
+        self,
+        *,
+        tenant_id: str,
+        turn_id: str,
+        tool_call_id: str,
+        execution_id: str,
+        status: str,
+        result_json: str,
+        error_code: str = '',
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        if status not in ('completed', 'failed', 'cancelled'):
+            raise ValueError(f'agent-invalid-tool-claim-status:{status}')
+
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    UPDATE bp01_tool_call_claims
+                    SET status = $5, result_json = $6, error_code = $7
+                    WHERE tenant_id = $1 AND turn_id = $2 AND tool_call_id = $3 AND execution_id = $4
+                    RETURNING tool_call_id
+                    """,
+                    self._tenant_id,
+                    turn_id,
+                    tool_call_id,
+                    execution_id,
+                    status,
+                    result_json,
+                    error_code,
+                )
+                if row is None:
+                    raise ValueError('agent-tool-claim-fenced')
 
         self._run_db_op(_op, idempotent_read=False)
 
@@ -1030,6 +2026,395 @@ class PostgresAgentStoreBundle:
 
         return self._run_db_op(_op, idempotent_read=True)
 
+    def register_run_intent(
+        self,
+        *,
+        run_id: str,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str = '',
+        execution_id: str = '',
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+        now_ts = float(time.time())
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    'SELECT principal_id, session_id, state, cancel_requested, execution_id FROM bp01_agent_run_intents WHERE tenant_id = $1 AND run_id = $2 FOR UPDATE',
+                    self._tenant_id,
+                    run_id,
+                )
+                if row is not None:
+                    rm = dict(row)
+                    if rm['principal_id'] != principal_id:
+                        raise PermissionError('agent-run-principal-mismatch')
+                    if rm['session_id'] != session_id:
+                        raise ValueError('agent-run-session-mismatch')
+                    if rm['state'] != 'running' or (execution_id and rm.get('execution_id') and rm.get('execution_id') != execution_id):
+                        raise ValueError('agent-run-id-conflict')
+                    return {
+                        'tenant_id': self._tenant_id,
+                        'run_id': run_id,
+                        'principal_id': rm['principal_id'],
+                        'session_id': rm['session_id'],
+                        'state': rm['state'],
+                        'cancel_requested': bool(rm['cancel_requested']),
+                    }
+                await conn.execute(
+                    """
+                    INSERT INTO bp01_agent_run_intents (
+                        tenant_id, run_id, principal_id, session_id, execution_id, state, cancel_requested, requested_at
+                    ) VALUES ($1, $2, $3, $4, $5, 'running', FALSE, $6)
+                    """,
+                    self._tenant_id,
+                    run_id,
+                    principal_id,
+                    session_id,
+                    execution_id,
+                    now_ts,
+                )
+                return {
+                    'tenant_id': self._tenant_id,
+                    'run_id': run_id,
+                    'principal_id': principal_id,
+                    'session_id': session_id,
+                    'state': 'running',
+                    'cancel_requested': False,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def request_run_cancellation(
+        self,
+        *,
+        run_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        reason: str = 'user-cancelled',
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT principal_id, session_id, state, cancel_requested
+                    FROM bp01_agent_run_intents
+                    WHERE tenant_id = $1 AND run_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    run_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-run-not-found:{run_id}')
+                rm = dict(row)
+                if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-run-principal-mismatch')
+                if rm['state'] in ('completed', 'failed', 'cancelled') and not bool(rm['cancel_requested']) and rm['state'] != 'running':
+                    return {
+                        'tenant_id': self._tenant_id,
+                        'run_id': run_id,
+                        'principal_id': rm['principal_id'],
+                        'session_id': rm['session_id'],
+                        'state': rm['state'],
+                        'cancel_requested': False,
+                    }
+                await conn.execute(
+                    """
+                    UPDATE bp01_agent_run_intents
+                    SET cancel_requested = TRUE, cancel_reason = $3, cancelled_by_principal_id = $4
+                    WHERE tenant_id = $1 AND run_id = $2
+                    """,
+                    self._tenant_id,
+                    run_id,
+                    reason,
+                    caller_principal_id,
+                )
+                return {
+                    'tenant_id': self._tenant_id,
+                    'run_id': run_id,
+                    'principal_id': rm['principal_id'],
+                    'session_id': rm['session_id'],
+                    'state': rm['state'],
+                    'cancel_requested': True,
+                    'cancel_reason': reason,
+                    'cancelled_by_principal_id': caller_principal_id,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def is_run_cancellation_requested(self, *, tenant_id: str, run_id: str) -> bool:
+        if tenant_id != self._tenant_id:
+            return False
+
+        async def _op(conn: Any) -> bool:
+            val = await conn.fetchval(
+                'SELECT cancel_requested FROM bp01_agent_run_intents WHERE tenant_id = $1 AND run_id = $2',
+                self._tenant_id,
+                run_id,
+            )
+            return bool(val)
+
+        return bool(self._run_db_op(_op, idempotent_read=True))
+
+    def complete_run_intent(
+        self,
+        *,
+        tenant_id: str,
+        run_id: str,
+        final_state: str,
+        execution_id: Optional[str] = None,
+        principal_id: Optional[str] = None,
+    ) -> None:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                if principal_id is not None and execution_id is not None:
+                    await conn.execute(
+                        """
+                        UPDATE bp01_agent_run_intents SET state = $3
+                        WHERE tenant_id = $1 AND run_id = $2 AND state = 'running'
+                          AND principal_id = $4 AND (execution_id = '' OR execution_id = $5)
+                        """,
+                        self._tenant_id,
+                        run_id,
+                        final_state,
+                        principal_id,
+                        execution_id,
+                    )
+                elif principal_id is not None:
+                    await conn.execute(
+                        "UPDATE bp01_agent_run_intents SET state = $3 WHERE tenant_id = $1 AND run_id = $2 AND state = 'running' AND principal_id = $4",
+                        self._tenant_id,
+                        run_id,
+                        final_state,
+                        principal_id,
+                    )
+                else:
+                    await conn.execute(
+                        "UPDATE bp01_agent_run_intents SET state = $3 WHERE tenant_id = $1 AND run_id = $2 AND state = 'running'",
+                        self._tenant_id,
+                        run_id,
+                        final_state,
+                    )
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def cancel_active_session_runs(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        caller_principal_id: str,
+        reason: str = 'session-deleted',
+    ) -> int:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-grant-tenant-mismatch')
+
+        async def _op(conn: Any) -> int:
+            async with conn.transaction():
+                rows = await conn.fetch(
+                    """
+                    UPDATE bp01_agent_run_intents
+                    SET cancel_requested = TRUE, cancel_reason = $3, cancelled_by_principal_id = $4
+                    WHERE tenant_id = $1 AND session_id = $2 AND state = 'running'
+                    RETURNING run_id
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    reason,
+                    caller_principal_id,
+                )
+                return len(rows)
+
+        return int(self._run_db_op(_op, idempotent_read=False))
+
+    async def _migrate_pg_legacy_sessions(self) -> None:
+        rows = await self._conn.fetch(
+            'SELECT tenant_id, session_id, state, deletion_state, system_prompt, active_leaf_id FROM bp01_agent_sessions'
+        )
+        for r in rows:
+            rm = dict(r)
+            tid = rm['tenant_id']
+            sid = rm['session_id']
+            st = rm['state']
+            dst = rm.get('deletion_state') or ('deleted' if st == 'deleted' else 'active')
+            leaf = rm.get('active_leaf_id')
+            if st != 'active' or dst != 'active':
+                await self._conn.execute(
+                    'DELETE FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                    tid,
+                    sid,
+                )
+                await self._conn.execute(
+                    'DELETE FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                    tid,
+                    sid,
+                )
+                if st == 'deleted' and dst != 'deleted':
+                    await self._conn.execute(
+                        "UPDATE bp01_agent_sessions SET deletion_state = 'deleted', system_prompt = '', active_leaf_id = NULL WHERE tenant_id = $1 AND session_id = $2",
+                        tid,
+                        sid,
+                    )
+                continue
+            existing_cnt = int(
+                await self._conn.fetchval(
+                    'SELECT COUNT(*) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                    tid,
+                    sid,
+                )
+                or 0
+            )
+            if existing_cnt == 0:
+                msgs = await self._conn.fetch(
+                    """
+                    SELECT seq, role, content, tool_call_id, tool_calls_json
+                    FROM bp01_agent_session_messages
+                    WHERE tenant_id = $1 AND session_id = $2
+                    ORDER BY seq ASC
+                    """,
+                    tid,
+                    sid,
+                )
+                if msgs:
+                    prev_id: Optional[str] = None
+                    for idx, m in enumerate(msgs, start=1):
+                        mm = dict(m)
+                        eid = f"{sid}:legacy:{int(mm['seq'])}"
+                        await self._conn.execute(
+                            """
+                            INSERT INTO bp01_agent_session_entries (
+                                tenant_id, session_id, entry_id, parent_entry_id, entry_kind,
+                                turn_id, role, content, tool_call_id, tool_calls_json,
+                                reasoning_content, created_seq
+                            ) VALUES ($1, $2, $3, $4, 'message', '', $5, $6, $7, $8, '', $9)
+                            ON CONFLICT (tenant_id, session_id, entry_id) DO NOTHING
+                            """,
+                            tid,
+                            sid,
+                            eid,
+                            prev_id,
+                            mm['role'],
+                            mm['content'],
+                            mm['tool_call_id'],
+                            mm['tool_calls_json'],
+                            idx,
+                        )
+                        prev_id = eid
+                    if leaf is None and prev_id is not None:
+                        await self._conn.execute(
+                            'UPDATE bp01_agent_sessions SET active_leaf_id = $3 WHERE tenant_id = $1 AND session_id = $2 AND active_leaf_id IS NULL',
+                            tid,
+                            sid,
+                            prev_id,
+                        )
+        await self._conn.execute(
+            """
+            DELETE FROM bp01_agent_session_messages m
+            WHERE NOT EXISTS (
+                SELECT 1 FROM bp01_agent_sessions s
+                WHERE s.tenant_id = m.tenant_id AND s.session_id = m.session_id
+                  AND s.state = 'active' AND s.deletion_state = 'active'
+            )
+            """
+        )
+
+    @staticmethod
+    def _validate_unclosed_tool_calls_at_path(path_entries: List[dict]) -> None:
+        if not path_entries:
+            return
+        pending_call_ids: Optional[set] = None
+        for entry in path_entries:
+            role = entry['role']
+            if pending_call_ids is not None:
+                if role != 'tool':
+                    raise ValueError('agent-session-incomplete-tool-call-branch')
+                tcid = str(entry.get('tool_call_id') or '').strip()
+                if not tcid or tcid not in pending_call_ids:
+                    raise ValueError('agent-session-incomplete-tool-call-branch')
+                pending_call_ids.remove(tcid)
+                if not pending_call_ids:
+                    pending_call_ids = None
+                continue
+            if role == 'assistant' and entry.get('tool_calls'):
+                pending_call_ids = {
+                    str(tc['call_id']).strip()
+                    for tc in entry['tool_calls']
+                    if isinstance(tc, dict) and str(tc.get('call_id') or '').strip()
+                }
+                if not pending_call_ids:
+                    raise ValueError('agent-session-incomplete-tool-call-branch')
+            elif role == 'tool':
+                raise ValueError('agent-session-incomplete-tool-call-branch')
+        if pending_call_ids:
+            raise ValueError('agent-session-incomplete-tool-call-branch')
+
+    async def _reconstruct_pg_active_path(
+        self,
+        conn: Any,
+        session_id: str,
+        active_leaf_id: Optional[str],
+        *,
+        include_reasoning: bool = False,
+    ) -> List[dict]:
+        if active_leaf_id is None:
+            return []
+        rows = await conn.fetch(
+            """
+            SELECT entry_id, session_id, tenant_id, parent_entry_id, entry_kind, turn_id,
+                   role, content, tool_call_id, tool_calls_json, reasoning_content, model, created_seq
+            FROM bp01_agent_session_entries
+            WHERE tenant_id = $1 AND session_id = $2
+            """,
+            self._tenant_id,
+            session_id,
+        )
+        by_id = {}
+        for r in rows:
+            rm = dict(r)
+            item = {
+                'entry_id': rm['entry_id'],
+                'session_id': rm['session_id'],
+                'tenant_id': rm['tenant_id'],
+                'parent_entry_id': rm.get('parent_entry_id'),
+                'entry_kind': rm.get('entry_kind', 'message'),
+                'turn_id': rm.get('turn_id', ''),
+                'role': rm['role'],
+                'content': rm['content'],
+                'tool_call_id': rm.get('tool_call_id', ''),
+                'tool_calls': list(json.loads(rm.get('tool_calls_json', '[]'))),
+                'model': rm.get('model', ''),
+                'seq': int(rm['created_seq']),
+                'created_seq': int(rm['created_seq']),
+            }
+            if include_reasoning:
+                item['reasoning_content'] = rm.get('reasoning_content', '')
+            by_id[rm['entry_id']] = item
+        path: List[dict] = []
+        seen: set = set()
+        curr: Optional[str] = active_leaf_id
+        while curr is not None:
+            if curr in seen:
+                raise ValueError('agent-session-tree-cycle-detected')
+            seen.add(curr)
+            node = by_id.get(curr)
+            if node is None:
+                raise ValueError('agent-session-broken-leaf-pointer')
+            path.append(node)
+            if len(path) > MAX_SESSION_TREE_DEPTH:
+                raise ValueError('agent-session-tree-depth-exceeded')
+            curr = node['parent_entry_id']
+        path.reverse()
+        return path
+
     def create_session(
         self,
         *,
@@ -1057,8 +2442,8 @@ class PostgresAgentStoreBundle:
                         INSERT INTO bp01_agent_sessions (
                             tenant_id, session_id, principal_id, grant_id, state,
                             system_prompt, erased_message_count, deleted_by_principal_id,
-                            deleted_reason, tombstone_digest
-                        ) VALUES ($1, $2, $3, $4, 'active', $5, 0, '', '', '')
+                            deleted_reason, tombstone_digest, active_leaf_id, version, deletion_state, erasure_proof_version
+                        ) VALUES ($1, $2, $3, $4, 'active', $5, 0, '', '', '', NULL, 1, 'active', 0)
                         """,
                         self._tenant_id,
                         session_id,
@@ -1076,6 +2461,9 @@ class PostgresAgentStoreBundle:
                 'principal_id': principal_id,
                 'grant_id': grant_id,
                 'state': 'active',
+                'deletion_state': 'active',
+                'version': 1,
+                'active_leaf_id': None,
                 'system_prompt': system_prompt,
                 'message_count': 0,
                 'erased_message_count': 0,
@@ -1092,7 +2480,8 @@ class PostgresAgentStoreBundle:
                 """
                 SELECT session_id, tenant_id, principal_id, grant_id, state,
                        system_prompt, erased_message_count, deleted_by_principal_id,
-                       deleted_reason, tombstone_digest
+                       deleted_reason, tombstone_digest, active_leaf_id, version,
+                       deletion_state, erasure_proof_version
                 FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
                 """,
                 self._tenant_id,
@@ -1100,26 +2489,49 @@ class PostgresAgentStoreBundle:
             )
             if row is None:
                 return None
-            cnt = await conn.fetchval(
-                'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
-                self._tenant_id,
-                session_id,
-            )
-            is_active = row['state'] == 'active'
+            rm = dict(row)
+            del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+            is_active = (rm['state'] == 'active' and del_state == 'active')
+            leaf = rm.get('active_leaf_id') if is_active else None
+            if is_active:
+                entry_cnt = int(
+                    await conn.fetchval(
+                        'SELECT COUNT(*) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    or 0
+                )
+                if entry_cnt > 0:
+                    msg_count = len(await self._reconstruct_pg_active_path(conn, session_id, leaf))
+                else:
+                    msg_count = int(
+                        await conn.fetchval(
+                            'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                            self._tenant_id,
+                            session_id,
+                        )
+                        or 0
+                    )
+            else:
+                msg_count = 0
             out = {
-                'session_id': row['session_id'],
-                'tenant_id': row['tenant_id'],
-                'principal_id': row['principal_id'],
-                'grant_id': row['grant_id'],
-                'state': row['state'],
-                'system_prompt': row['system_prompt'] if is_active else '',
-                'message_count': int(cnt or 0) if is_active else 0,
-                'erased_message_count': int(row['erased_message_count']),
-                'deleted_by_principal_id': row['deleted_by_principal_id'],
-                'deleted_reason': row['deleted_reason'],
-                'tombstone_digest': row['tombstone_digest'],
+                'session_id': rm['session_id'],
+                'tenant_id': rm['tenant_id'],
+                'principal_id': rm['principal_id'],
+                'grant_id': rm['grant_id'],
+                'state': rm['state'],
+                'deletion_state': del_state,
+                'version': int(rm.get('version', 1)),
+                'active_leaf_id': leaf,
+                'system_prompt': rm['system_prompt'] if is_active else '',
+                'message_count': msg_count,
+                'erased_message_count': int(rm['erased_message_count']),
+                'deleted_by_principal_id': rm['deleted_by_principal_id'],
+                'deleted_reason': rm['deleted_reason'],
+                'tombstone_digest': rm['tombstone_digest'],
             }
-            if row['state'] == 'deleted':
+            if rm['state'] == 'deleted' or del_state == 'deleting':
                 out['erasure_guarantee'] = 'postgresql-logical-delete-tombstone'
             return out
 
@@ -1132,7 +2544,8 @@ class PostgresAgentStoreBundle:
                     """
                     SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
                            s.erased_message_count, s.deleted_by_principal_id,
-                           s.deleted_reason, s.tombstone_digest,
+                           s.deleted_reason, s.tombstone_digest, s.active_leaf_id, s.version,
+                           s.deletion_state,
                            (SELECT COUNT(*) FROM bp01_agent_session_messages m
                             WHERE m.tenant_id = s.tenant_id AND m.session_id = s.session_id) AS msg_cnt
                     FROM bp01_agent_sessions s
@@ -1147,7 +2560,8 @@ class PostgresAgentStoreBundle:
                     """
                     SELECT s.session_id, s.tenant_id, s.principal_id, s.grant_id, s.state,
                            s.erased_message_count, s.deleted_by_principal_id,
-                           s.deleted_reason, s.tombstone_digest,
+                           s.deleted_reason, s.tombstone_digest, s.active_leaf_id, s.version,
+                           s.deletion_state,
                            (SELECT COUNT(*) FROM bp01_agent_session_messages m
                             WHERE m.tenant_id = s.tenant_id AND m.session_id = s.session_id) AS msg_cnt
                     FROM bp01_agent_sessions s
@@ -1156,26 +2570,67 @@ class PostgresAgentStoreBundle:
                     """,
                     self._tenant_id,
                 )
-            return [
-                {
-                    'session_id': r['session_id'],
-                    'tenant_id': r['tenant_id'],
-                    'principal_id': r['principal_id'],
-                    'grant_id': r['grant_id'],
-                    'state': r['state'],
-                    'message_count': int(r['msg_cnt'] or 0) if r['state'] == 'active' else 0,
-                    'erased_message_count': int(r['erased_message_count']),
-                    'deleted_by_principal_id': r['deleted_by_principal_id'],
-                    'deleted_reason': r['deleted_reason'],
-                    'tombstone_digest': r['tombstone_digest'],
-                }
-                for r in rows
-            ]
+            out: List[dict] = []
+            for r in rows:
+                rm = dict(r)
+                del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+                is_active = (rm['state'] == 'active' and del_state == 'active')
+                leaf = rm.get('active_leaf_id') if is_active else None
+                if is_active and leaf is not None:
+                    msg_cnt = len(await self._reconstruct_pg_active_path(conn, rm['session_id'], leaf))
+                elif is_active:
+                    msg_cnt = int(rm.get('msg_cnt') or 0)
+                else:
+                    msg_cnt = 0
+                out.append(
+                    {
+                        'session_id': rm['session_id'],
+                        'tenant_id': rm['tenant_id'],
+                        'principal_id': rm['principal_id'],
+                        'grant_id': rm['grant_id'],
+                        'state': rm['state'],
+                        'deletion_state': del_state,
+                        'version': int(rm.get('version', 1)),
+                        'active_leaf_id': leaf,
+                        'message_count': msg_cnt,
+                        'erased_message_count': int(rm['erased_message_count']),
+                        'deleted_by_principal_id': rm['deleted_by_principal_id'],
+                        'deleted_reason': rm['deleted_reason'],
+                        'tombstone_digest': rm['tombstone_digest'],
+                    }
+                )
+            return out
 
         return self._run_db_op(_op, idempotent_read=True)
 
-    def list_session_messages(self, session_id: str) -> List[dict]:
+    def list_session_messages(self, session_id: str, *, include_reasoning: bool = False) -> List[dict]:
         async def _op(conn: Any) -> List[dict]:
+            s_row = await conn.fetchrow(
+                'SELECT state, deletion_state, active_leaf_id FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2',
+                self._tenant_id,
+                session_id,
+            )
+            if s_row is None:
+                return []
+            sm = dict(s_row)
+            del_state = sm.get('deletion_state') or ('deleted' if sm['state'] == 'deleted' else 'active')
+            if sm['state'] != 'active' or del_state != 'active':
+                return []
+            entry_cnt = int(
+                await conn.fetchval(
+                    'SELECT COUNT(*) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                or 0
+            )
+            if entry_cnt > 0 or sm.get('active_leaf_id') is not None:
+                return await self._reconstruct_pg_active_path(
+                    conn,
+                    session_id,
+                    sm.get('active_leaf_id'),
+                    include_reasoning=include_reasoning,
+                )
             rows = await conn.fetch(
                 """
                 SELECT seq, role, content, tool_call_id, tool_calls_json
@@ -1199,6 +2654,486 @@ class PostgresAgentStoreBundle:
 
         return self._run_db_op(_op, idempotent_read=True)
 
+    def get_session_tree(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        include_reasoning: bool = False,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            row = await conn.fetchrow(
+                """
+                SELECT tenant_id, principal_id, grant_id, state, deletion_state, active_leaf_id,
+                       version, erased_message_count, tombstone_digest
+                FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                """,
+                self._tenant_id,
+                session_id,
+            )
+            if row is None:
+                raise ValueError(f'agent-session-not-found:{session_id}')
+            rm = dict(row)
+            if rm['tenant_id'] != caller_tenant_id:
+                raise PermissionError('agent-session-tenant-mismatch')
+            if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
+                raise PermissionError('agent-session-principal-mismatch')
+            del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+            if rm['state'] != 'active' or del_state != 'active':
+                return {
+                    'session_id': session_id,
+                    'tenant_id': rm['tenant_id'],
+                    'principal_id': rm['principal_id'],
+                    'grant_id': rm['grant_id'],
+                    'state': rm['state'],
+                    'deletion_state': del_state,
+                    'version': int(rm.get('version', 1)),
+                    'active_leaf_id': None,
+                    'entries': [],
+                    'active_path': [],
+                    'erased_message_count': int(rm['erased_message_count']),
+                    'tombstone_digest': rm['tombstone_digest'],
+                    'erasure_guarantee': 'postgresql-logical-delete-tombstone',
+                }
+            rows = await conn.fetch(
+                """
+                SELECT entry_id, session_id, tenant_id, parent_entry_id, entry_kind, turn_id,
+                       role, content, tool_call_id, tool_calls_json, reasoning_content, model, created_seq
+                FROM bp01_agent_session_entries
+                WHERE tenant_id = $1 AND session_id = $2
+                ORDER BY created_seq ASC, entry_id ASC
+                """,
+                self._tenant_id,
+                session_id,
+            )
+            entries: List[dict] = []
+            for r in rows:
+                em = dict(r)
+                item = {
+                    'entry_id': em['entry_id'],
+                    'session_id': em['session_id'],
+                    'tenant_id': em['tenant_id'],
+                    'parent_entry_id': em.get('parent_entry_id'),
+                    'entry_kind': em.get('entry_kind', 'message'),
+                    'turn_id': em.get('turn_id', ''),
+                    'role': em['role'],
+                    'content': em['content'],
+                    'tool_call_id': em.get('tool_call_id', ''),
+                    'tool_calls': list(json.loads(em.get('tool_calls_json', '[]'))),
+                    'model': em.get('model', ''),
+                    'created_seq': int(em['created_seq']),
+                }
+                if include_reasoning:
+                    item['reasoning_content'] = em.get('reasoning_content', '')
+                entries.append(item)
+            active_path = await self._reconstruct_pg_active_path(
+                conn,
+                session_id,
+                rm.get('active_leaf_id'),
+                include_reasoning=include_reasoning,
+            )
+            return {
+                'session_id': session_id,
+                'tenant_id': rm['tenant_id'],
+                'principal_id': rm['principal_id'],
+                'grant_id': rm['grant_id'],
+                'state': rm['state'],
+                'deletion_state': del_state,
+                'version': int(rm.get('version', 1)),
+                'active_leaf_id': rm.get('active_leaf_id'),
+                'entries': entries,
+                'active_path': active_path,
+            }
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    async def _append_pg_session_entries_in_tx(
+        self,
+        conn: Any,
+        *,
+        session_id: str,
+        tenant_id: str,
+        expected_version: Optional[int],
+        expected_active_leaf_id: Optional[str],
+        use_cas: bool,
+        entries: List[dict],
+        execution_id: Optional[str] = None,
+    ) -> dict:
+        if execution_id is not None and (not isinstance(execution_id, str) or not execution_id.strip()):
+            raise ValueError('agent-invalid-execution-id')
+        row = await conn.fetchrow(
+            """
+            SELECT tenant_id, state, deletion_state, version, active_leaf_id,
+                   active_turn_exec_id, active_turn_lease_until
+            FROM bp01_agent_sessions
+            WHERE tenant_id = $1 AND session_id = $2
+            FOR UPDATE
+            """,
+            self._tenant_id,
+            session_id,
+        )
+        now_val = float(time.time())
+        if row is None:
+            raise ValueError(f'agent-session-not-found:{session_id}')
+        rm = dict(row)
+        if rm['tenant_id'] != tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+        if rm['state'] != 'active' or del_state != 'active':
+            raise PermissionError('agent-session-deleted')
+        current_version = int(rm.get('version', 1))
+        current_leaf = rm.get('active_leaf_id')
+        cur_exec = str(rm.get('active_turn_exec_id') or '')
+        cur_exp = float(rm.get('active_turn_lease_until') or 0.0)
+        if use_cas:
+            if current_version != int(expected_version) or current_leaf != expected_active_leaf_id:
+                raise ValueError('agent-session-cas-conflict')
+        if execution_id is not None:
+            if not cur_exec or cur_exec != execution_id or cur_exp <= now_val:
+                raise ValueError('agent-session-cas-conflict')
+        elif cur_exec and cur_exp > now_val:
+            raise ValueError('agent-session-cas-conflict')
+        existing_cnt = int(
+            await conn.fetchval(
+                'SELECT COUNT(*) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                self._tenant_id,
+                session_id,
+            )
+            or 0
+        )
+        if existing_cnt + len(entries) > MAX_SESSION_TREE_ENTRIES:
+            raise ValueError('agent-session-tree-entries-limit-exceeded')
+        base_path = await self._reconstruct_pg_active_path(conn, session_id, current_leaf)
+        if len(base_path) + len(entries) > MAX_SESSION_TREE_DEPTH:
+            raise ValueError('agent-session-tree-depth-exceeded')
+        max_seq = int(
+            await conn.fetchval(
+                'SELECT COALESCE(MAX(created_seq), 0) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                self._tenant_id,
+                session_id,
+            )
+            or 0
+        )
+        parent_id: Optional[str] = current_leaf
+        appended_ids: List[str] = []
+        for entry in entries:
+            max_seq += 1
+            eid = str(entry.get('entry_id') or f'{session_id}:e:{max_seq}:{hashlib.sha256((str(parent_id) + str(max_seq)).encode()).hexdigest()[:8]}')
+            if eid == parent_id:
+                raise ValueError('agent-session-tree-cycle-detected')
+            await conn.execute(
+                """
+                INSERT INTO bp01_agent_session_entries (
+                    tenant_id, session_id, entry_id, parent_entry_id, entry_kind,
+                    turn_id, role, content, tool_call_id, tool_calls_json,
+                    reasoning_content, model, created_seq
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                """,
+                self._tenant_id,
+                session_id,
+                eid,
+                parent_id,
+                str(entry.get('entry_kind', 'message')),
+                str(entry.get('turn_id', '')),
+                str(entry['role']),
+                str(entry.get('content', '')),
+                str(entry.get('tool_call_id', '')),
+                json.dumps(entry.get('tool_calls', []), sort_keys=True, separators=(',', ':'), ensure_ascii=False),
+                str(entry.get('reasoning_content', '')),
+                str(entry.get('model', '')),
+                max_seq,
+            )
+            parent_id = eid
+            appended_ids.append(eid)
+        new_version = current_version + 1
+        if execution_id is not None:
+            updated = await conn.fetchrow(
+                """
+                UPDATE bp01_agent_sessions
+                SET active_leaf_id = $3, version = $4, active_turn_exec_id = '', active_turn_lease_until = 0.0
+                WHERE tenant_id = $1 AND session_id = $2 AND state = 'active' AND deletion_state = 'active'
+                  AND version = $5 AND active_leaf_id IS NOT DISTINCT FROM $6
+                  AND active_turn_exec_id <> '' AND active_turn_exec_id = $7
+                  AND active_turn_lease_until > EXTRACT(EPOCH FROM clock_timestamp())
+                RETURNING session_id
+                """,
+                self._tenant_id,
+                session_id,
+                parent_id,
+                new_version,
+                current_version,
+                current_leaf,
+                execution_id,
+            )
+        else:
+            updated = await conn.fetchrow(
+                """
+                UPDATE bp01_agent_sessions
+                SET active_leaf_id = $3, version = $4, active_turn_exec_id = '', active_turn_lease_until = 0.0
+                WHERE tenant_id = $1 AND session_id = $2 AND state = 'active' AND deletion_state = 'active'
+                  AND version = $5 AND active_leaf_id IS NOT DISTINCT FROM $6
+                  AND (
+                    active_turn_exec_id = ''
+                    OR active_turn_lease_until <= EXTRACT(EPOCH FROM clock_timestamp())
+                  )
+                RETURNING session_id
+                """,
+                self._tenant_id,
+                session_id,
+                parent_id,
+                new_version,
+                current_version,
+                current_leaf,
+            )
+        if updated is None:
+            raise ValueError('agent-session-cas-conflict')
+        return {
+            'session_id': session_id,
+            'version': new_version,
+            'active_leaf_id': parent_id,
+            'appended_entry_ids': appended_ids,
+            'active_path_count': len(base_path) + len(entries),
+        }
+
+    def append_session_entries_cas(
+        self,
+        *,
+        session_id: str,
+        tenant_id: str,
+        expected_version: int,
+        expected_active_leaf_id: Optional[str],
+        entries: List[dict],
+        execution_id: Optional[str] = None,
+    ) -> dict:
+        if tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                return await self._append_pg_session_entries_in_tx(
+                    conn,
+                    session_id=session_id,
+                    tenant_id=tenant_id,
+                    expected_version=expected_version,
+                    expected_active_leaf_id=expected_active_leaf_id,
+                    use_cas=True,
+                    entries=entries,
+                    execution_id=execution_id,
+                )
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def acquire_session_turn_slot(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        expected_version: int,
+        expected_active_leaf_id: Optional[str],
+        execution_id: str,
+        lease_expires_at: float,
+        allow_tenant_admin_override: bool = False,
+    ) -> None:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            raise ValueError('agent-invalid-execution-id')
+        now_val = float(time.time())
+
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT tenant_id, principal_id, state, deletion_state, version, active_leaf_id,
+                           active_turn_exec_id, active_turn_lease_until
+                    FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    session_id,
+                )
+                if row is None:
+                    raise ValueError(f'agent-session-not-found:{session_id}')
+                rm = dict(row)
+                if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-session-principal-mismatch')
+                del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+                if rm['state'] != 'active' or del_state != 'active':
+                    raise PermissionError('agent-session-deleted')
+                if int(rm.get('version', 1)) != int(expected_version) or rm.get('active_leaf_id') != expected_active_leaf_id:
+                    raise ValueError('agent-session-cas-conflict')
+                cur_exec = rm.get('active_turn_exec_id') or ''
+                cur_exp = float(rm.get('active_turn_lease_until') or 0.0)
+                now_val = float(time.time())
+                if cur_exec and cur_exec != execution_id and cur_exp > now_val:
+                    raise ValueError('agent-session-cas-conflict')
+                updated = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_sessions
+                    SET active_turn_exec_id = $3, active_turn_lease_until = $4
+                    WHERE tenant_id = $1 AND session_id = $2 AND state = 'active' AND deletion_state = 'active'
+                      AND version = $5 AND active_leaf_id IS NOT DISTINCT FROM $6
+                    RETURNING session_id
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    execution_id,
+                    float(lease_expires_at),
+                    int(expected_version),
+                    expected_active_leaf_id,
+                )
+                if updated is None:
+                    raise ValueError('agent-session-cas-conflict')
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def verify_session_turn_slot(
+        self,
+        *,
+        session_id: str,
+        execution_id: str,
+        expected_version: int,
+    ) -> bool:
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            return False
+        now_val = float(time.time())
+
+        async def _op(conn: Any) -> bool:
+            row = await conn.fetchrow(
+                """
+                SELECT state, deletion_state, version, active_turn_exec_id, active_turn_lease_until
+                FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                """,
+                self._tenant_id,
+                session_id,
+            )
+            if row is None:
+                return False
+            rm = dict(row)
+            del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+            if rm['state'] != 'active' or del_state != 'active':
+                return False
+            if int(rm.get('version', 1)) != int(expected_version) or rm.get('active_turn_exec_id') != execution_id:
+                return False
+            if float(rm.get('active_turn_lease_until') or 0.0) <= now_val:
+                return False
+            return True
+
+        return bool(self._run_db_op(_op, idempotent_read=True))
+
+    def release_session_turn_slot(
+        self,
+        *,
+        session_id: str,
+        execution_id: str,
+    ) -> None:
+        if not isinstance(execution_id, str) or not execution_id.strip():
+            raise ValueError('agent-invalid-execution-id')
+        async def _op(conn: Any) -> None:
+            async with conn.transaction():
+                await conn.execute(
+                    """
+                    UPDATE bp01_agent_sessions
+                    SET active_turn_exec_id = '', active_turn_lease_until = 0.0
+                    WHERE tenant_id = $1 AND session_id = $2 AND active_turn_exec_id = $3
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    execution_id,
+                )
+
+        self._run_db_op(_op, idempotent_read=False)
+
+    def switch_session_leaf(
+        self,
+        *,
+        session_id: str,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_entry_id: Optional[str],
+        expected_version: Optional[int] = None,
+        allow_tenant_admin_override: bool = False,
+    ) -> dict:
+        if caller_tenant_id != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+
+        async def _op(conn: Any) -> dict:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT tenant_id, principal_id, state, deletion_state, version, active_leaf_id,
+                           active_turn_exec_id, active_turn_lease_until
+                    FROM bp01_agent_sessions
+                    WHERE tenant_id = $1 AND session_id = $2
+                    FOR UPDATE
+                    """,
+                    self._tenant_id,
+                    session_id,
+                )
+                now_val = float(time.time())
+                if row is None:
+                    raise ValueError(f'agent-session-not-found:{session_id}')
+                rm = dict(row)
+                if rm['tenant_id'] != caller_tenant_id:
+                    raise PermissionError('agent-session-tenant-mismatch')
+                if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
+                    raise PermissionError('agent-session-principal-mismatch')
+                del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+                if rm['state'] != 'active' or del_state != 'active':
+                    raise PermissionError('agent-session-deleted')
+                current_version = int(rm.get('version', 1))
+                current_leaf = rm.get('active_leaf_id')
+                active_exec = str(rm.get('active_turn_exec_id') or '')
+                active_lease = float(rm.get('active_turn_lease_until') or 0.0)
+                if active_exec and active_lease > now_val:
+                    raise ValueError('agent-session-cas-conflict')
+                if expected_version is not None and current_version != int(expected_version):
+                    raise ValueError('agent-session-cas-conflict')
+                if target_entry_id is not None:
+                    t_row = await conn.fetchrow(
+                        'SELECT entry_id FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2 AND entry_id = $3',
+                        self._tenant_id,
+                        session_id,
+                        target_entry_id,
+                    )
+                    if t_row is None:
+                        raise ValueError(f'agent-session-entry-not-found:{target_entry_id}')
+                    path = await self._reconstruct_pg_active_path(conn, session_id, target_entry_id)
+                    self._validate_unclosed_tool_calls_at_path(path)
+                new_version = current_version + 1
+                updated = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_sessions
+                    SET active_leaf_id = $3, version = $4, active_turn_exec_id = '', active_turn_lease_until = 0.0
+                    WHERE tenant_id = $1 AND session_id = $2 AND state = 'active' AND deletion_state = 'active'
+                      AND version = $5 AND active_leaf_id IS NOT DISTINCT FROM $6
+                      AND (active_turn_exec_id = '' OR active_turn_lease_until <= EXTRACT(EPOCH FROM clock_timestamp()))
+                    RETURNING session_id
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    target_entry_id,
+                    new_version,
+                    current_version,
+                    current_leaf,
+                )
+                if updated is None:
+                    raise ValueError('agent-session-cas-conflict')
+                return {
+                    'session_id': session_id,
+                    'tenant_id': caller_tenant_id,
+                    'active_leaf_id': target_entry_id,
+                    'version': new_version,
+                }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
     def append_session_messages(
         self,
         *,
@@ -1211,37 +3146,16 @@ class PostgresAgentStoreBundle:
 
         async def _op(conn: Any) -> int:
             async with conn.transaction():
-                row = await conn.fetchrow(
-                    'SELECT tenant_id, state FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2',
-                    self._tenant_id,
-                    session_id,
+                res = await self._append_pg_session_entries_in_tx(
+                    conn,
+                    session_id=session_id,
+                    tenant_id=tenant_id,
+                    expected_version=None,
+                    expected_active_leaf_id=None,
+                    use_cas=False,
+                    entries=messages,
                 )
-                if row is None:
-                    raise ValueError(f'agent-session-not-found:{session_id}')
-                if row['tenant_id'] != tenant_id:
-                    raise PermissionError('agent-session-tenant-mismatch')
-                if row['state'] != 'active':
-                    raise PermissionError('agent-session-deleted')
-                for msg in messages:
-                    await conn.execute(
-                        """
-                        INSERT INTO bp01_agent_session_messages (
-                            tenant_id, session_id, role, content, tool_call_id, tool_calls_json
-                        ) VALUES ($1, $2, $3, $4, $5, $6)
-                        """,
-                        self._tenant_id,
-                        session_id,
-                        str(msg['role']),
-                        str(msg.get('content', '')),
-                        str(msg.get('tool_call_id', '')),
-                        json.dumps(msg.get('tool_calls', []), sort_keys=True, separators=(',', ':'), ensure_ascii=False),
-                    )
-                cnt = await conn.fetchval(
-                    'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
-                    self._tenant_id,
-                    session_id,
-                )
-                return int(cnt or 0)
+                return int(res['active_path_count'])
 
         return self._run_db_op(_op, idempotent_read=False)
 
@@ -1261,48 +3175,106 @@ class PostgresAgentStoreBundle:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     """
-                    SELECT tenant_id, principal_id, grant_id, state,
-                           erased_message_count, deleted_by_principal_id,
-                           deleted_reason, tombstone_digest
+                    SELECT tenant_id, principal_id, grant_id, state, deletion_state,
+                           version, erased_message_count, deleted_by_principal_id,
+                           deleted_reason, tombstone_digest, erasure_proof_version
                     FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
+                    FOR UPDATE
                     """,
                     self._tenant_id,
                     session_id,
                 )
                 if row is None:
                     raise ValueError(f'agent-session-not-found:{session_id}')
-                if row['tenant_id'] != caller_tenant_id:
+                rm = dict(row)
+                if rm['tenant_id'] != caller_tenant_id:
                     raise PermissionError('agent-session-tenant-mismatch')
-                if not allow_tenant_admin_override and row['principal_id'] != caller_principal_id:
+                if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
                     raise PermissionError('agent-session-principal-mismatch')
-                if row['state'] == 'deleted':
-                    return {
-                        'session_id': session_id,
-                        'tenant_id': row['tenant_id'],
-                        'principal_id': row['principal_id'],
-                        'grant_id': row['grant_id'],
-                        'state': 'deleted',
-                        'message_count': 0,
-                        'erased_message_count': int(row['erased_message_count']),
-                        'deleted_by_principal_id': row['deleted_by_principal_id'],
-                        'deleted_reason': row['deleted_reason'],
-                        'tombstone_digest': row['tombstone_digest'],
-                        'erasure_guarantee': 'postgresql-logical-delete-tombstone',
-                    }
-                cnt = await conn.fetchval(
-                    'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
+                await conn.execute(
+                    """
+                    UPDATE bp01_agent_run_intents
+                    SET cancel_requested = TRUE, cancel_reason = $3, cancelled_by_principal_id = $4
+                    WHERE tenant_id = $1 AND session_id = $2 AND state = 'running'
+                    """,
+                    self._tenant_id,
+                    session_id,
+                    reason,
+                    caller_principal_id,
+                )
+                turn_rows = await conn.fetch(
+                    "SELECT DISTINCT turn_id FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2 AND turn_id != ''",
                     self._tenant_id,
                     session_id,
                 )
-                erased_count = int(cnt or 0)
-                tombstone = compute_session_tombstone_digest(
-                    tenant_id=row['tenant_id'],
+                turn_ids = [str(dict(r)['turn_id']) for r in turn_rows if dict(r).get('turn_id')]
+                await conn.execute(
+                    'DELETE FROM bp01_tool_call_claims WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                if turn_ids:
+                    await conn.execute(
+                        'DELETE FROM bp01_tool_call_claims WHERE tenant_id = $1 AND turn_id = ANY($2::text[])',
+                        self._tenant_id,
+                        turn_ids,
+                    )
+                if rm['state'] == 'deleted' and del_state == 'deleted':
+                    await conn.execute(
+                        'DELETE FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    await conn.execute(
+                        'DELETE FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    return {
+                        'session_id': session_id,
+                        'tenant_id': rm['tenant_id'],
+                        'principal_id': rm['principal_id'],
+                        'grant_id': rm['grant_id'],
+                        'state': 'deleted',
+                        'deletion_state': 'deleted',
+                        'message_count': 0,
+                        'erased_message_count': int(rm['erased_message_count']),
+                        'erased_entry_count': int(rm.get('deleted_entry_count') or 0),
+                        'deleted_by_principal_id': rm['deleted_by_principal_id'],
+                        'deleted_reason': rm['deleted_reason'],
+                        'tombstone_digest': rm['tombstone_digest'],
+                        'erasure_proof_version': int(rm.get('erasure_proof_version', 0)),
+                        'erasure_guarantee': 'postgresql-logical-delete-tombstone',
+                    }
+                msg_cnt = int(
+                    await conn.fetchval(
+                        'SELECT COUNT(*) FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    or 0
+                )
+                entry_cnt = int(
+                    await conn.fetchval(
+                        'SELECT COUNT(*) FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                        self._tenant_id,
+                        session_id,
+                    )
+                    or 0
+                )
+                erased_count = max(msg_cnt, entry_cnt) if (msg_cnt > 0 and entry_cnt > 0) else (msg_cnt + entry_cnt)
+                last_version = int(rm.get('version', 1)) + 1
+                tombstone = compute_session_tombstone_v2_digest(
+                    tenant_id=rm['tenant_id'],
                     session_id=session_id,
-                    owner_principal_id=row['principal_id'],
-                    grant_id=row['grant_id'],
+                    owner_principal_id=rm['principal_id'],
+                    grant_id=rm['grant_id'],
                     erased_message_count=erased_count,
+                    erased_entry_count=entry_cnt,
                     deleted_by_principal_id=caller_principal_id,
                     deleted_reason=reason,
+                    last_version=last_version,
                 )
                 await conn.execute(
                     'DELETE FROM bp01_agent_session_messages WHERE tenant_id = $1 AND session_id = $2',
@@ -1310,14 +3282,26 @@ class PostgresAgentStoreBundle:
                     session_id,
                 )
                 await conn.execute(
+                    'DELETE FROM bp01_agent_session_entries WHERE tenant_id = $1 AND session_id = $2',
+                    self._tenant_id,
+                    session_id,
+                )
+                await conn.execute(
                     """
                     UPDATE bp01_agent_sessions
                     SET state = 'deleted',
+                        deletion_state = 'deleted',
+                        active_leaf_id = NULL,
+                        active_turn_exec_id = '',
+                        active_turn_lease_until = 0.0,
+                        version = $7,
                         system_prompt = '',
                         erased_message_count = $3,
+                        deleted_entry_count = $8,
                         deleted_by_principal_id = $4,
                         deleted_reason = $5,
-                        tombstone_digest = $6
+                        tombstone_digest = $6,
+                        erasure_proof_version = 2
                     WHERE tenant_id = $1 AND session_id = $2
                     """,
                     self._tenant_id,
@@ -1326,18 +3310,24 @@ class PostgresAgentStoreBundle:
                     caller_principal_id,
                     reason,
                     tombstone,
+                    last_version,
+                    entry_cnt,
                 )
                 return {
                     'session_id': session_id,
-                    'tenant_id': row['tenant_id'],
-                    'principal_id': row['principal_id'],
-                    'grant_id': row['grant_id'],
+                    'tenant_id': rm['tenant_id'],
+                    'principal_id': rm['principal_id'],
+                    'grant_id': rm['grant_id'],
                     'state': 'deleted',
+                    'deletion_state': 'deleted',
+                    'version': last_version,
                     'message_count': 0,
                     'erased_message_count': erased_count,
+                    'erased_entry_count': entry_cnt,
                     'deleted_by_principal_id': caller_principal_id,
                     'deleted_reason': reason,
                     'tombstone_digest': tombstone,
+                    'erasure_proof_version': 2,
                     'erasure_guarantee': 'postgresql-logical-delete-tombstone',
                 }
 

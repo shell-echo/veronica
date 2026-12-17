@@ -30,7 +30,7 @@
 `veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
 
 - **多租户与细粒度权限控制（RBAC）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
-- **受治理 Agent 与开放协议兼容**：内置模型白名单、调用前联合预算预检与调用后硬熔断、跨独立权威存储崩溃对账、带证明版本的数据擦除墓碑、OpenAI 非流式受治理代理子集、MCP 双传输宿主（HTTP / `stdio`）以及零外部 CDN 依赖的 Web 工作台（`GET /ui`）。
+- **受治理 Agent 与开放协议兼容**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）以及零外部 CDN 依赖的 Web 工作台（`GET /ui`）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
 
 ---
@@ -47,15 +47,14 @@
 
 - **双栈零强制第三方依赖**：核心 Python 运行时（`pyproject.toml` 核心依赖为空）与 Go Witness 校验器（`tools/witness_go/go.mod` 无外部 `require`）均仅基于标准库运行；`uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 等可选组件严格收敛在适配器边界之后。
 - **受治理 Agent 运行时**：
-  - 调用前按 Prompt、工具定义、`tool_call_id` 与最大输出上限联合预检剩余预算，并支持可选 `prompt_token_estimator` 回调保守取最大值；
-  - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账；
-  - 支持多轮会话与可审计擦除墓碑（SQLite 模式下结合 `PRAGMA secure_delete = ON`、`WAL` 截断检查点校验与 `erasure_proof_version` 证明版本；PostgreSQL 模式下执行逻辑清空与防篡改墓碑留存）。
-- **受治理模块生命周期**：加载前校验声明式清单与入口文件 SHA-256 摘要，按租户显式准入（Admit）并检查上游依赖闭包，支持秒级吊销（Revoke）跨 HTTP / Agent 工具 / MCP 全链路立即 403 阻断，并支持 `subprocess` 独立进程组隔离（`killpg` 全路径回收派生子孙进程）。
-- **OpenAI 与 MCP 原生接入**：兼容带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions` 与 `/v1/tenants/{tenant}/openai/v1/models`（非流式受治理子集），以及 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
-- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
+  - 调用前基于 `BP03R1` 对消息、推理内容、工具定义、`tool_call_id` 与 `max_tokens` 执行原子预算预留，配合单调序列 `turn_id` 与租约/纪元防护（lease/epoch fencing）及可选 `prompt_token_estimator` 回调保守取最大值；
+  - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账、工具调用幂等声明（`AgentToolCallClaimPort`）与协作式运行取消（`POST .../agent/runs/{run_id}/cancel`）；
+  - 支持可分叉树形会话（`agent_session_entries`、`version` CAS、`active_leaf_id` 与 `POST .../branch`）与 `BP03R2` v2 全树擦除墓碑（SQLite `secure_delete` + WAL 校验 + `erasure_proof_version` / PostgreSQL 逻辑删除）及 `reasoning_content` 三重物理与序列化隔离。
+- **OpenAI、实时流式与 MCP 原生接入**：支持带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions`（同步与 SSE 流式）、Responses API（`/v1/tenants/{tenant}/openai/v1/responses`，同步、SSE 与 ASGI WebSocket）、`/v1/tenants/{tenant}/agent/ws` ASGI WebSocket，以及支持 `2025-11-25` 至 `2024-11-05` 协议协商矩阵的 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
+- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
-> 本项目内置模块均为经过仓库审计的可信模块（默认进程内加载，亦支持通过 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` 启用环境剥离、超时与进程组清理）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
+> 本项目内置模块均为经过仓库审计的可信模块（默认进程内加载，亦支持通过 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` 启用环境剥离、超时与进程组清理）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但 Option A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
 
 ---
 

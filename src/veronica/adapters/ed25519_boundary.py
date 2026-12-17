@@ -31,6 +31,7 @@ from veronica import (
     PRODUCTION_APPROVED,
 )
 from veronica.adapters.signature_boundary import NonceStorePort, SignatureVerificationError
+from veronica.multi_process_topology import SIG_VERSION_HEADER, SIGNED_HEADERS_HEADER, extract_v2_signing_context
 
 
 ED25519_ROTATION_REPORT_FORMAT = 'veronica-ap00-ed25519-rotation-v1'
@@ -101,9 +102,25 @@ def canonical_ed25519_signing_input(
     body: bytes,
     *,
     extra_headers: Optional[Mapping[str, str]] = None,
+    sig_version: str = '1',
+    v2_bound_headers: Optional[Mapping[str, str]] = None,
 ) -> bytes:
     """Deterministic canonical message bound by Ed25519 request signatures."""
     body_sha = hashlib.sha256(body).hexdigest()
+    if sig_version == '2':
+        lines = [
+            'veronica-ed25519-req-v2',
+            key_id,
+            method.upper(),
+            path,
+            timestamp,
+            nonce,
+            body_sha,
+        ]
+        if v2_bound_headers:
+            for k in sorted(v2_bound_headers.keys(), key=lambda x: x.lower()):
+                lines.append(f'{k.lower()}:{v2_bound_headers[k]}')
+        return '\n'.join(lines).encode('utf-8')
     lines = [
         _ED25519_DOMAIN_PREFIX,
         key_id,
@@ -128,6 +145,8 @@ def sign_ed25519_request(
     *,
     now: Optional[int] = None,
     extra_headers: Optional[Mapping[str, str]] = None,
+    sig_version: int = 1,
+    signed_headers: Sequence[str] = (),
 ) -> Dict[str, str]:
     """Sign an HTTP request with a 32-byte raw Ed25519 private key."""
     if not isinstance(key_id, str) or not key_id.strip():
@@ -138,6 +157,42 @@ def sign_ed25519_request(
     sk = Ed25519PrivateKey.from_private_bytes(bytes(private_key_bytes))
     ts = str(int(time.time()) if now is None else int(now))
     nonce = secrets.token_hex(16)
+    if sig_version == 2:
+        hdrs_map = {str(k).strip().lower(): str(v).strip() for k, v in (extra_headers or {}).items()}
+        decl = sorted({str(k).strip().lower() for k in (signed_headers or hdrs_map.keys()) if str(k).strip()})
+        for name in decl:
+            if name not in hdrs_map:
+                raise ValueError(f'sign-v2-missing-header:{name}')
+        sh_val = ','.join(decl)
+        v2_bound = dict({k: hdrs_map[k] for k in decl}, **{
+            'x-veronica-sig-version': '2',
+            'x-veronica-signed-headers': sh_val,
+        })
+        msg = canonical_ed25519_signing_input(
+            key_id,
+            method,
+            path,
+            ts,
+            nonce,
+            body,
+            sig_version='2',
+            v2_bound_headers=v2_bound,
+        )
+        sig_hex = sk.sign(msg).hex()
+        out = {
+            'X-Veronica-Key-Id': key_id,
+            'X-Veronica-Timestamp': ts,
+            'X-Veronica-Nonce': nonce,
+            'X-Veronica-Ed25519-Signature': sig_hex,
+            SIG_VERSION_HEADER: '2',
+            SIGNED_HEADERS_HEADER: sh_val,
+        }
+        if extra_headers:
+            for k, v in extra_headers.items():
+                out[k] = str(v)
+        return out
+    if sig_version != 1:
+        raise ValueError('auth-invalid-sig-version')
     msg = canonical_ed25519_signing_input(
         key_id,
         method,
@@ -242,8 +297,14 @@ class Ed25519SignatureAdapter:
         body: bytes,
         *,
         extra_signed_headers: Sequence[str] = (),
+        require_v2: bool = False,
     ) -> None:
-        lower_headers = {k.lower(): v for k, v in headers.items()}
+        sig_ver, v2_bound, lower_headers = extract_v2_signing_context(
+            headers,
+            extra_signed_headers=tuple(extra_signed_headers),
+            require_v2=require_v2,
+            err_cls=SignatureVerificationError,
+        )
         key_id = lower_headers.get('x-veronica-key-id')
         ts_raw = lower_headers.get('x-veronica-timestamp')
         nonce = lower_headers.get('x-veronica-nonce')
@@ -271,11 +332,12 @@ class Ed25519SignatureAdapter:
             raise SignatureVerificationError('ed25519-invalid-signature-length')
 
         bound_extra: Dict[str, str] = {}
-        for h_name in extra_signed_headers:
-            val = lower_headers.get(h_name.lower())
-            if not val:
-                raise SignatureVerificationError('ed25519-bound-header-missing')
-            bound_extra[h_name] = val
+        if sig_ver == '1':
+            for h_name in extra_signed_headers:
+                val = lower_headers.get(h_name.lower())
+                if not val:
+                    raise SignatureVerificationError('ed25519-bound-header-missing')
+                bound_extra[h_name] = val
 
         _, Ed25519PublicKey, InvalidSignature = _load_ed25519_primitives()
         pk = Ed25519PublicKey.from_public_bytes(self._public_keys[key_id])
@@ -287,6 +349,8 @@ class Ed25519SignatureAdapter:
             nonce,
             body,
             extra_headers=bound_extra if bound_extra else None,
+            sig_version=sig_ver,
+            v2_bound_headers=v2_bound if sig_ver == '2' else None,
         )
         try:
             pk.verify(sig_bytes, msg)

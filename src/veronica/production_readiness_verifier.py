@@ -605,7 +605,7 @@ def run_production_readiness_verifier(
                     {
                         'grant_id': 'g-eco',
                         'allowed_models': ['gpt-4o-mini'],
-                        'budget_token_limit': 23,
+                        'budget_token_limit': 27,
                         'max_tokens_per_call': 20,
                     },
                 )
@@ -631,20 +631,40 @@ def run_production_readiness_verifier(
                 c_doc = json.loads(c_resp.body.decode('utf-8'))
                 _require(c_doc.get('object') == 'chat.completion', f'bad openai doc {c_doc}')
 
-                # Unsupported stream:true MUST fail closed 400
+                # Streaming stream:true MUST produce valid governed SSE frames and reject non-boolean stream
                 stream_body = json.dumps({
                     'model': 'gpt-4o-mini',
+                    'max_tokens': 4,
                     'stream': True,
                     'messages': [{'role': 'user', 'content': 'stream'}],
                 }).encode('utf-8')
                 st_resp = app.handle_request(HttpAdapterRequest(
                     method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=stream_body,
                 ))
-                _require(st_resp.status_code == 400, f'stream:true expected 400 got {st_resp.status_code}')
+                _require(st_resp.status_code == 200, f'stream:true expected 200 got {st_resp.status_code}')
+                sse_text = st_resp.body.decode('utf-8')
+                _require(
+                    'chat.completion.chunk' in sse_text and 'data: [DONE]' in sse_text,
+                    'stream:true missing chat.completion.chunk or [DONE]',
+                )
+                bad_stream_body = json.dumps({
+                    'model': 'gpt-4o-mini',
+                    'stream': 'invalid',
+                    'messages': [{'role': 'user', 'content': 'bad'}],
+                }).encode('utf-8')
+                bad_st_resp = app.handle_request(HttpAdapterRequest(
+                    method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=bad_stream_body,
+                ))
+                _require(bad_st_resp.status_code == 400, f'invalid stream expected 400 got {bad_st_resp.status_code}')
 
                 # Hard cumulative budget ceiling MUST fail closed 403 with exact error `agent-budget-exceeded`
+                over_body = json.dumps({
+                    'model': 'gpt-4o-mini',
+                    'max_tokens': 20,
+                    'messages': [{'role': 'user', 'content': 'pr03-over-budget-trigger-exceeded-check'}],
+                }).encode('utf-8')
                 over_resp = app.handle_request(HttpAdapterRequest(
-                    method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=ok_body,
+                    method='POST', path='/v1/tenants/t-eco/openai/v1/chat/completions', headers=oai_hdrs, body=over_body,
                 ))
                 over_doc = json.loads(over_resp.body.decode('utf-8'))
                 _require(

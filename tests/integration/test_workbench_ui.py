@@ -91,6 +91,12 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
             '/mcp',
             'probeOpenAiBtn',
             'probeMcpBtn',
+            'streamTurnChk',
+            'stopTurnBtn',
+            'AbortController',
+            'branchSelect',
+            'switchBranchBtn',
+            'veronica-hmac-req-v2',
         ):
             self.assertIn(expected, html)
         self.assertNotIn('--snapshot', html)
@@ -120,6 +126,8 @@ class TestGovernedWorkbenchUi(unittest.TestCase):
                         self.assertEqual(resp.status, 200)
                         self.assertEqual(resp.headers.get('Content-Type'), WORKBENCH_CONTENT_TYPE)
                         self.assertEqual(resp.headers.get('Content-Security-Policy'), WORKBENCH_CSP)
+                        self.assertNotIn('unsafe-inline', WORKBENCH_CSP)
+                        self.assertIn("'sha256-", WORKBENCH_CSP)
                         self.assertEqual(resp.headers.get('X-Content-Type-Options'), 'nosniff')
                         self.assertEqual(resp.headers.get('X-Frame-Options'), 'DENY')
                         self.assertEqual(resp.headers.get('Referrer-Policy'), 'no-referrer')

@@ -29,7 +29,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-Passing checks return JSON containing `"verified": true`. Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
+Passing checks return JSON containing `"verified": true` (`verify-agent-audit-snapshot` cryptographically checks the canonical snapshot digest over the `bp01` / `bp03` / `bp03r1` SQLite file digests and aggregate grant/turn/token counts). Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
 
 ## Engineering Gates & Pre-Release Self-Checks
 

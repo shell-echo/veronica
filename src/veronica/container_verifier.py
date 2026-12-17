@@ -623,13 +623,14 @@ def _check_compose_service_isolation(
         raise ValueError(f'{prefix}-privileged-forbidden{sfx}')
     if 'cap_add' in svc_cfg:
         raise ValueError(f'{prefix}-cap-add-forbidden{sfx}')
-    sec_opts = svc_cfg.get('security_opt')
-    if isinstance(sec_opts, list) and any(
-        isinstance(opt, str)
-        and (opt.endswith(':unconfined') or opt == 'label:disable' or 'systempaths=unconfined' in opt)
-        for opt in sec_opts
-    ):
-        raise ValueError(f'{prefix}-security-opt-unconfined-forbidden{sfx}')
+    if 'security_opt' in svc_cfg:
+        sec_opts = svc_cfg['security_opt']
+        if (
+            not isinstance(sec_opts, list)
+            or not sec_opts
+            or any(not isinstance(opt, str) or opt != 'no-new-privileges:true' for opt in sec_opts)
+        ):
+            raise ValueError(f'{prefix}-security-opt-unconfined-forbidden{sfx}')
 
 
 def _find_free_port() -> int:

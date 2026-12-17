@@ -933,13 +933,45 @@ class TestContainerVerifier(unittest.TestCase):
                     validate_a3_container_contracts(root)
                 a3_p.write_text(orig_a3, encoding='utf-8')
 
-            fp_p.write_text(
-                orig_fp.replace('      - no-new-privileges:true\n', '      - no-new-privileges:true\n      - seccomp:unconfined\n', 1),
+            # Strict `security_opt` allowlist (`no-new-privileges:true` only) across all 8 managed services
+            lines_sec = orig_fp.splitlines(keepends=True)
+            nnp_idxs = [i for i, ln in enumerate(lines_sec) if ln == '      - no-new-privileges:true\n']
+            self.assertEqual(len(nnp_idxs), 5)
+            for bad_opt in ('seccomp:unconfined', 'seccomp=unconfined', 'apparmor=unconfined', 'label=disable', '${SEC:-seccomp:unconfined}'):
+                for idx_i, svc_name in zip(nnp_idxs, ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')):
+                    mod_lines = list(lines_sec)
+                    mod_lines[idx_i] = f'      - no-new-privileges:true\n      - {bad_opt}\n'
+                    fp_p.write_text(''.join(mod_lines), encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, f'container-contract-compose-security-opt-unconfined-forbidden:{svc_name}'):
+                        validate_container_packaging_contracts(root)
+                fp_p.write_text(orig_fp, encoding='utf-8')
+                mt_p.write_text(
+                    orig_mt.replace('      - no-new-privileges:true\n', f'      - no-new-privileges:true\n      - {bad_opt}\n', 1),
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-security-opt-unconfined-forbidden'):
+                    validate_multitenant_container_contracts(root)
+                mt_p.write_text(orig_mt, encoding='utf-8')
+                a3_p.write_text(
+                    orig_a3.replace('      - no-new-privileges:true\n', f'      - no-new-privileges:true\n      - {bad_opt}\n', 1),
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(
+                    orig_a3.replace('    image: postgres:16-alpine\n', f'    image: postgres:16-alpine\n    security_opt:\n      - {bad_opt}\n', 1),
+                    encoding='utf-8',
+                )
+                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden:veronica-postgres'):
+                    validate_a3_container_contracts(root)
+                a3_p.write_text(orig_a3, encoding='utf-8')
+            a3_p.write_text(
+                orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n    security_opt: []\n', 1),
                 encoding='utf-8',
             )
-            with self.assertRaisesRegex(ValueError, 'container-contract-compose-security-opt-unconfined-forbidden:bp03'):
-                validate_container_packaging_contracts(root)
-            fp_p.write_text(orig_fp, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden:veronica-postgres'):
+                validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

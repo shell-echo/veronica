@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import secrets
 import socket
@@ -218,17 +219,32 @@ def _parse_dockerfile_stages(df_text: str) -> list:
     """Parse multi-stage Dockerfile instructions case-insensitively into per-stage metadata."""
     logical_lines = []
     buf = ''
+    in_cont = False
+    seen_instruction = False
     for raw_line in df_text.splitlines():
         stripped = raw_line.strip()
-        if not buf and (not stripped or stripped.startswith('#')):
+        if not in_cont and not seen_instruction:
+            esc_match = re.match(r'^#\s*escape\s*=\s*(.+)$', stripped, re.IGNORECASE)
+            if esc_match:
+                esc_val = esc_match.group(1).strip()
+                if esc_val != '\\':
+                    raise ValueError(f'container-contract-dockerfile-unsupported-escape:{esc_val}')
+                continue
+        if not stripped or stripped.startswith('#'):
             continue
-        if stripped.endswith('\\'):
-            buf += stripped[:-1].rstrip() + ' '
+        seen_instruction = True
+        piece = raw_line.lstrip() if (not in_cont or (buf and buf[-1].isspace())) else raw_line
+        candidate = piece.rstrip()
+        slash_count = len(candidate) - len(candidate.rstrip('\\'))
+        if slash_count % 2 == 1:
+            buf += candidate[:-1]
+            in_cont = True
             continue
-        buf += stripped
+        buf += candidate
         if buf.strip():
             logical_lines.append(_normalize_dockerfile_instruction(buf.strip()))
         buf = ''
+        in_cont = False
     if buf.strip():
         logical_lines.append(_normalize_dockerfile_instruction(buf.strip()))
 
@@ -261,12 +277,16 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             continue
         current['instructions'].append(line)
         current['raw_text'] += '\n' + line
-        user_match = re.match(r'^USER\s+([^\s:]+)(?::[^\s]+)?$', line, re.IGNORECASE)
-        if user_match:
+        if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
+            user_match = re.match(r'^USER\s+([^\s:]+)(?::([^\s:]+))?$', line, re.IGNORECASE)
+            if not user_match:
+                raise ValueError(f'container-contract-dockerfile-invalid-user:{line}')
             uid_name = user_match.group(1).strip()
-            current['effective_user'] = uid_name
+            gid_name = user_match.group(2).strip() if user_match.group(2) is not None else ''
+            effective = uid_name if not gid_name else f'{uid_name}:{gid_name}'
+            current['effective_user'] = effective
             if current['name']:
-                stage_users[current['name']] = uid_name
+                stage_users[current['name']] = effective
         elif re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):
             current['has_healthcheck'] = False
         elif re.match(r'^HEALTHCHECK\b', line, re.IGNORECASE):
@@ -518,6 +538,36 @@ def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
     return any(isinstance(item, str) and item == expected_item for item in val)
 
 
+def _check_compose_build_cfg(
+    build_cfg: object,
+    *,
+    expected_context: str,
+    expected_target: str,
+    repo_root: Path,
+    compose_dir: Path,
+    dockerfile_err: str,
+    context_err: str,
+    target_err: str,
+) -> None:
+    """Validate that Compose `build` binds strictly to the reviewed repo-root Dockerfile and target."""
+    if not isinstance(build_cfg, dict) or 'dockerfile_inline' in build_cfg or build_cfg.get('dockerfile') != 'Dockerfile':
+        raise ValueError(dockerfile_err)
+    if 'additional_contexts' in build_cfg:
+        raise ValueError(context_err)
+    ctx = build_cfg.get('context')
+    if (
+        not isinstance(ctx, str)
+        or not ctx
+        or ctx.startswith('/')
+        or any(ch in ctx for ch in '${}:\\ \t\r\n')
+        or posixpath.normpath(ctx) != expected_context
+        or (compose_dir / ctx).resolve() != repo_root
+    ):
+        raise ValueError(context_err)
+    if build_cfg.get('target') != expected_target:
+        raise ValueError(target_err)
+
+
 def _check_compose_service_isolation(
     svc_cfg: dict,
     *,
@@ -638,10 +688,16 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         if svc_cfg.get('read_only') != 'true':
             raise ValueError('container-contract-compose-missing-read-only')
         build_cfg = svc_cfg.get('build')
-        if not isinstance(build_cfg, dict) or build_cfg.get('dockerfile') != 'Dockerfile':
-            raise ValueError(f'container-contract-compose-missing-dockerfile:{svc}')
-        if build_cfg.get('target') != 'core':
-            raise ValueError('container-contract-compose-missing-target-core')
+        _check_compose_build_cfg(
+            build_cfg,
+            expected_context='../..',
+            expected_target='core',
+            repo_root=root,
+            compose_dir=compose_path.parent,
+            dockerfile_err=f'container-contract-compose-missing-dockerfile:{svc}',
+            context_err=f'container-contract-compose-invalid-build-context:{svc}',
+            target_err='container-contract-compose-missing-target-core',
+        )
         if not _compose_list_contains(svc_cfg, 'cap_drop', 'ALL'):
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
         if not _compose_list_contains(svc_cfg, 'security_opt', 'no-new-privileges:true'):
@@ -921,10 +977,16 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-compose-missing:  multitenant:')
 
     mt_build = mt_cfg.get('build')
-    if not isinstance(mt_build, dict) or mt_build.get('dockerfile') != 'Dockerfile':
-        raise ValueError('multitenant-container-contract-compose-missing:dockerfile: Dockerfile')
-    if mt_build.get('target') != 'core':
-        raise ValueError('multitenant-container-contract-compose-missing:target: core')
+    _check_compose_build_cfg(
+        mt_build,
+        expected_context='../..',
+        expected_target='core',
+        repo_root=root,
+        compose_dir=compose_mt_path.parent,
+        dockerfile_err='multitenant-container-contract-compose-missing:dockerfile: Dockerfile',
+        context_err='multitenant-container-contract-compose-invalid-build-context',
+        target_err='multitenant-container-contract-compose-missing:target: core',
+    )
     mt_cmd = mt_cfg.get('command') if isinstance(mt_cfg.get('command'), list) else []
     for req_cmd in ('serve-multitenant', '--require-hmac'):
         if req_cmd not in mt_cmd:
@@ -1401,10 +1463,16 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     if not isinstance(app_cfg, dict):
         raise ValueError('a3-container-contract-compose-missing:veronica-a3')
     a3_build = app_cfg.get('build')
-    if not isinstance(a3_build, dict) or a3_build.get('dockerfile') != 'Dockerfile':
-        raise ValueError('a3-container-contract-compose-missing:dockerfile: Dockerfile')
-    if a3_build.get('target') != 'a3':
-        raise ValueError('a3-container-contract-compose-missing:target: a3')
+    _check_compose_build_cfg(
+        a3_build,
+        expected_context='.',
+        expected_target='a3',
+        repo_root=root,
+        compose_dir=compose_path.parent,
+        dockerfile_err='a3-container-contract-compose-missing:dockerfile: Dockerfile',
+        context_err='a3-container-contract-compose-invalid-build-context',
+        target_err='a3-container-contract-compose-missing:target: a3',
+    )
     if app_cfg.get('read_only') != 'true':
         raise ValueError('a3-container-contract-compose-missing:read_only: true')
     if 'cap_drop' not in app_cfg:

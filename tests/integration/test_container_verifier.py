@@ -789,6 +789,56 @@ class TestContainerVerifier(unittest.TestCase):
             fp_p.write_text(orig_fp.replace('    depends_on:\n', '    user: "0"\n    depends_on:\n', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-user-forbidden:gateway'):
                 validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
+            # Build context binding guards across all 7 application services (`bp03..gateway`, `multitenant`, `veronica-a3`)
+            for bad_ctx in ('./other', '/tmp', '${CTX:-../..}', '../', ''):
+                mutated = orig_fp.replace('      context: ../..\n', f'      context: {bad_ctx}\n') if bad_ctx else orig_fp.replace('      context: ../..\n', '')
+                # Replace one occurrence per service in order (`bp03`, `bp02`, `bp01`, `bp04`, `gateway`)
+                lines_orig = orig_fp.splitlines(keepends=True)
+                ctx_idxs = [i for i, ln in enumerate(lines_orig) if ln == '      context: ../..\n']
+                self.assertEqual(len(ctx_idxs), 5)
+                for idx_i, svc_name in zip(ctx_idxs, ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')):
+                    mod_lines = list(lines_orig)
+                    mod_lines[idx_i] = f'      context: {bad_ctx}\n' if bad_ctx else ''
+                    fp_p.write_text(''.join(mod_lines), encoding='utf-8')
+                    with self.assertRaisesRegex(ValueError, f'container-contract-compose-invalid-build-context:{svc_name}'):
+                        validate_container_packaging_contracts(root)
+                fp_p.write_text(orig_fp, encoding='utf-8')
+                mt_p.write_text(orig_mt.replace('      context: ../..\n', f'      context: {bad_ctx}\n' if bad_ctx else '', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-invalid-build-context'):
+                    validate_multitenant_container_contracts(root)
+                a3_p.write_text(orig_a3.replace('      context: .\n', f'      context: {bad_ctx if bad_ctx != "../" else ".."}\n' if bad_ctx else '', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-invalid-build-context'):
+                    validate_a3_container_contracts(root)
+            fp_p.write_text(orig_fp.replace('      dockerfile: Dockerfile\n', '      dockerfile: Dockerfile\n      dockerfile_inline: FROM alpine\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+            mt_p.write_text(orig_mt, encoding='utf-8')
+            a3_p.write_text(orig_a3, encoding='utf-8')
+
+            # Dockerfile line continuation and unparseable USER fail-closed guards on `core` and `a3`
+            df_p = root / 'Dockerfile'
+            orig_df = df_p.read_text(encoding='utf-8')
+            df_core_prefix, df_core_rest = orig_df.split('FROM app-base AS core\n', 1)
+            for evil_user, core_err, a3_err in (
+                ('USE\\\nR root\n', 'container-contract-dockerfile-nonroot-required:core:root', 'a3-container-contract-dockerfile-nonroot-required:root'),
+                ('USER \\\n# mid-comment\n  root\n', 'container-contract-dockerfile-nonroot-required:core:root', 'a3-container-contract-dockerfile-nonroot-required:root'),
+                ('USER\\\n  0\n', 'container-contract-dockerfile-nonroot-required:core:0', 'a3-container-contract-dockerfile-nonroot-required:0'),
+                ('USER veronica:root\n', 'container-contract-dockerfile-nonroot-required:core:veronica:root', 'a3-container-contract-dockerfile-nonroot-required:veronica:root'),
+                ('USER root # inline\n', 'container-contract-dockerfile-invalid-user:', 'container-contract-dockerfile-invalid-user:'),
+            ):
+                df_p.write_text(df_core_prefix + 'FROM app-base AS core\n' + evil_user + df_core_rest, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, core_err):
+                    validate_container_packaging_contracts(root)
+                df_p.write_text(orig_df + '\n' + evil_user, encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, a3_err):
+                    validate_a3_container_contracts(root)
+            df_p.write_text('# escape=`\n' + orig_df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-dockerfile-unsupported-escape:'):
+                validate_container_packaging_contracts(root)
+            df_p.write_text(orig_df, encoding='utf-8')
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

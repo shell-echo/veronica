@@ -301,67 +301,91 @@ def _strip_yaml_comment(line: str) -> str:
     return line.rstrip()
 
 
-def _parse_compose_services(compose_text: str) -> dict:
-    """Extract comment-free per-service field maps under top-level `services:`."""
-    services = {}
-    in_services = False
-    cur_name = None
-    cur_fields = {}
-    cur_field = None
-    for raw_line in compose_text.splitlines():
-        line = _strip_yaml_comment(raw_line)
-        if not line.strip():
-            continue
-        if not in_services:
-            if line.strip() == 'services:':
-                in_services = True
-            continue
-        if not line[0].isspace():
+def _unquote_yaml_scalar(raw: str) -> str:
+    val = raw.strip()
+    if len(val) >= 2 and ((val[0] == "'" and val[-1] == "'") or (val[0] == '"' and val[-1] == '"')):
+        return val[1:-1]
+    return val
+
+
+def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
+    """Parse a deterministic YAML mapping or sequence block preserving exact nesting."""
+    _, text0 = tokens[idx]
+    if text0 == '-' or text0.startswith('- '):
+        seq = []
+        while idx < len(tokens):
+            ind, text = tokens[idx]
+            if ind != expected_indent or not (text == '-' or text.startswith('- ')):
+                break
+            rest = text[1:].strip()
+            idx += 1
+            if not rest:
+                if idx < len(tokens) and tokens[idx][0] > expected_indent:
+                    child, idx = _parse_yaml_node(tokens, idx, tokens[idx][0])
+                    seq.append(child)
+                else:
+                    seq.append(None)
+            else:
+                seq.append(_unquote_yaml_scalar(rest))
+        return seq, idx
+
+    mapping = {}
+    while idx < len(tokens):
+        ind, text = tokens[idx]
+        if ind != expected_indent or text == '-' or text.startswith('- '):
             break
-        svc_match = re.match(r'^  ([A-Za-z0-9._-]+):\s*$', line)
-        if svc_match:
-            if cur_name is not None:
-                services[cur_name] = cur_fields
-            cur_name = svc_match.group(1)
-            cur_fields = {}
-            cur_field = None
+        m = re.match(r'^([A-Za-z0-9._-]+):(?:\s+(.*))?$', text)
+        if not m:
+            raise ValueError(f'compose-yaml-unsupported-line:{text}')
+        key = m.group(1)
+        val_str = (m.group(2) or '').strip()
+        idx += 1
+        if val_str:
+            mapping[key] = _unquote_yaml_scalar(val_str)
+        elif idx < len(tokens):
+            next_ind, next_text = tokens[idx]
+            if next_ind > expected_indent or (
+                next_ind == expected_indent and (next_text == '-' or next_text.startswith('- '))
+            ):
+                child, idx = _parse_yaml_node(tokens, idx, next_ind)
+                mapping[key] = child
+            else:
+                mapping[key] = None
+        else:
+            mapping[key] = None
+    return mapping, idx
+
+
+def _parse_compose_doc(compose_text: str) -> dict:
+    """Parse comment-stripped top-level Compose document (`services`, `volumes`, etc.)."""
+    tokens = []
+    for raw_line in compose_text.splitlines():
+        clean = _strip_yaml_comment(raw_line)
+        if not clean.strip():
             continue
-        if cur_name is None:
-            continue
-        field_match = re.match(r'^    ([A-Za-z0-9._-]+):(?:\s+(.*))?$', line)
-        if field_match:
-            key = field_match.group(1)
-            val = (field_match.group(2) or '').strip()
-            cur_field = {'scalar': val, 'children': []}
-            cur_fields[key] = cur_field
-        elif cur_field is not None and line.startswith('      '):
-            cur_field['children'].append(line.strip())
-    if cur_name is not None:
-        services[cur_name] = cur_fields
-    return services
+        indent = len(clean) - len(clean.lstrip(' '))
+        tokens.append((indent, clean.strip()))
+    if not tokens:
+        return {}
+    doc, _ = _parse_yaml_node(tokens, 0, tokens[0][0])
+    return doc if isinstance(doc, dict) else {}
 
 
-def _compose_field_text(fields: dict, key: str) -> str:
-    entry = fields.get(key)
-    if entry is None:
-        return ''
-    parts = [entry['scalar']] if entry['scalar'] else []
-    parts.extend(entry['children'])
-    return '\n'.join(parts)
+def _compose_env_keys(svc: dict) -> set:
+    env = svc.get('environment')
+    if isinstance(env, dict):
+        return set(env.keys())
+    if isinstance(env, list):
+        return {item.split('=', 1)[0].strip() for item in env if isinstance(item, str) and item.strip()}
+    return set()
 
 
-def _compose_list_contains(fields: dict, key: str, expected_item: str) -> bool:
-    entry = fields.get(key)
-    if entry is None:
+def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
+    val = svc.get(key)
+    if not isinstance(val, list):
         return False
     norm = expected_item.strip('\'" ')
-    for item in entry['children']:
-        if not item.startswith('-'):
-            continue
-        val = item[1:].strip().strip('\'"')
-        if val == norm:
-            return True
-    return False
+    return any(isinstance(item, str) and item.strip() == norm for item in val)
 
 
 def _find_free_port() -> int:
@@ -439,27 +463,29 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     if 'veronica.cli' not in core_stage['raw_text']:
         raise ValueError('container-contract-dockerfile-missing:veronica.cli')
 
-    # Per-service five-process compose invariants (comment-stripped & field-scoped)
-    services = _parse_compose_services(compose)
+    # Per-service five-process compose invariants (nested YAML mapping/list aware)
+    comp_doc = _parse_compose_doc(compose)
+    services = comp_doc.get('services') if isinstance(comp_doc.get('services'), dict) else {}
+    top_volumes = comp_doc.get('volumes') if isinstance(comp_doc.get('volumes'), dict) else {}
     for svc in EXPECTED_SERVICES:
-        svc_fields = services.get(svc)
-        if svc_fields is None:
+        svc_cfg = services.get(svc)
+        if not isinstance(svc_cfg, dict):
             raise ValueError(f'container-contract-compose-missing-service:{svc}')
-        if svc_fields.get('read_only', {}).get('scalar') != 'true':
+        if svc_cfg.get('read_only') != 'true':
             raise ValueError('container-contract-compose-missing-read-only')
-        build_children = svc_fields.get('build', {}).get('children', [])
-        if 'target: core' not in build_children:
+        build_cfg = svc_cfg.get('build')
+        if not isinstance(build_cfg, dict) or build_cfg.get('target') != 'core':
             raise ValueError('container-contract-compose-missing-target-core')
-        if not _compose_list_contains(svc_fields, 'cap_drop', 'ALL'):
+        if not _compose_list_contains(svc_cfg, 'cap_drop', 'ALL'):
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
-        if not _compose_list_contains(svc_fields, 'security_opt', 'no-new-privileges:true'):
+        if not _compose_list_contains(svc_cfg, 'security_opt', 'no-new-privileges:true'):
             raise ValueError(f'container-contract-compose-missing-nnp:{svc}')
-        if 'VERONICA_INTERSERVICE_SECRET' not in _compose_field_text(svc_fields, 'environment'):
+        if 'VERONICA_INTERSERVICE_SECRET' not in _compose_env_keys(svc_cfg):
             raise ValueError('container-contract-compose-missing-secret-env')
     for vol in EXPECTED_VOLUMES:
-        if f'  {vol}:' not in compose:
+        if vol not in top_volumes:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
-    if 'gateway_data' in compose:
+    if 'gateway_data' in top_volumes or 'gateway_data' in compose:
         raise ValueError('container-contract-compose-gateway-must-be-stateless')
 
     # .dockerignore invariants
@@ -715,32 +741,35 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-missing-compose')
     compose_mt = compose_mt_path.read_text(encoding='utf-8')
 
-    mt_services = _parse_compose_services(compose_mt)
-    mt_fields = mt_services.get('multitenant')
-    if mt_fields is None:
+    mt_doc = _parse_compose_doc(compose_mt)
+    mt_services = mt_doc.get('services') if isinstance(mt_doc.get('services'), dict) else {}
+    mt_volumes = mt_doc.get('volumes') if isinstance(mt_doc.get('volumes'), dict) else {}
+    mt_cfg = mt_services.get('multitenant')
+    if not isinstance(mt_cfg, dict):
         raise ValueError('multitenant-container-contract-compose-missing:  multitenant:')
 
-    if 'target: core' not in mt_fields.get('build', {}).get('children', []):
+    mt_build = mt_cfg.get('build')
+    if not isinstance(mt_build, dict) or mt_build.get('target') != 'core':
         raise ValueError('multitenant-container-contract-compose-missing:target: core')
-    cmd_items = [c[1:].strip().strip('\'"') for c in mt_fields.get('command', {}).get('children', []) if c.startswith('-')]
+    mt_cmd = mt_cfg.get('command') if isinstance(mt_cfg.get('command'), list) else []
     for req_cmd in ('serve-multitenant', '--require-hmac'):
-        if req_cmd not in cmd_items:
+        if req_cmd not in mt_cmd:
             raise ValueError(f'multitenant-container-contract-compose-missing:{req_cmd}')
-    if mt_fields.get('read_only', {}).get('scalar') != 'true':
+    if mt_cfg.get('read_only') != 'true':
         raise ValueError('multitenant-container-contract-compose-missing:read_only: true')
-    if 'cap_drop' not in mt_fields:
+    if 'cap_drop' not in mt_cfg:
         raise ValueError('multitenant-container-contract-compose-missing:cap_drop:')
-    if not _compose_list_contains(mt_fields, 'cap_drop', 'ALL'):
+    if not _compose_list_contains(mt_cfg, 'cap_drop', 'ALL'):
         raise ValueError('multitenant-container-contract-compose-missing:- ALL')
-    if not _compose_list_contains(mt_fields, 'security_opt', 'no-new-privileges:true'):
+    if not _compose_list_contains(mt_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('multitenant-container-contract-compose-missing:no-new-privileges:true')
-    mt_env_text = _compose_field_text(mt_fields, 'environment')
+    mt_env_keys = _compose_env_keys(mt_cfg)
     for req_env in ('VERONICA_INTERSERVICE_SECRET', 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'):
-        if req_env not in mt_env_text:
+        if req_env not in mt_env_keys:
             raise ValueError(f'multitenant-container-contract-compose-missing:{req_env}')
-    if not _compose_list_contains(mt_fields, 'volumes', 'multitenant_data:/var/lib/veronica'):
+    if not _compose_list_contains(mt_cfg, 'volumes', 'multitenant_data:/var/lib/veronica'):
         raise ValueError('multitenant-container-contract-compose-missing:multitenant_data:/var/lib/veronica')
-    if '  multitenant_data:' not in compose_mt:
+    if 'multitenant_data' not in mt_volumes:
         raise ValueError('multitenant-container-contract-compose-missing:  multitenant_data:')
 
     contract_digests = {
@@ -1176,35 +1205,39 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
             raise ValueError(f'a3-container-contract-dockerignore-missing:{token}')
 
     comp_text = compose_path.read_text(encoding='utf-8')
-    a3_services = _parse_compose_services(comp_text)
-    pg_fields = a3_services.get('veronica-postgres')
-    app_fields = a3_services.get('veronica-a3')
-    if pg_fields is None or pg_fields.get('image', {}).get('scalar') != 'postgres:16-alpine':
+    a3_doc = _parse_compose_doc(comp_text)
+    a3_services = a3_doc.get('services') if isinstance(a3_doc.get('services'), dict) else {}
+    pg_cfg = a3_services.get('veronica-postgres')
+    app_cfg = a3_services.get('veronica-a3')
+    if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':
         raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
-    if app_fields is None:
+    if not isinstance(app_cfg, dict):
         raise ValueError('a3-container-contract-compose-missing:veronica-a3')
-    a3_build_children = app_fields.get('build', {}).get('children', [])
-    if 'dockerfile: Dockerfile' not in a3_build_children:
+    a3_build = app_cfg.get('build')
+    if not isinstance(a3_build, dict) or a3_build.get('dockerfile') != 'Dockerfile':
         raise ValueError('a3-container-contract-compose-missing:dockerfile: Dockerfile')
-    if 'target: a3' not in a3_build_children:
+    if a3_build.get('target') != 'a3':
         raise ValueError('a3-container-contract-compose-missing:target: a3')
-    if app_fields.get('read_only', {}).get('scalar') != 'true':
+    if app_cfg.get('read_only') != 'true':
         raise ValueError('a3-container-contract-compose-missing:read_only: true')
-    if 'cap_drop' not in app_fields:
+    if 'cap_drop' not in app_cfg:
         raise ValueError('a3-container-contract-compose-missing:cap_drop:')
-    if not _compose_list_contains(app_fields, 'cap_drop', 'ALL'):
+    if not _compose_list_contains(app_cfg, 'cap_drop', 'ALL'):
         raise ValueError('a3-container-contract-compose-missing:- ALL')
-    if not _compose_list_contains(app_fields, 'security_opt', 'no-new-privileges:true'):
+    if not _compose_list_contains(app_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
-    a3_env_text = _compose_field_text(app_fields, 'environment')
-    if 'VERONICA_AGENT_POSTGRES_DSN:' not in a3_env_text:
+    a3_env = app_cfg.get('environment') if isinstance(app_cfg.get('environment'), dict) else {}
+    dsn_val = a3_env.get('VERONICA_AGENT_POSTGRES_DSN')
+    if not isinstance(dsn_val, str) or not dsn_val:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_AGENT_POSTGRES_DSN:')
-    if 'VERONICA_POSTGRES_PASSWORD:?' not in a3_env_text:
+    if 'VERONICA_POSTGRES_PASSWORD:?' not in dsn_val:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
-    a3_vol_text = _compose_field_text(app_fields, 'volumes')
-    if 'VERONICA_ED25519_PUBKEYS_FILE:?' not in a3_vol_text:
+    a3_vols = app_cfg.get('volumes') if isinstance(app_cfg.get('volumes'), list) else []
+    if not any(isinstance(v, str) and 'VERONICA_ED25519_PUBKEYS_FILE:?' in v for v in a3_vols):
         raise ValueError('a3-container-contract-compose-missing:VERONICA_ED25519_PUBKEYS_FILE:?')
-    if 'condition: service_healthy' not in _compose_field_text(app_fields, 'depends_on'):
+    dep = app_cfg.get('depends_on')
+    pg_dep = dep.get('veronica-postgres') if isinstance(dep, dict) else None
+    if not isinstance(pg_dep, dict) or pg_dep.get('condition') != 'service_healthy':
         raise ValueError('a3-container-contract-compose-missing:service_healthy')
 
     body = {

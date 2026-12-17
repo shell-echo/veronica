@@ -514,6 +514,50 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-cap-drop:bp03'):
                 validate_container_packaging_contracts(root)
 
+        # 6. Nested build.args.target spoofing must fail across five-process, multitenant, and A3;
+        #    valid zero-extra-indent YAML lists (`cap_drop:\n    - ALL`) must be accepted.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            (root / 'tools' / 'runtime').mkdir(parents=True, exist_ok=True)
+            for name in (
+                'Dockerfile',
+                '.dockerignore',
+                'compose.yaml',
+                'deploy/compose/five-process.yaml',
+                'deploy/compose/multitenant.yaml',
+                'tools/runtime/requirements.a3.lock.json',
+            ):
+                shutil.copy2(REPO_ROOT / name, root / name)
+
+            # Valid zero-extra-indent sequence under mapping keys passes cleanly
+            fp_p = root / 'deploy' / 'compose' / 'five-process.yaml'
+            orig_fp = fp_p.read_text(encoding='utf-8')
+            fp_zero_indent = orig_fp.replace('    cap_drop:\n      - ALL', '    cap_drop:\n    - ALL')
+            fp_p.write_text(fp_zero_indent, encoding='utf-8')
+            validate_container_packaging_contracts(root)
+
+            # Nested build.args.target spoofing rejected for five-process
+            fp_p.write_text(orig_fp.replace('target: core', 'target: a2\n      args:\n        target: core', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-target-core'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
+            # Nested build.args.target spoofing rejected for multitenant
+            mt_p = root / 'deploy' / 'compose' / 'multitenant.yaml'
+            orig_mt = mt_p.read_text(encoding='utf-8')
+            mt_p.write_text(orig_mt.replace('target: core', 'target: a2\n      args:\n        target: core', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:target: core'):
+                validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+
+            # Nested build.args.target spoofing rejected for A3 compose.yaml
+            a3_p = root / 'compose.yaml'
+            orig_a3 = a3_p.read_text(encoding='utf-8')
+            a3_p.write_text(orig_a3.replace('target: a3', 'target: a2\n      args:\n        target: a3', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:target: a3'):
+                validate_a3_container_contracts(root)
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

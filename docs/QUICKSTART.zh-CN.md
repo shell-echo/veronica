@@ -7,7 +7,7 @@
 ## 环境要求
 
 - **核心运行时与单测**：Python 3.9 或更高版本（推荐 Python 3.13），**零外部依赖**。
-- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg` 隔离在独立虚拟环境 `tools/runtime/.venv`（默认不随仓库包含；在 **Linux `x86_64`/`arm64` + CPython 3.13** 环境下，可通过以下脚本联网下载并完成 SHA-256 与字节长度验真后以 `--no-index` 安装）：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。
+- **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg` 隔离在独立虚拟环境 `tools/runtime/.venv`（默认不随仓库包含；在 **Linux `x86_64`/`arm64` + CPython 3.13** 环境下，可通过以下脚本联网从 `https://files.pythonhosted.org/` 下载锁定 wheel，完成 SHA-256 与字节长度验真后以 `--no-index` 安装）：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。
 - **离线跨语言校验器（可选）**：Go 1.22+（零外部依赖）。
 
 ## 1. 运行内置 Web 工作台

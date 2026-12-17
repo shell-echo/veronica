@@ -216,6 +216,50 @@ def _normalize_dockerfile_instruction(line: str) -> str:
     return parts[0].upper() + (' ' + parts[1] if len(parts) > 1 else '')
 
 
+def _split_leading_copy_flag(body: str) -> Optional[tuple]:
+    """Split one leading quote-aware `--flag` token and remainder, returning None on unclosed quotes."""
+    in_single = False
+    in_double = False
+    escaped = False
+    idx = 0
+    n = len(body)
+    while idx < n:
+        ch = body[idx]
+        if in_single:
+            if ch == "'":
+                in_single = False
+        elif in_double:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        else:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch.isspace():
+                break
+        idx += 1
+    if in_single or in_double or escaped:
+        return None
+    raw_flag = body[:idx]
+    rest = body[idx:].strip()
+    try:
+        flag_toks = shlex.split(raw_flag)
+    except ValueError:
+        return None
+    if len(flag_toks) != 1 or not flag_toks[0].startswith('--') or flag_toks[0] == '--':
+        return None
+    return flag_toks[0], rest
+
+
 def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
     """Parse a COPY instruction into `(flags, sources, dest)`."""
     body = line[4:].strip()
@@ -223,9 +267,11 @@ def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
         return None
     flags = []
     while body.startswith('--'):
-        parts = body.split(None, 1)
-        flags.append(parts[0])
-        body = parts[1].strip() if len(parts) > 1 else ''
+        flag_split = _split_leading_copy_flag(body)
+        if flag_split is None:
+            return None
+        flag_tok, body = flag_split
+        flags.append(flag_tok)
     if not body:
         return None
     if body.startswith('['):
@@ -233,14 +279,14 @@ def _parse_dockerfile_copy(line: str) -> Optional[tuple]:
             items = json.loads(body)
         except Exception:
             return None
-        if not isinstance(items, list) or len(items) < 2 or not all(isinstance(x, str) for x in items):
+        if not isinstance(items, list) or len(items) < 2 or not all(isinstance(x, str) and bool(x.strip()) for x in items):
             return None
         return flags, items[:-1], items[-1]
     try:
         items = shlex.split(body)
     except ValueError:
         return None
-    if len(items) < 2:
+    if len(items) < 2 or not all(bool(x.strip()) for x in items):
         return None
     return flags, items[:-1], items[-1]
 
@@ -399,6 +445,8 @@ def _parse_dockerfile_stages(df_text: str) -> list:
             raise ValueError(f'container-contract-dockerfile-unsupported-onbuild:{line}')
         if re.match(r'^SHELL(?:\s|$)', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-shell:{line}')
+        if re.match(r'^VOLUME(?:\s|$)', line, re.IGNORECASE):
+            raise ValueError(f'container-contract-dockerfile-unsupported-volume:{line}')
         if re.match(r'^(?:COPY|ADD|RUN)\b.*<<', line, re.IGNORECASE):
             raise ValueError(f'container-contract-dockerfile-unsupported-heredoc:{line}')
         if re.match(r'^USER(?:\s|$)', line, re.IGNORECASE):
@@ -445,7 +493,9 @@ def _parse_dockerfile_stages(df_text: str) -> list:
                 stage_meta[stage_name] = current
             continue
         if current is None:
-            continue
+            if re.match(r'^ARG(?:\s|$)', line, re.IGNORECASE):
+                continue
+            raise ValueError(f'container-contract-dockerfile-instruction-before-from:{line}')
         current['instructions'].append(line)
         current['raw_text'] += '\n' + line
         if re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):

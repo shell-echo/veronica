@@ -296,16 +296,52 @@ def _strip_yaml_comment(line: str) -> str:
             in_double = True
         elif ch == "'":
             in_single = True
-        elif ch == '#' and (idx == 0 or line[idx - 1].isspace()):
-            return line[:idx].rstrip()
-    return line.rstrip()
+        elif ch == '#' and (idx == 0 or line[idx - 1] in (' ', '\t')):
+            return line[:idx].rstrip(' \t')
+    return line.rstrip(' \t')
 
 
 def _unquote_yaml_scalar(raw: str) -> str:
-    val = raw.strip()
+    val = raw.strip(' \t')
     if len(val) >= 2 and ((val[0] == "'" and val[-1] == "'") or (val[0] == '"' and val[-1] == '"')):
         return val[1:-1]
     return val
+
+
+def _split_yaml_mapping_entry(text: str):
+    """Split a comment-free YAML mapping line into (key, raw_value), supporting quoted keys."""
+    if text and text[0] in ('"', "'"):
+        q = text[0]
+        idx = 1
+        escaped = False
+        while idx < len(text):
+            ch = text[idx]
+            if q == '"' and escaped:
+                escaped = False
+            elif q == '"' and ch == '\\':
+                escaped = True
+            elif q == "'" and ch == "'" and idx + 1 < len(text) and text[idx + 1] == "'":
+                idx += 2
+                continue
+            elif ch == q:
+                idx += 1
+                break
+            idx += 1
+        else:
+            return None
+        if idx >= len(text) or text[idx] != ':':
+            return None
+        rest = text[idx + 1:]
+        if rest and rest[0] not in (' ', '\t'):
+            return None
+        return _unquote_yaml_scalar(text[:idx]), rest.strip(' \t')
+    for idx, ch in enumerate(text):
+        if ch == ':' and (idx + 1 == len(text) or text[idx + 1] in (' ', '\t')):
+            key = text[:idx].strip(' \t')
+            if not key:
+                return None
+            return key, text[idx + 1:].strip(' \t')
+    return None
 
 
 def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
@@ -317,7 +353,7 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
             ind, text = tokens[idx]
             if ind != expected_indent or not (text == '-' or text.startswith('- ')):
                 break
-            rest = text[1:].strip()
+            rest = text[1:].strip(' \t')
             idx += 1
             if not rest:
                 if idx < len(tokens) and tokens[idx][0] > expected_indent:
@@ -334,11 +370,10 @@ def _parse_yaml_node(tokens: list, idx: int, expected_indent: int) -> tuple:
         ind, text = tokens[idx]
         if ind != expected_indent or text == '-' or text.startswith('- '):
             break
-        m = re.match(r'^([A-Za-z0-9._-]+):(?:\s+(.*))?$', text)
-        if not m:
+        kv = _split_yaml_mapping_entry(text)
+        if kv is None:
             raise ValueError(f'compose-yaml-unsupported-line:{text}')
-        key = m.group(1)
-        val_str = (m.group(2) or '').strip()
+        key, val_str = kv
         idx += 1
         if val_str:
             mapping[key] = _unquote_yaml_scalar(val_str)
@@ -361,10 +396,10 @@ def _parse_compose_doc(compose_text: str) -> dict:
     tokens = []
     for raw_line in compose_text.splitlines():
         clean = _strip_yaml_comment(raw_line)
-        if not clean.strip():
+        if not clean.strip(' \t'):
             continue
         indent = len(clean) - len(clean.lstrip(' '))
-        tokens.append((indent, clean.strip()))
+        tokens.append((indent, clean.strip(' \t')))
     if not tokens:
         return {}
     doc, _ = _parse_yaml_node(tokens, 0, tokens[0][0])
@@ -474,7 +509,9 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
         if svc_cfg.get('read_only') != 'true':
             raise ValueError('container-contract-compose-missing-read-only')
         build_cfg = svc_cfg.get('build')
-        if not isinstance(build_cfg, dict) or build_cfg.get('target') != 'core':
+        if not isinstance(build_cfg, dict) or build_cfg.get('dockerfile') != 'Dockerfile':
+            raise ValueError(f'container-contract-compose-missing-dockerfile:{svc}')
+        if build_cfg.get('target') != 'core':
             raise ValueError('container-contract-compose-missing-target-core')
         if not _compose_list_contains(svc_cfg, 'cap_drop', 'ALL'):
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
@@ -749,7 +786,9 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-compose-missing:  multitenant:')
 
     mt_build = mt_cfg.get('build')
-    if not isinstance(mt_build, dict) or mt_build.get('target') != 'core':
+    if not isinstance(mt_build, dict) or mt_build.get('dockerfile') != 'Dockerfile':
+        raise ValueError('multitenant-container-contract-compose-missing:dockerfile: Dockerfile')
+    if mt_build.get('target') != 'core':
         raise ValueError('multitenant-container-contract-compose-missing:target: core')
     mt_cmd = mt_cfg.get('command') if isinstance(mt_cfg.get('command'), list) else []
     for req_cmd in ('serve-multitenant', '--require-hmac'):

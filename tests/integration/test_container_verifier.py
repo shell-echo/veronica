@@ -557,6 +557,31 @@ class TestContainerVerifier(unittest.TestCase):
             a3_p.write_text(orig_a3.replace('target: a3', 'target: a2\n      args:\n        target: a3', 1), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-missing:target: a3'):
                 validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
+
+            # Quoted YAML mapping keys (`"FOO": bar`) accepted cleanly, while direct dockerfile
+            # spoofing via `build.args.dockerfile` and Unicode `\u00a0#x` comment tricks fail closed.
+            fp_p.write_text(orig_fp.replace('target: core', 'target: core\n      args:\n        "FOO": bar', 1), encoding='utf-8')
+            validate_container_packaging_contracts(root)
+
+            fp_p.write_text(
+                orig_fp.replace('dockerfile: Dockerfile', 'dockerfile: Otherfile\n      args:\n        dockerfile: Dockerfile', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-dockerfile:bp03'):
+                validate_container_packaging_contracts(root)
+
+            fp_p.write_text(orig_fp.replace('target: core', 'target: core\u00a0#x', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-target-core'):
+                validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
+            mt_p.write_text(
+                orig_mt.replace('dockerfile: Dockerfile', 'dockerfile: Otherfile\n      args:\n        dockerfile: Dockerfile', 1),
+                encoding='utf-8',
+            )
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-missing:dockerfile: Dockerfile'):
+                validate_multitenant_container_contracts(root)
 
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources

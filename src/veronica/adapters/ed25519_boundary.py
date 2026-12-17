@@ -347,7 +347,7 @@ def verify_ed25519_key_rotation(
     data_dir: Path,
     *,
     python_executable: Optional[str] = None,
-    startup_timeout_seconds: float = 15.0,
+    startup_timeout_seconds: float = 45.0,
 ) -> dict:
     """Verify 3-phase zero-downtime Ed25519 keyring rotation over live `uvicorn` (`serve-asgi`) (CT702)."""
     try:

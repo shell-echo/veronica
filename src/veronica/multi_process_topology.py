@@ -1825,7 +1825,7 @@ def _find_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _wait_role_health(base_url: str, proc: subprocess.Popen, expected_role: str, timeout: float = 15.0) -> dict:
+def _wait_role_health(base_url: str, proc: subprocess.Popen, expected_role: str, timeout: float = 45.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:

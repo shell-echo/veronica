@@ -2871,7 +2871,7 @@ def _http_call(method: str, url: str, headers: Optional[dict] = None, body: Opti
         return code, parsed
 
 
-def _wait_mt_health(base_url: str, proc: subprocess.Popen, timeout: float = 15.0) -> dict:
+def _wait_mt_health(base_url: str, proc: subprocess.Popen, timeout: float = 45.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:

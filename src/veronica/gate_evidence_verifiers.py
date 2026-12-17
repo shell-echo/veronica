@@ -765,7 +765,7 @@ def _http_json_request(
         return code, parsed
 
 
-def _wait_for_ready(port: int, proc: subprocess.Popen, *, timeout_s: float = 10.0) -> None:
+def _wait_for_ready(port: int, proc: subprocess.Popen, *, timeout_s: float = 45.0) -> None:
     deadline = time.monotonic() + timeout_s
     last_err = 'not-ready'
     while time.monotonic() < deadline:

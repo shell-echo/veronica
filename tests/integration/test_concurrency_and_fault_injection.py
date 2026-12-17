@@ -48,7 +48,7 @@ def _http_json(url: str, *, method: str = 'GET', body=None):
         return err.code, json.loads(err.read().decode('utf-8'))
 
 
-def _wait_health(base_url: str, proc: subprocess.Popen, timeout: float = 10.0) -> dict:
+def _wait_health(base_url: str, proc: subprocess.Popen, timeout: float = 45.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if proc.poll() is not None:

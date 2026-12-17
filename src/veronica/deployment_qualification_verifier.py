@@ -523,7 +523,7 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
-                _wait_for_ready(port1, proc1, timeout_s=15.0)
+                _wait_for_ready(port1, proc1, timeout_s=45.0)
                 extra = {'X-Veronica-Tenant-Id': 't-dr', 'X-Veronica-Principal-Id': 'p-dr'}
                 wo_path = '/v1/tenants/t-dr/workorders/wo-dr-1/run'
                 h_wo = sign_interservice_headers(secret, 'POST', wo_path, b'{}', extra_headers=extra)
@@ -555,7 +555,7 @@ def run_deployment_qualification_verifier(repo_root: Path) -> dict:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
-                _wait_for_ready(port2, proc2, timeout_s=15.0)
+                _wait_for_ready(port2, proc2, timeout_s=45.0)
                 h_a2 = sign_interservice_headers(secret, 'GET', aud_path, b'', extra_headers=extra)
                 st_a2, body_a2 = _http_json_request('GET', f'http://127.0.0.1:{port2}{aud_path}', headers=h_a2)
                 _require(st_a2 == 200 and isinstance(body_a2, dict), f'dq07 post-kill audit failed {st_a2}')

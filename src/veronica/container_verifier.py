@@ -598,6 +598,7 @@ def _check_compose_service_isolation(
     prefix: str,
     service_suffix: str = '',
     forbid_user: bool = True,
+    forbid_image: bool = True,
 ) -> None:
     """Enforce fail-closed no-inheritance, no-hook, non-root user, and privilege guards on a Compose service."""
     sfx = f':{service_suffix}' if service_suffix else ''
@@ -619,6 +620,8 @@ def _check_compose_service_isolation(
             raise ValueError(f"{prefix}-{forbidden_key.replace('_', '-')}-forbidden{sfx}")
     if forbid_user and 'user' in svc_cfg:
         raise ValueError(f'{prefix}-user-forbidden{sfx}')
+    if forbid_image and 'image' in svc_cfg:
+        raise ValueError(f'{prefix}-image-forbidden{sfx}')
     if 'privileged' in svc_cfg and svc_cfg['privileged'] != 'false':
         raise ValueError(f'{prefix}-privileged-forbidden{sfx}')
     if 'cap_add' in svc_cfg:
@@ -1516,6 +1519,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         prefix='a3-container-contract-compose',
         service_suffix='veronica-postgres',
         forbid_user=False,
+        forbid_image=False,
     )
     if not isinstance(app_cfg, dict):
         raise ValueError('a3-container-contract-compose-missing:veronica-a3')

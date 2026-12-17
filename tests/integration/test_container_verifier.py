@@ -973,6 +973,23 @@ class TestContainerVerifier(unittest.TestCase):
                 validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
+            # Application services forbid external `image:` override alongside `build`
+            for idx_i, svc_name in zip(nnp_idxs, ('bp03', 'bp02', 'bp01', 'bp04', 'gateway')):
+                mod_lines = list(lines_sec)
+                mod_lines[idx_i] = '      - no-new-privileges:true\n    image: evil/app:latest\n'
+                fp_p.write_text(''.join(mod_lines), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, f'container-contract-compose-image-forbidden:{svc_name}'):
+                    validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+            mt_p.write_text(orig_mt.replace('    read_only: true\n', '    image: evil/app:latest\n    read_only: true\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'multitenant-container-contract-compose-image-forbidden'):
+                validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+            a3_p.write_text(orig_a3.replace('    read_only: true\n', '    image: evil/app:latest\n    read_only: true\n', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-image-forbidden'):
+                validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
+
     def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
         from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
 

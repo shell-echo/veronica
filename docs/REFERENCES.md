@@ -31,4 +31,4 @@ Open-source projects in the broader ecosystem that informed adjacent orchestrati
 
 - **Agent Frameworks**: [LangGraph](https://github.com/langchain-ai/langgraph), [OpenAI Agents SDK](https://github.com/openai/openai-agents-python), [Microsoft Agent Framework](https://github.com/microsoft/agent-framework), [PydanticAI](https://github.com/pydantic/pydantic-ai), [LlamaIndex](https://github.com/run-llama/llama_index)
 - **Workflow & Observability**: [Temporal](https://github.com/temporalio/temporal), [OpenTelemetry](https://opentelemetry.io/)
-- **Workbenches & Runtime Isolation**: [Dify](https://github.com/langgenius/dify), [OpenHands](https://github.com/OpenHands/OpenHands), [DeerFlow](https://github.com/bytedance/deer-flow), [Magentic-UI](https://github.com/microsoft/magentic-ui)
+- **Workbenches & Sandbox Isolation**: [Dify](https://github.com/langgenius/dify), [DeerFlow](https://github.com/bytedance/deer-flow), [Magentic-UI](https://github.com/microsoft/magentic-ui)

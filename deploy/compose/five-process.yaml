@@ -26,6 +26,10 @@ services:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - bp03_data:/var/lib/veronica
 
@@ -48,6 +52,10 @@ services:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - bp02_data:/var/lib/veronica
 
@@ -70,6 +78,10 @@ services:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - bp01_data:/var/lib/veronica
 
@@ -92,6 +104,10 @@ services:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - bp04_data:/var/lib/veronica
 
@@ -114,6 +130,10 @@ services:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "127.0.0.1:${VERONICA_GATEWAY_PORT:-8080}:8080"
     depends_on:

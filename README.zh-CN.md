@@ -126,7 +126,12 @@ docker compose up --build
 
 ## 验证基线
 
+在全新的 `git clone` 检出目录下，请先还原 9 个 SHA-256 锁定的契约制品（`tools/contract/artifacts/` 已被 `.gitignore` 忽略），再运行生产就绪及完整集成测试：
+
 ```bash
+# 还原 SHA-256 锁定的契约制品（干净检出前置步骤）
+python3 -B tools/contract/setup.py --download-artifacts-only
+
 # 运行全量集成测试（零第三方强制依赖）
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
@@ -137,7 +142,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-双版本 Python、隔离虚拟环境、PostgreSQL 16 零跳过以及 Option A3 容器测试说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
+> 可选运行栈 `tools/runtime/.venv`（ASGI + Ed25519 + PostgreSQL）默认不随仓库提交，需单独使用离线校验安装器创建：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。详细说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
 
 ---
 

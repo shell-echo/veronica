@@ -434,6 +434,116 @@ class TestContainerVerifier(unittest.TestCase):
             self.assertNotIn(str(empty_dir), ' '.join(args))
             self.assertEqual(args[-1], '/tmp/veronica_cleanup_0')
 
+            # Non-zero docker exit fails closed with container-cleanup-failed
+            def failing_run_docker(args, *, timeout=0.0):
+                return subprocess.CompletedProcess(['docker', *args], 1, '', 'rm error')
+
+            with self.assertRaisesRegex(RuntimeError, 'container-cleanup-failed:1:rm error'):
+                _cleanup_container_bind_dirs(failing_run_docker, 'veronica-a3:test', (populated_dir,))
+
+            # Symlinked mount root is rejected before invoking docker
+            sym_root = root / 'sym_root'
+            sym_root.symlink_to(populated_dir)
+            calls.clear()
+            with self.assertRaisesRegex(ValueError, 'container-cleanup-symlink-root-forbidden'):
+                _cleanup_container_bind_dirs(fake_run_docker, 'veronica-a3:test', (sym_root,))
+            self.assertEqual(calls, [])
+
+    def test_stage_aware_dockerfile_and_per_service_compose_negative_guards(self) -> None:
+        def _stage_a3_copy(tmp_dir: Path) -> Path:
+            (tmp_dir / 'tools' / 'runtime').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', '.dockerignore', 'compose.yaml', 'tools/runtime/requirements.a3.lock.json'):
+                shutil.copy2(REPO_ROOT / name, tmp_dir / name)
+            return tmp_dir
+
+        # 1. Appending USER root to stage a3 must fail even though earlier stages set USER veronica
+        with tempfile.TemporaryDirectory() as td:
+            root = _stage_a3_copy(Path(td))
+            df = (root / 'Dockerfile').read_text(encoding='utf-8') + '\nUSER root\n'
+            (root / 'Dockerfile').write_text(df, encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-required:root'):
+                validate_a3_container_contracts(root)
+
+        # 2. Removing a3 stage HEALTHCHECK must fail even though core and a2 define HEALTHCHECK
+        with tempfile.TemporaryDirectory() as td:
+            root = _stage_a3_copy(Path(td))
+            df_text = (root / 'Dockerfile').read_text(encoding='utf-8')
+            head, a3_tail = df_text.split('FROM app-base AS a3', 1)
+            a3_lines = [line for line in a3_tail.splitlines() if not line.startswith('HEALTHCHECK') and not line.strip().startswith('CMD ["/opt/veronica-a3-venv')]
+            (root / 'Dockerfile').write_text(head + 'FROM app-base AS a3' + '\n'.join(a3_lines) + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:HEALTHCHECK'):
+                validate_a3_container_contracts(root)
+
+        # 3. Changing one service in five-process.yaml from target: core to target: a2 must fail
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'deploy' / 'compose').mkdir(parents=True, exist_ok=True)
+            for name in ('Dockerfile', '.dockerignore', 'deploy/compose/five-process.yaml'):
+                shutil.copy2(REPO_ROOT / name, root / name)
+            comp_p = root / 'deploy' / 'compose' / 'five-process.yaml'
+            comp_p.write_text(comp_p.read_text(encoding='utf-8').replace('target: core', 'target: a2', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'container-contract-compose-missing-target-core'):
+                validate_container_packaging_contracts(root)
+
+    def test_teardown_isolation_and_nonroot_image_uid_check(self) -> None:
+        from veronica.container_verifier import _assert_a3_image_nonroot, _teardown_a3_resources
+
+        seen = []
+
+        def fake_docker(args, *, timeout=0.0):
+            seen.append(list(args))
+            if args[:2] == ['network', 'rm']:
+                return subprocess.CompletedProcess(['docker', *args], 1, '', 'net timeout')
+            return subprocess.CompletedProcess(['docker', *args], 0, '', '')
+
+        with tempfile.TemporaryDirectory() as td:
+            pop = Path(td) / 'data_a'
+            pop.mkdir()
+            (pop / 'state.txt').write_text('x', encoding='utf-8')
+
+            # Earlier rm-network failure does not skip bind-dir cleanup or rmi, and raises teardown error if no primary error
+            with self.assertRaisesRegex(RuntimeError, 'a3-multi-replica-cleanup-failed:rm-network'):
+                _teardown_a3_resources(
+                    fake_docker,
+                    containers=['c1'],
+                    net_name='n1',
+                    network_created=True,
+                    bind_dirs=(pop,),
+                    image_tag='tag:1',
+                    remove_image=True,
+                    image_built=True,
+                    prefix='a3-multi-replica',
+                )
+            flat = [' '.join(cmd) for cmd in seen]
+            self.assertTrue(any('veronica_cleanup_0' in s for s in flat))
+            self.assertTrue(any('rmi -f tag:1' in s for s in flat))
+
+            # Inside an active exception, teardown preserves the primary error instead of masking it
+            try:
+                try:
+                    raise ValueError('primary-probe-failure')
+                finally:
+                    _teardown_a3_resources(
+                        fake_docker,
+                        containers=['c1'],
+                        net_name='n1',
+                        network_created=True,
+                        bind_dirs=(pop,),
+                        image_tag='tag:1',
+                        remove_image=True,
+                        image_built=True,
+                        prefix='a3-multi-replica',
+                    )
+            except ValueError as err:
+                self.assertEqual(str(err), 'primary-probe-failure')
+
+        # Custom --image-tag running as uid 0 fails closed
+        def uid0_docker(args, *, timeout=0.0):
+            return subprocess.CompletedProcess(['docker', *args], 0, '0\n', '')
+
+        with self.assertRaisesRegex(RuntimeError, 'a3-multi-replica-image-must-be-nonroot'):
+            _assert_a3_image_nonroot(uid0_docker, 'bad:tag', 'a3-multi-replica')
+
 
 if __name__ == '__main__':
     unittest.main()

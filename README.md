@@ -126,7 +126,12 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 
 ## Validation
 
+On a fresh clone, hydrate the 9 locked contract artifacts first (`tools/contract/artifacts/` is gitignored) so `verify-production-readiness` and its integration test can run:
+
 ```bash
+# Restore SHA-256 locked contract artifacts (required on a clean checkout)
+python3 -B tools/contract/setup.py --download-artifacts-only
+
 # Dual-version Python integration suite (zero mandatory external deps)
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
@@ -137,7 +142,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for dual-Python, isolated-venv, PostgreSQL 16 zero-skip, and Option A3 container verification details.
+> To create the optional `tools/runtime/.venv` (ASGI + Ed25519 + PostgreSQL) from SHA-256 locked manifests instead of unpinned `pip`, run: `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`. See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for details.
 
 ---
 

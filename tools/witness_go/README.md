@@ -32,7 +32,7 @@ go build -o veronica-witness .
 | `verify-agent-audit` | Verification of Agent grant, usage, turn, and session erasure tombstones |
 | `verify-gate-submission` | Gate submission bundle schema and integrity verification |
 | `verify-handoff-packet` | Engineering handoff packet verification |
-| `verify-a3-container-stack` | Option A3 container and Kubernetes static contract report verification |
+| `verify-a3-container-stack` | Option A3 container stack report and embedded contract digest verification (run Python `verify-k8s-contracts` separately for Kubernetes manifests) |
 | `verify-c7-blockers` | Contract preflight blocker closure dossier verification |
 | `verify-kernel-freeze-chain` | Kernel freeze dependency chain verification |
 | `verify-gate-evidence` | Security / Reliability / Compatibility gate evidence verification |

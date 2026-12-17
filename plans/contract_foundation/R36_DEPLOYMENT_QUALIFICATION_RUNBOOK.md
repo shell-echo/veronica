@@ -47,7 +47,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-dep
 ## 3. 生产候选集群上线核查（Kubernetes Option A3 `deploy/k8s/`）
 
 1. **镜像与供应链验证**：
-   - 使用锁定 SHA256 依赖锁 [requirements.a3.lock.json](../../tools/runtime/requirements.a3.lock.json) 构建只读非 root 镜像 [Dockerfile.a3](../../Dockerfile.a3)，按镜像摘要（`@sha256:...`）固定至目标集群，禁止使用 `:latest` 标签与运行期 `pip install`。
+   - 使用锁定 SHA256 依赖锁 [requirements.a3.lock.json](../../tools/runtime/requirements.a3.lock.json) 基于 [Dockerfile](../../Dockerfile)（`--target a3`）构建只读非 root 镜像，按镜像摘要（`@sha256:...`）固定至目标集群，禁止使用 `:latest` 标签与运行期 `pip install`。
    - 上线前执行 `PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts` 确认 6 份清单摘要为 `sha256:8b3edd69...` 且零内联密钥。
 2. **TLS 与反向代理入口边界（对应 `DQ-02`）**：
    - 在 Ingress / 负载均衡层终止 TLS 1.3，向 Veronica 仅放行私网 HTTP `8080`；

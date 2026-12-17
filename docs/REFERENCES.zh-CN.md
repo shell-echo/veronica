@@ -31,4 +31,4 @@
 
 - **Agent 与编排生态**：[LangGraph](https://github.com/langchain-ai/langgraph)、[OpenAI Agents SDK](https://github.com/openai/openai-agents-python)、[Microsoft Agent Framework](https://github.com/microsoft/agent-framework)、[PydanticAI](https://github.com/pydantic/pydantic-ai)、[LlamaIndex](https://github.com/run-llama/llama_index)
 - **工作流与可观测性**：[Temporal](https://github.com/temporalio/temporal)、[OpenTelemetry](https://opentelemetry.io/)
-- **工作台与隔离生态**：[Dify](https://github.com/langgenius/dify)、[OpenHands](https://github.com/OpenHands/OpenHands)、[DeerFlow](https://github.com/bytedance/deer-flow)、[Magentic-UI](https://github.com/microsoft/magentic-ui)
+- **工作台与沙箱隔离生态**：[Dify](https://github.com/langgenius/dify)、[DeerFlow](https://github.com/bytedance/deer-flow)、[Magentic-UI](https://github.com/microsoft/magentic-ui)

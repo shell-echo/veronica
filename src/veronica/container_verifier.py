@@ -26,6 +26,7 @@ import re
 import secrets
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from typing import Optional
@@ -97,16 +98,19 @@ def _cleanup_container_bind_dirs(
 
     On Linux hosts, files/subdirectories created inside `/var/lib/veronica` by the container's
     non-root `veronica` UID cannot be unlinked by the unprivileged host runner UID during
-    `TemporaryDirectory` cleanup. Clearing entries from inside `image_tag` keeps cleanup
-    unprivileged (no root helper) while leaving empty `0o777` mountpoints for host removal.
+    `TemporaryDirectory` cleanup. Rejects symlink mount roots fail-closed and propagates any
+    Docker cleanup errors so teardown failures are never masked silently.
     """
     existing = []
     for raw_dir in dirs:
         p = Path(raw_dir)
-        try:
-            if p.is_dir() and any(p.iterdir()):
-                existing.append(p)
-        except OSError:
+        if p.is_symlink():
+            raise ValueError(f'container-cleanup-symlink-root-forbidden:{p}')
+        if not p.exists():
+            continue
+        if not p.is_dir():
+            raise ValueError(f'container-cleanup-non-dir-mount:{p}')
+        if any(p.iterdir()):
             existing.append(p)
     if not existing:
         return
@@ -120,35 +124,174 @@ def _cleanup_container_bind_dirs(
         'import os, pathlib, shutil, sys',
         'for root in sys.argv[1:]:',
         '    p = pathlib.Path(root)',
-        '    if not p.is_dir():',
+        '    if not p.is_dir() or p.is_symlink():',
         '        continue',
         '    for entry in list(p.iterdir()):',
         '        if entry.is_dir() and not entry.is_symlink():',
         '            for cur, _, _ in os.walk(entry):',
-        '                try:',
-        '                    os.chmod(cur, 0o700)',
-        '                except OSError:',
-        '                    pass',
-        '            shutil.rmtree(entry, ignore_errors=True)',
+        '                os.chmod(cur, 0o700)',
+        '            shutil.rmtree(entry, ignore_errors=False)',
         '        else:',
-        '            try:',
-        '                entry.unlink()',
-        '            except OSError:',
-        '                pass',
+        '            entry.unlink()',
     ])
-    try:
-        run_docker(
-            [
-                'run', '--rm',
-                '--cap-drop=ALL', '--security-opt=no-new-privileges',
-                *mounts,
-                '--entrypoint', '/opt/veronica-a3-venv/bin/python',
-                image_tag, '-B', '-c', clean_code, *targets,
-            ],
-            timeout=30.0,
-        )
-    except Exception:
-        pass
+    res = run_docker(
+        [
+            'run', '--rm',
+            '--cap-drop=ALL', '--security-opt=no-new-privileges',
+            *mounts,
+            '--entrypoint', '/opt/veronica-a3-venv/bin/python',
+            image_tag, '-B', '-c', clean_code, *targets,
+        ],
+        timeout=30.0,
+    )
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or '').strip()
+        raise RuntimeError(f'container-cleanup-failed:{res.returncode}:{detail}')
+
+
+def _assert_a3_image_nonroot(run_docker, image_tag: str, prefix: str) -> None:
+    """Verify the target A3 image runs as a non-zero UID before launching containers."""
+    uid_res = run_docker(
+        [
+            'run', '--rm',
+            '--entrypoint', '/opt/veronica-a3-venv/bin/python',
+            image_tag, '-B', '-c', 'import os; print(os.getuid())',
+        ],
+        timeout=30.0,
+    )
+    if uid_res.returncode != 0:
+        detail = (uid_res.stderr or uid_res.stdout or '').strip()
+        raise RuntimeError(f'{prefix}-image-uid-check-failed:{uid_res.returncode}:{detail}')
+    uid_text = uid_res.stdout.strip()
+    if not uid_text.isdigit() or int(uid_text) == 0:
+        raise RuntimeError(f'{prefix}-image-must-be-nonroot:{uid_text!r}')
+
+
+def _teardown_a3_resources(
+    run_docker,
+    *,
+    containers: list,
+    net_name: str,
+    network_created: bool,
+    bind_dirs: tuple,
+    image_tag: str,
+    remove_image: bool,
+    image_built: bool,
+    prefix: str,
+) -> None:
+    """Isolate each teardown phase so an earlier timeout/error never skips bind-dir or image cleanup."""
+    cleanup_errors = []
+
+    def _run_step(label: str, fn) -> None:
+        try:
+            fn()
+        except Exception as exc:
+            cleanup_errors.append(f'{label}:{exc}')
+
+    def _checked(args: list, timeout: float, label: str) -> None:
+        res = run_docker(args, timeout=timeout)
+        if res.returncode != 0:
+            detail = (res.stderr or res.stdout or '').strip()
+            raise RuntimeError(f'{label}-rc-{res.returncode}:{detail}')
+
+    if containers:
+        _run_step('rm-containers', lambda: _checked(['rm', '-f', *containers], 30.0, 'rm-containers'))
+    if network_created:
+        _run_step('rm-network', lambda: _checked(['network', 'rm', net_name], 20.0, 'rm-network'))
+    _run_step('cleanup-bind-dirs', lambda: _cleanup_container_bind_dirs(run_docker, image_tag, bind_dirs))
+    if remove_image and image_built:
+        _run_step('rmi-image', lambda: _checked(['rmi', '-f', image_tag], 30.0, 'rmi-image'))
+
+    if cleanup_errors and sys.exc_info()[1] is None:
+        raise RuntimeError(f'{prefix}-cleanup-failed:' + ';'.join(cleanup_errors))
+
+
+def _parse_dockerfile_stages(df_text: str) -> list:
+    """Parse multi-stage Dockerfile instructions into per-stage metadata and effective USER."""
+    logical_lines = []
+    buf = ''
+    for raw_line in df_text.splitlines():
+        stripped = raw_line.strip()
+        if not buf and (not stripped or stripped.startswith('#')):
+            continue
+        if stripped.endswith('\\'):
+            buf += stripped[:-1].rstrip() + ' '
+            continue
+        buf += stripped
+        if buf.strip():
+            logical_lines.append(buf.strip())
+        buf = ''
+    if buf.strip():
+        logical_lines.append(buf.strip())
+
+    stages = []
+    stage_users = {}
+    current = None
+    for line in logical_lines:
+        from_match = re.match(r'^FROM\s+(?:--platform=\S+\s+)?([^\s]+)(?:\s+[Aa][Ss]\s+([^\s]+))?$', line)
+        if from_match:
+            base_img = from_match.group(1)
+            stage_name = (from_match.group(2) or '').strip()
+            inherited_user = stage_users.get(base_img, '')
+            current = {
+                'name': stage_name,
+                'base': base_img,
+                'instructions': [line],
+                'raw_text': line,
+                'effective_user': inherited_user,
+                'has_healthcheck': False,
+            }
+            stages.append(current)
+            if stage_name:
+                stage_users[stage_name] = inherited_user
+            continue
+        if current is None:
+            continue
+        current['instructions'].append(line)
+        current['raw_text'] += '\n' + line
+        user_match = re.match(r'^USER\s+([^\s:]+)(?::[^\s]+)?$', line, re.IGNORECASE)
+        if user_match:
+            uid_name = user_match.group(1).strip()
+            current['effective_user'] = uid_name
+            if current['name']:
+                stage_users[current['name']] = uid_name
+        elif re.match(r'^HEALTHCHECK\s+NONE\b', line, re.IGNORECASE):
+            current['has_healthcheck'] = False
+        elif re.match(r'^HEALTHCHECK\b', line, re.IGNORECASE):
+            current['has_healthcheck'] = True
+    return stages
+
+
+def _parse_compose_services(compose_text: str) -> dict:
+    """Extract per-service YAML blocks under top-level `services:` without third-party YAML deps."""
+    lines = compose_text.splitlines()
+    services = {}
+    in_services = False
+    cur_name = None
+    cur_lines = []
+    for line in lines:
+        stripped = line.strip()
+        if not in_services:
+            if line == 'services:' or re.match(r'^services:\s*(?:#.*)?$', line):
+                in_services = True
+            continue
+        if stripped and not stripped.startswith('#') and not line[0].isspace():
+            if cur_name is not None:
+                services[cur_name] = '\n'.join(cur_lines)
+                cur_name = None
+                cur_lines = []
+            break
+        svc_match = re.match(r'^  ([A-Za-z0-9._-]+):\s*(?:#.*)?$', line)
+        if svc_match:
+            if cur_name is not None:
+                services[cur_name] = '\n'.join(cur_lines)
+            cur_name = svc_match.group(1)
+            cur_lines = [line]
+        elif cur_name is not None:
+            cur_lines.append(line)
+    if cur_name is not None:
+        services[cur_name] = '\n'.join(cur_lines)
+    return services
 
 
 def _find_free_port() -> int:
@@ -193,37 +336,58 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
     compose = compose_path.read_text(encoding='utf-8')
     dockerignore = dockerignore_path.read_text(encoding='utf-8')
 
-    # Dockerfile invariants
-    for req in (
-        'FROM python:3.13-slim',
-        'FROM app-base AS core',
-        'COPY modules /app/modules',
-        'USER veronica',
-        'chown -R veronica:veronica /var/lib/veronica',
-        'PYTHONDONTWRITEBYTECODE=1',
-        'HEALTHCHECK',
-        'veronica.cli',
-    ):
-        if req not in dockerfile:
-            raise ValueError(f'container-contract-dockerfile-missing:{req}')
+    # Stage-aware Dockerfile invariants (`app-base` -> `core`)
     if 'pip install' in dockerfile:
         raise ValueError('container-contract-dockerfile-forbidden-pip-install')
     if 'chown -R veronica:veronica /app' in dockerfile:
         raise ValueError('container-contract-dockerfile-app-must-be-readonly')
 
-    # five-process compose invariants
+    stages = _parse_dockerfile_stages(dockerfile)
+    stage_map = {st['name']: st for st in stages if st['name']}
+    app_base = stage_map.get('app-base')
+    core_stage = stage_map.get('core')
+    if app_base is None:
+        raise ValueError('container-contract-dockerfile-missing:FROM ... AS app-base')
+    if core_stage is None or core_stage['base'] != 'app-base':
+        raise ValueError('container-contract-dockerfile-missing:FROM app-base AS core')
+    if app_base['base'] != 'python:3.13-slim':
+        raise ValueError('container-contract-dockerfile-missing:FROM python:3.13-slim')
+    for req in (
+        'COPY modules /app/modules',
+        'USER veronica',
+        'chown -R veronica:veronica /var/lib/veronica',
+        'PYTHONDONTWRITEBYTECODE=1',
+    ):
+        if req not in app_base['raw_text']:
+            raise ValueError(f'container-contract-dockerfile-missing:{req}')
+    if app_base['effective_user'] != 'veronica':
+        raise ValueError(f"container-contract-dockerfile-nonroot-required:app-base:{app_base['effective_user']}")
+    if core_stage['effective_user'] != 'veronica':
+        raise ValueError(f"container-contract-dockerfile-nonroot-required:core:{core_stage['effective_user']}")
+    if not core_stage['has_healthcheck']:
+        raise ValueError('container-contract-dockerfile-missing:HEALTHCHECK')
+    if 'veronica.cli' not in core_stage['raw_text']:
+        raise ValueError('container-contract-dockerfile-missing:veronica.cli')
+
+    # Per-service five-process compose invariants
+    services = _parse_compose_services(compose)
     for svc in EXPECTED_SERVICES:
-        if f'  {svc}:' not in compose:
+        svc_block = services.get(svc)
+        if svc_block is None:
             raise ValueError(f'container-contract-compose-missing-service:{svc}')
+        if 'read_only: true' not in svc_block:
+            raise ValueError('container-contract-compose-missing-read-only')
+        if 'target: core' not in svc_block:
+            raise ValueError('container-contract-compose-missing-target-core')
+        if 'cap_drop:' not in svc_block or '- ALL' not in svc_block:
+            raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
+        if 'no-new-privileges:true' not in svc_block:
+            raise ValueError(f'container-contract-compose-missing-nnp:{svc}')
+        if 'VERONICA_INTERSERVICE_SECRET' not in svc_block:
+            raise ValueError('container-contract-compose-missing-secret-env')
     for vol in EXPECTED_VOLUMES:
         if f'  {vol}:' not in compose:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
-    if compose.count('read_only: true') < len(EXPECTED_SERVICES):
-        raise ValueError('container-contract-compose-missing-read-only')
-    if 'target: core' not in compose:
-        raise ValueError('container-contract-compose-missing-target-core')
-    if 'VERONICA_INTERSERVICE_SECRET' not in compose:
-        raise ValueError('container-contract-compose-missing-secret-env')
     if 'gateway_data' in compose:
         raise ValueError('container-contract-compose-gateway-must-be-stateless')
 
@@ -480,19 +644,27 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-missing-compose')
     compose_mt = compose_mt_path.read_text(encoding='utf-8')
 
+    mt_services = _parse_compose_services(compose_mt)
+    mt_block = mt_services.get('multitenant')
+    if mt_block is None:
+        raise ValueError('multitenant-container-contract-compose-missing:  multitenant:')
+
     for req in (
-        '  multitenant:',
         'target: core',
         'serve-multitenant',
         '--require-hmac',
         'read_only: true',
+        'cap_drop:',
+        '- ALL',
+        'no-new-privileges:true',
         'VERONICA_INTERSERVICE_SECRET',
         'VERONICA_INTERSERVICE_PREVIOUS_SECRET',
         'multitenant_data:/var/lib/veronica',
-        '  multitenant_data:',
     ):
-        if req not in compose_mt:
+        if req not in mt_block:
             raise ValueError(f'multitenant-container-contract-compose-missing:{req}')
+    if '  multitenant_data:' not in compose_mt:
+        raise ValueError('multitenant-container-contract-compose-missing:  multitenant_data:')
 
     contract_digests = {
         'dockerfile_sha256': base['contract_digests']['dockerfile_sha256'],
@@ -880,16 +1052,43 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-invalid-lock')
 
     df_text = dockerfile_path.read_text(encoding='utf-8')
+    if 'pip install' in df_text:
+        raise ValueError('a3-container-contract-dockerfile-forbidden-pip-install')
+    if 'chown -R veronica:veronica /app' in df_text:
+        raise ValueError('a3-container-contract-dockerfile-app-must-be-readonly')
+
+    stages = _parse_dockerfile_stages(df_text)
+    stage_map = {st['name']: st for st in stages if st['name']}
+    builder_base = stage_map.get('builder-base')
+    builder_a3 = stage_map.get('builder-a3')
+    app_base = stage_map.get('app-base')
+    a3_stage = stage_map.get('a3')
+
+    if app_base is None or app_base['effective_user'] != 'veronica':
+        raise ValueError('a3-container-contract-dockerfile-missing:USER veronica')
+    if builder_a3 is None or 'requirements.a3.lock.json' not in builder_a3['raw_text']:
+        raise ValueError('a3-container-contract-dockerfile-missing:requirements.a3.lock.json')
+    installer_present = (
+        ('install_a2_container_wheels.py' in builder_a3['raw_text'])
+        or (builder_base is not None and builder_a3['base'] == 'builder-base' and 'install_a2_container_wheels.py' in builder_base['raw_text'])
+    )
+    if not installer_present:
+        raise ValueError('a3-container-contract-dockerfile-missing:install_a2_container_wheels.py')
+    if a3_stage is None or a3_stage['base'] != 'app-base':
+        raise ValueError('a3-container-contract-dockerfile-missing:FROM app-base AS a3')
+    if a3_stage['effective_user'] != 'veronica':
+        raise ValueError(f"a3-container-contract-dockerfile-nonroot-required:{a3_stage['effective_user']}")
+    if not a3_stage['has_healthcheck']:
+        raise ValueError('a3-container-contract-dockerfile-missing:HEALTHCHECK')
     for token in (
-        'FROM app-base AS a3',
+        'COPY --from=builder-a3',
         'requirements.a3.lock.json',
-        'install_a2_container_wheels.py',
-        'USER veronica',
-        'HEALTHCHECK',
         'ENTRYPOINT ["/opt/veronica-a3-venv/bin/python"',
     ):
-        if token not in df_text:
+        if token not in a3_stage['raw_text']:
             raise ValueError(f'a3-container-contract-dockerfile-missing:{token}')
+    if not stages or stages[-1]['name'] != 'a3':
+        raise ValueError('a3-container-contract-dockerfile-default-target-must-be-a3')
 
     di_text = dockerignore_path.read_text(encoding='utf-8')
     for token in (
@@ -900,10 +1099,16 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
             raise ValueError(f'a3-container-contract-dockerignore-missing:{token}')
 
     comp_text = compose_path.read_text(encoding='utf-8')
+    a3_services = _parse_compose_services(comp_text)
+    pg_svc = a3_services.get('veronica-postgres')
+    app_svc = a3_services.get('veronica-a3')
+    if pg_svc is None or 'postgres:16-alpine' not in pg_svc:
+        raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
+    if app_svc is None:
+        raise ValueError('a3-container-contract-compose-missing:veronica-a3')
     for token in (
         'dockerfile: Dockerfile',
         'target: a3',
-        'postgres:16-alpine',
         'read_only: true',
         'cap_drop:',
         '- ALL',
@@ -913,7 +1118,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         'VERONICA_ED25519_PUBKEYS_FILE:?',
         'service_healthy',
     ):
-        if token not in comp_text:
+        if token not in app_svc:
             raise ValueError(f'a3-container-contract-compose-missing:{token}')
 
     body = {
@@ -979,16 +1184,24 @@ def verify_a3_container_stack(
 
     with tempfile.TemporaryDirectory(prefix='veronica_a3_verify_') as tmp_str:
         tmp_dir = Path(tmp_str)
+        created_containers = []
+        network_created = False
+        image_built = False
         try:
             if build:
                 b_res = _run_docker(['build', '-f', 'Dockerfile', '--target', 'a3', '-t', tag, '.'], timeout=300.0)
                 if b_res.returncode != 0:
                     raise RuntimeError(f'a3-container-build-failed:{b_res.returncode}:{b_res.stderr.strip()}')
+                image_built = True
+
+            _assert_a3_image_nonroot(_run_docker, tag, 'a3-container')
 
             n_res = _run_docker(['network', 'create', net_name], timeout=30.0)
             if n_res.returncode != 0:
                 raise RuntimeError(f'a3-container-network-failed:{n_res.returncode}:{n_res.stderr.strip()}')
+            network_created = True
 
+            created_containers.append(pg_name)
             pg_res = _run_docker(
                 [
                     'run', '-d', '--name', pg_name, '--network', net_name,
@@ -1051,6 +1264,8 @@ def verify_a3_container_stack(
             def _start_app(data_vol: Path) -> None:
                 data_vol.mkdir(parents=True, exist_ok=True)
                 os.chmod(str(data_vol), 0o777)
+                if app_name not in created_containers:
+                    created_containers.append(app_name)
                 a_res = _run_docker(
                     [
                         'run', '-d', '--name', app_name, '--network', net_name,
@@ -1149,6 +1364,7 @@ def verify_a3_container_stack(
             if k_res.returncode != 0:
                 raise RuntimeError(f'a3-container-sigkill-failed:{k_res.returncode}')
             _run_docker(['rm', '-f', app_name], timeout=20.0)
+            created_containers[:] = [c for c in created_containers if c != app_name]
             _start_app(tmp_dir / 'data2')
 
             probe2_code = (
@@ -1182,11 +1398,17 @@ def verify_a3_container_stack(
             ):
                 raise RuntimeError('a3-container-sigkill-digest-mismatch')
         finally:
-            _run_docker(['rm', '-f', app_name, pg_name], timeout=30.0)
-            _run_docker(['network', 'rm', net_name], timeout=20.0)
-            _cleanup_container_bind_dirs(_run_docker, tag, (tmp_dir / 'data1', tmp_dir / 'data2'))
-            if remove_image:
-                _run_docker(['rmi', '-f', tag], timeout=30.0)
+            _teardown_a3_resources(
+                _run_docker,
+                containers=created_containers,
+                net_name=net_name,
+                network_created=network_created,
+                bind_dirs=(tmp_dir / 'data1', tmp_dir / 'data2'),
+                image_tag=tag,
+                remove_image=remove_image,
+                image_built=image_built,
+                prefix='a3-container',
+            )
 
     body = {
         'format': A3_CONTAINER_STACK_FORMAT,
@@ -1435,12 +1657,15 @@ def verify_a3_multi_replica_stack(
     rep_a = f'veronica-a3-mr-a-{run_id}'
     rep_b = f'veronica-a3-mr-b-{run_id}'
     tag = image_tag or f'veronica-a3-mr-verify:{run_id}'
-    remove_image = image_tag is None
+    remove_image = image_tag is None and build
     pg_password = f'veronica-a3-mr-pg-{secrets.token_hex(12)}'
     pg_dsn = f'postgresql://veronica:{pg_password}@{pg_name}:5432/veronica_a3'
 
     with tempfile.TemporaryDirectory(prefix='veronica-a3-mr-') as td:
         tmp_dir = Path(td)
+        created_containers = []
+        network_created = False
+        image_built = False
         try:
             if build:
                 b_res = _run_docker(
@@ -1449,11 +1674,16 @@ def verify_a3_multi_replica_stack(
                 )
                 if b_res.returncode != 0:
                     raise RuntimeError(f'a3-multi-replica-build-failed:{b_res.returncode}:{b_res.stderr.strip()}')
+                image_built = True
+
+            _assert_a3_image_nonroot(_run_docker, tag, 'a3-multi-replica')
 
             n_res = _run_docker(['network', 'create', net_name], timeout=30.0)
             if n_res.returncode != 0:
                 raise RuntimeError(f'a3-multi-replica-network-failed:{n_res.returncode}:{n_res.stderr.strip()}')
+            network_created = True
 
+            created_containers.append(pg_name)
             pg_res = _run_docker(
                 [
                     'run', '-d', '--name', pg_name, '--network', net_name,
@@ -1515,6 +1745,8 @@ def verify_a3_multi_replica_stack(
             def _start_replica(name: str, data_vol: Path) -> None:
                 data_vol.mkdir(parents=True, exist_ok=True)
                 os.chmod(str(data_vol), 0o777)
+                if name not in created_containers:
+                    created_containers.append(name)
                 a_res = _run_docker(
                     [
                         'run', '-d', '--name', name, '--network', net_name,
@@ -1667,6 +1899,7 @@ def verify_a3_multi_replica_stack(
             if k_res.returncode != 0:
                 raise RuntimeError(f'a3-multi-replica-sigkill-failed:{k_res.returncode}')
             _run_docker(['rm', '-f', rep_a], timeout=20.0)
+            created_containers[:] = [c for c in created_containers if c != rep_a]
 
             failover_code = (
                 "import json, os, httpx\n"
@@ -1699,11 +1932,17 @@ def verify_a3_multi_replica_stack(
             ):
                 raise RuntimeError('a3-multi-replica-failover-digest-mismatch')
         finally:
-            _run_docker(['rm', '-f', rep_a, rep_b, pg_name], timeout=30.0)
-            _run_docker(['network', 'rm', net_name], timeout=20.0)
-            _cleanup_container_bind_dirs(_run_docker, tag, (tmp_dir / 'data_a', tmp_dir / 'data_b'))
-            if remove_image:
-                _run_docker(['rmi', '-f', tag], timeout=30.0)
+            _teardown_a3_resources(
+                _run_docker,
+                containers=created_containers,
+                net_name=net_name,
+                network_created=network_created,
+                bind_dirs=(tmp_dir / 'data_a', tmp_dir / 'data_b'),
+                image_tag=tag,
+                remove_image=remove_image,
+                image_built=image_built,
+                prefix='a3-multi-replica',
+            )
 
     body = {
         'format': A3_MULTI_REPLICA_FORMAT,

@@ -32,7 +32,7 @@ go build -o veronica-witness .
 | `verify-agent-audit` | 受治理 Agent 会话与擦除墓碑审计快照校验 |
 | `verify-gate-submission` | 门禁提交包结构与完整性校验 |
 | `verify-handoff-packet` | 工程移交数据包校验 |
-| `verify-a3-container-stack` | 容器与 Kubernetes 静态部署契约校验 |
+| `verify-a3-container-stack` | Option A3 容器栈验证报告与内置契约摘要校验（Kubernetes 清单契约请单独运行 Python CLI `verify-k8s-contracts`） |
 | `verify-c7-blockers` | 契约阻塞项核验报告校验 |
 | `verify-kernel-freeze-chain` | 内核冻结依赖链校验 |
 | `verify-gate-evidence` | 安全 / 可靠性 / 兼容性门禁证据包校验 |

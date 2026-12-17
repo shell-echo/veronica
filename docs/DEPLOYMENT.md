@@ -9,13 +9,13 @@ Veronica provides hardened container baselines, PostgreSQL 16 persistence, Kuber
 The repository provides a unified multi-target `Dockerfile` (non-root UID `10001`, read-only rootfs compatible, targets `core`, `a2`, and `a3`) and defaults the root `compose.yaml` to Option A3 (`a3` + PostgreSQL 16). Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
 
 ```bash
-VERONICA_POSTGRES_PASSWORD='<strong-password>' \
-VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
+export VERONICA_POSTGRES_PASSWORD='<strong-password>'
+export VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json
 docker compose up -d --build
 docker compose ps
 ```
 
-Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`.
+Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`. Across all four Compose definitions, Veronica application containers enforce non-root `USER veronica` (`10001`), `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` (the optional `postgres:16-alpine` service in `compose.yaml` uses standard upstream Postgres image settings and dedicated persistent database storage).
 
 Key CLI flags and environment variables:
 
@@ -42,7 +42,7 @@ Pre-flight checklist:
 
 1. Populate real Ed25519 public keys in your keyring `ConfigMap` or external KMS/Vault projection.
 2. Inject the real `VERONICA_AGENT_POSTGRES_DSN` via Kubernetes `Secret`.
-3. Update the container image reference and pull policy in `Deployment` for your registry.
+3. Update the container image reference and pull policy in `Deployment` for your registry (build with `docker build --target a3 -f Dockerfile .`; `deploy/k8s/README.md` retains historical `Dockerfile.a3` wording inside the hashed K8s contract set).
 
 > **Multi-Replica Shared State**: With `VERONICA_AGENT_POSTGRES_DSN` (or `VERONICA_POSTGRES_DSN`), Agent grants/sessions/audit, WorkOrder state, module lifecycle, and anti-replay nonces synchronize across PostgreSQL with `pg_advisory_lock` fencing for stateless multi-replica Kubernetes deployments.
 

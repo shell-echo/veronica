@@ -7,7 +7,7 @@ This guide walks through running Veronica locally, launching the zero-CDN Web Wo
 ## Prerequisites
 
 - **Core Runtime & Tests**: Python 3.9+ (Python 3.13 recommended), **zero third-party dependencies**.
-- **Optional Production Stack (ASGI + Ed25519 + PostgreSQL)**: `uvicorn`, `cryptography`, `httpx`, and `asyncpg`, installable into the isolated environment `tools/runtime/.venv`.
+- **Optional Production Stack (ASGI + Ed25519 + PostgreSQL)**: `uvicorn`, `cryptography`, `httpx`, and `asyncpg`, installable separately into the isolated environment `tools/runtime/.venv` (not checked into Git) via `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`.
 - **Offline Cross-Language Witness (Optional)**: Go 1.22+ (zero external module dependencies).
 
 ## 1. Launch the Built-In Web Workbench
@@ -106,7 +106,12 @@ Only modules explicitly admitted for `tenant-demo` appear in `tools/list` and ex
 
 ## 5. Run the Test Suites
 
+On a clean checkout without cached `tools/contract/artifacts/`, restore the 9 SHA-256 locked contract artifacts first before running tests that exercise `verify-production-readiness`:
+
 ```bash
+# Restore SHA-256 locked contract artifacts (required on a fresh clone)
+python3 -B tools/contract/setup.py --download-artifacts-only
+
 # Full Python integration suite (zero third-party deps)
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 

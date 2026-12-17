@@ -9,13 +9,13 @@ Veronica 提供面向生产的非 root 只读容器基线、PostgreSQL 16 持久
 仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的 Option A3（`a3` + PostgreSQL 16）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
 
 ```bash
-VERONICA_POSTGRES_PASSWORD='<strong-password>' \
-VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json \
+export VERONICA_POSTGRES_PASSWORD='<strong-password>'
+export VERONICA_ED25519_PUBKEYS_FILE=/path/to/ed25519_pubkeys.json
 docker compose up -d --build
 docker compose ps
 ```
 
-其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。
+其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。四套清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`compose.yaml` 中的 `postgres:16-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。
 
 常用 CLI 参数与环境变量：
 
@@ -42,7 +42,7 @@ docker compose ps
 
 1. 将真实 Ed25519 公钥写入公钥环 ConfigMap 或外部密钥管理系统（替换示例占位值）。
 2. 通过 Secret 注入真实 `VERONICA_AGENT_POSTGRES_DSN`，确保容器可访问受保护的 PostgreSQL 实例。
-3. 按目标环境镜像仓库地址更新 `Deployment` 中的容器镜像标签与拉取策略。
+3. 按目标环境镜像仓库地址更新 `Deployment` 中的容器镜像标签与拉取策略（镜像统一通过 `docker build --target a3 -f Dockerfile .` 构建；`deploy/k8s/README.md` 为满足已归档 `k8s_a3_contracts_digest` 摘要绑定保留历史 `Dockerfile.a3` 称谓）。
 
 > **多副本共享状态说明**：启用 `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`）后，Agent 授权/会话/审计、工作单状态、受治理模块生命周期与分布式防重放 Nonce 均自动统一同步至共享 PostgreSQL，并经由 `pg_advisory_lock` 实现跨副本序列化，可直接支撑 Kubernetes 多副本无状态部署。
 

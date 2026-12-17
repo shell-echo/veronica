@@ -518,6 +518,25 @@ def _compose_list_contains(svc: dict, key: str, expected_item: str) -> bool:
     return any(isinstance(item, str) and item == expected_item for item in val)
 
 
+def _check_compose_service_isolation(
+    svc_cfg: dict,
+    *,
+    prefix: str,
+    service_suffix: str = '',
+    forbid_user: bool = True,
+) -> None:
+    """Enforce fail-closed no-inheritance, non-root user, and privilege guards on a Compose service."""
+    sfx = f':{service_suffix}' if service_suffix else ''
+    if 'extends' in svc_cfg:
+        raise ValueError(f'{prefix}-extends-forbidden{sfx}')
+    if forbid_user and 'user' in svc_cfg:
+        raise ValueError(f'{prefix}-user-forbidden{sfx}')
+    if 'privileged' in svc_cfg and svc_cfg['privileged'] != 'false':
+        raise ValueError(f'{prefix}-privileged-forbidden{sfx}')
+    if 'cap_add' in svc_cfg:
+        raise ValueError(f'{prefix}-cap-add-forbidden{sfx}')
+
+
 def _find_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(('127.0.0.1', 0))
@@ -595,8 +614,23 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
 
     # Per-service five-process compose invariants (nested YAML mapping/list aware)
     comp_doc = _parse_compose_doc(compose)
+    if 'include' in comp_doc:
+        raise ValueError('container-contract-compose-include-forbidden')
     services = comp_doc.get('services') if isinstance(comp_doc.get('services'), dict) else {}
     top_volumes = comp_doc.get('volumes') if isinstance(comp_doc.get('volumes'), dict) else {}
+    gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
+    has_gateway_data_ref = (
+        'gateway_data' in top_volumes
+        or any(k in gateway_cfg for k in ('volumes', 'volumes_from', 'extends', 'tmpfs', 'configs', 'secrets'))
+        or any(
+            isinstance(scfg, dict)
+            and isinstance(scfg.get('volumes'), list)
+            and any(isinstance(v, str) and v.split(':', 1)[0] == 'gateway_data' for v in scfg['volumes'])
+            for scfg in services.values()
+        )
+    )
+    if has_gateway_data_ref:
+        raise ValueError('container-contract-compose-gateway-must-be-stateless')
     for svc in EXPECTED_SERVICES:
         svc_cfg = services.get(svc)
         if not isinstance(svc_cfg, dict):
@@ -612,28 +646,17 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
         if not _compose_list_contains(svc_cfg, 'security_opt', 'no-new-privileges:true'):
             raise ValueError(f'container-contract-compose-missing-nnp:{svc}')
-        if 'privileged' in svc_cfg and svc_cfg['privileged'] != 'false':
-            raise ValueError(f'container-contract-compose-privileged-forbidden:{svc}')
-        if 'cap_add' in svc_cfg:
-            raise ValueError(f'container-contract-compose-cap-add-forbidden:{svc}')
+        _check_compose_service_isolation(
+            svc_cfg,
+            prefix='container-contract-compose',
+            service_suffix=svc,
+            forbid_user=True,
+        )
         if 'VERONICA_INTERSERVICE_SECRET' not in _compose_env_keys(svc_cfg):
             raise ValueError('container-contract-compose-missing-secret-env')
     for vol in EXPECTED_VOLUMES:
         if vol not in top_volumes:
             raise ValueError(f'container-contract-compose-missing-volume:{vol}')
-    gateway_cfg = services.get('gateway') if isinstance(services.get('gateway'), dict) else {}
-    has_gateway_data_ref = (
-        'gateway_data' in top_volumes
-        or any(k in gateway_cfg for k in ('volumes', 'volumes_from', 'extends', 'tmpfs', 'configs', 'secrets'))
-        or any(
-            isinstance(scfg, dict)
-            and isinstance(scfg.get('volumes'), list)
-            and any(isinstance(v, str) and v.split(':', 1)[0] == 'gateway_data' for v in scfg['volumes'])
-            for scfg in services.values()
-        )
-    )
-    if has_gateway_data_ref:
-        raise ValueError('container-contract-compose-gateway-must-be-stateless')
 
     # .dockerignore invariants
     ignore_lines = {line.strip() for line in dockerignore.splitlines() if line.strip() and not line.strip().startswith('#')}
@@ -889,6 +912,8 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
     compose_mt = compose_mt_path.read_text(encoding='utf-8')
 
     mt_doc = _parse_compose_doc(compose_mt)
+    if 'include' in mt_doc:
+        raise ValueError('multitenant-container-contract-compose-include-forbidden')
     mt_services = mt_doc.get('services') if isinstance(mt_doc.get('services'), dict) else {}
     mt_volumes = mt_doc.get('volumes') if isinstance(mt_doc.get('volumes'), dict) else {}
     mt_cfg = mt_services.get('multitenant')
@@ -912,10 +937,11 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(mt_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('multitenant-container-contract-compose-missing:no-new-privileges:true')
-    if 'privileged' in mt_cfg and mt_cfg['privileged'] != 'false':
-        raise ValueError('multitenant-container-contract-compose-privileged-forbidden')
-    if 'cap_add' in mt_cfg:
-        raise ValueError('multitenant-container-contract-compose-cap-add-forbidden')
+    _check_compose_service_isolation(
+        mt_cfg,
+        prefix='multitenant-container-contract-compose',
+        forbid_user=True,
+    )
     mt_env_keys = _compose_env_keys(mt_cfg)
     for req_env in ('VERONICA_INTERSERVICE_SECRET', 'VERONICA_INTERSERVICE_PREVIOUS_SECRET'):
         if req_env not in mt_env_keys:
@@ -1359,15 +1385,19 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
 
     comp_text = compose_path.read_text(encoding='utf-8')
     a3_doc = _parse_compose_doc(comp_text)
+    if 'include' in a3_doc:
+        raise ValueError('a3-container-contract-compose-include-forbidden')
     a3_services = a3_doc.get('services') if isinstance(a3_doc.get('services'), dict) else {}
     pg_cfg = a3_services.get('veronica-postgres')
     app_cfg = a3_services.get('veronica-a3')
     if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':
         raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
-    if 'privileged' in pg_cfg and pg_cfg['privileged'] != 'false':
-        raise ValueError('a3-container-contract-compose-privileged-forbidden:veronica-postgres')
-    if 'cap_add' in pg_cfg:
-        raise ValueError('a3-container-contract-compose-cap-add-forbidden:veronica-postgres')
+    _check_compose_service_isolation(
+        pg_cfg,
+        prefix='a3-container-contract-compose',
+        service_suffix='veronica-postgres',
+        forbid_user=False,
+    )
     if not isinstance(app_cfg, dict):
         raise ValueError('a3-container-contract-compose-missing:veronica-a3')
     a3_build = app_cfg.get('build')
@@ -1383,10 +1413,11 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(app_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
-    if 'privileged' in app_cfg and app_cfg['privileged'] != 'false':
-        raise ValueError('a3-container-contract-compose-privileged-forbidden')
-    if 'cap_add' in app_cfg:
-        raise ValueError('a3-container-contract-compose-cap-add-forbidden')
+    _check_compose_service_isolation(
+        app_cfg,
+        prefix='a3-container-contract-compose',
+        forbid_user=True,
+    )
     pg_env = pg_cfg.get('environment') if isinstance(pg_cfg.get('environment'), dict) else {}
     pg_pw_val = pg_env.get('POSTGRES_PASSWORD')
     if not isinstance(pg_pw_val, str) or re.fullmatch(r'\$\{VERONICA_POSTGRES_PASSWORD:\?[^{}]+\}', pg_pw_val) is None:

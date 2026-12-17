@@ -612,7 +612,7 @@ def validate_container_packaging_contracts(repo_root: Path) -> dict:
             raise ValueError(f'container-contract-compose-missing-cap-drop:{svc}')
         if not _compose_list_contains(svc_cfg, 'security_opt', 'no-new-privileges:true'):
             raise ValueError(f'container-contract-compose-missing-nnp:{svc}')
-        if svc_cfg.get('privileged') == 'true':
+        if 'privileged' in svc_cfg and svc_cfg['privileged'] != 'false':
             raise ValueError(f'container-contract-compose-privileged-forbidden:{svc}')
         if 'cap_add' in svc_cfg:
             raise ValueError(f'container-contract-compose-cap-add-forbidden:{svc}')
@@ -912,7 +912,7 @@ def validate_multitenant_container_contracts(repo_root: Path) -> dict:
         raise ValueError('multitenant-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(mt_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('multitenant-container-contract-compose-missing:no-new-privileges:true')
-    if mt_cfg.get('privileged') == 'true':
+    if 'privileged' in mt_cfg and mt_cfg['privileged'] != 'false':
         raise ValueError('multitenant-container-contract-compose-privileged-forbidden')
     if 'cap_add' in mt_cfg:
         raise ValueError('multitenant-container-contract-compose-cap-add-forbidden')
@@ -1364,6 +1364,10 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     app_cfg = a3_services.get('veronica-a3')
     if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':
         raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
+    if 'privileged' in pg_cfg and pg_cfg['privileged'] != 'false':
+        raise ValueError('a3-container-contract-compose-privileged-forbidden:veronica-postgres')
+    if 'cap_add' in pg_cfg:
+        raise ValueError('a3-container-contract-compose-cap-add-forbidden:veronica-postgres')
     if not isinstance(app_cfg, dict):
         raise ValueError('a3-container-contract-compose-missing:veronica-a3')
     a3_build = app_cfg.get('build')
@@ -1379,7 +1383,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError('a3-container-contract-compose-missing:- ALL')
     if not _compose_list_contains(app_cfg, 'security_opt', 'no-new-privileges:true'):
         raise ValueError('a3-container-contract-compose-missing:no-new-privileges:true')
-    if app_cfg.get('privileged') == 'true':
+    if 'privileged' in app_cfg and app_cfg['privileged'] != 'false':
         raise ValueError('a3-container-contract-compose-privileged-forbidden')
     if 'cap_add' in app_cfg:
         raise ValueError('a3-container-contract-compose-cap-add-forbidden')

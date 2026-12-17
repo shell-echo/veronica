@@ -719,11 +719,49 @@ class TestContainerVerifier(unittest.TestCase):
 
             for priv_cfg, err_re in (
                 ('    privileged: true\n', 'container-contract-compose-privileged-forbidden:bp03'),
+                ('    privileged: True\n', 'container-contract-compose-privileged-forbidden:bp03'),
+                ('    privileged: ${REVIEW_FLAG:-true}\n', 'container-contract-compose-privileged-forbidden:bp03'),
                 ('    cap_add: [SYS_ADMIN]\n', 'container-contract-compose-cap-add-forbidden:bp03'),
             ):
                 fp_p.write_text(orig_fp.replace('    read_only: true\n', priv_cfg + '    read_only: true\n', 1), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, err_re):
                     validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp.replace('    read_only: true\n', '    privileged: false\n    read_only: true\n', 1), encoding='utf-8')
+            validate_container_packaging_contracts(root)
+            fp_p.write_text(orig_fp, encoding='utf-8')
+
+            for priv_cfg, err_re in (
+                ('    privileged: true\n', 'multitenant-container-contract-compose-privileged-forbidden'),
+                ('    privileged: True\n', 'multitenant-container-contract-compose-privileged-forbidden'),
+                ('    privileged: ${REVIEW_FLAG:-true}\n', 'multitenant-container-contract-compose-privileged-forbidden'),
+                ('    cap_add: [SYS_ADMIN]\n', 'multitenant-container-contract-compose-cap-add-forbidden'),
+            ):
+                mt_p.write_text(orig_mt.replace('    read_only: true\n', priv_cfg + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_re):
+                    validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt.replace('    read_only: true\n', '    privileged: false\n    read_only: true\n', 1), encoding='utf-8')
+            validate_multitenant_container_contracts(root)
+            mt_p.write_text(orig_mt, encoding='utf-8')
+
+            for priv_cfg, err_re in (
+                ('    privileged: true\n', 'a3-container-contract-compose-privileged-forbidden'),
+                ('    privileged: True\n', 'a3-container-contract-compose-privileged-forbidden'),
+                ('    privileged: ${REVIEW_FLAG:-true}\n', 'a3-container-contract-compose-privileged-forbidden'),
+                ('    cap_add: [SYS_ADMIN]\n', 'a3-container-contract-compose-cap-add-forbidden'),
+            ):
+                a3_p.write_text(orig_a3.replace('    read_only: true\n', priv_cfg + '    read_only: true\n', 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_re):
+                    validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3.replace('    read_only: true\n', '    privileged: false\n    read_only: true\n', 1), encoding='utf-8')
+            validate_a3_container_contracts(root)
+            for pg_priv_cfg, err_re in (
+                ('    privileged: true\n', 'a3-container-contract-compose-privileged-forbidden:veronica-postgres'),
+                ('    cap_add: [SYS_ADMIN]\n', 'a3-container-contract-compose-cap-add-forbidden:veronica-postgres'),
+            ):
+                a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n' + pg_priv_cfg, 1), encoding='utf-8')
+                with self.assertRaisesRegex(ValueError, err_re):
+                    validate_a3_container_contracts(root)
+            a3_p.write_text(orig_a3, encoding='utf-8')
 
             for gw_extra in ('    configs: [c1]\n', '    secrets: [s1]\n'):
                 fp_p.write_text(orig_fp.replace('    depends_on:\n', gw_extra + '    depends_on:\n', 1), encoding='utf-8')

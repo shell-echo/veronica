@@ -16,7 +16,8 @@
 
 | 优先级 | 方向 | 目标 |
 |---|---|---|
-| 中 | 受控实时会话代理（WebRTC 架构边界） | 由外部独立的 Realtime Session Broker 承担 WebRTC 媒体与 DataChannel 协商，经短时受治理令牌向 Veronica 零依赖内核申报运行意图与用量审计，不在核心运行时内嵌音视频媒体栈 |
+| 中 | 受治理交互会话控制面（Interactive Control Plane） | 在独立原型契约与零依赖内核中演进有界会话租约、与普通请求共享 `BP03R1` 权威的连续预算窗口/检查点、`ControlEpoch` 人类接管屏障、一次性 `ActionPermit`、分离观察/引导/输入权限的 RBAC 约束、`BP03R2` 原始媒体零落盘边界及独立版本化 Go Witness 离线证据校验 |
+| 中 | 外部 Realtime Broker 与桌面沙箱参考接入 | 实现解耦的外部 **Realtime Session Broker**（先落地有界 Server-to-Server WebSocket 实时传输，再按需评估可选 WebRTC 客户端协商）与 **Desktop Control Sandbox** 适配器（沿“只读观察 → 非交互式 Overlay 视觉引导 → 可中断有限键鼠输入”路线演进，并明确要求具备本地立即停止与可强制执行的预算上限） |
 | 中 | 可选 Redis 防重放与流租约适配器 | 在现有 `NonceStorePort`（内存 / SQLite WAL / PostgreSQL）与进程内背压计数基础上，为超高 QPS 网关提供可选 Redis 适配器 |
 | 中 | 独立分发包与版本演进 | 在下一契约基线周期中打包独立发布 wheel（当前仓库运行已支持自动路径发现、`VERONICA_CONTRACT_ROOT` 覆盖与 `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1` 显式关闭） |
 | 中 | 扩展协议与第三方模块容器沙箱 | 按需扩展更多受治理模块、为第三方不可信模块提供容器/微虚拟机级强隔离，并在未来依赖锁集评估按需纳入 `websockets`/`wsproto` 网络协议包 |

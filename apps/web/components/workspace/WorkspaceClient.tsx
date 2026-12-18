@@ -95,10 +95,13 @@ interface PendingHitlRequest {
   sessionId: string;
   prompt: string;
   model: string;
+  taskTag: string;
   tools: string[];
   gatedTools: string[];
   grantId: string;
 }
+
+const AUTO_ROUTE_MODEL = '__auto__';
 
 type InspectorTab = 'tree' | 'artifacts' | 'tools';
 
@@ -132,6 +135,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [newSessionId, setNewSessionId] = useState('');
   const [newSessionGrant, setNewSessionGrant] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
+  const [selectedTaskTag, setSelectedTaskTag] = useState('');
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
   const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
@@ -239,7 +243,12 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   }, [grants, activeGrants, sessionDetail?.grant_id, newSessionGrant]);
 
   useEffect(() => {
-    if (currentGrant && currentGrant.allowed_models.length > 0 && !currentGrant.allowed_models.includes(selectedModel)) {
+    if (
+      selectedModel !== AUTO_ROUTE_MODEL &&
+      currentGrant &&
+      currentGrant.allowed_models.length > 0 &&
+      !currentGrant.allowed_models.includes(selectedModel)
+    ) {
       setSelectedModel(currentGrant.allowed_models[0]);
     }
   }, [currentGrant, selectedModel]);
@@ -330,6 +339,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     model: string,
     toolsList: string[],
     hitlApproved = false,
+    taskTag = '',
   ) => {
     if (!targetSessionId || streaming) return;
     setBannerError(null);
@@ -364,7 +374,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           credentials: 'same-origin',
           headers,
           body: JSON.stringify({
-            model,
+            ...(model === AUTO_ROUTE_MODEL
+              ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
+              : { model }),
             message: userPrompt,
             work_order_id: `wo-${targetSessionId}`,
             max_tokens: 512,
@@ -405,6 +417,25 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
             ...prev.slice(0, 15),
           ]);
+        } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
+          const mr = payload.model_resolution as Record<string, unknown> | undefined;
+          if (mr && typeof mr === 'object') {
+            const ruleName = String(mr.matched_rule_id ?? mr.model_role ?? 'auto');
+            const roleName = String(mr.model_role ?? '');
+            const execModel = String(mr.executed_model_id ?? mr.model_id ?? '');
+            const execProv = String(mr.executed_provider_id ?? mr.provider_id ?? '');
+            const failoverUsed = mr.failover_used === true;
+            if (execModel && execProv) {
+              setBannerInfo(
+                t(failoverUsed ? 'workspace.infoAutoRoutedFailover' : 'workspace.infoAutoRouted', {
+                  rule: ruleName,
+                  role: roleName,
+                  model: execModel,
+                  provider: execProv,
+                }),
+              );
+            }
+          }
         } else if (ev.event === 'error' || ev.json.event_type === 'error') {
           setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
         } else if (ev.event === 'cancelled' || ev.json.event_type === 'cancelled') {
@@ -437,13 +468,14 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         sessionId: selectedSessionId,
         prompt: prompt.trim(),
         model,
+        taskTag: selectedTaskTag,
         tools: [...enabledTools],
         gatedTools,
         grantId: currentGrant?.grant_id ?? '--',
       });
       return;
     }
-    await executeStreamingTurn(selectedSessionId, prompt.trim(), model, enabledTools, false);
+    await executeStreamingTurn(selectedSessionId, prompt.trim(), model, enabledTools, false, selectedTaskTag);
   };
 
   const approveHitl = async () => {
@@ -463,7 +495,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       },
       ...prev.slice(0, 15),
     ]);
-    await executeStreamingTurn(req.sessionId, req.prompt, req.model, req.tools, true);
+    await executeStreamingTurn(req.sessionId, req.prompt, req.model, req.tools, true, req.taskTag);
   };
 
   const rejectHitl = () => {
@@ -616,17 +648,31 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
             </p>
           </div>
-          <NativeSelect
-            value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="h-8 w-auto min-w-[150px] font-mono text-xs"
-          >
-            {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="flex flex-wrap items-center gap-2">
+            <NativeSelect
+              value={selectedModel}
+              onChange={(e) => setSelectedModel(e.target.value)}
+              className="h-8 w-auto min-w-[180px] font-mono text-xs"
+            >
+              <option value={AUTO_ROUTE_MODEL}>{t('workspace.autoRouteOption')}</option>
+              {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </NativeSelect>
+            {selectedModel === AUTO_ROUTE_MODEL && (
+              <NativeSelect
+                value={selectedTaskTag}
+                onChange={(e) => setSelectedTaskTag(e.target.value)}
+                className="h-8 w-auto min-w-[150px] font-mono text-xs"
+              >
+                <option value="">{t('workspace.taskTagDefault')}</option>
+                <option value="deep_analysis">{t('workspace.taskTagDeepAnalysis')}</option>
+                <option value="fast_triage">{t('workspace.taskTagFastTriage')}</option>
+              </NativeSelect>
+            )}
+          </div>
         </div>
 
         {(bannerError || bannerInfo) && (

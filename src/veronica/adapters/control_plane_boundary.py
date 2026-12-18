@@ -65,7 +65,10 @@ _ENV_VAR_RE = re.compile(r'^[A-Z][A-Z0-9_]{1,63}\Z')
 _MODEL_PATTERN_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,126}\*?\Z')
 _OFFERING_MODEL_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z')
 _PROVIDER_KINDS: Tuple[str, ...] = ('openai_compat', 'stub')
+SELECTION_STRATEGIES: Tuple[str, ...] = ('priority', 'lowest_cost', 'lowest_latency', 'highest_capacity')
+_ROUTING_SURFACES: Tuple[str, ...] = ('sync', 'sse', 'ws')
 _MAX_DESCRIPTION_LEN = 512
+CONTROL_PLANE_UNSET: Any = object()
 
 BUILTIN_MODEL_ROLES: Tuple[Mapping[str, Any], ...] = (
     {
@@ -661,10 +664,100 @@ class ControlPlaneStorePort(Protocol):
         required_completion_mode: Optional[str] = None,
         allowed_models: Optional[List[str]] = None,
         explicit_model: Optional[str] = None,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
     ) -> dict:
         ...
 
     def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
+        ...
+
+    def create_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        display_name: str,
+        priority: int = 100,
+        tenant_scope: Optional[str] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: str,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def get_routing_rule(self, rule_id: str) -> Optional[dict]:
+        ...
+
+    def list_routing_rules(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        ...
+
+    def update_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        priority: Optional[int] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: Optional[str] = None,
+        selection_strategy: Optional[str] = None,
+        required_tier: Any = CONTROL_PLANE_UNSET,
+        min_context_window: Any = CONTROL_PLANE_UNSET,
+        max_cost_per_1k_tokens: Any = CONTROL_PLANE_UNSET,
+        max_latency_ms: Any = CONTROL_PLANE_UNSET,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        description: Any = CONTROL_PLANE_UNSET,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def delete_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def evaluate_routing_rules(
+        self,
+        *,
+        tenant_id: str,
+        task_tag: Optional[str] = None,
+        has_tools: bool = False,
+        input_modalities: Optional[List[str]] = None,
+        execution_surface: Optional[str] = None,
+        prompt_chars: int = 0,
+        allowed_models: Optional[List[str]] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
+    ) -> dict:
         ...
 
     def close(self) -> None:
@@ -874,6 +967,135 @@ def _validate_priority(value: object) -> int:
     return value
 
 
+def _validate_selection_strategy(value: object) -> str:
+    if not isinstance(value, str) or value.strip().lower() not in SELECTION_STRATEGIES:
+        raise ValueError(f'control-plane-invalid-selection-strategy:{value}')
+    return value.strip().lower()
+
+
+def _validate_tier(value: object) -> str:
+    if value is None or value == '':
+        return 'balanced'
+    return _validate_capability_token(value, 'tier')
+
+
+def _validate_optional_tier(value: object) -> Optional[str]:
+    if value is None or value == '':
+        return None
+    return _validate_capability_token(value, 'required_tier')
+
+
+def _validate_cost_per_1k_tokens(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError('control-plane-invalid-cost-per-1k-tokens')
+    try:
+        val = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('control-plane-invalid-cost-per-1k-tokens') from exc
+    if not math.isfinite(val) or val < 0.0 or val > 10_000.0:
+        raise ValueError('control-plane-invalid-cost-per-1k-tokens')
+    return round(val, 6)
+
+
+def _validate_optional_max_cost(value: object) -> Optional[float]:
+    if value is None or value == '':
+        return None
+    return _validate_cost_per_1k_tokens(value)
+
+
+def _validate_latency_ms(value: object) -> int:
+    if type(value) is not int or value < 0 or value > 600_000:
+        raise ValueError('control-plane-invalid-latency-ms')
+    return value
+
+
+def _validate_optional_min_context_window(value: object) -> Optional[int]:
+    if type(value) is bool:
+        raise ValueError('control-plane-invalid-context-window')
+    if value is None or value == '' or (type(value) is int and value == 0):
+        return None
+    return _validate_context_window(value)
+
+
+def _validate_optional_max_latency_ms(value: object) -> Optional[int]:
+    if type(value) is bool:
+        raise ValueError('control-plane-invalid-max-latency-ms')
+    if value is None or value == '' or (type(value) is int and value == 0):
+        return None
+    val = _validate_latency_ms(value)
+    if val < 1:
+        raise ValueError('control-plane-invalid-max-latency-ms')
+    return val
+
+
+def _validate_routing_match(raw: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        raise ValueError('control-plane-invalid-routing-match')
+    allowed_keys = {
+        'task_tag', 'has_tools', 'input_modalities_contains',
+        'execution_surface', 'min_prompt_chars', 'max_prompt_chars',
+    }
+    unknown = sorted(set(raw.keys()) - allowed_keys)
+    if unknown:
+        raise ValueError(f'control-plane-invalid-routing-match-field:{unknown[0]}')
+    out: Dict[str, Any] = {}
+    if 'task_tag' in raw and raw['task_tag'] is not None and raw['task_tag'] != '':
+        out['task_tag'] = _validate_capability_token(raw['task_tag'], 'task_tag')
+    if 'has_tools' in raw and raw['has_tools'] is not None:
+        if type(raw['has_tools']) is not bool:
+            raise ValueError('control-plane-invalid-routing-match-has-tools')
+        out['has_tools'] = raw['has_tools']
+    if 'input_modalities_contains' in raw and raw['input_modalities_contains'] is not None:
+        mods = _validate_capability_token_list(raw['input_modalities_contains'], 'input_modalities_contains', allow_empty=True)
+        if mods:
+            out['input_modalities_contains'] = mods
+    if 'execution_surface' in raw and raw['execution_surface'] is not None and raw['execution_surface'] != '':
+        surf = str(raw['execution_surface']).strip().lower()
+        if surf not in _ROUTING_SURFACES:
+            raise ValueError(f'control-plane-invalid-routing-match-surface:{surf}')
+        out['execution_surface'] = surf
+    min_c: Optional[int] = None
+    max_c: Optional[int] = None
+    if 'min_prompt_chars' in raw and raw['min_prompt_chars'] is not None:
+        if type(raw['min_prompt_chars']) is not int or raw['min_prompt_chars'] < 0 or raw['min_prompt_chars'] > 10_000_000:
+            raise ValueError('control-plane-invalid-routing-match-min-prompt-chars')
+        min_c = raw['min_prompt_chars']
+        out['min_prompt_chars'] = min_c
+    if 'max_prompt_chars' in raw and raw['max_prompt_chars'] is not None:
+        if type(raw['max_prompt_chars']) is not int or raw['max_prompt_chars'] < 0 or raw['max_prompt_chars'] > 10_000_000:
+            raise ValueError('control-plane-invalid-routing-match-max-prompt-chars')
+        max_c = raw['max_prompt_chars']
+        out['max_prompt_chars'] = max_c
+    if min_c is not None and max_c is not None and min_c > max_c:
+        raise ValueError('control-plane-invalid-routing-match-prompt-char-range')
+    return out
+
+
+def _offering_strategy_rank_key(
+    offering: Mapping[str, Any],
+    provider: Mapping[str, Any],
+    tenant_id: str,
+    strategy: str,
+) -> Tuple[Any, ...]:
+    off_scope_rank = 0 if offering.get('tenant_scope') == tenant_id else 1
+    prov_scope_rank = 0 if provider.get('tenant_scope') == tenant_id else 1
+    prio = int(offering.get('priority', 100))
+    off_id = str(offering.get('offering_id', ''))
+    if strategy == 'lowest_cost':
+        cost = float(offering.get('cost_per_1k_tokens', 0.0))
+        return (off_scope_rank, cost, prio, prov_scope_rank, off_id)
+    if strategy == 'lowest_latency':
+        lat = int(offering.get('latency_ms_p50', 0))
+        lat_key = (0, lat) if lat > 0 else (1, 0)
+        return (off_scope_rank, lat_key, prio, prov_scope_rank, off_id)
+    if strategy == 'highest_capacity':
+        ctx = int(offering.get('context_window', 0))
+        return (off_scope_rank, -ctx, prio, prov_scope_rank, off_id)
+    return (off_scope_rank, prio, prov_scope_rank, off_id)
+
+
 def _validate_extensible_metadata(raw: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     if raw is None:
         return {}
@@ -1028,10 +1250,26 @@ def resolve_model_offering_from_records(
     required_completion_mode: Optional[str] = None,
     allowed_models: Optional[List[str]] = None,
     explicit_model: Optional[str] = None,
+    selection_strategy: str = 'priority',
+    required_tier: Optional[str] = None,
+    min_context_window: Optional[int] = None,
+    max_cost_per_1k_tokens: Optional[float] = None,
+    max_latency_ms: Optional[int] = None,
+    exclude_provider_ids: Optional[List[str]] = None,
 ) -> dict:
-    """Deterministic CT42-aligned offering selector with fail-closed role/modality/allowlist checks."""
+    """Deterministic CT42-aligned offering selector with multi-dimensional constraints & fail-closed checks."""
     t_id = _validate_id(tenant_id, 'tenant_id')
     r_id = _validate_model_role_id(model_role)
+    strategy = _validate_selection_strategy(selection_strategy)
+    req_tier = _validate_optional_tier(required_tier)
+    min_ctx = _validate_optional_min_context_window(min_context_window)
+    max_cost = _validate_optional_max_cost(max_cost_per_1k_tokens)
+    max_lat = _validate_optional_max_latency_ms(max_latency_ms)
+    excluded_providers: set[str] = set()
+    if exclude_provider_ids is not None:
+        if not isinstance(exclude_provider_ids, list):
+            raise ValueError('control-plane-invalid-exclude-provider-ids')
+        excluded_providers = {str(pid).strip() for pid in exclude_provider_ids if isinstance(pid, str) and pid.strip()}
     req_in = (
         _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
         if required_input_modalities is not None
@@ -1063,6 +1301,7 @@ def resolve_model_offering_from_records(
             'matched': False,
             'tenant_id': t_id,
             'model_role': r_id,
+            'selection_strategy': strategy,
             'reason': f'model-role-unknown:{r_id}',
             'role': None,
             'selected': None,
@@ -1076,6 +1315,7 @@ def resolve_model_offering_from_records(
             'matched': False,
             'tenant_id': t_id,
             'model_role': r_id,
+            'selection_strategy': strategy,
             'reason': f'model-role-disabled:{r_id}',
             'role': role_rec,
             'selected': None,
@@ -1086,7 +1326,7 @@ def resolve_model_offering_from_records(
         }
 
     prov_by_id = {p['provider_id']: p for p in providers}
-    eligible: List[Tuple[Tuple[int, int, int, str], dict, dict]] = []
+    eligible: List[Tuple[Tuple[Any, ...], dict, dict]] = []
     rejected: List[dict] = []
     explicit_mismatch_roles: List[str] = []
     explicit_found_any = False
@@ -1097,15 +1337,8 @@ def resolve_model_offering_from_records(
         off_scope = off.get('tenant_scope')
         if off_scope is not None and off_scope != t_id:
             continue
-        prov = prov_by_id.get(off.get('provider_id', ''))
-        if prov is None or not prov.get('enabled'):
-            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-disabled-or-missing'})
-            continue
-        prov_scope = prov.get('tenant_scope')
-        if prov_scope is not None and prov_scope != t_id:
-            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-out-of-tenant-scope'})
-            continue
 
+        # Scope to target model/role FIRST so unrelated offerings never pollute rejected_candidates.
         if clean_explicit is not None:
             if off['model_id'] != clean_explicit:
                 continue
@@ -1122,6 +1355,23 @@ def resolve_model_offering_from_records(
             if off['model_role'] != r_id:
                 continue
 
+        # Check grant allowlist BEFORE CT42/provider details to avoid leaking unauthorized offering attributes.
+        if allowed_set is not None and off['model_id'] not in allowed_set:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'model-not-in-grant-allowlist'})
+            continue
+
+        prov = prov_by_id.get(off.get('provider_id', ''))
+        if prov is None or not prov.get('enabled'):
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-disabled-or-missing'})
+            continue
+        prov_scope = prov.get('tenant_scope')
+        if prov_scope is not None and prov_scope != t_id:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-out-of-tenant-scope'})
+            continue
+        if prov['provider_id'] in excluded_providers:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-circuit-open'})
+            continue
+
         if req_in and not set(req_in).issubset(set(off.get('input_modalities', []))):
             rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'input-modality-incompatible'})
             continue
@@ -1131,11 +1381,25 @@ def resolve_model_offering_from_records(
         if req_mode is not None and off.get('completion_mode') != req_mode:
             rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'completion-mode-incompatible'})
             continue
-        if allowed_set is not None and off['model_id'] not in allowed_set:
-            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'model-not-in-grant-allowlist'})
+        if req_tier is not None and str(off.get('tier', 'balanced')) != req_tier:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'tier-mismatch:expected={req_tier}:actual={off.get("tier", "balanced")}'})
             continue
+        if min_ctx is not None and int(off.get('context_window', 0)) < min_ctx:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'context-window-below-min:{off.get("context_window", 0)}<{min_ctx}'})
+            continue
+        if max_cost is not None and float(off.get('cost_per_1k_tokens', 0.0)) > max_cost:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'cost-above-max:{off.get("cost_per_1k_tokens", 0.0)}>{max_cost}'})
+            continue
+        if max_lat is not None:
+            lat_val = int(off.get('latency_ms_p50', 0))
+            if lat_val <= 0:
+                rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'latency-unmeasured'})
+                continue
+            if lat_val > max_lat:
+                rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'latency-above-max:{lat_val}>{max_lat}'})
+                continue
 
-        eligible.append((_offering_rank_key(off, prov, t_id), off, prov))
+        eligible.append((_offering_strategy_rank_key(off, prov, t_id, strategy), off, prov))
 
     eligible.sort(key=lambda item: item[0])
     if not eligible:
@@ -1152,6 +1416,7 @@ def resolve_model_offering_from_records(
             'matched': False,
             'tenant_id': t_id,
             'model_role': r_id,
+            'selection_strategy': strategy,
             'reason': reason,
             'role': role_rec,
             'selected': None,
@@ -1183,13 +1448,195 @@ def resolve_model_offering_from_records(
         'matched': True,
         'tenant_id': t_id,
         'model_role': r_id,
-        'reason': 'explicit-model-verified' if clean_explicit is not None else 'deterministic-role-selection',
+        'selection_strategy': strategy,
+        'reason': 'explicit-model-verified' if clean_explicit is not None else f'deterministic-role-selection:{strategy}',
         'role': role_rec,
         'selected': primary_off,
         'provider': primary_prov,
         'effective_guardrails': compute_effective_offering_guardrails(role_rec, primary_off),
         'fallbacks': fallbacks,
         'rejected_candidates': rejected[:20],
+    }
+
+
+def _routing_rule_matches(
+    rule: Mapping[str, Any],
+    *,
+    task_tag: Optional[str],
+    has_tools: bool,
+    input_modalities: set[str],
+    execution_surface: Optional[str],
+    prompt_chars: int,
+) -> bool:
+    cond = rule.get('match') or {}
+    if not isinstance(cond, Mapping):
+        return False
+    if 'task_tag' in cond and cond['task_tag'] != task_tag:
+        return False
+    if 'has_tools' in cond and bool(cond['has_tools']) != bool(has_tools):
+        return False
+    if 'input_modalities_contains' in cond:
+        req_mods = {str(m).lower() for m in cond['input_modalities_contains']}
+        if not req_mods.issubset(input_modalities):
+            return False
+    if 'execution_surface' in cond and cond['execution_surface'] != execution_surface:
+        return False
+    if 'min_prompt_chars' in cond and prompt_chars < int(cond['min_prompt_chars']):
+        return False
+    if 'max_prompt_chars' in cond and prompt_chars > int(cond['max_prompt_chars']):
+        return False
+    return True
+
+
+def evaluate_routing_rules_from_records(
+    *,
+    rules: List[dict],
+    roles: List[dict],
+    offerings: List[dict],
+    providers: List[dict],
+    tenant_id: str,
+    task_tag: Optional[str] = None,
+    has_tools: bool = False,
+    input_modalities: Optional[List[str]] = None,
+    required_input_modalities: Optional[List[str]] = None,
+    required_output_modalities: Optional[List[str]] = None,
+    required_completion_mode: Optional[str] = None,
+    execution_surface: Optional[str] = None,
+    prompt_chars: int = 0,
+    allowed_models: Optional[List[str]] = None,
+    exclude_provider_ids: Optional[List[str]] = None,
+) -> dict:
+    """Deterministically evaluate Control Plane routing rules to pick model_role + CT42 selection policy."""
+    t_id = _validate_id(tenant_id, 'tenant_id')
+    clean_tag = _validate_capability_token(task_tag, 'task_tag') if (task_tag is not None and task_tag != '') else None
+    if type(has_tools) is not bool:
+        raise ValueError('control-plane-invalid-has-tools')
+    caller_in_list = (
+        _validate_capability_token_list(input_modalities, 'input_modalities', allow_empty=True)
+        if input_modalities is not None
+        else None
+    )
+    caller_req_in = (
+        _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+        if required_input_modalities is not None
+        else []
+    )
+    caller_req_out = (
+        _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+        if required_output_modalities is not None
+        else []
+    )
+    caller_req_mode = (
+        _validate_capability_token(required_completion_mode, 'required_completion_mode')
+        if (required_completion_mode is not None and required_completion_mode != '')
+        else None
+    )
+    norm_in_mods = set(caller_in_list) if caller_in_list is not None else (set(caller_req_in) if caller_req_in else {'text'})
+    clean_surface: Optional[str] = None
+    if execution_surface is not None and execution_surface != '':
+        surf = str(execution_surface).strip().lower()
+        if surf not in _ROUTING_SURFACES:
+            raise ValueError(f'control-plane-invalid-execution-surface:{surf}')
+        clean_surface = surf
+    if type(prompt_chars) is not int or prompt_chars < 0:
+        raise ValueError('control-plane-invalid-prompt-chars')
+
+    in_scope = [
+        r for r in rules
+        if r.get('enabled') and (r.get('tenant_scope') is None or r.get('tenant_scope') == t_id)
+    ]
+    in_scope.sort(key=lambda r: (0 if r.get('tenant_scope') == t_id else 1, int(r.get('priority', 100)), str(r.get('rule_id', ''))))
+
+    evaluated_rules: List[dict] = []
+    matched_rule: Optional[dict] = None
+    for rule in in_scope:
+        if _routing_rule_matches(
+            rule,
+            task_tag=clean_tag,
+            has_tools=has_tools,
+            input_modalities=norm_in_mods,
+            execution_surface=clean_surface,
+            prompt_chars=prompt_chars,
+        ):
+            matched_rule = rule
+            evaluated_rules.append({'rule_id': rule['rule_id'], 'matched': True})
+            break
+        evaluated_rules.append({'rule_id': rule['rule_id'], 'matched': False})
+
+    if matched_rule is None:
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'reason': 'no-matching-routing-rule',
+            'matched_rule': None,
+            'resolution': None,
+            'evaluated_rules': evaluated_rules[:30],
+        }
+
+    eff_req_in_set: set[str] = set(matched_rule.get('required_input_modalities') or [])
+    eff_req_in_set.update(caller_req_in)
+    if caller_in_list is not None:
+        eff_req_in_set.update(caller_in_list)
+    eff_req_out_set: set[str] = set(matched_rule.get('required_output_modalities') or [])
+    eff_req_out_set.update(caller_req_out)
+    resolution = resolve_model_offering_from_records(
+        roles=roles,
+        offerings=[o for o in offerings if o.get('enabled')],
+        providers=providers,
+        tenant_id=t_id,
+        model_role=str(matched_rule['target_model_role']),
+        required_input_modalities=sorted(eff_req_in_set) or None,
+        required_output_modalities=sorted(eff_req_out_set) or None,
+        required_completion_mode=caller_req_mode,
+        allowed_models=allowed_models,
+        selection_strategy=str(matched_rule.get('selection_strategy', 'priority')),
+        required_tier=matched_rule.get('required_tier'),
+        min_context_window=matched_rule.get('min_context_window'),
+        max_cost_per_1k_tokens=matched_rule.get('max_cost_per_1k_tokens'),
+        max_latency_ms=matched_rule.get('max_latency_ms'),
+        exclude_provider_ids=exclude_provider_ids,
+    )
+    if not resolution.get('matched'):
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'reason': f'routing-rule-offering-unmatched:{matched_rule["rule_id"]}:{resolution.get("reason")}',
+            'matched_rule': matched_rule,
+            'resolution': resolution,
+            'evaluated_rules': evaluated_rules[:30],
+        }
+
+    # Align dry-run evaluation with live runtime guardrails (tools & streaming surface compatibility).
+    eff_guards = resolution.get('effective_guardrails') or {}
+    role_rec = resolution.get('role') or {}
+    target_role = str(matched_rule['target_model_role'])
+    if has_tools and not eff_guards.get('allow_tool_calls', False):
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'reason': f'model-role-forbids-tool-calls:{target_role}',
+            'matched_rule': matched_rule,
+            'resolution': resolution,
+            'evaluated_rules': evaluated_rules[:30],
+        }
+    if clean_surface in ('sse', 'ws'):
+        allowed_modes = {str(m).lower() for m in role_rec.get('allowed_completion_modes', [])}
+        if 'sse' not in allowed_modes and clean_surface not in allowed_modes:
+            return {
+                'matched': False,
+                'tenant_id': t_id,
+                'reason': f'model-role-forbids-streaming:{target_role}',
+                'matched_rule': matched_rule,
+                'resolution': resolution,
+                'evaluated_rules': evaluated_rules[:30],
+            }
+    return {
+        'matched': True,
+        'tenant_id': t_id,
+        'reason': f'routing-rule-matched:{matched_rule["rule_id"]}',
+        'matched_rule': matched_rule,
+        'resolution': resolution,
+        'evaluated_rules': evaluated_rules[:30],
     }
 
 
@@ -1373,9 +1820,52 @@ class SqliteControlPlaneStore:
                         version INTEGER NOT NULL CHECK (version >= 1),
                         metadata_json TEXT NOT NULL DEFAULT '{}',
                         created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        tier TEXT NOT NULL DEFAULT 'balanced',
+                        cost_per_1k_tokens REAL NOT NULL DEFAULT 0.0 CHECK (cost_per_1k_tokens >= 0.0),
+                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0)
+                    )
+                    """
+                )
+                existing_off_cols = {
+                    str(r[1]) for r in self._conn.execute('PRAGMA table_info(model_offerings)').fetchall()
+                }
+                if 'tier' not in existing_off_cols:
+                    self._conn.execute("ALTER TABLE model_offerings ADD COLUMN tier TEXT NOT NULL DEFAULT 'balanced'")
+                if 'cost_per_1k_tokens' not in existing_off_cols:
+                    self._conn.execute(
+                        'ALTER TABLE model_offerings ADD COLUMN cost_per_1k_tokens REAL NOT NULL DEFAULT 0.0'
+                    )
+                if 'latency_ms_p50' not in existing_off_cols:
+                    self._conn.execute(
+                        'ALTER TABLE model_offerings ADD COLUMN latency_ms_p50 INTEGER NOT NULL DEFAULT 0'
+                    )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS routing_rules (
+                        rule_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        priority INTEGER NOT NULL DEFAULT 100 CHECK (priority >= 0),
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        match_json TEXT NOT NULL DEFAULT '{}',
+                        target_model_role TEXT NOT NULL,
+                        selection_strategy TEXT NOT NULL DEFAULT 'priority',
+                        required_tier TEXT NOT NULL DEFAULT '',
+                        min_context_window INTEGER NOT NULL DEFAULT 0 CHECK (min_context_window >= 0),
+                        max_cost_per_1k_tokens REAL NOT NULL DEFAULT -1.0,
+                        max_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (max_latency_ms >= 0),
+                        required_input_modalities_json TEXT NOT NULL DEFAULT '[]',
+                        required_output_modalities_json TEXT NOT NULL DEFAULT '[]',
+                        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                        version INTEGER NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
                         updated_at TEXT NOT NULL
                     )
                     """
+                )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_cp_routing_rules_scope_prio ON routing_rules (tenant_scope, priority)'
                 )
                 self._conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_cp_offerings_role_scope ON model_offerings (model_role, tenant_scope, priority)'
@@ -2233,8 +2723,8 @@ class SqliteControlPlaneStore:
                 self._conn.execute('ROLLBACK')
                 raise
 
-    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict]]:
-        """Read roles, offerings (all), and providers (all) in a single SQLite read transaction."""
+    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict], List[dict]]:
+        """Read roles, offerings, providers, and routing rules in a single SQLite read transaction."""
         with self._lock:
             self._require_open()
             self._conn.execute('BEGIN')
@@ -2255,7 +2745,8 @@ class SqliteControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM model_offerings
                     ORDER BY priority ASC, offering_id ASC
                     """
@@ -2268,11 +2759,23 @@ class SqliteControlPlaneStore:
                     ORDER BY provider_id ASC
                     """
                 ).fetchall()
+                rule_rows = self._conn.execute(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM routing_rules
+                    ORDER BY priority ASC, rule_id ASC
+                    """
+                ).fetchall()
                 self._conn.execute('COMMIT')
                 return (
                     [self._model_role_row_to_dict(r) for r in role_rows],
                     [self._model_offering_row_to_dict(r) for r in off_rows],
                     [self._provider_row_to_dict(r) for r in prov_rows],
+                    [self._routing_rule_row_to_dict(r) for r in rule_rows],
                 )
             except Exception:
                 self._conn.execute('ROLLBACK')
@@ -2282,7 +2785,7 @@ class SqliteControlPlaneStore:
         t_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(model, str) or not model.strip():
             return None
-        roles, offerings, providers = self._read_routing_snapshot()
+        roles, offerings, providers, _ = self._read_routing_snapshot()
         return _select_provider_for_model(providers, offerings, tenant_id=t_id, model=model.strip(), roles=roles)
 
     @staticmethod
@@ -2325,6 +2828,40 @@ class SqliteControlPlaneStore:
             'enabled': bool(int(row[13])),
             'version': int(row[14]),
             'metadata': json.loads(str(row[15])),
+            'created_at': str(row[16]),
+            'updated_at': str(row[17]),
+            'tier': str(row[18]) if len(row) > 18 else 'balanced',
+            'cost_per_1k_tokens': float(row[19]) if len(row) > 19 else 0.0,
+            'latency_ms_p50': int(row[20]) if len(row) > 20 else 0,
+        }
+
+    @staticmethod
+    def _routing_rule_row_to_dict(row: tuple) -> dict:
+        scope = str(row[3])
+        req_tier = str(row[7])
+        min_ctx = int(row[8])
+        max_cost = float(row[9])
+        max_lat = int(row[10])
+        meta = json.loads(str(row[15]))
+        desc = str(meta.get('description', '')) if isinstance(meta, dict) else ''
+        return {
+            'rule_id': str(row[0]),
+            'display_name': str(row[1]),
+            'description': desc,
+            'priority': int(row[2]),
+            'tenant_scope': scope if scope else None,
+            'match': json.loads(str(row[4])),
+            'target_model_role': str(row[5]),
+            'selection_strategy': str(row[6]),
+            'required_tier': req_tier if req_tier else None,
+            'min_context_window': min_ctx if min_ctx > 0 else None,
+            'max_cost_per_1k_tokens': max_cost if max_cost >= 0.0 else None,
+            'max_latency_ms': max_lat if max_lat > 0 else None,
+            'required_input_modalities': json.loads(str(row[11])),
+            'required_output_modalities': json.loads(str(row[12])),
+            'enabled': bool(int(row[13])),
+            'version': int(row[14]),
+            'metadata': meta,
             'created_at': str(row[16]),
             'updated_at': str(row[17]),
         }
@@ -2628,6 +3165,12 @@ class SqliteControlPlaneStore:
                 ).fetchone()
                 if ref_row is not None and int(ref_row[0]) > 0:
                     raise ControlPlaneConflictError(f'model-role-referenced-by-offerings:{r_id}:{int(ref_row[0])}')
+                rule_ref = self._conn.execute(
+                    'SELECT COUNT(*) FROM routing_rules WHERE target_model_role = ?',
+                    (r_id,),
+                ).fetchone()
+                if rule_ref is not None and int(rule_ref[0]) > 0:
+                    raise ControlPlaneConflictError(f'model-role-referenced-by-routing-rules:{r_id}:{int(rule_ref[0])}')
                 self._conn.execute('DELETE FROM model_roles WHERE role_id = ? AND version = ?', (r_id, expected_version))
                 self._append_audit_in_tx(
                     tenant_id=None,
@@ -2660,6 +3203,9 @@ class SqliteControlPlaneStore:
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         metadata: Optional[Mapping[str, Any]] = None,
+        tier: str = 'balanced',
+        cost_per_1k_tokens: float = 0.0,
+        latency_ms_p50: int = 0,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -2670,6 +3216,9 @@ class SqliteControlPlaneStore:
         r_id = _validate_model_role_id(model_role)
         ctx_win = _validate_context_window(context_window)
         prio = _validate_priority(priority)
+        norm_tier = _validate_tier(tier)
+        norm_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens)
+        norm_lat = _validate_latency_ms(latency_ms_p50)
         scope = _validate_optional_tenant_scope(tenant_scope)
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-offering-enabled')
@@ -2742,14 +3291,16 @@ class SqliteControlPlaneStore:
                         offering_id, provider_id, model_id, display_name, model_role,
                         input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                         context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                        version, metadata_json, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                        version, metadata_json, created_at, updated_at,
+                        tier, cost_per_1k_tokens, latency_ms_p50
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         o_id, p_id, m_id, d_name, r_id,
                         _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
                         ctx_win, prio, 1 if eff_tools else 0, scope, 1 if enabled else 0,
                         _canonical_json(norm_meta), now, now,
+                        norm_tier, norm_cost, norm_lat,
                     ),
                 )
                 self._append_audit_in_tx(
@@ -2771,7 +3322,8 @@ class SqliteControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -2792,7 +3344,8 @@ class SqliteControlPlaneStore:
                 SELECT offering_id, provider_id, model_id, display_name, model_role,
                        input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                        context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                       version, metadata_json, created_at, updated_at
+                       version, metadata_json, created_at, updated_at,
+                       tier, cost_per_1k_tokens, latency_ms_p50
                 FROM model_offerings WHERE offering_id = ?
                 """,
                 (o_id,),
@@ -2831,7 +3384,8 @@ class SqliteControlPlaneStore:
                 SELECT offering_id, provider_id, model_id, display_name, model_role,
                        input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                        context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                       version, metadata_json, created_at, updated_at
+                       version, metadata_json, created_at, updated_at,
+                       tier, cost_per_1k_tokens, latency_ms_p50
                 FROM model_offerings {where_sql}
                 ORDER BY priority ASC, offering_id ASC
                 """,
@@ -2857,6 +3411,9 @@ class SqliteControlPlaneStore:
         allow_tool_calls: Optional[bool] = None,
         enabled: Optional[bool] = None,
         metadata: Optional[Mapping[str, Any]] = None,
+        tier: Optional[str] = None,
+        cost_per_1k_tokens: Optional[float] = None,
+        latency_ms_p50: Optional[int] = None,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -2875,7 +3432,8 @@ class SqliteControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -2949,6 +3507,9 @@ class SqliteControlPlaneStore:
                     raise ValueError('control-plane-invalid-offering-enabled')
                 new_enabled = enabled if enabled is not None else cur['enabled']
                 new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                new_tier = _validate_tier(tier) if tier is not None else cur['tier']
+                new_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens) if cost_per_1k_tokens is not None else cur['cost_per_1k_tokens']
+                new_lat = _validate_latency_ms(latency_ms_p50) if latency_ms_p50 is not None else cur['latency_ms_p50']
                 new_ver = cur['version'] + 1
                 now = _utc_now_iso()
                 self._conn.execute(
@@ -2957,7 +3518,8 @@ class SqliteControlPlaneStore:
                     SET provider_id = ?, model_id = ?, display_name = ?, model_role = ?,
                         input_modalities_json = ?, output_modalities_json = ?, completion_mode = ?,
                         usage_dimension = ?, context_window = ?, priority = ?, allow_tool_calls = ?,
-                        enabled = ?, version = ?, metadata_json = ?, updated_at = ?
+                        enabled = ?, version = ?, metadata_json = ?, updated_at = ?,
+                        tier = ?, cost_per_1k_tokens = ?, latency_ms_p50 = ?
                     WHERE offering_id = ? AND version = ?
                     """,
                     (
@@ -2965,6 +3527,7 @@ class SqliteControlPlaneStore:
                         _canonical_json(new_in), _canonical_json(new_out), new_mode,
                         new_usage, new_ctx, new_prio, 1 if new_tools else 0,
                         1 if new_enabled else 0, new_ver, _canonical_json(new_meta), now,
+                        new_tier, new_cost, new_lat,
                         o_id, expected_version,
                     ),
                 )
@@ -2980,7 +3543,8 @@ class SqliteControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -3051,8 +3615,14 @@ class SqliteControlPlaneStore:
         required_completion_mode: Optional[str] = None,
         allowed_models: Optional[List[str]] = None,
         explicit_model: Optional[str] = None,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
     ) -> dict:
-        roles, all_offerings, providers = self._read_routing_snapshot()
+        roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return resolve_model_offering_from_records(
             roles=roles,
             offerings=[o for o in all_offerings if o.get('enabled')],
@@ -3064,16 +3634,388 @@ class SqliteControlPlaneStore:
             required_completion_mode=required_completion_mode,
             allowed_models=allowed_models,
             explicit_model=explicit_model,
+            selection_strategy=selection_strategy,
+            required_tier=required_tier,
+            min_context_window=min_context_window,
+            max_cost_per_1k_tokens=max_cost_per_1k_tokens,
+            max_latency_ms=max_latency_ms,
+            exclude_provider_ids=exclude_provider_ids,
         )
 
     def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
-        roles, all_offerings, providers = self._read_routing_snapshot()
+        roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return inspect_explicit_model_from_records(
             roles=roles,
             offerings=all_offerings,
             providers=providers,
             tenant_id=tenant_id,
             model=model,
+        )
+
+    def create_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        display_name: str,
+        priority: int = 100,
+        tenant_scope: Optional[str] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: str,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        d_name = _validate_display_name(display_name)
+        prio = _validate_priority(priority)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        norm_match = _validate_routing_match(match)
+        t_role = _validate_model_role_id(target_model_role)
+        strat = _validate_selection_strategy(selection_strategy)
+        req_tier = _validate_optional_tier(required_tier) or ''
+        min_ctx = _validate_optional_min_context_window(min_context_window) or 0
+        max_cost = _validate_optional_max_cost(max_cost_per_1k_tokens)
+        max_cost_val = max_cost if max_cost is not None else -1.0
+        max_lat = _validate_optional_max_latency_ms(max_latency_ms) or 0
+        req_in = (
+            _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+            if required_input_modalities is not None
+            else []
+        )
+        req_out = (
+            _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+            if required_output_modalities is not None
+            else []
+        )
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-routing-rule-enabled')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                if self._conn.execute('SELECT rule_id FROM routing_rules WHERE rule_id = ?', (rid,)).fetchone() is not None:
+                    raise ControlPlaneConflictError(f'routing-rule-already-exists:{rid}')
+                if self._conn.execute('SELECT role_id FROM model_roles WHERE role_id = ?', (t_role,)).fetchone() is None:
+                    raise ControlPlaneNotFoundError(f'model-role-not-found:{t_role}')
+                self._conn.execute(
+                    """
+                    INSERT INTO routing_rules (
+                        rule_id, display_name, priority, tenant_scope, match_json,
+                        target_model_role, selection_strategy, required_tier,
+                        min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                        required_input_modalities_json, required_output_modalities_json,
+                        enabled, version, metadata_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                    """,
+                    (
+                        rid, d_name, prio, scope, _canonical_json(norm_match),
+                        t_role, strat, req_tier,
+                        min_ctx, max_cost_val, max_lat,
+                        _canonical_json(req_in), _canonical_json(req_out),
+                        1 if enabled else 0, _canonical_json(norm_meta), now, now,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=scope or None,
+                    actor_principal_id=actor_id,
+                    action='routing_rule.create',
+                    request_digest=request_digest,
+                    payload={'rule_id': rid, 'target_model_role': t_role, 'tenant_scope': scope or None, 'version': 1},
+                )
+                row = self._conn.execute(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM routing_rules WHERE rule_id = ?
+                    """,
+                    (rid,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert row is not None
+                return self._routing_rule_row_to_dict(row)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def get_routing_rule(self, rule_id: str) -> Optional[dict]:
+        rid = _validate_id(rule_id, 'rule_id')
+        with self._lock:
+            self._require_open()
+            row = self._conn.execute(
+                """
+                SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                       target_model_role, selection_strategy, required_tier,
+                       min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                       required_input_modalities_json, required_output_modalities_json,
+                       enabled, version, metadata_json, created_at, updated_at
+                FROM routing_rules WHERE rule_id = ?
+                """,
+                (rid,),
+            ).fetchone()
+            return self._routing_rule_row_to_dict(row) if row is not None else None
+
+    def list_routing_rules(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+        with self._lock:
+            self._require_open()
+            clauses: List[str] = []
+            params: List[Any] = []
+            if scope_filter is not None:
+                clauses.append('tenant_scope = ?')
+                params.append(scope_filter)
+            if enabled_only:
+                clauses.append('enabled = 1')
+            where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+            rows = self._conn.execute(
+                f"""
+                SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                       target_model_role, selection_strategy, required_tier,
+                       min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                       required_input_modalities_json, required_output_modalities_json,
+                       enabled, version, metadata_json, created_at, updated_at
+                FROM routing_rules {where_sql}
+                ORDER BY priority ASC, rule_id ASC
+                """,
+                tuple(params),
+            ).fetchall()
+            return [self._routing_rule_row_to_dict(r) for r in rows]
+
+    def update_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        priority: Optional[int] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: Optional[str] = None,
+        selection_strategy: Optional[str] = None,
+        required_tier: Any = CONTROL_PLANE_UNSET,
+        min_context_window: Any = CONTROL_PLANE_UNSET,
+        max_cost_per_1k_tokens: Any = CONTROL_PLANE_UNSET,
+        max_latency_ms: Any = CONTROL_PLANE_UNSET,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        description: Any = CONTROL_PLANE_UNSET,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM routing_rules WHERE rule_id = ?
+                    """,
+                    (rid,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'routing-rule-not-found:{rid}')
+                cur = self._routing_rule_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'routing-rule-version-conflict:{rid}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                new_prio = _validate_priority(priority) if priority is not None else cur['priority']
+                new_match = _validate_routing_match(match) if match is not None else cur['match']
+                new_role = _validate_model_role_id(target_model_role) if target_model_role is not None else cur['target_model_role']
+                if target_model_role is not None:
+                    if self._conn.execute('SELECT role_id FROM model_roles WHERE role_id = ?', (new_role,)).fetchone() is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{new_role}')
+                new_strat = _validate_selection_strategy(selection_strategy) if selection_strategy is not None else cur['selection_strategy']
+                new_tier = (_validate_optional_tier(required_tier) or '') if required_tier is not CONTROL_PLANE_UNSET else (cur['required_tier'] or '')
+                new_min_ctx = (_validate_optional_min_context_window(min_context_window) or 0) if min_context_window is not CONTROL_PLANE_UNSET else (cur['min_context_window'] or 0)
+                if max_cost_per_1k_tokens is not CONTROL_PLANE_UNSET:
+                    mc = _validate_optional_max_cost(max_cost_per_1k_tokens)
+                    new_max_cost = mc if mc is not None else -1.0
+                else:
+                    new_max_cost = cur['max_cost_per_1k_tokens'] if cur['max_cost_per_1k_tokens'] is not None else -1.0
+                new_max_lat = (_validate_optional_max_latency_ms(max_latency_ms) or 0) if max_latency_ms is not CONTROL_PLANE_UNSET else (cur['max_latency_ms'] or 0)
+                new_in = (
+                    _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+                    if required_input_modalities is not None
+                    else cur['required_input_modalities']
+                )
+                new_out = (
+                    _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+                    if required_output_modalities is not None
+                    else cur['required_output_modalities']
+                )
+                if enabled is not None and type(enabled) is not bool:
+                    raise ValueError('control-plane-invalid-routing-rule-enabled')
+                new_enabled = enabled if enabled is not None else cur['enabled']
+                base_meta = _validate_extensible_metadata(metadata) if metadata is not None else dict(cur['metadata'])
+                if description is not CONTROL_PLANE_UNSET:
+                    if description is None:
+                        base_meta.pop('description', None)
+                    elif type(description) is not str or len(description) > _MAX_DESCRIPTION_LEN:
+                        raise ValueError('control-plane-invalid-description')
+                    elif description.strip():
+                        base_meta['description'] = description.strip()
+                    else:
+                        base_meta.pop('description', None)
+                new_meta = _validate_extensible_metadata(base_meta)
+                new_ver = cur['version'] + 1
+                now = _utc_now_iso()
+                self._conn.execute(
+                    """
+                    UPDATE routing_rules
+                    SET display_name = ?, priority = ?, match_json = ?, target_model_role = ?,
+                        selection_strategy = ?, required_tier = ?, min_context_window = ?,
+                        max_cost_per_1k_tokens = ?, max_latency_ms = ?,
+                        required_input_modalities_json = ?, required_output_modalities_json = ?,
+                        enabled = ?, version = ?, metadata_json = ?, updated_at = ?
+                    WHERE rule_id = ? AND version = ?
+                    """,
+                    (
+                        new_display, new_prio, _canonical_json(new_match), new_role,
+                        new_strat, new_tier, new_min_ctx, new_max_cost, new_max_lat,
+                        _canonical_json(new_in), _canonical_json(new_out),
+                        1 if new_enabled else 0, new_ver, _canonical_json(new_meta), now,
+                        rid, expected_version,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='routing_rule.update',
+                    request_digest=request_digest,
+                    payload={'rule_id': rid, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                )
+                updated = self._conn.execute(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM routing_rules WHERE rule_id = ?
+                    """,
+                    (rid,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert updated is not None
+                return self._routing_rule_row_to_dict(updated)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def delete_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM routing_rules WHERE rule_id = ?
+                    """,
+                    (rid,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'routing-rule-not-found:{rid}')
+                cur = self._routing_rule_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'routing-rule-version-conflict:{rid}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                self._conn.execute('DELETE FROM routing_rules WHERE rule_id = ? AND version = ?', (rid, expected_version))
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='routing_rule.delete',
+                    request_digest=request_digest,
+                    payload={'rule_id': rid, 'deleted_version': cur['version'], 'reason': clean_reason},
+                )
+                self._conn.execute('COMMIT')
+                return {'deleted': True, 'rule_id': rid, 'deleted_version': cur['version']}
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def evaluate_routing_rules(
+        self,
+        *,
+        tenant_id: str,
+        task_tag: Optional[str] = None,
+        has_tools: bool = False,
+        input_modalities: Optional[List[str]] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
+        execution_surface: Optional[str] = None,
+        prompt_chars: int = 0,
+        allowed_models: Optional[List[str]] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
+    ) -> dict:
+        roles, all_offerings, providers, rules = self._read_routing_snapshot()
+        return evaluate_routing_rules_from_records(
+            rules=rules,
+            roles=roles,
+            offerings=all_offerings,
+            providers=providers,
+            tenant_id=tenant_id,
+            task_tag=task_tag,
+            has_tools=has_tools,
+            input_modalities=input_modalities,
+            required_input_modalities=required_input_modalities,
+            required_output_modalities=required_output_modalities,
+            required_completion_mode=required_completion_mode,
+            execution_surface=execution_surface,
+            prompt_chars=prompt_chars,
+            allowed_models=allowed_models,
+            exclude_provider_ids=exclude_provider_ids,
         )
 
     def close(self) -> None:
@@ -3238,9 +4180,48 @@ class PostgresControlPlaneStore:
                         version BIGINT NOT NULL CHECK (version >= 1),
                         metadata_json TEXT NOT NULL DEFAULT '{}',
                         created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        tier TEXT NOT NULL DEFAULT 'balanced',
+                        cost_per_1k_tokens DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (cost_per_1k_tokens >= 0.0),
+                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0)
+                    )
+                    """
+                )
+                await conn.execute(
+                    "ALTER TABLE veronica_cp_model_offerings ADD COLUMN IF NOT EXISTS tier TEXT NOT NULL DEFAULT 'balanced'"
+                )
+                await conn.execute(
+                    'ALTER TABLE veronica_cp_model_offerings ADD COLUMN IF NOT EXISTS cost_per_1k_tokens DOUBLE PRECISION NOT NULL DEFAULT 0.0'
+                )
+                await conn.execute(
+                    'ALTER TABLE veronica_cp_model_offerings ADD COLUMN IF NOT EXISTS latency_ms_p50 INTEGER NOT NULL DEFAULT 0'
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_routing_rules (
+                        rule_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        priority INTEGER NOT NULL DEFAULT 100 CHECK (priority >= 0),
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        match_json TEXT NOT NULL DEFAULT '{}',
+                        target_model_role TEXT NOT NULL,
+                        selection_strategy TEXT NOT NULL DEFAULT 'priority',
+                        required_tier TEXT NOT NULL DEFAULT '',
+                        min_context_window BIGINT NOT NULL DEFAULT 0 CHECK (min_context_window >= 0),
+                        max_cost_per_1k_tokens DOUBLE PRECISION NOT NULL DEFAULT -1.0,
+                        max_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (max_latency_ms >= 0),
+                        required_input_modalities_json TEXT NOT NULL DEFAULT '[]',
+                        required_output_modalities_json TEXT NOT NULL DEFAULT '[]',
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        version BIGINT NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
                         updated_at TEXT NOT NULL
                     )
                     """
+                )
+                await conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_cp_routing_rules_scope_prio ON veronica_cp_routing_rules (tenant_scope, priority)'
                 )
                 await conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_veronica_cp_offerings_role_scope ON veronica_cp_model_offerings (model_role, tenant_scope, priority)'
@@ -4119,9 +5100,9 @@ class PostgresControlPlaneStore:
             self._require_open()
             return self._run(_op())
 
-    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict]]:
-        """Read roles, offerings (all), and providers (all) in a single REPEATABLE READ snapshot."""
-        async def _op() -> Tuple[List[dict], List[dict], List[dict]]:
+    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict], List[dict]]:
+        """Read roles, offerings, providers, and routing rules in a single REPEATABLE READ snapshot."""
+        async def _op() -> Tuple[List[dict], List[dict], List[dict], List[dict]]:
             async with self._pool.acquire() as conn:
                 async with conn.transaction(isolation='repeatable_read', readonly=True):
                     role_rows = await conn.fetch(
@@ -4140,7 +5121,8 @@ class PostgresControlPlaneStore:
                         SELECT offering_id, provider_id, model_id, display_name, model_role,
                                input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                               version, metadata_json, created_at, updated_at
+                               version, metadata_json, created_at, updated_at,
+                               tier, cost_per_1k_tokens, latency_ms_p50
                         FROM veronica_cp_model_offerings
                         ORDER BY priority ASC, offering_id ASC
                         """
@@ -4153,10 +5135,22 @@ class PostgresControlPlaneStore:
                         ORDER BY provider_id ASC
                         """
                     )
+                    rule_rows = await conn.fetch(
+                        """
+                        SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                               target_model_role, selection_strategy, required_tier,
+                               min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                               required_input_modalities_json, required_output_modalities_json,
+                               enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_routing_rules
+                        ORDER BY priority ASC, rule_id ASC
+                        """
+                    )
                     return (
                         [self._model_role_row_to_dict(r) for r in role_rows],
                         [self._model_offering_row_to_dict(r) for r in off_rows],
                         [self._provider_row_to_dict(r) for r in prov_rows],
+                        [self._routing_rule_row_to_dict(r) for r in rule_rows],
                     )
 
         with self._lock:
@@ -4167,7 +5161,7 @@ class PostgresControlPlaneStore:
         t_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(model, str) or not model.strip():
             return None
-        roles, offerings, providers = self._read_routing_snapshot()
+        roles, offerings, providers, _ = self._read_routing_snapshot()
         return _select_provider_for_model(providers, offerings, tenant_id=t_id, model=model.strip(), roles=roles)
 
     @staticmethod
@@ -4193,6 +5187,7 @@ class PostgresControlPlaneStore:
     @staticmethod
     def _model_offering_row_to_dict(row: Any) -> dict:
         scope = str(row['tenant_scope'])
+        keys = set(row.keys()) if hasattr(row, 'keys') else set()
         return {
             'offering_id': str(row['offering_id']),
             'provider_id': str(row['provider_id']),
@@ -4210,6 +5205,40 @@ class PostgresControlPlaneStore:
             'enabled': bool(row['enabled']),
             'version': int(row['version']),
             'metadata': json.loads(str(row['metadata_json'])),
+            'created_at': str(row['created_at']),
+            'updated_at': str(row['updated_at']),
+            'tier': str(row['tier']) if 'tier' in keys else 'balanced',
+            'cost_per_1k_tokens': float(row['cost_per_1k_tokens']) if 'cost_per_1k_tokens' in keys else 0.0,
+            'latency_ms_p50': int(row['latency_ms_p50']) if 'latency_ms_p50' in keys else 0,
+        }
+
+    @staticmethod
+    def _routing_rule_row_to_dict(row: Any) -> dict:
+        scope = str(row['tenant_scope'])
+        req_tier = str(row['required_tier'])
+        min_ctx = int(row['min_context_window'])
+        max_cost = float(row['max_cost_per_1k_tokens'])
+        max_lat = int(row['max_latency_ms'])
+        meta = json.loads(str(row['metadata_json']))
+        desc = str(meta.get('description', '')) if isinstance(meta, dict) else ''
+        return {
+            'rule_id': str(row['rule_id']),
+            'display_name': str(row['display_name']),
+            'description': desc,
+            'priority': int(row['priority']),
+            'tenant_scope': scope if scope else None,
+            'match': json.loads(str(row['match_json'])),
+            'target_model_role': str(row['target_model_role']),
+            'selection_strategy': str(row['selection_strategy']),
+            'required_tier': req_tier if req_tier else None,
+            'min_context_window': min_ctx if min_ctx > 0 else None,
+            'max_cost_per_1k_tokens': max_cost if max_cost >= 0.0 else None,
+            'max_latency_ms': max_lat if max_lat > 0 else None,
+            'required_input_modalities': json.loads(str(row['required_input_modalities_json'])),
+            'required_output_modalities': json.loads(str(row['required_output_modalities_json'])),
+            'enabled': bool(row['enabled']),
+            'version': int(row['version']),
+            'metadata': meta,
             'created_at': str(row['created_at']),
             'updated_at': str(row['updated_at']),
         }
@@ -4509,6 +5538,12 @@ class PostgresControlPlaneStore:
                     )
                     if ref_row is not None and int(ref_row['cnt']) > 0:
                         raise ControlPlaneConflictError(f'model-role-referenced-by-offerings:{r_id}:{int(ref_row["cnt"])}')
+                    rule_ref = await conn.fetchrow(
+                        'SELECT COUNT(*) AS cnt FROM veronica_cp_routing_rules WHERE target_model_role = $1',
+                        r_id,
+                    )
+                    if rule_ref is not None and int(rule_ref['cnt']) > 0:
+                        raise ControlPlaneConflictError(f'model-role-referenced-by-routing-rules:{r_id}:{int(rule_ref["cnt"])}')
                     await conn.execute(
                         'DELETE FROM veronica_cp_model_roles WHERE role_id = $1 AND version = $2',
                         r_id,
@@ -4546,6 +5581,9 @@ class PostgresControlPlaneStore:
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         metadata: Optional[Mapping[str, Any]] = None,
+        tier: str = 'balanced',
+        cost_per_1k_tokens: float = 0.0,
+        latency_ms_p50: int = 0,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -4556,6 +5594,9 @@ class PostgresControlPlaneStore:
         r_id = _validate_model_role_id(model_role)
         ctx_win = _validate_context_window(context_window)
         prio = _validate_priority(priority)
+        norm_tier = _validate_tier(tier)
+        norm_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens)
+        norm_lat = _validate_latency_ms(latency_ms_p50)
         scope = _validate_optional_tenant_scope(tenant_scope)
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-offering-enabled')
@@ -4630,16 +5671,19 @@ class PostgresControlPlaneStore:
                             offering_id, provider_id, model_id, display_name, model_role,
                             input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                             context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                            version, metadata_json, created_at, updated_at
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16)
+                            version, metadata_json, created_at, updated_at,
+                            tier, cost_per_1k_tokens, latency_ms_p50
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16, $17, $18, $19)
                         RETURNING offering_id, provider_id, model_id, display_name, model_role,
                                   input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                   context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                                  version, metadata_json, created_at, updated_at
+                                  version, metadata_json, created_at, updated_at,
+                                  tier, cost_per_1k_tokens, latency_ms_p50
                         """,
                         o_id, p_id, m_id, d_name, r_id,
                         _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
                         ctx_win, prio, eff_tools, scope, enabled, _canonical_json(norm_meta), now,
+                        norm_tier, norm_cost, norm_lat,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -4672,7 +5716,8 @@ class PostgresControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM veronica_cp_model_offerings WHERE offering_id = $1
                     """,
                     o_id,
@@ -4716,7 +5761,8 @@ class PostgresControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50
                     FROM veronica_cp_model_offerings {where_sql}
                     ORDER BY priority ASC, offering_id ASC
                     """,
@@ -4746,6 +5792,9 @@ class PostgresControlPlaneStore:
         allow_tool_calls: Optional[bool] = None,
         enabled: Optional[bool] = None,
         metadata: Optional[Mapping[str, Any]] = None,
+        tier: Optional[str] = None,
+        cost_per_1k_tokens: Optional[float] = None,
+        latency_ms_p50: Optional[int] = None,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -4766,7 +5815,8 @@ class PostgresControlPlaneStore:
                         SELECT offering_id, provider_id, model_id, display_name, model_role,
                                input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                               version, metadata_json, created_at, updated_at
+                               version, metadata_json, created_at, updated_at,
+                               tier, cost_per_1k_tokens, latency_ms_p50
                         FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE
                         """,
                         o_id,
@@ -4840,6 +5890,9 @@ class PostgresControlPlaneStore:
                         raise ValueError('control-plane-invalid-offering-enabled')
                     new_enabled = enabled if enabled is not None else cur['enabled']
                     new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                    new_tier = _validate_tier(tier) if tier is not None else cur['tier']
+                    new_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens) if cost_per_1k_tokens is not None else cur['cost_per_1k_tokens']
+                    new_lat = _validate_latency_ms(latency_ms_p50) if latency_ms_p50 is not None else cur['latency_ms_p50']
                     new_ver = cur['version'] + 1
                     now = _utc_now_iso()
                     updated = await conn.fetchrow(
@@ -4848,17 +5901,20 @@ class PostgresControlPlaneStore:
                         SET provider_id = $1, model_id = $2, display_name = $3, model_role = $4,
                             input_modalities_json = $5, output_modalities_json = $6, completion_mode = $7,
                             usage_dimension = $8, context_window = $9, priority = $10, allow_tool_calls = $11,
-                            enabled = $12, version = $13, metadata_json = $14, updated_at = $15
-                        WHERE offering_id = $16 AND version = $17
+                            enabled = $12, version = $13, metadata_json = $14, updated_at = $15,
+                            tier = $16, cost_per_1k_tokens = $17, latency_ms_p50 = $18
+                        WHERE offering_id = $19 AND version = $20
                         RETURNING offering_id, provider_id, model_id, display_name, model_role,
                                   input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                   context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                                  version, metadata_json, created_at, updated_at
+                                  version, metadata_json, created_at, updated_at,
+                                  tier, cost_per_1k_tokens, latency_ms_p50
                         """,
                         new_prov, new_model, new_display, new_role,
                         _canonical_json(new_in), _canonical_json(new_out), new_mode,
                         new_usage, new_ctx, new_prio, new_tools,
                         new_enabled, new_ver, _canonical_json(new_meta), now,
+                        new_tier, new_cost, new_lat,
                         o_id, expected_version,
                     )
                     await self._append_audit_in_tx(
@@ -4941,8 +5997,14 @@ class PostgresControlPlaneStore:
         required_completion_mode: Optional[str] = None,
         allowed_models: Optional[List[str]] = None,
         explicit_model: Optional[str] = None,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
     ) -> dict:
-        roles, all_offerings, providers = self._read_routing_snapshot()
+        roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return resolve_model_offering_from_records(
             roles=roles,
             offerings=[o for o in all_offerings if o.get('enabled')],
@@ -4954,16 +6016,392 @@ class PostgresControlPlaneStore:
             required_completion_mode=required_completion_mode,
             allowed_models=allowed_models,
             explicit_model=explicit_model,
+            selection_strategy=selection_strategy,
+            required_tier=required_tier,
+            min_context_window=min_context_window,
+            max_cost_per_1k_tokens=max_cost_per_1k_tokens,
+            max_latency_ms=max_latency_ms,
+            exclude_provider_ids=exclude_provider_ids,
         )
 
     def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
-        roles, all_offerings, providers = self._read_routing_snapshot()
+        roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return inspect_explicit_model_from_records(
             roles=roles,
             offerings=all_offerings,
             providers=providers,
             tenant_id=tenant_id,
             model=model,
+        )
+
+    def create_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        display_name: str,
+        priority: int = 100,
+        tenant_scope: Optional[str] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: str,
+        selection_strategy: str = 'priority',
+        required_tier: Optional[str] = None,
+        min_context_window: Optional[int] = None,
+        max_cost_per_1k_tokens: Optional[float] = None,
+        max_latency_ms: Optional[int] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        d_name = _validate_display_name(display_name)
+        prio = _validate_priority(priority)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        norm_match = _validate_routing_match(match)
+        t_role = _validate_model_role_id(target_model_role)
+        strat = _validate_selection_strategy(selection_strategy)
+        req_tier = _validate_optional_tier(required_tier) or ''
+        min_ctx = _validate_optional_min_context_window(min_context_window) or 0
+        max_cost = _validate_optional_max_cost(max_cost_per_1k_tokens)
+        max_cost_val = max_cost if max_cost is not None else -1.0
+        max_lat = _validate_optional_max_latency_ms(max_latency_ms) or 0
+        req_in = (
+            _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+            if required_input_modalities is not None
+            else []
+        )
+        req_out = (
+            _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+            if required_output_modalities is not None
+            else []
+        )
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-routing-rule-enabled')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+
+        async def _op() -> dict:
+            rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
+                    if await conn.fetchrow('SELECT rule_id FROM veronica_cp_routing_rules WHERE rule_id = $1 FOR UPDATE', rid) is not None:
+                        raise ControlPlaneConflictError(f'routing-rule-already-exists:{rid}')
+                    if await conn.fetchrow('SELECT role_id FROM veronica_cp_model_roles WHERE role_id = $1 FOR SHARE', t_role) is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{t_role}')
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_cp_routing_rules (
+                            rule_id, display_name, priority, tenant_scope, match_json,
+                            target_model_role, selection_strategy, required_tier,
+                            min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                            required_input_modalities_json, required_output_modalities_json,
+                            enabled, version, metadata_json, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16)
+                        RETURNING rule_id, display_name, priority, tenant_scope, match_json,
+                                  target_model_role, selection_strategy, required_tier,
+                                  min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                                  required_input_modalities_json, required_output_modalities_json,
+                                  enabled, version, metadata_json, created_at, updated_at
+                        """,
+                        rid, d_name, prio, scope, _canonical_json(norm_match),
+                        t_role, strat, req_tier, min_ctx, max_cost_val, max_lat,
+                        _canonical_json(req_in), _canonical_json(req_out),
+                        enabled, _canonical_json(norm_meta), now,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=scope or None,
+                        actor_principal_id=actor_id,
+                        action='routing_rule.create',
+                        request_digest=request_digest,
+                        payload={'rule_id': rid, 'target_model_role': t_role, 'tenant_scope': scope or None, 'version': 1},
+                    )
+                    return self._routing_rule_row_to_dict(row)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def get_routing_rule(self, rule_id: str) -> Optional[dict]:
+        rid = _validate_id(rule_id, 'rule_id')
+
+        async def _op() -> Optional[dict]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_routing_rules WHERE rule_id = $1
+                    """,
+                    rid,
+                )
+                return self._routing_rule_row_to_dict(row) if row is not None else None
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_routing_rules(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+
+        async def _op() -> List[dict]:
+            async with self._pool.acquire() as conn:
+                clauses: List[str] = []
+                params: List[Any] = []
+                if scope_filter is not None:
+                    params.append(scope_filter)
+                    clauses.append(f'tenant_scope = ${len(params)}')
+                if enabled_only:
+                    clauses.append('enabled = TRUE')
+                where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+                rows = await conn.fetch(
+                    f"""
+                    SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                           target_model_role, selection_strategy, required_tier,
+                           min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                           required_input_modalities_json, required_output_modalities_json,
+                           enabled, version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_routing_rules {where_sql}
+                    ORDER BY priority ASC, rule_id ASC
+                    """,
+                    *params,
+                )
+                return [self._routing_rule_row_to_dict(r) for r in rows]
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def update_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        priority: Optional[int] = None,
+        match: Optional[Mapping[str, Any]] = None,
+        target_model_role: Optional[str] = None,
+        selection_strategy: Optional[str] = None,
+        required_tier: Any = CONTROL_PLANE_UNSET,
+        min_context_window: Any = CONTROL_PLANE_UNSET,
+        max_cost_per_1k_tokens: Any = CONTROL_PLANE_UNSET,
+        max_latency_ms: Any = CONTROL_PLANE_UNSET,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        description: Any = CONTROL_PLANE_UNSET,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+
+        async def _op() -> dict:
+            rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                               target_model_role, selection_strategy, required_tier,
+                               min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                               required_input_modalities_json, required_output_modalities_json,
+                               enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_routing_rules WHERE rule_id = $1 FOR UPDATE
+                        """,
+                        rid,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'routing-rule-not-found:{rid}')
+                    cur = self._routing_rule_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'routing-rule-version-conflict:{rid}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                    new_prio = _validate_priority(priority) if priority is not None else cur['priority']
+                    new_match = _validate_routing_match(match) if match is not None else cur['match']
+                    new_role = _validate_model_role_id(target_model_role) if target_model_role is not None else cur['target_model_role']
+                    if target_model_role is not None:
+                        if await conn.fetchrow('SELECT role_id FROM veronica_cp_model_roles WHERE role_id = $1 FOR SHARE', new_role) is None:
+                            raise ControlPlaneNotFoundError(f'model-role-not-found:{new_role}')
+                    new_strat = _validate_selection_strategy(selection_strategy) if selection_strategy is not None else cur['selection_strategy']
+                    new_tier = (_validate_optional_tier(required_tier) or '') if required_tier is not CONTROL_PLANE_UNSET else (cur['required_tier'] or '')
+                    new_min_ctx = (_validate_optional_min_context_window(min_context_window) or 0) if min_context_window is not CONTROL_PLANE_UNSET else (cur['min_context_window'] or 0)
+                    if max_cost_per_1k_tokens is not CONTROL_PLANE_UNSET:
+                        mc = _validate_optional_max_cost(max_cost_per_1k_tokens)
+                        new_max_cost = mc if mc is not None else -1.0
+                    else:
+                        new_max_cost = cur['max_cost_per_1k_tokens'] if cur['max_cost_per_1k_tokens'] is not None else -1.0
+                    new_max_lat = (_validate_optional_max_latency_ms(max_latency_ms) or 0) if max_latency_ms is not CONTROL_PLANE_UNSET else (cur['max_latency_ms'] or 0)
+                    new_in = (
+                        _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+                        if required_input_modalities is not None
+                        else cur['required_input_modalities']
+                    )
+                    new_out = (
+                        _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+                        if required_output_modalities is not None
+                        else cur['required_output_modalities']
+                    )
+                    if enabled is not None and type(enabled) is not bool:
+                        raise ValueError('control-plane-invalid-routing-rule-enabled')
+                    new_enabled = enabled if enabled is not None else cur['enabled']
+                    base_meta = _validate_extensible_metadata(metadata) if metadata is not None else dict(cur['metadata'])
+                    if description is not CONTROL_PLANE_UNSET:
+                        if description is None:
+                            base_meta.pop('description', None)
+                        elif type(description) is not str or len(description) > _MAX_DESCRIPTION_LEN:
+                            raise ValueError('control-plane-invalid-description')
+                        elif description.strip():
+                            base_meta['description'] = description.strip()
+                        else:
+                            base_meta.pop('description', None)
+                    new_meta = _validate_extensible_metadata(base_meta)
+                    new_ver = cur['version'] + 1
+                    now = _utc_now_iso()
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE veronica_cp_routing_rules
+                        SET display_name = $1, priority = $2, match_json = $3, target_model_role = $4,
+                            selection_strategy = $5, required_tier = $6, min_context_window = $7,
+                            max_cost_per_1k_tokens = $8, max_latency_ms = $9,
+                            required_input_modalities_json = $10, required_output_modalities_json = $11,
+                            enabled = $12, version = $13, metadata_json = $14, updated_at = $15
+                        WHERE rule_id = $16 AND version = $17
+                        RETURNING rule_id, display_name, priority, tenant_scope, match_json,
+                                  target_model_role, selection_strategy, required_tier,
+                                  min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                                  required_input_modalities_json, required_output_modalities_json,
+                                  enabled, version, metadata_json, created_at, updated_at
+                        """,
+                        new_display, new_prio, _canonical_json(new_match), new_role,
+                        new_strat, new_tier, new_min_ctx, new_max_cost, new_max_lat,
+                        _canonical_json(new_in), _canonical_json(new_out),
+                        new_enabled, new_ver, _canonical_json(new_meta), now,
+                        rid, expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='routing_rule.update',
+                        request_digest=request_digest,
+                        payload={'rule_id': rid, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                    )
+                    return self._routing_rule_row_to_dict(updated)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def delete_routing_rule(
+        self,
+        *,
+        rule_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        rid = _validate_id(rule_id, 'rule_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+
+        async def _op() -> dict:
+            rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT rule_id, display_name, priority, tenant_scope, match_json,
+                               target_model_role, selection_strategy, required_tier,
+                               min_context_window, max_cost_per_1k_tokens, max_latency_ms,
+                               required_input_modalities_json, required_output_modalities_json,
+                               enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_routing_rules WHERE rule_id = $1 FOR UPDATE
+                        """,
+                        rid,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'routing-rule-not-found:{rid}')
+                    cur = self._routing_rule_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'routing-rule-version-conflict:{rid}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_routing_rules WHERE rule_id = $1 AND version = $2',
+                        rid,
+                        expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='routing_rule.delete',
+                        request_digest=request_digest,
+                        payload={'rule_id': rid, 'deleted_version': cur['version'], 'reason': clean_reason},
+                    )
+                    return {'deleted': True, 'rule_id': rid, 'deleted_version': cur['version']}
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def evaluate_routing_rules(
+        self,
+        *,
+        tenant_id: str,
+        task_tag: Optional[str] = None,
+        has_tools: bool = False,
+        input_modalities: Optional[List[str]] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
+        execution_surface: Optional[str] = None,
+        prompt_chars: int = 0,
+        allowed_models: Optional[List[str]] = None,
+        exclude_provider_ids: Optional[List[str]] = None,
+    ) -> dict:
+        roles, all_offerings, providers, rules = self._read_routing_snapshot()
+        return evaluate_routing_rules_from_records(
+            rules=rules,
+            roles=roles,
+            offerings=all_offerings,
+            providers=providers,
+            tenant_id=tenant_id,
+            task_tag=task_tag,
+            has_tools=has_tools,
+            input_modalities=input_modalities,
+            required_input_modalities=required_input_modalities,
+            required_output_modalities=required_output_modalities,
+            required_completion_mode=required_completion_mode,
+            execution_surface=execution_surface,
+            prompt_chars=prompt_chars,
+            allowed_models=allowed_models,
+            exclude_provider_ids=exclude_provider_ids,
         )
 
     def close(self) -> None:

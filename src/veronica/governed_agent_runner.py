@@ -35,6 +35,7 @@ from veronica.adapters.llm_provider_boundary import (
     LlmCompletionRequest,
     LlmCompletionResponse,
     LlmMessage,
+    LlmProviderCircuitOpenError,
     LlmProviderError,
     LlmProviderPort,
     LlmStreamEvent,
@@ -1040,7 +1041,21 @@ class GovernedAgentLlmRunner:
                     hb = None
                 err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
                 try:
-                    self._record_dispatched_failure(ctx, error_code=err_code, observed_usage=False)
+                    if isinstance(exc, LlmProviderCircuitOpenError):
+                        with self._lock, self._store_op_lock():
+                            self._abort_not_dispatched_locked(
+                                turn_id=ctx['turn_id'],
+                                grant_id=ctx['grant_id'],
+                                tenant_id=ctx['tenant_id'],
+                                work_order_id=ctx['work_order_id'],
+                                request_digest=ctx['request_digest'],
+                                execution_id=ctx['execution_id'],
+                                owner_epoch=int(ctx['owner_epoch']),
+                                error_code=err_code,
+                                terminal_status='failed',
+                            )
+                    else:
+                        self._record_dispatched_failure(ctx, error_code=err_code, observed_usage=False)
                 except ValueError as fence_exc:
                     if 'agent-execution-fenced' in str(fence_exc):
                         raise PermissionError('agent-execution-fenced') from exc
@@ -1454,7 +1469,7 @@ class GovernedAgentLlmRunner:
                     else (str(exc) if str(exc) else type(exc).__name__)
                 )
                 try:
-                    if not provider_dispatched:
+                    if not provider_dispatched or isinstance(exc, LlmProviderCircuitOpenError):
                         with self._lock, self._store_op_lock():
                             self._abort_not_dispatched_locked(
                                 turn_id=turn_id,

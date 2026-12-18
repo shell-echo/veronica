@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, Plus, RefreshCw, Route, ShieldAlert, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { GitFork, Layers, Plus, RefreshCw, Route, ShieldAlert, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -41,10 +41,46 @@ export interface ModelOfferingRecord {
   context_window: number;
   priority: number;
   allow_tool_calls: boolean;
+  tier?: string;
+  cost_per_1k_tokens?: number;
+  latency_ms_p50?: number;
   tenant_scope: string | null;
   enabled: boolean;
   version: number;
   metadata: Record<string, unknown>;
+}
+
+export interface RoutingRuleRecord {
+  rule_id: string;
+  display_name: string;
+  description: string;
+  priority: number;
+  tenant_scope: string | null;
+  match: {
+    task_tag?: string;
+    has_tools?: boolean;
+    input_modalities_contains?: string[];
+    execution_surface?: string;
+    min_prompt_chars?: number;
+    max_prompt_chars?: number;
+  };
+  target_model_role: string;
+  selection_strategy: 'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity';
+  required_tier: string | null;
+  min_context_window: number | null;
+  max_cost_per_1k_tokens: number | null;
+  max_latency_ms: number | null;
+  enabled: boolean;
+  version: number;
+}
+
+interface RuleEvaluationResult {
+  matched: boolean;
+  reason: string;
+  tenant_id: string;
+  matched_rule: RoutingRuleRecord | null;
+  resolution: ResolutionResult | null;
+  evaluated_rules: Array<{ rule_id: string; matched: boolean }>;
 }
 
 interface ProviderOption {
@@ -110,7 +146,14 @@ function parsePositiveInt(raw: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback;
 }
 
-type SubTab = 'offerings' | 'roles' | 'resolver';
+function parseNonNegativeFloat(raw: string, fallback: number): number {
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const parsed = Number.parseFloat(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+type SubTab = 'offerings' | 'roles' | 'rules' | 'resolver';
 
 export function ModelOfferingsPanel({
   providers,
@@ -133,6 +176,7 @@ export function ModelOfferingsPanel({
   const [subTab, setSubTab] = useState<SubTab>('offerings');
   const [roles, setRoles] = useState<ModelRoleRecord[]>([]);
   const [offerings, setOfferings] = useState<ModelOfferingRecord[]>([]);
+  const [rules, setRules] = useState<RoutingRuleRecord[]>([]);
 
   // Offering creation form
   const [offId, setOffId] = useState('');
@@ -146,6 +190,9 @@ export function ModelOfferingsPanel({
   const [offUsage, setOffUsage] = useState('tokens');
   const [offCtx, setOffCtx] = useState('128000');
   const [offPriority, setOffPriority] = useState('100');
+  const [offTier, setOffTier] = useState('balanced');
+  const [offCost, setOffCost] = useState('0');
+  const [offLatency, setOffLatency] = useState('0');
   const [offScope, setOffScope] = useState('');
   const [offAllowTools, setOffAllowTools] = useState(true);
 
@@ -164,13 +211,47 @@ export function ModelOfferingsPanel({
   const [editingOfferingId, setEditingOfferingId] = useState<string | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editPriority, setEditPriority] = useState('100');
+  const [editTier, setEditTier] = useState('balanced');
+  const [editCost, setEditCost] = useState('0');
+  const [editLatency, setEditLatency] = useState('0');
   const [editInMods, setEditInMods] = useState('');
   const [editOutMods, setEditOutMods] = useState('');
   const [editAllowTools, setEditAllowTools] = useState(true);
 
+  // Auto-routing rule creation form
+  const [ruleId, setRuleId] = useState('');
+  const [ruleName, setRuleName] = useState('');
+  const [ruleDesc, setRuleDesc] = useState('');
+  const [rulePriority, setRulePriority] = useState('50');
+  const [ruleScope, setRuleScope] = useState('');
+  const [ruleTaskTag, setRuleTaskTag] = useState('');
+  const [ruleHasTools, setRuleHasTools] = useState<'any' | 'true' | 'false'>('any');
+  const [ruleInMods, setRuleInMods] = useState('');
+  const [ruleMinChars, setRuleMinChars] = useState('');
+  const [ruleMaxChars, setRuleMaxChars] = useState('');
+  const [ruleTargetRole, setRuleTargetRole] = useState('text_chat');
+  const [ruleStrategy, setRuleStrategy] = useState<'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity'>('priority');
+  const [ruleReqTier, setRuleReqTier] = useState('');
+  const [ruleMinCtx, setRuleMinCtx] = useState('');
+
+  // Rule evaluator state
+  const [evalTenant, setEvalTenant] = useState(defaultTenantId || 'acme');
+  const [evalTaskTag, setEvalTaskTag] = useState('');
+  const [evalPromptChars, setEvalPromptChars] = useState('256');
+  const [evalInMods, setEvalInMods] = useState('text');
+  const [evalHasTools, setEvalHasTools] = useState(false);
+  const [evalUseCircuit, setEvalUseCircuit] = useState(true);
+  const [ruleEvaluation, setRuleEvaluation] = useState<RuleEvaluationResult | null>(null);
+
   // Resolver simulator state
   const [resTenant, setResTenant] = useState(defaultTenantId || 'acme');
   const [resRole, setResRole] = useState('text_chat');
+  const [resStrategy, setResStrategy] = useState<'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity'>('priority');
+  const [resReqTier, setResReqTier] = useState('');
+  const [resMinCtx, setResMinCtx] = useState('');
+  const [resMaxCost, setResMaxCost] = useState('');
+  const [resMaxLatency, setResMaxLatency] = useState('');
+  const [resUseCircuit, setResUseCircuit] = useState(true);
   const [resExplicit, setResExplicit] = useState('');
   const [resAllowed, setResAllowed] = useState('');
   const [resReqIn, setResReqIn] = useState('');
@@ -190,9 +271,10 @@ export function ModelOfferingsPanel({
   }, [onError]);
 
   const loadAll = useCallback(async () => {
-    const [rolesRes, offRes] = await Promise.all([
+    const [rolesRes, offRes, rulesRes] = await Promise.all([
       apiJson<{ items?: ModelRoleRecord[] }>('/api/platform/model-roles'),
       apiJson<{ items?: ModelOfferingRecord[] }>('/api/platform/model-offerings'),
+      apiJson<{ items?: RoutingRuleRecord[] }>('/api/platform/routing-rules'),
     ]);
     if (rolesRes.ok) {
       const nextRoles = rolesRes.data.items ?? [];
@@ -200,6 +282,7 @@ export function ModelOfferingsPanel({
       if (nextRoles.length > 0) {
         setOffRole((cur) => (nextRoles.some((r) => r.role_id === cur) ? cur : nextRoles[0].role_id));
         setResRole((cur) => (nextRoles.some((r) => r.role_id === cur) ? cur : nextRoles[0].role_id));
+        setRuleTargetRole((cur) => (nextRoles.some((r) => r.role_id === cur) ? cur : nextRoles[0].role_id));
       }
     } else {
       onErrorRef.current(rolesRes.error ?? `load-model-roles-failed (${rolesRes.status})`);
@@ -209,11 +292,17 @@ export function ModelOfferingsPanel({
     } else {
       onErrorRef.current(offRes.error ?? `load-model-offerings-failed (${offRes.status})`);
     }
+    if (rulesRes.ok) {
+      setRules(rulesRes.data.items ?? []);
+    } else {
+      onErrorRef.current(rulesRes.error ?? `load-routing-rules-failed (${rulesRes.status})`);
+    }
   }, []);
 
   useEffect(() => {
     void loadAll();
     setResolution(null);
+    setRuleEvaluation(null);
   }, [loadAll, refreshToken]);
 
   useEffect(() => {
@@ -251,6 +340,9 @@ export function ModelOfferingsPanel({
         usage_dimension: offUsage.trim().toLowerCase(),
         context_window: parsePositiveInt(offCtx, 128000),
         priority: parseNonNegativeInt(offPriority, 100),
+        tier: offTier.trim().toLowerCase() || 'balanced',
+        cost_per_1k_tokens: parseNonNegativeFloat(offCost, 0),
+        latency_ms_p50: parseNonNegativeInt(offLatency, 0),
         allow_tool_calls: offAllowTools,
         tenant_scope: offScope.trim() || null,
         enabled: true,
@@ -273,6 +365,9 @@ export function ModelOfferingsPanel({
     setEditingOfferingId(off.offering_id);
     setEditDisplayName(off.display_name);
     setEditPriority(String(off.priority));
+    setEditTier(off.tier ?? 'balanced');
+    setEditCost(String(off.cost_per_1k_tokens ?? 0));
+    setEditLatency(String(off.latency_ms_p50 ?? 0));
     setEditInMods(off.input_modalities.join(','));
     setEditOutMods(off.output_modalities.join(','));
     setEditAllowTools(off.allow_tool_calls);
@@ -288,6 +383,9 @@ export function ModelOfferingsPanel({
           expected_version: off.version,
           display_name: editDisplayName.trim(),
           priority: parseNonNegativeInt(editPriority, off.priority),
+          tier: editTier.trim().toLowerCase() || 'balanced',
+          cost_per_1k_tokens: parseNonNegativeFloat(editCost, off.cost_per_1k_tokens ?? 0),
+          latency_ms_p50: parseNonNegativeInt(editLatency, off.latency_ms_p50 ?? 0),
           input_modalities: parseCsvTokens(editInMods),
           output_modalities: parseCsvTokens(editOutMods),
           allow_tool_calls: editAllowTools,
@@ -409,12 +507,127 @@ export function ModelOfferingsPanel({
     await loadAll();
   }
 
+  async function handleCreateRule(e: React.FormEvent) {
+    e.preventDefault();
+    const match: Record<string, unknown> = {};
+    if (ruleTaskTag.trim()) match.task_tag = ruleTaskTag.trim().toLowerCase();
+    if (ruleHasTools === 'true') match.has_tools = true;
+    if (ruleHasTools === 'false') match.has_tools = false;
+    const inList = parseCsvTokens(ruleInMods);
+    if (inList.length > 0) match.input_modalities_contains = inList;
+    if (ruleMinChars.trim()) match.min_prompt_chars = parseNonNegativeInt(ruleMinChars, 0);
+    if (ruleMaxChars.trim()) match.max_prompt_chars = parseNonNegativeInt(ruleMaxChars, 0);
+
+    const body: Record<string, unknown> = {
+      rule_id: ruleId.trim(),
+      display_name: ruleName.trim(),
+      description: ruleDesc.trim(),
+      priority: parseNonNegativeInt(rulePriority, 50),
+      tenant_scope: ruleScope.trim() || null,
+      match,
+      target_model_role: ruleTargetRole,
+      selection_strategy: ruleStrategy,
+      enabled: true,
+    };
+    if (ruleReqTier.trim()) body.required_tier = ruleReqTier.trim().toLowerCase();
+    if (ruleMinCtx.trim()) body.min_context_window = parsePositiveInt(ruleMinCtx, 1);
+
+    const res = await apiJson<{ rule?: RoutingRuleRecord }>('/api/platform/routing-rules', {
+      method: 'POST',
+      csrfToken: csrf,
+      body,
+    });
+    if (!res.ok) {
+      onError(res.error ?? 'create-routing-rule-failed');
+      return;
+    }
+    onNotice(t('admin.offerings.ruleCreatedNotice', { id: ruleId.trim() }));
+    setRuleId('');
+    setRuleName('');
+    setRuleDesc('');
+    setRuleTaskTag('');
+    setRuleInMods('');
+    setRuleMinChars('');
+    setRuleMaxChars('');
+    setRuleReqTier('');
+    setRuleMinCtx('');
+    setRuleEvaluation(null);
+    await loadAll();
+  }
+
+  async function toggleRuleEnabled(rule: RoutingRuleRecord) {
+    const res = await apiJson(`/api/platform/routing-rules/${encodeURIComponent(rule.rule_id)}`, {
+      method: 'PATCH',
+      csrfToken: csrf,
+      body: {
+        expected_version: rule.version,
+        enabled: !rule.enabled,
+        reason: 'admin-toggle-routing-rule',
+      },
+    });
+    if (!res.ok) {
+      onError(res.error ?? 'update-routing-rule-failed');
+      return;
+    }
+    onNotice(t('admin.offerings.ruleUpdatedNotice', { id: rule.rule_id, version: rule.version + 1 }));
+    setRuleEvaluation(null);
+    await loadAll();
+  }
+
+  async function deleteRule(rule: RoutingRuleRecord) {
+    const res = await apiJson(`/api/platform/routing-rules/${encodeURIComponent(rule.rule_id)}`, {
+      method: 'DELETE',
+      csrfToken: csrf,
+      body: {
+        expected_version: rule.version,
+        reason: 'admin-delete-routing-rule',
+      },
+    });
+    if (!res.ok) {
+      onError(res.error ?? 'delete-routing-rule-failed');
+      return;
+    }
+    onNotice(t('admin.offerings.ruleDeletedNotice', { id: rule.rule_id }));
+    setRuleEvaluation(null);
+    await loadAll();
+  }
+
+  async function handleEvaluateRules(e: React.FormEvent) {
+    e.preventDefault();
+    const payload: Record<string, unknown> = {
+      tenant_id: evalTenant.trim() || 'acme',
+      has_tools: evalHasTools,
+      prompt_chars: parseNonNegativeInt(evalPromptChars, 0),
+      use_circuit_breaker: evalUseCircuit,
+    };
+    if (evalTaskTag.trim()) payload.task_tag = evalTaskTag.trim().toLowerCase();
+    const inList = parseCsvTokens(evalInMods);
+    if (inList.length > 0) payload.input_modalities = inList;
+
+    const res = await apiJson<{ evaluation?: RuleEvaluationResult }>('/api/platform/routing-rules/evaluate', {
+      method: 'POST',
+      csrfToken: csrf,
+      body: payload,
+    });
+    if (!res.ok) {
+      onError(res.error ?? 'evaluate-routing-rules-failed');
+      return;
+    }
+    setRuleEvaluation(res.data.evaluation ?? null);
+  }
+
   async function handleSimulateResolve(e: React.FormEvent) {
     e.preventDefault();
     const payload: Record<string, unknown> = {
       tenant_id: resTenant.trim() || 'acme',
       model_role: resRole,
+      selection_strategy: resStrategy,
+      use_circuit_breaker: resUseCircuit,
     };
+    if (resReqTier.trim()) payload.required_tier = resReqTier.trim().toLowerCase();
+    if (resMinCtx.trim()) payload.min_context_window = parsePositiveInt(resMinCtx, 1);
+    if (resMaxCost.trim()) payload.max_cost_per_1k_tokens = parseNonNegativeFloat(resMaxCost, 0);
+    if (resMaxLatency.trim()) payload.max_latency_ms = parseNonNegativeInt(resMaxLatency, 0);
     if (resExplicit.trim()) payload.explicit_model = resExplicit.trim();
     const allowedList = resAllowed
       .split(',')
@@ -472,6 +685,15 @@ export function ModelOfferingsPanel({
         >
           <SlidersHorizontal className="size-3.5" />
           {t('admin.offerings.tabRoles', { count: roles.length })}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={subTab === 'rules' ? 'default' : 'ghost'}
+          onClick={() => setSubTab('rules')}
+        >
+          <GitFork className="size-3.5" />
+          {t('admin.offerings.tabRules', { count: rules.length })}
         </Button>
         <Button
           type="button"
@@ -598,6 +820,29 @@ export function ModelOfferingsPanel({
                       className="font-mono text-xs"
                     />
                     <Input
+                      value={offTier}
+                      onChange={(e) => setOffTier(e.target.value)}
+                      placeholder={t('admin.offerings.tierPlaceholder')}
+                      className="font-mono text-xs"
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.0001"
+                      value={offCost}
+                      onChange={(e) => setOffCost(e.target.value)}
+                      placeholder={t('admin.offerings.costPlaceholder')}
+                      className="font-mono text-xs"
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      value={offLatency}
+                      onChange={(e) => setOffLatency(e.target.value)}
+                      placeholder={t('admin.offerings.latencyPlaceholder')}
+                      className="font-mono text-xs"
+                    />
+                    <Input
                       value={offScope}
                       onChange={(e) => setOffScope(e.target.value)}
                       placeholder={t('admin.offerings.scopePlaceholder')}
@@ -695,13 +940,39 @@ export function ModelOfferingsPanel({
                         <TableCell>
                           {isEditing ? (
                             <div className="space-y-1.5">
-                              <Input
-                                type="number"
-                                min={0}
-                                value={editPriority}
-                                onChange={(e) => setEditPriority(e.target.value)}
-                                className="h-7 w-24 font-mono text-[11px]"
-                              />
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={editPriority}
+                                  onChange={(e) => setEditPriority(e.target.value)}
+                                  className="h-7 font-mono text-[11px]"
+                                  placeholder="prio"
+                                />
+                                <Input
+                                  value={editTier}
+                                  onChange={(e) => setEditTier(e.target.value)}
+                                  className="h-7 font-mono text-[11px]"
+                                  placeholder="tier"
+                                />
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step="0.0001"
+                                  value={editCost}
+                                  onChange={(e) => setEditCost(e.target.value)}
+                                  className="h-7 font-mono text-[11px]"
+                                  placeholder="cost/1k"
+                                />
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={editLatency}
+                                  onChange={(e) => setEditLatency(e.target.value)}
+                                  className="h-7 font-mono text-[11px]"
+                                  placeholder="p50 ms"
+                                />
+                              </div>
                               <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                                 <input
                                   type="checkbox"
@@ -719,6 +990,9 @@ export function ModelOfferingsPanel({
                                   {t('admin.offerings.priorityBadge', { priority: off.priority })}
                                 </Badge>
                                 <Badge variant="outline" className="font-mono text-[10px]">
+                                  tier={off.tier ?? 'balanced'}
+                                </Badge>
+                                <Badge variant="outline" className="font-mono text-[10px]">
                                   scope={off.tenant_scope ?? t('common.global')}
                                 </Badge>
                                 <Badge variant={effTools ? 'secondary' : 'destructive'} className="font-mono text-[10px]">
@@ -726,7 +1000,7 @@ export function ModelOfferingsPanel({
                                 </Badge>
                               </div>
                               <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                                ctx={off.context_window.toLocaleString()}
+                                ctx={off.context_window.toLocaleString()} · cost=${Number(off.cost_per_1k_tokens ?? 0).toFixed(4)}/1k · p50={off.latency_ms_p50 ?? 0}ms
                               </div>
                             </>
                           )}
@@ -972,7 +1246,345 @@ export function ModelOfferingsPanel({
         </div>
       )}
 
-      {/* SUB-TAB 3: ROLE ROUTING RESOLVER SIMULATOR */}
+      {/* SUB-TAB 3: GOVERNED DETERMINISTIC AUTO-ROUTING RULES */}
+      {subTab === 'rules' && (
+        <div className="space-y-4">
+          {canWrite && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">{t('admin.offerings.rulesRegisterCard')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreateRule} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Input
+                    value={ruleId}
+                    onChange={(e) => setRuleId(e.target.value)}
+                    placeholder={t('admin.offerings.ruleIdPlaceholder')}
+                    className="font-mono text-xs"
+                    required
+                  />
+                  <Input
+                    value={ruleName}
+                    onChange={(e) => setRuleName(e.target.value)}
+                    placeholder={t('admin.offerings.ruleNamePlaceholder')}
+                    required
+                  />
+                  <Input
+                    value={ruleDesc}
+                    onChange={(e) => setRuleDesc(e.target.value)}
+                    placeholder={t('admin.offerings.ruleDescPlaceholder')}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    value={rulePriority}
+                    onChange={(e) => setRulePriority(e.target.value)}
+                    placeholder={t('admin.offerings.priorityPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    value={ruleScope}
+                    onChange={(e) => setRuleScope(e.target.value)}
+                    placeholder={t('admin.offerings.scopePlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    value={ruleTaskTag}
+                    onChange={(e) => setRuleTaskTag(e.target.value)}
+                    placeholder={t('admin.offerings.ruleTaskTagPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <NativeSelect
+                    value={ruleHasTools}
+                    onChange={(e) => setRuleHasTools(e.target.value as 'any' | 'true' | 'false')}
+                    className="font-mono text-xs"
+                  >
+                    <option value="any">{t('admin.offerings.ruleHasToolsAny')}</option>
+                    <option value="true">{t('admin.offerings.ruleHasToolsTrue')}</option>
+                    <option value="false">{t('admin.offerings.ruleHasToolsFalse')}</option>
+                  </NativeSelect>
+                  <Input
+                    value={ruleInMods}
+                    onChange={(e) => setRuleInMods(e.target.value)}
+                    placeholder={t('admin.offerings.ruleInModPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    value={ruleMinChars}
+                    onChange={(e) => setRuleMinChars(e.target.value)}
+                    placeholder={t('admin.offerings.ruleMinCharsPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    value={ruleMaxChars}
+                    onChange={(e) => setRuleMaxChars(e.target.value)}
+                    placeholder={t('admin.offerings.ruleMaxCharsPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <NativeSelect
+                    value={ruleTargetRole}
+                    onChange={(e) => setRuleTargetRole(e.target.value)}
+                    className="font-mono text-xs"
+                  >
+                    {roles.map((r) => (
+                      <option key={r.role_id} value={r.role_id}>
+                        role={r.role_id}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    value={ruleStrategy}
+                    onChange={(e) =>
+                      setRuleStrategy(
+                        e.target.value as 'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity',
+                      )
+                    }
+                    className="font-mono text-xs"
+                  >
+                    <option value="priority">strategy=priority</option>
+                    <option value="lowest_cost">strategy=lowest_cost</option>
+                    <option value="lowest_latency">strategy=lowest_latency</option>
+                    <option value="highest_capacity">strategy=highest_capacity</option>
+                  </NativeSelect>
+                  <Input
+                    value={ruleReqTier}
+                    onChange={(e) => setRuleReqTier(e.target.value)}
+                    placeholder={t('admin.offerings.resolverTierPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    value={ruleMinCtx}
+                    onChange={(e) => setRuleMinCtx(e.target.value)}
+                    placeholder={t('admin.offerings.resolverMinCtxPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Button type="submit">
+                    <Plus className="size-3.5" /> {t('admin.offerings.ruleRegisterBtn')}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('admin.offerings.colRule')}</TableHead>
+                    <TableHead>{t('admin.offerings.colRuleMatch')}</TableHead>
+                    <TableHead>{t('admin.offerings.colRuleTarget')}</TableHead>
+                    <TableHead className="text-right">{t('admin.offerings.colActions')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rules.map((rule) => {
+                    const m = rule.match || {};
+                    const predicates: string[] = [];
+                    if (m.task_tag) predicates.push(`task_tag=${m.task_tag}`);
+                    if (typeof m.has_tools === 'boolean') predicates.push(`has_tools=${String(m.has_tools)}`);
+                    if (Array.isArray(m.input_modalities_contains) && m.input_modalities_contains.length > 0) {
+                      predicates.push(`in=[${m.input_modalities_contains.join(',')}]`);
+                    }
+                    if (m.execution_surface) predicates.push(`surface=${m.execution_surface}`);
+                    if (typeof m.min_prompt_chars === 'number') predicates.push(`chars>=${m.min_prompt_chars}`);
+                    if (typeof m.max_prompt_chars === 'number') predicates.push(`chars<=${m.max_prompt_chars}`);
+                    return (
+                      <TableRow key={rule.rule_id}>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono text-xs font-semibold">{rule.rule_id}</span>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {t('admin.offerings.priorityBadge', { priority: rule.priority })}
+                            </Badge>
+                            <Badge variant={rule.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
+                              {rule.enabled ? t('common.enabled') : t('common.disabled')} · v{rule.version}
+                            </Badge>
+                          </div>
+                          <div className="mt-0.5 text-xs font-medium">{rule.display_name}</div>
+                          {rule.description && (
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">{rule.description}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              scope={rule.tenant_scope ?? t('common.global')}
+                            </Badge>
+                            {predicates.length === 0 ? (
+                              <Badge variant="secondary" className="font-mono text-[10px]">
+                                catch-all (*)
+                              </Badge>
+                            ) : (
+                              predicates.map((p) => (
+                                <Badge key={p} variant="secondary" className="font-mono text-[10px]">
+                                  {p}
+                                </Badge>
+                              ))
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            <Badge variant="default" className="font-mono text-[10px]">
+                              {rule.target_model_role}
+                            </Badge>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {rule.selection_strategy}
+                            </Badge>
+                            {rule.required_tier && (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                tier={rule.required_tier}
+                              </Badge>
+                            )}
+                            {rule.min_context_window && (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                ctx&gt;={rule.min_context_window.toLocaleString()}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {canWrite && (
+                            <div className="inline-flex gap-1.5">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="xs"
+                                onClick={() => void toggleRuleEnabled(rule)}
+                              >
+                                {rule.enabled ? t('common.disable') : t('common.enable')}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                onClick={() => void deleteRule(rule)}
+                              >
+                                {t('common.delete')}
+                              </Button>
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {rules.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                        {t('admin.offerings.rulesEmpty')}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">{t('admin.offerings.ruleEvalCard')}</CardTitle>
+              <CardDescription>{t('admin.offerings.ruleEvalDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form onSubmit={handleEvaluateRules} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Input
+                  value={evalTenant}
+                  onChange={(e) => setEvalTenant(e.target.value)}
+                  placeholder={t('admin.offerings.resolverTenantPlaceholder')}
+                  className="font-mono text-xs"
+                  required
+                />
+                <Input
+                  value={evalTaskTag}
+                  onChange={(e) => setEvalTaskTag(e.target.value)}
+                  placeholder={t('admin.offerings.ruleTaskTagPlaceholder')}
+                  className="font-mono text-xs"
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  value={evalPromptChars}
+                  onChange={(e) => setEvalPromptChars(e.target.value)}
+                  placeholder={t('admin.offerings.ruleEvalPromptCharsPlaceholder')}
+                  className="font-mono text-xs"
+                />
+                <Input
+                  value={evalInMods}
+                  onChange={(e) => setEvalInMods(e.target.value)}
+                  placeholder={t('admin.offerings.inModPlaceholder')}
+                  className="font-mono text-xs"
+                />
+                <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={evalHasTools}
+                      onChange={(e) => setEvalHasTools(e.target.checked)}
+                      className="size-3.5 rounded border-input accent-primary"
+                    />
+                    {t('admin.offerings.ruleEvalHasToolsLabel')}
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={evalUseCircuit}
+                      onChange={(e) => setEvalUseCircuit(e.target.checked)}
+                      className="size-3.5 rounded border-input accent-primary"
+                    />
+                    {t('admin.offerings.resolverUseCircuit')}
+                  </label>
+                </div>
+                <Button type="submit">
+                  <GitFork className="size-3.5" /> {t('admin.offerings.ruleEvalBtn')}
+                </Button>
+              </form>
+
+              {ruleEvaluation && (
+                <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {ruleEvaluation.matched ? (
+                      <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <ShieldAlert className="size-4 text-destructive" />
+                    )}
+                    <Badge variant={ruleEvaluation.matched ? 'success' : 'destructive'} className="font-mono text-xs">
+                      {ruleEvaluation.matched && ruleEvaluation.matched_rule
+                        ? t('admin.offerings.ruleEvalMatched', {
+                            rule: ruleEvaluation.matched_rule.rule_id,
+                            role: ruleEvaluation.matched_rule.target_model_role,
+                          })
+                        : t('admin.offerings.ruleEvalRejected', { reason: ruleEvaluation.reason })}
+                    </Badge>
+                  </div>
+                  {ruleEvaluation.matched && ruleEvaluation.resolution?.selected && ruleEvaluation.resolution.provider && (
+                    <div className="rounded-md border border-border bg-background p-3 font-mono text-xs">
+                      <div className="font-semibold">
+                        {ruleEvaluation.resolution.selected.offering_id} ({ruleEvaluation.resolution.selected.model_id}) →{' '}
+                        {ruleEvaluation.resolution.provider.provider_id}
+                      </div>
+                      <div className="mt-1 text-[11px] text-muted-foreground">
+                        strategy={ruleEvaluation.matched_rule?.selection_strategy} · tier=
+                        {ruleEvaluation.resolution.selected.tier ?? 'balanced'} · ctx=
+                        {ruleEvaluation.resolution.selected.context_window.toLocaleString()} · fallbacks=
+                        {ruleEvaluation.resolution.fallbacks.length}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* SUB-TAB 4: ROLE ROUTING RESOLVER SIMULATOR */}
       {subTab === 'resolver' && (
         <Card>
           <CardHeader className="pb-2">
@@ -999,6 +1611,49 @@ export function ModelOfferingsPanel({
                   </option>
                 ))}
               </NativeSelect>
+              <NativeSelect
+                value={resStrategy}
+                onChange={(e) =>
+                  setResStrategy(e.target.value as 'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity')
+                }
+                className="font-mono text-xs"
+              >
+                <option value="priority">strategy=priority</option>
+                <option value="lowest_cost">strategy=lowest_cost</option>
+                <option value="lowest_latency">strategy=lowest_latency</option>
+                <option value="highest_capacity">strategy=highest_capacity</option>
+              </NativeSelect>
+              <Input
+                value={resReqTier}
+                onChange={(e) => setResReqTier(e.target.value)}
+                placeholder={t('admin.offerings.resolverTierPlaceholder')}
+                className="font-mono text-xs"
+              />
+              <Input
+                type="number"
+                min={1}
+                value={resMinCtx}
+                onChange={(e) => setResMinCtx(e.target.value)}
+                placeholder={t('admin.offerings.resolverMinCtxPlaceholder')}
+                className="font-mono text-xs"
+              />
+              <Input
+                type="number"
+                min={0}
+                step="0.0001"
+                value={resMaxCost}
+                onChange={(e) => setResMaxCost(e.target.value)}
+                placeholder={t('admin.offerings.resolverMaxCostPlaceholder')}
+                className="font-mono text-xs"
+              />
+              <Input
+                type="number"
+                min={0}
+                value={resMaxLatency}
+                onChange={(e) => setResMaxLatency(e.target.value)}
+                placeholder={t('admin.offerings.resolverMaxLatencyPlaceholder')}
+                className="font-mono text-xs"
+              />
               <Input
                 value={resExplicit}
                 onChange={(e) => setResExplicit(e.target.value)}
@@ -1029,7 +1684,16 @@ export function ModelOfferingsPanel({
                 placeholder={t('admin.offerings.resolverModePlaceholder')}
                 className="font-mono text-xs"
               />
-              <div className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={resUseCircuit}
+                  onChange={(e) => setResUseCircuit(e.target.checked)}
+                  className="size-3.5 rounded border-input accent-primary"
+                />
+                {t('admin.offerings.resolverUseCircuit')}
+              </label>
+              <div>
                 <Button type="submit">
                   <Route className="size-3.5" /> {t('admin.offerings.resolverBtn')}
                 </Button>

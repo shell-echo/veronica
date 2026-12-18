@@ -1817,6 +1817,693 @@ class TestEnterpriseControlPlane(unittest.TestCase):
             finally:
                 rt.close()
 
+    def test_ct42_policies_circuit_breaker_and_governed_auto_routing(self) -> None:
+        """Phase 2 end-to-end tests: CT42 strategies, passive circuit breaker, and governed routing_rules."""
+        from veronica.adapters.control_plane_boundary import PostgresControlPlaneStore
+        from veronica.adapters.llm_provider_boundary import ProviderCircuitBreaker
+
+        # 0. Verify PostgresControlPlaneStore parity for Phase 2 routing_rules methods.
+        for meth in (
+            'create_routing_rule',
+            'get_routing_rule',
+            'list_routing_rules',
+            'update_routing_rule',
+            'delete_routing_rule',
+            'evaluate_routing_rules',
+        ):
+            self.assertTrue(callable(getattr(PostgresControlPlaneStore, meth, None)), f'missing PG method {meth}')
+
+        # 0b. Deterministic unit check for ProviderCircuitBreaker half-open & recovery lifecycle.
+        now_box = [100.0]
+        cb = ProviderCircuitBreaker(failure_threshold=3, cooldown_seconds=30.0, clock_fn=lambda: now_box[0])
+        self.assertEqual(cb.snapshot('p-x')['circuit_state'], 'closed')
+        cb.record_failure('p-x', 'timeout-1')
+        cb.record_failure('p-x', 'timeout-2')
+        self.assertFalse(cb.is_open('p-x'))
+        cb.record_failure('p-x', 'timeout-3')
+        self.assertTrue(cb.is_open('p-x'))
+        self.assertEqual(cb.snapshot('p-x')['circuit_state'], 'open')
+        self.assertIn('p-x', cb.open_provider_ids())
+        now_box[0] = 131.0
+        self.assertFalse(cb.is_open('p-x'))
+        self.assertEqual(cb.snapshot('p-x')['circuit_state'], 'half_open')
+        # Single-probe half-open gate: first probe admitted, concurrent second blocked until outcome.
+        self.assertTrue(cb.try_admit('p-x'))
+        self.assertFalse(cb.try_admit('p-x'))
+        cb.record_success('p-x')
+        self.assertEqual(cb.snapshot('p-x')['circuit_state'], 'closed')
+        self.assertEqual(cb.snapshot('p-x')['consecutive_failures'], 0)
+
+        import socket
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            closed_port = s.getsockname()[1]
+
+        with tempfile.TemporaryDirectory(prefix='veronica-phase2-') as td:
+            rt, app = self._make_stack(Path(td), with_tenant_rbac=True)
+            try:
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/tenants', principal_id='plat-admin',
+                    payload={'tenant_id': 'acme', 'display_name': 'Acme Corp'},
+                )
+                self.assertEqual(st, 201)
+
+                # Register healthy stub providers and an unreachable primary for circuit breaker failover.
+                for prov in (
+                    {
+                        'provider_id': 'prov-main',
+                        'display_name': 'Main Stub Provider',
+                        'provider_kind': 'stub',
+                        'models': ['eco-m', 'fast-m', 'big-m', 'judge-m'],
+                    },
+                    {
+                        'provider_id': 'prov-dead-cb',
+                        'display_name': 'Dead Upstream for CB',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{closed_port}/v1',
+                        'models': ['cb-model'],
+                        'timeout_seconds': 1.0,
+                    },
+                    {
+                        'provider_id': 'prov-healthy-cb',
+                        'display_name': 'Healthy Fallback for CB',
+                        'provider_kind': 'stub',
+                        'models': ['cb-model'],
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/providers', principal_id='plat-admin', payload=prov)
+                    self.assertEqual(st, 201)
+
+                # Register offerings with distinct CT42 dimensions (tier, cost, latency, context_window).
+                for off in (
+                    {
+                        'offering_id': 'off-eco',
+                        'provider_id': 'prov-main',
+                        'model_id': 'eco-m',
+                        'display_name': 'Economy Chat',
+                        'model_role': 'text_chat',
+                        'priority': 30,
+                        'tier': 'economy',
+                        'cost_per_1k_tokens': 0.0003,
+                        'latency_ms_p50': 250,
+                        'context_window': 32000,
+                    },
+                    {
+                        'offering_id': 'off-fast',
+                        'provider_id': 'prov-main',
+                        'model_id': 'fast-m',
+                        'display_name': 'Fast Balanced Chat',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                        'tier': 'balanced',
+                        'cost_per_1k_tokens': 0.002,
+                        'latency_ms_p50': 120,
+                        'context_window': 64000,
+                    },
+                    {
+                        'offering_id': 'off-big',
+                        'provider_id': 'prov-main',
+                        'model_id': 'big-m',
+                        'display_name': 'Frontier Long Context',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                        'tier': 'frontier',
+                        'cost_per_1k_tokens': 0.01,
+                        'latency_ms_p50': 800,
+                        'context_window': 256000,
+                    },
+                    {
+                        'offering_id': 'off-judge',
+                        'provider_id': 'prov-main',
+                        'model_id': 'judge-m',
+                        'display_name': 'Compliance Judge',
+                        'model_role': 'judge_arbiter',
+                        'priority': 10,
+                        'tier': 'frontier',
+                        'cost_per_1k_tokens': 0.005,
+                        'latency_ms_p50': 500,
+                        'allow_tool_calls': False,
+                    },
+                ):
+                    st, body = _json_req(app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201, msg=f'create offering {off["offering_id"]} failed: {body}')
+
+                # 1. Verify CT42 selection strategies and hard constraint filtering.
+                for strat, expected_off in (
+                    ('priority', 'off-big'),
+                    ('lowest_cost', 'off-eco'),
+                    ('lowest_latency', 'off-fast'),
+                    ('highest_capacity', 'off-big'),
+                ):
+                    st, r = _json_req(
+                        app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                        payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'selection_strategy': strat},
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertTrue(r['resolution']['matched'])
+                    self.assertEqual(r['resolution']['selected']['offering_id'], expected_off)
+
+                st, r_tier = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'required_tier': 'balanced'},
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(r_tier['resolution']['selected']['offering_id'], 'off-fast')
+
+                st, r_cost_lat = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={
+                        'tenant_id': 'acme',
+                        'model_role': 'text_chat',
+                        'max_cost_per_1k_tokens': 0.005,
+                        'max_latency_ms': 200,
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(r_cost_lat['resolution']['selected']['offering_id'], 'off-fast')
+
+                st, r_none = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'max_cost_per_1k_tokens': 0.0001},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(r_none['resolution']['matched'])
+                self.assertTrue(
+                    any(rc['reason'].startswith('cost-above-max:') for rc in r_none['resolution']['rejected_candidates'])
+                )
+
+                # 2. Create custom role + routing rules + verify referential integrity & CAS.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-roles', principal_id='plat-admin',
+                    payload={
+                        'role_id': 'cb_custom_role',
+                        'display_name': 'CB Test Custom Role',
+                        'default_input_modalities': ['text'],
+                        'default_output_modalities': ['text'],
+                        'allowed_completion_modes': ['sync'],
+                        'default_usage_dimension': 'tokens',
+                    },
+                )
+                self.assertEqual(st, 201)
+                for off in (
+                    {
+                        'offering_id': 'off-cb-dead',
+                        'provider_id': 'prov-dead-cb',
+                        'model_id': 'cb-model',
+                        'display_name': 'Dead CB Primary',
+                        'model_role': 'cb_custom_role',
+                        'priority': 1,
+                    },
+                    {
+                        'offering_id': 'off-cb-healthy',
+                        'provider_id': 'prov-healthy-cb',
+                        'model_id': 'cb-model',
+                        'display_name': 'Healthy CB Fallback',
+                        'model_role': 'cb_custom_role',
+                        'priority': 10,
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201)
+
+                for rule in (
+                    {
+                        'rule_id': 'rule-judge-tag',
+                        'display_name': 'Compliance Eval -> Judge',
+                        'priority': 10,
+                        'match': {'task_tag': 'compliance_eval'},
+                        'target_model_role': 'judge_arbiter',
+                        'selection_strategy': 'priority',
+                    },
+                    {
+                        'rule_id': 'rule-cb-test',
+                        'display_name': 'CB Test -> Custom Role',
+                        'priority': 15,
+                        'match': {'task_tag': 'cb_test'},
+                        'target_model_role': 'cb_custom_role',
+                        'selection_strategy': 'priority',
+                    },
+                    {
+                        'rule_id': 'rule-long-prompt',
+                        'display_name': 'Long Prompt -> Highest Capacity',
+                        'priority': 20,
+                        'match': {'min_prompt_chars': 500},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'highest_capacity',
+                        'min_context_window': 100000,
+                    },
+                    {
+                        'rule_id': 'rule-fast-tools',
+                        'display_name': 'Tool Requests -> Lowest Latency',
+                        'priority': 30,
+                        'match': {'has_tools': True},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'lowest_latency',
+                    },
+                    {
+                        'rule_id': 'rule-default-eco',
+                        'display_name': 'Default Catch-All -> Lowest Cost',
+                        'priority': 1000,
+                        'match': {},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'lowest_cost',
+                    },
+                ):
+                    st, body = _json_req(app, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin', payload=rule)
+                    self.assertEqual(st, 201, msg=f'create rule {rule["rule_id"]} failed: {body}')
+
+                st, rules_list = _json_req(app, 'GET', '/v1/platform/routing-rules', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(
+                    [r['rule_id'] for r in rules_list['items']],
+                    ['rule-judge-tag', 'rule-cb-test', 'rule-long-prompt', 'rule-fast-tools', 'rule-default-eco'],
+                )
+
+                # Deleting custom role while referenced ONLY by a routing rule must fail closed (409).
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-roles', principal_id='plat-admin',
+                    payload={
+                        'role_id': 'rule_only_role',
+                        'display_name': 'Rule Only Role',
+                        'default_input_modalities': ['text'],
+                        'default_output_modalities': ['text'],
+                        'allowed_completion_modes': ['sync'],
+                        'default_usage_dimension': 'tokens',
+                    },
+                )
+                self.assertEqual(st, 201)
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin',
+                    payload={
+                        'rule_id': 'rule-ref-guard',
+                        'display_name': 'Temporary Rule Guard',
+                        'priority': 9999,
+                        'match': {'task_tag': 'unused_guard_tag'},
+                        'target_model_role': 'rule_only_role',
+                    },
+                )
+                self.assertEqual(st, 201)
+                st, err_del_role = _json_req(
+                    app, 'DELETE', '/v1/platform/model-roles/rule_only_role', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'try-delete-in-use'},
+                )
+                self.assertEqual(st, 409)
+                self.assertIn('model-role-referenced-by-routing-rules', err_del_role['error'])
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/routing-rules/rule-ref-guard', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'cleanup-guard-rule'},
+                )
+                self.assertEqual(st, 200)
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/model-roles/rule_only_role', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'cleanup-guard-role'},
+                )
+                self.assertEqual(st, 200)
+
+                # CAS conflict on PATCH & unknown field rejection on DELETE.
+                st, _ = _json_req(
+                    app, 'PATCH', '/v1/platform/routing-rules/rule-default-eco', principal_id='plat-admin',
+                    payload={'expected_version': 99, 'priority': 999, 'reason': 'stale'},
+                )
+                self.assertEqual(st, 409)
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/routing-rules/rule-default-eco', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'bad', 'extra': 1},
+                )
+                self.assertEqual(st, 400)
+
+                # Dry-run rule evaluator endpoint.
+                st, ev_long = _json_req(
+                    app, 'POST', '/v1/platform/routing-rules/evaluate', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'prompt_chars': 600},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(ev_long['evaluation']['matched'])
+                self.assertEqual(ev_long['evaluation']['matched_rule']['rule_id'], 'rule-long-prompt')
+                self.assertEqual(ev_long['evaluation']['resolution']['selected']['offering_id'], 'off-big')
+
+                # 3. End-to-end auto_route across /agent/turns, /openai/v1/chat/completions, and /agent/sessions/{id}/turns.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/modules/echo_governed_module/admit',
+                    principal_id='alice', tenant_id='acme', payload={},
+                )
+                self.assertEqual(st, 200)
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'allowed_models': ['eco-m', 'fast-m', 'big-m', 'judge-m', 'cb-model'],
+                        'budget_token_limit': 20000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+
+                # Short auto_route -> rule-default-eco -> eco-m
+                st, t_eco = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-eco',
+                        'auto_route': True,
+                        'messages': [{'role': 'user', 'content': 'hello'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'auto_route eco failed: {t_eco}')
+                self.assertEqual(t_eco['model_resolution']['matched_rule_id'], 'rule-default-eco')
+                self.assertEqual(t_eco['model_resolution']['model_id'], 'eco-m')
+                self.assertEqual(t_eco['model_resolution']['executed_provider_id'], 'prov-main')
+                self.assertFalse(t_eco['model_resolution']['failover_used'])
+
+                # Long prompt auto_route -> rule-long-prompt -> big-m
+                st, t_big = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-big',
+                        'auto_route': True,
+                        'messages': [{'role': 'user', 'content': 'A' * 650}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(t_big['model_resolution']['matched_rule_id'], 'rule-long-prompt')
+                self.assertEqual(t_big['model_resolution']['model_id'], 'big-m')
+
+                # Task tag compliance_eval -> judge_arbiter + structured JSON verdict
+                st, t_judge = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-judge',
+                        'auto_route': True,
+                        'task_tag': 'compliance_eval',
+                        'messages': [{'role': 'user', 'content': 'check compliance'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(t_judge['model_resolution']['matched_rule_id'], 'rule-judge-tag')
+                self.assertEqual(t_judge['model_resolution']['model_role'], 'judge_arbiter')
+                self.assertIsInstance(json.loads(t_judge['response']['content']), dict)
+
+                # OpenAI chat completions with auto_route=True and NO model field
+                st, oai_auto = _json_req(
+                    app, 'POST', '/v1/tenants/acme/openai/v1/chat/completions',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'auto_route': True,
+                        'messages': [{'role': 'user', 'content': 'openai auto route'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'openai auto_route failed: {oai_auto}')
+                self.assertEqual(oai_auto['x_veronica']['model_resolution']['matched_rule_id'], 'rule-default-eco')
+                self.assertEqual(oai_auto['model'], 'eco-m')
+
+                # Session turn with tools -> rule-fast-tools -> fast-m
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/sessions',
+                    principal_id='alice', tenant_id='acme',
+                    payload={'session_id': 'sess-p2', 'grant_id': 'g-p2'},
+                )
+                self.assertEqual(st, 200)
+                st, s_tools = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/sessions/sess-p2/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'work_order_id': 'wo-p2-sess',
+                        'auto_route': True,
+                        'message': 'use tool',
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'session auto_route failed: {s_tools}')
+                self.assertEqual(s_tools['model_resolution']['matched_rule_id'], 'rule-fast-tools')
+                self.assertEqual(s_tools['model_resolution']['model_id'], 'fast-m')
+
+                # Fail-closed validation checks
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-bad1',
+                        'auto_route': 'yes',
+                        'messages': [{'role': 'user', 'content': 'bad bool'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                st, err_conf = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-bad2',
+                        'auto_route': True,
+                        'model': 'eco-m',
+                        'messages': [{'role': 'user', 'content': 'conflict'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('auto-route-conflicts-with-explicit-target', err_conf['error'])
+
+                st, err_judge_tools = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-bad3',
+                        'auto_route': True,
+                        'task_tag': 'compliance_eval',
+                        'messages': [{'role': 'user', 'content': 'judge cannot use tools'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-forbids-tool-calls', err_judge_tools['error'])
+
+                # 4. Passive Circuit Breaker: 3 dead primary failures trip circuit -> subsequent calls skip dead primary!
+                for idx in range(3):
+                    st, fo = _json_req(
+                        app, 'POST', '/v1/tenants/acme/agent/turns',
+                        principal_id='alice', tenant_id='acme',
+                        payload={
+                            'grant_id': 'g-p2',
+                            'work_order_id': f'wo-cb-{idx}',
+                            'auto_route': True,
+                            'task_tag': 'cb_test',
+                            'messages': [{'role': 'user', 'content': f'cb trip {idx}'}],
+                        },
+                    )
+                    self.assertEqual(st, 200, msg=f'cb failover {idx} failed: {fo}')
+                    self.assertEqual(fo['model_resolution']['provider_id'], 'prov-dead-cb')
+                    self.assertEqual(fo['model_resolution']['executed_provider_id'], 'prov-healthy-cb')
+                    self.assertTrue(fo['model_resolution']['failover_used'])
+
+                # Inspect provider circuit state & platform health
+                st, prov_doc = _json_req(app, 'GET', '/v1/platform/providers/prov-dead-cb', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(prov_doc['provider']['circuit']['circuit_state'], 'open')
+                self.assertGreaterEqual(prov_doc['provider']['circuit']['consecutive_failures'], 3)
+
+                st, health_doc = _json_req(app, 'GET', '/v1/platform/health', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(health_doc['circuit_breakers']['prov-dead-cb']['circuit_state'], 'open')
+
+                # Resolver with use_circuit_breaker=True excludes open primary immediately
+                st, res_cb = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'cb_custom_role', 'use_circuit_breaker': True},
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(res_cb['resolution']['selected']['offering_id'], 'off-cb-healthy')
+                self.assertTrue(
+                    any(rc['reason'] == 'provider-circuit-open' for rc in res_cb['resolution']['rejected_candidates'])
+                )
+
+                # 4th live call bypasses open primary directly (no failover needed!)
+                st, direct_res = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-cb-3',
+                        'auto_route': True,
+                        'task_tag': 'cb_test',
+                        'messages': [{'role': 'user', 'content': 'direct after circuit open'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(direct_res['model_resolution']['provider_id'], 'prov-healthy-cb')
+                self.assertEqual(direct_res['model_resolution']['executed_provider_id'], 'prov-healthy-cb')
+                self.assertFalse(direct_res['model_resolution']['failover_used'])
+
+                # 5. Adversarial regressions (P0-1..P0-3, P1-4..P1-9)
+                # P0-2: auto_route=True must NOT silently drop caller required_input_modalities or accept conflicting overrides.
+                st, err_mod = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-mod-fail',
+                        'auto_route': True,
+                        'required_input_modalities': ['image'],
+                        'messages': [{'role': 'user', 'content': 'need image'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('routing-rule-evaluation-failed', err_mod['error'])
+
+                st, err_ov = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-p2-ov-fail',
+                        'auto_route': True,
+                        'selection_strategy': 'lowest_latency',
+                        'messages': [{'role': 'user', 'content': 'conflicting override'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('auto-route-conflicts-with-policy-overrides', err_ov['error'])
+
+                # P0-3: PATCH routing rule preserves existing metadata keys when updating description & clears nullable CT42 fields on null.
+                st, created_r = _json_req(
+                    app, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin',
+                    payload={
+                        'rule_id': 'rule-patch-test',
+                        'display_name': 'Patch Meta & Null Test',
+                        'description': 'initial desc',
+                        'priority': 500,
+                        'match': {'task_tag': 'patch_only_tag'},
+                        'target_model_role': 'text_chat',
+                        'required_tier': 'balanced',
+                        'min_context_window': 32000,
+                        'max_cost_per_1k_tokens': 0.01,
+                        'max_latency_ms': 400,
+                        'metadata': {'owner': 'sre-team'},
+                    },
+                )
+                self.assertEqual(st, 201)
+                self.assertEqual(created_r['rule']['description'], 'initial desc')
+                self.assertEqual(created_r['rule']['metadata']['owner'], 'sre-team')
+
+                st, patched_r = _json_req(
+                    app, 'PATCH', '/v1/platform/routing-rules/rule-patch-test', principal_id='plat-admin',
+                    payload={
+                        'expected_version': 1,
+                        'description': 'updated desc',
+                        'required_tier': None,
+                        'min_context_window': None,
+                        'max_cost_per_1k_tokens': None,
+                        'max_latency_ms': None,
+                        'reason': 'clear-constraints',
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'patch rule failed: {patched_r}')
+                self.assertEqual(patched_r['rule']['description'], 'updated desc')
+                self.assertEqual(patched_r['rule']['metadata']['owner'], 'sre-team')
+                self.assertIsNone(patched_r['rule']['required_tier'])
+                self.assertIsNone(patched_r['rule']['min_context_window'])
+                self.assertIsNone(patched_r['rule']['max_cost_per_1k_tokens'])
+                self.assertIsNone(patched_r['rule']['max_latency_ms'])
+
+                # P1-4, P1-5, P1-6: unmeasured latency fails closed on max_latency_ms; allowlist checked before CT42; bool rejected as int.
+                st, r_unmeas = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'cb_custom_role', 'max_latency_ms': 500},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(r_unmeas['resolution']['matched'])
+                self.assertTrue(any(rc['reason'] == 'latency-unmeasured' for rc in r_unmeas['resolution']['rejected_candidates']))
+
+                st, r_oracle = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={
+                        'tenant_id': 'acme',
+                        'model_role': 'text_chat',
+                        'explicit_model': 'big-m',
+                        'allowed_models': ['eco-m'],
+                        'required_tier': 'nonexistent_tier',
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(r_oracle['resolution']['matched'])
+                self.assertIn('model-not-in-grant-allowlist', r_oracle['resolution']['reason'])
+
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'min_context_window': False},
+                )
+                self.assertEqual(st, 400)
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'max_latency_ms': False},
+                )
+                self.assertEqual(st, 400)
+
+                # P1-9: dry-run rule evaluator aligns with live streaming & tool guardrails.
+                st, ev_sse_judge = _json_req(
+                    app, 'POST', '/v1/platform/routing-rules/evaluate', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'task_tag': 'compliance_eval', 'execution_surface': 'sse'},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(ev_sse_judge['evaluation']['matched'])
+                self.assertIn('model-role-forbids-streaming', ev_sse_judge['evaluation']['reason'])
+
+                st, ev_tool_judge = _json_req(
+                    app, 'POST', '/v1/platform/routing-rules/evaluate', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'task_tag': 'compliance_eval', 'has_tools': True},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(ev_tool_judge['evaluation']['matched'])
+                self.assertIn('model-role-forbids-tool-calls', ev_tool_judge['evaluation']['reason'])
+
+                # P0-1: Explicit model whose ONLY offering is on an open-circuit provider fails closed BEFORE budget reservation!
+                st, _ = _json_req(
+                    app, 'PATCH', '/v1/platform/model-offerings/off-cb-healthy', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'enabled': False, 'reason': 'disable-healthy-cb'},
+                )
+                self.assertEqual(st, 200)
+                st, err_cb_exp = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p2',
+                        'work_order_id': 'wo-cb-explicit-open',
+                        'model': 'cb-model',
+                        'messages': [{'role': 'user', 'content': 'explicit open circuit'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('provider-circuit-open', err_cb_exp['error'])
+
+                # P1-WS: sync-only role must also be rejected when execution_surface='ws'.
+                with self.assertRaisesRegex(ValueError, 'model-role-forbids-streaming:judge_arbiter'):
+                    rt.open_openai_responses_stream(
+                        'acme',
+                        'alice',
+                        'acme',
+                        {'grant_id': 'g-p2', 'model_role': 'judge_arbiter', 'input': 'ws judge blocked'},
+                        execution_surface='ws',
+                    )
+
+                # Zero unresolved budget reservations across all Phase 2 tests!
+                st, resv_doc = _json_req(
+                    app, 'GET', '/v1/platform/tenants/acme/budget/reservations?state=unresolved',
+                    principal_id='plat-auditor',
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(len(resv_doc['items']), 0)
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

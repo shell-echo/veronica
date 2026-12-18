@@ -44,6 +44,10 @@ class LlmProviderError(RuntimeError):
     """Raised on normalized upstream LLM provider transport, HTTP, or protocol errors."""
 
 
+class LlmProviderCircuitOpenError(LlmProviderError):
+    """Raised BEFORE dispatching any upstream HTTP call when target provider circuit(s) are open."""
+
+
 def _require(condition: bool, reason: str) -> None:
     if not condition:
         raise ValueError(reason)
@@ -1351,6 +1355,151 @@ class PinnedModelRoute:
         return (self.primary,) + self.fallbacks
 
 
+class ProviderCircuitBreaker:
+    """Thread-safe passive per-provider circuit breaker (`closed` -> `open` -> `half_open`)."""
+
+    def __init__(
+        self,
+        *,
+        failure_threshold: int = 3,
+        cooldown_seconds: float = 30.0,
+        clock_fn: Optional[Callable[[], float]] = None,
+    ) -> None:
+        _require(type(failure_threshold) is int and 1 <= failure_threshold <= 100, 'circuit-invalid-threshold')
+        _require(
+            not isinstance(cooldown_seconds, bool)
+            and isinstance(cooldown_seconds, (int, float))
+            and math.isfinite(float(cooldown_seconds))
+            and 0.1 <= float(cooldown_seconds) <= 3600.0,
+            'circuit-invalid-cooldown',
+        )
+        self._failure_threshold = failure_threshold
+        self._cooldown_seconds = float(cooldown_seconds)
+        self._clock = clock_fn or time.monotonic
+        self._lock = threading.RLock()
+        self._states: Dict[str, Dict[str, Any]] = {}
+        self._probes_in_flight: set[str] = set()
+
+    def _entry(self, provider_id: str) -> Dict[str, Any]:
+        ent = self._states.get(provider_id)
+        if ent is None:
+            ent = {
+                'consecutive_failures': 0,
+                'total_failures': 0,
+                'total_successes': 0,
+                'opened_until': 0.0,
+                'last_error': '',
+            }
+            self._states[provider_id] = ent
+        return ent
+
+    def is_open(self, provider_id: str) -> bool:
+        now = float(self._clock())
+        with self._lock:
+            ent = self._states.get(provider_id)
+            if ent is None:
+                return False
+            return float(ent['opened_until']) > now
+
+    def try_admit(self, provider_id: str) -> bool:
+        """Atomically admit an upstream attempt, permitting at most one concurrent probe when half-open."""
+        if not provider_id:
+            return True
+        now = float(self._clock())
+        with self._lock:
+            ent = self._states.get(provider_id)
+            if ent is None:
+                return True
+            if float(ent['opened_until']) > now:
+                return False
+            if int(ent['consecutive_failures']) >= self._failure_threshold:
+                if provider_id in self._probes_in_flight:
+                    return False
+                self._probes_in_flight.add(provider_id)
+            return True
+
+    def release_probe(self, provider_id: str) -> None:
+        if not provider_id:
+            return
+        with self._lock:
+            self._probes_in_flight.discard(provider_id)
+
+    def open_provider_ids(self) -> List[str]:
+        now = float(self._clock())
+        with self._lock:
+            return sorted(pid for pid, ent in self._states.items() if float(ent['opened_until']) > now)
+
+    def record_success(self, provider_id: str) -> None:
+        if not provider_id:
+            return
+        with self._lock:
+            self._probes_in_flight.discard(provider_id)
+            ent = self._entry(provider_id)
+            ent['consecutive_failures'] = 0
+            ent['opened_until'] = 0.0
+            ent['total_successes'] = int(ent['total_successes']) + 1
+            ent['last_error'] = ''
+
+    def record_failure(self, provider_id: str, error: str = '') -> None:
+        if not provider_id:
+            return
+        now = float(self._clock())
+        with self._lock:
+            self._probes_in_flight.discard(provider_id)
+            ent = self._entry(provider_id)
+            ent['consecutive_failures'] = int(ent['consecutive_failures']) + 1
+            ent['total_failures'] = int(ent['total_failures']) + 1
+            ent['last_error'] = str(error)[:200]
+            if int(ent['consecutive_failures']) >= self._failure_threshold:
+                ent['opened_until'] = now + self._cooldown_seconds
+
+    def reset(self, provider_id: Optional[str] = None) -> None:
+        with self._lock:
+            if provider_id is None:
+                self._states.clear()
+                self._probes_in_flight.clear()
+            else:
+                self._states.pop(provider_id, None)
+                self._probes_in_flight.discard(provider_id)
+
+    def snapshot(self, provider_id: str) -> dict:
+        now = float(self._clock())
+        with self._lock:
+            ent = self._states.get(provider_id)
+            if ent is None:
+                return {
+                    'circuit_state': 'closed',
+                    'consecutive_failures': 0,
+                    'total_failures': 0,
+                    'total_successes': 0,
+                    'cooldown_remaining_seconds': 0.0,
+                    'last_error': '',
+                }
+            opened_until = float(ent['opened_until'])
+            if opened_until > now:
+                state = 'open'
+                rem = round(opened_until - now, 2)
+            elif int(ent['consecutive_failures']) >= self._failure_threshold:
+                state = 'half_open'
+                rem = 0.0
+            else:
+                state = 'closed'
+                rem = 0.0
+            return {
+                'circuit_state': state,
+                'consecutive_failures': int(ent['consecutive_failures']),
+                'total_failures': int(ent['total_failures']),
+                'total_successes': int(ent['total_successes']),
+                'cooldown_remaining_seconds': rem,
+                'last_error': str(ent['last_error']),
+            }
+
+    def all_snapshots(self) -> Dict[str, dict]:
+        with self._lock:
+            pids = sorted(self._states.keys())
+        return {pid: self.snapshot(pid) for pid in pids}
+
+
 def _validate_structured_json_object(content: str, *, role: str) -> None:
     try:
         parsed = json.loads(content, parse_constant=_reject_nonfinite_json)
@@ -1365,8 +1514,8 @@ class RoutingLlmProviderAdapter:
 
     When a `PinnedModelRoute` is bound via `pin_route(...)` by the runtime admission gate,
     dispatches directly to the pinned `provider_record` without re-resolving by `model_id`
-    (preventing split-brain routing across same-named models) and performs pre-output active
-    failover across pre-verified `fallbacks`. Otherwise falls back to legacy `resolve_provider_fn`.
+    (preventing split-brain routing across same-named models), skips open-circuit providers,
+    and performs pre-output active failover across pre-verified `fallbacks`.
     """
 
     def __init__(
@@ -1375,10 +1524,12 @@ class RoutingLlmProviderAdapter:
         tenant_id: str,
         resolve_provider_fn: Callable[[str, str], Optional[dict]],
         fallback_provider: LlmProviderPort,
+        circuit_breaker: Optional[ProviderCircuitBreaker] = None,
     ) -> None:
         self._tenant_id = tenant_id
         self._resolve_provider_fn = resolve_provider_fn
         self._fallback = fallback_provider
+        self._circuit_breaker = circuit_breaker
         self._local = threading.local()
 
     def _current_pinned_route(self) -> Optional[PinnedModelRoute]:
@@ -1387,17 +1538,25 @@ class RoutingLlmProviderAdapter:
             return stack[-1]
         return None
 
+    def last_execution_receipt(self) -> Optional[dict]:
+        rec = getattr(self._local, 'last_receipt', None)
+        return dict(rec) if isinstance(rec, dict) else None
+
     @contextlib.contextmanager
     def pin_route(self, route: Optional[PinnedModelRoute]) -> Iterator[None]:
         stack = getattr(self._local, 'route_stack', None)
         if stack is None:
             stack = []
             self._local.route_stack = stack
+        prev_receipt = getattr(self._local, 'last_receipt', None)
+        self._local.last_receipt = None
         stack.append(route)
         try:
             yield
         finally:
             stack.pop()
+            if not stack:
+                self._local.last_receipt = prev_receipt
 
     def _build_adapter_from_record(self, rec: Optional[dict]) -> LlmProviderPort:
         if rec is None:
@@ -1442,23 +1601,59 @@ class RoutingLlmProviderAdapter:
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
         pinned = self._current_pinned_route()
         if pinned is None:
-            return self._select_provider(request.model).complete(request)
+            rec = self._resolve_provider_fn(self._tenant_id, request.model)
+            pid = str(rec.get('provider_id', '')) if isinstance(rec, dict) else ''
+            if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
+                raise LlmProviderCircuitOpenError(f'llm-provider-circuit-open:{pid}')
+            try:
+                resp_unpinned = self._build_adapter_from_record(rec).complete(request)
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.record_success(pid)
+                return resp_unpinned
+            except LlmProviderError as exc:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.record_failure(pid, str(exc))
+                raise
+            except BaseException:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                raise
         targets = pinned.all_targets()
         last_exc: Optional[LlmProviderError] = None
         selected_target: Optional[PinnedRouteTarget] = None
         resp: Optional[LlmCompletionResponse] = None
-        for target in targets:
+        skipped_open = 0
+        for idx, target in enumerate(targets):
+            pid = str(target.provider_record.get('provider_id', ''))
+            if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
+                skipped_open += 1
+                continue
             eff_req = self._prepare_target_request(request, target)
             try:
                 resp = self._build_adapter_from_record(target.provider_record).complete(eff_req)
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.record_success(pid)
                 selected_target = target
+                self._local.last_receipt = {
+                    'executed_provider_id': pid,
+                    'executed_model_id': target.model_id,
+                    'executed_offering_id': target.offering_id,
+                    'failover_used': idx > 0 or skipped_open > 0,
+                }
                 break
             except LlmProviderError as exc:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.record_failure(pid, str(exc))
                 last_exc = exc
                 continue
+            except BaseException:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                raise
         if resp is None or selected_target is None:
-            assert last_exc is not None
-            raise last_exc
+            if last_exc is not None:
+                raise last_exc
+            raise LlmProviderCircuitOpenError('llm-provider-all-circuits-open')
         # Validate structured output AFTER breaking out of failover loop so a billable response never double-bills.
         if selected_target.require_structured_output and not resp.tool_calls:
             _validate_structured_json_object(resp.content, role=selected_target.model_role)
@@ -1473,31 +1668,87 @@ class RoutingLlmProviderAdapter:
     ) -> Iterator[LlmStreamEvent]:
         pinned = self._current_pinned_route()
         if pinned is None:
-            selected = self._select_provider(request.model)
-            yield from self._stream_single(selected, request, cancel_event=cancel_event, compat=compat)
+            rec = self._resolve_provider_fn(self._tenant_id, request.model)
+            pid = str(rec.get('provider_id', '')) if isinstance(rec, dict) else ''
+            if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
+                raise LlmProviderCircuitOpenError(f'llm-provider-circuit-open:{pid}')
+            selected = self._build_adapter_from_record(rec)
+            yielded_unpinned = False
+            try:
+                for ev in self._stream_single(selected, request, cancel_event=cancel_event, compat=compat):
+                    yielded_unpinned = True
+                    yield ev
+                if self._circuit_breaker is not None and pid:
+                    if cancel_event is not None and cancel_event.is_set():
+                        self._circuit_breaker.release_probe(pid)
+                    else:
+                        self._circuit_breaker.record_success(pid)
+            except LlmProviderError as exc:
+                if not yielded_unpinned and self._circuit_breaker is not None and pid and not (cancel_event is not None and cancel_event.is_set()):
+                    self._circuit_breaker.record_failure(pid, str(exc))
+                elif self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                raise
+            except BaseException:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                raise
             return
 
         targets = pinned.all_targets()
         last_exc: Optional[LlmProviderError] = None
-        for target in targets:
+        skipped_open = 0
+        for idx, target in enumerate(targets):
+            pid = str(target.provider_record.get('provider_id', ''))
+            if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
+                skipped_open += 1
+                continue
             eff_req = self._prepare_target_request(request, target)
             yielded_any = False
+            recorded_success = False
             try:
                 adapter = self._build_adapter_from_record(target.provider_record)
                 for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
                     if ev.event_type == 'completed' and target.require_structured_output and not ev.tool_calls:
                         yielded_any = True
+                        if self._circuit_breaker is not None and pid and not recorded_success:
+                            self._circuit_breaker.record_success(pid)
+                            recorded_success = True
                         _validate_structured_json_object(ev.content, role=target.model_role)
                     yielded_any = True
                     yield ev
+                cancelled = cancel_event is not None and cancel_event.is_set()
+                if self._circuit_breaker is not None and pid and not recorded_success:
+                    if cancelled:
+                        self._circuit_breaker.release_probe(pid)
+                    else:
+                        self._circuit_breaker.record_success(pid)
+                        recorded_success = True
+                if not cancelled:
+                    self._local.last_receipt = {
+                        'executed_provider_id': pid,
+                        'executed_model_id': target.model_id,
+                        'executed_offering_id': target.offering_id,
+                        'failover_used': idx > 0 or skipped_open > 0,
+                    }
                 return
             except LlmProviderError as exc:
-                if yielded_any or (cancel_event is not None and cancel_event.is_set()):
+                cancelled = cancel_event is not None and cancel_event.is_set()
+                if not yielded_any and self._circuit_breaker is not None and pid and not cancelled:
+                    self._circuit_breaker.record_failure(pid, str(exc))
+                elif self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                if yielded_any or cancelled:
                     raise
                 last_exc = exc
                 continue
-        assert last_exc is not None
-        raise last_exc
+            except BaseException:
+                if self._circuit_breaker is not None and pid:
+                    self._circuit_breaker.release_probe(pid)
+                raise
+        if last_exc is not None:
+            raise last_exc
+        raise LlmProviderCircuitOpenError('llm-provider-all-circuits-open')
 
     @staticmethod
     def _stream_single(

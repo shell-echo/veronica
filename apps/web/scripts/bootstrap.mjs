@@ -288,15 +288,21 @@ async function main() {
       model_role: 'text_chat',
       priority: 10,
       context_window: 128000,
+      tier: 'balanced',
+      cost_per_1k_tokens: 0.0015,
+      latency_ms_p50: 380,
     },
     {
       offering_id: 'off-deepseek-chat-fallback',
       provider_id: 'demo-stub-primary',
       model_id: 'deepseek-chat',
-      display_name: 'DeepSeek Chat Fallback',
+      display_name: 'DeepSeek Chat Economy Fallback',
       model_role: 'text_chat',
       priority: 20,
       context_window: 64000,
+      tier: 'economy',
+      cost_per_1k_tokens: 0.0004,
+      latency_ms_p50: 260,
     },
     {
       offering_id: 'off-vision-pro',
@@ -306,6 +312,9 @@ async function main() {
       model_role: 'vision_understand',
       priority: 10,
       context_window: 128000,
+      tier: 'frontier',
+      cost_per_1k_tokens: 0.006,
+      latency_ms_p50: 820,
     },
     {
       offering_id: 'off-jev-arbiter',
@@ -315,6 +324,9 @@ async function main() {
       model_role: 'judge_arbiter',
       priority: 10,
       context_window: 64000,
+      tier: 'frontier',
+      cost_per_1k_tokens: 0.005,
+      latency_ms_p50: 640,
       allow_tool_calls: false,
     },
     {
@@ -325,6 +337,9 @@ async function main() {
       model_role: 'image_generation',
       priority: 10,
       context_window: 8192,
+      tier: 'balanced',
+      cost_per_1k_tokens: 0.02,
+      latency_ms_p50: 2400,
       allow_tool_calls: false,
     },
   ]) {
@@ -332,6 +347,62 @@ async function main() {
       hmacSecret,
       '/v1/platform/model-offerings',
       offering,
+      { 'X-Veronica-Principal-Id': 'plat-admin' },
+    );
+  }
+
+  for (const rule of [
+    {
+      rule_id: 'rule-compliance-judge',
+      display_name: 'Compliance Evaluation -> Judge Arbiter (Sync)',
+      description: 'Route sync compliance_eval tasks to judge_arbiter with strict tool-free structured output',
+      priority: 10,
+      match: { task_tag: 'compliance_eval', execution_surface: 'sync' },
+      target_model_role: 'judge_arbiter',
+      selection_strategy: 'priority',
+    },
+    {
+      rule_id: 'rule-deep-analysis',
+      display_name: 'Deep Analysis -> Highest Capacity Chat',
+      description: 'Route deep_analysis tasks to the highest-capacity SSE-compatible text_chat offering',
+      priority: 15,
+      match: { task_tag: 'deep_analysis' },
+      target_model_role: 'text_chat',
+      selection_strategy: 'highest_capacity',
+    },
+    {
+      rule_id: 'rule-fast-triage',
+      display_name: 'Fast Triage -> Lowest Latency Chat',
+      description: 'Route fast_triage tasks to the lowest P50 latency text_chat offering',
+      priority: 20,
+      match: { task_tag: 'fast_triage' },
+      target_model_role: 'text_chat',
+      selection_strategy: 'lowest_latency',
+    },
+    {
+      rule_id: 'rule-long-context',
+      display_name: 'Long Prompt -> Highest Capacity',
+      description: 'Route prompts >= 4000 chars to the highest-capacity context window offering',
+      priority: 30,
+      match: { min_prompt_chars: 4000 },
+      target_model_role: 'text_chat',
+      selection_strategy: 'highest_capacity',
+      min_context_window: 100000,
+    },
+    {
+      rule_id: 'rule-default-chat',
+      display_name: 'Default Catch-All -> Lowest Cost Chat',
+      description: 'Fallback deterministic rule for auto_route traffic without specialized predicates',
+      priority: 1000,
+      match: {},
+      target_model_role: 'text_chat',
+      selection_strategy: 'lowest_cost',
+    },
+  ]) {
+    await signedPost(
+      hmacSecret,
+      '/v1/platform/routing-rules',
+      rule,
       { 'X-Veronica-Principal-Id': 'plat-admin' },
     );
   }

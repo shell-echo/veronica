@@ -1325,7 +1325,7 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
     with _hermetic_probe_env(), TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
 
-        # CMP-01: OpenAPI 3.1.0 schema contract stability (52 canonical paths + maturity metadata)
+        # CMP-01: OpenAPI 3.1.0 schema contract stability (55 canonical paths + maturity metadata)
         def _cmp01() -> str:
             rt = MultiTenantPlatformRuntime(tmp_root / 'cmp01', modules_root=modules_root, llm_provider=stub_llm)
             try:
@@ -1334,11 +1334,11 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
                 _require(st == 200 and isinstance(doc, dict), f'expected 200 openapi got {st}')
                 _require(doc.get('openapi') == '3.1.0', f'unexpected openapi version {doc.get("openapi")}')
                 paths = doc.get('paths')
-                _require(isinstance(paths, dict) and len(paths) == 52, f'expected 52 paths got {len(paths) if isinstance(paths, dict) else None}')
+                _require(isinstance(paths, dict) and len(paths) == 55, f'expected 55 paths got {len(paths) if isinstance(paths, dict) else None}')
                 _require(isinstance(doc.get('x-veronica-maturity'), dict), 'missing x-veronica-maturity')
                 canonical_expected = build_openapi_schema()
                 _require(_canonical_digest(doc) == _canonical_digest(canonical_expected), 'openapi runtime/schema drift')
-                return 'openapi-3.1.0,paths=52,maturity-present,schema-digest-matched'
+                return 'openapi-3.1.0,paths=55,maturity-present,schema-digest-matched'
             finally:
                 rt.close()
 

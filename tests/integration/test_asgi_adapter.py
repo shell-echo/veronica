@@ -468,9 +468,12 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/platform/model-offerings',
                     '/v1/platform/model-offerings/{offering_id}',
                     '/v1/platform/model-offerings/resolve',
+                    '/v1/platform/routing-rules',
+                    '/v1/platform/routing-rules/{rule_id}',
+                    '/v1/platform/routing-rules/evaluate',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 52)
+                self.assertEqual(len(oa['paths']), 55)
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])

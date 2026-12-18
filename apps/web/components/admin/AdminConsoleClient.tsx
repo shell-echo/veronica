@@ -91,6 +91,11 @@ interface ModelProviderRecord {
   enabled: boolean;
   timeout_seconds: number;
   version: number;
+  circuit?: {
+    circuit_state: 'closed' | 'open' | 'half_open';
+    consecutive_failures: number;
+    cooldown_remaining_seconds: number;
+  };
 }
 
 type AdminTab =
@@ -821,11 +826,29 @@ export function AdminConsoleClient({
                       return (
                         <TableRow key={p.provider_id}>
                           <TableCell>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
                               <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
                                 {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
                               </Badge>
+                              {p.circuit && (
+                                <Badge
+                                  variant={
+                                    p.circuit.circuit_state === 'open'
+                                      ? 'destructive'
+                                      : p.circuit.circuit_state === 'half_open'
+                                        ? 'warning'
+                                        : 'outline'
+                                  }
+                                  className="font-mono text-[10px]"
+                                >
+                                  {p.circuit.circuit_state === 'open'
+                                    ? t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })
+                                    : p.circuit.circuit_state === 'half_open'
+                                      ? t('admin.providers.circuitHalfOpen')
+                                      : t('admin.providers.circuitClosed')}
+                                </Badge>
+                              )}
                             </div>
                             <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
                             {p.base_url && (

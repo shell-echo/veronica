@@ -1622,6 +1622,7 @@ class MultiTenantAsgiAdapter:
                         rp,
                         headers=raw_headers,
                         cancel_event=ce,
+                        execution_surface='ws',
                     )
                 else:
                     session_id = str(msg_obj.get('session_id') or '').strip()

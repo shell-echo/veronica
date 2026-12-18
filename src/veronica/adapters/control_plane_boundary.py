@@ -1569,7 +1569,7 @@ class PostgresControlPlaneStore:
         try:
             import asyncpg  # type: ignore[import-not-found]
         except Exception as exc:
-            raise RuntimeError('postgres-asyncpg-unavailable') from exc
+            raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
         self._pool = await asyncpg.create_pool(
             dsn=self._dsn,
             min_size=1,

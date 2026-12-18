@@ -357,8 +357,11 @@ class MultiTenantPlatformRuntime:
             self._control_plane_store: Optional[ControlPlaneStorePort] = control_plane_store
             self._owns_control_plane_store = False
         elif self._agent_postgres_dsn is not None:
-            self._control_plane_store = PostgresControlPlaneStore(self._agent_postgres_dsn)
-            self._owns_control_plane_store = True
+            # Lazily initialize PostgresControlPlaneStore on first control-plane or
+            # tenant/platform lookup so construction never fails closed before /ready
+            # can report postgres-unreachable or postgres-asyncpg-dependency-missing.
+            self._control_plane_store = None
+            self._owns_control_plane_store = False
         else:
             existing_cp_dir = self.data_dir / CONTROL_PLANE_DB_DIRNAME
             existing_cp_db = existing_cp_dir / CONTROL_PLANE_DB_FILENAME
@@ -444,7 +447,7 @@ class MultiTenantPlatformRuntime:
         with self._cp_store_lock:
             if self._control_plane_store is not None:
                 return self._control_plane_store
-            if not create:
+            if not create and self._agent_postgres_dsn is None:
                 return None
             if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
                 raise RuntimeError('multitenant-runtime-closed')

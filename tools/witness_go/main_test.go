@@ -1906,6 +1906,31 @@ func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
 	if _, err := validateKeyringSeparationOfDuties(badSoDKrBody); err == nil || !strings.Contains(err.Error(), "sod-key-cannot-combine-freeze-and-predecessor:k-combo") {
 		t.Fatalf("expected SoD combined freeze/predecessor rejection, got: %v", err)
 	}
+	// Negative: SoD rejects non-ASCII / NFKC / NFD / casefold confusable authority names fail-closed
+	for _, badAuth := range []string{"caf\u00e9-board", "cafe\u0301-board", "\uff56eronica-board", "stra\u00dfe-board"} {
+		uniKrBody := map[string]any{
+			"format": formatGateKeyring,
+			"keys": map[string]any{
+				"k-uni": map[string]any{
+					"public_key_hex":   strings.Repeat("3", 64),
+					"issuer_authority": badAuth,
+					"allowed_gates":    []any{"SecurityGate"},
+					"revoked":          false,
+				},
+				"k-ref": map[string]any{
+					"public_key_hex":   strings.Repeat("4", 64),
+					"issuer_authority": "ascii-board",
+					"allowed_gates":    []any{"ReliabilityGate"},
+					"revoked":          false,
+				},
+			},
+		}
+		uniDig, _ := canonicalDigest(uniKrBody)
+		uniKrBody["keyring_digest"] = uniDig
+		if _, err := validateKeyringSeparationOfDuties(uniKrBody); err == nil || !strings.Contains(err.Error(), "sod-authority-disallowed-characters:k-uni") {
+			t.Fatalf("expected non-ASCII SoD rejection for %q, got: %v", badAuth, err)
+		}
+	}
 	out.Reset()
 	errBuf.Reset()
 	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", "", bPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "signed-bundle-keyring-path-empty") {

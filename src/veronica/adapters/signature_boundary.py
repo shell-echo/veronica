@@ -86,21 +86,25 @@ class SqliteNonceStore:
         self._ops = 0
         self._sweep_interval = max(1, int(sweep_interval))
         self._conn = sqlite3.connect(str(p), timeout=30.0, check_same_thread=False)
-        self._conn.execute('PRAGMA journal_mode=WAL')
-        self._conn.execute('PRAGMA synchronous=NORMAL')
-        self._conn.execute('PRAGMA busy_timeout=30000')
-        with self._conn:
-            self._conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS veronica_replay_nonces (
-                    nonce_key TEXT PRIMARY KEY,
-                    expires_at INTEGER NOT NULL
+        try:
+            self._conn.execute('PRAGMA journal_mode=WAL')
+            self._conn.execute('PRAGMA synchronous=NORMAL')
+            self._conn.execute('PRAGMA busy_timeout=30000')
+            with self._conn:
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_replay_nonces (
+                        nonce_key TEXT PRIMARY KEY,
+                        expires_at INTEGER NOT NULL
+                    )
+                    """
                 )
-                """
-            )
-            self._conn.execute(
-                'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
-            )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
+                )
+        except BaseException:
+            self._conn.close()
+            raise
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
         _validate_nonce_args(nonce_key, timestamp, ttl_seconds)

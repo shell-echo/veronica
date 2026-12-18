@@ -37,7 +37,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -2082,8 +2081,10 @@ func verifyGateKeyring(kr map[string]any) (string, error) {
 }
 
 func normalizeSoDAuthority(authority, kid string) (string, error) {
+	// Zero-dependency fail-closed guard: reject control chars and non-ASCII runes so NFKC/NFC/NFD
+	// or Unicode casefolding confusables can never split a single authority into distinct identities.
 	for _, r := range authority {
-		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Cs, r) || unicode.Is(unicode.Co, r) || !unicode.IsPrint(r) && !unicode.IsSpace(r) {
+		if r < 0x20 || r >= 0x7f {
 			return "", fmt.Errorf("sod-authority-disallowed-characters:%s", kid)
 		}
 	}

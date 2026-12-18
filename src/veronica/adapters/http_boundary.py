@@ -1736,9 +1736,9 @@ def serve_multitenant_asgi(
         server.install_signal_handlers = lambda: None
 
         def _request_shutdown(_signum, _frame):
+            server.should_exit = True
             if runtime is not None:
                 runtime.begin_drain()
-            server.should_exit = True
 
         prev_term = signal.signal(signal.SIGTERM, _request_shutdown)
         prev_int = signal.signal(signal.SIGINT, _request_shutdown)

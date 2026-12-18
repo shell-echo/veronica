@@ -1995,38 +1995,50 @@ def serve_role(
         resolved_prev = env_prev if env_prev else None
     else:
         resolved_prev = previous_secret
+    if role not in ALLOWED_ROLES:
+        raise ValueError(f'invalid-role:{role}')
     nonce_store = None
-    if data_dir is not None:
-        raw_dd = Path(data_dir)
-        if raw_dd.is_symlink():
-            raise ValueError('data-dir-symlink-rejected')
-        # Validate HMAC secrets before creating SQLite replay nonce DB.
-        InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=None)
-        from veronica.adapters.signature_boundary import SqliteNonceStore
-
-        nonce_store = SqliteNonceStore(raw_dd / f'.veronica_replay_nonces_{role}.db')
-    verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=nonce_store)
-    service = OwnerRoleService(role, data_dir, peers=peers, secret=resolved_secret)
+    verifier = None
+    service = None
     server = None
     try:
+        if data_dir is not None:
+            raw_dd = Path(data_dir)
+            if raw_dd.is_symlink():
+                raise ValueError('data-dir-symlink-rejected')
+            # Validate HMAC secrets before creating SQLite replay nonce DB.
+            InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=None)
+            from veronica.adapters.signature_boundary import SqliteNonceStore
+
+            nonce_store = SqliteNonceStore(raw_dd / f'.veronica_replay_nonces_{role}.db')
+        verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=nonce_store)
+        service = OwnerRoleService(role, data_dir, peers=peers, secret=resolved_secret)
         server = _VeronicaThreadingHTTPServer((host, port), _make_role_handler(service, verifier))
 
         def _handle_stop(signum, frame):
             raise SystemExit(0)
 
-        signal.signal(signal.SIGTERM, _handle_stop)
-        signal.signal(signal.SIGINT, _handle_stop)
+        prev_term = signal.signal(signal.SIGTERM, _handle_stop)
+        prev_int = signal.signal(signal.SIGINT, _handle_stop)
         try:
-            server.serve_forever(poll_interval=0.1)
-        except (KeyboardInterrupt, SystemExit):
-            pass
+            try:
+                server.serve_forever(poll_interval=0.1)
+            except (KeyboardInterrupt, SystemExit):
+                pass
+        finally:
+            signal.signal(signal.SIGTERM, prev_term)
+            signal.signal(signal.SIGINT, prev_int)
     finally:
         if server is not None:
             server.server_close()
         try:
-            service.close()
+            if service is not None:
+                service.close()
         finally:
-            verifier.close()
+            if verifier is not None:
+                verifier.close()
+            elif nonce_store is not None:
+                nonce_store.close()
 
 
 def _find_free_port() -> int:

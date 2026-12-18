@@ -54,7 +54,7 @@
 - **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
-> 本项目内置模块均为经过仓库审计的可信模块（默认进程内加载，亦支持通过 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` 启用环境剥离、超时与进程组清理）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但 Option A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
+> 本项目内置模块均为经过仓库审计的可信模块（默认通过 `subprocess` 子进程启用环境剥离、超时与进程组清理，亦可设置 `VERONICA_MODULE_EXECUTION_ISOLATION=in_process` 显式进程内执行）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但 Option A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
 
 ---
 

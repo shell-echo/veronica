@@ -9,7 +9,7 @@ This directory contains Veronica's built-in governed capability modules. Each mo
 - **Explicit Admission (`Admit`)**: Modules are disabled per tenant by default and must be explicitly admitted with manifest and entrypoint SHA-256 verification before invocation.
 - **Dependency Closure**: Modules declaring upstream dependencies are automatically blocked if any dependency is unadmitted or revoked.
 - **Deprecation & Instant Revocation (`Deprecate` / `Revoke`)**: Revoked modules fail closed (`403`) immediately across direct HTTP calls, Agent tool loops, and MCP hosts.
-- **Trusted Built-In Code & Optional Subprocess Isolation**: Built-in modules are audited pure-stdlib implementations (zero network, no implicit disk writes). By default the host executes verified built-in modules in-process (`in_process`), or supports clean isolated subprocess execution (`VERONICA_MODULE_EXECUTION_ISOLATION=subprocess`) with stripped environment variables, bounded timeout, output caps, and POSIX process-group reaping (`killpg`). External untrusted third-party modules require dedicated container or microVM OS isolation.
+- **Trusted Built-In Code & Default Subprocess Isolation**: Built-in modules are audited pure-stdlib implementations (zero network, no implicit disk writes). By default the host executes verified built-in modules in clean isolated subprocesses (`subprocess`) with stripped environment variables, bounded timeout, output caps, and POSIX process-group reaping (`killpg`), and also supports explicit in-process execution (`VERONICA_MODULE_EXECUTION_ISOLATION=in_process`). External untrusted third-party modules require dedicated container or microVM OS isolation.
 
 ## Built-In Module Catalog
 

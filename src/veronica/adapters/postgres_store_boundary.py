@@ -2830,7 +2830,8 @@ class PostgresAgentStoreBundle:
         row = await conn.fetchrow(
             """
             SELECT tenant_id, state, deletion_state, version, active_leaf_id,
-                   active_turn_exec_id, active_turn_lease_until
+                   active_turn_exec_id, active_turn_lease_until,
+                   EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
             FROM bp01_agent_sessions
             WHERE tenant_id = $1 AND session_id = $2
             FOR UPDATE
@@ -2838,10 +2839,10 @@ class PostgresAgentStoreBundle:
             self._tenant_id,
             session_id,
         )
-        now_val = float(time.time())
         if row is None:
             raise ValueError(f'agent-session-not-found:{session_id}')
         rm = dict(row)
+        now_val = float(rm['db_now']) if rm.get('db_now') is not None else float(time.time())
         if rm['tenant_id'] != tenant_id:
             raise PermissionError('agent-session-tenant-mismatch')
         del_state = rm.get('deletion_state') or ('deleted' if rm['state'] == 'deleted' else 'active')
@@ -3135,7 +3136,8 @@ class PostgresAgentStoreBundle:
                 row = await conn.fetchrow(
                     """
                     SELECT tenant_id, principal_id, state, deletion_state, version, active_leaf_id,
-                           active_turn_exec_id, active_turn_lease_until
+                           active_turn_exec_id, active_turn_lease_until,
+                           EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
                     FROM bp01_agent_sessions
                     WHERE tenant_id = $1 AND session_id = $2
                     FOR UPDATE
@@ -3143,10 +3145,10 @@ class PostgresAgentStoreBundle:
                     self._tenant_id,
                     session_id,
                 )
-                now_val = float(time.time())
                 if row is None:
                     raise ValueError(f'agent-session-not-found:{session_id}')
                 rm = dict(row)
+                now_val = float(rm['db_now']) if rm.get('db_now') is not None else float(time.time())
                 if rm['tenant_id'] != caller_tenant_id:
                     raise PermissionError('agent-session-tenant-mismatch')
                 if not allow_tenant_admin_override and rm['principal_id'] != caller_principal_id:
@@ -3547,16 +3549,34 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
     def __init__(self, dsn: str, *, connect_timeout: float = 10.0) -> None:
         super().__init__(dsn, 'veronica-pg-platform', connect_timeout=connect_timeout)
         self._held_locks: dict = {}
+        self._unlock_dirty = False
         self._scope_locks_guard = threading.Lock()
         self._scope_locks: dict = {}
 
-    def _get_scope_lock(self, keys: Tuple[int, int]) -> threading.RLock:
+    @contextlib.contextmanager
+    def _acquire_scope_local_lock(self, keys: Tuple[int, int], wait_timeout: float) -> Iterator[None]:
         with self._scope_locks_guard:
-            lock = self._scope_locks.get(keys)
-            if lock is None:
-                lock = threading.RLock()
-                self._scope_locks[keys] = lock
-            return lock
+            entry = self._scope_locks.get(keys)
+            if entry is None:
+                entry = [threading.RLock(), 0]
+                self._scope_locks[keys] = entry
+            entry[1] += 1
+            lock: threading.RLock = entry[0]
+        acquired = False
+        try:
+            acquired = lock.acquire(timeout=max(0.0, wait_timeout))
+            if not acquired:
+                raise TimeoutError('postgres-advisory-lock-timeout')
+            yield
+        finally:
+            if acquired:
+                lock.release()
+            with self._scope_locks_guard:
+                cur = self._scope_locks.get(keys)
+                if cur is not None:
+                    cur[1] -= 1
+                    if cur[1] <= 0:
+                        self._scope_locks.pop(keys, None)
 
     def __repr__(self) -> str:
         return f"PostgresPlatformStateStore(dsn={self._redacted!r})"
@@ -3599,25 +3619,13 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                 """
             )
 
-    async def _acquire_advisory_lock_bounded(self, conn: Any, k1: int, k2: int, wait_timeout: float) -> None:
-        deadline = time.monotonic() + wait_timeout
-        while True:
-            got = await conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', k1, k2)
-            if got is True:
-                return
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError('postgres-advisory-lock-timeout')
-            await asyncio.sleep(min(0.02, remaining))
-
     @contextlib.contextmanager
     def _scoped_advisory_lock(self, scope: str, *, wait_timeout: Optional[float] = None) -> Iterator[None]:
         lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
         keys = _advisory_lock_keys(scope)
-        local_lock = self._get_scope_lock(keys)
-        with local_lock:
+        deadline = time.monotonic() + lock_wait
+        with self._acquire_scope_local_lock(keys, lock_wait):
             acquired_here = False
-            deadline = time.monotonic() + lock_wait
             while True:
                 with self._op_guard:
                     depth = self._held_locks.get(keys, 0)
@@ -3666,19 +3674,20 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
                         self._held_locks[keys] = new_depth
                     if acquired_here and new_depth <= 0 and not self._closed and self._conn is not None:
                         if _is_conn_closed(self._conn):
-                            if not self._held_locks:
-                                self._drop_connection()
+                            self._unlock_dirty = True
                         else:
                             try:
                                 unlocked = self._run(
                                     self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', keys[0], keys[1]),
                                     timeout=min(self._timeout, 5.0),
                                 )
-                                if unlocked is not True and not self._held_locks:
-                                    self._drop_connection()
+                                if unlocked is not True:
+                                    self._unlock_dirty = True
                             except Exception:
-                                if not self._held_locks:
-                                    self._drop_connection()
+                                self._unlock_dirty = True
+                    if self._unlock_dirty and not self._held_locks:
+                        self._unlock_dirty = False
+                        self._drop_connection()
 
     @contextlib.contextmanager
     def workorder_lock(self, tenant_id: str, work_order_id: str) -> Iterator[None]:

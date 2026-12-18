@@ -357,6 +357,12 @@ class GovernedModuleHostTest(unittest.TestCase):
                     host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('nan')}}, now=28)
                 with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
                     host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('inf')}}, now=28)
+                # Cyclic payload MUST fail closed without spinning in subprocess IPC tuple guard
+                cyclic: dict = {}
+                cyclic['self'] = cyclic
+                with self.assertRaisesRegex(ValueError, 'module-payload-not-json-serializable'):
+                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': cyclic}, now=28)
+
                 # Direct Python tuple guard (only reachable in in_process mode since JSON IPC encodes tuples as arrays)
                 inproc_host = GovernedModuleHost(tmp_root / 'host_inproc', REPO_ROOT / 'modules', execution_isolation='in_process')
                 try:

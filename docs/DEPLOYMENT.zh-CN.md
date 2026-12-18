@@ -27,7 +27,7 @@ docker compose ps
 | `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 10 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
 | `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 外部 OpenAI 兼容推理服务地址与密钥；未配置时默认回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动） |
 | `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
-| `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`in_process`（默认，仅面向经审计的内置模块）或 `subprocess`（隔离干净子进程执行并施加超时与进程组回收） |
+| `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`subprocess`（默认，隔离干净子进程执行并施加超时与进程组回收）或 `in_process`（显式进程内执行，仅面向经审计的内置模块） |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |
 | `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
 | `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |

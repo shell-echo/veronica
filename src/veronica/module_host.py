@@ -521,16 +521,26 @@ class GovernedModuleHost:
         if ws_root is not None:
             clean_env['VERONICA_WORKSPACE_SEARCH_ROOT'] = ws_root
 
-        # Prevent json.dumps from silently coercing Python tuples into JSON arrays across subprocess IPC.
-        stack: list[object] = [payload]
+        # Prevent json.dumps from silently coercing Python tuples into JSON arrays across subprocess IPC,
+        # while detecting cyclic containers fail-closed without spinning.
+        stack: list[Tuple[object, bool]] = [(payload, False)]
+        active_ids: set[int] = set()
         while stack:
-            cur = stack.pop()
+            cur, exiting = stack.pop()
+            if exiting:
+                active_ids.discard(id(cur))
+                continue
             if isinstance(cur, tuple):
                 raise ValueError(f'module-payload-not-strict-json:{mod_id}:tuple')
-            if isinstance(cur, dict):
-                stack.extend(cur.values())
-            elif isinstance(cur, list):
-                stack.extend(cur)
+            if isinstance(cur, (dict, list)):
+                cid = id(cur)
+                if cid in active_ids:
+                    raise ValueError(f'module-payload-not-json-serializable:{mod_id}')
+                active_ids.add(cid)
+                stack.append((cur, True))
+                children = cur.values() if isinstance(cur, dict) else cur
+                for item in children:
+                    stack.append((item, False))
         try:
             payload_json = json.dumps(payload, ensure_ascii=False)
         except Exception as exc:

@@ -343,6 +343,7 @@ class MultiTenantPlatformRuntime:
                 raise ValueError('multitenant-invalid-max-cached-agent-runners')
             self._max_cached_agent_runners = max_cached_agent_runners
         self._closed = False
+        self._draining = False
         self._lifecycle_state = 'RUNNING'
         self._drain_done_event = threading.Event()
         self._inflight_ops = 0
@@ -433,7 +434,7 @@ class MultiTenantPlatformRuntime:
         depth = int(getattr(self._op_thread_local, 'lease_depth', 0))
         if depth == 0:
             with self._registry_lock:
-                if self._closed:
+                if self._closed or self._draining:
                     raise RuntimeError('multitenant-runtime-closed')
                 self._inflight_ops += 1
         self._op_thread_local.lease_depth = depth + 1
@@ -459,13 +460,16 @@ class MultiTenantPlatformRuntime:
 
     def lifecycle_state(self) -> str:
         with self._registry_lock:
+            if self._lifecycle_state == 'RUNNING' and self._draining:
+                self._lifecycle_state = 'DRAINING'
+                self._closed = True
             return self._lifecycle_state
 
     @contextlib.contextmanager
     def _lease_stream_slot(self, tenant_id: str, principal_id: str):
         p_key = (tenant_id, principal_id)
         with self._registry_lock:
-            if self._closed or self._lifecycle_state != 'RUNNING':
+            if self._closed or self._draining or self._lifecycle_state != 'RUNNING':
                 raise RuntimeError('multitenant-runtime-closed')
             if self._active_streams_global >= self._max_streams_global:
                 self._stream_telemetry['rejected'] += 1
@@ -2537,12 +2541,9 @@ class MultiTenantPlatformRuntime:
         }
 
     def begin_drain(self) -> str:
-        """Transition RUNNING -> DRAINING so probes fail readiness and new work is rejected before shutdown."""
-        with self._registry_lock:
-            self._closed = True
-            if self._lifecycle_state == 'RUNNING':
-                self._lifecycle_state = 'DRAINING'
-            return self._lifecycle_state
+        """Signal-safe lock-free transition to DRAINING so probes fail readiness and new work is rejected."""
+        self._draining = True
+        return 'CLOSED' if self._lifecycle_state == 'CLOSED' else 'DRAINING'
 
     def close(self, *, drain_timeout_seconds: float = 0.0) -> None:
         to_close: Optional[Tuple[
@@ -2554,6 +2555,7 @@ class MultiTenantPlatformRuntime:
         idle_runners: list[GovernedAgentLlmRunner] = []
         need_wait = False
         with self._registry_lock:
+            self._draining = True
             self._closed = True
             if self._lifecycle_state == 'RUNNING':
                 self._lifecycle_state = 'DRAINING'
@@ -3840,12 +3842,16 @@ def serve_multitenant_http(
                 runtime.begin_drain()
             raise SystemExit(0)
 
-        signal.signal(signal.SIGTERM, _handle_stop)
-        signal.signal(signal.SIGINT, _handle_stop)
+        prev_term = signal.signal(signal.SIGTERM, _handle_stop)
+        prev_int = signal.signal(signal.SIGINT, _handle_stop)
         try:
-            server.serve_forever(poll_interval=0.1)
-        except (KeyboardInterrupt, SystemExit):
-            pass
+            try:
+                server.serve_forever(poll_interval=0.1)
+            except (KeyboardInterrupt, SystemExit):
+                pass
+        finally:
+            signal.signal(signal.SIGTERM, prev_term)
+            signal.signal(signal.SIGINT, prev_int)
     finally:
         if server is not None:
             server.server_close()

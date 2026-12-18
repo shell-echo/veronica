@@ -32,95 +32,290 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
   <title>Veronica Governed Agent &amp; Operator Workbench</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --panel-2: #1e293b;
-      --border: #263449;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --accent-2: #38bdf8;
-      --warn: #f59e0b;
-      --danger: #ef4444;
+      color-scheme: light dark;
+      --background: #ffffff;
+      --foreground: #09090b;
+      --card: #ffffff;
+      --card-foreground: #09090b;
+      --muted: #f4f4f5;
+      --muted-foreground: #71717a;
+      --secondary: #f4f4f5;
+      --secondary-foreground: #18181b;
+      --accent: #f4f4f5;
+      --accent-foreground: #18181b;
+      --primary: #18181b;
+      --primary-foreground: #fafafa;
+      --border: #e4e4e7;
+      --input: #e4e4e7;
+      --ring: #a1a1aa;
+      --code-bg: #f4f4f5;
+      --header-bg: rgba(255, 255, 255, 0.85);
+      --ok-text: #047857;
+      --ok-bg: rgba(16, 185, 129, 0.12);
+      --ok-border: rgba(16, 185, 129, 0.30);
+      --warn-text: #b45309;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.30);
+      --err-text: #b91c1c;
+      --err-bg: rgba(239, 68, 68, 0.10);
+      --err-border: rgba(239, 68, 68, 0.30);
+      --bar-ok: #059669;
+      --bar-warn: #d97706;
+      --bar-err: #dc2626;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.12);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background: #09090b;
+        --foreground: #fafafa;
+        --card: #121215;
+        --card-foreground: #fafafa;
+        --muted: #18181b;
+        --muted-foreground: #a1a1aa;
+        --secondary: #27272a;
+        --secondary-foreground: #fafafa;
+        --accent: #27272a;
+        --accent-foreground: #fafafa;
+        --primary: #fafafa;
+        --primary-foreground: #18181b;
+        --border: rgba(255, 255, 255, 0.10);
+        --input: rgba(255, 255, 255, 0.14);
+        --ring: #71717a;
+        --code-bg: #0c0c0e;
+        --header-bg: rgba(9, 9, 11, 0.85);
+        --ok-text: #34d399;
+        --ok-bg: rgba(16, 185, 129, 0.14);
+        --ok-border: rgba(16, 185, 129, 0.32);
+        --warn-text: #fbbf24;
+        --warn-bg: rgba(245, 158, 11, 0.12);
+        --warn-border: rgba(245, 158, 11, 0.30);
+        --err-text: #f87171;
+        --err-bg: rgba(239, 68, 68, 0.14);
+        --err-border: rgba(239, 68, 68, 0.34);
+        --bar-ok: #10b981;
+        --bar-warn: #f59e0b;
+        --bar-err: #ef4444;
+        --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #09090b;
+      --foreground: #fafafa;
+      --card: #121215;
+      --card-foreground: #fafafa;
+      --muted: #18181b;
+      --muted-foreground: #a1a1aa;
+      --secondary: #27272a;
+      --secondary-foreground: #fafafa;
+      --accent: #27272a;
+      --accent-foreground: #fafafa;
+      --primary: #fafafa;
+      --primary-foreground: #18181b;
+      --border: rgba(255, 255, 255, 0.10);
+      --input: rgba(255, 255, 255, 0.14);
+      --ring: #71717a;
+      --code-bg: #0c0c0e;
+      --header-bg: rgba(9, 9, 11, 0.85);
+      --ok-text: #34d399;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --ok-border: rgba(16, 185, 129, 0.32);
+      --warn-text: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.30);
+      --err-text: #f87171;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --err-border: rgba(239, 68, 68, 0.34);
+      --bar-ok: #10b981;
+      --bar-warn: #f59e0b;
+      --bar-err: #ef4444;
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: var(--sans);
-      background: radial-gradient(circle at top right, #132238 0%, var(--bg) 55%);
-      color: var(--text);
-      line-height: 1.45;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
     header {
-      padding: 16px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: 12px 24px;
       border-bottom: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.92);
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
     .brand-dot {
-      width: 12px; height: 12px; border-radius: 50%;
-      background: var(--accent); box-shadow: 0 0 12px var(--accent);
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--bar-ok);
+      display: inline-block;
+      margin-right: 5px;
+      vertical-align: middle;
     }
-    h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
-    .subtitle { font-size: 12px; color: var(--muted); }
-    .status-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+    .subtitle { font-size: 11px; color: var(--muted-foreground); margin-top: 1px; }
+    .status-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .pill {
-      font-family: var(--mono); font-size: 11px; padding: 4px 10px;
-      border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
-      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--secondary-foreground);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
-    .pill.ok { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
-    .pill.warn { border-color: rgba(245, 158, 11, 0.5); color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
-    .pill.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+    .pill.ok { border-color: var(--ok-border); color: var(--ok-text); background: var(--ok-bg); }
+    .pill.warn { border-color: var(--warn-border); color: var(--warn-text); background: var(--warn-bg); }
+    .pill.err { border-color: var(--err-border); color: var(--err-text); background: var(--err-bg); }
     .maturity-banner {
-      padding: 8px 24px;
-      background: rgba(245, 158, 11, 0.09);
-      border-bottom: 1px solid rgba(245, 158, 11, 0.25);
-      font-size: 12px; color: #fde68a;
-      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      padding: 7px 24px;
+      background: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted-foreground);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--mono);
     }
+    .maturity-banner strong { color: var(--foreground); font-family: var(--sans); font-weight: 600; }
     .context-bar {
       padding: 12px 24px;
-      background: rgba(17, 24, 39, 0.85);
+      background: var(--card);
       border-bottom: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: end;
     }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field-hmac { min-width: 240px; }
+    label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted-foreground);
+      letter-spacing: 0.01em;
+    }
     input, select, textarea {
-      background: #0f172a; border: 1px solid var(--border); border-radius: 6px;
-      color: var(--text); padding: 7px 10px; font-size: 13px; font-family: var(--sans);
+      background: var(--background);
+      border: 1px solid var(--input);
+      border-radius: var(--radius-sm);
+      color: var(--foreground);
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: var(--sans);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: var(--shadow-xs);
     }
-    input.mono, textarea.mono { font-family: var(--mono); font-size: 12px; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--ring);
+      box-shadow: 0 0 0 2px rgba(161, 161, 170, 0.22);
+    }
+    input.mono, select.mono, textarea.mono { font-family: var(--mono); font-size: 12px; }
     button {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+      background: var(--background);
+      color: var(--foreground);
+      border: 1px solid var(--input);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      box-shadow: var(--shadow-xs);
     }
-    button:hover { border-color: var(--accent-2); }
-    button.primary { background: #059669; border-color: #10b981; color: #ecfdf5; }
-    button.primary:hover { background: #10b981; }
-    button.danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
-    button.danger:hover { background: rgba(239, 68, 68, 0.3); }
-    button.small { padding: 4px 8px; font-size: 11px; }
+    button:hover:not(:disabled) { background: var(--accent); color: var(--accent-foreground); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--muted-foreground);
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+    button.ghost:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    button.primary:hover:not(:disabled) { opacity: 0.9; background: var(--primary); color: var(--primary-foreground); }
+    button.danger {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-text);
+      box-shadow: none;
+    }
+    button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.22); }
+    button.small { padding: 4px 9px; font-size: 11px; }
     main {
-      max-width: 1440px; margin: 0 auto; padding: 18px 24px 36px;
-      display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
     }
     .card {
-      background: rgba(17, 24, 39, 0.9);
+      background: var(--card);
+      color: var(--card-foreground);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 12px;
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-xs);
     }
     .span-4 { grid-column: span 4; }
     .span-5 { grid-column: span 5; }
@@ -132,67 +327,151 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; }
     }
     .card-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
     }
-    .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+    .card-head h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
     .list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
     .row {
-      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+      background: var(--background);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
-    .row.active-sel { border-color: var(--accent-2); background: rgba(56, 189, 248, 0.08); }
+    .row:hover { border-color: var(--ring); }
+    .row.active-sel { border-color: var(--foreground); background: var(--muted); }
     .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .row-title { font-family: var(--mono); font-size: 12px; font-weight: 700; }
-    .row-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-all; }
-    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .bar-bg { height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); transition: width 0.2s ease; }
-    .bar-fill.high { background: var(--warn); }
-    .bar-fill.full { background: var(--danger); }
+    .row-title { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--foreground); }
+    .row-meta { font-family: var(--mono); font-size: 11px; color: var(--muted-foreground); word-break: break-all; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .bar-bg { height: 6px; background: var(--secondary); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--bar-ok); transition: width 0.2s ease; }
+    .bar-fill.high { background: var(--bar-warn); }
+    .bar-fill.full { background: var(--bar-err); }
     .inline-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; align-items: end; }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--foreground);
+      font-size: 12px;
+      cursor: pointer;
+    }
     .chat-box {
-      background: #090e1a; border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; min-height: 220px; max-height: 360px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 8px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 220px;
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .msg {
-      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
-      font-size: 13px; white-space: pre-wrap; word-break: break-word;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--card);
     }
-    .msg.user { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.35); }
-    .msg.assistant { background: rgba(16, 185, 129, 0.09); border-color: rgba(16, 185, 129, 0.35); }
-    .msg.tool { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.3); font-family: var(--mono); font-size: 11px; }
-    .msg-role { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
-    .tool-checks { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
-    .tool-checks label { text-transform: none; color: var(--text); display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .msg.user {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .msg.user .msg-role { color: var(--primary-foreground); opacity: 0.72; }
+    .msg.assistant { background: var(--card); border-color: var(--border); color: var(--card-foreground); }
+    .msg.tool {
+      background: var(--muted);
+      border-color: var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+    .msg-role {
+      font-family: var(--mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted-foreground);
+      margin-bottom: 4px;
+    }
+    .tool-checks { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; }
+    .tool-checks label {
+      color: var(--foreground);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--background);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
     pre.out {
-      margin: 0; background: #090e1a; border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; font-family: var(--mono); font-size: 11px; color: #cbd5e1;
-      max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+      margin: 0;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--foreground);
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
     }
+    .sep-v { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
     #toast {
-      position: fixed; bottom: 16px; right: 16px; max-width: 440px;
-      padding: 10px 14px; border-radius: 8px; font-size: 12px; font-family: var(--mono);
-      background: #1e293b; border: 1px solid var(--accent-2); color: var(--text);
-      display: none; z-index: 99; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      max-width: 440px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: var(--mono);
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      display: none;
+      z-index: 99;
+      box-shadow: var(--shadow-md);
     }
-    #toast.err { border-color: var(--danger); color: #fecaca; }
+    #toast.err { border-color: var(--err-border); color: var(--err-text); background: var(--card); }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="brand-dot" id="healthDot"></div>
+      <div class="brand-mark" aria-hidden="true">V</div>
       <div>
-        <h1>Veronica Governed Agent &amp; Operator Workbench</h1>
-        <div class="subtitle">Zero-CDN · Strict CSP · In-Memory Auth Only · BP03/B08/BP03R2 Live Control Plane</div>
+        <h1 data-i18n="title">Veronica Governed Agent &amp; Operator Workbench</h1>
+        <div class="subtitle" data-i18n="subtitle"><span class="brand-dot" id="healthDot"></span>Zero-CDN · Strict CSP · In-Memory Auth Only · BP03/B08/BP03R2 Live Control Plane</div>
       </div>
     </div>
     <div class="status-pills">
       <span class="pill" id="healthPill">health: checking...</span>
       <span class="pill" id="readyPill">ready: checking...</span>
       <span class="pill" id="rbacPill">rbac: --</span>
+      <span class="sep-v" aria-hidden="true"></span>
+      <button class="ghost" id="langToggleBtn" type="button" title="Switch language (EN / 中文)">EN</button>
+      <button class="ghost" id="themeToggleBtn" type="button" title="Theme mode (System / Light / Dark)">System</button>
     </div>
   </header>
 
@@ -203,27 +482,27 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
 
   <section class="context-bar" aria-label="Caller Context">
     <div class="field">
-      <label for="tenantInput">Tenant ID</label>
+      <label for="tenantInput" data-i18n="lblTenant">Tenant ID</label>
       <input id="tenantInput" class="mono" value="tenant-demo" autocomplete="off" />
     </div>
     <div class="field">
-      <label for="principalInput">Principal ID</label>
+      <label for="principalInput" data-i18n="lblPrincipal">Principal ID</label>
       <input id="principalInput" class="mono" value="principal-demo" autocomplete="off" />
     </div>
-    <div class="field" style="min-width: 240px;">
-      <label for="hmacInput">Optional HMAC Secret (RAM Only, Never Stored)</label>
+    <div class="field field-hmac">
+      <label for="hmacInput" data-i18n="lblHmac">Optional HMAC Secret (RAM Only, Never Stored)</label>
       <input id="hmacInput" class="mono" type="password" placeholder="leave empty if HMAC disabled" autocomplete="off" />
     </div>
-    <button class="primary" id="refreshAllBtn" type="button">Connect / Refresh All</button>
-    <button id="openApiBtn" type="button">Inspect /openapi.json</button>
+    <button class="primary" id="refreshAllBtn" type="button" data-i18n="btnConnect">Connect / Refresh All</button>
+    <button id="openApiBtn" type="button" data-i18n="btnOpenApi">Inspect /openapi.json</button>
   </section>
 
   <main>
     <!-- Panel 1: RBAC & B08 Governed Modules -->
     <section class="card span-5" aria-label="B08 Governed Modules and RBAC">
       <div class="card-head">
-        <h2>B08 Governed Modules &amp; Caller RBAC</h2>
-        <button class="small" id="refreshModulesBtn" type="button">Refresh</button>
+        <h2 data-i18n="hModules">B08 Governed Modules &amp; Caller RBAC</h2>
+        <button class="small" id="refreshModulesBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="row-meta" id="rbacPermsBox">Permissions: --</div>
       <div class="list" id="modulesList"></div>
@@ -232,27 +511,27 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
     <!-- Panel 2: BP03 Grants & Live Remaining Budget -->
     <section class="card span-7" aria-label="BP03 Agent Grants">
       <div class="card-head">
-        <h2>BP03 Grants &amp; Live Remaining Budget</h2>
-        <button class="small" id="refreshGrantsBtn" type="button">Refresh</button>
+        <h2 data-i18n="hGrants">BP03 Grants &amp; Live Remaining Budget</h2>
+        <button class="small" id="refreshGrantsBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="inline-form">
         <div class="field">
-          <label for="grantIdInput">Grant ID</label>
+          <label for="grantIdInput" data-i18n="lblGrantId">Grant ID</label>
           <input id="grantIdInput" class="mono" value="grant-ui-1" />
         </div>
         <div class="field">
-          <label for="grantModelsInput">Allowed Models (CSV)</label>
+          <label for="grantModelsInput" data-i18n="lblModels">Allowed Models (CSV)</label>
           <input id="grantModelsInput" class="mono" value="gpt-4o-mini,deepseek-chat" />
         </div>
         <div class="field">
-          <label for="grantBudgetInput">Budget Tokens</label>
+          <label for="grantBudgetInput" data-i18n="lblBudget">Budget Tokens</label>
           <input id="grantBudgetInput" class="mono" type="number" value="2000" min="1" />
         </div>
         <div class="field">
-          <label for="grantMaxCallInput">Max / Call</label>
+          <label for="grantMaxCallInput" data-i18n="lblMaxCall">Max / Call</label>
           <input id="grantMaxCallInput" class="mono" type="number" value="512" min="1" />
         </div>
-        <button class="primary" id="issueGrantBtn" type="button">Issue Grant</button>
+        <button class="primary" id="issueGrantBtn" type="button" data-i18n="btnIssueGrant">Issue Grant</button>
       </div>
       <div class="list" id="grantsList"></div>
     </section>
@@ -260,33 +539,33 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
     <!-- Panel 3: Persistent Multi-Turn Sessions & BP03R2 Erasure -->
     <section class="card span-4" aria-label="Persistent Agent Sessions">
       <div class="card-head">
-        <h2>BP01 Sessions &amp; BP03R2 Erase</h2>
-        <button class="small" id="refreshSessionsBtn" type="button">Refresh</button>
+        <h2 data-i18n="hSessions">BP01 Sessions &amp; BP03R2 Erase</h2>
+        <button class="small" id="refreshSessionsBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="inline-form">
         <div class="field">
-          <label for="sessionIdInput">Session ID</label>
+          <label for="sessionIdInput" data-i18n="lblSessionId">Session ID</label>
           <input id="sessionIdInput" class="mono" value="sess-ui-1" />
         </div>
         <div class="field">
-          <label for="sessionGrantInput">Bound Grant ID</label>
+          <label for="sessionGrantInput" data-i18n="lblBoundGrant">Bound Grant ID</label>
           <input id="sessionGrantInput" class="mono" value="grant-ui-1" />
         </div>
       </div>
       <div class="field">
-        <label for="sessionSysPromptInput">System Prompt (Optional)</label>
+        <label for="sessionSysPromptInput" data-i18n="lblSysPrompt">System Prompt (Optional)</label>
         <input id="sessionSysPromptInput" value="You are a governed Veronica assistant." />
       </div>
       <div class="actions">
-        <button class="primary" id="createSessionBtn" type="button">Create Session</button>
-        <button class="danger" id="eraseSessionBtn" type="button">BP03R2 Erase Selected</button>
+        <button class="primary" id="createSessionBtn" type="button" data-i18n="btnCreateSession">Create Session</button>
+        <button class="danger" id="eraseSessionBtn" type="button" data-i18n="btnEraseSession">BP03R2 Erase Selected</button>
       </div>
       <div class="inline-form">
         <div class="field">
-          <label for="branchSelect">Tree Branch Node</label>
+          <label for="branchSelect" data-i18n="lblBranch">Tree Branch Node</label>
           <select id="branchSelect" class="mono"></select>
         </div>
-        <button class="small" id="switchBranchBtn" type="button">Switch Branch</button>
+        <button class="small" id="switchBranchBtn" type="button" data-i18n="btnSwitchBranch">Switch Branch</button>
       </div>
       <div class="list" id="sessionsList"></div>
     </section>
@@ -305,27 +584,27 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       </div>
       <div class="inline-form">
         <div class="field">
-          <label for="turnModelInput">Model</label>
+          <label for="turnModelInput" data-i18n="lblModel">Model</label>
           <input id="turnModelInput" class="mono" value="gpt-4o-mini" />
         </div>
         <div class="field">
-          <label for="turnWorkOrderInput">Work Order ID</label>
+          <label for="turnWorkOrderInput" data-i18n="lblWorkOrder">Work Order ID</label>
           <input id="turnWorkOrderInput" class="mono" value="wo-ui-1" />
         </div>
         <div class="field">
-          <label for="turnMaxTokensInput">Max Tokens</label>
+          <label for="turnMaxTokensInput" data-i18n="lblMaxTokens">Max Tokens</label>
           <input id="turnMaxTokensInput" class="mono" type="number" value="256" min="1" />
         </div>
       </div>
       <div class="field">
-        <label for="turnMessageInput">Prompt Message</label>
+        <label for="turnMessageInput" data-i18n="lblPrompt">Prompt Message</label>
         <textarea id="turnMessageInput" rows="2" placeholder="Ask the governed agent to inspect workspace or verify JSON policy..."></textarea>
       </div>
       <div class="actions">
-        <button class="primary" id="sendTurnBtn" type="button">Send Governed Turn</button>
-        <button class="danger" id="stopTurnBtn" type="button" disabled>Stop Stream</button>
-        <label style="display:flex;align-items:center;gap:5px;text-transform:none;color:var(--text);">
-          <input type="checkbox" id="streamTurnChk" checked /> Stream SSE
+        <button class="primary" id="sendTurnBtn" type="button" data-i18n="btnSendTurn">Send Governed Turn</button>
+        <button class="danger" id="stopTurnBtn" type="button" disabled data-i18n="btnStopTurn">Stop Stream</button>
+        <label class="inline-check">
+          <input type="checkbox" id="streamTurnChk" checked /> <span data-i18n="lblStreamSse">Stream SSE</span>
         </label>
         <span class="row-meta" id="lastTurnMeta"></span>
       </div>
@@ -334,11 +613,11 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
     <!-- Panel 5: Tamper-Evident Audit Snapshots & Offline Witness Commands -->
     <section class="card span-12" aria-label="Tamper-Evident Audit Snapshots">
       <div class="card-head">
-        <h2>Tamper-Evident Audit Snapshots &amp; Offline Go/Python Witness</h2>
+        <h2 data-i18n="hAudit">Tamper-Evident Audit Snapshots &amp; Offline Go/Python Witness</h2>
         <div class="actions">
-          <button class="primary small" id="exportAgentAuditBtn" type="button">Export Agent Audit</button>
-          <button class="small" id="exportModuleAuditBtn" type="button">Export Module Audit</button>
-          <button class="small" id="downloadAuditBtn" type="button" disabled>Download JSON</button>
+          <button class="primary small" id="exportAgentAuditBtn" type="button" data-i18n="btnExportAgent">Export Agent Audit</button>
+          <button class="small" id="exportModuleAuditBtn" type="button" data-i18n="btnExportModule">Export Module Audit</button>
+          <button class="small" id="downloadAuditBtn" type="button" disabled data-i18n="btnDownloadJson">Download JSON</button>
         </div>
       </div>
       <div class="row-meta" id="auditDigestLine">Snapshot digest: (not exported yet)</div>
@@ -349,20 +628,20 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
     <!-- Panel 6: External Ecosystem Connect (OpenAI SDK & MCP, zero plaintext secrets) -->
     <section class="card span-12" aria-label="External Ecosystem Connect">
       <div class="card-head">
-        <h2>Connect External Clients (OpenAI SDK &amp; MCP JSON-RPC 2.0)</h2>
+        <h2 data-i18n="hExternal">Connect External Clients (OpenAI SDK &amp; MCP JSON-RPC 2.0)</h2>
         <div class="actions">
-          <button class="small" id="probeOpenAiBtn" type="button">Probe OpenAI /v1/models</button>
-          <button class="small" id="probeMcpBtn" type="button">Probe MCP tools/list</button>
+          <button class="small" id="probeOpenAiBtn" type="button" data-i18n="btnProbeOpenAi">Probe OpenAI /v1/models</button>
+          <button class="small" id="probeMcpBtn" type="button" data-i18n="btnProbeMcp">Probe MCP tools/list</button>
         </div>
       </div>
-      <div class="row-meta">Read-only snippets derived from current origin &amp; caller IDs (no HMAC/Ed25519 secrets are ever rendered or stored).</div>
+      <div class="row-meta" data-i18n="externalHint">Read-only snippets derived from current origin &amp; caller IDs (no HMAC/Ed25519 secrets are ever rendered or stored).</div>
       <div class="inline-form">
         <div class="field">
-          <label>OpenAI-Compatible Gateway Snippet (Python SDK)</label>
+          <label data-i18n="lblOpenAiSnippet">OpenAI-Compatible Gateway Snippet (Python SDK)</label>
           <pre class="out" id="openAiConnectSnippet"></pre>
         </div>
         <div class="field">
-          <label>MCP Client Config (stdio + HTTP JSON-RPC 2.0)</label>
+          <label data-i18n="lblMcpSnippet">MCP Client Config (stdio + HTTP JSON-RPC 2.0)</label>
           <pre class="out" id="mcpConnectSnippet"></pre>
         </div>
       </div>
@@ -1159,6 +1438,147 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         $(id).addEventListener('change', renderConnectSnippets);
       });
 
+      var UI_STRINGS = {
+        en: {
+          title: 'Veronica Governed Agent & Operator Workbench',
+          subtitle: 'Zero-CDN · Strict CSP · In-Memory Auth Only · BP03/B08/BP03R2 Live Control Plane',
+          lblTenant: 'Tenant ID',
+          lblPrincipal: 'Principal ID',
+          lblHmac: 'Optional HMAC Secret (RAM Only, Never Stored)',
+          btnConnect: 'Connect / Refresh All',
+          btnOpenApi: 'Inspect /openapi.json',
+          hModules: 'B08 Governed Modules & Caller RBAC',
+          hGrants: 'BP03 Grants & Live Remaining Budget',
+          hSessions: 'BP01 Sessions & BP03R2 Erase',
+          hAudit: 'Tamper-Evident Audit Snapshots & Offline Go/Python Witness',
+          hExternal: 'Connect External Clients (OpenAI SDK & MCP JSON-RPC 2.0)',
+          btnRefresh: 'Refresh',
+          lblGrantId: 'Grant ID',
+          lblModels: 'Allowed Models (CSV)',
+          lblBudget: 'Budget Tokens',
+          lblMaxCall: 'Max / Call',
+          btnIssueGrant: 'Issue Grant',
+          lblSessionId: 'Session ID',
+          lblBoundGrant: 'Bound Grant ID',
+          lblSysPrompt: 'System Prompt (Optional)',
+          btnCreateSession: 'Create Session',
+          btnEraseSession: 'BP03R2 Erase Selected',
+          lblBranch: 'Tree Branch Node',
+          btnSwitchBranch: 'Switch Branch',
+          lblModel: 'Model',
+          lblWorkOrder: 'Work Order ID',
+          lblMaxTokens: 'Max Tokens',
+          lblPrompt: 'Prompt Message',
+          btnSendTurn: 'Send Governed Turn',
+          btnStopTurn: 'Stop Stream',
+          lblStreamSse: 'Stream SSE',
+          btnExportAgent: 'Export Agent Audit',
+          btnExportModule: 'Export Module Audit',
+          btnDownloadJson: 'Download JSON',
+          btnProbeOpenAi: 'Probe OpenAI /v1/models',
+          btnProbeMcp: 'Probe MCP tools/list',
+          externalHint: 'Read-only snippets derived from current origin & caller IDs (no HMAC/Ed25519 secrets are ever rendered or stored).',
+          lblOpenAiSnippet: 'OpenAI-Compatible Gateway Snippet (Python SDK)',
+          lblMcpSnippet: 'MCP Client Config (stdio + HTTP JSON-RPC 2.0)',
+          themeSystem: 'System',
+          themeLight: 'Light',
+          themeDark: 'Dark',
+          langBtn: 'EN'
+        },
+        zh: {
+          title: 'Veronica 受治理 Agent 与诊断工作台',
+          subtitle: '零 CDN · 严格 CSP · 仅内存态认证 · BP03/B08/BP03R2 实时控制面',
+          lblTenant: '租户 ID',
+          lblPrincipal: '主体 ID',
+          lblHmac: '可选 HMAC 密钥（仅内存态，绝不落盘）',
+          btnConnect: '连接 / 全部刷新',
+          btnOpenApi: '查看 /openapi.json',
+          hModules: 'B08 受治理模块与当前主体 RBAC',
+          hGrants: 'BP03 授权与实时剩余预算',
+          hSessions: 'BP01 会话与 BP03R2 擦除',
+          hAudit: '防篡改审计快照与离线 Go/Python 校验',
+          hExternal: '接入外部客户端（OpenAI SDK 与 MCP JSON-RPC 2.0）',
+          btnRefresh: '刷新',
+          lblGrantId: '授权 ID',
+          lblModels: '允许模型列表（逗号分隔）',
+          lblBudget: 'Token 预算上限',
+          lblMaxCall: '单次上限',
+          btnIssueGrant: '签发授权',
+          lblSessionId: '会话 ID',
+          lblBoundGrant: '绑定授权 ID',
+          lblSysPrompt: '系统提示词（可选）',
+          btnCreateSession: '创建会话',
+          btnEraseSession: 'BP03R2 擦除所选会话',
+          lblBranch: '树形分支节点',
+          btnSwitchBranch: '切换分支',
+          lblModel: '模型',
+          lblWorkOrder: '工单 ID',
+          lblMaxTokens: '最大 Token 数',
+          lblPrompt: '输入消息',
+          btnSendTurn: '发送受治理轮次',
+          btnStopTurn: '停止流式',
+          lblStreamSse: 'SSE 流式输出',
+          btnExportAgent: '导出 Agent 审计',
+          btnExportModule: '导出模块审计',
+          btnDownloadJson: '下载 JSON',
+          btnProbeOpenAi: '探测 OpenAI /v1/models',
+          btnProbeMcp: '探测 MCP tools/list',
+          externalHint: '基于当前域名与调用方 ID 生成的只读代码片段（绝不展示或存储任何 HMAC/Ed25519 密钥）。',
+          lblOpenAiSnippet: 'OpenAI 兼容网关示例（Python SDK）',
+          lblMcpSnippet: 'MCP 客户端配置（stdio + HTTP JSON-RPC 2.0）',
+          themeSystem: '跟随系统',
+          themeLight: '浅色',
+          themeDark: '深色',
+          langBtn: '中文'
+        }
+      };
+
+      var uiLocale = (navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+      var uiTheme = 'system';
+
+      function applyThemeUi() {
+        var root = document.documentElement;
+        if (uiTheme === 'system') {
+          root.removeAttribute('data-theme');
+        } else {
+          root.setAttribute('data-theme', uiTheme);
+        }
+        var dict = UI_STRINGS[uiLocale] || UI_STRINGS.en;
+        var label = uiTheme === 'dark' ? dict.themeDark : (uiTheme === 'light' ? dict.themeLight : dict.themeSystem);
+        $('themeToggleBtn').textContent = label;
+      }
+
+      function applyLocaleUi() {
+        var dict = UI_STRINGS[uiLocale] || UI_STRINGS.en;
+        document.documentElement.lang = uiLocale === 'zh' ? 'zh-CN' : 'en';
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+          var key = nodes[i].getAttribute('data-i18n');
+          if (key && dict[key]) {
+            if (key === 'subtitle') {
+              clearNode(nodes[i]);
+              nodes[i].appendChild(makeEl('span', 'brand-dot', ''));
+              nodes[i].appendChild(document.createTextNode(dict[key]));
+            } else {
+              nodes[i].textContent = dict[key];
+            }
+          }
+        }
+        $('langToggleBtn').textContent = dict.langBtn;
+        applyThemeUi();
+      }
+
+      $('langToggleBtn').addEventListener('click', function () {
+        uiLocale = uiLocale === 'zh' ? 'en' : 'zh';
+        applyLocaleUi();
+      });
+
+      $('themeToggleBtn').addEventListener('click', function () {
+        uiTheme = uiTheme === 'system' ? 'light' : (uiTheme === 'light' ? 'dark' : 'system');
+        applyThemeUi();
+      });
+
+      applyLocaleUi();
       renderConnectSnippets();
       refreshAll();
     })();

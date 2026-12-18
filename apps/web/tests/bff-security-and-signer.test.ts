@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { createHash, createHmac, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from 'node:crypto';
+import {
+  createHash,
+  createHmac,
+  generateKeyPairSync,
+  sign as cryptoSign,
+  verify as cryptoVerify,
+  type KeyObject,
+} from 'node:crypto';
 import test from 'node:test';
 
 import { verifyJwtWithJwk, type JwksKeyEntry } from '../server/auth/jwksVerifier.ts';
@@ -289,7 +296,11 @@ test('Native JWKS verifier validates RS256/ES256/EdDSA ID tokens and rejects alg
     iat: now - 10,
   };
 
-  function makeSignedJwt(alg: 'RS256' | 'ES256' | 'EdDSA', keyPair: ReturnType<typeof generateKeyPairSync>, overrides?: Record<string, unknown>) {
+  function makeSignedJwt(
+    alg: 'RS256' | 'ES256' | 'EdDSA',
+    keyPair: { publicKey: KeyObject; privateKey: KeyObject },
+    overrides?: Record<string, unknown>,
+  ) {
     const h = Buffer.from(JSON.stringify({ alg, typ: 'JWT', kid: `k-${alg}` })).toString('base64url');
     const p = Buffer.from(JSON.stringify({ ...basePayload, ...(overrides ?? {}) })).toString('base64url');
     const input = Buffer.from(`${h}.${p}`, 'utf8');

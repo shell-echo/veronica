@@ -1,10 +1,12 @@
-import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from 'node:crypto';
+import { createPublicKey, verify as cryptoVerify, type JsonWebKeyInput } from 'node:crypto';
 
-export interface JwksKeyEntry extends JsonWebKey {
+export type JwksKeyEntry = JsonWebKeyInput['key'] & {
   kid?: string;
   use?: string;
   alg?: string;
-}
+  kty?: string;
+  crv?: string;
+};
 
 export interface VerifyIdTokenContext {
   issuer: string;

@@ -1,0 +1,65 @@
+import React from 'react';
+import type { StudioPlugin, ToolResultRenderer } from './registry';
+
+interface AuditSummaryPayload {
+  verified?: boolean;
+  format?: string;
+  module_count?: number;
+  sqlite_store_count?: number;
+  [key: string]: unknown;
+}
+
+const governedToolResultRenderer: ToolResultRenderer = {
+  id: 'builtin.governed-result',
+  validate(payload: unknown): boolean {
+    return typeof payload === 'object' && payload !== null && !Array.isArray(payload);
+  },
+  render({ toolName, payload }) {
+    const rec = payload as AuditSummaryPayload;
+    const entries = Object.entries(rec).slice(0, 8);
+    return React.createElement(
+      'div',
+      { className: 'rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs' },
+      React.createElement(
+        'div',
+        { className: 'mb-2 flex items-center justify-between font-mono text-[11px] text-emerald-300' },
+        React.createElement('span', null, `Governed Tool · ${toolName}`),
+        rec.verified === true
+          ? React.createElement('span', { className: 'rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200' }, 'VERIFIED')
+          : null,
+      ),
+      React.createElement(
+        'dl',
+        { className: 'grid grid-cols-1 gap-1 sm:grid-cols-2' },
+        entries.map(([k, v]) =>
+          React.createElement(
+            'div',
+            { key: k, className: 'rounded bg-slate-900/70 px-2 py-1' },
+            React.createElement('dt', { className: 'font-mono text-[10px] text-slate-400' }, k),
+            React.createElement(
+              'dd',
+              { className: 'truncate font-mono text-[11px] text-slate-100' },
+              typeof v === 'string' ? v : JSON.stringify(v),
+            ),
+          ),
+        ),
+      ),
+    );
+  },
+};
+
+/**
+ * Built-in example plugin showing how downstream developers can extend Veronica Web Studio
+ * with custom tool-result renderers and theme tokens without editing core BFF or UI code.
+ */
+export const builtinGovernancePlugin: StudioPlugin = {
+  id: 'builtin.governance',
+  name: 'Built-in Governance Renderers',
+  description: 'Structured cards for Veronica B08 governed module tool outputs.',
+  toolResultRenderers: {
+    echo_governed_module: governedToolResultRenderer,
+    audit_summary_module: governedToolResultRenderer,
+    json_policy_eval_module: governedToolResultRenderer,
+    workspace_search_module: governedToolResultRenderer,
+  },
+};

@@ -1,0 +1,53 @@
+# Veronica Web Studio & Enterprise Control Plane Template
+
+An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control Plane template built on Next.js 16 App Router, React 19, TypeScript, and Tailwind CSS v4.
+
+> **Architectural Boundary**: All JavaScript/TypeScript dependencies live exclusively inside `apps/web/`. The Veronica Python kernel (`pyproject.toml`) and Go Witness (`tools/witness_go/go.mod`) remain strictly zero-external-dependency, and the built-in zero-CDN diagnostic workbench remains available at Veronica `GET /ui`.
+
+## What Is Included
+
+1. **Secure Server-Side BFF (`server/`)**:
+   - Browser authenticates via HMAC-signed `HttpOnly; SameSite=Lax` session cookie with Origin & per-session CSRF token validation on all mutations.
+   - Upstream Veronica requests are signed strictly server-side with `X-Veronica-Sig-Version: 2` (supports both **HMAC-SHA256** and **Ed25519** using Node's built-in `node:crypto`).
+   - Browser-supplied `X-Veronica-*` identity headers are never trusted; `(tenant_id, principal_id)` is bound from the verified session.
+   - Zero-buffer SSE streaming proxy (`server/veronica/sseProxy.ts`) with disconnect abort propagation and cooperative cancellation (`/agent/runs/{run_id}/cancel`).
+
+2. **End-User Workspace (`/workspace`)**:
+   - Session management (create, search, BP03R2 cryptographic session erasure).
+   - Live SSE streaming conversation with stop/cancel, model selector, and admitted B08 governed module tool toggles.
+   - Interactive **branching session tree** (`/tree` + `/branch` with optimistic version CAS), live **BP03 budget meter**, and **plugin-extensible tool result inspector**.
+
+3. **Two-Tier Enterprise Control Plane (`/admin`)**:
+   - **Platform Plane** (`/v1/platform/*`, strictly fail-closed & Sig v2 enforced): Tenant Registry & Lifecycle (`active` / `suspended` HTTP 423 / `archived` HTTP 410), Dynamic RBAC Policy Editor (version CAS + anti-lockout guards), BP03R1 Budget Recovery & Freeze controls, and Hash-Chained Platform Audit Ledger + Health telemetry.
+   - **Tenant Plane** (`/v1/tenants/{tenant_id}/*`): BP03 Agent Grants issuance/revocation, B08 Governed Module lifecycle (`admit` / `deprecate` / `revoke`), and tamper-evident Audit Snapshot downloads.
+
+## One-Command Local Quickstart (Dev Mode)
+
+From `apps/web/`:
+
+```bash
+pnpm install
+pnpm bootstrap
+```
+
+`pnpm bootstrap` starts a local Veronica runtime with an ephemeral HMAC secret and demo Platform/Tenant RBAC policies, seeds demo tenant `acme`, admits all 4 built-in B08 modules, issues starter grants, and starts the Web Studio on `http://127.0.0.1:3000`. Press `Ctrl+C` to stop and clean up all temporary state.
+
+## Customizing for Your Organization
+
+Most teams only need to edit two files:
+
+1. **`apps/web/studio.config.ts`**:
+   - Change `branding` (`productName`, `tagline`, `logoText`, `accentColor`).
+   - Register custom `plugins` (custom navigation tabs with required RBAC permissions, custom tool-result renderers with runtime schema validation, and theme tokens).
+2. **`apps/web/server/auth/resolveAuthProvider.ts`**:
+   - Switch `STUDIO_AUTH_MODE=oidc` and configure `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI` (or plug in a custom `AuthProvider` implementation).
+
+## Docker Compose Overlay
+
+Run alongside the root Option A3 PostgreSQL stack without modifying root `compose.yaml`:
+
+```bash
+VERONICA_INTERSERVICE_SECRET='<at-least-16-char-secret>' \
+STUDIO_SESSION_SECRET='<at-least-16-char-secret>' \
+docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
+```

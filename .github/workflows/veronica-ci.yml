@@ -108,6 +108,7 @@ jobs:
           tests.integration.test_deployment_qualification_verifier
           tests.integration.test_production_readiness_verifier
           tests.integration.test_shared_state_and_distributed_nonces
+          tests.integration.test_control_plane
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -323,6 +324,7 @@ jobs:
               'tests.integration.test_a2_live_uvicorn_ed25519',
               'tests.integration.test_signed_gate_bundle',
               'tests.integration.test_shared_state_and_distributed_nonces',
+              'tests.integration.test_control_plane',
               'tests.integration.test_go_witness_cross_language',
           ]
           suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
@@ -355,3 +357,98 @@ jobs:
             cd tools/witness_go
             go run . verify-production-readiness "${RUNNER_TEMP}/veronica-pr-crypto.json"
           )
+
+  web-studio:
+    name: Web Studio BFF & Control Plane Template (Node 24 + pnpm 12)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up pnpm 12
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install dependencies, run BFF security tests, typecheck, and build standalone bundle
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm typecheck
+          pnpm build
+
+      - name: Run live BFF <-> Veronica Sig v2 + SSE + Tenant Lifecycle E2E smoke test
+        run: |
+          node -e "
+          const { spawn } = require('node:child_process');
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          async function waitOk(u, ms = 20000) {
+            const end = Date.now() + ms;
+            while (Date.now() < end) {
+              try { const r = await fetch(u); if (r.ok) return; } catch {}
+              await new Promise(r => setTimeout(r, 200));
+            }
+            throw new Error('Timeout waiting for ' + u);
+          }
+          (async () => {
+            const repo = process.cwd();
+            const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'veronica-ci-e2e-'));
+            const dataDir = path.join(tmp, 'data');
+            fs.mkdirSync(dataDir);
+            const secret = 'ci-e2e-veronica-hmac-secret-0123456789';
+            const tPol = path.join(tmp, 't.json');
+            fs.writeFileSync(tPol, JSON.stringify({ format: 'veronica-rbac-policy-v1', tenants: { acme: { 'plat-admin': ['tenant_admin'] } } }));
+            const pPol = path.join(tmp, 'p.json');
+            fs.writeFileSync(pPol, JSON.stringify({ format: 'veronica-platform-admin-policy-v1', principals: { 'plat-admin': ['platform_admin'] } }));
+            const api = spawn('python3', [
+              '-B', '-m', 'veronica.cli', 'serve-multitenant',
+              '--data-dir', dataDir, '--host', '127.0.0.1', '--port', '18891',
+              '--require-hmac', '--rbac-policy-file', tPol, '--platform-admin-policy-file', pPol
+            ], { cwd: repo, env: { ...process.env, PYTHONPATH: path.join(repo, 'src'), PYTHONDONTWRITEBYTECODE: '1', VERONICA_INTERSERVICE_SECRET: secret }, stdio: 'pipe' });
+            const web = spawn('node', [path.join(repo, 'apps/web/.next/standalone/server.js')], {
+              cwd: path.join(repo, 'apps/web/.next/standalone'),
+              env: { ...process.env, PORT: '13891', HOSTNAME: '127.0.0.1', NODE_ENV: 'production', STUDIO_ENABLE_LOCAL_DEV_AUTH: '1', STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1', STUDIO_AUTH_MODE: 'local-dev', VERONICA_API_BASE_URL: 'http://127.0.0.1:18891', VERONICA_INTERSERVICE_SECRET: secret, STUDIO_SESSION_SECRET: secret },
+              stdio: 'pipe'
+            });
+            try {
+              await waitOk('http://127.0.0.1:18891/health');
+              await waitOk('http://127.0.0.1:13891/api/auth/session');
+              const base = 'http://127.0.0.1:13891';
+              assert.equal((await fetch(base + '/api/platform/tenants')).status, 401);
+              const lr = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ personaId: 'platform-admin' }) });
+              assert.equal(lr.status, 200);
+              const cookie = lr.headers.get('set-cookie').split(';')[0];
+              const { csrfToken } = await lr.json();
+              const h = { cookie, 'x-studio-csrf-token': csrfToken, 'content-type': 'application/json' };
+              assert.equal((await fetch(base + '/api/platform/tenants', { method: 'POST', headers: h, body: JSON.stringify({ tenant_id: 'acme', display_name: 'Acme CI' }) })).status, 201);
+              assert.equal((await fetch(base + '/api/tenant/agent/grants', { method: 'POST', headers: h, body: JSON.stringify({ grant_id: 'g1', allowed_models: ['gpt-4o-mini'], budget_token_limit: 2000 }) })).status, 200);
+              assert.equal((await fetch(base + '/api/tenant/agent/sessions', { method: 'POST', headers: h, body: JSON.stringify({ session_id: 's1', grant_id: 'g1' }) })).status, 200);
+              const sr = await fetch(base + '/api/stream/agent/sessions/s1/turns/stream', { method: 'POST', headers: h, body: JSON.stringify({ model: 'gpt-4o-mini', message: 'hello ci', work_order_id: 'wo-ci', max_tokens: 64 }) });
+              assert.equal(sr.status, 200);
+              const sse = await sr.text();
+              assert.ok(sse.includes('event: agent_end') && sse.includes('[DONE]'));
+              assert.equal((await fetch(base + '/api/platform/tenants/acme/suspend', { method: 'POST', headers: h, body: JSON.stringify({ expected_version: 1, reason: 'ci-suspend' }) })).status, 200);
+              assert.equal((await fetch(base + '/api/tenant/agent/grants', { method: 'POST', headers: h, body: JSON.stringify({ grant_id: 'g2', allowed_models: ['gpt-4o-mini'], budget_token_limit: 100 }) })).status, 423);
+              console.log('CI_WEB_STUDIO_E2E_OK');
+            } finally {
+              api.kill('SIGTERM'); web.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true });
+            }
+          })();
+          "

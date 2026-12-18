@@ -1,0 +1,41 @@
+# Standalone Docker Compose overlay adding Veronica Web Studio (BFF + Enterprise Control Plane UI)
+# alongside the existing root `compose.yaml` Option A3 stack without altering root compose contracts.
+#
+# Supports Ed25519 (default for root `compose.yaml` `veronica-a3`) or HMAC-SHA256 upstream signing:
+#   VERONICA_ED25519_KEY_ID='k1' \
+#   VERONICA_ED25519_PRIVATE_KEY='<64-hex-seed-or-pkcs8-pem>' \
+#   STUDIO_SESSION_SECRET='<>=16-char-secret>' \
+#   docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
+
+services:
+  veronica-web-studio:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+    depends_on:
+      veronica-a3:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      VERONICA_API_BASE_URL: http://veronica-a3:8080
+      VERONICA_ED25519_KEY_ID: ${VERONICA_ED25519_KEY_ID:-}
+      VERONICA_ED25519_PRIVATE_KEY: ${VERONICA_ED25519_PRIVATE_KEY:-}
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:-}
+      STUDIO_SESSION_SECRET: ${STUDIO_SESSION_SECRET:?STUDIO_SESSION_SECRET must be set}
+      STUDIO_AUTH_MODE: ${STUDIO_AUTH_MODE:-oidc}
+      STUDIO_ENABLE_LOCAL_DEV_AUTH: ${STUDIO_ENABLE_LOCAL_DEV_AUTH:-0}
+      STUDIO_ALLOW_INSECURE_HTTP_COOKIE: ${STUDIO_ALLOW_INSECURE_HTTP_COOKIE:-0}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+/**
+ * One-command local development bootstrap for Veronica Web Studio + Veronica ASGI Runtime.
+ *
+ * Clearly runs in LOCAL DEVELOPMENT MODE with an ephemeral HMAC secret, temporary data dir,
+ * and demo Platform/Tenant RBAC policies. Never writes secrets to the repository and cleans
+ * up both child processes and temp files on exit.
+ */
+
+import { spawn } from 'node:child_process';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const webDir = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(webDir, '..', '..');
+
+const apiPort = Number(process.env.VERONICA_DEV_API_PORT || '8080');
+const webPort = Number(process.env.VERONICA_DEV_WEB_PORT || '3000');
+const apiBase = `http://127.0.0.1:${apiPort}`;
+
+function resolvePythonBin() {
+  const venvPy = path.join(repoRoot, 'tools', 'runtime', '.venv', 'bin', 'python');
+  if (fs.existsSync(venvPy)) return venvPy;
+  return process.env.PYTHON || 'python3';
+}
+
+function signV2Hmac(secret, method, reqPath, bodyStr, boundHeaders) {
+  const ts = String(Math.floor(Date.now() / 1000));
+  const nonce = randomBytes(16).toString('hex');
+  const bodySha = createHash('sha256').update(Buffer.from(bodyStr, 'utf8')).digest('hex');
+  const norm = {};
+  for (const [k, v] of Object.entries(boundHeaders)) {
+    norm[k.toLowerCase()] = String(v).trim();
+  }
+  const declared = Object.keys(norm).sort();
+  const signedHeaders = declared.join(',');
+  const bound = {
+    'x-veronica-sig-version': '2',
+    'x-veronica-signed-headers': signedHeaders,
+    ...norm,
+  };
+  const lines = [
+    'veronica-hmac-req-v2',
+    method.toUpperCase(),
+    reqPath,
+    ts,
+    nonce,
+    bodySha,
+    ...Object.keys(bound)
+      .sort()
+      .map((k) => `${k}:${bound[k]}`),
+  ];
+  const sig = createHmac('sha256', Buffer.from(secret, 'utf8'))
+    .update(Buffer.from(lines.join('\n'), 'utf8'))
+    .digest('hex');
+  return {
+    'X-Veronica-Sig-Version': '2',
+    'X-Veronica-Signed-Headers': signedHeaders,
+    'X-Veronica-Timestamp': ts,
+    'X-Veronica-Nonce': nonce,
+    'X-Veronica-Signature': `sha256:${sig}`,
+    ...boundHeaders,
+  };
+}
+
+async function waitForHealth(timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${apiBase}/health`);
+      if (res.ok) return;
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out waiting for Veronica runtime at ${apiBase}/health`);
+}
+
+async function signedPost(secret, reqPath, bodyObj, boundHeaders) {
+  const bodyStr = JSON.stringify(bodyObj);
+  const headers = {
+    ...signV2Hmac(secret, 'POST', reqPath, bodyStr, boundHeaders),
+    'Content-Type': 'application/json; charset=utf-8',
+  };
+  const res = await fetch(`${apiBase}${reqPath}`, { method: 'POST', headers, body: bodyStr });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Bootstrap seed failed ${reqPath} (${res.status}): ${txt}`);
+  }
+}
+
+async function main() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'veronica-studio-dev-'));
+  const dataDir = path.join(tmpDir, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+
+  const hmacSecret = `dev-ephemeral-${randomBytes(24).toString('hex')}`;
+  const sessionSecret = `dev-session-${randomBytes(24).toString('hex')}`;
+
+  const tenantRbacPath = path.join(tmpDir, 'tenant_rbac.json');
+  fs.writeFileSync(
+    tenantRbacPath,
+    JSON.stringify(
+      {
+        format: 'veronica-rbac-policy-v1',
+        tenants: {
+          acme: {
+            'plat-admin': ['tenant_admin'],
+            alice: ['tenant_admin'],
+            bob: ['agent_operator'],
+            carol: ['auditor'],
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+
+  const platformPolicyPath = path.join(tmpDir, 'platform_rbac.json');
+  fs.writeFileSync(
+    platformPolicyPath,
+    JSON.stringify(
+      {
+        format: 'veronica-platform-admin-policy-v1',
+        principals: {
+          'plat-admin': ['platform_admin'],
+        },
+      },
+      null,
+      2,
+    ),
+  );
+
+  const pythonBin = resolvePythonBin();
+  const children = [];
+
+  const cleanup = () => {
+    for (const child of children) {
+      if (!child.killed) {
+        try {
+          child.kill('SIGTERM');
+        } catch {
+          // ignore
+        }
+      }
+    }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+  };
+
+  process.on('SIGINT', () => {
+    cleanup();
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    cleanup();
+    process.exit(0);
+  });
+
+  console.log(`[bootstrap] Starting Veronica ASGI runtime on ${apiBase} using ${pythonBin}...`);
+  const useAsgi = fs.existsSync(path.join(repoRoot, 'tools', 'runtime', '.venv', 'bin', 'python'));
+  const apiArgs = useAsgi
+    ? [
+        '-B',
+        '-m',
+        'veronica.cli',
+        'serve-asgi',
+        '--data-dir',
+        dataDir,
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(apiPort),
+        '--require-hmac',
+        '--rbac-policy-file',
+        tenantRbacPath,
+        '--platform-admin-policy-file',
+        platformPolicyPath,
+      ]
+    : [
+        '-B',
+        '-m',
+        'veronica.cli',
+        'serve-multitenant',
+        '--data-dir',
+        dataDir,
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(apiPort),
+        '--require-hmac',
+        '--rbac-policy-file',
+        tenantRbacPath,
+        '--platform-admin-policy-file',
+        platformPolicyPath,
+      ];
+
+  const apiProc = spawn(pythonBin, apiArgs, {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      PYTHONPATH: path.join(repoRoot, 'src'),
+      PYTHONDONTWRITEBYTECODE: '1',
+      VERONICA_INTERSERVICE_SECRET: hmacSecret,
+    },
+    stdio: 'inherit',
+  });
+  children.push(apiProc);
+
+  await waitForHealth();
+  console.log('[bootstrap] Seeding demo tenant (acme), B08 modules, and BP03 starter grants...');
+
+  await signedPost(
+    hmacSecret,
+    '/v1/platform/tenants',
+    {
+      tenant_id: 'acme',
+      display_name: 'Acme Enterprise Demo',
+      metadata: { region: 'local', plan: 'prototype', labels: { env: 'dev' } },
+      quota: { max_active_streams: 16 },
+    },
+    { 'X-Veronica-Principal-Id': 'plat-admin' },
+  );
+
+  for (const mod of [
+    'echo_governed_module',
+    'audit_summary_module',
+    'json_policy_eval_module',
+    'workspace_search_module',
+  ]) {
+    await signedPost(
+      hmacSecret,
+      `/v1/tenants/acme/modules/${mod}/admit`,
+      {},
+      { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    );
+  }
+
+  for (const [grantId, principal] of [
+    ['grant-plat-admin', 'plat-admin'],
+    ['grant-alice', 'alice'],
+    ['grant-bob', 'bob'],
+  ]) {
+    await signedPost(
+      hmacSecret,
+      '/v1/tenants/acme/agent/grants',
+      {
+        grant_id: grantId,
+        principal_id: principal,
+        allowed_models: ['gpt-4o-mini', 'deepseek-chat'],
+        budget_token_limit: 20000,
+        max_tokens_per_call: 512,
+      },
+      { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    );
+  }
+
+  console.log(`[bootstrap] Starting Veronica Web Studio on http://127.0.0.1:${webPort} (DEV MODE)...`);
+  console.log('------------------------------------------------------------------------');
+  console.log(`  Web Studio URL : http://127.0.0.1:${webPort}`);
+  console.log(`  Veronica API   : ${apiBase}  (zero-CDN workbench: ${apiBase}/ui)`);
+  console.log('  Demo Personas  : plat-admin (Platform+Tenant), alice (Tenant Admin),');
+  console.log('                   bob (Agent Operator), carol (Read-Only Auditor)');
+  console.log('  NOTE: Ephemeral LOCAL DEV MODE — Press Ctrl+C to stop and clean up.');
+  console.log('------------------------------------------------------------------------');
+
+  const webProc = spawn('pnpm', ['exec', 'next', 'dev', '--port', String(webPort)], {
+    cwd: webDir,
+    env: {
+      ...process.env,
+      VERONICA_API_BASE_URL: apiBase,
+      VERONICA_INTERSERVICE_SECRET: hmacSecret,
+      STUDIO_SESSION_SECRET: sessionSecret,
+      STUDIO_AUTH_MODE: 'local-dev',
+      STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1',
+    },
+    stdio: 'inherit',
+  });
+  children.push(webProc);
+
+  webProc.on('exit', (code) => {
+    cleanup();
+    process.exit(code ?? 0);
+  });
+}
+
+main().catch((err) => {
+  console.error('[bootstrap] Fatal error:', err);
+  process.exit(1);
+});

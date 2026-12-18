@@ -1,2 +1,10 @@
 # Local verification exports, logs, and recoverable evidence archives.
 /plans/contract_foundation/.checks/
+
+# Web Studio template build/runtime outputs
+apps/web/node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/.veronica-dev/
+apps/web/.env.local
+apps/web/*.tsbuildinfo

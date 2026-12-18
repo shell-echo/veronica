@@ -29,8 +29,8 @@
 
 `veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.14+** and **Go 1.26+**:
 
-- **Multi-Tenant & Principal Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit RBAC roles (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`) and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
-- **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic `BP03R1` pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), and a zero-CDN web workbench (`GET /ui`).
+- **Multi-Tenant & Enterprise Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit Tenant RBAC (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`), fail-closed Platform Control Plane APIs (`/v1/platform/*` for tenant lifecycle `active`/`suspended`/`archived`, dynamic RBAC with version CAS & anti-lockout, `BP03R1` budget recovery, and hash-chained audit logging), and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
+- **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic `BP03R1` pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), an embedded zero-CDN diagnostic workbench (`GET /ui`), and a customizable Next.js Web Studio & Control Plane template (`apps/web/`).
 - **Dual-Language Offline Audit**: Core Python and independent Go Witness binaries share strict canonical JSON rules and verify audit snapshots, lock baselines, kernel freeze chains, and signed gate bundles completely offline.
 
 ---
@@ -68,7 +68,15 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 
 Open the printed `/ui` URL in your browser to run governed WorkOrders, admit/invoke/revoke modules, issue Agent budget grants, execute multi-turn sessions, export tamper-evident audit snapshots, and test session erasure.
 
-### 2. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 18)
+### 2. Customizable Web Studio & Enterprise Control Plane Template (`apps/web/`)
+
+```bash
+cd apps/web && pnpm install && pnpm bootstrap
+```
+
+Starts a local Veronica runtime with an ephemeral HMAC secret, demo Platform/Tenant RBAC policies, seeded `acme` tenant, admitted B08 modules, and the Next.js Web Studio (`http://127.0.0.1:3000`) featuring `/workspace` (live SSE chat, branching tree, budget meter, plugin tool renderers) and `/admin` (Platform + Tenant Control Plane). Customize branding, plugins, and auth in [apps/web/studio.config.ts](apps/web/studio.config.ts) and [apps/web/README.md](apps/web/README.md), or overlay on Docker Compose via `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build`.
+
+### 3. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 18)
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -110,7 +118,8 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 
 | Path | Responsibility |
 | :--- | :--- |
-| `src/veronica/` | Platform runtime, CLI, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
+| `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
+| `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Next.js 16 BFF with server-side Sig v2 signing, `/workspace`, `/admin`, plugin registry) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
 | `tools/witness_go/` | Zero-dependency Go offline verifier (13 independent subcommands) |

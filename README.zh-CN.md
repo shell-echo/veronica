@@ -29,8 +29,8 @@
 
 `veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
 
-- **多租户与细粒度权限控制（RBAC）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持角色分级（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
-- **受治理 Agent 与开放协议兼容**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）以及零外部 CDN 依赖的 Web 工作台（`GET /ui`）。
+- **多租户与企业级控制平面（Platform + Tenant Plane）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、`BP03R1` 预算恢复与哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
+- **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、支持开发者轻松定制的 Web Studio 与企业管理控制台模板（`apps/web/`）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
 
 ---
@@ -68,7 +68,15 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 
 打开终端输出的地址（默认 `/ui`），即可直接在浏览器体验受治理工作单、模块准入/吊销、Agent 预算授权与多轮对话、审计快照导出及会话擦除。
 
-### 2. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
+### 2. 开箱即用的 Web Studio 与企业多租户管理控制台模板（`apps/web/`）
+
+```bash
+cd apps/web && pnpm install && pnpm bootstrap
+```
+
+单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开 `http://127.0.0.1:3000` 体验 `/workspace`（实时 SSE 对话、分叉会话树、预算条、插件化工具渲染）与 `/admin`（Platform + Tenant 双层管理平面）。二次定制入口见 [apps/web/studio.config.ts](apps/web/studio.config.ts) 与 [apps/web/README.md](apps/web/README.md)，容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
+
+### 3. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -110,7 +118,8 @@ docker compose up --build
 
 | 路径 | 职责说明 |
 |---|---|
-| `src/veronica/` | 平台核心运行时、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
+| `src/veronica/` | 平台核心运行时、企业控制平面、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
+| `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Next.js 16 服务端 Sig v2 BFF、`/workspace`、`/admin`、插件注册表） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
 | `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |

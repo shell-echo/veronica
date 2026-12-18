@@ -22,12 +22,21 @@ import threading
 from typing import Any, Callable, Coroutine, Dict, Iterator, List, Mapping, Optional, Tuple
 from urllib import parse as urlparse
 
+from veronica.adapters.control_plane_boundary import (
+    ControlPlaneConflictError,
+    ControlPlaneNotFoundError,
+    TenantArchivedError,
+    TenantSuspendedError,
+)
 from veronica.adapters.ed25519_boundary import (
     Ed25519SignatureAdapter,
     load_ed25519_public_keys_file,
 )
 from veronica.adapters.postgres_store_boundary import PostgresNonceStore
-from veronica.adapters.rbac_boundary import load_rbac_policy_file
+from veronica.adapters.rbac_boundary import (
+    load_platform_admin_policy_file,
+    load_rbac_policy_file,
+)
 from veronica.adapters.llm_provider_boundary import LlmProviderError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
@@ -55,6 +64,7 @@ from veronica.tenant_runtime import (
     WorkOrderNotFoundError,
     _MultiTenantMetrics,
     build_openapi_schema,
+    dispatch_platform_request,
     is_v2_required_route,
     render_prometheus_metrics,
 )
@@ -293,19 +303,58 @@ class MultiTenantAsgiAdapter:
                 extra_signed_headers=extra,
             )
 
+    def _verify_platform_request(
+        self,
+        req: HttpAdapterRequest,
+        headers: Mapping[str, str],
+        raw_body: bytes,
+    ) -> str:
+        extra = ('X-Veronica-Principal-Id',)
+        normalize_unique_headers(req.headers, extra_single_names=extra, err_cls=SignatureVerificationError)
+        if self._signature_verifier is None:
+            raise SignatureVerificationError('platform-signature-required')
+        extract_v2_signing_context(
+            req.headers,
+            extra_signed_headers=extra,
+            require_v2=True,
+            err_cls=SignatureVerificationError,
+        )
+        verify_fn = self._signature_verifier.verify_request
+        if _accepts_kwarg(verify_fn, 'require_v2'):
+            verify_fn(
+                req.method.upper(),
+                req.path,
+                headers,
+                raw_body,
+                extra_signed_headers=extra,
+                require_v2=True,
+            )
+        else:
+            raise SignatureVerificationError('auth-verifier-v2-unsupported')
+        c_principal = headers.get('X-Veronica-Principal-Id')
+        if not c_principal:
+            raise SignatureVerificationError('auth-principal-header-missing')
+        return c_principal
+
     @staticmethod
     def _exception_to_error_response(exc: Exception) -> HttpAdapterResponse:
         if isinstance(exc, TooManyStreamsError):
             return HttpAdapterResponse.json_response(429, {'error': str(exc)})
         if isinstance(exc, SignatureVerificationError):
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
+        if isinstance(exc, TenantSuspendedError):
+            return HttpAdapterResponse.json_response(423, {'error': str(exc)})
+        if isinstance(exc, TenantArchivedError):
+            return HttpAdapterResponse.json_response(410, {'error': str(exc)})
         if isinstance(exc, PermissionError):
             return HttpAdapterResponse.json_response(403, {'error': str(exc)})
-        if isinstance(exc, (WorkOrderNotFoundError, FileNotFoundError)):
+        if isinstance(exc, (WorkOrderNotFoundError, ControlPlaneNotFoundError, FileNotFoundError)):
             return HttpAdapterResponse.json_response(404, {'error': str(exc)})
+        if isinstance(exc, ControlPlaneConflictError):
+            return HttpAdapterResponse.json_response(409, {'error': str(exc)})
         if isinstance(exc, ValueError):
             msg = str(exc)
-            if msg == 'agent-session-cas-conflict':
+            if 'agent-session-cas-conflict' in msg:
                 return HttpAdapterResponse.json_response(409, {'error': msg})
             if msg.startswith('agent-run-not-found:'):
                 return HttpAdapterResponse.json_response(404, {'error': msg})
@@ -336,14 +385,47 @@ class MultiTenantAsgiAdapter:
             return self._handle_get(req)
         if method == 'POST':
             return self._handle_post(req, allow_streaming=allow_streaming)
+        if method in ('PATCH', 'PUT'):
+            return self._handle_platform_mutation(req)
         if method == 'DELETE':
             return self._handle_delete(req)
         return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+
+    def _handle_platform_mutation(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        path_only = req.path.split('?', 1)[0]
+        if not path_only.startswith('/v1/platform/'):
+            return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': req.method.upper()})
+        if len(req.body) > self._max_body_bytes:
+            return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        headers = req.header_map()
+        try:
+            actor = self._verify_platform_request(req, headers, req.body)
+            payload: dict = {}
+            if req.body:
+                try:
+                    parsed = json.loads(req.body.decode('utf-8'))
+                except Exception as exc:
+                    raise ValueError('invalid-json-body') from exc
+                if not isinstance(parsed, dict):
+                    raise ValueError('json-body-must-be-object')
+                payload = parsed
+            plat = dispatch_platform_request(self._runtime, req.method.upper(), req.path, actor, payload)
+            if plat is not None:
+                return HttpAdapterResponse.json_response(plat[0], plat[1])
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
+        except Exception as exc:
+            return self._exception_to_error_response(exc)
 
     def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         headers = req.header_map()
         path_only = req.path.split('?', 1)[0]
         try:
+            if path_only.startswith('/v1/platform/'):
+                actor = self._verify_platform_request(req, headers, b'')
+                plat = dispatch_platform_request(self._runtime, 'GET', req.path, actor)
+                if plat is not None:
+                    return HttpAdapterResponse.json_response(plat[0], plat[1])
+                return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
             if path_only == '/health':
                 return HttpAdapterResponse.json_response(200, self._runtime.health())
             if path_only == '/ready':
@@ -510,22 +592,15 @@ class MultiTenantAsgiAdapter:
                 self._metrics.record_audit_snapshot()
                 return HttpAdapterResponse.json_response(200, snap)
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
-        except SignatureVerificationError as exc:
-            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
-        except PermissionError as exc:
-            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
-        except (WorkOrderNotFoundError, FileNotFoundError) as exc:
-            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
-        except ValueError as exc:
-            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
-        except WorkOrderMetadataCorruptedError as exc:
-            return HttpAdapterResponse.json_response(500, {'error': str(exc)})
         except Exception as exc:
-            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+            return self._exception_to_error_response(exc)
 
     def _handle_post(self, req: HttpAdapterRequest, *, allow_streaming: bool = False) -> HttpAdapterResponse:
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        path_only = req.path.split('?', 1)[0]
+        if path_only.startswith('/v1/platform/'):
+            return self._handle_platform_mutation(req)
         headers = req.header_map()
         try:
             self._verify_signature(req, headers, req.body)
@@ -827,6 +902,9 @@ class MultiTenantAsgiAdapter:
             return self._exception_to_error_response(exc)
 
     def _handle_delete(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        path_only = req.path.split('?', 1)[0]
+        if path_only.startswith('/v1/platform/'):
+            return self._handle_platform_mutation(req)
         parts = [p for p in req.path.split('/') if p]
         if not (
             len(parts) == 6
@@ -856,19 +934,8 @@ class MultiTenantAsgiAdapter:
             c_tenant, c_principal = self._require_caller_headers(headers)
             res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
             return HttpAdapterResponse.json_response(200, res)
-        except SignatureVerificationError as exc:
-            return HttpAdapterResponse.json_response(401, {'error': str(exc)})
-        except PermissionError as exc:
-            return HttpAdapterResponse.json_response(403, {'error': str(exc)})
-        except FileNotFoundError as exc:
-            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
-        except ValueError as exc:
-            msg = str(exc)
-            if 'agent-session-cas-conflict' in msg:
-                return HttpAdapterResponse.json_response(409, {'error': msg})
-            return HttpAdapterResponse.json_response(400, {'error': msg})
         except Exception as exc:
-            return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+            return self._exception_to_error_response(exc)
 
     async def _read_asgi_body(
         self,
@@ -1217,6 +1284,12 @@ class MultiTenantAsgiAdapter:
 
         if c_tenant != target_tenant:
             await _reject(1008, 'tenant-cross-access-denied')
+            return
+
+        try:
+            self._runtime._authorize(c_tenant, c_principal, target_tenant, 'agent:turn:execute')
+        except (PermissionError, LookupError, ValueError) as exc:
+            await _reject(1008, str(exc))
             return
 
         too_many_ws = False
@@ -1636,7 +1709,7 @@ class MultiTenantAsgiAdapter:
         headers = _decode_asgi_headers(scope.get('headers', ()))
 
         try:
-            body = await self._read_asgi_body(receive) if method in ('POST', 'DELETE') else b''
+            body = await self._read_asgi_body(receive) if method in ('POST', 'PUT', 'PATCH', 'DELETE') else b''
         except _ClientDisconnectedError:
             return
         except MaxRequestBodyExceededError:
@@ -1672,6 +1745,8 @@ def serve_multitenant_asgi(
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     modules_root: Optional[Path] = None,
     rbac_policy_file: Optional[Path] = None,
+    platform_admin_policy_file: Optional[Path] = None,
+    require_registered_tenant: Optional[bool] = None,
 ) -> None:
     """Host `MultiTenantAsgiAdapter` under `uvicorn` (Option A2 isolated runtime)."""
     if require_hmac and ed25519_pubkeys_file is not None:
@@ -1729,7 +1804,18 @@ def serve_multitenant_asgi(
     signal_installed = False
     try:
         rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
-        runtime = MultiTenantPlatformRuntime(data_dir, modules_root=modules_root, rbac_policy=rbac_policy)
+        platform_policy = (
+            load_platform_admin_policy_file(platform_admin_policy_file)
+            if platform_admin_policy_file is not None
+            else None
+        )
+        runtime = MultiTenantPlatformRuntime(
+            data_dir,
+            modules_root=modules_root,
+            rbac_policy=rbac_policy,
+            platform_admin_policy=platform_policy,
+            require_registered_tenant=require_registered_tenant,
+        )
         app = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier, max_body_bytes=max_body_bytes)
         config = uvicorn.Config(app, host=host, port=port, lifespan='on', log_level='warning')
         server = uvicorn.Server(config)

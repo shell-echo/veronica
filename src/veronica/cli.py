@@ -208,6 +208,18 @@ def main(argv=None) -> int:
         default=None,
         help='Optional JSON RBAC policy file (veronica-rbac-policy-v1) enforcing per-tenant role separation',
     )
+    p_smt.add_argument(
+        '--platform-admin-policy-file',
+        type=Path,
+        default=None,
+        help='Optional JSON Platform Admin RBAC policy file (veronica-platform-admin-policy-v1) for /v1/platform/* routes',
+    )
+    p_smt.add_argument(
+        '--require-registered-tenant',
+        action='store_true',
+        default=None,
+        help='Fail closed with HTTP 404 when a tenant_id is not registered in the control plane tenant registry',
+    )
 
     p_vmt = sub.add_parser(
         'verify-multitenant',
@@ -517,6 +529,18 @@ def main(argv=None) -> int:
         type=Path,
         default=None,
         help='Optional JSON RBAC policy file (veronica-rbac-policy-v1) enforcing per-tenant role separation',
+    )
+    p_asgi.add_argument(
+        '--platform-admin-policy-file',
+        type=Path,
+        default=None,
+        help='Optional JSON Platform Admin RBAC policy file (veronica-platform-admin-policy-v1) for /v1/platform/* routes',
+    )
+    p_asgi.add_argument(
+        '--require-registered-tenant',
+        action='store_true',
+        default=None,
+        help='Fail closed with HTTP 404 when a tenant_id is not registered in the control plane tenant registry',
     )
 
     p_sub = sub.add_parser(
@@ -864,6 +888,8 @@ def main(argv=None) -> int:
             port=args.port,
             require_hmac=bool(args.require_hmac),
             rbac_policy_file=args.rbac_policy_file,
+            platform_admin_policy_file=args.platform_admin_policy_file,
+            require_registered_tenant=args.require_registered_tenant,
         )
         return 0
 
@@ -1119,6 +1145,8 @@ def main(argv=None) -> int:
             max_body_bytes=args.max_body_bytes,
             modules_root=args.modules_root,
             rbac_policy_file=args.rbac_policy_file,
+            platform_admin_policy_file=args.platform_admin_policy_file,
+            require_registered_tenant=args.require_registered_tenant,
         )
         return 0
 

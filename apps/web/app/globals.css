@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --studio-bg: #070c17;
+  --studio-surface: #0f172a;
+  --studio-surface-2: #162136;
+  --studio-border: #22314c;
+  --studio-text: #e2e8f0;
+  --studio-muted: #94a3b8;
+  --studio-accent: #10b981;
+  --studio-accent-muted: rgba(16, 185, 129, 0.14);
+}
+
+html,
+body {
+  background: radial-gradient(circle at top right, #11223b 0%, var(--studio-bg) 52%);
+  color: var(--studio-text);
+  min-height: 100vh;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+* {
+  border-color: var(--studio-border);
+}

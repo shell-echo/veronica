@@ -32,8 +32,8 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
-from urllib import error as urlerror, request as urlrequest
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, Union
+from urllib import error as urlerror, parse as urlparse, request as urlrequest
 
 from veronica import (
     APPLICATION_DEPENDENCY_LOCK_PASSED,
@@ -83,12 +83,32 @@ from veronica.adapters.postgres_store_boundary import (
     check_postgres_durable_nonce_table,
     ping_postgres_dsn,
 )
+from veronica.adapters.control_plane_boundary import (
+    CONTROL_PLANE_DB_DIRNAME,
+    CONTROL_PLANE_DB_FILENAME,
+    ControlPlaneConflictError,
+    ControlPlaneNotFoundError,
+    ControlPlaneStorePort,
+    PostgresControlPlaneStore,
+    SqliteControlPlaneStore,
+    TenantArchivedError,
+    TenantSuspendedError,
+    canonical_digest as _cp_canonical_digest,
+)
 from veronica.adapters.signature_boundary import InMemoryNonceStore, SqliteNonceStore
 from veronica.adapters.rbac_boundary import (
+    ALL_PLATFORM_PERMISSIONS,
     ALL_RBAC_PERMISSIONS,
+    PLATFORM_ADMIN_POLICY_ENV_VAR,
     RBAC_POLICY_ENV_VAR,
+    LayeredPlatformAdminPolicy,
+    LayeredTenantRbacPolicy,
+    PlatformAdminPolicyPort,
     RbacPolicyPort,
+    load_platform_admin_policy_file,
     load_rbac_policy_file,
+    validate_platform_rbac_bindings,
+    validate_tenant_rbac_bindings,
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
@@ -137,10 +157,23 @@ class TooManyStreamsError(RuntimeError):
     """Raised when concurrent active stream limits are exceeded (maps to HTTP 429)."""
 
 
+_READ_ONLY_RBAC_PERMISSIONS = frozenset((
+    'workorder:read',
+    'workorder:audit',
+    'module:read',
+    'module:audit',
+    'agent:grant:read',
+    'agent:audit',
+))
+REQUIRE_REGISTERED_TENANT_ENV_VAR = 'VERONICA_REQUIRE_REGISTERED_TENANT'
+
+
 def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
     """Return True when the route is a newly introduced real-time/control endpoint requiring X-Veronica-Sig-Version: 2."""
     m = method.upper()
     parts = [p for p in path.split('?', 1)[0].split('/') if p]
+    if len(parts) >= 2 and parts[0] == 'v1' and parts[1] == 'platform':
+        return True
     if len(parts) < 4 or parts[0] != 'v1' or parts[1] != 'tenants':
         return False
     if m == 'POST' and len(parts) == 6 and parts[3:] == ['openai', 'v1', 'responses']:
@@ -271,6 +304,9 @@ class MultiTenantPlatformRuntime:
         llm_provider: Optional[LlmProviderPort] = None,
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
+        platform_admin_policy: Optional[PlatformAdminPolicyPort] = None,
+        control_plane_store: Optional[ControlPlaneStorePort] = None,
+        require_registered_tenant: Optional[bool] = None,
         platform_state_store: Optional[PlatformStateStorePort] = None,
         max_cached_agent_runners: Optional[int] = None,
         model_compat_map: Optional[Dict[str, ModelCompatibility]] = None,
@@ -311,6 +347,30 @@ class MultiTenantPlatformRuntime:
         else:
             self._platform_state_store = None
             self._owns_platform_state_store = False
+        self._cp_store_lock = threading.RLock()
+        if control_plane_store is not None:
+            if not isinstance(control_plane_store, ControlPlaneStorePort):
+                raise ValueError('multitenant-invalid-control-plane-store')
+            self._control_plane_store: Optional[ControlPlaneStorePort] = control_plane_store
+            self._owns_control_plane_store = False
+        elif self._agent_postgres_dsn is not None:
+            self._control_plane_store = PostgresControlPlaneStore(self._agent_postgres_dsn)
+            self._owns_control_plane_store = True
+        else:
+            existing_cp_dir = self.data_dir / CONTROL_PLANE_DB_DIRNAME
+            existing_cp_db = existing_cp_dir / CONTROL_PLANE_DB_FILENAME
+            if existing_cp_dir.is_symlink() or existing_cp_db.is_symlink() or existing_cp_db.exists():
+                self._control_plane_store = SqliteControlPlaneStore(self.data_dir)
+                self._owns_control_plane_store = True
+            else:
+                self._control_plane_store = None
+                self._owns_control_plane_store = False
+        if require_registered_tenant is None:
+            self._require_registered_tenant = (
+                os.environ.get(REQUIRE_REGISTERED_TENANT_ENV_VAR, '').strip().lower() in ('1', 'true', 'yes')
+            )
+        else:
+            self._require_registered_tenant = bool(require_registered_tenant)
         if rbac_policy is not None:
             if not isinstance(rbac_policy, RbacPolicyPort):
                 raise ValueError('multitenant-invalid-rbac-policy')
@@ -318,6 +378,15 @@ class MultiTenantPlatformRuntime:
         else:
             env_rbac_path = os.environ.get(RBAC_POLICY_ENV_VAR, '').strip()
             self._rbac_policy = load_rbac_policy_file(Path(env_rbac_path)) if env_rbac_path else None
+        if platform_admin_policy is not None:
+            if not isinstance(platform_admin_policy, PlatformAdminPolicyPort):
+                raise ValueError('multitenant-invalid-platform-admin-policy')
+            self._static_platform_admin_policy: Optional[PlatformAdminPolicyPort] = platform_admin_policy
+        else:
+            env_plat_path = os.environ.get(PLATFORM_ADMIN_POLICY_ENV_VAR, '').strip()
+            self._static_platform_admin_policy = (
+                load_platform_admin_policy_file(Path(env_plat_path)) if env_plat_path else None
+            )
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
@@ -368,11 +437,55 @@ class MultiTenantPlatformRuntime:
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
         self._discover_existing()
 
+    def _get_control_plane_store(self, *, create: bool = True) -> Optional[ControlPlaneStorePort]:
+        with self._cp_store_lock:
+            if self._control_plane_store is not None:
+                return self._control_plane_store
+            if not create:
+                return None
+            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
+                raise RuntimeError('multitenant-runtime-closed')
+            if self._agent_postgres_dsn is not None:
+                self._control_plane_store = PostgresControlPlaneStore(self._agent_postgres_dsn)
+            else:
+                self._control_plane_store = SqliteControlPlaneStore(self.data_dir)
+            self._owns_control_plane_store = True
+            return self._control_plane_store
+
+    def _effective_tenant_rbac(self, tenant_id: str) -> Optional[RbacPolicyPort]:
+        cp = self._get_control_plane_store(create=False)
+        if cp is None:
+            return self._rbac_policy
+        layered = LayeredTenantRbacPolicy(static_policy=self._rbac_policy, control_plane_store=cp)
+        return layered if layered.has_policy_for_tenant(tenant_id) else None
+
+    def _effective_platform_policy(self) -> LayeredPlatformAdminPolicy:
+        cp = self._get_control_plane_store(create=False)
+        return LayeredPlatformAdminPolicy(
+            static_policy=self._static_platform_admin_policy,
+            control_plane_store=cp,
+        )
+
+    def _enforce_tenant_lifecycle(self, tenant_id: str, *, is_write: bool) -> Optional[dict]:
+        cp = self._get_control_plane_store(create=False)
+        rec = cp.get_tenant(tenant_id) if cp is not None else None
+        if rec is None:
+            if self._require_registered_tenant:
+                raise ControlPlaneNotFoundError(f'tenant-not-registered:{tenant_id}')
+            return None
+        state = rec.get('state')
+        if state == 'archived':
+            raise TenantArchivedError(f'tenant-archived:{tenant_id}')
+        if state == 'suspended' and is_write:
+            raise TenantSuspendedError(f'tenant-suspended:{tenant_id}')
+        return rec
+
     def _collect_resources_for_close_locked(self) -> Tuple[
         list[FirstLoopPlatformRuntime],
         list[GovernedModuleHost],
         list[GovernedAgentLlmRunner],
         Optional[PlatformStateStorePort],
+        Optional[ControlPlaneStorePort],
     ]:
         runtimes = list(self._runtimes.values())
         self._runtimes.clear()
@@ -392,7 +505,12 @@ class MultiTenantPlatformRuntime:
         shared_store = self._platform_state_store if self._owns_platform_state_store else None
         if shared_store is not None:
             self._owns_platform_state_store = False
-        return runtimes, hosts, runners, shared_store
+        with self._cp_store_lock:
+            cp_store = self._control_plane_store if self._owns_control_plane_store else None
+            if cp_store is not None:
+                self._owns_control_plane_store = False
+                self._control_plane_store = None
+        return runtimes, hosts, runners, shared_store, cp_store
 
     @staticmethod
     def _finalize_closed_resources(
@@ -400,6 +518,7 @@ class MultiTenantPlatformRuntime:
         hosts: list[GovernedModuleHost],
         runners: list[GovernedAgentLlmRunner],
         shared_store: Optional[PlatformStateStorePort],
+        cp_store: Optional[ControlPlaneStorePort] = None,
     ) -> None:
         first_err: Optional[BaseException] = None
         for rt in runtimes:
@@ -426,6 +545,12 @@ class MultiTenantPlatformRuntime:
             except BaseException as exc:
                 if first_err is None:
                     first_err = exc
+        if cp_store is not None:
+            try:
+                cp_store.close()
+            except BaseException as exc:
+                if first_err is None:
+                    first_err = exc
         if first_err is not None:
             raise first_err
 
@@ -443,12 +568,7 @@ class MultiTenantPlatformRuntime:
         finally:
             self._op_thread_local.lease_depth = depth
             if depth == 0:
-                to_close: Optional[Tuple[
-                    list[FirstLoopPlatformRuntime],
-                    list[GovernedModuleHost],
-                    list[GovernedAgentLlmRunner],
-                    Optional[PlatformStateStorePort],
-                ]] = None
+                to_close = None
                 with self._registry_lock:
                     self._inflight_ops = max(0, self._inflight_ops - 1)
                     if self._closed and self._inflight_ops == 0 and self._active_streams_global == 0:
@@ -467,6 +587,12 @@ class MultiTenantPlatformRuntime:
 
     @contextlib.contextmanager
     def _lease_stream_slot(self, tenant_id: str, principal_id: str):
+        tenant_rec = self._enforce_tenant_lifecycle(tenant_id, is_write=True)
+        tenant_stream_cap = self._max_streams_per_tenant
+        if tenant_rec is not None:
+            quota_cap = tenant_rec.get('quota', {}).get('max_active_streams')
+            if isinstance(quota_cap, int) and quota_cap >= 1:
+                tenant_stream_cap = min(tenant_stream_cap, quota_cap)
         p_key = (tenant_id, principal_id)
         with self._registry_lock:
             if self._closed or self._draining or self._lifecycle_state != 'RUNNING':
@@ -474,7 +600,7 @@ class MultiTenantPlatformRuntime:
             if self._active_streams_global >= self._max_streams_global:
                 self._stream_telemetry['rejected'] += 1
                 raise TooManyStreamsError('too-many-active-streams:global')
-            if self._active_streams_by_tenant.get(tenant_id, 0) >= self._max_streams_per_tenant:
+            if self._active_streams_by_tenant.get(tenant_id, 0) >= tenant_stream_cap:
                 self._stream_telemetry['rejected'] += 1
                 raise TooManyStreamsError('too-many-active-streams:tenant')
             if self._active_streams_by_principal.get(p_key, 0) >= self._max_streams_per_principal:
@@ -487,12 +613,7 @@ class MultiTenantPlatformRuntime:
         try:
             yield
         finally:
-            to_close: Optional[Tuple[
-                list[FirstLoopPlatformRuntime],
-                list[GovernedModuleHost],
-                list[GovernedAgentLlmRunner],
-                Optional[PlatformStateStorePort],
-            ]] = None
+            to_close = None
             with self._registry_lock:
                 self._active_streams_global = max(0, self._active_streams_global - 1)
                 t_cnt = self._active_streams_by_tenant.get(tenant_id, 0) - 1
@@ -936,8 +1057,10 @@ class MultiTenantPlatformRuntime:
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
-        if self._rbac_policy is not None:
-            self._rbac_policy.authorize(
+        self._enforce_tenant_lifecycle(t_tenant, is_write=(permission not in _READ_ONLY_RBAC_PERMISSIONS))
+        policy = self._effective_tenant_rbac(t_tenant)
+        if policy is not None:
+            policy.authorize(
                 tenant_id=t_tenant,
                 principal_id=c_principal,
                 permission=permission,
@@ -954,17 +1077,23 @@ class MultiTenantPlatformRuntime:
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
-        if self._rbac_policy is None:
+        tenant_rec = self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._effective_tenant_rbac(t_tenant)
+        if policy is None:
             perms = sorted(ALL_RBAC_PERMISSIONS)
+            roles: List[str] = []
             rbac_enabled = False
         else:
-            perms = sorted(self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal))
+            perms = sorted(policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal))
+            roles = list(policy.roles_for(tenant_id=t_tenant, principal_id=c_principal)) if hasattr(policy, 'roles_for') else []
             rbac_enabled = True
         return {
             'tenant_id': t_tenant,
             'principal_id': c_principal,
             'rbac_enabled': rbac_enabled,
+            'roles': roles,
             'permissions': perms,
+            'tenant_state': tenant_rec['state'] if tenant_rec is not None else 'unregistered',
             'maturity': _honest_maturity(),
         }
 
@@ -1516,9 +1645,10 @@ class MultiTenantPlatformRuntime:
         if not isinstance(payload, dict):
             raise ValueError('agent-grant-payload-must-be-object')
         max_per_call = payload.get('max_tokens_per_call', 256)
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
         grant_principal = (
             payload.get('principal_id')
-            if (self._rbac_policy is not None and payload.get('principal_id') is not None)
+            if (eff_rbac is not None and payload.get('principal_id') is not None)
             else caller_principal_id
         )
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
@@ -1539,12 +1669,13 @@ class MultiTenantPlatformRuntime:
         grant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:write')
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             res = runner.revoke_grant(
                 grant_id=grant_id,
                 caller_tenant_id=caller_tenant_id,
                 caller_principal_id=caller_principal_id,
-                allow_tenant_admin_override=(self._rbac_policy is not None),
+                allow_tenant_admin_override=(eff_rbac is not None),
             )
         return {**res, 'maturity': _honest_maturity()}
 
@@ -2158,8 +2289,9 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
         include_all_meta = False
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
             include_all_meta = ('agent:grant:write' in perms) or (
                 'agent:audit' in perms and 'agent:turn:execute' not in perms
             )
@@ -2181,8 +2313,9 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
         allow_meta_override = False
         include_messages = True
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
             is_auditor_only = (
                 'agent:audit' in perms and 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms
             )
@@ -2211,9 +2344,11 @@ class MultiTenantPlatformRuntime:
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
         admin_override = False
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+        eff_rbac = self._effective_tenant_rbac(t_tenant)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
             if 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms:
                 raise PermissionError('rbac-permission-denied:agent:turn:execute')
             admin_override = 'agent:grant:write' in perms
@@ -2310,8 +2445,9 @@ class MultiTenantPlatformRuntime:
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
         allow_meta_override = False
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
             is_auditor_only = (
                 'agent:audit' in perms and 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms
             )
@@ -2342,8 +2478,9 @@ class MultiTenantPlatformRuntime:
         target_entry_id = payload.get('target_entry_id')
         expected_version = payload.get('expected_version')
         allow_override = False
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
+        eff_rbac = self._effective_tenant_rbac(target_tenant_id)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
             allow_override = ('agent:grant:write' in perms)
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             res = runner.branch_session(
@@ -2369,9 +2506,11 @@ class MultiTenantPlatformRuntime:
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
         admin_override = False
-        if self._rbac_policy is not None:
-            perms = self._rbac_policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+        eff_rbac = self._effective_tenant_rbac(t_tenant)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
             if 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms:
                 raise PermissionError('rbac-permission-denied:agent:turn:execute')
             admin_override = ('agent:grant:write' in perms)
@@ -2507,6 +2646,507 @@ class MultiTenantPlatformRuntime:
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
 
+    # ------------------------------------------------------------------
+    # Enterprise Platform Control Plane (Tenant Registry, Dynamic RBAC,
+    # Budget Recovery, Platform Audit & Compliance Session Erasure)
+    # ------------------------------------------------------------------
+
+    def _authorize_platform(self, actor_principal_id: str, permission: str) -> str:
+        actor = _validate_identifier(actor_principal_id, 'principal_id')
+        self._effective_platform_policy().authorize(principal_id=actor, permission=permission)
+        return actor
+
+    def platform_whoami(self, actor_principal_id: str) -> dict:
+        actor = _validate_identifier(actor_principal_id, 'principal_id')
+        policy = self._effective_platform_policy()
+        configured = policy.is_configured()
+        roles = list(policy.roles_for(principal_id=actor)) if configured else []
+        perms = sorted(policy.permissions_for(principal_id=actor)) if configured else []
+        return {
+            'principal_id': actor,
+            'platform_rbac_configured': configured,
+            'roles': roles,
+            'permissions': perms,
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_health(self, actor_principal_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:health:read')
+        ready_ok, ready_body = self.readiness()
+        cp = self._get_control_plane_store(create=False)
+        tenants = cp.list_tenants() if cp is not None else []
+        state_counts = {'active': 0, 'suspended': 0, 'archived': 0}
+        for t in tenants:
+            st = t.get('state')
+            if st in state_counts:
+                state_counts[st] += 1
+        return {
+            'status': 'ok' if ready_ok else 'degraded',
+            'ready': ready_ok,
+            'readiness': ready_body,
+            'runtime': self.runtime_counts(),
+            'registered_tenants': {
+                'total': len(tenants),
+                **state_counts,
+            },
+            'require_registered_tenant': self._require_registered_tenant,
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_list_tenants(self, actor_principal_id: str, *, state: Optional[str] = None) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:tenant:read')
+        cp = self._get_control_plane_store(create=False)
+        items = cp.list_tenants(state=state) if cp is not None else []
+        return {
+            'items': items,
+            'count': len(items),
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_create_tenant(self, actor_principal_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:tenant:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-tenant-payload-must-be-object')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.create_tenant(
+                tenant_id=payload.get('tenant_id'),  # type: ignore[arg-type]
+                display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                metadata=payload.get('metadata'),
+                quota=payload.get('quota'),
+                actor=actor,
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'tenant': rec, 'maturity': _honest_maturity()}
+
+    def platform_get_tenant(self, actor_principal_id: str, tenant_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:tenant:read')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        cp = self._get_control_plane_store(create=False)
+        rec = cp.get_tenant(t_id) if cp is not None else None
+        if rec is None:
+            raise ControlPlaneNotFoundError(f'tenant-not-found:{t_id}')
+        return {'tenant': rec, 'maturity': _honest_maturity()}
+
+    def platform_update_tenant(self, actor_principal_id: str, tenant_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:tenant:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-tenant-payload-must-be-object')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.update_tenant(
+                tenant_id=tenant_id,
+                expected_version=payload['expected_version'],
+                display_name=payload.get('display_name'),
+                metadata=payload.get('metadata'),
+                quota=payload.get('quota'),
+                actor=actor,
+                reason=payload.get('reason', ''),
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'tenant': rec, 'maturity': _honest_maturity()}
+
+    def platform_transition_tenant(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        target_state: str,
+        payload: dict,
+    ) -> dict:
+        perm_map = {
+            'suspended': 'platform:tenant:suspend',
+            'active': 'platform:tenant:write',
+            'archived': 'platform:tenant:archive',
+        }
+        perm = perm_map.get(target_state)
+        if perm is None:
+            raise ValueError(f'control-plane-invalid-tenant-state:{target_state}')
+        actor = self._authorize_platform(actor_principal_id, perm)
+        if not isinstance(payload, dict):
+            raise ValueError('platform-tenant-lifecycle-payload-must-be-object')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            if target_state == 'active':
+                dyn_rbac = cp.get_rbac_policy(scope='tenant', tenant_id=tenant_id)
+                if dyn_rbac is not None:
+                    t_admins = [p for p, r in dyn_rbac.get('bindings', {}).items() if 'tenant_admin' in r]
+                    if not t_admins:
+                        raise ControlPlaneConflictError(f'rbac-anti-lockout-last-tenant-admin:{tenant_id}')
+            rec = cp.transition_tenant(
+                tenant_id=tenant_id,
+                expected_version=payload['expected_version'],
+                target_state=target_state,
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest({'target_state': target_state, **payload}),
+            )
+        return {'tenant': rec, 'maturity': _honest_maturity()}
+
+    def platform_get_platform_rbac_policy(self, actor_principal_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:rbac:read')
+        policy = self._effective_platform_policy()
+        version, bindings, updated_by, updated_at = policy.effective_bindings()
+        return {
+            'scope': 'platform',
+            'tenant_id': None,
+            'version': version,
+            'source': 'dynamic' if version > 0 else 'static',
+            'bindings': bindings,
+            'updated_by': updated_by,
+            'updated_at': updated_at,
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_put_platform_rbac_policy(self, actor_principal_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:rbac:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-rbac-payload-must-be-object')
+        if 'expected_version' not in payload or 'bindings' not in payload:
+            raise ValueError('platform-rbac-expected-version-and-bindings-required')
+        validated_bindings = validate_platform_rbac_bindings(payload['bindings'])
+
+        def _anti_lockout(existing: Optional[dict], new_bindings: Mapping[str, List[str]], _tenant: Optional[dict]) -> None:
+            # Re-verify inside the transaction to prevent TOCTOU escalation after concurrent revocation.
+            if existing is not None:
+                actor_roles = existing.get('bindings', {}).get(actor, ())
+                if 'platform_admin' not in actor_roles:
+                    raise PermissionError('platform-rbac-permission-denied:platform:rbac:write')
+                current_admins = {p for p, roles in existing.get('bindings', {}).items() if 'platform_admin' in roles}
+            else:
+                if self._static_platform_admin_policy is None:
+                    raise PermissionError('platform-admin-policy-unconfigured')
+                self._static_platform_admin_policy.authorize(principal_id=actor, permission='platform:rbac:write')
+                if hasattr(self._static_platform_admin_policy, 'bindings_dict'):
+                    current_admins = {
+                        p
+                        for p, roles in self._static_platform_admin_policy.bindings_dict().items()  # type: ignore[attr-defined]
+                        if 'platform_admin' in roles
+                    }
+                else:
+                    current_admins = {actor}
+            admins = [p for p, roles in new_bindings.items() if 'platform_admin' in roles]
+            if not admins:
+                raise ControlPlaneConflictError('rbac-anti-lockout-last-platform-admin')
+            if actor not in admins:
+                surviving_existing = [p for p in admins if p in current_admins and p != actor]
+                if not surviving_existing:
+                    raise ControlPlaneConflictError('rbac-anti-lockout-self-demotion')
+
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            doc = cp.put_rbac_policy(
+                scope='platform',
+                tenant_id=None,
+                expected_version=payload['expected_version'],
+                bindings=validated_bindings,
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest(payload),
+                anti_lockout_validator=_anti_lockout,
+            )
+        return {**doc, 'source': 'dynamic', 'maturity': _honest_maturity()}
+
+    def platform_get_tenant_rbac_policy(self, actor_principal_id: str, tenant_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:rbac:read')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        cp = self._get_control_plane_store(create=False)
+        layered = LayeredTenantRbacPolicy(static_policy=self._rbac_policy, control_plane_store=cp)
+        version, bindings, source, updated_by, updated_at = layered.effective_policy_for_tenant(t_id)
+        return {
+            'scope': 'tenant',
+            'tenant_id': t_id,
+            'version': version,
+            'source': source,
+            'bindings': bindings,
+            'updated_by': updated_by,
+            'updated_at': updated_at,
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_put_tenant_rbac_policy(self, actor_principal_id: str, tenant_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:rbac:write')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-rbac-payload-must-be-object')
+        if 'expected_version' not in payload or 'bindings' not in payload:
+            raise ValueError('platform-rbac-expected-version-and-bindings-required')
+        validated_bindings = validate_tenant_rbac_bindings(payload['bindings'])
+
+        def _anti_lockout(_existing: Optional[dict], new_bindings: Mapping[str, List[str]], tenant_rec: Optional[dict]) -> None:
+            if tenant_rec is not None and tenant_rec.get('state') == 'archived':
+                raise TenantArchivedError(f'tenant-archived:{t_id}')
+            is_suspended = tenant_rec is not None and tenant_rec.get('state') == 'suspended'
+            if not is_suspended:
+                admins = [p for p, roles in new_bindings.items() if 'tenant_admin' in roles]
+                if not admins:
+                    raise ControlPlaneConflictError(f'rbac-anti-lockout-last-tenant-admin:{t_id}')
+
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            doc = cp.put_rbac_policy(
+                scope='tenant',
+                tenant_id=t_id,
+                expected_version=payload['expected_version'],
+                bindings=validated_bindings,
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest(payload),
+                anti_lockout_validator=_anti_lockout,
+            )
+        return {**doc, 'source': 'dynamic', 'maturity': _honest_maturity()}
+
+    def platform_list_budget_reservations(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        *,
+        state: Optional[str] = None,
+        grant_id: Optional[str] = None,
+    ) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:budget:read')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        if state is not None and state not in ('active', 'settled', 'released', 'unresolved'):
+            raise ValueError(f'budget-invalid-reservation-state:{state}')
+        if grant_id is not None:
+            grant_id = _validate_identifier(grant_id, 'grant_id')
+        if self._agent_postgres_dsn is None and not (self._tenants_root / t_id / 'agent').exists():
+            return {
+                'tenant_id': t_id,
+                'items': [],
+                'next_cursor': None,
+                'maturity': _honest_maturity(),
+            }
+        with self._lease_agent_runner(t_id, actor_principal_id, t_id) as runner:
+            if not isinstance(runner._store, AgentBudgetReservationPort):
+                items: List[dict] = []
+            else:
+                items = runner._store.list_budget_reservations(grant_id=grant_id, state=state)
+        return {
+            'tenant_id': t_id,
+            'items': items,
+            'next_cursor': None,
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_freeze_grant(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        grant_id: str,
+        payload: dict,
+    ) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:budget:recover')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        g_id = _validate_identifier(grant_id, 'grant_id')
+        if not isinstance(payload, dict):
+            raise ValueError('budget-freeze-payload-must-be-object')
+        frozen = payload.get('frozen')
+        if type(frozen) is not bool:
+            raise ValueError('budget-freeze-flag-must-be-bool')
+        reason = payload.get('reason')
+        if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 256:
+            raise ValueError('control-plane-reason-required')
+        clean_reason = reason.strip()
+        if self._agent_postgres_dsn is None and not (self._tenants_root / t_id / 'agent').exists():
+            raise ControlPlaneNotFoundError(f'agent-grant-not-found:{g_id}')
+        with self._lease_operation():
+            with self._lease_agent_runner(t_id, actor, t_id) as runner:
+                grant = runner._store.get_grant(g_id)
+                if grant is None:
+                    raise ControlPlaneNotFoundError(f'agent-grant-not-found:{g_id}')
+                if grant.get('tenant_id') != t_id:
+                    raise PermissionError('cross-tenant-access-denied')
+                if not isinstance(runner._store, AgentBudgetReservationPort):
+                    raise RuntimeError('budget-reservation-port-unavailable')
+                runner._store.set_grant_budget_frozen(grant_id=g_id, tenant_id=t_id, frozen=frozen)
+                updated_grant = runner._store.get_grant(g_id)
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            audit_ev = cp.append_audit_event(
+                tenant_id=t_id,
+                actor_principal_id=actor,
+                action='budget.grant.freeze' if frozen else 'budget.grant.unfreeze',
+                request_digest=_cp_canonical_digest({'tenant_id': t_id, 'grant_id': g_id, **payload}),
+                payload={'grant_id': g_id, 'frozen': frozen, 'reason': clean_reason},
+            )
+        return {
+            'tenant_id': t_id,
+            'grant_id': g_id,
+            'budget_frozen': bool((updated_grant or {}).get('budget_frozen', frozen)),
+            'audit_event_id': audit_ev['event_id'],
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_reconcile_budget_reservation(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        turn_id: str,
+        payload: dict,
+    ) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:budget:recover')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        clean_turn = _validate_identifier(turn_id, 'turn_id')
+        if not isinstance(payload, dict):
+            raise ValueError('budget-reconcile-payload-must-be-object')
+        g_id = _validate_identifier(payload.get('grant_id'), 'grant_id')
+        wo_id = _validate_identifier(payload.get('work_order_id'), 'work_order_id')
+        provider_id = payload.get('provider_id')
+        model = payload.get('model')
+        response_digest = payload.get('response_digest')
+        entry_digest = payload.get('entry_digest')
+        execution_id = payload.get('execution_id')
+        owner_epoch = payload.get('owner_epoch')
+        reason = payload.get('reason')
+        observed_usage = payload.get('observed_usage', True)
+        prompt_tokens = payload.get('prompt_tokens')
+        completion_tokens = payload.get('completion_tokens')
+        total_tokens = payload.get('total_tokens')
+        if (
+            not isinstance(provider_id, str) or not provider_id.strip()
+            or not isinstance(model, str) or not model.strip()
+            or not isinstance(response_digest, str) or not response_digest.strip()
+            or not isinstance(entry_digest, str) or not entry_digest.strip()
+            or not isinstance(execution_id, str) or not execution_id.strip()
+            or type(owner_epoch) is not int or owner_epoch < 1
+            or type(observed_usage) is not bool
+            or type(prompt_tokens) is not int or prompt_tokens < 0
+            or type(completion_tokens) is not int or completion_tokens < 0
+            or type(total_tokens) is not int or total_tokens < 0
+            or total_tokens != prompt_tokens + completion_tokens
+        ):
+            raise ValueError('budget-reconcile-invalid-settlement-evidence')
+        if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 256:
+            raise ValueError('control-plane-reason-required')
+        clean_reason = reason.strip()
+
+        if self._agent_postgres_dsn is None and not (self._tenants_root / t_id / 'agent').exists():
+            raise ControlPlaneNotFoundError(f'budget-reservation-not-found:{clean_turn}')
+        with self._lease_operation():
+            with self._lease_agent_runner(t_id, actor, t_id) as runner:
+                if not isinstance(runner._store, AgentBudgetReservationPort):
+                    raise RuntimeError('budget-reservation-port-unavailable')
+                existing = runner._store.get_budget_reservation(clean_turn)
+                if existing is None:
+                    raise ControlPlaneNotFoundError(f'budget-reservation-not-found:{clean_turn}')
+                if existing.get('tenant_id') != t_id or existing.get('grant_id') != g_id:
+                    raise ControlPlaneConflictError('budget-reservation-identity-mismatch')
+                if existing.get('execution_id') != execution_id or int(existing.get('owner_epoch', 0)) != owner_epoch:
+                    raise ControlPlaneConflictError('budget-reservation-fence-mismatch')
+                if existing.get('state') not in ('unresolved', 'settled'):
+                    raise ControlPlaneConflictError(f'budget-reservation-not-reconcilable:{existing.get("state")}')
+                try:
+                    settlement = runner._store.commit_usage_and_settle_reservation(
+                        turn_id=clean_turn,
+                        grant_id=g_id,
+                        tenant_id=t_id,
+                        work_order_id=wo_id,
+                        provider_id=provider_id.strip(),
+                        model=model.strip(),
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=completion_tokens,
+                        total_tokens=total_tokens,
+                        response_digest=response_digest.strip(),
+                        entry_digest=entry_digest.strip(),
+                        execution_id=execution_id.strip(),
+                        owner_epoch=owner_epoch,
+                        observed_usage=observed_usage,
+                        allow_unresolved_reconcile=True,
+                    )
+                except ValueError as exc:
+                    msg = str(exc)
+                    if any(tok in msg for tok in ('fenced', 'conflict', 'mismatch', 'unresolved', 'settled')):
+                        raise ControlPlaneConflictError(msg) from exc
+                    raise
+
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            audit_ev = cp.append_audit_event(
+                tenant_id=t_id,
+                actor_principal_id=actor,
+                action='budget.reservation.reconcile',
+                request_digest=_cp_canonical_digest({'tenant_id': t_id, 'turn_id': clean_turn, **payload}),
+                payload={
+                    'turn_id': clean_turn,
+                    'grant_id': g_id,
+                    'total_tokens': total_tokens,
+                    'execution_id': execution_id.strip(),
+                    'owner_epoch': owner_epoch,
+                    'reason': clean_reason,
+                },
+            )
+        return {
+            'tenant_id': t_id,
+            'turn_id': clean_turn,
+            'grant_id': g_id,
+            'settlement': settlement,
+            'audit_event_id': audit_ev['event_id'],
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_list_audit_events(
+        self,
+        actor_principal_id: str,
+        *,
+        tenant_id: Optional[str] = None,
+        limit: int = 100,
+        cursor: Optional[str] = None,
+    ) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:audit:read')
+        cp = self._get_control_plane_store(create=False)
+        res = (
+            cp.list_audit_events(tenant_id=tenant_id, limit=limit, cursor=cursor)
+            if cp is not None
+            else {'items': [], 'next_cursor': None}
+        )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def platform_erase_tenant_session(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:session:erase')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        reason = 'platform-compliance-erasure'
+        if payload is not None:
+            if not isinstance(payload, dict):
+                raise ValueError('agent-session-delete-payload-must-be-object')
+            if 'reason' in payload and isinstance(payload['reason'], str) and payload['reason'].strip():
+                reason = payload['reason'].strip()[:256]
+        if self._agent_postgres_dsn is None and not (self._tenants_root / t_id / 'agent').exists():
+            raise ControlPlaneNotFoundError(f'agent-session-not-found:{session_id}')
+        with self._lease_operation():
+            with self._lease_agent_runner(t_id, actor, t_id) as runner:
+                res = runner.delete_session(
+                    caller_tenant_id=t_id,
+                    caller_principal_id=actor,
+                    session_id=session_id,
+                    reason=reason,
+                    allow_tenant_admin_override=True,
+                )
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            audit_ev = cp.append_audit_event(
+                tenant_id=t_id,
+                actor_principal_id=actor,
+                action='session.compliance_erase',
+                request_digest=_cp_canonical_digest({'tenant_id': t_id, 'session_id': session_id, 'reason': reason}),
+                payload={'session_id': session_id, 'reason': reason, 'tombstone_digest': res.get('tombstone_digest')},
+            )
+        return {**res, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -2546,12 +3186,7 @@ class MultiTenantPlatformRuntime:
         return 'CLOSED' if self._lifecycle_state == 'CLOSED' else 'DRAINING'
 
     def close(self, *, drain_timeout_seconds: float = 0.0) -> None:
-        to_close: Optional[Tuple[
-            list[FirstLoopPlatformRuntime],
-            list[GovernedModuleHost],
-            list[GovernedAgentLlmRunner],
-            Optional[PlatformStateStorePort],
-        ]] = None
+        to_close = None
         idle_runners: list[GovernedAgentLlmRunner] = []
         need_wait = False
         with self._registry_lock:
@@ -2852,6 +3487,46 @@ def build_openapi_schema() -> dict:
             item['parameters'] = pp
         return item
 
+    platform_responses = {
+        '200': {'description': 'Success'},
+        '400': {'description': 'Validation or malformed payload error'},
+        '401': {'description': 'Missing or invalid Sig v2 HMAC/Ed25519 signature'},
+        '403': {'description': 'Platform admin policy unconfigured or permission denied'},
+        '404': {'description': 'Resource not found'},
+        '409': {'description': 'Version CAS conflict, anti-lockout violation, or state transition conflict'},
+        '410': {'description': 'Tenant archived'},
+        '423': {'description': 'Tenant suspended'},
+        '500': {'description': 'Internal error'},
+    }
+    platform_security = [{'PlatformVeronicaEd25519': []}, {'PlatformVeronicaHmacSha256': []}]
+    platform_params = [
+        {'$ref': '#/components/parameters/PlatformPrincipalHeader'},
+        {'$ref': '#/components/parameters/VeronicaSigVersion'},
+    ]
+
+    def _plat_op(
+        path_template: str,
+        method: str,
+        summary: str,
+        *,
+        responses: Optional[dict] = None,
+        request_body_schema: Optional[str] = None,
+        request_body_required: bool = True,
+    ) -> dict:
+        op: dict = {
+            'summary': summary,
+            'responses': responses if responses is not None else platform_responses,
+            'security': platform_security,
+            'parameters': list(platform_params),
+        }
+        if request_body_schema is not None:
+            op['requestBody'] = _json_body(request_body_schema, required=request_body_required)
+        item: dict = {method: op}
+        pp = _path_params(path_template)
+        if pp:
+            item['parameters'] = pp
+        return item
+
     paths = {
         '/health': _op('/health', 'get', 'Process liveness & honest maturity status', responses={'200': {'description': 'OK'}}, protected=False),
         '/ready': _op(
@@ -2914,6 +3589,32 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/openai/v1/responses': _op('/v1/tenants/{tenant_id}/openai/v1/responses', 'post', 'OpenAI Responses API stateless subset (sync & stream=true SSE; requires X-Veronica-Sig-Version: 2; rejects store/background/hosted tools)', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='OpenAiResponsesRequest'),
         '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host supporting revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
         '/v1/tenants/{tenant_id}/rbac/whoami': _op('/v1/tenants/{tenant_id}/rbac/whoami', 'get', 'Inspect effective caller RBAC permissions within tenant (zero cross-principal PII)', responses=auth_responses),
+        '/v1/platform/whoami': _plat_op('/v1/platform/whoami', 'get', 'Inspect caller effective platform control-plane roles and permissions (requires Sig v2)'),
+        '/v1/platform/health': _plat_op('/v1/platform/health', 'get', 'Platform operational health, readiness, tenant counts, and active stream telemetry (requires Sig v2)'),
+        '/v1/platform/tenants': {
+            **_plat_op('/v1/platform/tenants', 'get', 'List registered tenants with optional state filter (requires Sig v2)'),
+            **_plat_op('/v1/platform/tenants', 'post', 'Register a new tenant with quota and metadata (requires Sig v2)', responses={**platform_responses, '201': {'description': 'Tenant created'}}, request_body_schema='CreateTenantRequest'),
+        },
+        '/v1/platform/tenants/{tenant_id}': {
+            **_plat_op('/v1/platform/tenants/{tenant_id}', 'get', 'Inspect registered tenant metadata, quota, and lifecycle state (requires Sig v2)'),
+            **_plat_op('/v1/platform/tenants/{tenant_id}', 'patch', 'Update tenant display name, metadata, or quota with optimistic version CAS (requires Sig v2)', request_body_schema='TenantPatchRequest'),
+        },
+        '/v1/platform/tenants/{tenant_id}/suspend': _plat_op('/v1/platform/tenants/{tenant_id}/suspend', 'post', 'Suspend tenant (blocks new writes/streams with HTTP 423 while preserving audit/erasure)', request_body_schema='TenantLifecycleRequest'),
+        '/v1/platform/tenants/{tenant_id}/resume': _plat_op('/v1/platform/tenants/{tenant_id}/resume', 'post', 'Resume a suspended tenant back to active state', request_body_schema='TenantLifecycleRequest'),
+        '/v1/platform/tenants/{tenant_id}/archive': _plat_op('/v1/platform/tenants/{tenant_id}/archive', 'post', 'Permanently archive a tenant (tenant routes return HTTP 410; platform audit/erasure remain available)', request_body_schema='TenantLifecycleRequest'),
+        '/v1/platform/rbac/policy': {
+            **_plat_op('/v1/platform/rbac/policy', 'get', 'Inspect effective platform-scope RBAC role bindings and version'),
+            **_plat_op('/v1/platform/rbac/policy', 'put', 'Replace platform-scope RBAC bindings with version CAS and last-platform-admin anti-lockout guard', request_body_schema='RbacPolicyUpdateRequest'),
+        },
+        '/v1/platform/tenants/{tenant_id}/rbac/policy': {
+            **_plat_op('/v1/platform/tenants/{tenant_id}/rbac/policy', 'get', 'Inspect effective tenant-scope RBAC role bindings and version'),
+            **_plat_op('/v1/platform/tenants/{tenant_id}/rbac/policy', 'put', 'Replace tenant-scope RBAC bindings with version CAS and active-tenant anti-lockout guard', request_body_schema='RbacPolicyUpdateRequest'),
+        },
+        '/v1/platform/tenants/{tenant_id}/budget/reservations': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations', 'get', 'List BP03R1 budget reservations for a tenant (filterable by state and grant_id)'),
+        '/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze': _plat_op('/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze', 'post', 'Freeze or unfreeze a BP03 grant budget fail-closed with audit trail', request_body_schema='GrantFreezeRequest'),
+        '/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile', 'post', 'Reconcile and settle an unresolved BP03R1 budget reservation with verified settlement evidence', request_body_schema='BudgetReconcileRequest'),
+        '/v1/platform/tenants/{tenant_id}/sessions/{session_id}': _plat_op('/v1/platform/tenants/{tenant_id}/sessions/{session_id}', 'delete', 'Platform compliance BP03R2 session erasure (available even when tenant is suspended or archived)', request_body_schema='DeleteAgentSessionRequest', request_body_required=False),
+        '/v1/platform/audit': _plat_op('/v1/platform/audit', 'get', 'List hash-chained append-only control-plane audit events'),
     }
     schemas = {
         'EmptyObjectRequest': {
@@ -3059,6 +3760,88 @@ def build_openapi_schema() -> dict:
                 'params': {'type': 'object'},
             },
         },
+        'TenantQuota': {
+            'type': 'object',
+            'properties': {
+                'max_active_streams': {'type': 'integer', 'minimum': 1},
+                'max_concurrent_runs': {'type': 'integer', 'minimum': 1},
+                'max_grants': {'type': 'integer', 'minimum': 1},
+                'max_budget_tokens_per_day': {'type': 'integer', 'minimum': 1},
+                'max_session_entries': {'type': 'integer', 'minimum': 1},
+            },
+        },
+        'CreateTenantRequest': {
+            'type': 'object',
+            'required': ['tenant_id', 'display_name'],
+            'properties': {
+                'tenant_id': {'type': 'string'},
+                'display_name': {'type': 'string'},
+                'metadata': {'type': 'object'},
+                'quota': {'$ref': '#/components/schemas/TenantQuota'},
+            },
+        },
+        'TenantPatchRequest': {
+            'type': 'object',
+            'required': ['expected_version'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 1},
+                'display_name': {'type': 'string'},
+                'metadata': {'type': 'object'},
+                'quota': {'$ref': '#/components/schemas/TenantQuota'},
+                'reason': {'type': 'string'},
+            },
+        },
+        'TenantLifecycleRequest': {
+            'type': 'object',
+            'required': ['expected_version', 'reason'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 1},
+                'reason': {'type': 'string'},
+            },
+        },
+        'RbacPolicyUpdateRequest': {
+            'type': 'object',
+            'required': ['expected_version', 'bindings', 'reason'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 0},
+                'bindings': {
+                    'type': 'object',
+                    'additionalProperties': {'type': 'array', 'items': {'type': 'string'}},
+                },
+                'reason': {'type': 'string'},
+            },
+        },
+        'GrantFreezeRequest': {
+            'type': 'object',
+            'required': ['frozen', 'reason'],
+            'properties': {
+                'frozen': {'type': 'boolean'},
+                'reason': {'type': 'string'},
+            },
+        },
+        'BudgetReconcileRequest': {
+            'type': 'object',
+            'required': [
+                'grant_id', 'work_order_id', 'provider_id', 'model',
+                'prompt_tokens', 'completion_tokens', 'total_tokens',
+                'response_digest', 'entry_digest', 'execution_id', 'owner_epoch', 'reason',
+            ],
+            'properties': {
+                'grant_id': {'type': 'string'},
+                'work_order_id': {'type': 'string'},
+                'provider_id': {'type': 'string'},
+                'model': {'type': 'string'},
+                'prompt_tokens': {'type': 'integer', 'minimum': 0},
+                'completion_tokens': {'type': 'integer', 'minimum': 0},
+                'total_tokens': {'type': 'integer', 'minimum': 0},
+                'response_digest': {'type': 'string'},
+                'entry_digest': {'type': 'string'},
+                'execution_id': {'type': 'string'},
+                'owner_epoch': {'type': 'integer', 'minimum': 1},
+                'observed_usage': {'type': 'boolean', 'default': True},
+                'reason': {'type': 'string'},
+            },
+        },
     }
     return {
         'openapi': '3.1.0',
@@ -3067,7 +3850,7 @@ def build_openapi_schema() -> dict:
             'version': '0.1.0-ap00',
             'description': (
                 'Per-tenant physically isolated SQLite WAL runtime covering 17-store WorkOrders, '
-                'B08 Governed Modules, and BP03/B08 dual-gated Agent LLM Tool-Calling.'
+                'B08 Governed Modules, BP03/B08 dual-gated Agent LLM Tool-Calling, and Enterprise Control Plane.'
             ),
         },
         'x-veronica-maturity': _honest_maturity(),
@@ -3085,6 +3868,18 @@ def build_openapi_schema() -> dict:
                     'name': 'X-Veronica-Signature',
                     'description': 'HMAC-SHA256 request signature with dual-secret overlap rotation and replay guard.',
                 },
+                'PlatformVeronicaEd25519': {
+                    'type': 'apiKey',
+                    'in': 'header',
+                    'name': 'X-Veronica-Ed25519-Signature',
+                    'description': 'Platform Control Plane Ed25519 signature (strictly requires X-Veronica-Sig-Version: 2).',
+                },
+                'PlatformVeronicaHmacSha256': {
+                    'type': 'apiKey',
+                    'in': 'header',
+                    'name': 'X-Veronica-Signature',
+                    'description': 'Platform Control Plane HMAC-SHA256 signature (strictly requires X-Veronica-Sig-Version: 2).',
+                },
             },
             'parameters': {
                 'TenantHeader': {
@@ -3099,11 +3894,128 @@ def build_openapi_schema() -> dict:
                     'required': True,
                     'schema': {'type': 'string'},
                 },
+                'PlatformPrincipalHeader': {
+                    'name': 'X-Veronica-Principal-Id',
+                    'in': 'header',
+                    'required': True,
+                    'schema': {'type': 'string'},
+                },
+                'VeronicaSigVersion': {
+                    'name': 'X-Veronica-Sig-Version',
+                    'in': 'header',
+                    'required': True,
+                    'schema': {'type': 'string', 'enum': ['2']},
+                },
             },
             'schemas': schemas,
         },
         'paths': paths,
     }
+
+
+def dispatch_platform_request(
+    runtime: MultiTenantPlatformRuntime,
+    method: str,
+    raw_path: str,
+    actor_principal_id: str,
+    payload: Optional[dict] = None,
+) -> Optional[Tuple[int, dict]]:
+    """Shared deterministic router for `/v1/platform/...` Control Plane endpoints."""
+    m = method.upper()
+    parsed = urlparse.urlsplit(raw_path)
+    parts = [p for p in parsed.path.split('/') if p]
+    if len(parts) < 3 or parts[0] != 'v1' or parts[1] != 'platform':
+        return None
+    qs = urlparse.parse_qs(parsed.query, keep_blank_values=False)
+
+    def _q1(name: str) -> Optional[str]:
+        vals = qs.get(name)
+        return vals[0] if vals else None
+
+    if m == 'GET':
+        if len(parts) == 3 and parts[2] == 'whoami':
+            return 200, runtime.platform_whoami(actor_principal_id)
+        if len(parts) == 3 and parts[2] == 'health':
+            return 200, runtime.platform_health(actor_principal_id)
+        if len(parts) == 3 and parts[2] == 'tenants':
+            return 200, runtime.platform_list_tenants(actor_principal_id, state=_q1('state'))
+        if len(parts) == 4 and parts[2] == 'tenants':
+            return 200, runtime.platform_get_tenant(actor_principal_id, parts[3])
+        if len(parts) == 4 and parts[2] == 'rbac' and parts[3] == 'policy':
+            return 200, runtime.platform_get_platform_rbac_policy(actor_principal_id)
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'rbac' and parts[5] == 'policy':
+            return 200, runtime.platform_get_tenant_rbac_policy(actor_principal_id, parts[3])
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'budget' and parts[5] == 'reservations':
+            return 200, runtime.platform_list_budget_reservations(
+                actor_principal_id,
+                parts[3],
+                state=_q1('state'),
+                grant_id=_q1('grant_id'),
+            )
+        if len(parts) == 3 and parts[2] == 'audit':
+            raw_limit = _q1('limit')
+            limit = 100
+            if raw_limit is not None:
+                try:
+                    limit = int(raw_limit)
+                except ValueError as exc:
+                    raise ValueError('control-plane-invalid-limit') from exc
+            return 200, runtime.platform_list_audit_events(
+                actor_principal_id,
+                tenant_id=_q1('tenant_id'),
+                limit=limit,
+                cursor=_q1('cursor'),
+            )
+        return None
+
+    body = payload if payload is not None else {}
+    if m == 'POST':
+        if len(parts) == 3 and parts[2] == 'tenants':
+            return 201, runtime.platform_create_tenant(actor_principal_id, body)
+        if len(parts) == 5 and parts[2] == 'tenants' and parts[4] in ('suspend', 'resume', 'archive'):
+            state_map = {'suspend': 'suspended', 'resume': 'active', 'archive': 'archived'}
+            return 200, runtime.platform_transition_tenant(
+                actor_principal_id,
+                parts[3],
+                state_map[parts[4]],
+                body,
+            )
+        if (
+            len(parts) == 8
+            and parts[2] == 'tenants'
+            and parts[4] == 'budget'
+            and parts[5] == 'grants'
+            and parts[7] == 'freeze'
+        ):
+            return 200, runtime.platform_freeze_grant(actor_principal_id, parts[3], parts[6], body)
+        if (
+            len(parts) == 8
+            and parts[2] == 'tenants'
+            and parts[4] == 'budget'
+            and parts[5] == 'reservations'
+            and parts[7] == 'reconcile'
+        ):
+            return 200, runtime.platform_reconcile_budget_reservation(actor_principal_id, parts[3], parts[6], body)
+        return None
+
+    if m == 'PATCH':
+        if len(parts) == 4 and parts[2] == 'tenants':
+            return 200, runtime.platform_update_tenant(actor_principal_id, parts[3], body)
+        return None
+
+    if m == 'PUT':
+        if len(parts) == 4 and parts[2] == 'rbac' and parts[3] == 'policy':
+            return 200, runtime.platform_put_platform_rbac_policy(actor_principal_id, body)
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'rbac' and parts[5] == 'policy':
+            return 200, runtime.platform_put_tenant_rbac_policy(actor_principal_id, parts[3], body)
+        return None
+
+    if m == 'DELETE':
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'sessions':
+            return 200, runtime.platform_erase_tenant_session(actor_principal_id, parts[3], parts[5], payload)
+        return None
+
+    return None
 
 
 def _make_multitenant_handler(
@@ -3195,6 +4107,55 @@ def _make_multitenant_handler(
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
 
+        def _verify_platform_request(self, method: str, raw_body: bytes) -> str:
+            if hmac_verifier is None:
+                raise _AuthHeaderMissingError('platform-signature-required')
+            try:
+                hmac_verifier.verify(
+                    method,
+                    self.path,
+                    self.headers,
+                    raw_body,
+                    extra_signed_headers=('X-Veronica-Principal-Id',),
+                    require_v2=True,
+                )
+            except PermissionError as exc:
+                raise _AuthHeaderMissingError(str(exc)) from exc
+            c_principal = self.headers.get('X-Veronica-Principal-Id')
+            if not c_principal:
+                raise _AuthHeaderMissingError('auth-principal-header-missing')
+            return c_principal
+
+        def _send_exception(self, exc: Exception) -> None:
+            if isinstance(exc, TooManyStreamsError):
+                self._send_json(429, {'error': str(exc)})
+            elif isinstance(exc, _AuthHeaderMissingError):
+                self._send_json(401, {'error': str(exc)})
+            elif isinstance(exc, TenantSuspendedError):
+                self._send_json(423, {'error': str(exc)})
+            elif isinstance(exc, TenantArchivedError):
+                self._send_json(410, {'error': str(exc)})
+            elif isinstance(exc, PermissionError):
+                self._send_json(403, {'error': str(exc)})
+            elif isinstance(exc, (WorkOrderNotFoundError, ControlPlaneNotFoundError, FileNotFoundError)):
+                self._send_json(404, {'error': str(exc)})
+            elif isinstance(exc, ControlPlaneConflictError):
+                self._send_json(409, {'error': str(exc)})
+            elif isinstance(exc, ValueError):
+                msg = str(exc)
+                if 'agent-session-cas-conflict' in msg:
+                    self._send_json(409, {'error': msg})
+                elif msg.startswith('agent-run-not-found:'):
+                    self._send_json(404, {'error': msg})
+                else:
+                    self._send_json(400, {'error': msg})
+            elif isinstance(exc, LlmProviderError):
+                self._send_json(502, {'error': str(exc)})
+            elif isinstance(exc, WorkOrderMetadataCorruptedError):
+                self._send_json(500, {'error': str(exc)})
+            else:
+                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+
         def _require_caller_headers(self) -> Tuple[str, str]:
             c_tenant = self.headers.get('X-Veronica-Tenant-Id')
             c_principal = self.headers.get('X-Veronica-Principal-Id')
@@ -3205,6 +4166,14 @@ def _make_multitenant_handler(
         def do_GET(self) -> None:
             try:
                 path_only = self.path.split('?', 1)[0]
+                if path_only.startswith('/v1/platform/'):
+                    actor = self._verify_platform_request('GET', b'')
+                    plat = dispatch_platform_request(runtime, 'GET', self.path, actor)
+                    if plat is not None:
+                        self._send_json(plat[0], plat[1])
+                        return
+                    self._send_json(404, {'error': 'not-found', 'path': self.path})
+                    return
                 if path_only == '/health':
                     self._send_json(200, runtime.health())
                     return
@@ -3374,20 +4343,8 @@ def _make_multitenant_handler(
                     self._send_json(200, snap)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
-            except _AuthHeaderMissingError as exc:
-                self._send_json(401, {'error': str(exc)})
-            except PermissionError as exc:
-                self._send_json(403, {'error': str(exc)})
-            except WorkOrderNotFoundError as exc:
-                self._send_json(404, {'error': str(exc)})
-            except FileNotFoundError as exc:
-                self._send_json(404, {'error': str(exc)})
-            except ValueError as exc:
-                self._send_json(400, {'error': str(exc)})
-            except WorkOrderMetadataCorruptedError as exc:
-                self._send_json(500, {'error': str(exc)})
             except Exception as exc:
-                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+                self._send_exception(exc)
 
         def do_POST(self) -> None:
             raw_len = self.headers.get('Content-Length', '0')
@@ -3403,6 +4360,27 @@ def _make_multitenant_handler(
                 self._send_json(413, {'error': 'request-body-too-large'})
                 return
             raw_body = self.rfile.read(length) if length > 0 else b''
+            path_only = self.path.split('?', 1)[0]
+            if path_only.startswith('/v1/platform/'):
+                try:
+                    actor = self._verify_platform_request('POST', raw_body)
+                    payload: dict = {}
+                    if raw_body:
+                        try:
+                            parsed = json.loads(raw_body.decode('utf-8'))
+                        except Exception as exc:
+                            raise ValueError('invalid-json-body') from exc
+                        if not isinstance(parsed, dict):
+                            raise ValueError('json-body-must-be-object')
+                        payload = parsed
+                    plat = dispatch_platform_request(runtime, 'POST', self.path, actor, payload)
+                    if plat is not None:
+                        self._send_json(plat[0], plat[1])
+                        return
+                    self._send_json(404, {'error': 'not-found', 'path': self.path})
+                except Exception as exc:
+                    self._send_exception(exc)
+                return
             try:
                 self._verify_hmac_if_required('POST', raw_body)
             except _AuthHeaderMissingError as exc:
@@ -3700,30 +4678,57 @@ def _make_multitenant_handler(
                     self._send_json(200, mcp_resp, extra_headers=mcp_hdrs)
                     return
                 self._send_json(404, {'error': 'not-found', 'path': self.path})
-            except TooManyStreamsError as exc:
-                self._send_json(429, {'error': str(exc)})
-            except _AuthHeaderMissingError as exc:
-                self._send_json(401, {'error': str(exc)})
-            except PermissionError as exc:
-                self._send_json(403, {'error': str(exc)})
-            except (WorkOrderNotFoundError, FileNotFoundError) as exc:
-                self._send_json(404, {'error': str(exc)})
-            except ValueError as exc:
-                msg = str(exc)
-                if msg == 'agent-session-cas-conflict':
-                    self._send_json(409, {'error': msg})
-                elif msg.startswith('agent-run-not-found:'):
-                    self._send_json(404, {'error': msg})
-                else:
-                    self._send_json(400, {'error': msg})
-            except LlmProviderError as exc:
-                self._send_json(502, {'error': str(exc)})
-            except WorkOrderMetadataCorruptedError as exc:
-                self._send_json(500, {'error': str(exc)})
             except Exception as exc:
-                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+                self._send_exception(exc)
+
+        def _handle_platform_mutation(self, method: str) -> None:
+            path_only = self.path.split('?', 1)[0]
+            if not path_only.startswith('/v1/platform/'):
+                self._send_json(405, {'error': 'method-not-allowed', 'method': method})
+                return
+            raw_len = self.headers.get('Content-Length', '0')
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(
+                    413 if length > MAX_BODY_BYTES else 400,
+                    {'error': 'request-body-too-large' if length > MAX_BODY_BYTES else 'invalid-content-length'},
+                )
+                return
+            raw_body = self.rfile.read(length) if length > 0 else b''
+            try:
+                actor = self._verify_platform_request(method, raw_body)
+                payload: dict = {}
+                if raw_body:
+                    try:
+                        parsed = json.loads(raw_body.decode('utf-8'))
+                    except Exception as exc:
+                        raise ValueError('invalid-json-body') from exc
+                    if not isinstance(parsed, dict):
+                        raise ValueError('json-body-must-be-object')
+                    payload = parsed
+                plat = dispatch_platform_request(runtime, method, self.path, actor, payload)
+                if plat is not None:
+                    self._send_json(plat[0], plat[1])
+                    return
+                self._send_json(404, {'error': 'not-found', 'path': self.path})
+            except Exception as exc:
+                self._send_exception(exc)
+
+        def do_PATCH(self) -> None:
+            self._handle_platform_mutation('PATCH')
+
+        def do_PUT(self) -> None:
+            self._handle_platform_mutation('PUT')
 
         def do_DELETE(self) -> None:
+            path_only = self.path.split('?', 1)[0]
+            if path_only.startswith('/v1/platform/'):
+                self._handle_platform_mutation('DELETE')
+                return
             parts = [p for p in self.path.split('/') if p]
             if not (
                 len(parts) == 6
@@ -3767,20 +4772,8 @@ def _make_multitenant_handler(
                 c_tenant, c_principal = self._require_caller_headers()
                 res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
                 self._send_json(200, res)
-            except _AuthHeaderMissingError as exc:
-                self._send_json(401, {'error': str(exc)})
-            except PermissionError as exc:
-                self._send_json(403, {'error': str(exc)})
-            except FileNotFoundError as exc:
-                self._send_json(404, {'error': str(exc)})
-            except ValueError as exc:
-                msg = str(exc)
-                if 'agent-session-cas-conflict' in msg:
-                    self._send_json(409, {'error': msg})
-                else:
-                    self._send_json(400, {'error': msg})
             except Exception as exc:
-                self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+                self._send_exception(exc)
 
     return MultiTenantHandler
 
@@ -3798,6 +4791,8 @@ def serve_multitenant_http(
     secret: Optional[str] = None,
     previous_secret: Optional[str] = None,
     rbac_policy_file: Optional[Path] = None,
+    platform_admin_policy_file: Optional[Path] = None,
+    require_registered_tenant: Optional[bool] = None,
 ) -> None:
     http_nonce_store = None
     hmac_verifier = None
@@ -3831,7 +4826,17 @@ def serve_multitenant_http(
                 nonce_store=http_nonce_store,
             )
         rbac_policy = load_rbac_policy_file(rbac_policy_file) if rbac_policy_file is not None else None
-        runtime = MultiTenantPlatformRuntime(data_dir, rbac_policy=rbac_policy)
+        platform_policy = (
+            load_platform_admin_policy_file(platform_admin_policy_file)
+            if platform_admin_policy_file is not None
+            else None
+        )
+        runtime = MultiTenantPlatformRuntime(
+            data_dir,
+            rbac_policy=rbac_policy,
+            platform_admin_policy=platform_policy,
+            require_registered_tenant=require_registered_tenant,
+        )
         server = _VeronicaThreadingHTTPServer(
             (host, port),
             _make_multitenant_handler(runtime, hmac_verifier=hmac_verifier),

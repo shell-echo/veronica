@@ -446,9 +446,23 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/openai/v1/responses',
                     '/v1/tenants/{tenant_id}/mcp',
                     '/v1/tenants/{tenant_id}/rbac/whoami',
+                    '/v1/platform/whoami',
+                    '/v1/platform/health',
+                    '/v1/platform/tenants',
+                    '/v1/platform/tenants/{tenant_id}',
+                    '/v1/platform/tenants/{tenant_id}/suspend',
+                    '/v1/platform/tenants/{tenant_id}/resume',
+                    '/v1/platform/tenants/{tenant_id}/archive',
+                    '/v1/platform/rbac/policy',
+                    '/v1/platform/tenants/{tenant_id}/rbac/policy',
+                    '/v1/platform/tenants/{tenant_id}/budget/reservations',
+                    '/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze',
+                    '/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile',
+                    '/v1/platform/tenants/{tenant_id}/sessions/{session_id}',
+                    '/v1/platform/audit',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 30)
+                self.assertEqual(len(oa['paths']), 44)
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])

@@ -8,7 +8,8 @@
 
 - **核心运行时与单测**：Python 3.14 或更高版本（锁定 Python 3.14 / 兼容 3.15），**零外部依赖**。
 - **可选生产运行栈（ASGI + Ed25519 + PostgreSQL）**：`uvicorn`、`cryptography`、`httpx`、`asyncpg` 隔离在独立虚拟环境 `tools/runtime/.venv`（默认不随仓库包含；在 **Linux `x86_64`/`arm64` + CPython 3.14** 环境下，可通过以下脚本联网从 `https://files.pythonhosted.org/` 下载锁定 wheel，完成 SHA-256 与字节长度验真后以 `--no-index` 安装）：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。
-- **离线跨语言校验器（可选）**：Go 1.22+（零外部依赖）。
+- **离线跨语言校验器（可选）**：Go 1.26+（零外部依赖）。
+- **Web Studio 与企业控制平面模板（可选）**：Node.js 26+（Active LTS）与 pnpm 12+（`apps/web/`）。
 
 ## 1. 运行内置 Web 工作台
 
@@ -24,6 +25,16 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 - 准入、调用、弃用与吊销受治理模块
 - 创建模型预算授权（Grant）并执行受治理 Agent 多轮对话
 - 导出防篡改审计快照并执行会话数据擦除
+
+### 1b. 启动可定制 Web Studio 与企业控制平面（`apps/web/`）
+
+在 Node.js 26+（Active LTS）与 pnpm 12+ 环境下：
+
+```bash
+cd apps/web && pnpm install && pnpm bootstrap
+```
+
+打开 `http://127.0.0.1:3000` 即可体验 `/workspace`（实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图、服务端强制 HITL 工具审批门禁）与 `/admin`（Platform + Tenant 双层管理平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、`BP03R1` 预算恢复、授权、模块与审计快照）。OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。
 
 ## 2. 启动多租户 HTTP 服务
 
@@ -93,6 +104,10 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
 | `POST /v1/tenants/{tenant}/openai/v1/responses` | OpenAI Responses API 网关（同步/SSE，`X-Veronica-Sig-Version: 2`；同路径支持 ASGI WebSocket） |
 | `GET /v1/tenants/{tenant}/agent/ws` | 纯标准库 ASGI WebSocket 端点（`turn.create`/`response.create`/`run.cancel`，握手前校验 `Origin` 与 v2 签名；生产网络传输需配外部支持 WS 的 ASGI 服务） |
 | `POST /v1/tenants/{tenant}/mcp` | MCP JSON-RPC HTTP 工具入口（兼容 `2025-11-25`..`2024-11-05` 并回显 `MCP-Protocol-Version`） |
+| `GET /v1/platform/overview` 与 `/v1/platform/tenants*` | 默认拒绝的平台控制平面租户注册与生命周期管理（冻结 `423` / 恢复 / 归档 `410`，强制 `X-Veronica-Sig-Version: 2`） |
+| `GET/PUT /v1/platform/rbac/policy` 与 `/v1/platform/tenants/{tenant}/rbac/policy` | 平台与租户动态 RBAC 策略（版本 CAS 与防锁死，强制 `X-Veronica-Sig-Version: 2`） |
+| `GET/POST/PATCH/DELETE /v1/platform/providers*` 与 `POST .../health` | 租户感知多模型 Provider 注册中心与路由（仅存环境变量名与 `/models` 实时探测，强制 `X-Veronica-Sig-Version: 2`） |
+| `GET/POST /v1/platform/tenants/{tenant}/budget/*` 与 `GET /v1/platform/audit` | `BP03R1` 预算诊断/恢复/冻结与哈希链平台审计账本（强制 `X-Veronica-Sig-Version: 2`） |
 
 > 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证模式下同时强制验签与防重放 Nonce；新增流式、Responses、树分支、取消与 WebSocket 路由强制使用 `X-Veronica-Sig-Version: 2`（配 `X-Veronica-Signed-Headers`）。
 
@@ -123,4 +138,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 
 # 运行独立 Go Witness 离线校验器测试
 (cd tools/witness_go && go vet ./... && go test -count=1 ./...)
+
+# 运行 Web Studio 模板测试与构建（Node.js 26 Active LTS + pnpm 12）
+(cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
 ```

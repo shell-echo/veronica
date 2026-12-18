@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。四套清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`compose.yaml` 中的 `postgres:18-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。
+其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml` 及 Web Studio 叠加层 `studio.yaml`）统一位于 `deploy/compose/` 目录下。所有清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`apps/web/Dockerfile` 中的可选 Web Studio 容器基于 `node:26-alpine` 并以非 root UID `10001` 运行；`compose.yaml` 中的 `postgres:18-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。如需在不修改根目录 `compose.yaml` 的前提下叠加启动 Web Studio，可执行 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up -d --build`。
 
 常用 CLI 参数与环境变量：
 
@@ -24,8 +24,10 @@ docker compose ps
 | `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
 | `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
 | `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
-| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 10 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
-| `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 外部 OpenAI 兼容推理服务地址与密钥；未配置时默认回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动） |
+| `--platform-admin-policy-file` | CLI 参数 | 可选平台管理员 RBAC 策略文件（`veronica-platform-admin-policy-v1`），用于开启 `/v1/platform/*` 控制平面（未配置时默认 `403` 拒绝） |
+| `--require-registered-tenant` | CLI 参数 | 开启后对未在控制平面租户注册表中登记的 `tenant_id` 直接 fail-closed 返回 HTTP `404` |
+| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 10 张表、控制平面表（`tenants`、`rbac_policies`、`model_providers`、`platform_audit_log`）、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
+| `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 默认外部 OpenAI 兼容推理服务地址与密钥（当控制平面动态 `model_providers` 无匹配路由时作为兜底）；未配置时回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动）。控制平面动态 Provider 仅保存环境变量名（要求 `VERONICA_LLM_KEY_*`、`*_API_KEY`、`*_LLM_KEY` 或显式 `VERONICA_ALLOWED_PROVIDER_KEY_ENV_VARS` 白名单），严禁明文密钥落库 |
 | `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
 | `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`subprocess`（默认，隔离干净子进程执行并施加超时与进程组回收）或 `in_process`（显式进程内执行，仅面向经审计的内置模块） |
 | `VERONICA_WORKSPACE_SEARCH_ROOT` | 环境变量 | 只读工作区检索模块的显式根目录约束（不设置时该模块默认拒绝访问） |

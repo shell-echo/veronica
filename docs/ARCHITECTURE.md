@@ -28,10 +28,10 @@ Upstream blueprints and contracts define isolation boundaries and fail-closed in
 
 | Layer | Paths | Responsibilities |
 | :--- | :--- | :--- |
-| **Clients & Protocols** | `src/veronica/workbench_ui.py`, `src/veronica/adapters/openai_gateway_boundary.py`, `src/veronica/adapters/mcp_server_boundary.py` | Zero-CDN `/ui` SSE & branch console with strict CSP, OpenAI Chat Completions (sync & SSE) + Responses API (`sync`/SSE/WS) proxy, and MCP HTTP/`stdio` host (`2025-11-25`..`2024-11-05`) |
-| **Gateway & Access Control** | `src/veronica/adapters/http_boundary.py`, `src/veronica/adapters/ed25519_boundary.py`, `src/veronica/adapters/signature_boundary.py`, `src/veronica/adapters/rbac_boundary.py` | HTTP/ASGI/WebSocket adaptation, `X-Veronica-Sig-Version: 2` + v1 HMAC-SHA256 & 3-phase Ed25519 verification, anti-replay Nonce enforcement, RBAC authorization, bounded backpressure (`429`), `/health`, `/ready`, `/openapi.json`, zero-PII `/metrics` |
-| **Governed Runtime** | `src/veronica/tenant_runtime.py`, `src/veronica/first_loop_runtime.py`, `src/veronica/governed_agent_runner.py`, `src/veronica/module_host.py` | Per-tenant/principal isolation, 8-step WorkOrder execution, bounded Agent LRU cache + `RUNNING -> DRAINING -> CLOSED` lease drain, `BP03R1` reservations + lease/epoch fencing, tool-call claim deduplication, cooperative run cancel, and module SHA-256 lifecycle |
-| **Persistence Adapters** | `src/veronica/adapters/store_boundary.py`, `src/veronica/adapters/platform_state_boundary.py`, `src/veronica/adapters/postgres_store_boundary.py` | Local SQLite WAL (17 WorkOrder DBs + 4 Agent DBs, `agent_session_entries` tree, `secure_delete` & `erasure_proof_version`) and distributed PostgreSQL 18 (Agent tables + tree entries/intents/claims, shared CAS snapshots, `pg_advisory_lock`, WAL-logged nonces) |
+| **Clients & Protocols** | `apps/web/`, `src/veronica/workbench_ui.py`, `src/veronica/adapters/openai_gateway_boundary.py`, `src/veronica/adapters/mcp_server_boundary.py` | Decoupled Node.js 26 + Next.js 16 Web Studio & Enterprise Control Plane BFF (`apps/web/`, Sig v2 signing, OIDC PKCE + pure-Node JWKS, HITL gate), zero-CDN `/ui` SSE & branch console with strict CSP, OpenAI Chat Completions (sync & SSE) + Responses API (`sync`/SSE/WS) proxy, and MCP HTTP/`stdio` host (`2025-11-25`..`2024-11-05`) |
+| **Gateway & Access Control** | `src/veronica/adapters/http_boundary.py`, `src/veronica/adapters/ed25519_boundary.py`, `src/veronica/adapters/signature_boundary.py`, `src/veronica/adapters/rbac_boundary.py` | HTTP/ASGI/WebSocket adaptation, `X-Veronica-Sig-Version: 2` + v1 HMAC-SHA256 & 3-phase Ed25519 verification, anti-replay Nonce enforcement, two-tier Platform & Tenant RBAC authorization, bounded backpressure (`429`), `/health`, `/ready`, `/openapi.json` (47 paths), zero-PII `/metrics` |
+| **Governed Runtime & Control Plane** | `src/veronica/tenant_runtime.py`, `src/veronica/first_loop_runtime.py`, `src/veronica/governed_agent_runner.py`, `src/veronica/adapters/llm_provider_boundary.py`, `src/veronica/module_host.py` | Per-tenant/principal isolation, Platform Control Plane (`/v1/platform/*`: tenant lifecycle, dynamic RBAC CAS + anti-lockout, tenant-aware `RoutingLlmProviderAdapter` & health probes, `BP03R1` budget recovery, hash-chained audit), 8-step WorkOrder execution, bounded Agent LRU cache + `RUNNING -> DRAINING -> CLOSED` lease drain, `BP03R1` reservations + lease/epoch fencing, tool-call claim deduplication, cooperative run cancel, and module SHA-256 lifecycle |
+| **Persistence Adapters** | `src/veronica/adapters/control_plane_boundary.py`, `src/veronica/adapters/store_boundary.py`, `src/veronica/adapters/platform_state_boundary.py`, `src/veronica/adapters/postgres_store_boundary.py` | Dual-backend `ControlPlaneStorePort` (SQLite & PostgreSQL 18 parity for `tenants`, `rbac_policies`, `model_providers`, `platform_audit_log`), local SQLite WAL (17 WorkOrder DBs + 4 Agent DBs, `agent_session_entries` tree, `secure_delete` & `erasure_proof_version`), and distributed PostgreSQL 18 (Agent tables + tree entries/intents/claims, shared CAS snapshots, `pg_advisory_lock`, WAL-logged nonces) |
 | **Contracts & Dual Witness** | `spec/`, `src/veronica/*verifier*.py`, `tools/witness_go/` | Executable contract suites, Python offline verifiers, and zero-dependency Go Witness (13 commands, strict UTF-16 surrogate & 4300-digit canonical JSON parity) |
 
 ---
@@ -55,6 +55,19 @@ When `--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE` is configured, Veronica 
 | Audit Agent Ledger & Erasure | ✓ | ✓ | — | — | ✓ |
 
 Note that `agent_operator` holds `module:invoke` (used by Agent tool calls and MCP `tools/call`) without holding `module:read` (used by module listing and MCP `tools/list`).
+
+### Platform Control Plane RBAC (`/v1/platform/*`)
+
+When `--platform-admin-policy-file` is configured (and authenticated via `X-Veronica-Sig-Version: 2`), `/v1/platform/*` enforces an independent platform tier (failing closed with `403` when unconfigured):
+
+| Capability | `platform_admin` | `platform_auditor` |
+| :--- | :---: | :---: |
+| Read Platform Overview, Tenants, RBAC Policies & Audit Log | ✓ | ✓ |
+| Create / Update / Suspend (`423`) / Resume / Archive (`410`) Tenants | ✓ | — |
+| Mutate Platform & Tenant Dynamic RBAC Policies (CAS + Anti-Lockout) | ✓ | — |
+| Read & Health-Probe Model Providers (`platform:provider:read`) | ✓ | ✓ |
+| Register / Update / Delete Model Providers (`platform:provider:write`) | ✓ | — |
+| Inspect & Recover / Freeze `BP03R1` Budgets (`platform:budget:recover`) | ✓ | — |
 
 ---
 

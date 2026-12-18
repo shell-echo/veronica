@@ -11,6 +11,7 @@
 3. **ASGI、Ed25519 与 PostgreSQL 适配**：在独立适配器边界内接入 Uvicorn ASGI、多密钥三阶段零停机 Ed25519 请求验签及 PostgreSQL Agent 持久化后端。
 4. **受治理 Agent 与开放实时协议闭环**：交付模型授权与 `BP03R1` 原子预算预留 + 租约/纪元防脑裂 + 调用后硬熔断、独立存储崩溃对账、工具调用幂等声明、协作式运行取消、分叉树形会话与 `BP03R2` v2 全树擦除墓碑、`reasoning_content` 三重隔离、支持 SSE 流式与分支切换的零 CDN `/ui` 工作台、Chat Completions SSE 与 Responses API（同步/SSE/ASGI WebSocket）以及 `2025-11-25` 至 `2024-11-05` MCP 多版本工具宿主。
 5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 18 的多副本统一状态同步、`X-Veronica-Sig-Version: 2` 规范请求签名、有界背压（`429`）与 `DRAINING` 停机排水，并通过多副本与故障转移验证。
+6. **企业多租户控制平面与可定制 Web Studio 模板**：交付默认拒绝的 `/v1/platform/*` 企业控制平面 API（SQLite 与 PostgreSQL 18 双后端对等，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知多模型 Provider 注册与路由——仅存环境变量名与 `/models` 实时探测、`BP03R1` 预算恢复与哈希链审计账本），以及完全解耦的 **Node.js 26 Active LTS + Next.js 16 + TypeScript 7** Web Studio 模板（`apps/web/`、`deploy/compose/studio.yaml`），内置服务端 Sig v2 BFF、OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC `policy_version` 实时会话驱逐、Markdown/CSP 沙箱 Artifacts/分支树图、服务端强制 HITL 工具审批门禁及单文件品牌/插件定制入口。
 
 ## 下一阶段工程重点
 

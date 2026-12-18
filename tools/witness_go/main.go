@@ -37,6 +37,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -2044,7 +2045,7 @@ func verifyGateKeyring(kr map[string]any) (string, error) {
 			return "", fmt.Errorf("gate-keyring-entry-keys-invalid:%s", kid)
 		}
 		pubHex, err := requireString(entry, "public_key_hex")
-		if err != nil || !pubKeyHexRe.MatchString(pubHex) {
+		if err != nil || !pubKeyHexRe.MatchString(pubHex) || pubHex == strings.Repeat("0", 64) {
 			return "", fmt.Errorf("gate-keyring-pubkey-invalid:%s", kid)
 		}
 		auth, err := requireString(entry, "issuer_authority")
@@ -2078,6 +2079,99 @@ func verifyGateKeyring(kr map[string]any) (string, error) {
 		return "", errors.New("gate-keyring-digest-tampered")
 	}
 	return declared, nil
+}
+
+func normalizeSoDAuthority(authority, kid string) (string, error) {
+	for _, r := range authority {
+		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Cs, r) || unicode.Is(unicode.Co, r) || !unicode.IsPrint(r) && !unicode.IsSpace(r) {
+			return "", fmt.Errorf("sod-authority-disallowed-characters:%s", kid)
+		}
+	}
+	fields := strings.Fields(strings.ToLower(authority))
+	norm := strings.Join(fields, " ")
+	if norm == "" {
+		return "", fmt.Errorf("sod-authority-empty-after-normalization:%s", kid)
+	}
+	return norm, nil
+}
+
+func validateKeyringSeparationOfDuties(kr map[string]any) (int64, error) {
+	if _, err := verifyGateKeyring(kr); err != nil {
+		return 0, err
+	}
+	keys, ok := kr["keys"].(map[string]any)
+	if !ok {
+		return 0, errors.New("gate-keyring-keys-invalid")
+	}
+	kids := make([]string, 0, len(keys))
+	for k := range keys {
+		kids = append(kids, k)
+	}
+	sort.Strings(kids)
+
+	seenPubs := make(map[string]string, len(kids))
+	authGates := make(map[string]map[string]bool)
+	activeCount := 0
+
+	for _, kid := range kids {
+		entry, ok := keys[kid].(map[string]any)
+		if !ok {
+			return 0, fmt.Errorf("gate-keyring-entry-keys-invalid:%s", kid)
+		}
+		if rev, _ := entry["revoked"].(bool); rev {
+			continue
+		}
+		activeCount++
+		pubHex, _ := entry["public_key_hex"].(string)
+		if _, exists := seenPubs[pubHex]; exists {
+			return 0, fmt.Errorf("sod-duplicate-active-public-key:%s", kid)
+		}
+		seenPubs[pubHex] = kid
+
+		rawGates, _ := entry["allowed_gates"].([]any)
+		hasFreeze := false
+		for _, rg := range rawGates {
+			if g, ok := rg.(string); ok && g == "KernelFreezeGate" {
+				hasFreeze = true
+			}
+		}
+		if hasFreeze && len(rawGates) > 1 {
+			return 0, fmt.Errorf("sod-key-cannot-combine-freeze-and-predecessor:%s", kid)
+		}
+		auth, _ := entry["issuer_authority"].(string)
+		normAuth, err := normalizeSoDAuthority(auth, kid)
+		if err != nil {
+			return 0, err
+		}
+		gset, exists := authGates[normAuth]
+		if !exists {
+			gset = make(map[string]bool)
+			authGates[normAuth] = gset
+		}
+		for _, rg := range rawGates {
+			if g, ok := rg.(string); ok {
+				gset[g] = true
+			}
+		}
+	}
+	if activeCount < 2 {
+		return 0, errors.New("sod-insufficient-active-keys")
+	}
+	if len(authGates) < 2 {
+		return 0, errors.New("sod-insufficient-active-authorities")
+	}
+	normAuths := make([]string, 0, len(authGates))
+	for a := range authGates {
+		normAuths = append(normAuths, a)
+	}
+	sort.Strings(normAuths)
+	for _, a := range normAuths {
+		gset := authGates[a]
+		if gset["KernelFreezeGate"] && len(gset) > 1 {
+			return 0, fmt.Errorf("sod-authority-cannot-combine-freeze-and-predecessor:%s", a)
+		}
+	}
+	return int64(len(authGates)), nil
 }
 
 func verifyGateResult(gr map[string]any) (string, error) {
@@ -2318,7 +2412,7 @@ func evaluateKernelFreezeChainDigest(kb map[string]any, kbDigest string, gateRes
 	return canonicalDigest(body)
 }
 
-func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any) (map[string]any, error) {
+func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any, enforceSoD ...bool) (map[string]any, error) {
 	declared, err := requireSHA256(doc, "signed_gate_bundle_digest")
 	if err != nil {
 		return nil, errors.New("signed-bundle-invalid-digest-format")
@@ -2500,7 +2594,7 @@ func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any) (
 	if recomputed != declared {
 		return nil, errors.New("signed-bundle-digest-tampered")
 	}
-	return map[string]any{
+	out := map[string]any{
 		"verified":                     true,
 		"witness_language":             "go",
 		"format":                       formatSignedGateBundle,
@@ -2514,7 +2608,16 @@ func verifySignedGateBundle(doc map[string]any, trustedKeyring map[string]any) (
 		"signed_gate_bundle_digest":    declared,
 		"public_activation_created":    false,
 		"production_approved":          false,
-	}, nil
+	}
+	if len(enforceSoD) > 0 && enforceSoD[0] {
+		activeAuthCount, err := validateKeyringSeparationOfDuties(activeKr)
+		if err != nil {
+			return nil, err
+		}
+		out["separation_of_duties_verified"] = true
+		out["active_authority_count"] = activeAuthCount
+	}
+	return out, nil
 }
 
 var expectedDQCheckIDs = []string{
@@ -2834,7 +2937,7 @@ func verifyProductionReadinessBundle(doc map[string]any) (map[string]any, error)
 }
 
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier|verify-signed-gate-bundle|verify-deployment-qualification|verify-production-readiness> [--expected-gate <Gate>|--keyring <file>] <file>"
+	usage := "usage: veronica-witness-go <verify-agent-audit|verify-module-audit|verify-workorder-audit|verify-gate-submission|verify-handoff-packet|verify-a3-container-stack|verify-c7-blockers|verify-kernel-freeze-chain|verify-gate-evidence|verify-freeze-readiness-dossier|verify-signed-gate-bundle|verify-deployment-qualification|verify-production-readiness> [--expected-gate <Gate>|--keyring <file> [--enforce-separation-of-duties]] <file>"
 	if len(args) < 2 {
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -2844,15 +2947,32 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	hasExpectedGate := false
 	keyringPath := ""
 	hasKeyring := false
+	enforceSoD := false
 	var path string
 	if cmd == "verify-gate-evidence" && len(args) == 4 && args[1] == "--expected-gate" {
 		expectedGate = args[2]
 		hasExpectedGate = true
 		path = args[3]
-	} else if cmd == "verify-signed-gate-bundle" && len(args) == 4 && args[1] == "--keyring" {
-		keyringPath = args[2]
-		hasKeyring = true
-		path = args[3]
+	} else if cmd == "verify-signed-gate-bundle" {
+		idx := 1
+		for idx < len(args)-1 {
+			if args[idx] == "--keyring" && !hasKeyring && idx+1 < len(args)-1 {
+				keyringPath = args[idx+1]
+				hasKeyring = true
+				idx += 2
+			} else if args[idx] == "--enforce-separation-of-duties" && !enforceSoD {
+				enforceSoD = true
+				idx++
+			} else {
+				fmt.Fprintln(stderr, usage)
+				return 2
+			}
+		}
+		if idx != len(args)-1 || strings.HasPrefix(args[idx], "--") {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		path = args[idx]
 	} else if len(args) == 2 {
 		path = args[1]
 	} else {
@@ -2900,7 +3020,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	case "verify-freeze-readiness-dossier":
 		res, err = verifyFreezeReadinessDossier(obj)
 	case "verify-signed-gate-bundle":
-		res, err = verifySignedGateBundle(obj, trustedKeyring)
+		res, err = verifySignedGateBundle(obj, trustedKeyring, enforceSoD)
 	case "verify-deployment-qualification":
 		res, err = verifyDeploymentQualificationBundle(obj)
 	case "verify-production-readiness":

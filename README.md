@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml"><img src="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Python-3.9%2B%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.9+ | 3.13" />
-  <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.22+" />
+  <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.26+" />
   <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
@@ -27,9 +27,9 @@
 
 ---
 
-`veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.9+ / 3.13** and **Go 1.22+**:
+`veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.9+ / 3.13** and **Go 1.26+**:
 
-- **Multi-Tenant & Principal Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit RBAC roles (`tenant_admin`, `agent_operator`, `auditor`) and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
+- **Multi-Tenant & Principal Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit RBAC roles (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`) and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
 - **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic `BP03R1` pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), and a zero-CDN web workbench (`GET /ui`).
 - **Dual-Language Offline Audit**: Core Python and independent Go Witness binaries share strict canonical JSON rules and verify audit snapshots, lock baselines, kernel freeze chains, and signed gate bundles completely offline.
 

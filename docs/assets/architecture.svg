@@ -108,11 +108,11 @@
 
     <rect x="48" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
     <text x="289" y="462" text-anchor="middle" class="card-title" fill="#14532D">Local SQLite WAL Stores (Pure Python Stdlib)</text>
-    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 WorkOrder DBs + 4 Agent DBs · Online Backup · secure_delete + Proof v1</text>
+    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 WorkOrder DBs + 4 Agent DBs · Online Backup · secure_delete + Proof v2</text>
 
     <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
     <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">Distributed PostgreSQL 16 (Option A3 Multi-Replica)</text>
-    <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 5 Tables · Shared CAS Snapshots · pg_advisory_lock · WAL Nonces</text>
+    <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 10 Tables · Shared CAS Snapshots · pg_advisory_lock · WAL Nonces</text>
   </g>
 
   <!-- Connector 4 -> 5 -->

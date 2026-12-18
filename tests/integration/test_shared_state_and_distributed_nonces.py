@@ -474,7 +474,9 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
 
                 async def fetchrow(self, sql, *args):
                     if 'INSERT INTO veronica_replay_nonces' in sql:
-                        nk, exp, now_v = args
+                        nk, ts_v, ttl_v = args
+                        now_v = int(time.time())
+                        exp = max(now_v, int(ts_v)) + int(ttl_v)
                         prev = self.nonces.get(nk)
                         if prev is not None and prev >= now_v:
                             return None

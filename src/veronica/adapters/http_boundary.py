@@ -19,7 +19,7 @@ from pathlib import Path
 import queue
 import signal
 import threading
-from typing import Any, Callable, Coroutine, Dict, Iterator, Mapping, Optional, Tuple
+from typing import Any, Callable, Coroutine, Dict, Iterator, List, Mapping, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.ed25519_boundary import (
@@ -35,6 +35,7 @@ from veronica.adapters.signature_boundary import (
     NonceStorePort,
     SignatureVerificationError,
     SignatureVerifierPort,
+    SqliteNonceStore,
 )
 from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
@@ -859,8 +860,13 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(401, {'error': str(exc)})
         except PermissionError as exc:
             return HttpAdapterResponse.json_response(403, {'error': str(exc)})
+        except FileNotFoundError as exc:
+            return HttpAdapterResponse.json_response(404, {'error': str(exc)})
         except ValueError as exc:
-            return HttpAdapterResponse.json_response(400, {'error': str(exc)})
+            msg = str(exc)
+            if 'agent-session-cas-conflict' in msg:
+                return HttpAdapterResponse.json_response(409, {'error': msg})
+            return HttpAdapterResponse.json_response(400, {'error': msg})
         except Exception as exc:
             return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
 
@@ -1601,7 +1607,7 @@ class MultiTenantAsgiAdapter:
                 elif ev_type == 'lifespan.shutdown':
                     shutdown_err: Optional[Exception] = None
                     try:
-                        await asyncio.to_thread(self._runtime.close)
+                        await asyncio.to_thread(self._runtime.close, drain_timeout_seconds=10.0)
                     except Exception as exc:
                         shutdown_err = exc
                     finally:
@@ -1687,19 +1693,28 @@ def serve_multitenant_asgi(
             pubkeys = load_ed25519_public_keys_file(ed25519_pubkeys_file)
             if isinstance(nonce_store, PostgresNonceStore):
                 nonce_store.verify_startup()
+            elif nonce_store is None:
+                raw_data_dir = Path(data_dir)
+                if raw_data_dir.is_symlink():
+                    raise ValueError('data-dir-symlink-rejected')
+                nonce_store = SqliteNonceStore(raw_data_dir / '.veronica_replay_nonces.db')
             verifier = Ed25519SignatureAdapter(pubkeys, nonce_store=nonce_store)
         elif require_hmac:
             secret = os.environ.get(SECRET_ENV_VAR, '')
             if not secret:
                 raise ValueError(f'asgi-hmac-secret-env-missing:{SECRET_ENV_VAR}')
             prev_secret = os.environ.get(PREVIOUS_SECRET_ENV_VAR) or None
-            # Validate HMAC secrets before connecting PostgresNonceStore or starting its thread.
+            # Validate HMAC secrets before creating PostgresNonceStore / SqliteNonceStore.
             InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=None)
             if isinstance(nonce_store, PostgresNonceStore):
                 nonce_store.verify_startup()
-            hmac_nonce_store = nonce_store if nonce_store is not None else InMemoryNonceStore(max_entries=100_000)
+            elif nonce_store is None:
+                raw_data_dir = Path(data_dir)
+                if raw_data_dir.is_symlink():
+                    raise ValueError('data-dir-symlink-rejected')
+                nonce_store = SqliteNonceStore(raw_data_dir / '.veronica_replay_nonces.db')
             verifier = HmacSignatureAdapter(
-                InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=hmac_nonce_store)
+                InterserviceAuthVerifier(secret, previous_secret=prev_secret, nonce_store=nonce_store)
             )
         elif nonce_store is not None:
             nonce_store.close()
@@ -1721,6 +1736,8 @@ def serve_multitenant_asgi(
         server.install_signal_handlers = lambda: None
 
         def _request_shutdown(_signum, _frame):
+            if runtime is not None:
+                runtime.begin_drain()
             server.should_exit = True
 
         prev_term = signal.signal(signal.SIGTERM, _request_shutdown)
@@ -1733,7 +1750,7 @@ def serve_multitenant_asgi(
             signal.signal(signal.SIGINT, prev_int)
         try:
             if runtime is not None:
-                runtime.close()
+                runtime.close(drain_timeout_seconds=10.0)
         finally:
             if verifier is not None and hasattr(verifier, 'close'):
                 verifier.close()

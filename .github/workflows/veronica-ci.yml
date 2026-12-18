@@ -206,7 +206,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.26"
           cache: false
 
       - name: Set up Python 3.13
@@ -244,7 +244,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.26"
           cache: false
 
       - name: Run live read-only Option A3 (Dockerfile target a3) + postgres:16-alpine Ed25519 + SIGKILL verification
@@ -297,7 +297,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.26"
           cache: false
 
       - name: Restore SHA256-locked contract artifacts for r36 baseline reproducibility
@@ -345,6 +345,7 @@ jobs:
             cd tools/witness_go
             go run . verify-signed-gate-bundle \
               --keyring "$archive/trusted_keyring.json" \
+              --enforce-separation-of-duties \
               "$archive/signed_gate_bundle.json"
           )
           "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -m veronica.cli verify-production-readiness \

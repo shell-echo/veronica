@@ -35,7 +35,7 @@
 
     <rect x="298" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
     <text x="415" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">OpenAI 受治理代理子集</text>
-    <text x="415" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">/v1/tenants/{t}/openai/v1/* (非流式)</text>
+    <text x="415" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">/v1/tenants/{t}/openai/v1/* (Sync · SSE · WS)</text>
 
     <rect x="548" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
     <text x="665" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">MCP 受治理工具宿主</text>
@@ -111,7 +111,7 @@
 
     <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
     <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">分布式 PostgreSQL 16（Option A3 多副本模式）</text>
-    <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 5 张表 · 共享 CAS 快照 · pg_advisory_lock 互斥 · WAL 持久 Nonce 表</text>
+    <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 10 张表 · 共享 CAS 快照 · pg_advisory_lock 互斥 · WAL 持久 Nonce 表</text>
   </g>
 
   <!-- Connector 4 -> 5 -->

@@ -24,7 +24,7 @@ docker compose ps
 | `--data-dir` | CLI 参数 | 本地持久化数据目录（如 `/var/lib/veronica`） |
 | `--modules-root` | CLI 参数 | 受治理模块目录路径（如 `/app/modules`） |
 | `--ed25519-pubkeys-file` | CLI 参数 | Ed25519 多密钥环 JSON 文件路径（进程启动时加载） |
-| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 5 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
+| `VERONICA_AGENT_POSTGRES_DSN`（或 `VERONICA_POSTGRES_DSN`） | 环境变量 | PostgreSQL 连接串；启用后 Agent 10 张表、工作单在线备份快照、受治理模块生命周期及分布式防重放 Nonce（默认 WAL 持久表；在启用 Ed25519 或 HMAC 签名认证模式时，`serve-asgi` / `serve-multitenant` 启动即主动校验并建表，且任何开启 PostgreSQL 后端的 `/ready` 探针亦会校验已存在的 `veronica_replay_nonces` 表非 `UNLOGGED`，首次访问保留 fail-closed 保护；存量 `UNLOGGED` 表升级需执行一次性 `ALTER TABLE veronica_replay_nonces SET LOGGED;`，否则将 fail-closed 拒绝并提示迁移；亦可经 `VERONICA_POSTGRES_NONCE_UNLOGGED=1` 显式启用 `UNLOGGED` 模式）统一托管至 PostgreSQL |
 | `VERONICA_LLM_BASE_URL` / `VERONICA_LLM_API_KEY` | 环境变量 | 外部 OpenAI 兼容推理服务地址与密钥；未配置时默认回退至确定性 Stub 适配器，可通过 `VERONICA_REQUIRE_EXTERNAL_LLM=1` 在生产环境中强制要求外部 Provider（缺失即 fail-closed 拒绝启动） |
 | `VERONICA_MAX_CACHED_AGENT_RUNNERS` | 环境变量 | 每进程按租户缓存的 Agent Runner LRU 上限（默认 `64`），用于控制多租户场景下的数据库连接与后台线程占用 |
 | `VERONICA_MODULE_EXECUTION_ISOLATION` | 环境变量 | 受治理模块执行模式：`in_process`（默认，仅面向经审计的内置模块）或 `subprocess`（隔离干净子进程执行并施加超时与进程组回收） |
@@ -72,7 +72,7 @@ pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.du
 
 恢复后可调用 `GET /v1/tenants/{tenant}/agent/audit` 导出审计快照，并使用 Python CLI 或 Go Witness 离线验签确认恢复结果与备份时间点状态一致（见 [离线验证与审计指南](VERIFICATION.zh-CN.md)）。
 
-> **数据擦除语义边界**：SQLite 本地模式下会话删除经 `deleting` -> `deleted` 状态转换，开启 `PRAGMA secure_delete = ON`，清理整棵分叉树与历史条目并写入 `bp03r2_tombstone_v2` 摘要，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过并落盘确认标志（含 `erasure_proof_version` 证明版本）后才返回 `sqlite-secure-delete-and-wal-checkpoint`；若删除时因外部旧读事务导致 WAL 检查点未完成，调用将 fail-closed 报错，后续查询返回 `sqlite-logical-delete-checkpoint-pending`，待读事务释放后重试删除即可恢复完成检查点（无论直接从早期版本升级，还是经中间未带证明版本的数据库连续升级，缺少可验证证明版本的历史墓碑在升级后均会重置为 `pending`，待重跑删除确认检查点后方可返回完整擦除回执）。PostgreSQL 模式下删除操作执行表记录、分叉节点与 `reasoning_content` 清除，并写入防篡改 v2 逻辑墓碑（返回 `postgresql-logical-delete-tombstone`），历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
+> **数据擦除语义边界**：SQLite 本地模式下会话删除经 `deleting` -> `deleted` 状态转换，开启 `PRAGMA secure_delete = ON`，清理整棵分叉树与历史条目并写入 `veronica-bp03r2-session-tree-tombstone-v2` 摘要，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过并落盘确认标志（含 `erasure_proof_version` 证明版本）后才返回 `sqlite-secure-delete-and-wal-checkpoint`；若删除时因外部旧读事务导致 WAL 检查点未完成，调用将 fail-closed 报错，后续查询返回 `sqlite-logical-delete-checkpoint-pending`，待读事务释放后重试删除即可恢复完成检查点（无论直接从早期版本升级，还是经中间未带证明版本的数据库连续升级，缺少可验证证明版本的历史墓碑在升级后均会重置为 `pending`，待重跑删除确认检查点后方可返回完整擦除回执）。PostgreSQL 模式下删除操作执行表记录、分叉节点与 `reasoning_content` 清除，并写入防篡改 v2 逻辑墓碑（返回 `postgresql-logical-delete-tombstone`），历史 MVCC 死元组、WAL 归档与历史备份的物理清除需结合数据库 `VACUUM` 与备份保留周期策略一并治理。
 
 ### SQLite（本地数据目录）
 

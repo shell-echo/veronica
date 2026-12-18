@@ -49,7 +49,7 @@
 
     <rect x="46" y="348" width="292" height="44" rx="8" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.2"/>
     <text x="192" y="366" text-anchor="middle" class="step-title" fill="#1E1B4B">5. 防篡改擦除墓碑回执</text>
-    <text x="192" y="382" text-anchor="middle" class="step-sub" fill="#3730A3">SQLite 物理截断证明 v1 / PostgreSQL 逻辑墓碑</text>
+    <text x="192" y="382" text-anchor="middle" class="step-sub" fill="#3730A3">SQLite 物理截断证明 v2 / PostgreSQL 逻辑墓碑</text>
   </g>
 
   <!-- COLUMN 2 -->

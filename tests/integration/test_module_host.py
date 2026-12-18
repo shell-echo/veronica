@@ -357,8 +357,14 @@ class GovernedModuleHostTest(unittest.TestCase):
                     host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('nan')}}, now=28)
                 with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
                     host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': float('inf')}}, now=28)
-                with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
-                    host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': (1, 2)}}, now=28)
+                # Direct Python tuple guard (only reachable in in_process mode since JSON IPC encodes tuples as arrays)
+                inproc_host = GovernedModuleHost(tmp_root / 'host_inproc', REPO_ROOT / 'modules', execution_isolation='in_process')
+                try:
+                    inproc_host.admit_and_activate('json_policy_eval_module', now=20)
+                    with self.assertRaisesRegex(ValueError, 'json-policy-not-strict-json'):
+                        inproc_host.invoke_module('json_policy_eval_module', {'action': 'digest', 'document': {'x': (1, 2)}}, now=28)
+                finally:
+                    inproc_host.close()
                 with self.assertRaisesRegex(ValueError, 'json-policy-invalid-required-keys'):
                     host.invoke_module(
                         'json_policy_eval_module',

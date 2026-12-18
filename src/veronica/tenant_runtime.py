@@ -83,7 +83,7 @@ from veronica.adapters.postgres_store_boundary import (
     check_postgres_durable_nonce_table,
     ping_postgres_dsn,
 )
-from veronica.adapters.signature_boundary import InMemoryNonceStore
+from veronica.adapters.signature_boundary import InMemoryNonceStore, SqliteNonceStore
 from veronica.adapters.rbac_boundary import (
     ALL_RBAC_PERMISSIONS,
     RBAC_POLICY_ENV_VAR,
@@ -171,7 +171,7 @@ class WorkOrderMetadataCorruptedError(RuntimeError):
 
 
 def _canonical_digest(obj: dict) -> str:
-    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
@@ -867,10 +867,14 @@ class MultiTenantPlatformRuntime:
                     probe_path.unlink()
                 except OSError:
                     pass
+        lifecycle = self.lifecycle_state()
         checks: Dict[str, str] = {
             'data_dir': 'ok' if data_dir_ok else 'storage-unavailable',
         }
         ready = data_dir_ok
+        if lifecycle != 'RUNNING':
+            checks['lifecycle'] = lifecycle.lower()
+            ready = False
         if self._agent_postgres_dsn is not None:
             backend = 'postgres'
             pg_ok, pg_status = ping_postgres_dsn(self._agent_postgres_dsn, timeout=postgres_timeout)
@@ -2301,17 +2305,20 @@ class MultiTenantPlatformRuntime:
         session_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
-        allow_override = False
+        allow_meta_override = False
         if self._rbac_policy is not None:
             perms = self._rbac_policy.permissions_for(tenant_id=target_tenant_id, principal_id=caller_principal_id)
-            allow_override = ('agent:grant:write' in perms) or ('agent:audit' in perms)
+            is_auditor_only = (
+                'agent:audit' in perms and 'agent:turn:execute' not in perms and 'agent:grant:write' not in perms
+            )
+            allow_meta_override = ('agent:grant:write' in perms) or is_auditor_only
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             res = runner.get_session_tree(
                 caller_tenant_id=caller_tenant_id,
                 caller_principal_id=caller_principal_id,
                 session_id=session_id,
                 include_reasoning=False,
-                allow_tenant_admin_override=allow_override,
+                allow_tenant_admin_override=allow_meta_override,
             )
         return {**res, 'maturity': _honest_maturity()}
 
@@ -2528,6 +2535,14 @@ class MultiTenantPlatformRuntime:
             'budget_reservations_active': int(active_res),
             'lifecycle_state': lifecycle_state,
         }
+
+    def begin_drain(self) -> str:
+        """Transition RUNNING -> DRAINING so probes fail readiness and new work is rejected before shutdown."""
+        with self._registry_lock:
+            self._closed = True
+            if self._lifecycle_state == 'RUNNING':
+                self._lifecycle_state = 'DRAINING'
+            return self._lifecycle_state
 
     def close(self, *, drain_timeout_seconds: float = 0.0) -> None:
         to_close: Optional[Tuple[
@@ -3363,6 +3378,8 @@ def _make_multitenant_handler(
                 self._send_json(403, {'error': str(exc)})
             except WorkOrderNotFoundError as exc:
                 self._send_json(404, {'error': str(exc)})
+            except FileNotFoundError as exc:
+                self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
                 self._send_json(400, {'error': str(exc)})
             except WorkOrderMetadataCorruptedError as exc:
@@ -3752,8 +3769,14 @@ def _make_multitenant_handler(
                 self._send_json(401, {'error': str(exc)})
             except PermissionError as exc:
                 self._send_json(403, {'error': str(exc)})
+            except FileNotFoundError as exc:
+                self._send_json(404, {'error': str(exc)})
             except ValueError as exc:
-                self._send_json(400, {'error': str(exc)})
+                msg = str(exc)
+                if 'agent-session-cas-conflict' in msg:
+                    self._send_json(409, {'error': msg})
+                else:
+                    self._send_json(400, {'error': msg})
             except Exception as exc:
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
 
@@ -3786,15 +3809,20 @@ def serve_multitenant_http(
                 resolved_prev = env_prev if env_prev else None
             else:
                 resolved_prev = previous_secret
-            # Validate HMAC secrets before creating PostgresNonceStore or starting its worker thread.
+            # Validate HMAC secrets before creating PostgresNonceStore / SqliteNonceStore.
             InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=None)
             pg_dsn = (
                 os.environ.get(AGENT_POSTGRES_DSN_ENV_VAR, '').strip()
                 or os.environ.get(POSTGRES_DSN_ENV_VAR, '').strip()
             )
-            http_nonce_store = PostgresNonceStore(pg_dsn) if pg_dsn else InMemoryNonceStore(max_entries=100_000)
-            if isinstance(http_nonce_store, PostgresNonceStore):
+            if pg_dsn:
+                http_nonce_store = PostgresNonceStore(pg_dsn)
                 http_nonce_store.verify_startup()
+            else:
+                raw_data_dir = Path(data_dir)
+                if raw_data_dir.is_symlink():
+                    raise ValueError('data-dir-symlink-rejected')
+                http_nonce_store = SqliteNonceStore(raw_data_dir / '.veronica_replay_nonces.db')
             hmac_verifier = InterserviceAuthVerifier(
                 resolved_secret,
                 previous_secret=resolved_prev,
@@ -3808,6 +3836,8 @@ def serve_multitenant_http(
         )
 
         def _handle_stop(signum, frame):
+            if runtime is not None:
+                runtime.begin_drain()
             raise SystemExit(0)
 
         signal.signal(signal.SIGTERM, _handle_stop)
@@ -3821,7 +3851,7 @@ def serve_multitenant_http(
             server.server_close()
         try:
             if runtime is not None:
-                runtime.close()
+                runtime.close(drain_timeout_seconds=10.0)
         finally:
             if hmac_verifier is not None:
                 hmac_verifier.close()

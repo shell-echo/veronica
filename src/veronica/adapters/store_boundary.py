@@ -1886,7 +1886,7 @@ class SqliteAgentStoreBundle:
         try:
             res = self._usage_db.execute(
                 """
-                SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                 FROM agent_budget_reservations
                 WHERE turn_id = ?
                 """,
@@ -1901,7 +1901,7 @@ class SqliteAgentStoreBundle:
                     (turn_id,),
                 )
                 row = self._usage_db.execute(
-                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason FROM agent_budget_reservations WHERE turn_id = ?',
+                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch FROM agent_budget_reservations WHERE turn_id = ?',
                     (turn_id,),
                 ).fetchone()
                 self._usage_db.execute('COMMIT')
@@ -1917,7 +1917,7 @@ class SqliteAgentStoreBundle:
                         (turn_id,),
                     )
                 row = self._usage_db.execute(
-                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason FROM agent_budget_reservations WHERE turn_id = ?',
+                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch FROM agent_budget_reservations WHERE turn_id = ?',
                     (turn_id,),
                 ).fetchone()
                 self._usage_db.execute('COMMIT')
@@ -1929,7 +1929,7 @@ class SqliteAgentStoreBundle:
                         (turn_id,),
                     )
                 row = self._usage_db.execute(
-                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason FROM agent_budget_reservations WHERE turn_id = ?',
+                    'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch FROM agent_budget_reservations WHERE turn_id = ?',
                     (turn_id,),
                 ).fetchone()
                 self._usage_db.execute('COMMIT')
@@ -1947,7 +1947,7 @@ class SqliteAgentStoreBundle:
                 (target_state, 1 if (observed_usage or bool(res[6])) else 0, reason or res[7], turn_id),
             )
             row = self._usage_db.execute(
-                'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason FROM agent_budget_reservations WHERE turn_id = ?',
+                'SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch FROM agent_budget_reservations WHERE turn_id = ?',
                 (turn_id,),
             ).fetchone()
             self._usage_db.execute('COMMIT')
@@ -2625,6 +2625,8 @@ class SqliteAgentStoreBundle:
         for (sid,) in rows:
             item = self.get_session(sid)
             if item is not None:
+                # Never expose plaintext system_prompt in tenant metadata listings (parity with PostgreSQL).
+                item.pop('system_prompt', None)
                 out.append(item)
         return out
 
@@ -2709,6 +2711,20 @@ class SqliteAgentStoreBundle:
                     if verified
                     else 'sqlite-logical-delete-checkpoint-pending'
                 ),
+            }
+        # Non-owner metadata override (tenant_admin / auditor) MUST NOT expose plaintext conversation entries.
+        if row[1] != caller_principal_id:
+            return {
+                'session_id': session_id,
+                'tenant_id': row[0],
+                'principal_id': row[1],
+                'grant_id': row[2],
+                'state': row[3],
+                'deletion_state': row[4],
+                'version': int(row[6]),
+                'active_leaf_id': row[5],
+                'entries': [],
+                'active_path': [],
             }
         rows = self._session_db.execute(
             """
@@ -3291,6 +3307,7 @@ class SqliteAgentStoreBundle:
         if already_deleted_resp is not None:
             if needs_checkpoint_recovery or self._has_remaining_session_tool_claims(tenant_id=session_tenant_id, session_id=session_id):
                 self._finalize_erasure_checkpoint(session_id, target_proof_version=recovery_target_version)
+                already_deleted_resp['erasure_proof_version'] = recovery_target_version
             return already_deleted_resp
 
         final_winner_resp: Optional[dict] = None

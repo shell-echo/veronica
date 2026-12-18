@@ -690,6 +690,9 @@ class PostgresAgentStoreBundle:
                 'CREATE INDEX IF NOT EXISTS idx_bp01_agent_session_entries_tss ON bp01_agent_session_entries (tenant_id, session_id, created_seq)'
             )
             await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp01_agent_session_entries_parent ON bp01_agent_session_entries (tenant_id, session_id, parent_entry_id)'
+            )
+            await self._conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS bp01_agent_run_intents (
                     tenant_id TEXT NOT NULL,
@@ -1068,7 +1071,8 @@ class PostgresAgentStoreBundle:
                     """
                     SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
                            response_digest, usage_entry_digest, error_code, receipt_digest,
-                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at,
+                           EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
                     FROM bp01_agent_turn_log
                     WHERE tenant_id = $1 AND turn_id = $2
                     FOR UPDATE
@@ -1076,7 +1080,9 @@ class PostgresAgentStoreBundle:
                     self._tenant_id,
                     turn_id,
                 )
-                now_val = float(time.time() if now_ts is None else now_ts)
+                row_map = dict(row) if row is not None else None
+                db_now = row_map.get('db_now') if row_map is not None else None
+                now_val = float(now_ts) if now_ts is not None else float(db_now if db_now is not None else time.time())
                 if (
                     row is None
                     or row['status'] != 'pending'
@@ -1089,25 +1095,45 @@ class PostgresAgentStoreBundle:
                     return self._pg_turn_row_to_dict(row)
                 if row['dispatch_state'] != 'not_dispatched':
                     raise ValueError('agent-execution-fenced')
-                updated = await conn.fetchrow(
-                    """
-                    UPDATE bp01_agent_turn_log
-                    SET dispatch_state = 'dispatched',
-                        lease_expires_at = $5
-                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
-                      AND dispatch_state = 'not_dispatched' AND execution_id = $3
-                      AND owner_epoch = $4 AND lease_expires_at > $6
-                    RETURNING turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
-                              response_digest, usage_entry_digest, error_code, receipt_digest,
-                              execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
-                    """,
-                    self._tenant_id,
-                    turn_id,
-                    execution_id,
-                    int(owner_epoch),
-                    float(lease_expires_at),
-                    now_val,
-                )
+                if now_ts is None:
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_turn_log
+                        SET dispatch_state = 'dispatched',
+                            lease_expires_at = $5
+                        WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                          AND dispatch_state = 'not_dispatched' AND execution_id = $3
+                          AND owner_epoch = $4 AND lease_expires_at > EXTRACT(EPOCH FROM clock_timestamp())
+                        RETURNING turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                                  response_digest, usage_entry_digest, error_code, receipt_digest,
+                                  execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                        execution_id,
+                        int(owner_epoch),
+                        float(lease_expires_at),
+                    )
+                else:
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_turn_log
+                        SET dispatch_state = 'dispatched',
+                            lease_expires_at = $5
+                        WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                          AND dispatch_state = 'not_dispatched' AND execution_id = $3
+                          AND owner_epoch = $4 AND lease_expires_at > $6
+                        RETURNING turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
+                                  response_digest, usage_entry_digest, error_code, receipt_digest,
+                                  execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                        execution_id,
+                        int(owner_epoch),
+                        float(lease_expires_at),
+                        now_val,
+                    )
                 if updated is None:
                     raise ValueError('agent-execution-fenced')
                 return self._pg_turn_row_to_dict(updated)
@@ -1132,23 +1158,40 @@ class PostgresAgentStoreBundle:
                 )
                 if locked is None:
                     raise ValueError('agent-execution-fenced')
-                now_val = float(time.time() if now_ts is None else now_ts)
-                row = await conn.fetchrow(
-                    """
-                    UPDATE bp01_agent_turn_log
-                    SET lease_expires_at = $5
-                    WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
-                      AND dispatch_state IN ('not_dispatched', 'dispatched')
-                      AND execution_id = $3 AND owner_epoch = $4 AND lease_expires_at > $6
-                    RETURNING turn_id
-                    """,
-                    self._tenant_id,
-                    turn_id,
-                    execution_id,
-                    int(owner_epoch),
-                    float(lease_expires_at),
-                    now_val,
-                )
+                if now_ts is None:
+                    row = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_turn_log
+                        SET lease_expires_at = $5
+                        WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                          AND dispatch_state IN ('not_dispatched', 'dispatched')
+                          AND execution_id = $3 AND owner_epoch = $4
+                          AND lease_expires_at > EXTRACT(EPOCH FROM clock_timestamp())
+                        RETURNING turn_id
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                        execution_id,
+                        int(owner_epoch),
+                        float(lease_expires_at),
+                    )
+                else:
+                    row = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_turn_log
+                        SET lease_expires_at = $5
+                        WHERE tenant_id = $1 AND turn_id = $2 AND status = 'pending'
+                          AND dispatch_state IN ('not_dispatched', 'dispatched')
+                          AND execution_id = $3 AND owner_epoch = $4 AND lease_expires_at > $6
+                        RETURNING turn_id
+                        """,
+                        self._tenant_id,
+                        turn_id,
+                        execution_id,
+                        int(owner_epoch),
+                        float(lease_expires_at),
+                        float(now_ts),
+                    )
                 if row is None:
                     raise ValueError('agent-execution-fenced')
 
@@ -1192,7 +1235,8 @@ class PostgresAgentStoreBundle:
                     """
                     SELECT turn_id, grant_id, tenant_id, work_order_id, status, request_digest,
                            response_digest, usage_entry_digest, error_code, receipt_digest,
-                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at
+                           execution_id, owner_id, owner_epoch, dispatch_state, lease_expires_at,
+                           EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
                     FROM bp01_agent_turn_log
                     WHERE tenant_id = $1 AND turn_id = $2
                     FOR UPDATE
@@ -1200,7 +1244,9 @@ class PostgresAgentStoreBundle:
                     self._tenant_id,
                     turn_id,
                 )
-                now_val = float(time.time() if now_ts is None else now_ts)
+                row_map = dict(row) if row is not None else None
+                db_now = row_map.get('db_now') if row_map is not None else None
+                now_val = float(now_ts) if now_ts is not None else float(db_now if db_now is not None else time.time())
                 if row is None or row['status'] != 'pending':
                     return None
                 lease_exp = float(row['lease_expires_at'])
@@ -1801,7 +1847,7 @@ class PostgresAgentStoreBundle:
                 await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lock_keys[0], lock_keys[1])
                 res = await conn.fetchrow(
                     """
-                    SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                    SELECT turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                     FROM bp03r1_agent_budget_reservations
                     WHERE tenant_id = $1 AND turn_id = $2
                     FOR UPDATE
@@ -1817,7 +1863,7 @@ class PostgresAgentStoreBundle:
                         UPDATE bp03r1_agent_budget_reservations
                         SET state = 'unresolved', reason = 'reservation-identity-mismatch'
                         WHERE tenant_id = $1 AND turn_id = $2
-                        RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                        RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                         """,
                         self._tenant_id,
                         turn_id,
@@ -1835,7 +1881,7 @@ class PostgresAgentStoreBundle:
                             UPDATE bp03r1_agent_budget_reservations
                             SET state = 'settled', observed_usage = TRUE, reason = 'settled-from-ledger'
                             WHERE tenant_id = $1 AND turn_id = $2
-                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                             """,
                             self._tenant_id,
                             turn_id,
@@ -1849,7 +1895,7 @@ class PostgresAgentStoreBundle:
                             UPDATE bp03r1_agent_budget_reservations
                             SET observed_usage = TRUE
                             WHERE tenant_id = $1 AND turn_id = $2
-                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                            RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                             """,
                             self._tenant_id,
                             turn_id,
@@ -1869,7 +1915,7 @@ class PostgresAgentStoreBundle:
                     UPDATE bp03r1_agent_budget_reservations
                     SET state = $3, observed_usage = $4, reason = $5
                     WHERE tenant_id = $1 AND turn_id = $2
-                    RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason
+                    RETURNING turn_id, grant_id, tenant_id, execution_id, reserved_tokens, state, observed_usage, reason, owner_epoch
                     """,
                     self._tenant_id,
                     turn_id,
@@ -2238,7 +2284,8 @@ class PostgresAgentStoreBundle:
 
     async def _migrate_pg_legacy_sessions(self) -> None:
         rows = await self._conn.fetch(
-            'SELECT tenant_id, session_id, state, deletion_state, system_prompt, active_leaf_id FROM bp01_agent_sessions'
+            'SELECT tenant_id, session_id, state, deletion_state, system_prompt, active_leaf_id FROM bp01_agent_sessions WHERE tenant_id = $1',
+            self._tenant_id,
         )
         for r in rows:
             rm = dict(r)
@@ -2700,6 +2747,20 @@ class PostgresAgentStoreBundle:
                     'tombstone_digest': rm['tombstone_digest'],
                     'erasure_guarantee': 'postgresql-logical-delete-tombstone',
                 }
+            # Non-owner metadata override (tenant_admin / auditor) MUST NOT expose plaintext conversation entries.
+            if rm['principal_id'] != caller_principal_id:
+                return {
+                    'session_id': session_id,
+                    'tenant_id': rm['tenant_id'],
+                    'principal_id': rm['principal_id'],
+                    'grant_id': rm['grant_id'],
+                    'state': rm['state'],
+                    'deletion_state': del_state,
+                    'version': int(rm.get('version', 1)),
+                    'active_leaf_id': rm.get('active_leaf_id'),
+                    'entries': [],
+                    'active_path': [],
+                }
             rows = await conn.fetch(
                 """
                 SELECT entry_id, session_id, tenant_id, parent_entry_id, entry_kind, turn_id,
@@ -2944,14 +3005,14 @@ class PostgresAgentStoreBundle:
             raise PermissionError('agent-session-tenant-mismatch')
         if not isinstance(execution_id, str) or not execution_id.strip():
             raise ValueError('agent-invalid-execution-id')
-        now_val = float(time.time())
 
         async def _op(conn: Any) -> None:
             async with conn.transaction():
                 row = await conn.fetchrow(
                     """
                     SELECT tenant_id, principal_id, state, deletion_state, version, active_leaf_id,
-                           active_turn_exec_id, active_turn_lease_until
+                           active_turn_exec_id, active_turn_lease_until,
+                           EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
                     FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
                     FOR UPDATE
                     """,
@@ -2970,7 +3031,7 @@ class PostgresAgentStoreBundle:
                     raise ValueError('agent-session-cas-conflict')
                 cur_exec = rm.get('active_turn_exec_id') or ''
                 cur_exp = float(rm.get('active_turn_lease_until') or 0.0)
-                now_val = float(time.time())
+                now_val = float(rm['db_now']) if rm.get('db_now') is not None else float(time.time())
                 if cur_exec and cur_exec != execution_id and cur_exp > now_val:
                     raise ValueError('agent-session-cas-conflict')
                 updated = await conn.fetchrow(
@@ -2979,6 +3040,11 @@ class PostgresAgentStoreBundle:
                     SET active_turn_exec_id = $3, active_turn_lease_until = $4
                     WHERE tenant_id = $1 AND session_id = $2 AND state = 'active' AND deletion_state = 'active'
                       AND version = $5 AND active_leaf_id IS NOT DISTINCT FROM $6
+                      AND (
+                          active_turn_exec_id = ''
+                          OR active_turn_exec_id = $3
+                          OR active_turn_lease_until <= EXTRACT(EPOCH FROM clock_timestamp())
+                      )
                     RETURNING session_id
                     """,
                     self._tenant_id,
@@ -3002,12 +3068,12 @@ class PostgresAgentStoreBundle:
     ) -> bool:
         if not isinstance(execution_id, str) or not execution_id.strip():
             return False
-        now_val = float(time.time())
 
         async def _op(conn: Any) -> bool:
             row = await conn.fetchrow(
                 """
-                SELECT state, deletion_state, version, active_turn_exec_id, active_turn_lease_until
+                SELECT state, deletion_state, version, active_turn_exec_id, active_turn_lease_until,
+                       EXTRACT(EPOCH FROM clock_timestamp()) AS db_now
                 FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
                 """,
                 self._tenant_id,
@@ -3021,6 +3087,7 @@ class PostgresAgentStoreBundle:
                 return False
             if int(rm.get('version', 1)) != int(expected_version) or rm.get('active_turn_exec_id') != execution_id:
                 return False
+            now_val = float(rm['db_now']) if rm.get('db_now') is not None else float(time.time())
             if float(rm.get('active_turn_lease_until') or 0.0) <= now_val:
                 return False
             return True
@@ -3176,8 +3243,9 @@ class PostgresAgentStoreBundle:
                 row = await conn.fetchrow(
                     """
                     SELECT tenant_id, principal_id, grant_id, state, deletion_state,
-                           version, erased_message_count, deleted_by_principal_id,
-                           deleted_reason, tombstone_digest, erasure_proof_version
+                           version, erased_message_count, deleted_entry_count,
+                           deleted_by_principal_id, deleted_reason, tombstone_digest,
+                           erasure_proof_version
                     FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2
                     FOR UPDATE
                     """,
@@ -3238,6 +3306,7 @@ class PostgresAgentStoreBundle:
                         'grant_id': rm['grant_id'],
                         'state': 'deleted',
                         'deletion_state': 'deleted',
+                        'version': int(rm.get('version', 1)),
                         'message_count': 0,
                         'erased_message_count': int(rm['erased_message_count']),
                         'erased_entry_count': int(rm.get('deleted_entry_count') or 0),
@@ -3478,6 +3547,16 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
     def __init__(self, dsn: str, *, connect_timeout: float = 10.0) -> None:
         super().__init__(dsn, 'veronica-pg-platform', connect_timeout=connect_timeout)
         self._held_locks: dict = {}
+        self._scope_locks_guard = threading.Lock()
+        self._scope_locks: dict = {}
+
+    def _get_scope_lock(self, keys: Tuple[int, int]) -> threading.RLock:
+        with self._scope_locks_guard:
+            lock = self._scope_locks.get(keys)
+            if lock is None:
+                lock = threading.RLock()
+                self._scope_locks[keys] = lock
+            return lock
 
     def __repr__(self) -> str:
         return f"PostgresPlatformStateStore(dsn={self._redacted!r})"
@@ -3535,56 +3614,71 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
     def _scoped_advisory_lock(self, scope: str, *, wait_timeout: Optional[float] = None) -> Iterator[None]:
         lock_wait = self._timeout if wait_timeout is None else float(wait_timeout)
         keys = _advisory_lock_keys(scope)
-        with self._op_guard:
-            depth = self._held_locks.get(keys, 0)
+        local_lock = self._get_scope_lock(keys)
+        with local_lock:
             acquired_here = False
-            if depth == 0:
-                for attempt in range(2):
-                    conn = self._ensure_connected()
-                    try:
-                        self._run(
-                            self._acquire_advisory_lock_bounded(conn, keys[0], keys[1], lock_wait),
-                            timeout=lock_wait + self._timeout,
-                        )
+            deadline = time.monotonic() + lock_wait
+            while True:
+                with self._op_guard:
+                    depth = self._held_locks.get(keys, 0)
+                    if depth > 0:
+                        self._ensure_connected()
+                        self._held_locks[keys] = depth + 1
                         break
-                    except _TIMEOUT_ERRORS as exc:
-                        if str(exc) != 'postgres-advisory-lock-timeout' and not self._held_locks:
-                            self._drop_connection()
-                        raise
-                    except BaseException as exc:
-                        stale = _is_stale_connection_error(exc, conn)
-                        if not self._held_locks:
-                            self._drop_connection()
-                            if attempt == 0 and stale and not self._closed:
-                                continue
-                        raise
-                acquired_here = True
-            else:
-                self._ensure_connected()
-            self._held_locks[keys] = depth + 1
+                    got_lock = False
+                    for attempt in range(2):
+                        conn = self._ensure_connected()
+                        try:
+                            got_lock = bool(
+                                self._run(
+                                    conn.fetchval('SELECT pg_try_advisory_lock($1, $2)', keys[0], keys[1]),
+                                    timeout=min(lock_wait + self._timeout, self._timeout * 2),
+                                )
+                            )
+                            break
+                        except _TIMEOUT_ERRORS:
+                            if not self._held_locks:
+                                self._drop_connection()
+                            raise
+                        except BaseException as exc:
+                            stale = _is_stale_connection_error(exc, conn)
+                            if not self._held_locks:
+                                self._drop_connection()
+                                if attempt == 0 and stale and not self._closed:
+                                    continue
+                            raise
+                    if got_lock:
+                        self._held_locks[keys] = 1
+                        acquired_here = True
+                        break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('postgres-advisory-lock-timeout')
+                time.sleep(min(0.02, remaining))
             try:
                 yield
             finally:
-                new_depth = self._held_locks.get(keys, 1) - 1
-                if new_depth <= 0:
-                    self._held_locks.pop(keys, None)
-                else:
-                    self._held_locks[keys] = new_depth
-                if acquired_here and new_depth <= 0 and not self._closed and self._conn is not None:
-                    if _is_conn_closed(self._conn):
-                        if not self._held_locks:
-                            self._drop_connection()
+                with self._op_guard:
+                    new_depth = self._held_locks.get(keys, 1) - 1
+                    if new_depth <= 0:
+                        self._held_locks.pop(keys, None)
                     else:
-                        try:
-                            unlocked = self._run(
-                                self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', keys[0], keys[1]),
-                                timeout=min(self._timeout, 5.0),
-                            )
-                            if unlocked is not True and not self._held_locks:
-                                self._drop_connection()
-                        except Exception:
+                        self._held_locks[keys] = new_depth
+                    if acquired_here and new_depth <= 0 and not self._closed and self._conn is not None:
+                        if _is_conn_closed(self._conn):
                             if not self._held_locks:
                                 self._drop_connection()
+                        else:
+                            try:
+                                unlocked = self._run(
+                                    self._conn.fetchval('SELECT pg_advisory_unlock($1, $2)', keys[0], keys[1]),
+                                    timeout=min(self._timeout, 5.0),
+                                )
+                                if unlocked is not True and not self._held_locks:
+                                    self._drop_connection()
+                            except Exception:
+                                if not self._held_locks:
+                                    self._drop_connection()
 
     @contextlib.contextmanager
     def workorder_lock(self, tenant_id: str, work_order_id: str) -> Iterator[None]:
@@ -3893,12 +3987,9 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
                     raise RuntimeError('nonce-store-existing-table-unlogged-migration-required')
 
     def active_nonce_count(self) -> int:
-        now_sec = int(time.time())
-
         async def _op(conn: Any) -> int:
             val = await conn.fetchval(
-                'SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1',
-                now_sec,
+                'SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
             )
             return int(val or 0)
 
@@ -3911,8 +4002,6 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             raise ValueError('nonce-store-invalid-timestamp')
         if type(ttl_seconds) is not int or ttl_seconds <= 0:
             raise ValueError('nonce-store-invalid-ttl')
-        now_sec = int(time.time())
-        expires_at = max(now_sec, timestamp) + ttl_seconds
 
         async def _op(conn: Any) -> bool:
             self._ops += 1
@@ -3924,45 +4013,61 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
                         _NONCE_CAPACITY_LOCK_KEYS[1],
                     )
                     if self._ops % self._sweep_interval == 0:
-                        await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                        await conn.execute(
+                            'DELETE FROM veronica_replay_nonces WHERE expires_at < EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
+                        )
                     cur_cnt = int(
-                        (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
+                        (
+                            await conn.fetchval(
+                                'SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
+                            )
+                        )
+                        or 0
                     )
                     if cur_cnt >= self._max_entries:
-                        await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                        await conn.execute(
+                            'DELETE FROM veronica_replay_nonces WHERE expires_at < EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
+                        )
                         cur_cnt = int(
-                            (await conn.fetchval('SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= $1', now_sec)) or 0
+                            (
+                                await conn.fetchval(
+                                    'SELECT COUNT(*) FROM veronica_replay_nonces WHERE expires_at >= EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
+                                )
+                            )
+                            or 0
                         )
                         if cur_cnt >= self._max_entries:
                             raise RuntimeError('nonce-store-capacity-exceeded')
                     row = await conn.fetchrow(
                         """
                         INSERT INTO veronica_replay_nonces (nonce_key, expires_at)
-                        VALUES ($1, $2)
+                        VALUES ($1, GREATEST(EXTRACT(EPOCH FROM clock_timestamp())::BIGINT, $2::BIGINT) + $3::BIGINT)
                         ON CONFLICT (nonce_key) DO UPDATE
                             SET expires_at = EXCLUDED.expires_at
-                            WHERE veronica_replay_nonces.expires_at < $3
+                            WHERE veronica_replay_nonces.expires_at < EXTRACT(EPOCH FROM clock_timestamp())::BIGINT
                         RETURNING nonce_key
                         """,
                         nonce_key,
-                        expires_at,
-                        now_sec,
+                        timestamp,
+                        ttl_seconds,
                     )
                     return row is not None
             if self._ops % self._sweep_interval == 0:
-                await conn.execute('DELETE FROM veronica_replay_nonces WHERE expires_at < $1', now_sec)
+                await conn.execute(
+                    'DELETE FROM veronica_replay_nonces WHERE expires_at < EXTRACT(EPOCH FROM clock_timestamp())::BIGINT'
+                )
             row = await conn.fetchrow(
                 """
                 INSERT INTO veronica_replay_nonces (nonce_key, expires_at)
-                VALUES ($1, $2)
+                VALUES ($1, GREATEST(EXTRACT(EPOCH FROM clock_timestamp())::BIGINT, $2::BIGINT) + $3::BIGINT)
                 ON CONFLICT (nonce_key) DO UPDATE
                     SET expires_at = EXCLUDED.expires_at
-                    WHERE veronica_replay_nonces.expires_at < $3
+                    WHERE veronica_replay_nonces.expires_at < EXTRACT(EPOCH FROM clock_timestamp())::BIGINT
                 RETURNING nonce_key
                 """,
                 nonce_key,
-                expires_at,
-                now_sec,
+                timestamp,
+                ttl_seconds,
             )
             return row is not None
 

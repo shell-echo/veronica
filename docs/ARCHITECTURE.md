@@ -40,19 +40,19 @@ Upstream blueprints and contracts define isolation boundaries and fail-closed in
 
 When `--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE` is configured, Veronica enforces explicit per-role permissions alongside mandatory tenant scoping:
 
-| Capability | `tenant_admin` | `agent_operator` | `auditor` |
-| :--- | :---: | :---: | :---: |
-| Read WorkOrders | ✓ | — | ✓ |
-| Execute WorkOrders | ✓ | — | — |
-| Audit WorkOrders | ✓ | — | ✓ |
-| Discover / Read Modules | ✓ | — | ✓ |
-| Admit / Deprecate / Revoke Modules | ✓ | — | — |
-| Invoke Admitted Modules | ✓ | ✓ | — |
-| Audit Modules | ✓ | — | ✓ |
-| Read Agent Grants | ✓ | ✓ | ✓ |
-| Manage Agent Grants | ✓ | — | — |
-| Execute Agent Turns & Erase Sessions | ✓ | ✓ | — |
-| Audit Agent Ledger & Erasure | ✓ | ✓ | ✓ |
+| Capability | `tenant_admin` | `agent_operator` | `workorder_operator` | `module_operator` | `auditor` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Read WorkOrders | ✓ | — | ✓ | — | ✓ |
+| Execute WorkOrders | ✓ | — | ✓ | — | — |
+| Audit WorkOrders | ✓ | — | ✓ | — | ✓ |
+| Discover / Read Modules | ✓ | — | — | ✓ | ✓ |
+| Admit / Deprecate / Revoke Modules | ✓ | — | — | ✓ | — |
+| Invoke Admitted Modules | ✓ | ✓ | — | ✓ | — |
+| Audit Modules | ✓ | — | — | ✓ | ✓ |
+| Read Agent Grants | ✓ | ✓ | — | — | ✓ |
+| Manage Agent Grants | ✓ | — | — | — | — |
+| Execute Agent Turns & Erase Sessions | ✓ | ✓ | — | — | — |
+| Audit Agent Ledger & Erasure | ✓ | ✓ | — | — | ✓ |
 
 Note that `agent_operator` holds `module:invoke` (used by Agent tool calls and MCP `tools/call`) without holding `module:read` (used by module listing and MCP `tools/list`).
 
@@ -62,7 +62,7 @@ Note that `agent_operator` holds `module:invoke` (used by Agent tool calls and M
 
 - **WorkOrder Independent Stores**: Each WorkOrder spans 17 independent domain SQLite databases under strict owner metadata integrity (`workorder_owner.json`). Shared snapshots validate non-empty SQLite magic headers, hold `SHARED` read transactions across fast-path captures, and fall back to SQLite's `Online Backup` API + `PRAGMA quick_check` whenever concurrent writes or WAL shifts occur.
 - **Agent Split-Commit Crash Reconciliation (`BP03R1` ↔ `BP01`)**: Atomic `BP03R1` budget reservations (`agent_budget_reservations`), monotonic SQL/PG `turn_id` sequences (`agent_turn_seq`), lease/epoch fencing, and atomic tool-call deduplication (`agent_tool_call_claims`) pair with `BP01` pending turn logs so mid-flight crashes or stale workers reconcile idempotently without double spending or bypassing hard circuit breakers. Pre-existing pending rows from legacy databases migrate conservatively as `'legacy_unknown'` and are reclaimed cleanly.
-- **Branching Tree Sessions & Proof-Versioned Full-Tree Erasure (`BP03R2` v2)**: Sessions maintain append-only DAG entries (`agent_session_entries`, `parent_entry_id`, `active_leaf_id`) protected by null-safe `version` CAS, incomplete-tool-call branch guards, and tri-split `reasoning_content` isolation (never leaked to logs, metrics, audit exports, or unexposed client responses). SQLite session deletion persists `deletion_state='deleting'` -> `'deleted'` (`erasure_checkpoint_verified=0`, `erasure_proof_version=2` marking the v2 full-tree tombstone format), enables `PRAGMA secure_delete = ON`, fails closed if an active reader blocks `PRAGMA wal_checkpoint(TRUNCATE)`, demotes legacy/intermediate unproven rows safely, deletes the entire session tree + entries + `bp03r2_tombstone_v2`, and writes `erasure_checkpoint_verified=1` upon checkpoint confirmation. PostgreSQL executes transactional full-tree deletion with tamper-evident v2 tombstones (`postgresql-logical-delete-tombstone`).
+- **Branching Tree Sessions & Proof-Versioned Full-Tree Erasure (`BP03R2` v2)**: Sessions maintain append-only DAG entries (`agent_session_entries`, `parent_entry_id`, `active_leaf_id`) protected by null-safe `version` CAS, incomplete-tool-call branch guards, and tri-split `reasoning_content` isolation (never leaked to logs, metrics, audit exports, or unexposed client responses). SQLite session deletion persists `deletion_state='deleting'` -> `'deleted'` (`erasure_checkpoint_verified=0`, `erasure_proof_version=2`), enables `PRAGMA secure_delete = ON`, fails closed if an active reader blocks `PRAGMA wal_checkpoint(TRUNCATE)`, demotes legacy/intermediate unproven rows safely, purges the entire session tree and entries while writing a v2 tombstone (`veronica-bp03r2-session-tree-tombstone-v2`), and writes `erasure_checkpoint_verified=1` upon checkpoint confirmation. PostgreSQL executes transactional full-tree deletion with tamper-evident v2 tombstones (`postgresql-logical-delete-tombstone`).
 - **Realtime Streaming, WebSocket & Controlled WebRTC Broker Boundary**: Pure-stdlib SSE streaming (bounded ASGI `queue.Queue` backpressure + slow-consumer timeouts + cooperative disconnect/cancel propagation) works across Chat Completions, Responses API, and Session turns. `MultiTenantAsgiAdapter` adds pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`) with pre-accept `Origin`, forbidden query-secret, concurrent-connection, and `X-Veronica-Sig-Version: 2` enforcement (noting locked A2/A3 `uvicorn` wheels omit `websockets`/`wsproto`). Real-time media/DataChannel WebRTC stays decoupled behind an external **Realtime Session Broker** architectural boundary.
 - **Planned Interactive Execution Boundary**: Future low-latency voice and desktop-control integrations keep WebRTC/WebSocket media transport in external **Realtime Session Brokers** and OS capture/input/overlay drivers in external **Desktop Control Sandboxes** (with immediate local human-takeover stop independent of network/control-plane ACK). Veronica remains the zero-dependency **Governance Control Plane**—enforcing bounded session leases, shared `BP03R1` continuous budget windows/checkpoints (rejecting strict hard-budget claims where unbounded client-direct streams lack enforceable consumption caps), monotonic `ControlEpoch` takeover fencing with one-time `ActionPermit`s, separate observe/guide/input RBAC scopes, and `BP03R2` raw-media zero-core-persistence—subject to upstream `Blueprint -> Contract` governance and independent verification before activation.
 - **Multi-Replica PostgreSQL Option A3**: Uses `pg_advisory_lock` per tenant/workorder and grant-scoped `pg_advisory_xact_lock` for cross-replica fencing, optimistic CAS versioning for shared WorkOrder/Module snapshots, and `pg_advisory_xact_lock` for bounded Nonce capacity. Startup checks validate `veronica_replay_nonces` durability (failing closed on un-migrated `UNLOGGED` tables).

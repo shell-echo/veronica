@@ -186,6 +186,3 @@ class HmacSignatureAdapter:
             )
         except PermissionError as exc:
             raise SignatureVerificationError(str(exc)) from exc
-
-    def close(self) -> None:
-        self._verifier.close()

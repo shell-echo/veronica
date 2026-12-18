@@ -73,6 +73,8 @@ _SUBPROCESS_BOOTSTRAP = (
     '    out = json.dumps({"ok": True, "result": res}, ensure_ascii=False)\n'
     'except PermissionError as exc:\n'
     '    out = json.dumps({"ok": False, "error_type": "PermissionError", "error": str(exc)}, ensure_ascii=False)\n'
+    'except FileNotFoundError as exc:\n'
+    '    out = json.dumps({"ok": False, "error_type": "FileNotFoundError", "error": str(exc)}, ensure_ascii=False)\n'
     'except ValueError as exc:\n'
     '    out = json.dumps({"ok": False, "error_type": "ValueError", "error": str(exc)}, ensure_ascii=False)\n'
     'except Exception as exc:\n'
@@ -84,7 +86,7 @@ _SUBPROCESS_BOOTSTRAP = (
 
 
 def _canonical_digest(obj: dict) -> str:
-    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
@@ -134,7 +136,7 @@ class GovernedModuleHost:
         raw_mode = (
             execution_isolation
             if execution_isolation is not None
-            else (os.environ.get(MODULE_ISOLATION_ENV_VAR, '').strip() or 'in_process')
+            else (os.environ.get(MODULE_ISOLATION_ENV_VAR, '').strip() or 'subprocess')
         )
         if raw_mode not in ALLOWED_EXECUTION_ISOLATION_MODES:
             raise ValueError(f'module-invalid-execution-isolation:{raw_mode}')
@@ -518,6 +520,17 @@ class GovernedModuleHost:
         ws_root = os.environ.get('VERONICA_WORKSPACE_SEARCH_ROOT')
         if ws_root is not None:
             clean_env['VERONICA_WORKSPACE_SEARCH_ROOT'] = ws_root
+
+        # Prevent json.dumps from silently coercing Python tuples into JSON arrays across subprocess IPC.
+        stack: list[object] = [payload]
+        while stack:
+            cur = stack.pop()
+            if isinstance(cur, tuple):
+                raise ValueError(f'module-payload-not-strict-json:{mod_id}:tuple')
+            if isinstance(cur, dict):
+                stack.extend(cur.values())
+            elif isinstance(cur, list):
+                stack.extend(cur)
         try:
             payload_json = json.dumps(payload, ensure_ascii=False)
         except Exception as exc:
@@ -628,6 +641,8 @@ class GovernedModuleHost:
         err_msg = str(envelope.get('error') or f'module-subprocess-error:{mod_id}')
         if err_type == 'PermissionError':
             raise PermissionError(err_msg)
+        if err_type == 'FileNotFoundError':
+            raise FileNotFoundError(err_msg)
         if err_type == 'ValueError':
             raise ValueError(err_msg)
         raise RuntimeError(err_msg)

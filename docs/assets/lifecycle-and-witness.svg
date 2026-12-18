@@ -49,7 +49,7 @@
 
     <rect x="46" y="348" width="292" height="44" rx="8" fill="#E0E7FF" stroke="#4338CA" stroke-width="1.2"/>
     <text x="192" y="366" text-anchor="middle" class="step-title" fill="#1E1B4B">5. Verifiable Tombstone Record</text>
-    <text x="192" y="382" text-anchor="middle" class="step-sub" fill="#3730A3">SQLite Proof v1 / PostgreSQL Logical Tombstone</text>
+    <text x="192" y="382" text-anchor="middle" class="step-sub" fill="#3730A3">SQLite Proof v2 / PostgreSQL Logical Tombstone</text>
   </g>
 
   <!-- COLUMN 2: GOVERNED MODULE LIFECYCLE -->

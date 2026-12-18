@@ -33,6 +33,8 @@ async def _asgi_req(
     tenant: str,
     principal: str,
     body: Optional[dict] = None,
+    *,
+    sig_version: int = 1,
 ) -> tuple:
     raw = json.dumps(body).encode('utf-8') if body is not None else b''
     hdrs = sign_interservice_headers(
@@ -41,6 +43,7 @@ async def _asgi_req(
         path,
         raw,
         extra_headers={'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal},
+        sig_version=sig_version,
     )
     if body is not None:
         hdrs['Content-Type'] = 'application/json'
@@ -285,6 +288,37 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                 self.assertEqual(saud['system_prompt'], '')
                 self.assertNotIn('PRIVATE_USER_TEXT', json.dumps(saud))
                 self.assertNotIn('PRIVATE_RBAC_PROMPT', json.dumps(saud))
+                # Auditor session listing must not leak system_prompt
+                st_slist_aud, slist_aud = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions',
+                    'tenant-sec', 'p-audit',
+                ))
+                self.assertEqual(st_slist_aud, 200)
+                self.assertNotIn('PRIVATE_RBAC_PROMPT', json.dumps(slist_aud))
+                for s_item in slist_aud.get('sessions', []):
+                    self.assertNotIn('system_prompt', s_item)
+                # /tree isolation: owner sees entries; peer agent_operator gets 403; auditor/admin get metadata only
+                st_tree_own, tree_own = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1/tree',
+                    'tenant-sec', 'p-agent', sig_version=2,
+                ))
+                self.assertEqual(st_tree_own, 200)
+                self.assertIn('PRIVATE_USER_TEXT', json.dumps(tree_own))
+                st_tree_peer, _ = asyncio.run(_asgi_req(
+                    app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1/tree',
+                    'tenant-sec', 'p-agent-2', sig_version=2,
+                ))
+                self.assertEqual(st_tree_peer, 403)
+                for priv_caller in ('p-audit', 'p-admin'):
+                    st_tree_priv, tree_priv = asyncio.run(_asgi_req(
+                        app, secret, 'GET', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1/tree',
+                        'tenant-sec', priv_caller, sig_version=2,
+                    ))
+                    self.assertEqual(st_tree_priv, 200)
+                    self.assertEqual(tree_priv['entries'], [])
+                    self.assertEqual(tree_priv['active_path'], [])
+                    self.assertNotIn('PRIVATE_USER_TEXT', json.dumps(tree_priv))
+                    self.assertNotIn('PRIVATE_RBAC_PROMPT', json.dumps(tree_priv))
                 st_sdel_aud, _ = asyncio.run(_asgi_req(
                     app, secret, 'DELETE', '/v1/tenants/tenant-sec/agent/sessions/s-rbac-1',
                     'tenant-sec', 'p-audit', {'reason': 'auditor-forbidden'},
@@ -329,8 +363,22 @@ class TestMultiTenantRbacPolicy(unittest.TestCase):
                     },
                 ))
                 self.assertEqual(st_post_rev, 403)
+
+                # 8. Readiness probe reflects RUNNING -> DRAINING -> CLOSED lifecycle transitions
+                r_ok, r_pay = rt.readiness()
+                self.assertTrue(r_ok)
+                self.assertNotIn('lifecycle', r_pay['checks'])
+                rt.begin_drain()
+                r_drain, r_drain_pay = rt.readiness()
+                self.assertFalse(r_drain)
+                self.assertEqual(r_drain_pay['status'], 'not_ready')
+                self.assertEqual(r_drain_pay['checks']['lifecycle'], 'draining')
             finally:
                 rt.close()
+            r_closed, r_closed_pay = rt.readiness()
+            self.assertFalse(r_closed)
+            self.assertEqual(r_closed_pay['status'], 'not_ready')
+            self.assertEqual(r_closed_pay['checks']['lifecycle'], 'closed')
 
 
 if __name__ == '__main__':

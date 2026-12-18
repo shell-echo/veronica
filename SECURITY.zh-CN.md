@@ -1,4 +1,4 @@
-<p align="right"><a href="SECURITY.md"><strong>English</strong></a> · <a href="SECURITY.zh-CN.md">简体中文</a></p>
+<p align="right"><a href="SECURITY.md">English</a> · <a href="SECURITY.zh-CN.md"><strong>简体中文</strong></a></p>
 
 # 安全策略（Security Policy）
 
@@ -15,7 +15,7 @@
 
 - **内置模块与不可信第三方代码**：内置模块属于经过审计的可信模块；即使开启 `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess`（提供环境剥离、超时终止、输出体积限制与 `killpg` 进程组回收），运行不受信任的第三方代码仍需依赖外部容器、沙箱或微虚拟机作为强隔离边界。
 - **正式治理标志边界**：工程自检输出客观可复验的候选证据，并保持正式治理边界标志诚实（`prototype_only=true`、`production_approved=false`，详见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
-- **PostgreSQL 擦除语义**：SQLite 模式下依赖 `PRAGMA secure_delete = ON`、WAL 截断检查点校验及 `erasure_proof_version` 证明版本返回擦除回执；PostgreSQL 模式下执行消息与提示词原子清空并留存防篡改逻辑墓碑（`postgresql-logical-delete-tombstone`），历史 MVCC 多版本元组及备份快照回收须配合数据库 `VACUUM` 与备份保留策略治理。
+- **PostgreSQL 擦除语义**：SQLite 模式下依赖 `PRAGMA secure_delete = ON`、WAL 截断检查点校验（`sqlite-secure-delete-and-wal-checkpoint`）及 `erasure_proof_version` 证明版本返回擦除回执；PostgreSQL 模式下执行消息与提示词原子清空并留存防篡改逻辑墓碑（`postgresql-logical-delete-tombstone`），历史 MVCC 多版本元组及备份快照回收须配合数据库 `VACUUM` 与备份保留策略治理。
 
 ---
 

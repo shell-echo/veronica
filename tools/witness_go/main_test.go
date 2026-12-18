@@ -1860,6 +1860,52 @@ func TestVerifySignedGateBundleEd25519PositiveAndNegative(t *testing.T) {
 	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", krPath, bPath}, &out, &errBuf); rc != 0 {
 		t.Fatalf("expected CLI exit 0, rc=%d stderr=%q", rc, errBuf.String())
 	}
+	// Positive CLI with --enforce-separation-of-duties
+	out.Reset()
+	errBuf.Reset()
+	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", krPath, "--enforce-separation-of-duties", bPath}, &out, &errBuf); rc != 0 || !strings.Contains(out.String(), `"separation_of_duties_verified":true`) {
+		t.Fatalf("expected CLI exit 0 with SoD verified, rc=%d out=%q stderr=%q", rc, out.String(), errBuf.String())
+	}
+	// Negative: all-zero Ed25519 pubkey rejected in keyring
+	zeroKrBody := map[string]any{
+		"format": formatGateKeyring,
+		"keys": map[string]any{
+			"k-zero": map[string]any{
+				"public_key_hex":   strings.Repeat("0", 64),
+				"issuer_authority": "zero-auth",
+				"allowed_gates":    []any{"SecurityGate"},
+				"revoked":          false,
+			},
+		},
+	}
+	zeroDig, _ := canonicalDigest(zeroKrBody)
+	zeroKrBody["keyring_digest"] = zeroDig
+	if _, err := verifyGateKeyring(zeroKrBody); err == nil || !strings.Contains(err.Error(), "gate-keyring-pubkey-invalid:k-zero") {
+		t.Fatalf("expected all-zero pubkey rejection, got: %v", err)
+	}
+	// Negative: SoD rejects single key combining KernelFreezeGate + predecessor
+	badSoDKrBody := map[string]any{
+		"format": formatGateKeyring,
+		"keys": map[string]any{
+			"k-combo": map[string]any{
+				"public_key_hex":   strings.Repeat("1", 64),
+				"issuer_authority": "combo-auth",
+				"allowed_gates":    []any{"ContractArtifactGate", "KernelFreezeGate"},
+				"revoked":          false,
+			},
+			"k-other": map[string]any{
+				"public_key_hex":   strings.Repeat("2", 64),
+				"issuer_authority": "other-auth",
+				"allowed_gates":    []any{"SecurityGate"},
+				"revoked":          false,
+			},
+		},
+	}
+	badSoDDig, _ := canonicalDigest(badSoDKrBody)
+	badSoDKrBody["keyring_digest"] = badSoDDig
+	if _, err := validateKeyringSeparationOfDuties(badSoDKrBody); err == nil || !strings.Contains(err.Error(), "sod-key-cannot-combine-freeze-and-predecessor:k-combo") {
+		t.Fatalf("expected SoD combined freeze/predecessor rejection, got: %v", err)
+	}
 	out.Reset()
 	errBuf.Reset()
 	if rc := runCLI([]string{"verify-signed-gate-bundle", "--keyring", "", bPath}, &out, &errBuf); rc == 0 || !strings.Contains(errBuf.String(), "signed-bundle-keyring-path-empty") {

@@ -15,7 +15,7 @@ Security reports apply to the active `main` branch across the following componen
 
 - **Trusted vs. Untrusted Module Code**: Built-in modules are audited trusted code. Even with `VERONICA_MODULE_EXECUTION_ISOLATION=subprocess` enabled (stripped environment, timeout, stdout/stderr caps, and process-group reaping via `killpg`), hosting hostile or untrusted third-party modules requires an external OS container, sandbox, or microVM isolation boundary.
 - **Governance Status Flags**: Automated checks produce verifiable candidate evidence while preserving honest governance markers (`prototype_only=true`, `production_approved=false`; see [plans/README.md](plans/README.md)).
-- **PostgreSQL Erasure Semantics**: SQLite mode verifies `PRAGMA secure_delete = ON` and WAL truncation proofs (`sqlite-secure-delete-and-wal-checkpoint`); PostgreSQL mode performs atomic content clearing and logical tombstones (`postgresql-logical-delete-tombstone`), leaving historical MVCC tuple reclamation and backup purging to database `VACUUM` and snapshot retention policy.
+- **PostgreSQL Erasure Semantics**: SQLite mode verifies `PRAGMA secure_delete = ON`, WAL truncation proofs (`sqlite-secure-delete-and-wal-checkpoint`), and persisted `erasure_proof_version`; PostgreSQL mode performs atomic content clearing and logical tombstones (`postgresql-logical-delete-tombstone`), leaving historical MVCC tuple reclamation and backup purging to database `VACUUM` and snapshot retention policy.
 
 ---
 

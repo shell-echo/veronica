@@ -40,19 +40,19 @@ Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/ver
 
 配置 `--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE` 后，系统在租户隔离之上按角色严格鉴权：
 
-| 权限项 | `tenant_admin` | `agent_operator` | `auditor` |
-|---|:---:|:---:|:---:|
-| 工作单读取 | ✓ | — | ✓ |
-| 工作单执行 | ✓ | — | — |
-| 工作单审计 | ✓ | — | ✓ |
-| 模块发现与读取 | ✓ | — | ✓ |
-| 模块准入 / 弃用 / 吊销 | ✓ | — | — |
-| 模块调用 | ✓ | ✓ | — |
-| 模块审计 | ✓ | — | ✓ |
-| Agent 授权读取 | ✓ | ✓ | ✓ |
-| Agent 授权管理 | ✓ | — | — |
-| Agent 轮次执行与会话擦除 | ✓ | ✓ | — |
-| Agent 账本与擦除审计 | ✓ | ✓ | ✓ |
+| 权限项 | `tenant_admin` | `agent_operator` | `workorder_operator` | `module_operator` | `auditor` |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 工作单读取 | ✓ | — | ✓ | — | ✓ |
+| 工作单执行 | ✓ | — | ✓ | — | — |
+| 工作单审计 | ✓ | — | ✓ | — | ✓ |
+| 模块发现与读取 | ✓ | — | — | ✓ | ✓ |
+| 模块准入 / 弃用 / 吊销 | ✓ | — | — | ✓ | — |
+| 模块调用 | ✓ | ✓ | — | ✓ | — |
+| 模块审计 | ✓ | — | — | ✓ | ✓ |
+| Agent 授权读取 | ✓ | ✓ | — | — | ✓ |
+| Agent 授权管理 | ✓ | — | — | — | — |
+| Agent 轮次执行与会话擦除 | ✓ | ✓ | — | — | — |
+| Agent 账本与擦除审计 | ✓ | ✓ | — | — | ✓ |
 
 注意：`agent_operator` 具备模块调用权限（供 Agent 工具循环与 MCP `tools/call` 使用），但不具备通用模块枚举权限（`module:read` / MCP `tools/list`）。
 
@@ -62,7 +62,7 @@ Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/ver
 
 - **17 个独立工作单存储**：单个工作单按各自逻辑权威域维护独立 SQLite 库并绑定 `workorder_owner.json` 完整性校验。共享快照拒绝 0 字节 SQLite 载荷，并在快速路径全程持 `SHARED` 读事务核验前后的文件与 WAL 变化，遇并发修改自动回退 SQLite `Online Backup` 与 `PRAGMA quick_check`。
 - **Agent 跨独立库崩溃对账（`BP03R1` ↔ `BP01`）**：调用前先通过 `BP03R1` 原子预算预留表（`agent_budget_reservations`）、单调序列 `turn_id`（`agent_turn_seq`）与租约/纪元锁落盘意图，配合工具幂等声明表（`agent_tool_call_claims`），在用量记账与完成回执之间崩溃或过期租约并发恢复时自动完成幂等对账与超额熔断；来自早期数据库的未完成待决记录升级时保守归类为 `'legacy_unknown'` 并安全回收。
-- **分叉树形会话与 `BP03R2` v2 全树擦除**：会话采用仅追加树形结构（`agent_session_entries`、`parent_entry_id`、`active_leaf_id`），配合空值安全的 `version` CAS、未闭合工具调用分叉守卫及 `reasoning_content` 三重隔离（严禁进入日志、指标、审计快照或未开启外显字段的客户端响应）。SQLite 删除时开启 `PRAGMA secure_delete = ON`，经 `deleting` -> `deleted` 状态清除全树消息与分支并写入 v2 格式墓碑（`bp03r2_tombstone_v2`，同步落盘 `erasure_proof_version=2` 格式版本号与初始 `erasure_checkpoint_verified=0`），将早期/未验证历史记录保守降级为 `pending`，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过后将 `erasure_checkpoint_verified` 置为 `1`。PostgreSQL 同样执行全树原子清理与防篡改 v2 墓碑留存。
+- **分叉树形会话与 `BP03R2` v2 全树擦除**：会话采用仅追加树形结构（`agent_session_entries`、`parent_entry_id`、`active_leaf_id`），配合空值安全的 `version` CAS、未闭合工具调用分叉守卫及 `reasoning_content` 三重隔离（严禁进入日志、指标、审计快照或未开启外显字段的客户端响应）。SQLite 删除时开启 `PRAGMA secure_delete = ON`，经 `deleting` -> `deleted` 状态清除全树消息与分支并写入 v2 格式墓碑（`veronica-bp03r2-session-tree-tombstone-v2`，同步落盘 `erasure_proof_version=2` 格式版本号与初始 `erasure_checkpoint_verified=0`），将早期/未验证历史记录保守降级为 `pending`，仅在 `PRAGMA wal_checkpoint(TRUNCATE)` 校验通过后将 `erasure_checkpoint_verified` 置为 `1`。PostgreSQL 同样执行全树原子清理与防篡改 v2 墓碑留存。
 - **实时流式、WebSocket 与受控 WebRTC 实时会话代理边界**：Chat Completions、Responses API 与会话轮次均支持纯标准库 SSE 流式传输（配 ASGI 有界队列背压、慢消费者超时与断连取消联动）。`MultiTenantAsgiAdapter` 支持纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`），握手前强制核验 `Origin`、禁止查询串传密与 `X-Veronica-Sig-Version: 2` 签名（锁定 A2/A3 轮子尚未打包 `websockets`/`wsproto`）。WebRTC 媒体/DataChannel 保持在独立的 **Realtime Session Broker（实时会话代理）** 架构边界之外。
 - **规划中的交互式执行与人类接管边界（Planned）**：后续低延迟语音与交互式桌面操控场景将 WebRTC/WebSocket 媒体连接保留在外部 **Realtime Session Broker**，将屏幕捕获、OS 键鼠注入及 Overlay 渲染收敛在外部 **Desktop Control Sandbox**（人类接管与紧急中止在本地沙箱立即停机，不等待跨网络控制面 ACK）。Veronica 自身维持零依赖**治理控制面**定位——规划提供有界会话租约、共享 `BP03R1` 连续预算窗口与检查点（对于无法强制实施累计消费上限的无界客户端直连流，拒绝宣称严格硬预算保证）、单调递增的 `ControlEpoch` 接管屏障与一次性 `ActionPermit`、分离观察/引导/输入权限的 RBAC 矩阵以及 `BP03R2` 原始音视频零内核持久化——上述能力须遵循 `Blueprint -> Contract` 治理并完成独立验证后方可启用。
 - **PostgreSQL 16 多副本（Option A3）**：使用租户/工作单及 Grant 粒度的 `pg_advisory_lock` / `pg_advisory_xact_lock` 实现跨副本互斥，使用乐观 CAS 版本控制共享状态快照，并在事务级建议锁下保证 Nonce 有界容量约束与启动/就绪持久表校验。

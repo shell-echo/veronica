@@ -211,7 +211,10 @@ def build_gate_keyring(keys: Mapping[str, Mapping[str, Any]]) -> dict:
             f'gate-keyring-entry-unexpected-keys:{kid}',
         )
         pub = entry.get('public_key_hex')
-        _require(type(pub) is str and _PUBKEY_HEX_RE.fullmatch(pub) is not None, f'gate-keyring-pubkey-invalid:{kid}')
+        _require(
+            type(pub) is str and _PUBKEY_HEX_RE.fullmatch(pub) is not None and pub != ('0' * 64),
+            f'gate-keyring-pubkey-invalid:{kid}',
+        )
         auth = entry.get('issuer_authority')
         _require(
             type(auth) is str and bool(auth.strip()) and '\n' not in auth and '\r' not in auth,
@@ -255,7 +258,10 @@ def verify_gate_keyring(keyring: Any) -> dict:
         _validate_key_id(kid)
         _require(type(entry) is dict and set(entry.keys()) == _KEY_ENTRY_KEYS, f'gate-keyring-entry-keys-invalid:{kid}')
         pub = entry['public_key_hex']
-        _require(type(pub) is str and _PUBKEY_HEX_RE.fullmatch(pub) is not None, f'gate-keyring-pubkey-invalid:{kid}')
+        _require(
+            type(pub) is str and _PUBKEY_HEX_RE.fullmatch(pub) is not None and pub != ('0' * 64),
+            f'gate-keyring-pubkey-invalid:{kid}',
+        )
         auth = entry['issuer_authority']
         _require(
             type(auth) is str and bool(auth.strip()) and '\n' not in auth and '\r' not in auth,

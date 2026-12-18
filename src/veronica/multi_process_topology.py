@@ -1995,7 +1995,17 @@ def serve_role(
         resolved_prev = env_prev if env_prev else None
     else:
         resolved_prev = previous_secret
-    verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev)
+    nonce_store = None
+    if data_dir is not None:
+        raw_dd = Path(data_dir)
+        if raw_dd.is_symlink():
+            raise ValueError('data-dir-symlink-rejected')
+        # Validate HMAC secrets before creating SQLite replay nonce DB.
+        InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=None)
+        from veronica.adapters.signature_boundary import SqliteNonceStore
+
+        nonce_store = SqliteNonceStore(raw_dd / f'.veronica_replay_nonces_{role}.db')
+    verifier = InterserviceAuthVerifier(resolved_secret, previous_secret=resolved_prev, nonce_store=nonce_store)
     service = OwnerRoleService(role, data_dir, peers=peers, secret=resolved_secret)
     server = None
     try:
@@ -2013,7 +2023,10 @@ def serve_role(
     finally:
         if server is not None:
             server.server_close()
-        service.close()
+        try:
+            service.close()
+        finally:
+            verifier.close()
 
 
 def _find_free_port() -> int:

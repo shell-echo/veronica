@@ -1,16 +1,16 @@
 {
   "all_signatures_verified": true,
-  "as_of_utc": "2026-12-16T01:35:00Z",
+  "as_of_utc": "2026-12-18T04:00:00Z",
   "authority_keyring": {
     "format": "veronica-r36-gate-keyring-v1",
-    "keyring_digest": "sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7",
+    "keyring_digest": "sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7",
     "keys": {
       "r36-appbase-gate-k1": {
         "allowed_gates": [
           "ApplicationBaselineGate"
         ],
         "issuer_authority": "veronica-owner-application-baseline-board",
-        "public_key_hex": "e1436579893911f8446ecf9ec9c2198508051914b8b25f18b29568eea8eca73b",
+        "public_key_hex": "beedd2a5bf48d09e5d3e78a727785fd3072729bd11fd5b1669520ebd95b6a295",
         "revoked": false
       },
       "r36-compat-gate-k1": {
@@ -18,7 +18,7 @@
           "CompatibilityEvolutionGate"
         ],
         "issuer_authority": "veronica-owner-compatibility-board",
-        "public_key_hex": "b0c9a5caaa3fff99930ab34e53411a07a0c9d319f39818104225b21e34e5403b",
+        "public_key_hex": "825e68bd6cde3432178abdf992dc3d44e48b636d1807b1bbe8a956ed8f4dc197",
         "revoked": false
       },
       "r36-contract-gate-k1": {
@@ -26,7 +26,7 @@
           "ContractArtifactGate"
         ],
         "issuer_authority": "veronica-owner-contract-artifact-board",
-        "public_key_hex": "1c3b2a7f0b89f5383d1b23f371af39c296909b46654f46c10f7987955d47fe61",
+        "public_key_hex": "9a1d7bc15a6d374df2cfccd37949ff15ac52e93a3c214de23cb64c640206e136",
         "revoked": false
       },
       "r36-deplock-gate-k1": {
@@ -34,7 +34,7 @@
           "ApplicationDependencyLockGate"
         ],
         "issuer_authority": "veronica-owner-dependency-lock-board",
-        "public_key_hex": "d76bc887ceb80a8a9696686ffa9ab9a2daa7c0a99c6f51c2ccfbc27d4c4584de",
+        "public_key_hex": "3366e4b1fb77fd82bf81e610509ccd1ca7f23165126c2b91294c8618833e528e",
         "revoked": false
       },
       "r36-extfrz-gate-k1": {
@@ -42,7 +42,7 @@
           "ExtensionFreezeGate"
         ],
         "issuer_authority": "veronica-owner-extension-freeze-board",
-        "public_key_hex": "68812aba05c25789b5e2ec7e9800e2355afe1e63003d15aae224cdda88671200",
+        "public_key_hex": "99f9849f4f97f2855582e10448b7fd6a845780dc4931729cbf518f475438899f",
         "revoked": false
       },
       "r36-freeze-owner-k1": {
@@ -50,7 +50,7 @@
           "KernelFreezeGate"
         ],
         "issuer_authority": "veronica-repository-owner-kernel-freeze-authority",
-        "public_key_hex": "f6bd785095946fb3c0f8499cdbbd78846f89ef073a8e0cebd46c1183433159db",
+        "public_key_hex": "c424ffc3790a4a51a12c1781d59e6837f761ca204bba70d3b57caada764fc6ab",
         "revoked": false
       },
       "r36-platint-gate-k1": {
@@ -58,7 +58,7 @@
           "PlatformIntegrationGate"
         ],
         "issuer_authority": "veronica-owner-platform-integration-board",
-        "public_key_hex": "51ef9181042f6e43d61a6c9809170a83230e33fdcb3eaefe9af195bd738d28e2",
+        "public_key_hex": "f9e660f132ca3e58244ae2bf2d40529bae2fdde5f24799eef1d6cc2ab08fd028",
         "revoked": false
       },
       "r36-rel-gate-k1": {
@@ -66,7 +66,7 @@
           "ReliabilityGate"
         ],
         "issuer_authority": "veronica-owner-reliability-board",
-        "public_key_hex": "06065d8388922ca2e9577a26a358db1ecafdcfcb1b56ac7c8091c8fa41f57001",
+        "public_key_hex": "9e4fa610e2aaf63e3f07d5311238cf06e2cfb328e9097228d78f4ef27926e595",
         "revoked": false
       },
       "r36-sec-gate-k1": {
@@ -74,15 +74,15 @@
           "SecurityGate"
         ],
         "issuer_authority": "veronica-owner-security-board",
-        "public_key_hex": "45b6db450ef958fb60541a42163761831da5aa2703d236ff10ee87d28102537f",
+        "public_key_hex": "60b6cec866ed58a1ef87035b15ea2f68a74e39b3b2ae0d63208ee0eddcb67723",
         "revoked": false
       }
     }
   },
   "chain_evaluation": {
     "all_eight_predecessors_passed": true,
-    "as_of_utc": "2026-12-16T01:35:00Z",
-    "chain_evaluation_digest": "sha256:37f75fcb9e2c147fd84f5532a4efe9f43356ef6973f9de7d9e2bbc9a7aac417c",
+    "as_of_utc": "2026-12-18T04:00:00Z",
+    "chain_evaluation_digest": "sha256:b8436d3ce900ac54ec1596b6b80e95d71bee79a13db1e214b937040f0e2ccd46",
     "eligible_for_freeze_decision": true,
     "failing_or_invalid_predecessor_gates": [],
     "format": "veronica-r36-kernel-freeze-chain-v1",
@@ -90,7 +90,7 @@
       {
         "active_passed": true,
         "gate_name": "ContractArtifactGate",
-        "gate_result_digest": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd",
+        "gate_result_digest": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "ContractRevision"
@@ -98,7 +98,7 @@
       {
         "active_passed": true,
         "gate_name": "ApplicationDependencyLockGate",
-        "gate_result_digest": "sha256:97bab4defcdb18f85b4b15b0280680c5f5a6e92cae2e5d1bb2b9f31807574ca0",
+        "gate_result_digest": "sha256:1af3300f5cadc62d1d4d83addd1de97d686ab6191ce376596e4ab149a49258a7",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "ApplicationDependencyLockRevision"
@@ -106,7 +106,7 @@
       {
         "active_passed": true,
         "gate_name": "ApplicationBaselineGate",
-        "gate_result_digest": "sha256:e3f1cc57c7fd5dc833e7cf5b5721202cb186a1a2b60ff24bfc0c8434904b0e48",
+        "gate_result_digest": "sha256:9b5239c50d98d9bc34bf7110038e8f80be70929b71eab3628fab075670ff78c0",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "ApplicationBaselineRevision"
@@ -114,7 +114,7 @@
       {
         "active_passed": true,
         "gate_name": "PlatformIntegrationGate",
-        "gate_result_digest": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a",
+        "gate_result_digest": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "PlatformIntegrationRevision"
@@ -122,7 +122,7 @@
       {
         "active_passed": true,
         "gate_name": "ExtensionFreezeGate",
-        "gate_result_digest": "sha256:ec38306df80eb03cfcb25c2166a74bf29a321c4c59097eec782c441db51b8336",
+        "gate_result_digest": "sha256:d4c4a3b365e6e13c70c86187ae9723423a14628d2a7cc5bb60b24cd25dc6e0a0",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "ExtensionQualificationSubjectRevision"
@@ -130,7 +130,7 @@
       {
         "active_passed": true,
         "gate_name": "ReliabilityGate",
-        "gate_result_digest": "sha256:0d48441c51e5fb2cf437e06b5888ad2c13812035233652e6548192866d41c7e9",
+        "gate_result_digest": "sha256:ec49b43cfc5bf36a067a7572092e99af5ba163693ea36da2e23e96f1ea8b4a8f",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "KernelBaselineRevision"
@@ -138,7 +138,7 @@
       {
         "active_passed": true,
         "gate_name": "SecurityGate",
-        "gate_result_digest": "sha256:bf7b184730747ae6f095649a4ad523225c0fa4a1d03f7a4ec3a4a34b0866d879",
+        "gate_result_digest": "sha256:adac10ca7defd265c0a8cc65978fd55f6b1e5f8c40569a976a8631dd68a74e38",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "KernelBaselineRevision"
@@ -146,7 +146,7 @@
       {
         "active_passed": true,
         "gate_name": "CompatibilityEvolutionGate",
-        "gate_result_digest": "sha256:cc2c5ee2c27a0ca92a600ed81c6e86cc78ea77f3df968bdc526e2f3aa465f7e5",
+        "gate_result_digest": "sha256:c8b547e0f179849b1b8242808c2b0f5d17cb899bb3d654e9c8fea356295fbea7",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "KernelBaselineRevision"
@@ -154,7 +154,7 @@
       {
         "active_passed": true,
         "gate_name": "KernelFreezeGate",
-        "gate_result_digest": "sha256:374a27c9ca7a19cba0a032eb9249d7fc1fa35c3eb67bc732c503012cdaaa4727",
+        "gate_result_digest": "sha256:e127689893cd332ffa7e99660516c0d0bdea3bbe8c3e476f5cf8056b5b460645",
         "reason": "ok",
         "status": "passed",
         "subject_branch": "KernelBaselineRevision"
@@ -168,8 +168,8 @@
       "first_baseline_rule": true,
       "format": "veronica-r36-kernel-baseline-revision-v1",
       "k8s_a3_contracts_digest": "sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf",
-      "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-      "lock_baseline_digest": "sha256:2f1aa99900c4380cb6539536297d59706ebc121bd0307fcc2e210db328f9e0ae",
+      "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+      "lock_baseline_digest": "sha256:6c884c3379175426189c3cda65d9e00c4045327f3c679dc4c51380d1b45a69b4",
       "maturity": {
         "application_dependency_lock_passed": false,
         "contract_issued": false,
@@ -182,8 +182,8 @@
       },
       "public_extension_targets": [],
       "runtime_lock_digests": {
-        "A2": "sha256:8e2bdcb9df009fbcbf43fb86212df36872f53c80952b1aef40115668f1931ccf",
-        "A3": "sha256:a411551e7daf1e474fd3a7af1c7f5d1000ed26038d2ce823a9ede5a07cc29d9b"
+        "A2": "sha256:1842beaa47a244b02a899ff173e972bb6274b00380bf7a67aac0eb89ae72079d",
+        "A3": "sha256:09018b9c7f5d5f10297881b6184cdf28479ec21a4ad8ffa3e9f132a8cc898e66"
       },
       "supported_platforms": [
         "darwin/arm64",
@@ -217,8 +217,8 @@
     "first_baseline_rule": true,
     "format": "veronica-r36-kernel-baseline-revision-v1",
     "k8s_a3_contracts_digest": "sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf",
-    "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-    "lock_baseline_digest": "sha256:2f1aa99900c4380cb6539536297d59706ebc121bd0307fcc2e210db328f9e0ae",
+    "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+    "lock_baseline_digest": "sha256:6c884c3379175426189c3cda65d9e00c4045327f3c679dc4c51380d1b45a69b4",
     "maturity": {
       "application_dependency_lock_passed": false,
       "contract_issued": false,
@@ -231,8 +231,8 @@
     },
     "public_extension_targets": [],
     "runtime_lock_digests": {
-      "A2": "sha256:8e2bdcb9df009fbcbf43fb86212df36872f53c80952b1aef40115668f1931ccf",
-      "A3": "sha256:a411551e7daf1e474fd3a7af1c7f5d1000ed26038d2ce823a9ede5a07cc29d9b"
+      "A2": "sha256:1842beaa47a244b02a899ff173e972bb6274b00380bf7a67aac0eb89ae72079d",
+      "A3": "sha256:09018b9c7f5d5f10297881b6184cdf28479ec21a4ad8ffa3e9f132a8cc898e66"
     },
     "supported_platforms": [
       "darwin/arm64",
@@ -253,241 +253,241 @@
   },
   "production_approved": false,
   "public_activation_created": false,
-  "signed_gate_bundle_digest": "sha256:3216beaafe678a385399f4adf8df7d9abcf6b36cdab44fd18a41ec5d0fb4b935",
+  "signed_gate_bundle_digest": "sha256:56384f27b7e9239db5d0055ee2db49cdfc19209ec498151927579327053b9247",
   "signed_gate_results": [
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:ee93adfbe940cb01f66c419638d1b8ecf6aec58041cb95f7eaf5f3ee75232e7c",
+        "evidence_manifest_digest": "sha256:93fda27a7bb08560237d0e4f2af4896665fcc0495aab01679a6a8a7c7f459860",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "ContractArtifactGate",
-        "gate_result_digest": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd",
+        "gate_result_digest": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b",
         "issuer_authority": "veronica-owner-contract-artifact-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {},
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "ContractRevision",
         "subject_digest": "sha256:5f8fe47107439d7b6259c3082d000a450cc2acccb5c7149242d68fd5e811cad8",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-contract-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "3aa45815b91a2aa869ced8fa7590e53e5029be44b737a6f2b010158d1aeafad8dcd37097084af46f3ffe34a8a000ac1aff77b0625ce203c732e2806ab48ae701"
+      "signature_hex": "143231539f389254342f293eb015cfbadae4fa9baa3b2bf864450fe7c9d1aaa8d73c9fdf0bf35637b9f9cc892b89ba6026b0219c59bc3fce81a766017b3f5d09"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:204276569c465f48094dc7b6837cab0cb6d386791a63585cc532db0d28c62877",
+        "evidence_manifest_digest": "sha256:d28f2650f259f7bff60766ebdce5141b612945e11614b3bd283b451c87c8f9bf",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "ApplicationDependencyLockGate",
-        "gate_result_digest": "sha256:97bab4defcdb18f85b4b15b0280680c5f5a6e92cae2e5d1bb2b9f31807574ca0",
+        "gate_result_digest": "sha256:1af3300f5cadc62d1d4d83addd1de97d686ab6191ce376596e4ab149a49258a7",
         "issuer_authority": "veronica-owner-dependency-lock-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "ContractArtifactGate": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd"
+          "ContractArtifactGate": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "ApplicationDependencyLockRevision",
-        "subject_digest": "sha256:2f1aa99900c4380cb6539536297d59706ebc121bd0307fcc2e210db328f9e0ae",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:6c884c3379175426189c3cda65d9e00c4045327f3c679dc4c51380d1b45a69b4",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-deplock-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "132bb198c9f8ec8fc24b8efc8aadf4aaadfc655422cacac04f6e44366640e360a224fea52856a415de9315bf2e83d4df8218015229172059bb777d500ceabb0d"
+      "signature_hex": "b5b00011b886eb57365f835e21ff8a1d45d34168be3aac6eb3b4bfb951cbd5ceea9e7c40fcf474a662fdcc84b4a5ec5b2265b13fee8d098d9295f8bf022e3f05"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:21e28b5e3af7fce53bcaa66de64a30df2a01eb9a1ec086f23ebebbc08c12e03d",
+        "evidence_manifest_digest": "sha256:0b37ac7ad19891b49a743ad18d48480f9637032693ba5c551087ba06cd3fa934",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "ApplicationBaselineGate",
-        "gate_result_digest": "sha256:e3f1cc57c7fd5dc833e7cf5b5721202cb186a1a2b60ff24bfc0c8434904b0e48",
+        "gate_result_digest": "sha256:9b5239c50d98d9bc34bf7110038e8f80be70929b71eab3628fab075670ff78c0",
         "issuer_authority": "veronica-owner-application-baseline-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "ApplicationDependencyLockGate": "sha256:97bab4defcdb18f85b4b15b0280680c5f5a6e92cae2e5d1bb2b9f31807574ca0",
-          "ContractArtifactGate": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd"
+          "ApplicationDependencyLockGate": "sha256:1af3300f5cadc62d1d4d83addd1de97d686ab6191ce376596e4ab149a49258a7",
+          "ContractArtifactGate": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "ApplicationBaselineRevision",
-        "subject_digest": "sha256:d7534d1e414098196ae2381b71fe1f4c97384668bcebecadad339a0eefb76284",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:6fa6b63ef11f096fea8d639c93a4159d6864d43f6ad5899014ad7644f44bb8ea",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-appbase-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "815524e9e24447a52c31329d26a848d66c0e49a6d4d203515bd7ba1ec76b10ee32824d3cd87e5f15b137cfe9bde7f12a86da3d8fa1682486eb90f6462d071b06"
+      "signature_hex": "e526d4a2715a5dd25138545cd2557072da4edc208534ab2c173a880341f59432a37b8fb2ec58089700e329f4981e284ee0362d31b3d7330f4319ce7fec069c03"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:188c667f7cafd821db825fcd093192c463bbee1f4b9cd8006c4a74b2b2440ba2",
+        "evidence_manifest_digest": "sha256:863c2af742816f89176ee89f43659a791f2a12f9e9abdb5157941f5946cc1671",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "PlatformIntegrationGate",
-        "gate_result_digest": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a",
+        "gate_result_digest": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b",
         "issuer_authority": "veronica-owner-platform-integration-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "ApplicationBaselineGate": "sha256:e3f1cc57c7fd5dc833e7cf5b5721202cb186a1a2b60ff24bfc0c8434904b0e48",
-          "ApplicationDependencyLockGate": "sha256:97bab4defcdb18f85b4b15b0280680c5f5a6e92cae2e5d1bb2b9f31807574ca0",
-          "ContractArtifactGate": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd"
+          "ApplicationBaselineGate": "sha256:9b5239c50d98d9bc34bf7110038e8f80be70929b71eab3628fab075670ff78c0",
+          "ApplicationDependencyLockGate": "sha256:1af3300f5cadc62d1d4d83addd1de97d686ab6191ce376596e4ab149a49258a7",
+          "ContractArtifactGate": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "PlatformIntegrationRevision",
         "subject_digest": "sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-platint-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "875370cd43cdae484586372d5a998d23fd97bc4f6978549076d3d06ba534f8caf02fe68c7bdbf2b249637d617562afac0572d319433e41b54f16d95aff536d0c"
+      "signature_hex": "ff5a5f446b9e315e671242a48a078d9710bfb7b9d0f261cf9387ce43f7339c081b892fd6c17672eb0975330bdb247d5395a208999615c753807ce0726d4c7e00"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:0575424c7be64be6579d8ef1548bfe03a113b4d8e5701bde4d478a6fec28532e",
+        "evidence_manifest_digest": "sha256:e502eb9efe2bb5e2f3acddb9e1a4c3a8fcc238d8882862637207548aa99fb7af",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "ExtensionFreezeGate",
-        "gate_result_digest": "sha256:ec38306df80eb03cfcb25c2166a74bf29a321c4c59097eec782c441db51b8336",
+        "gate_result_digest": "sha256:d4c4a3b365e6e13c70c86187ae9723423a14628d2a7cc5bb60b24cd25dc6e0a0",
         "issuer_authority": "veronica-owner-extension-freeze-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "ApplicationBaselineGate": "sha256:e3f1cc57c7fd5dc833e7cf5b5721202cb186a1a2b60ff24bfc0c8434904b0e48",
-          "PlatformIntegrationGate": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a"
+          "ApplicationBaselineGate": "sha256:9b5239c50d98d9bc34bf7110038e8f80be70929b71eab3628fab075670ff78c0",
+          "PlatformIntegrationGate": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "ExtensionQualificationSubjectRevision",
-        "subject_digest": "sha256:fb2d86b83ae4b8f609eda41236ca69a145f7b81a3ae15436149933a641754789",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:57469cdc158f621fb1e607425c7f57c1497ecf4aa0764229a7c8e844f18ed18a",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-extfrz-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "1e598a789d0d07c0e1266d7cef1c09eaf88f415787d6b6a2ede2cc3188675e279631ca073ae90059159c5fa1c9a2072ee9306d86fc10a1060ccd388629e4720a"
+      "signature_hex": "c46c242cd5d34e5839fdc4e7d44245f394564baf1a7bc431036a07666a57e56a8bca7bdbc4ea61672020c9eb1050c8706c3daa1dcffb86b2ba5727001fa2200d"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:4616fe63bffe921ac098f9e5d959e8ec0fffd023a479c3fcdb6aefed3b1d2ac6",
+        "evidence_manifest_digest": "sha256:a67b7b9336aa6d9c240564d5eae96cfd95d72ceaa1e9a09f4e2740a0811397be",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "ReliabilityGate",
-        "gate_result_digest": "sha256:0d48441c51e5fb2cf437e06b5888ad2c13812035233652e6548192866d41c7e9",
+        "gate_result_digest": "sha256:ec49b43cfc5bf36a067a7572092e99af5ba163693ea36da2e23e96f1ea8b4a8f",
         "issuer_authority": "veronica-owner-reliability-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "PlatformIntegrationGate": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a"
+          "PlatformIntegrationGate": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "KernelBaselineRevision",
-        "subject_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-rel-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "2325caa929ffce1626a103626686aee4da73ee03888c65cb3d85630dc79359e064db015aadaf5e554a4b339e4a8b168c7726e65aa3a9533dc31d5559ca7d250b"
+      "signature_hex": "4cc9139bc1e714e7ef204006c422ec2456c1520e9f96a79d007c291cf2c56f49b7b27c7536d908c075112fd26283cb5b2684238c94c0483abfb2f7aefcf3730e"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:487a6e51ca820909641d2f207216944784b0be66cc10bedd1a8d84448165f479",
+        "evidence_manifest_digest": "sha256:8e208bcf40aaa15cc6a5110949058a8b092c899d1617ce7bf39a0b335bb9991e",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "SecurityGate",
-        "gate_result_digest": "sha256:bf7b184730747ae6f095649a4ad523225c0fa4a1d03f7a4ec3a4a34b0866d879",
+        "gate_result_digest": "sha256:adac10ca7defd265c0a8cc65978fd55f6b1e5f8c40569a976a8631dd68a74e38",
         "issuer_authority": "veronica-owner-security-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "PlatformIntegrationGate": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a"
+          "PlatformIntegrationGate": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "KernelBaselineRevision",
-        "subject_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-sec-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "49ce6bfc386239106a77aeb92f29e820591c06121316c4b9486945e5cad5cbdc99a6ee84ce505207bf0cce29ab534ee784e71d9f428cd21a1476083dc51f030d"
+      "signature_hex": "e20eed46e587d30175033bc183a244da26a15c5a8e9c455b01b1d08dc2d47e2f001e81039cc7c9612c41184b56bbefbacd317631ecaf1ab10b26d47e03a2690f"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:a9d9803026da4ad1eecd575ebb985ba39e4c95ad87f342875d9dad06570c9ff8",
+        "evidence_manifest_digest": "sha256:683b2c0812ffa93467b9c7195c62f5d65333140e84d0507bd22c6a2d8d8a8789",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "CompatibilityEvolutionGate",
-        "gate_result_digest": "sha256:cc2c5ee2c27a0ca92a600ed81c6e86cc78ea77f3df968bdc526e2f3aa465f7e5",
+        "gate_result_digest": "sha256:c8b547e0f179849b1b8242808c2b0f5d17cb899bb3d654e9c8fea356295fbea7",
         "issuer_authority": "veronica-owner-compatibility-board",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "PlatformIntegrationGate": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a"
+          "PlatformIntegrationGate": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "KernelBaselineRevision",
-        "subject_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-compat-gate-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "ba4a2fd898f292b2fbafa45fef938b5d7106466cb9d8cb9beaf4bdd5ffbd812379d05372659264e57010778e999b706f5641e14b873d3b1e041b9c33e9e98500"
+      "signature_hex": "591bacb70e56d224f5a0d845a13cbe3fc6114c6c1a9098136fa65c95893f4b40ce57102b2356520a075c575e6bd9a0b72a1be992fde2a6d4c6fa7036c4bf800a"
     },
     {
       "format": "veronica-r36-signed-gate-result-v1",
       "gate_result": {
         "applicability": "required",
-        "evidence_manifest_digest": "sha256:8188523acabdbc1df04fb55747a79be2b44427e65a7c4b9148265c6aebab6041",
+        "evidence_manifest_digest": "sha256:565f500509dc14906455c556f0b3963fcc1f7d4bf3b1184d7320c243e1b2f027",
         "format": "veronica-r36-gate-result-v1",
         "gate_name": "KernelFreezeGate",
-        "gate_result_digest": "sha256:374a27c9ca7a19cba0a032eb9249d7fc1fa35c3eb67bc732c503012cdaaa4727",
+        "gate_result_digest": "sha256:e127689893cd332ffa7e99660516c0d0bdea3bbe8c3e476f5cf8056b5b460645",
         "issuer_authority": "veronica-repository-owner-kernel-freeze-authority",
-        "kernel_baseline_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
+        "kernel_baseline_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
         "outcome": "passed",
         "predecessor_result_digests": {
-          "ApplicationBaselineGate": "sha256:e3f1cc57c7fd5dc833e7cf5b5721202cb186a1a2b60ff24bfc0c8434904b0e48",
-          "ApplicationDependencyLockGate": "sha256:97bab4defcdb18f85b4b15b0280680c5f5a6e92cae2e5d1bb2b9f31807574ca0",
-          "CompatibilityEvolutionGate": "sha256:cc2c5ee2c27a0ca92a600ed81c6e86cc78ea77f3df968bdc526e2f3aa465f7e5",
-          "ContractArtifactGate": "sha256:5350109692aeb5ec075fde39383e5cbae116d4fa529f53b60741e54dbf9c38dd",
-          "ExtensionFreezeGate": "sha256:ec38306df80eb03cfcb25c2166a74bf29a321c4c59097eec782c441db51b8336",
-          "PlatformIntegrationGate": "sha256:06efee4e30182250a6281629abe198cfe7319b52207d8eeb3c09cdc84b9a0f4a",
-          "ReliabilityGate": "sha256:0d48441c51e5fb2cf437e06b5888ad2c13812035233652e6548192866d41c7e9",
-          "SecurityGate": "sha256:bf7b184730747ae6f095649a4ad523225c0fa4a1d03f7a4ec3a4a34b0866d879"
+          "ApplicationBaselineGate": "sha256:9b5239c50d98d9bc34bf7110038e8f80be70929b71eab3628fab075670ff78c0",
+          "ApplicationDependencyLockGate": "sha256:1af3300f5cadc62d1d4d83addd1de97d686ab6191ce376596e4ab149a49258a7",
+          "CompatibilityEvolutionGate": "sha256:c8b547e0f179849b1b8242808c2b0f5d17cb899bb3d654e9c8fea356295fbea7",
+          "ContractArtifactGate": "sha256:e91a473a5b987dce9109b85c145e3f4229eedf10d4b56335f76cd851bc954b7b",
+          "ExtensionFreezeGate": "sha256:d4c4a3b365e6e13c70c86187ae9723423a14628d2a7cc5bb60b24cd25dc6e0a0",
+          "PlatformIntegrationGate": "sha256:39ffe1fc09a3b9c06b3918b8c94ba93c2c123aed1eeaf1d2e5d01b43e6ae297b",
+          "ReliabilityGate": "sha256:ec49b43cfc5bf36a067a7572092e99af5ba163693ea36da2e23e96f1ea8b4a8f",
+          "SecurityGate": "sha256:adac10ca7defd265c0a8cc65978fd55f6b1e5f8c40569a976a8631dd68a74e38"
         },
         "public_extension_targets": [],
         "revoked": false,
         "subject_branch": "KernelBaselineRevision",
-        "subject_digest": "sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c",
-        "valid_from_utc": "2026-12-16T00:00:00Z",
-        "valid_until_utc": "2027-06-16T00:00:00Z"
+        "subject_digest": "sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d",
+        "valid_from_utc": "2026-12-18T00:00:00Z",
+        "valid_until_utc": "2027-06-18T00:00:00Z"
       },
       "issuer_key_id": "r36-freeze-owner-k1",
       "signature_algorithm": "ed25519",
-      "signature_hex": "6ade6da728a666f1186074d17947bf3df98cf258de6df7f5d90d20e182fcdeb9fde5cd49b382dff242b940915ddc22e3ef1ff1d9d85839ce25b0965e542e8906"
+      "signature_hex": "21d146cac475ec7d5b97e7f8e0446d4db86d5ac510f8ddcc40a8f512ab6592ddc04f989916086db142a083c4833508255b4a4eed105db06b0ac9fcfbc095fd06"
     }
   ],
   "signed_result_count": 9

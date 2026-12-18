@@ -25,13 +25,13 @@
 
 | 序号 | 锚定项 | 不可变规范摘要 | 权威来源 / 双语言复验入口 |
 |---:|---|---|---|
-| 1 | `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
-| 2 | 已归档 9 方 SoD 可信公钥环 (`archived_keyring_digest`) | `sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
-| 3 | 已归档 8+1 Ed25519 签名总包 (`archived_signed_bundle_digest`) | `sha256:3216beaafe678a385399f4adf8df7d9abcf6b36cdab44fd18a41ec5d0fb4b935` | [R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md](R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md) · [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
+| 1 | `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
+| 2 | 已归档 9 方 SoD 可信公钥环 (`archived_keyring_digest`) | `sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
+| 3 | 已归档 8+1 Ed25519 签名总包 (`archived_signed_bundle_digest`) | `sha256:56384f27b7e9239db5d0055ee2db49cdfc19209ec498151927579327053b9247` | [R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md](R36_8GATE_OWNER_FORMAL_SIGNOFF_RECORD.md) · [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
 | 4 | Kubernetes Option A3 契约 (`k8s_a3_contracts_digest`) | `sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf` | [deploy/k8s/](../../deploy/k8s/)（6 份清单） |
-| 5 | 自动化部署资格报告 (`deployment_qualification_digest`) | `sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4` | [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md)（`DQ-01`..`DQ-08` `8/8`） |
+| 5 | 自动化部署资格报告 (`deployment_qualification_digest`) | `sha256:e8f44fa30962dd72bdfe81690b84acac6a020f008adfe54924c4689bf2df097e` | [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md)（`DQ-01`..`DQ-08` `8/8`） |
 | 6 | 4 规范受治理模块目录 (`module_catalog_digest`) | `sha256:1ca8994ba578f89624130c5b6565fda4b995e0b0f06791d10284f110a769dd86` | [modules/](../../modules/)（4 模块清单与入口 SHA256） |
-| 7 | 自动化生产就绪卷宗 (`production_readiness_digest`) | `sha256:fe8bb2d6096f28e6468b8c94f412ece78cf7c8fe925bc54717ebad0c79fc07bf` | [R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md](R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md)（`PR-01`..`PR-08` `8/8`） |
+| 7 | 自动化生产就绪卷宗 (`production_readiness_digest`) | `sha256:b6fc555b1f8ec7acd8fe3bc082580719384666fb4f906ce9b9695b4593b537d3` | [R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md](R36_PRODUCTION_APPROVAL_SIGNOFF_PACKET.md)（`PR-01`..`PR-08` `8/8`） |
 | 8 | 无 `.git` 跨架构运行树 (`source_tree_digest`, `488` 文件) | `sha256:75c0fc3285243e6428493b0eee0d9c0639432fc3290f1ef1aa15c37ac784bf00` | `veronica verify-reproducible`（macOS `darwin/arm64` == 云端 `linux/amd64` 逐字节一致） |
 | 9 | 云端 `linux/amd64` 实机构建 `Dockerfile.a3` OCI 镜像 | `sha256:a5beef8729e5ee4ac4ea11a9c4f5d77d5c002ea5b68cf60eba897fd6e21c7ba4` | [K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md](K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)（`v1.37.3+k3s1` 2 副本 UID `10001` 只读实跑） |
 | 10 | 云端 K8s `pg_restore` 恢复后审计快照 (`agent_audit_snapshot_digest`) | `sha256:3a7f42b0626e65b6166bd3c1ecb164505f1305b19f082b7547f58e52b364289f` | [K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md](K8S_CLOUD_DEPLOYMENT_OBSERVATION_EVIDENCE.md)（Python `3.9.6`/`3.13.16` + Go `1.26.10` Witness 三方 `verified: true`） |

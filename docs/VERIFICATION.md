@@ -8,7 +8,7 @@ Veronica provides tamper-evident canonical digests and offline cross-language ve
 
 To eliminate single-implementation blind spots, Veronica maintains two independent offline verifiers:
 
-1. **Python Verifier (`veronica.cli`)**: Canonical digest, structural schema, and freeze-chain checks run on pure Python 3.9+ / 3.13 standard libraries; Ed25519 signature verification (`verify-signed-gate-bundle` and `verify-production-readiness --verify-archived-crypto`) uses optional `cryptography` (installed into isolated `tools/runtime/.venv` via `install_a2_container_wheels.py`).
+1. **Python Verifier (`veronica.cli`)**: Canonical digest, structural schema, and freeze-chain checks run on pure Python 3.14+ standard libraries; Ed25519 signature verification (`verify-signed-gate-bundle` and `verify-production-readiness --verify-archived-crypto`) uses optional `cryptography` (installed into isolated `tools/runtime/.venv` via `install_a2_container_wheels.py`).
 2. **Go Witness (`tools/witness_go/`)**: Pure Go 1.26+ standard library implementation with zero external module dependencies, including native `crypto/ed25519` verification and optional `--enforce-separation-of-duties` keyring checks.
 
 Both implementations enforce matching canonical JSON rules, strict field allowlists, rejection of non-finite numbers (`NaN` / `Infinity`), duplicate-key rejection, unpaired UTF-16 surrogate rejection, symmetric 4300-digit integer bounds, and symlink guards validated by cross-language conformance vectors.

@@ -1,14 +1,14 @@
 {
   "runtime": {
     "name": "CPython",
-    "version": "3.13.16",
-    "distribution": "python-build-standalone 20261001",
-    "platform": "aarch64-apple-darwin; cp313, traditional GIL",
-    "filename": "cpython-3.13.16+20261001-aarch64-apple-darwin-install_only.tar.gz",
-    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261001/cpython-3.13.16%2B20261001-aarch64-apple-darwin-install_only.tar.gz",
-    "sha256": "ca8aa2715d2c89a213b6fbf85f76ae0be7e8e8796f9c61f770d8154caf53bcec",
-    "size": 25374794,
-    "source": "https://github.com/astral-sh/python-build-standalone/tree/63249f9a31f23542d5a58754aed0b93cc432e761"
+    "version": "3.14.11",
+    "distribution": "python-build-standalone 20261215",
+    "platform": "aarch64-apple-darwin; cp314, traditional GIL",
+    "filename": "cpython-3.14.11+20261215-aarch64-apple-darwin-install_only.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-aarch64-apple-darwin-install_only.tar.gz",
+    "sha256": "1484d8e95022ead98930a7adb668a33f318c23e99ac148b416d8b9c31f37fcd9",
+    "size": 24283713,
+    "source": "https://github.com/astral-sh/python-build-standalone/tree/e71e6429170678ded6b7c5033cb9a71254df6260"
   },
   "wheels": [
     {
@@ -71,16 +71,16 @@
     },
     {
       "name": "cbor2",
-      "version": "6.1.5",
-      "filename": "cbor2-6.1.5-cp313-cp313-macosx_11_0_arm64.whl",
-      "url": "https://files.pythonhosted.org/packages/f9/db/a40752361f48c5b369f7e39ad80d8c67dfebe021f06042fadb5425592084/cbor2-6.1.5-cp313-cp313-macosx_11_0_arm64.whl",
-      "sha256": "f850860e43d47312cb962bfdfe1cd879b180a04d0e7352f80e426b3852be8b79",
-      "size": 406941,
+      "version": "6.3.0",
+      "filename": "cbor2-6.3.0-cp314-cp314-macosx_11_0_arm64.whl",
+      "url": "https://files.pythonhosted.org/packages/97/c5/39d987e19221b5ff1b2423965e2cb294c72b4150127d774ba6681597a6bd/cbor2-6.3.0-cp314-cp314-macosx_11_0_arm64.whl",
+      "sha256": "8fb13bfca5df10b9b791a3d33d031c920e6b0d1d743abffd28e926585e2c40fc",
+      "size": 420915,
       "requires_python": ">=3.10",
       "requires_dist": [],
       "license": "MIT",
       "source": "https://github.com/agronholm/cbor2/tree/cf5b8c5cc96609f423a9ef07bde2da0f284c9169",
-      "metadata": "https://pypi.org/pypi/cbor2/6.1.5/json"
+      "metadata": "https://pypi.org/pypi/cbor2/6.3.0/json"
     },
     {
       "name": "rfc8785",
@@ -168,29 +168,29 @@
     },
     {
       "name": "rpds-py",
-      "version": "2026.6.3",
-      "filename": "rpds_py-2026.6.3-cp313-cp313-macosx_11_0_arm64.whl",
-      "url": "https://files.pythonhosted.org/packages/f3/6b/686d9dc4359a8f163cfbbf89ee0b4e586431de22fe8248edb63a8cf50d49/rpds_py-2026.6.3-cp313-cp313-macosx_11_0_arm64.whl",
-      "sha256": "f4d78253f6996be4901669ad25319f842f740eccf4d58e3c7f3dd39e6dde1d8f",
-      "size": 338203,
+      "version": "2026.9.1",
+      "filename": "rpds_py-2026.9.1-cp314-cp314-macosx_11_0_arm64.whl",
+      "url": "https://files.pythonhosted.org/packages/04/37/b751de2b59b0197a1d92a5dd491de88e8a5e928c2e6562581974f1e85263/rpds_py-2026.9.1-cp314-cp314-macosx_11_0_arm64.whl",
+      "sha256": "3f0e9ac28fc067d4d34b88ae43c48e9489455c97fee9633d851f7eeed5a05d35",
+      "size": 341878,
       "requires_python": ">=3.11",
       "requires_dist": [],
       "license": "MIT",
       "source": "https://github.com/crate-py/rpds/tree/7277eb681f6efd67eca1bbaa32f78d78bdc044a5",
-      "metadata": "https://pypi.org/pypi/rpds-py/2026.6.3/json"
+      "metadata": "https://pypi.org/pypi/rpds-py/2026.9.1/json"
     },
     {
       "name": "installer",
-      "version": "1.0.1",
-      "filename": "installer-1.0.1-py3-none-any.whl",
-      "url": "https://files.pythonhosted.org/packages/26/48/bedf3ba4163e7db392c9d4cbdfc8217423196c8fccbe5a404a0f094fde63/installer-1.0.1-py3-none-any.whl",
-      "sha256": "011d045df8b954ced7dde3a7e42ae4418da40ecda7990f2d11d5ed7c146fd98b",
-      "size": 464455,
+      "version": "1.1.0",
+      "filename": "installer-1.1.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/d7/7a/63547a792a12148882205d79e07644091d5b7690f40c2bb9d41452a8bdc2/installer-1.1.0-py3-none-any.whl",
+      "sha256": "f55f5728ff61d3dd54dbc5a397cf3f7307cb64b180c20b72afbebf01c9e2c8a0",
+      "size": 464466,
       "requires_python": ">=3.10",
       "requires_dist": [],
       "license": "MIT",
       "source": "https://github.com/pypa/installer/tree/7ffa96f4ada5f38792e340ba7f9e1c43e0104768",
-      "metadata": "https://pypi.org/pypi/installer/1.0.1/json"
+      "metadata": "https://pypi.org/pypi/installer/1.1.0/json"
     }
   ]
 }

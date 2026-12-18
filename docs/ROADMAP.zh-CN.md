@@ -10,7 +10,7 @@
 2. **零依赖核心运行时**：实现纯 Python 标准库多租户运行时、工作单调度、RBAC 分级授权、SQLite WAL 持久化及单进程/多进程拓扑，并在平台关闭阶段安全排水在途操作。
 3. **ASGI、Ed25519 与 PostgreSQL 适配**：在独立适配器边界内接入 Uvicorn ASGI、多密钥三阶段零停机 Ed25519 请求验签及 PostgreSQL Agent 持久化后端。
 4. **受治理 Agent 与开放实时协议闭环**：交付模型授权与 `BP03R1` 原子预算预留 + 租约/纪元防脑裂 + 调用后硬熔断、独立存储崩溃对账、工具调用幂等声明、协作式运行取消、分叉树形会话与 `BP03R2` v2 全树擦除墓碑、`reasoning_content` 三重隔离、支持 SSE 流式与分支切换的零 CDN `/ui` 工作台、Chat Completions SSE 与 Responses API（同步/SSE/ASGI WebSocket）以及 `2025-11-25` 至 `2024-11-05` MCP 多版本工具宿主。
-5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 16 的多副本统一状态同步、`X-Veronica-Sig-Version: 2` 规范请求签名、有界背压（`429`）与 `DRAINING` 停机排水，并通过多副本与故障转移验证。
+5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 18 的多副本统一状态同步、`X-Veronica-Sig-Version: 2` 规范请求签名、有界背压（`429`）与 `DRAINING` 停机排水，并通过多副本与故障转移验证。
 
 ## 下一阶段工程重点
 

@@ -6,7 +6,7 @@ Pure Python standard library bootstrap for `Dockerfile` (`a2` / `a3` builder tar
 2. Detects container Linux architecture (`linux/amd64` or `linux/arm64`);
 3. Downloads all 13 locked wheels strictly from `https://files.pythonhosted.org/` into a
    temporary directory, verifying exact byte size and SHA256 before staging;
-4. Creates the target venv on CPython 3.13 and installs ONLY the 13 verified wheels
+4. Creates the target venv on the lockfile's target CPython version (3.14) and installs ONLY the verified wheels
    offline (`pip install --no-index --no-deps --no-compile`), then removes temp files.
 
 Honesty boundary: container build packaging does NOT alter formal Gate status.
@@ -104,11 +104,16 @@ def main(argv=None) -> int:
     parser.add_argument('--venv-dir', type=Path, required=True)
     args = parser.parse_args(argv)
 
-    _require(sys.version_info[:2] == (3, 13), f'a2-container-requires-python-3.13:got-{sys.version_info[0]}.{sys.version_info[1]}')
     from veronica.dependency_lock_verifier import verify_runtime_candidate_lock
 
     lock_summary = verify_runtime_candidate_lock(args.lock_file)
     doc = json.loads(args.lock_file.read_text(encoding='utf-8'))
+    target_py = str(doc.get('target_python', '')).strip()
+    expected_ver = tuple(int(p) for p in target_py.split('.'))
+    _require(
+        sys.version_info[:2] == expected_ver,
+        f'a2-container-requires-python-{target_py}:got-{sys.version_info[0]}.{sys.version_info[1]}',
+    )
     plat = _detect_linux_platform()
     _require(plat in doc['target_platforms'], f'a2-container-platform-not-in-lock:{plat}')
 

@@ -19,7 +19,7 @@ This list collects open standards, core runtime foundations, and architectural d
 
 | Component | Role | Boundary Constraint |
 | :--- | :--- | :--- |
-| [Python Standard Library](https://docs.python.org/3/library/) | Core runtime, CLI, and SQLite WAL persistence | Zero mandatory third-party deps (Python 3.9+ / 3.13) |
+| [Python Standard Library](https://docs.python.org/3/library/) | Core runtime, CLI, and SQLite WAL persistence | Zero mandatory third-party deps (Python 3.14+) |
 | [Go Standard Library](https://pkg.go.dev/std) | Offline cross-language Witness (`crypto/ed25519` included) | Zero external `require` deps (`tools/witness_go/go.mod`) |
 | [PostgreSQL](https://www.postgresql.org/) | Optional shared relational persistence backend | Isolated behind adapter boundary; supports `pg_dump` / `pg_restore` |
 | [Uvicorn](https://uvicorn.dev/) | Optional production ASGI server | Isolated in optional runtime stack (`tools/runtime/`; locked A2/A3 wheels omit `websockets`/`wsproto`) |

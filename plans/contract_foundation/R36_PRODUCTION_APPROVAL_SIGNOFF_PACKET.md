@@ -13,12 +13,12 @@
 
 | 锚定项 | 规范不可变摘要 | 来源 |
 |---|---|---|
-| `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
-| 已归档 9 方 SoD 公钥环 (`archived_keyring_digest`) | `sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
-| 已归档 8+1 签名总包 (`archived_signed_bundle_digest`) | `sha256:3216beaafe678a385399f4adf8df7d9abcf6b36cdab44fd18a41ec5d0fb4b935` | [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
-| 部署资格候选报告 (`deployment_qualification_digest`) | `sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4` | [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md) |
+| `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
+| 已归档 9 方 SoD 公钥环 (`archived_keyring_digest`) | `sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
+| 已归档 8+1 签名总包 (`archived_signed_bundle_digest`) | `sha256:56384f27b7e9239db5d0055ee2db49cdfc19209ec498151927579327053b9247` | [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
+| 部署资格候选报告 (`deployment_qualification_digest`) | `sha256:e8f44fa30962dd72bdfe81690b84acac6a020f008adfe54924c4689bf2df097e` | [R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md](R36_DEPLOYMENT_QUALIFICATION_RUNBOOK.md) |
 | 4 规范受治理模块目录 (`module_catalog_digest`) | `sha256:1ca8994ba578f89624130c5b6565fda4b995e0b0f06791d10284f110a769dd86` | [modules/](../../modules/)（4 模块清单 + 入口 SHA256） |
-| **`veronica-r36-production-readiness-v1`** (`PR-01`..`PR-08` `8/8`) | **`sha256:fe8bb2d6096f28e6468b8c94f412ece78cf7c8fe925bc54717ebad0c79fc07bf`** | `veronica verify-production-readiness` |
+| **`veronica-r36-production-readiness-v1`** (`PR-01`..`PR-08` `8/8`) | **`sha256:b6fc555b1f8ec7acd8fe3bc082580719384666fb4f906ce9b9695b4593b537d3`** | `veronica verify-production-readiness` |
 
 ---
 

@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version:
-          - "3.9"
-          - "3.13"
+          - "3.14"
+          - "3.15"
 
     steps:
       - name: Checkout repository
@@ -171,10 +171,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Run target-env, live 5-container stack, and cryptographically bound handoff packet verification
         env:
@@ -209,10 +209,10 @@ jobs:
           go-version: "1.26"
           cache: false
 
-      - name: Set up Python 3.13
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Run pure-stdlib Go Witness vet and unit tests (13/13 incl. crypto/ed25519, deployment qualification, and production readiness)
         working-directory: tools/witness_go
@@ -229,17 +229,17 @@ jobs:
         run: python -B -m unittest tests.integration.test_go_witness_cross_language -v
 
   a3-container-stack:
-    name: Live Option A3 Read-Only Postgres 16 + Go Witness
+    name: Live Option A3 Read-Only Postgres 18 + Go Witness
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -247,7 +247,7 @@ jobs:
           go-version: "1.26"
           cache: false
 
-      - name: Run live read-only Option A3 (Dockerfile target a3) + postgres:16-alpine Ed25519 + SIGKILL verification
+      - name: Run live read-only Option A3 (Dockerfile target a3) + postgres:18-alpine Ed25519 + SIGKILL verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
@@ -260,7 +260,7 @@ jobs:
           go run . verify-a3-container-stack
           "${RUNNER_TEMP}/veronica-a3-container-stack-report.json"
 
-      - name: Run live 2-replica read-only Option A3 (Dockerfile target a3) + shared postgres:16-alpine fencing and failover verification
+      - name: Run live 2-replica read-only Option A3 (Dockerfile target a3) + shared postgres:18-alpine fencing and failover verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
@@ -268,12 +268,12 @@ jobs:
           --output "${RUNNER_TEMP}/veronica-a3-multi-replica-report.json"
 
   postgres-and-optional-deps:
-    name: Live PostgreSQL 16 + Optional Runtime Stack + Archived Ed25519 Verification
+    name: Live PostgreSQL 18 + Optional Runtime Stack + Archived Ed25519 Verification
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: veronica_ci
           POSTGRES_USER: veronica
@@ -289,10 +289,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.13
+      - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
 
       - name: Set up Go
         uses: actions/setup-go@v5

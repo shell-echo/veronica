@@ -23,7 +23,7 @@
 | `k8s_a3_contracts_digest` | `sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf`（[deploy/k8s/](../../deploy/k8s/)） |
 | `supported_platforms` | `darwin/arm64`, `linux/amd64`, `linux/arm64` |
 | `first_baseline_rule` | `true`（`supported_predecessor_digests: []`, `public_extension_targets: []`） |
-| **`kernel_baseline_digest`** | **`sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c`** |
+| **`kernel_baseline_digest`** | **`sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d`** |
 
 ---
 
@@ -150,8 +150,8 @@ mkdir -p "$OUT_DIR"
 # 示例：SecurityGate 独立签发方签发绑定 KernelBaselineRevision 与候选证据摘要的 Ed25519 信封
 PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m veronica.cli issue-gate-result \
   --gate-name SecurityGate \
-  --kernel-baseline-digest sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c \
-  --subject-digest sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c \
+  --kernel-baseline-digest sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d \
+  --subject-digest sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d \
   --issuer-authority veronica-independent-security-board \
   --issuer-key-id sec-board-ed25519-01 \
   --private-key-file /secure/offline/sec-board-ed25519-01.hex \

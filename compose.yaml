@@ -1,4 +1,4 @@
-# Veronica AP00 Option A3 read-only ASGI + Ed25519 + PostgreSQL 16 orchestration (CT692).
+# Veronica AP00 Option A3 read-only ASGI + Ed25519 + PostgreSQL 18 orchestration (CT692).
 # Honesty boundary: Option A3 operational packaging prototype only; does NOT represent formal
 # ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
 # DeploymentQualificationGate, or ProductionApproval.
@@ -10,7 +10,7 @@
 
 services:
   veronica-postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${VERONICA_POSTGRES_DB:-veronica}
       POSTGRES_USER: ${VERONICA_POSTGRES_USER:-veronica}
@@ -21,7 +21,7 @@ services:
       timeout: 3s
       retries: 10
     volumes:
-      - veronica_a3_pgdata:/var/lib/postgresql/data
+      - veronica_a3_pgdata:/var/lib/postgresql
 
   veronica-a3:
     build:

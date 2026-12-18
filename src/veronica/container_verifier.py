@@ -542,8 +542,8 @@ def _validate_app_base_and_uid(
     err_prefix: str,
 ) -> None:
     """Validate `app-base` Python base image, exact parsed COPY/ENV, and strict unconditional UID 10001 creation."""
-    if app_base is None or app_base['base'] != 'python:3.13-slim':
-        raise ValueError(f'{err_prefix}-dockerfile-missing:FROM python:3.13-slim')
+    if app_base is None or app_base['base'] != 'python:3.14-slim':
+        raise ValueError(f'{err_prefix}-dockerfile-missing:FROM python:3.14-slim')
     if not any(
         _flags == [] and _srcs == ['modules'] and _dest == '/app/modules'
         for _flags, _srcs, _dest in app_base['copy_ops']
@@ -1749,8 +1749,8 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     app_base = stage_map.get('app-base')
     a3_stage = stage_map.get('a3')
 
-    if builder_base is None or builder_base['base'] != 'python:3.13-slim':
-        raise ValueError('a3-container-contract-dockerfile-missing:FROM python:3.13-slim AS builder-base')
+    if builder_base is None or builder_base['base'] != 'python:3.14-slim':
+        raise ValueError('a3-container-contract-dockerfile-missing:FROM python:3.14-slim AS builder-base')
     if builder_a3 is None or builder_a3['base'] != 'builder-base':
         raise ValueError('a3-container-contract-dockerfile-missing:FROM builder-base AS builder-a3')
     if a3_stage is None or a3_stage['base'] != 'app-base':
@@ -1819,8 +1819,8 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
         raise ValueError(f'a3-container-contract-compose-unexpected-service:{unexpected_a3[0]}')
     pg_cfg = a3_services.get('veronica-postgres')
     app_cfg = a3_services.get('veronica-a3')
-    if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:16-alpine':
-        raise ValueError('a3-container-contract-compose-missing:postgres:16-alpine')
+    if not isinstance(pg_cfg, dict) or pg_cfg.get('image') != 'postgres:18-alpine':
+        raise ValueError('a3-container-contract-compose-missing:postgres:18-alpine')
     if 'build' in pg_cfg:
         raise ValueError('a3-container-contract-compose-postgres-build-forbidden')
     _check_compose_service_isolation(
@@ -1874,7 +1874,7 @@ def validate_a3_container_contracts(repo_root: Path) -> dict:
     if dsn_re.match(dsn_val) is None:
         raise ValueError('a3-container-contract-compose-missing:VERONICA_POSTGRES_PASSWORD:?')
     a3_top_vols = a3_doc.get('volumes') if isinstance(a3_doc.get('volumes'), dict) else {}
-    if pg_cfg.get('volumes') != ['veronica_a3_pgdata:/var/lib/postgresql/data']:
+    if pg_cfg.get('volumes') != ['veronica_a3_pgdata:/var/lib/postgresql']:
         raise ValueError('a3-container-contract-compose-invalid-postgres-volume-binding')
     if set(a3_top_vols.keys()) != {'veronica_a3_data', 'veronica_a3_pgdata'} or any(
         v is not None for v in a3_top_vols.values()
@@ -1923,7 +1923,7 @@ def verify_a3_container_stack(
     image_tag: Optional[str] = None,
     startup_timeout_seconds: float = 45.0,
 ) -> dict:
-    """Verify Option A3 read-only Dockerfile target `a3` + postgres:16-alpine stack with zero host third-party deps (CT694)."""
+    """Verify Option A3 read-only Dockerfile target `a3` + postgres:18-alpine stack with zero host third-party deps (CT694)."""
     root = Path(repo_root).resolve()
     contracts_report = validate_a3_container_contracts(root)
     if contracts_only:
@@ -1980,7 +1980,7 @@ def verify_a3_container_stack(
                     '-e', 'POSTGRES_DB=veronica_a3',
                     '-e', 'POSTGRES_USER=veronica',
                     '-e', 'POSTGRES_PASSWORD',
-                    'postgres:16-alpine',
+                    'postgres:18-alpine',
                 ],
                 timeout=60.0,
                 env_extra={'POSTGRES_PASSWORD': pg_password},
@@ -2372,7 +2372,7 @@ def verify_a3_multi_replica_stack(
     image_tag: Optional[str] = None,
     startup_timeout_seconds: float = 45.0,
 ) -> dict:
-    """Verify 2 simultaneous read-only Option A3 (`target: a3`) replicas over shared `postgres:16-alpine` (CT709).
+    """Verify 2 simultaneous read-only Option A3 (`target: a3`) replicas over shared `postgres:18-alpine` (CT709).
 
     Proves live cross-replica concurrency & HA with zero host third-party deps:
       - Both replicas enforce read-only rootfs and pass `GET /ready` (`SELECT 1`, `postgres`, `rbac_enabled`).
@@ -2464,7 +2464,7 @@ def verify_a3_multi_replica_stack(
                     '-e', 'POSTGRES_DB=veronica_a3',
                     '-e', 'POSTGRES_USER=veronica',
                     '-e', 'POSTGRES_PASSWORD',
-                    'postgres:16-alpine',
+                    'postgres:18-alpine',
                 ],
                 timeout=60.0,
                 env_extra={'POSTGRES_PASSWORD': pg_password},
@@ -2561,7 +2561,7 @@ def verify_a3_multi_replica_stack(
                     time.sleep(0.4)
                 raise RuntimeError(f'a3-multi-replica-not-ready:{name}')
 
-            # 1. Start BOTH replicas concurrently against the single shared PostgreSQL 16 container
+            # 1. Start BOTH replicas concurrently against the single shared PostgreSQL 18 container
             _start_replica(rep_a, tmp_dir / 'data_a')
             _start_replica(rep_b, tmp_dir / 'data_b')
 

@@ -73,7 +73,7 @@ class TestDependencyLockBaselineVerifier(unittest.TestCase):
         self.assertEqual(report['runtime_dependency_count'], 0)
         self.assertEqual(report['locked_wheel_count'], 8)
         self.assertEqual(report['locked_runtime']['name'], 'CPython')
-        self.assertEqual(report['locked_runtime']['version'], '3.13.16')
+        self.assertEqual(report['locked_runtime']['version'], '3.14.11')
         self.assertFalse(report['maturity']['formal_contract_gate_passed'])
         self.assertFalse(report['maturity']['application_dependency_lock_passed'])
         self.assertFalse(report['maturity']['production_approved'])

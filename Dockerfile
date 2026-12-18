@@ -1,6 +1,6 @@
 # Veronica unified multi-target container image (`core` | `a2` | `a3`).
 # Targets:
-#   - `core`: pure Python 3.13 stdlib runtime (zero unlocked third-party deps)
+#   - `core`: pure Python 3.14 stdlib runtime (zero unlocked third-party deps)
 #   - `a2`:   Option A2 read-only ASGI + Ed25519 runtime (13 SHA256-locked wheels)
 #   - `a3`:   Option A3 read-only ASGI + Ed25519 + PostgreSQL (`asyncpg`, 14 SHA256-locked wheels; default)
 #
@@ -8,7 +8,7 @@
 # ContractArtifactGate, ApplicationDependencyLockGate, PlatformIntegrationGate,
 # DeploymentQualificationGate, or ProductionApproval.
 
-FROM python:3.13-slim AS app-base
+FROM python:3.14-slim AS app-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -38,7 +38,7 @@ HEALTHCHECK --interval=5s --timeout=3s --start-period=2s --retries=3 \
 ENTRYPOINT ["python", "-B", "-m", "veronica.cli"]
 CMD ["serve", "--data-dir", "/var/lib/veronica", "--host", "0.0.0.0", "--port", "8080"]
 
-FROM python:3.13-slim AS builder-base
+FROM python:3.14-slim AS builder-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

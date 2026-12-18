@@ -110,7 +110,7 @@
     <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 个工作单库 + 4 个 Agent 库 · 在线备份校验 · secure_delete 与擦除证明版本</text>
 
     <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
-    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">分布式 PostgreSQL 16（Option A3 多副本模式）</text>
+    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">分布式 PostgreSQL 18（Option A3 多副本模式）</text>
     <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 10 张表 · 共享 CAS 快照 · pg_advisory_lock 互斥 · WAL 持久 Nonce 表</text>
   </g>
 

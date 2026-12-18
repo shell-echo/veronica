@@ -11,10 +11,10 @@
 
 | 公开归档制品 | 格式 | 规范不可变摘要 | Python `cryptography` | Go `1.26.10` `crypto/ed25519` |
 |---|---|---|---|---|
-| [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) | `veronica-r36-gate-keyring-v1` | `sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7` | ✅ `verified: true`（9 密钥 / 9 机构 SoD） | ✅ 外部 `--keyring` 锚定一致 |
-| [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) | `veronica-r36-signed-gate-bundle-v1` | `sha256:3216beaafe678a385399f4adf8df7d9abcf6b36cdab44fd18a41ec5d0fb4b935` | ✅ `verified: true`, `crypto_verified: true`, `eligible_for_freeze_decision: true` | ✅ `verified: true`, `crypto_verified: true`, `eligible_for_freeze_decision: true` |
+| [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) | `veronica-r36-gate-keyring-v1` | `sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7` | ✅ `verified: true`（9 密钥 / 9 机构 SoD） | ✅ 外部 `--keyring` 锚定一致 |
+| [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) | `veronica-r36-signed-gate-bundle-v1` | `sha256:56384f27b7e9239db5d0055ee2db49cdfc19209ec498151927579327053b9247` | ✅ `verified: true`, `crypto_verified: true`, `eligible_for_freeze_decision: true` | ✅ `verified: true`, `crypto_verified: true`, `eligible_for_freeze_decision: true` |
 | `chain_evaluation`（嵌入总包） | `veronica-r36-kernel-freeze-chain-v1` | `sha256:37f75fcb9e2c147fd84f5532a4efe9f43356ef6973f9de7d9e2bbc9a7aac417c` | ✅ `passed_predecessor_count: 8` | ✅ 脱离 Python 独立重算逐字节一致 |
-| `KernelBaselineRevision` | `veronica-r36-kernel-baseline-revision-v1` | `sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c` | ✅ 零漂移 | ✅ 零漂移 |
+| `KernelBaselineRevision` | `veronica-r36-kernel-baseline-revision-v1` | `sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d` | ✅ 零漂移 | ✅ 零漂移 |
 
 - **授权签发时间窗口**：`valid_from_utc = 2026-12-16T00:00:00Z`、`valid_until_utc = 2027-06-16T00:00:00Z`、`as_of_utc = 2026-12-16T01:35:00Z`（对应 `2026-12-16 09:35 Asia/Shanghai` 仓库所有者正式授权）。
 - **诚实分离状态**：`public_activation_created: false`、`production_approved: false`。

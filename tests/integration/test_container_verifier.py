@@ -779,11 +779,11 @@ class TestContainerVerifier(unittest.TestCase):
                 ('    extends:\n      service: base\n', 'a3-container-contract-compose-extends-forbidden:veronica-postgres'),
                 ('    build:\n      context: .\n      privileged: true\n', 'a3-container-contract-compose-postgres-build-forbidden'),
             ):
-                a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n' + pg_priv_cfg, 1), encoding='utf-8')
+                a3_p.write_text(orig_a3.replace('    image: postgres:18-alpine\n', '    image: postgres:18-alpine\n' + pg_priv_cfg, 1), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, err_re):
                     validate_a3_container_contracts(root)
             # PostgreSQL service keeps upstream image identity flexibility (`user` is allowed on veronica-postgres).
-            a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n    user: postgres\n', 1), encoding='utf-8')
+            a3_p.write_text(orig_a3.replace('    image: postgres:18-alpine\n', '    image: postgres:18-alpine\n    user: postgres\n', 1), encoding='utf-8')
             validate_a3_container_contracts(root)
             a3_p.write_text(orig_a3, encoding='utf-8')
 
@@ -938,7 +938,7 @@ class TestContainerVerifier(unittest.TestCase):
                 a3_p.write_text(orig_a3.replace('    read_only: true\n', hook_key + '    read_only: true\n', 1), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, f'a3-container-contract-compose-{err_key}'):
                     validate_a3_container_contracts(root)
-                a3_p.write_text(orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n' + hook_key, 1), encoding='utf-8')
+                a3_p.write_text(orig_a3.replace('    image: postgres:18-alpine\n', '    image: postgres:18-alpine\n' + hook_key, 1), encoding='utf-8')
                 with self.assertRaisesRegex(ValueError, f'a3-container-contract-compose-{err_key}:veronica-postgres'):
                     validate_a3_container_contracts(root)
                 a3_p.write_text(orig_a3, encoding='utf-8')
@@ -969,14 +969,14 @@ class TestContainerVerifier(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden'):
                     validate_a3_container_contracts(root)
                 a3_p.write_text(
-                    orig_a3.replace('    image: postgres:16-alpine\n', f'    image: postgres:16-alpine\n    security_opt:\n      - {bad_opt}\n', 1),
+                    orig_a3.replace('    image: postgres:18-alpine\n', f'    image: postgres:18-alpine\n    security_opt:\n      - {bad_opt}\n', 1),
                     encoding='utf-8',
                 )
                 with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden:veronica-postgres'):
                     validate_a3_container_contracts(root)
                 a3_p.write_text(orig_a3, encoding='utf-8')
             a3_p.write_text(
-                orig_a3.replace('    image: postgres:16-alpine\n', '    image: postgres:16-alpine\n    security_opt: []\n', 1),
+                orig_a3.replace('    image: postgres:18-alpine\n', '    image: postgres:18-alpine\n    security_opt: []\n', 1),
                 encoding='utf-8',
             )
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-compose-security-opt-unconfined-forbidden:veronica-postgres'):
@@ -1021,8 +1021,8 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:ENTRYPOINT'):
                 validate_a3_container_contracts(root)
 
-            df_p.write_text(orig_df.replace('FROM python:3.13-slim AS app-base', 'FROM python:3.12-slim AS app-base', 1), encoding='utf-8')
-            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:FROM python:3.13-slim'):
+            df_p.write_text(orig_df.replace('FROM python:3.14-slim AS app-base', 'FROM python:3.12-slim AS app-base', 1), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:FROM python:3.14-slim'):
                 validate_a3_container_contracts(root)
             df_p.write_text(orig_df, encoding='utf-8')
 
@@ -1127,7 +1127,7 @@ class TestContainerVerifier(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-nonroot-uid-tampered'):
                 validate_a3_container_contracts(root)
 
-            df_p.write_text(orig_df + '\nCOPY evil /opt/veronica-a3-venv/lib/python3.13/site-packages/pwn.py\n', encoding='utf-8')
+            df_p.write_text(orig_df + '\nCOPY evil /opt/veronica-a3-venv/lib/python3.14/site-packages/pwn.py\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'a3-container-contract-dockerfile-missing:requirements.a3.lock.json'):
                 validate_a3_container_contracts(root)
 
@@ -1151,8 +1151,8 @@ class TestContainerVerifier(unittest.TestCase):
             # P2-01 SHELL instruction forbidden in app-base, builder-base (inherited), and builder-a3
             df_p.write_text(
                 orig_df.replace(
-                    'FROM python:3.13-slim AS app-base\n',
-                    'FROM python:3.13-slim AS app-base\nSHELL ["/bin/sh", "-c"]\n',
+                    'FROM python:3.14-slim AS app-base\n',
+                    'FROM python:3.14-slim AS app-base\nSHELL ["/bin/sh", "-c"]\n',
                     1,
                 ),
                 encoding='utf-8',
@@ -1164,8 +1164,8 @@ class TestContainerVerifier(unittest.TestCase):
 
             df_p.write_text(
                 orig_df.replace(
-                    'FROM python:3.13-slim AS builder-base\n',
-                    'FROM python:3.13-slim AS builder-base\nSHELL ["/bin/echo"]\n',
+                    'FROM python:3.14-slim AS builder-base\n',
+                    'FROM python:3.14-slim AS builder-base\nSHELL ["/bin/echo"]\n',
                     1,
                 ),
                 encoding='utf-8',

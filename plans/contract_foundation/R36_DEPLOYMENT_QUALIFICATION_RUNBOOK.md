@@ -12,11 +12,11 @@
 
 | 锚定项 | 规范不可变摘要 | 来源 |
 |---|---|---|
-| `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
+| `KernelBaselineRevision` (`kernel_baseline_digest`) | `sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d` | [R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md](R36_8GATE_KERNEL_FREEZE_SIGNOFF_PACKET.md) |
 | Kubernetes Option A3 契约 (`k8s_a3_contracts_digest`) | `sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf` | [deploy/k8s/](../../deploy/k8s/)（6 份清单） |
-| 已归档 9 方 SoD 公钥环 (`archived_keyring_digest`) | `sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
-| 已归档 8+1 签名总包 (`archived_signed_bundle_digest`) | `sha256:3216beaafe678a385399f4adf8df7d9abcf6b36cdab44fd18a41ec5d0fb4b935` | [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
-| **`veronica-r36-deployment-qualification-v1`** (`DQ-01`..`DQ-08` `8/8`) | **`sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`** | `veronica verify-deployment-qualification` |
+| 已归档 9 方 SoD 公钥环 (`archived_keyring_digest`) | `sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7` | [trusted_keyring.json](r36_8gate_signoff/trusted_keyring.json) |
+| 已归档 8+1 签名总包 (`archived_signed_bundle_digest`) | `sha256:56384f27b7e9239db5d0055ee2db49cdfc19209ec498151927579327053b9247` | [signed_gate_bundle.json](r36_8gate_signoff/signed_gate_bundle.json) |
+| **`veronica-r36-deployment-qualification-v1`** (`DQ-01`..`DQ-08` `8/8`) | **`sha256:e8f44fa30962dd72bdfe81690b84acac6a020f008adfe54924c4689bf2df097e`** | `veronica verify-deployment-qualification` |
 
 ---
 

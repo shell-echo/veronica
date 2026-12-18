@@ -2,14 +2,14 @@
 
 <p align="center">
   <strong>受治理的 AI Agent 执行平台 —— 面向企业级与多租户场景的强隔离运行时、硬预算熔断与跨语言离线防篡改审计体系。</strong><br/>
-  Python 3.9+ 零强制依赖内核 · 独立零依赖 Go Witness 校验器 · 非 root 只读容器与 PostgreSQL 16 多副本高可用
+  Python 3.14+ 零强制依赖内核 · 独立零依赖 Go Witness 校验器 · 非 root 只读容器与 PostgreSQL 18 多副本高可用
 </p>
 
 <p align="center">
   <a href="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml"><img src="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Python-3.9%2B%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.9+ | 3.13" />
+  <img src="https://img.shields.io/badge/Python-3.14%2B-3776AB?logo=python&logoColor=white" alt="Python 3.14+" />
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.26+" />
-  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
+  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2018-2496ED" alt="Runtime" />
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
@@ -51,7 +51,7 @@
   - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账、工具调用幂等声明（`AgentToolCallClaimPort`）与协作式运行取消（`POST .../agent/runs/{run_id}/cancel`）；
   - 支持可分叉树形会话（`agent_session_entries`、`version` CAS、`active_leaf_id` 与 `POST .../branch`）与 `BP03R2` v2 全树擦除墓碑（SQLite `secure_delete` + WAL 校验 + `erasure_proof_version` / PostgreSQL 逻辑删除）及 `reasoning_content` 三重物理与序列化隔离。
 - **OpenAI、实时流式与 MCP 原生接入**：支持带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions`（同步与 SSE 流式）、Responses API（`/v1/tenants/{tenant}/openai/v1/responses`，同步、SSE 与 ASGI WebSocket）、`/v1/tenants/{tenant}/agent/ws` ASGI WebSocket，以及支持 `2025-11-25` 至 `2024-11-05` 协议协商矩阵的 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
-- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 16 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
+- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 18 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
 > 本项目内置模块均为经过仓库审计的可信模块（默认通过 `subprocess` 子进程启用环境剥离、超时与进程组清理，亦可设置 `VERONICA_MODULE_EXECUTION_ISOLATION=in_process` 显式进程内执行）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但 Option A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
@@ -68,7 +68,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 
 打开终端输出的地址（默认 `/ui`），即可直接在浏览器体验受治理工作单、模块准入/吊销、Agent 预算授权与多轮对话、审计快照导出及会话擦除。
 
-### 2. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 16）
+### 2. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -141,7 +141,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-> 可选运行栈 `tools/runtime/.venv`（ASGI + Ed25519 + PostgreSQL）默认不随仓库提交。在 **Linux `x86_64`/`arm64` + CPython 3.13** 环境下，可通过锁定安装器从 `files.pythonhosted.org` 下载并按字节数与 SHA-256 校验后隔离安装：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。详细说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
+> 可选运行栈 `tools/runtime/.venv`（ASGI + Ed25519 + PostgreSQL）默认不随仓库提交。在 **Linux `x86_64`/`arm64` + CPython 3.14** 环境下，可通过锁定安装器从 `files.pythonhosted.org` 下载并按字节数与 SHA-256 校验后隔离安装：`PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`。详细说明见 [离线验证与审计指南](docs/VERIFICATION.zh-CN.md) 与 [项目当前状态](STATUS.zh-CN.md)。
 
 ---
 

@@ -141,8 +141,8 @@ class DeploymentBundleAndCiTest(unittest.TestCase):
         text = ci_path.read_text(encoding='utf-8')
         for required_snippet in (
             'python-version:',
-            '"3.9"',
-            '"3.13"',
+            '"3.14"',
+            '"3.15"',
             'git diff --check',
             'shared_store_r36.test_c4_selection_integrity',
             'tests.integration.test_deployment_bundle',

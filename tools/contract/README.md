@@ -7,9 +7,9 @@ pinning the exact runtime and wheel hashes for this local toolchain.
 
 ## Restore on the admitted platform
 
-Only Darwin arm64 is admitted: CPython 3.13.16, traditional GIL, standalone 20261001.
+Only Darwin arm64 is admitted: CPython 3.14.11, traditional GIL, standalone 20261215.
 A different CPU/OS requires a reviewed artifact selection, not automatic fallback.
-Use the existing host Python 3.9+ solely as the standard-library bootstrap:
+Use the existing host Python 3.14+ solely as the standard-library bootstrap:
 
 ```sh
 env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -B tools/contract/setup.py
@@ -17,7 +17,7 @@ env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/python3 -I -B tools/contract/setup.p
 
 The host bootstrap also uses a cleared environment and isolated Python: this avoids
 loader/Python environment injection and script-directory module shadowing. The host
-/usr/bin/python3 must already provide Python 3.9+; no host install is performed.
+/usr/bin/python3 must already provide Python 3.14+; no host install is performed.
 
 Run from the repository root with no existing tools/contract/.venv or
 artifacts/runtime. The script does not overwrite a previous installation. It may

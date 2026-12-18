@@ -12,7 +12,7 @@ name = "veronica-runtime-prototype"
 version = "0.1.0a0"
 description = "Veronica AP00 Option A first runnable business-loop prototype over 17 independent per-owner r36 SQLite stores"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 dependencies = []
 
 [project.scripts]

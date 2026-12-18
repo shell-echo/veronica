@@ -244,7 +244,7 @@ class MultiprocessOwnerTopologyTest(unittest.TestCase):
         # Dockerfile invariants: non-root user, read-only /app, zero pip install, HEALTHCHECK
         dockerfile = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
         for snippet in (
-            'FROM python:3.13-slim',
+            'FROM python:3.14-slim',
             'USER veronica',
             'chown -R veronica:veronica /var/lib/veronica',
             'HEALTHCHECK',

@@ -2,14 +2,14 @@
 
 <p align="center">
   <strong>Governed AI Agent Execution Platform — multi-tenant isolation, hard token-budget circuit breaking, and cross-language tamper-evident audit.</strong><br/>
-  Zero-dependency Python 3.9+ core runtime · Independent zero-dependency Go Witness · Non-root read-only containers &amp; PostgreSQL 16 HA
+  Zero-dependency Python 3.14+ core runtime · Independent zero-dependency Go Witness · Non-root read-only containers &amp; PostgreSQL 18 HA
 </p>
 
 <p align="center">
   <a href="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml"><img src="https://github.com/shell-echo/veronica/actions/workflows/veronica-ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/Python-3.9%2B%20%7C%203.13-3776AB?logo=python&logoColor=white" alt="Python 3.9+ | 3.13" />
+  <img src="https://img.shields.io/badge/Python-3.14%2B-3776AB?logo=python&logoColor=white" alt="Python 3.14+" />
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.26+" />
-  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2016-2496ED" alt="Runtime" />
+  <img src="https://img.shields.io/badge/Runtime-Docker%20%7C%20Kubernetes%20%7C%20PostgreSQL%2018-2496ED" alt="Runtime" />
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-7C3AED" alt="MCP Native" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
@@ -27,7 +27,7 @@
 
 ---
 
-`veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.9+ / 3.13** and **Go 1.26+**:
+`veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.14+** and **Go 1.26+**:
 
 - **Multi-Tenant & Principal Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit RBAC roles (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`) and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
 - **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic `BP03R1` pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), and a zero-CDN web workbench (`GET /ui`).
@@ -51,7 +51,7 @@ See [Architecture](docs/ARCHITECTURE.md) for the full layer model, execution & r
   - Hard post-call circuit breaking, split-commit crash reconciliation (`BP03R1` usage ledger vs `BP01` pending turn receipt), atomic tool-call deduplication (`AgentToolCallClaimPort`), and cooperative run cancellation (`POST .../agent/runs/{run_id}/cancel`).
   - Branching tree sessions (`agent_session_entries`, `version` CAS, `active_leaf_id`, `POST .../branch`) with `BP03R2` v2 full-tree erasure tombstones (`sqlite-secure-delete-and-wal-checkpoint` with `erasure_proof_version` and pending recovery on blocked WAL checkpoints; `postgresql-logical-delete-tombstone` on PostgreSQL) and strict tri-split isolation of `reasoning_content`.
 - **OpenAI, Streaming & MCP Compatibility**: Governed OpenAI Chat Completions (`/v1/tenants/{tenant}/openai/v1/chat/completions`, sync & SSE), OpenAI Responses API (`/v1/tenants/{tenant}/openai/v1/responses`, sync, SSE, and ASGI WebSocket), `/v1/tenants/{tenant}/agent/ws` ASGI WebSocket, plus MCP JSON-RPC over HTTP and `stdio` supporting protocol revisions `2025-11-25` through `2024-11-05`.
-- **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile` target `a3`, `compose.yaml`), PostgreSQL 16 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), `X-Veronica-Sig-Version: 2` canonical request signing for streaming/tree/cancel/WS routes, bounded stream backpressure (`429`) with `RUNNING -> DRAINING -> CLOSED` shutdown draining, Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
+- **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile` target `a3`, `compose.yaml`), PostgreSQL 18 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), `X-Veronica-Sig-Version: 2` canonical request signing for streaming/tree/cancel/WS routes, bounded stream backpressure (`429`) with `RUNNING -> DRAINING -> CLOSED` shutdown draining, Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
 
 > **Supported Scope & Honesty Boundary**<br/>
 > Built-in governed modules run as audited trusted code (`subprocess` isolation by default for stripped env, timeout, output caps, and process-group reaping, or `VERONICA_MODULE_EXECUTION_ISOLATION=in_process` for explicit in-process execution). Hostile untrusted third-party modules still require an external container or microVM boundary. `MultiTenantAsgiAdapter` implements pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), while the locked Option A2/A3 `requirements.*.lock.json` wheel sets omit `websockets`/`wsproto`, so live network WebSocket transport requires providing an external WebSocket-capable ASGI server; stdlib HTTP serves HTTP and SSE only. Engineering verifiers emit objective candidate evidence while keeping formal governance flags (`prototype_only=true`, `production_approved=false`) honest under [plans/README.md](plans/README.md).
@@ -68,7 +68,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 
 Open the printed `/ui` URL in your browser to run governed WorkOrders, admit/invoke/revoke modules, issue Agent budget grants, execute multi-turn sessions, export tamper-evident audit snapshots, and test session erasure.
 
-### 2. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 16)
+### 2. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 18)
 
 ```bash
 VERONICA_POSTGRES_PASSWORD='<strong-password>' \
@@ -141,7 +141,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s te
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-k8s-contracts
 ```
 
-> To create the optional `tools/runtime/.venv` (ASGI + Ed25519 + PostgreSQL) using the SHA-256 verified wheel installer (`CPython 3.13` on `Linux x86_64/arm64` only; downloads locked wheels from `files.pythonhosted.org`, verifies byte lengths and SHA-256 digests, then installs without PyPI index resolution), run: `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`. See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for details.
+> To create the optional `tools/runtime/.venv` (ASGI + Ed25519 + PostgreSQL) using the SHA-256 verified wheel installer (`CPython 3.14` on `Linux x86_64/arm64` only; downloads locked wheels from `files.pythonhosted.org`, verifies byte lengths and SHA-256 digests, then installs without PyPI index resolution), run: `PYTHONPATH=src:spec/contract/source_inputs python3 -B tools/runtime/install_a2_container_wheels.py --lock-file tools/runtime/requirements.a3.lock.json --venv-dir tools/runtime/.venv`. See [Verification & Audit Guide](docs/VERIFICATION.md) and [Project Status](STATUS.md) for details.
 
 ---
 

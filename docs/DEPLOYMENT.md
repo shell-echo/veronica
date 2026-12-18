@@ -2,11 +2,11 @@
 
 # Deployment & Operations Guide
 
-Veronica provides hardened container baselines, PostgreSQL 16 persistence, Kubernetes production manifests, zero-downtime key rotation, backup/restore procedures, and observability probes.
+Veronica provides hardened container baselines, PostgreSQL 18 persistence, Kubernetes production manifests, zero-downtime key rotation, backup/restore procedures, and observability probes.
 
-## 1. Docker Compose Deployment (ASGI + PostgreSQL 16)
+## 1. Docker Compose Deployment (ASGI + PostgreSQL 18)
 
-The repository provides a unified multi-target `Dockerfile` (non-root UID `10001`, read-only rootfs compatible, targets `core`, `a2`, and `a3`) and defaults the root `compose.yaml` to Option A3 (`a3` + PostgreSQL 16). Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
+The repository provides a unified multi-target `Dockerfile` (non-root UID `10001`, read-only rootfs compatible, targets `core`, `a2`, and `a3`) and defaults the root `compose.yaml` to Option A3 (`a3` + PostgreSQL 18). Provide a strong database password and the host path to your Ed25519 public keyring file before starting:
 
 ```bash
 export VERONICA_POSTGRES_PASSWORD='<strong-password>'
@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`. Across all four Compose definitions, Veronica application containers enforce non-root `USER veronica` (`10001`), `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` (the `postgres:16-alpine` service in `compose.yaml` uses standard upstream Postgres image settings and dedicated persistent database storage).
+Additional specialized Compose manifests (`five-process.yaml`, `multitenant.yaml`, `a2.yaml`) live under `deploy/compose/`. Across all four Compose definitions, Veronica application containers enforce non-root `USER veronica` (`10001`), `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` (the `postgres:18-alpine` service in `compose.yaml` uses standard upstream Postgres image settings and dedicated persistent database storage).
 
 Key CLI flags and environment variables:
 

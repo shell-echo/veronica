@@ -6,7 +6,7 @@ Pure Python standard library bootstrap; zero pip resolver, zero build hooks.
 2. Acquires (or verifies in `--verify-only` mode) all 13 locked wheels for the current
    platform strictly from `https://files.pythonhosted.org/` with exact byte-size and
    SHA256 verification before atomic staging;
-3. Creates `tools/runtime/.venv` with `--without-pip` on CPython 3.13 and installs the
+3. Creates `tools/runtime/.venv` with `--without-pip` on the lockfile's target CPython (3.14) and installs the
    13 verified wheels offline via the SHA256-verified `installer` wheel from
    `tools/contract/artifacts/` with `--validate-record all --no-compile-bytecode`;
 4. Runs an isolated import & Ed25519 sign/verify smoke test inside `tools/runtime/.venv`.
@@ -147,7 +147,13 @@ def _resolve_verified_installer_wheel() -> Path:
 
 
 def _install_offline_venv(wheel_paths: list[Path], installer_wheel: Path) -> Path:
-    _require(sys.version_info[:2] == (3, 13), f'a2-setup-requires-python-3.13:got-{sys.version_info[0]}.{sys.version_info[1]}')
+    doc = json.loads(LOCK_FILE.read_text(encoding='utf-8'))
+    target_py = str(doc.get('target_python', '3.14')).strip()
+    expected_ver = tuple(int(p) for p in target_py.split('.'))
+    _require(
+        sys.version_info[:2] == expected_ver,
+        f'a2-setup-requires-python-{target_py}:got-{sys.version_info[0]}.{sys.version_info[1]}',
+    )
     if VENV_DIR.is_symlink():
         raise ValueError('a2-setup-venv-symlink-rejected')
     if VENV_DIR.exists():

@@ -1,13 +1,13 @@
 {
   "format": "veronica-r36-gate-keyring-v1",
-  "keyring_digest": "sha256:88bc7f6c53e7b043938841233d052492c5fffd6125c7c123af21ee8daf860fd7",
+  "keyring_digest": "sha256:16df6b982eb65cb143babb18357ca67462e3aef1022ce619668754e384fd8ef7",
   "keys": {
     "r36-appbase-gate-k1": {
       "allowed_gates": [
         "ApplicationBaselineGate"
       ],
       "issuer_authority": "veronica-owner-application-baseline-board",
-      "public_key_hex": "e1436579893911f8446ecf9ec9c2198508051914b8b25f18b29568eea8eca73b",
+      "public_key_hex": "beedd2a5bf48d09e5d3e78a727785fd3072729bd11fd5b1669520ebd95b6a295",
       "revoked": false
     },
     "r36-compat-gate-k1": {
@@ -15,7 +15,7 @@
         "CompatibilityEvolutionGate"
       ],
       "issuer_authority": "veronica-owner-compatibility-board",
-      "public_key_hex": "b0c9a5caaa3fff99930ab34e53411a07a0c9d319f39818104225b21e34e5403b",
+      "public_key_hex": "825e68bd6cde3432178abdf992dc3d44e48b636d1807b1bbe8a956ed8f4dc197",
       "revoked": false
     },
     "r36-contract-gate-k1": {
@@ -23,7 +23,7 @@
         "ContractArtifactGate"
       ],
       "issuer_authority": "veronica-owner-contract-artifact-board",
-      "public_key_hex": "1c3b2a7f0b89f5383d1b23f371af39c296909b46654f46c10f7987955d47fe61",
+      "public_key_hex": "9a1d7bc15a6d374df2cfccd37949ff15ac52e93a3c214de23cb64c640206e136",
       "revoked": false
     },
     "r36-deplock-gate-k1": {
@@ -31,7 +31,7 @@
         "ApplicationDependencyLockGate"
       ],
       "issuer_authority": "veronica-owner-dependency-lock-board",
-      "public_key_hex": "d76bc887ceb80a8a9696686ffa9ab9a2daa7c0a99c6f51c2ccfbc27d4c4584de",
+      "public_key_hex": "3366e4b1fb77fd82bf81e610509ccd1ca7f23165126c2b91294c8618833e528e",
       "revoked": false
     },
     "r36-extfrz-gate-k1": {
@@ -39,7 +39,7 @@
         "ExtensionFreezeGate"
       ],
       "issuer_authority": "veronica-owner-extension-freeze-board",
-      "public_key_hex": "68812aba05c25789b5e2ec7e9800e2355afe1e63003d15aae224cdda88671200",
+      "public_key_hex": "99f9849f4f97f2855582e10448b7fd6a845780dc4931729cbf518f475438899f",
       "revoked": false
     },
     "r36-freeze-owner-k1": {
@@ -47,7 +47,7 @@
         "KernelFreezeGate"
       ],
       "issuer_authority": "veronica-repository-owner-kernel-freeze-authority",
-      "public_key_hex": "f6bd785095946fb3c0f8499cdbbd78846f89ef073a8e0cebd46c1183433159db",
+      "public_key_hex": "c424ffc3790a4a51a12c1781d59e6837f761ca204bba70d3b57caada764fc6ab",
       "revoked": false
     },
     "r36-platint-gate-k1": {
@@ -55,7 +55,7 @@
         "PlatformIntegrationGate"
       ],
       "issuer_authority": "veronica-owner-platform-integration-board",
-      "public_key_hex": "51ef9181042f6e43d61a6c9809170a83230e33fdcb3eaefe9af195bd738d28e2",
+      "public_key_hex": "f9e660f132ca3e58244ae2bf2d40529bae2fdde5f24799eef1d6cc2ab08fd028",
       "revoked": false
     },
     "r36-rel-gate-k1": {
@@ -63,7 +63,7 @@
         "ReliabilityGate"
       ],
       "issuer_authority": "veronica-owner-reliability-board",
-      "public_key_hex": "06065d8388922ca2e9577a26a358db1ecafdcfcb1b56ac7c8091c8fa41f57001",
+      "public_key_hex": "9e4fa610e2aaf63e3f07d5311238cf06e2cfb328e9097228d78f4ef27926e595",
       "revoked": false
     },
     "r36-sec-gate-k1": {
@@ -71,7 +71,7 @@
         "SecurityGate"
       ],
       "issuer_authority": "veronica-owner-security-board",
-      "public_key_hex": "45b6db450ef958fb60541a42163761831da5aa2703d236ff10ee87d28102537f",
+      "public_key_hex": "60b6cec866ed58a1ef87035b15ea2f68a74e39b3b2ae0d63208ee0eddcb67723",
       "revoked": false
     }
   }

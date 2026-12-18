@@ -99,7 +99,7 @@ class TestA2Ed25519AndLiveUvicorn(unittest.TestCase):
 
     def test_a2_container_packaging_contracts(self) -> None:
         df = (REPO_ROOT / 'Dockerfile').read_text(encoding='utf-8')
-        self.assertIn('FROM python:3.13-slim AS builder-base', df)
+        self.assertIn('FROM python:3.14-slim AS builder-base', df)
         self.assertIn('FROM builder-base AS builder-a2', df)
         self.assertIn('install_a2_container_wheels.py', df)
         self.assertIn('FROM app-base AS a2', df)

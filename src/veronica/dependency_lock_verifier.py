@@ -8,7 +8,7 @@ Verifies:
   4. Live C5 closure manifest (`blueprint_revision`, `blueprint_digest`, `manifest_digest`) is
      cryptographically bound into a tamper-evident canonical report.
 
-Pure Python standard library (CPython 3.9+ compatible), zero test-module imports.
+Pure Python 3.14+ standard library (using native `tomllib`), zero test-module imports.
 Honesty boundary: this pre-check does NOT constitute formal ContractArtifactGate,
 ApplicationDependencyLockGate, PlatformIntegrationGate, DeploymentQualificationGate,
 or ProductionApproval.
@@ -20,6 +20,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import tomllib
 from typing import Optional
 
 from contract_closure_r36.closure_manifest import build_closure_manifest
@@ -76,8 +77,6 @@ _RUNTIME_LOCK_MATURITY = {
 }
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}$')
 _SHA256_PREFIX_RE = re.compile(r'^sha256:[0-9a-f]{64}$')
-_SECTION_RE = re.compile(r'^\s*\[([^\]]+)\]\s*$')
-_DEPS_ASSIGN_RE = re.compile(r'^\s*dependencies\s*=\s*(.*)$')
 
 _REPORT_BODY_KEYS = frozenset((
     'format',
@@ -120,99 +119,28 @@ def _file_sha256_hex(path: Path) -> str:
     return h.hexdigest()
 
 
-def _strip_toml_comment(line: str) -> str:
-    in_single = False
-    in_double = False
-    escaped = False
-    for idx, ch in enumerate(line):
-        if escaped:
-            escaped = False
-            continue
-        if in_double and ch == '\\':
-            escaped = True
-            continue
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == '#' and not in_single and not in_double:
-            return line[:idx]
-    return line
-
-
-def _has_unquoted_rbracket(text: str) -> bool:
-    in_single = False
-    in_double = False
-    escaped = False
-    for ch in text:
-        if escaped:
-            escaped = False
-            continue
-        if in_double and ch == '\\':
-            escaped = True
-            continue
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == ']' and not in_single and not in_double:
-            return True
-    return False
-
-
 def _parse_pyproject_runtime_dependencies(pyproject_path: Path) -> list:
-    """Minimal Python 3.9+ stdlib parser for `[project].dependencies` in pyproject.toml."""
+    """Strict stdlib `tomllib` parser for `[project].dependencies` in pyproject.toml."""
     _require(not pyproject_path.is_symlink(), 'lock-baseline-symlink-rejected')
     _require(pyproject_path.is_file(), 'lock-baseline-pyproject-missing')
-    lines = pyproject_path.read_text(encoding='utf-8').splitlines()
-
-    in_project = False
-    found_project = False
-    collecting = False
-    buf_parts = []
-    deps_found = False
-
-    for raw_line in lines:
-        line = _strip_toml_comment(raw_line).strip()
-        if not line:
-            continue
-        if not collecting:
-            sec_match = _SECTION_RE.match(line)
-            if sec_match is not None:
-                in_project = sec_match.group(1).strip() == 'project'
-                if in_project:
-                    found_project = True
-                continue
-            if not in_project:
-                continue
-            dep_match = _DEPS_ASSIGN_RE.match(line)
-            if dep_match is not None:
-                _require(not deps_found, 'lock-baseline-duplicate-dependencies-key')
-                deps_found = True
-                rhs = dep_match.group(1).strip()
-                _require(rhs.startswith('['), 'lock-baseline-dependencies-not-list')
-                buf_parts.append(rhs)
-                collecting = not _has_unquoted_rbracket(rhs)
-        else:
-            buf_parts.append(line)
-            if _has_unquoted_rbracket(line):
-                collecting = False
-
-    _require(found_project, 'lock-baseline-pyproject-project-section-missing')
-    _require(deps_found, 'lock-baseline-pyproject-dependencies-missing')
-    _require(not collecting, 'lock-baseline-pyproject-dependencies-unterminated')
-
-    joined = ' '.join(buf_parts).strip()
-    _require(joined.startswith('[') and joined.endswith(']'), 'lock-baseline-dependencies-not-list')
-    inner = joined[1:-1].strip()
-    if not inner:
-        return []
-    # Any non-empty content inside `[project].dependencies = [...]` must fail closed.
-    raw_items = [part.strip() for part in inner.split(',')]
-    cleaned = [part.strip('"').strip("'") for part in raw_items if part]
-    non_empty = [item for item in cleaned if item]
-    _require(len(non_empty) > 0, 'lock-baseline-invalid-dependency-entry')
-    return non_empty
+    raw_text = pyproject_path.read_text(encoding='utf-8')
+    try:
+        parsed = tomllib.loads(raw_text)
+    except tomllib.TOMLDecodeError as exc:
+        msg = str(exc).lower()
+        if 'cannot overwrite a value' in msg and 'dependencies' in raw_text:
+            raise ValueError('lock-baseline-duplicate-dependencies-key') from exc
+        raise ValueError(f'lock-baseline-pyproject-invalid-toml:{exc}') from exc
+    project = parsed.get('project')
+    _require(isinstance(project, dict), 'lock-baseline-pyproject-project-section-missing')
+    _require('dependencies' in project, 'lock-baseline-pyproject-dependencies-missing')
+    deps = project['dependencies']
+    _require(isinstance(deps, list), 'lock-baseline-dependencies-not-list')
+    out = []
+    for item in deps:
+        _require(isinstance(item, str) and bool(item.strip()), 'lock-baseline-invalid-dependency-entry')
+        out.append(item.strip())
+    return out
 
 
 def _validate_safe_filename(filename: object, reason_prefix: str) -> str:

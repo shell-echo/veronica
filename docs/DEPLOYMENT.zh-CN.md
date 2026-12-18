@@ -2,11 +2,11 @@
 
 # 部署与运维指南
 
-Veronica 提供面向生产的非 root 只读容器基线、PostgreSQL 16 持久化方案、Kubernetes 部署清单、零停机密钥轮换规程以及备份恢复与监控接入说明。
+Veronica 提供面向生产的非 root 只读容器基线、PostgreSQL 18 持久化方案、Kubernetes 部署清单、零停机密钥轮换规程以及备份恢复与监控接入说明。
 
-## 1. Docker Compose 部署（ASGI + PostgreSQL 16）
+## 1. Docker Compose 部署（ASGI + PostgreSQL 18）
 
-仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的 Option A3（`a3` + PostgreSQL 16）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
+仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的 Option A3（`a3` + PostgreSQL 18）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
 
 ```bash
 export VERONICA_POSTGRES_PASSWORD='<strong-password>'
@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。四套清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`compose.yaml` 中的 `postgres:16-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。
+其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml`）统一位于 `deploy/compose/` 目录下。四套清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`compose.yaml` 中的 `postgres:18-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。
 
 常用 CLI 参数与环境变量：
 

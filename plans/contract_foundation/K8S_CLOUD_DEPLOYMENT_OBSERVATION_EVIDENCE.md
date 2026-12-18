@@ -18,7 +18,7 @@
 | 无 `.git` 跨架构可复现核验 | `veronica verify-reproducible` 在云端 `linux/amd64` 实测 `file_count = 488`、`isolated_has_git = false`、`source_tree_digest = sha256:75c0fc3285243e6428493b0eee0d9c0639432fc3290f1ef1aa15c37ac784bf00`（与 macOS `darwin/arm64` 逐字节一致） |
 | 不可变应用镜像（`Dockerfile.a3`） | 本机 `linux/amd64` 实机构建并导入 `k3s` containerd，OCI manifest 摘要 `sha256:a5beef8729e5ee4ac4ea11a9c4f5d77d5c002ea5b68cf60eba897fd6e21c7ba4`（`51.8 MiB`） |
 | PostgreSQL 16 镜像 | `docker.io/library/postgres:16-alpine`（OCI index 摘要 `sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6`） |
-| 上游不可变锚点 | `kernel_baseline_digest = sha256:162e4fe2f4d15626843fe86bd45ff02bae0d31fc81396da35b6bf20613acf85c`；`k8s_a3_contracts_digest = sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf`；`deployment_qualification_digest = sha256:9a51dd9df280f3e344ad3d2ca4318b85a74e8d3de4690b98391cd4961615e6d4`；`production_readiness_digest = sha256:fe8bb2d6096f28e6468b8c94f412ece78cf7c8fe925bc54717ebad0c79fc07bf` |
+| 上游不可变锚点 | `kernel_baseline_digest = sha256:3d05aa7ccf2a821a764f54bb3c81249bfa29bee236bd2662c13a2bc654b1d89d`；`k8s_a3_contracts_digest = sha256:8b3edd6904c39a1b8c937a3f9450dbe255a9f85c1199bcc0fe8820a030c76baf`；`deployment_qualification_digest = sha256:e8f44fa30962dd72bdfe81690b84acac6a020f008adfe54924c4689bf2df097e`；`production_readiness_digest = sha256:b6fc555b1f8ec7acd8fe3bc082580719384666fb4f906ce9b9695b4593b537d3` |
 
 ---
 

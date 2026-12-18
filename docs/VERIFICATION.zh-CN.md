@@ -8,7 +8,7 @@ Veronica 为所有关键执行与治理记录提供防篡改规范摘要与跨�
 
 为了避免单一实现引入盲点，Veronica 维护了两套完全独立的离线校验实现：
 
-1. **Python 校验器**（`veronica.cli`）：所有规范摘要、结构完整性与冻结链校验均为纯 Python 3.9+ / 3.13 标准库实现；执行 `verify-signed-gate-bundle` 或 `verify-production-readiness --verify-archived-crypto` 的 Ed25519 密码学验签时使用可选依赖 `cryptography`（可通过 `install_a2_container_wheels.py` 安装到隔离环境 `tools/runtime/.venv`）。
+1. **Python 校验器**（`veronica.cli`）：所有规范摘要、结构完整性与冻结链校验均为纯 Python 3.14+ 标准库实现；执行 `verify-signed-gate-bundle` 或 `verify-production-readiness --verify-archived-crypto` 的 Ed25519 密码学验签时使用可选依赖 `cryptography`（可通过 `install_a2_container_wheels.py` 安装到隔离环境 `tools/runtime/.venv`）。
 2. **Go Witness 校验器**（`tools/witness_go/`）：纯 Go 1.26+ 标准库零外部依赖实现，包含原生 `crypto/ed25519` 密码学验签及可选 `--enforce-separation-of-duties` 职责分离校验。
 
 两套实现遵循一致的规范 JSON 序列化规则、字段白名单、防非有限数值（`NaN`/`Infinity`）拒绝、重复键拒绝、孤立 UTF-16 代理码位拒绝、4300 位整数上界以及防符号链接检查，并由跨语言一致性测试向量联合回归验证。

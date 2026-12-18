@@ -970,7 +970,7 @@ class TestPostgresAgentStoreAdapter(unittest.TestCase):
         self.assertTrue(compose_path.is_file())
         compose_text = compose_path.read_text(encoding='utf-8')
         for required in (
-            'postgres:16-alpine',
+            'postgres:18-alpine',
             'dockerfile: Dockerfile',
             'target: a3',
             'VERONICA_AGENT_POSTGRES_DSN:',

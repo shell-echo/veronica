@@ -34,7 +34,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-打开 `http://127.0.0.1:3000` 即可体验 `/workspace`（实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图、服务端强制 HITL 工具审批门禁）与 `/admin`（Platform + Tenant 双层管理平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、`BP03R1` 预算恢复、授权、模块与审计快照）。OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。
+打开 `http://127.0.0.1:3000` 即可体验 `/workspace`（实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图、服务端强制 HITL 工具审批门禁）与 `/admin`（Platform + Tenant 双层管理平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、`BP03R1` 预算恢复、授权、模块与审计快照）。界面实机截图与零依赖可运行示例（`examples/governed_openai_sse_demo.py`、`examples/provider_routing_and_rbac_demo.py`）见 [实机演示与可运行示例](EXAMPLES.zh-CN.md)，OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。
 
 ## 2. 启动多租户 HTTP 服务
 

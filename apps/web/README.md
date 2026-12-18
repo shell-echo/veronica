@@ -2,6 +2,19 @@
 
 An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control Plane template built on **Node.js 26 Active LTS**, Next.js 16 App Router, React 19, TypeScript 7, and Tailwind CSS v4.
 
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Governed Agent Workspace (<code>/workspace</code>)</strong><br/>
+      <img src="../../docs/assets/studio-workspace.png" alt="Veronica Web Studio Workspace" />
+    </td>
+    <td width="50%">
+      <strong>Enterprise Control Plane (<code>/admin</code>)</strong><br/>
+      <img src="../../docs/assets/studio-control-plane.png" alt="Veronica Enterprise Control Plane" />
+    </td>
+  </tr>
+</table>
+
 > **Architectural Boundary**: All JavaScript/TypeScript dependencies live exclusively inside `apps/web/`. The Veronica Python kernel (`pyproject.toml`) and Go Witness (`tools/witness_go/go.mod`) remain strictly zero-external-dependency, and the built-in zero-CDN diagnostic workbench remains available at Veronica `GET /ui`.
 
 ## What Is Included

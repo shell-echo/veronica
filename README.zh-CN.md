@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="README.md">English</a> &nbsp;·&nbsp;
+  <a href="docs/EXAMPLES.zh-CN.md">实机演示</a> &nbsp;·&nbsp;
   <a href="docs/QUICKSTART.zh-CN.md">快速上手</a> &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.zh-CN.md">架构设计</a> &nbsp;·&nbsp;
   <a href="docs/DEPLOYMENT.zh-CN.md">部署运维</a> &nbsp;·&nbsp;
@@ -32,6 +33,25 @@
 - **多租户与企业级控制平面（Platform + Tenant Plane）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、`BP03R1` 预算恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
 - **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Next.js 16 + TypeScript 7** 的 Web Studio 与企业管理控制台模板（`apps/web/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
+
+---
+
+## 实机运行效果（Web Studio 与企业控制平面）
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>受治理 Agent 工作区（<code>/workspace</code>）</strong><br/>
+      <img src="docs/assets/studio-workspace.png" alt="Veronica Web Studio 工作区实机截图" />
+    </td>
+    <td width="50%">
+      <strong>企业多租户控制平面（<code>/admin</code>）</strong><br/>
+      <img src="docs/assets/studio-control-plane.png" alt="Veronica 企业控制平面实机截图" />
+    </td>
+  </tr>
+</table>
+
+更多界面说明、可直接运行的零依赖 Python 示例脚本（`governed_openai_sse_demo.py`、`provider_routing_and_rbac_demo.py`）与 `studio.config.ts` 二次定制示例，请参阅 [实机演示与可运行示例](docs/EXAMPLES.zh-CN.md) 与 [examples/](examples/README.md)。
 
 ---
 
@@ -120,6 +140,7 @@ docker compose up --build
 |---|---|
 | `src/veronica/` | 平台核心运行时、企业控制平面、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
 | `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Node.js 26 Active LTS、Next.js 16、React 19、TypeScript 7、服务端 Sig v2 BFF、OIDC PKCE + 原生 JWKS、`/workspace`、`/admin`、插件与 HITL 策略） |
+| `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除，多模型动态路由 + 租户冻结 + 哈希链审计） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
 | `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |

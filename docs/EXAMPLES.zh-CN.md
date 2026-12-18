@@ -1,0 +1,161 @@
+<p align="right"><a href="EXAMPLES.md">English</a> · <a href="EXAMPLES.zh-CN.md"><strong>简体中文</strong></a></p>
+
+# 实机演示与可运行示例
+
+本文档展示 Veronica 实际运行时的界面效果，并提供可直接复制执行、零第三方依赖的端到端示例代码，帮助开发者在几分钟内直观体验完整能力。
+
+---
+
+## 1. 界面实机效果：Veronica Web Studio 与企业控制平面
+
+在 **Node.js 26+（Active LTS）** 与 **pnpm 12+** 环境下，一条命令即可启动完整演示环境：
+
+```bash
+cd apps/web && pnpm install && pnpm bootstrap
+```
+
+### 受治理 Agent 工作区（`/workspace`）
+
+![Veronica Web Studio 工作区实机截图](assets/studio-workspace.png)
+
+界面核心亮点：
+- **左侧会话栏**：按当前租户/主体隔离（`acme / plat-admin`），展示 BP03 预算授权余额，支持一键发起 `BP03R2` 加密擦除。
+- **中间流式对话区**：通过服务端 BFF 自动完成 `X-Veronica-Sig-Version: 2` 签名与 SSE 流式渲染，原生支持安全 Markdown 表格、代码语法高亮及一键提取 Artifact / 复制。
+- **右侧治理与检查面板**：实时 **BP03 预算进度条**（`35%` · `424 / 1200`）、可交互**层级分支树图**（基于版本 CAS 一键 `Fork / Switch`）、**CSP 沙箱隔离 HTML/SVG Artifacts 面板**，以及工具调用与 HITL 审批记录。
+
+### 企业级平台与租户管理平面（`/admin`）
+
+![Veronica 企业控制平面实机截图](assets/studio-control-plane.png)
+
+界面核心亮点：
+- **平台控制平面（强制 Sig v2 鉴权）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**多模型 Provider 注册与租户路由**（如图中全局 `deepseek-prod` 仅引用环境变量 `VERONICA_LLM_KEY_DEEPSEEK` 并完成绿色健康探测 `reachable=true status=200`，同时为 `acme` 配置无密钥本地 `ollama-local` 覆盖）、动态 RBAC 策略编辑器、`BP03R1` 预算恢复/冻结与哈希链平台审计账本。
+- **租户平面**：BP03 Agent 授权管理、B08 受治理模块生命周期（准入 / 弃用 / 吊销）及离线防篡改审计快照导出。
+
+---
+
+## 2. 可运行示例一：受治理 OpenAI SSE 流式网关 + 硬预算熔断 + 加密擦除
+
+纯 Python 3.14+ 标准库实现（零外部依赖），一条命令即可完整跑通：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_openai_sse_demo.py
+```
+
+源码路径：[examples/governed_openai_sse_demo.py](../examples/governed_openai_sse_demo.py)
+
+实测关键输出：
+
+```text
+=== 1. Tenant Admin (alice) issues BP03 Grant for Bob ===
+HTTP 200: {"allowed_models": ["gpt-4o-mini"], "budget_token_limit": 120, ...}
+
+=== 2. Bob runs governed OpenAI Chat Completions SSE stream ===
+HTTP 200 (first 4 SSE lines):
+  data: {"id":"chatcmpl-openai-gw-grant-demo-01-turn-0001","object":"chat.completion.chunk",...}
+  data: {"id":"chatcmpl-openai-gw-grant-demo-01-turn-0001","choices":[{"delta":{"content":"[veronica-stub-llm:gpt-4o-mini]"}}]}
+  ...
+
+=== 3. Model allowlist violation fails closed (403) ===
+HTTP 403: {"error": "agent-model-not-allowed:unapproved-model-xl"}
+
+=== 4. Hard BP03R1 token budget circuit breaker fails closed (403) ===
+HTTP 403: {"error": "agent-budget-exceeded"}
+
+=== 5. Governed branching session + BP03R2 v2 cryptographic erasure ===
+HTTP 200: {"deletion_state": "deleted", "erasure_guarantee": "sqlite-secure-delete-and-wal-checkpoint", "erasure_proof_version": 2, ...}
+
+=== 6. Read-only Auditor (carol) exports & offline-verifies Agent audit snapshot ===
+Offline verifier result: verified=True tenant=acme
+
+DEMO_PASSED: Sig v2 + SSE + BP03R1 circuit breaker + BP03R2 erasure + offline audit verified.
+```
+
+---
+
+## 3. 可运行示例二：多模型动态路由 + 租户级覆盖 + 租户冻结（423）+ 哈希链审计
+
+演示平台控制平面注册租户、拦截禁止的内部环境变量密钥外泄（`400`）、注册全局 OpenAI 兼容 Provider 并实时探测 `/models`、用租户级无密钥本地 Provider 覆盖路由、冻结租户（`423`）以及验证哈希链平台审计账本：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/provider_routing_and_rbac_demo.py
+```
+
+源码路径：[examples/provider_routing_and_rbac_demo.py](../examples/provider_routing_and_rbac_demo.py)
+
+实测输出：
+
+```text
+=== 1. Register tenant `acme` in Platform Control Plane ===
+HTTP 201: state=active version=1
+
+=== 2. Reject internal secret exfiltration & register global provider (env-var ref only) ===
+Forbidden env var rejected -> HTTP 400: control-plane-forbidden-api-key-env-var
+Global provider health probe -> HTTP 200: reachable=True models=2
+
+=== 3. Execute tenant turn routed to global provider, then override with keyless tenant provider ===
+Turn 1 routed to provider=deepseek-global: Served via authenticated-global provider.
+Turn 2 routed to provider=acme-ollama-override: Served via keyless-local-override provider.
+
+=== 4. Suspend tenant (HTTP 423) & inspect hash-chained Platform Audit Ledger ===
+Suspended tenant turn blocked -> HTTP 423: tenant-suspended:acme
+Platform audit ledger -> HTTP 200: items=4 latest_action=tenant.transition.suspended hash_chain_linked=True
+
+DEMO_PASSED: Provider routing, tenant override, suspension (423), and audit chain verified.
+```
+
+---
+
+## 4. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
+
+业务团队无需修改任何 BFF 认证或 Sig v2 签名代码，即可快速定制品牌视觉、插件工具渲染器与 HITL 审批门禁工具列表：
+
+```ts
+// apps/web/studio.config.ts
+import { builtinGovernancePlugin } from './plugins/builtins';
+import { defineStudioConfig } from './plugins/registry';
+import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
+
+export default defineStudioConfig({
+  branding: {
+    productName: 'Acme AI 工作台',
+    tagline: '受治理的企业级多租户 Agent 平台',
+    logoText: 'A',
+    accentColor: '#0ea5e9',
+    accentMuted: 'rgba(14, 165, 233, 0.14)',
+  },
+  navigation: [
+    { id: 'workspace', href: '/workspace', label: '工作区', description: 'Agent 对话', scope: 'workspace' },
+    { id: 'admin', href: '/admin', label: '控制平面', description: '平台与租户治理', scope: 'platform' },
+  ],
+  plugins: [builtinGovernancePlugin],
+  // 同时在服务端 apps/web/app/api/stream/[...path]/route.ts 强制 fail-closed 拦截
+  hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
+});
+```
+
+如需切换为企业 OIDC 单点登录（Okta、Entra ID、Keycloak、Google Workspace），直接通过环境变量启用即可，无需改代码：
+
+```bash
+export STUDIO_AUTH_MODE=oidc
+export OIDC_ISSUER_URL=https://idp.example.com
+export OIDC_CLIENT_ID=veronica-studio
+export OIDC_CLIENT_SECRET='<oidc-client-secret>'
+export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
+```
+
+---
+
+## 5. Python + Go 跨语言离线审计验真示例
+
+通过 `/ui`、`/admin` 或 `GET /v1/tenants/{tenant}/agent/audit` 导出任意租户审计快照后，可在完全断网环境下使用双语言独立复核：
+
+```bash
+# Python 3.14+ 离线校验（零外部依赖）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli \
+  verify-agent-audit-snapshot --file agent_audit.json
+
+# 独立 Go 1.26+ Witness 离线校验（零外部依赖）
+(cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
+```
+
+校验通过均返回 `"verified": true`；任何字段篡改、计数篡改或成熟度标志伪造都会立即以非零退出码拒绝（fail-closed）。

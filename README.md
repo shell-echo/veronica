@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
+  <a href="docs/EXAMPLES.md">Examples</a> &nbsp;·&nbsp;
   <a href="docs/QUICKSTART.md">Quickstart</a> &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp;
   <a href="docs/DEPLOYMENT.md">Deployment</a> &nbsp;·&nbsp;
@@ -32,6 +33,25 @@
 - **Multi-Tenant & Enterprise Control Plane**: Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit Tenant RBAC (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`), fail-closed Platform Control Plane APIs (`/v1/platform/*` for tenant lifecycle `active`/`suspended`/`archived`, dynamic RBAC with version CAS & anti-lockout, tenant-aware **Model Provider Registry & Routing** with env-var-only key references and live `/models` health probes, `BP03R1` budget recovery, and hash-chained audit logging), and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
 - **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic `BP03R1` pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), an embedded zero-CDN diagnostic workbench (`GET /ui`), and a customizable **Node.js 26 Active LTS + Next.js 16** Web Studio & Control Plane template (`apps/web/`) with OIDC PKCE + pure-Node JWKS verification, live RBAC session eviction, Markdown/Artifacts/Branch Tree Graph, and server-side HITL tool approval gating.
 - **Dual-Language Offline Audit**: Core Python and independent Go Witness binaries share strict canonical JSON rules and verify audit snapshots, lock baselines, kernel freeze chains, and signed gate bundles completely offline.
+
+---
+
+## Live Preview (Web Studio & Enterprise Control Plane)
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Governed Agent Workspace (<code>/workspace</code>)</strong><br/>
+      <img src="docs/assets/studio-workspace.png" alt="Veronica Web Studio Workspace" />
+    </td>
+    <td width="50%">
+      <strong>Enterprise Control Plane (<code>/admin</code>)</strong><br/>
+      <img src="docs/assets/studio-control-plane.png" alt="Veronica Enterprise Control Plane" />
+    </td>
+  </tr>
+</table>
+
+See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
 
 ---
 
@@ -120,6 +140,7 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
 | `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Node.js 26 Active LTS, Next.js 16, React 19, TypeScript 7, server-side Sig v2 BFF, OIDC PKCE + pure-Node JWKS, `/workspace`, `/admin`, plugin & HITL policy) |
+| `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
 | `tools/witness_go/` | Zero-dependency Go offline verifier (13 independent subcommands) |

@@ -34,7 +34,7 @@ With Node.js 26+ (Active LTS) and pnpm 12+:
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-Open `http://127.0.0.1:3000` to use `/workspace` (live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, server-enforced HITL tool approval gate) and `/admin` (Platform + Tenant Control Plane: tenant lifecycle, Model Providers & Routing, dynamic RBAC, `BP03R1` budget recovery, grants, modules, and audit snapshots). See [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
+Open `http://127.0.0.1:3000` to use `/workspace` (live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, server-enforced HITL tool approval gate) and `/admin` (Platform + Tenant Control Plane: tenant lifecycle, Model Providers & Routing, dynamic RBAC, `BP03R1` budget recovery, grants, modules, and audit snapshots). See [Live Demos & Runnable Examples](EXAMPLES.md) for real screenshots, zero-dependency runnable scripts (`examples/governed_openai_sse_demo.py`, `examples/provider_routing_and_rbac_demo.py`), and [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
 
 ## 2. Start the Multi-Tenant HTTP Server
 

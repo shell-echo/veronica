@@ -16,6 +16,17 @@ import {
   Activity,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
 
 interface TenantRecord {
   tenant_id: string;
@@ -139,7 +150,9 @@ export function AdminConsoleClient({
   const [provKeyEnv, setProvKeyEnv] = useState('OPENAI_API_KEY');
   const [provModels, setProvModels] = useState('gpt-4o-mini,gpt-4o*');
   const [provScope, setProvScope] = useState('');
-  const [probeResults, setProbeResults] = useState<Record<string, { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null }>>({});
+  const [probeResults, setProbeResults] = useState<
+    Record<string, { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null }>
+  >({});
 
   // Tenant Grants & Modules
   const [grants, setGrants] = useState<GrantRecord[]>([]);
@@ -219,7 +232,17 @@ export function AdminConsoleClient({
     if (tab === 'platform-audit' && pPerms.has('platform:audit:read')) void loadPlatformAuditAndHealth();
     if (tab === 'tenant-grants') void loadTenantGrants();
     if (tab === 'tenant-modules') void loadTenantModules();
-  }, [tab, pPerms, loadTenants, loadProviders, loadRbacPolicy, loadBudgetReservations, loadPlatformAuditAndHealth, loadTenantGrants, loadTenantModules]);
+  }, [
+    tab,
+    pPerms,
+    loadTenants,
+    loadProviders,
+    loadRbacPolicy,
+    loadBudgetReservations,
+    loadPlatformAuditAndHealth,
+    loadTenantGrants,
+    loadTenantModules,
+  ]);
 
   const createProvider = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -288,10 +311,13 @@ export function AdminConsoleClient({
 
   const probeProvider = async (providerId: string) => {
     clearFlash();
-    const res = await apiJson<{ probe?: { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null } }>(
-      `/api/platform/providers/${encodeURIComponent(providerId)}/health`,
-      { method: 'POST', csrfToken: csrf, body: {} },
-    );
+    const res = await apiJson<{
+      probe?: { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null };
+    }>(`/api/platform/providers/${encodeURIComponent(providerId)}/health`, {
+      method: 'POST',
+      csrfToken: csrf,
+      body: {},
+    });
     if (!res.ok) {
       setError(`Probe failed (${res.status}): ${res.error}`);
       return;
@@ -472,28 +498,29 @@ export function AdminConsoleClient({
       type="button"
       disabled={!allowed}
       onClick={() => setTab(id)}
-      className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
+      className={cn(
+        'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors',
         tab === id
-          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40'
+          ? 'bg-secondary text-foreground shadow-2xs'
           : allowed
-            ? 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-            : 'cursor-not-allowed text-slate-600'
-      }`}
+            ? 'text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer'
+            : 'cursor-not-allowed text-muted-foreground/40',
+      )}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0" />
+      <Icon className="size-4 shrink-0" />
       <span className="truncate">{label}</span>
     </button>
   );
 
   return (
-    <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 p-4 lg:grid-cols-12">
+    <div className="mx-auto grid min-h-[calc(100vh-5.75rem)] max-w-[1600px] grid-cols-1 lg:grid-cols-12">
       {/* Sidebar */}
-      <aside className="space-y-5 rounded-xl border border-slate-800 bg-slate-900/85 p-3.5 lg:col-span-3">
-        <div>
-          <div className="mb-2 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-violet-300">
-            Platform Control Plane (Sig v2)
+      <aside className="space-y-6 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
+        <div className="space-y-1.5">
+          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Platform Plane (Sig v2)
           </div>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {navBtn('platform-tenants', 'Tenant Registry & Lifecycle', Building2, pPerms.has('platform:tenant:read'))}
             {navBtn('platform-providers', 'Model Providers & Routing', Cpu, pPerms.has('platform:provider:read'))}
             {navBtn('platform-rbac', 'Dynamic RBAC Policies', Shield, pPerms.has('platform:rbac:read'))}
@@ -501,613 +528,754 @@ export function AdminConsoleClient({
             {navBtn('platform-audit', 'Platform Audit & Health', FileSearch, pPerms.has('platform:audit:read'))}
           </div>
           {!hasAnyPlatform && (
-            <p className="mt-2 px-2 text-[11px] text-slate-500">
+            <p className="px-3 pt-1 text-xs text-muted-foreground">
               Current principal has no platform roles (fail-closed).
             </p>
           )}
         </div>
 
-        <div className="border-t border-slate-800 pt-4">
-          <div className="mb-2 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+        <Separator />
+
+        <div className="space-y-1.5">
+          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             Tenant Plane ({sessionInfo.session?.tenantId})
           </div>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {navBtn('tenant-grants', 'BP03 Agent Grants', Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
             {navBtn('tenant-modules', 'B08 Governed Modules', Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
-            {navBtn('tenant-audit', 'Audit Snapshots & Export', Download, !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'))}
+            {navBtn(
+              'tenant-audit',
+              'Audit Snapshots & Export',
+              Download,
+              !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'),
+            )}
           </div>
         </div>
       </aside>
 
-      {/* Content */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/85 p-5 lg:col-span-9">
+      {/* Main Content */}
+      <section className="space-y-5 bg-background p-6 lg:col-span-9">
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 font-mono text-xs text-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="destructive">
+            <AlertCircle className="size-4" />
+            <AlertDescription className="font-mono">{error}</AlertDescription>
+          </Alert>
         )}
         {notice && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 font-mono text-xs text-emerald-200">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>{notice}</span>
-          </div>
+          <Alert variant="success">
+            <CheckCircle2 className="size-4" />
+            <AlertDescription className="font-mono">{notice}</AlertDescription>
+          </Alert>
         )}
 
         {/* PLATFORM: TENANTS */}
         {tab === 'platform-tenants' && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-white">Tenant Registry & Lifecycle</h2>
-                <p className="text-xs text-slate-400">
+                <h2 className="text-lg font-semibold tracking-tight">Tenant Registry &amp; Lifecycle</h2>
+                <p className="text-sm text-muted-foreground">
                   Register tenants, configure quotas, and enforce suspended (HTTP 423) or archived (HTTP 410) isolation.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void loadTenants()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Refresh
-              </button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void loadTenants()}>
+                <RefreshCw className="size-3.5" /> Refresh
+              </Button>
             </div>
 
             {pPerms.has('platform:tenant:write') && (
-              <form onSubmit={createTenant} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4 sm:grid-cols-4">
-                <input
-                  value={newTenantId}
-                  onChange={(e) => setNewTenantId(e.target.value)}
-                  placeholder="tenant_id (e.g. globex)"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  value={newTenantName}
-                  onChange={(e) => setNewTenantName(e.target.value)}
-                  placeholder="Display Name"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
-                />
-                <input
-                  value={newTenantPlan}
-                  onChange={(e) => setNewTenantPlan(e.target.value)}
-                  placeholder="Plan (e.g. enterprise)"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-                >
-                  Create Tenant
-                </button>
-              </form>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Register Tenant</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={createTenant} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <Input
+                      value={newTenantId}
+                      onChange={(e) => setNewTenantId(e.target.value)}
+                      placeholder="tenant_id (e.g. globex)"
+                      className="font-mono text-xs"
+                      required
+                    />
+                    <Input
+                      value={newTenantName}
+                      onChange={(e) => setNewTenantName(e.target.value)}
+                      placeholder="Display Name"
+                      required
+                    />
+                    <Input
+                      value={newTenantPlan}
+                      onChange={(e) => setNewTenantPlan(e.target.value)}
+                      placeholder="Plan (e.g. enterprise)"
+                      className="font-mono text-xs"
+                    />
+                    <Button type="submit">Create Tenant</Button>
+                  </form>
+                </CardContent>
+              </Card>
             )}
 
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-400">Lifecycle audit reason:</span>
-              <input
-                value={lifecycleReason}
-                onChange={(e) => setLifecycleReason(e.target.value)}
-                className="w-72 rounded border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-xs text-white"
-              />
-            </div>
-
-            <div className="space-y-2.5">
-              {tenants.map((t) => (
-                <div
-                  key={t.tenant_id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4"
-                >
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-white">{t.tenant_id}</span>
-                      <span className="text-xs text-slate-300">{t.display_name}</span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                          t.state === 'active'
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : t.state === 'suspended'
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : 'bg-rose-500/15 text-rose-300'
-                        }`}
-                      >
-                        {t.state} · v{t.version}
-                      </span>
-                    </div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-500">
-                      plan={t.metadata?.plan ?? '--'} · max_streams={t.quota?.max_active_streams ?? '--'} · updated={t.updated_at}
-                    </div>
+                    <CardTitle className="text-sm">Registered Tenants ({tenants.length})</CardTitle>
+                    <CardDescription>All transitions require CAS version matching and audit reason.</CardDescription>
                   </div>
-                  <div className="flex gap-2">
-                    {t.state === 'active' && pPerms.has('platform:tenant:suspend') && (
-                      <button
-                        type="button"
-                        onClick={() => void transitionTenant(t, 'suspend')}
-                        className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-200 hover:bg-amber-500/20"
-                      >
-                        Suspend (423)
-                      </button>
-                    )}
-                    {t.state === 'suspended' && pPerms.has('platform:tenant:write') && (
-                      <button
-                        type="button"
-                        onClick={() => void transitionTenant(t, 'resume')}
-                        className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-500/20"
-                      >
-                        Resume
-                      </button>
-                    )}
-                    {t.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
-                      <button
-                        type="button"
-                        onClick={() => void transitionTenant(t, 'archive')}
-                        className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-200 hover:bg-rose-500/20"
-                      >
-                        Archive (410)
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="lifecycle-reason" className="text-xs text-muted-foreground">
+                      Audit reason
+                    </Label>
+                    <Input
+                      id="lifecycle-reason"
+                      value={lifecycleReason}
+                      onChange={(e) => setLifecycleReason(e.target.value)}
+                      className="h-8 w-56 font-mono text-xs"
+                    />
                   </div>
                 </div>
-              ))}
-              {tenants.length === 0 && (
-                <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
-                  No tenants registered yet.
-                </div>
-              )}
-            </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Tenant</TableHead>
+                      <TableHead>State</TableHead>
+                      <TableHead>Plan / Quota</TableHead>
+                      <TableHead className="text-right">Lifecycle Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tenants.map((t) => (
+                      <TableRow key={t.tenant_id}>
+                        <TableCell>
+                          <div className="font-mono text-xs font-semibold">{t.tenant_id}</div>
+                          <div className="text-xs text-muted-foreground">{t.display_name}</div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              t.state === 'active' ? 'success' : t.state === 'suspended' ? 'warning' : 'destructive'
+                            }
+                            className="font-mono text-[11px]"
+                          >
+                            {t.state} · v{t.version}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          plan={t.metadata?.plan ?? '--'} · streams={t.quota?.max_active_streams ?? '--'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex gap-1.5">
+                            {t.state === 'active' && pPerms.has('platform:tenant:suspend') && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => void transitionTenant(t, 'suspend')}
+                              >
+                                Suspend (423)
+                              </Button>
+                            )}
+                            {t.state === 'suspended' && pPerms.has('platform:tenant:write') && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="xs"
+                                onClick={() => void transitionTenant(t, 'resume')}
+                              >
+                                Resume
+                              </Button>
+                            )}
+                            {t.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                onClick={() => void transitionTenant(t, 'archive')}
+                              >
+                                Archive (410)
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {tenants.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                          No tenants registered yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* PLATFORM: MODEL PROVIDERS */}
         {tab === 'platform-providers' && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-white">Model Providers &amp; Multi-Tenant Routing</h2>
-                <p className="text-xs text-slate-400">
-                  Route models dynamically to OpenAI, DeepSeek, vLLM, Ollama, or stub backends. API keys are referenced by server env var name only (never stored in DB).
+                <h2 className="text-lg font-semibold tracking-tight">Model Providers &amp; Multi-Tenant Routing</h2>
+                <p className="text-sm text-muted-foreground">
+                  Route models dynamically to OpenAI, DeepSeek, vLLM, Ollama, or stub backends. API keys are referenced
+                  by server env var name only — never stored in the database.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => void loadProviders()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Refresh
-              </button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void loadProviders()}>
+                <RefreshCw className="size-3.5" /> Refresh
+              </Button>
             </div>
 
             {pPerms.has('platform:provider:write') && (
-              <form onSubmit={createProvider} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4 sm:grid-cols-3">
-                <input
-                  value={provId}
-                  onChange={(e) => setProvId(e.target.value)}
-                  placeholder="provider_id (e.g. deepseek-prod)"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  value={provName}
-                  onChange={(e) => setProvName(e.target.value)}
-                  placeholder="Display Name (e.g. DeepSeek API)"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
-                />
-                <select
-                  value={provKind}
-                  onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                >
-                  <option value="openai_compat">openai_compat (HTTPS / loopback)</option>
-                  <option value="stub">stub (deterministic local)</option>
-                </select>
-                {provKind === 'openai_compat' && (
-                  <>
-                    <input
-                      value={provUrl}
-                      onChange={(e) => setProvUrl(e.target.value)}
-                      placeholder="Base URL (e.g. https://api.openai.com/v1)"
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Register Model Provider</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={createProvider} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <Input
+                      value={provId}
+                      onChange={(e) => setProvId(e.target.value)}
+                      placeholder="provider_id (e.g. deepseek-prod)"
+                      className="font-mono text-xs"
                       required
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
                     />
-                    <input
-                      value={provKeyEnv}
-                      onChange={(e) => setProvKeyEnv(e.target.value)}
-                      placeholder="API Key Env Var (e.g. OPENAI_API_KEY)"
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                    <Input
+                      value={provName}
+                      onChange={(e) => setProvName(e.target.value)}
+                      placeholder="Display Name (e.g. DeepSeek API)"
+                      required
                     />
-                  </>
-                )}
-                <input
-                  value={provModels}
-                  onChange={(e) => setProvModels(e.target.value)}
-                  placeholder="Models CSV (e.g. deepseek-*,gpt-4o-mini)"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  value={provScope}
-                  onChange={(e) => setProvScope(e.target.value)}
-                  placeholder="Tenant scope (blank = global)"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-                >
-                  Register Provider
-                </button>
-              </form>
+                    <NativeSelect
+                      value={provKind}
+                      onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
+                      className="font-mono text-xs"
+                    >
+                      <option value="openai_compat">openai_compat (HTTPS / loopback)</option>
+                      <option value="stub">stub (deterministic local)</option>
+                    </NativeSelect>
+                    {provKind === 'openai_compat' && (
+                      <>
+                        <Input
+                          value={provUrl}
+                          onChange={(e) => setProvUrl(e.target.value)}
+                          placeholder="Base URL (e.g. https://api.openai.com/v1)"
+                          className="font-mono text-xs"
+                          required
+                        />
+                        <Input
+                          value={provKeyEnv}
+                          onChange={(e) => setProvKeyEnv(e.target.value)}
+                          placeholder="API Key Env Var (e.g. OPENAI_API_KEY)"
+                          className="font-mono text-xs"
+                        />
+                      </>
+                    )}
+                    <Input
+                      value={provModels}
+                      onChange={(e) => setProvModels(e.target.value)}
+                      placeholder="Models CSV (e.g. deepseek-*,gpt-4o-mini)"
+                      className="font-mono text-xs"
+                      required
+                    />
+                    <Input
+                      value={provScope}
+                      onChange={(e) => setProvScope(e.target.value)}
+                      placeholder="Tenant scope (blank = global)"
+                      className="font-mono text-xs"
+                    />
+                    <Button type="submit">Register Provider</Button>
+                  </form>
+                </CardContent>
+              </Card>
             )}
 
-            <div className="space-y-2.5">
-              {providers.map((p) => {
-                const pr = probeResults[p.provider_id];
-                return (
-                  <div
-                    key={p.provider_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold text-white">{p.provider_id}</span>
-                        <span className="text-xs text-slate-300">{p.display_name}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                            p.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-400'
-                          }`}
-                        >
-                          {p.enabled ? 'enabled' : 'disabled'} · v{p.version}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                            p.api_key_configured ? 'bg-sky-500/15 text-sky-300' : 'bg-rose-500/15 text-rose-300'
-                          }`}
-                        >
-                          {p.api_key_env_var
-                            ? `${p.api_key_env_var}: ${p.api_key_configured ? 'set' : 'missing'}`
-                            : 'no key env'}
-                        </span>
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-400">
-                        kind={p.provider_kind} · scope={p.tenant_scope ?? 'global'} · models=[{p.models.join(', ')}]
-                        {p.base_url ? ` · url=${p.base_url}` : ''}
-                      </div>
-                      {pr && (
-                        <div className={`font-mono text-[11px] ${pr.reachable ? 'text-emerald-300' : 'text-rose-300'}`}>
-                          probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} latency={pr.latency_ms}ms
-                          {pr.error ? ` error=${pr.error}` : ''}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void probeProvider(p.provider_id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-200 hover:bg-sky-500/20"
-                      >
-                        <Activity className="h-3.5 w-3.5" /> Probe
-                      </button>
-                      {pPerms.has('platform:provider:write') && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => void toggleProviderEnabled(p)}
-                            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-200"
-                          >
-                            {p.enabled ? 'Disable' : 'Enable'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void deleteProvider(p)}
-                            className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-200"
-                          >
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-              {providers.length === 0 && (
-                <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
-                  No custom model providers registered yet (using runtime default provider).
-                </div>
-              )}
-            </div>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Active Routing Registry ({providers.length})</CardTitle>
+                <CardDescription>Tenant-scoped providers override global routes for matching model patterns.</CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Provider</TableHead>
+                      <TableHead>Scope &amp; Models</TableHead>
+                      <TableHead>Credentials &amp; Health</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {providers.map((p) => {
+                      const pr = probeResults[p.provider_id];
+                      return (
+                        <TableRow key={p.provider_id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
+                              <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
+                                {p.enabled ? 'enabled' : 'disabled'} · v{p.version}
+                              </Badge>
+                            </div>
+                            <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
+                            {p.base_url && (
+                              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{p.base_url}</div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              scope={p.tenant_scope ?? 'global'}
+                            </Badge>
+                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                              {p.models.join(', ')}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="space-y-1">
+                              <Badge
+                                variant={
+                                  !p.api_key_env_var ? 'secondary' : p.api_key_configured ? 'success' : 'destructive'
+                                }
+                                className="font-mono text-[10px]"
+                              >
+                                {p.api_key_env_var
+                                  ? `${p.api_key_env_var}: ${p.api_key_configured ? 'set' : 'missing'}`
+                                  : 'keyless local'}
+                              </Badge>
+                              {pr && (
+                                <div
+                                  className={cn(
+                                    'font-mono text-[11px]',
+                                    pr.reachable ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
+                                  )}
+                                >
+                                  probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} (
+                                  {pr.latency_ms}ms)
+                                  {pr.error ? ` · ${pr.error}` : ''}
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => void probeProvider(p.provider_id)}
+                              >
+                                <Activity className="size-3" /> Probe
+                              </Button>
+                              {pPerms.has('platform:provider:write') && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="xs"
+                                    onClick={() => void toggleProviderEnabled(p)}
+                                  >
+                                    {p.enabled ? 'Disable' : 'Enable'}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="xs"
+                                    onClick={() => void deleteProvider(p)}
+                                  >
+                                    Delete
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {providers.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                          No custom model providers registered yet (using runtime default provider).
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* PLATFORM: DYNAMIC RBAC */}
         {tab === 'platform-rbac' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <h2 className="text-base font-semibold text-white">Dynamic RBAC Policy Editor</h2>
-              <p className="text-xs text-slate-400">
-                Hot-applied role bindings backed by ControlPlaneStorePort with optimistic version CAS and anti-lockout guards.
+              <h2 className="text-lg font-semibold tracking-tight">Dynamic RBAC Policy Editor</h2>
+              <p className="text-sm text-muted-foreground">
+                Hot-applied role bindings backed by ControlPlaneStorePort with optimistic version CAS and anti-lockout
+                guards.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={rbacScope}
-                onChange={(e) => setRbacScope(e.target.value as 'platform' | 'tenant')}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white"
-              >
-                <option value="tenant">Tenant RBAC Policy</option>
-                <option value="platform">Platform Admin RBAC Policy</option>
-              </select>
-              {rbacScope === 'tenant' && (
-                <input
-                  value={rbacTenantId}
-                  onChange={(e) => setRbacTenantId(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white"
-                />
-              )}
-              <button
-                type="button"
-                onClick={() => void loadRbacPolicy()}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
-              >
-                Load Policy (v{rbacVersion})
-              </button>
-            </div>
-            <form onSubmit={saveRbacPolicy} className="space-y-3">
-              <textarea
-                rows={10}
-                value={rbacJson}
-                onChange={(e) => setRbacJson(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-emerald-100 focus:border-emerald-500 focus:outline-none"
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  value={rbacReason}
-                  onChange={(e) => setRbacReason(e.target.value)}
-                  placeholder="Audit reason (required)"
-                  required
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
-                />
-                {pPerms.has('platform:rbac:write') && (
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            <Card>
+              <CardContent className="space-y-4 pt-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <NativeSelect
+                    value={rbacScope}
+                    onChange={(e) => setRbacScope(e.target.value as 'platform' | 'tenant')}
+                    className="w-56 font-mono text-xs"
                   >
-                    Save Policy (expected_version={rbacVersion})
-                  </button>
-                )}
-              </div>
-            </form>
+                    <option value="tenant">Tenant RBAC Policy</option>
+                    <option value="platform">Platform Admin RBAC Policy</option>
+                  </NativeSelect>
+                  {rbacScope === 'tenant' && (
+                    <Input
+                      value={rbacTenantId}
+                      onChange={(e) => setRbacTenantId(e.target.value)}
+                      className="w-44 font-mono text-xs"
+                    />
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={() => void loadRbacPolicy()}>
+                    Load Policy (v{rbacVersion})
+                  </Button>
+                </div>
+                <form onSubmit={saveRbacPolicy} className="space-y-3">
+                  <Textarea
+                    rows={10}
+                    value={rbacJson}
+                    onChange={(e) => setRbacJson(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Input
+                      value={rbacReason}
+                      onChange={(e) => setRbacReason(e.target.value)}
+                      placeholder="Audit reason (required)"
+                      className="flex-1 font-mono text-xs"
+                      required
+                    />
+                    {pPerms.has('platform:rbac:write') && (
+                      <Button type="submit">Save Policy (expected_version={rbacVersion})</Button>
+                    )}
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* PLATFORM: BUDGET RECOVERY */}
         {tab === 'platform-budget' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <h2 className="text-base font-semibold text-white">BP03R1 Budget Recovery & Freeze Control</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-lg font-semibold tracking-tight">BP03R1 Budget Recovery &amp; Freeze Control</h2>
+              <p className="text-sm text-muted-foreground">
                 Inspect active/unresolved reservations and unfreeze grants after verifying settlement evidence.
               </p>
             </div>
-            <div className="flex gap-2">
-              <input
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
                 value={budgetTenantId}
                 onChange={(e) => setBudgetTenantId(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white"
+                className="w-48 font-mono text-xs"
               />
-              <button
-                type="button"
-                onClick={() => void loadBudgetReservations()}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={() => void loadBudgetReservations()}>
                 Load Reservations
-              </button>
+              </Button>
             </div>
 
             {pPerms.has('platform:budget:recover') && (
-              <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                <input
-                  value={freezeGrantId}
-                  onChange={(e) => setFreezeGrantId(e.target.value)}
-                  placeholder="Grant ID (e.g. g-rec)"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white"
-                />
-                <select
-                  value={freezeFlag ? 'freeze' : 'unfreeze'}
-                  onChange={(e) => setFreezeFlag(e.target.value === 'freeze')}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono text-xs text-white"
-                >
-                  <option value="unfreeze">Unfreeze Grant (frozen=false)</option>
-                  <option value="freeze">Freeze Grant (frozen=true)</option>
-                </select>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-500"
-                >
-                  Apply Freeze State
-                </button>
-              </form>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Grant Freeze Override</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={freezeGrantId}
+                      onChange={(e) => setFreezeGrantId(e.target.value)}
+                      placeholder="Grant ID (e.g. g-rec)"
+                      className="w-56 font-mono text-xs"
+                      required
+                    />
+                    <NativeSelect
+                      value={freezeFlag ? 'freeze' : 'unfreeze'}
+                      onChange={(e) => setFreezeFlag(e.target.value === 'freeze')}
+                      className="w-60 font-mono text-xs"
+                    >
+                      <option value="unfreeze">Unfreeze Grant (frozen=false)</option>
+                      <option value="freeze">Freeze Grant (frozen=true)</option>
+                    </NativeSelect>
+                    <Button type="submit" variant="secondary">
+                      Apply Freeze State
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
             )}
 
-            <div className="space-y-2">
-              {reservations.map((r) => (
-                <div key={r.turn_id} className="rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-white">
-                      turn={r.turn_id} · grant={r.grant_id}
-                    </span>
-                    <span className="text-amber-300">
-                      {r.state} ({r.reserved_tokens} tok)
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-400">
-                    exec={r.execution_id} · epoch={r.owner_epoch} · reason={r.reason ?? '--'}
-                  </div>
-                </div>
-              ))}
-              {reservations.length === 0 && (
-                <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
-                  Zero reservations found for tenant {budgetTenantId}.
-                </div>
-              )}
-            </div>
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Turn / Grant</TableHead>
+                      <TableHead>State</TableHead>
+                      <TableHead>Reserved</TableHead>
+                      <TableHead>Execution / Epoch</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {reservations.map((r) => (
+                      <TableRow key={r.turn_id}>
+                        <TableCell className="font-mono text-xs">
+                          <div className="font-medium">{r.turn_id}</div>
+                          <div className="text-muted-foreground">{r.grant_id}</div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="warning" className="font-mono text-[10px]">
+                            {r.state}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{r.reserved_tokens} tok</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {r.execution_id} · epoch={r.owner_epoch}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {reservations.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                          Zero reservations found for tenant {budgetTenantId}.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* PLATFORM: AUDIT & HEALTH */}
         {tab === 'platform-audit' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-white">Platform Audit Ledger & Runtime Health</h2>
-              <button
-                type="button"
-                onClick={() => void loadPlatformAuditAndHealth()}
-                className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200"
-              >
-                Refresh
-              </button>
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Platform Audit Ledger &amp; Runtime Health</h2>
+                <p className="text-sm text-muted-foreground">
+                  Hash-chained control plane mutations and live Veronica runtime telemetry.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => void loadPlatformAuditAndHealth()}>
+                <RefreshCw className="size-3.5" /> Refresh
+              </Button>
             </div>
             {platformHealth && (
-              <pre className="max-h-48 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-sky-200">
-                {JSON.stringify(platformHealth, null, 2)}
-              </pre>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Control Plane Health Telemetry</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px]">
+                    {JSON.stringify(platformHealth, null, 2)}
+                  </pre>
+                </CardContent>
+              </Card>
             )}
-            <div className="max-h-96 space-y-2 overflow-y-auto">
-              {platformAudit.map((ev) => (
-                <div key={ev.event_id} className="rounded-lg border border-slate-800 bg-slate-950/80 p-3 font-mono text-[11px]">
-                  <div className="flex flex-wrap justify-between gap-2 text-slate-200">
-                    <span>
-                      #{ev.seq} · <strong className="text-emerald-300">{ev.action}</strong> · actor={ev.actor_principal_id}
-                    </span>
-                    <span className="text-slate-500">{ev.created_at}</span>
-                  </div>
-                  <div className="mt-1 truncate text-slate-400">digest: {ev.event_digest}</div>
-                </div>
-              ))}
-            </div>
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>#</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Actor</TableHead>
+                      <TableHead>Event Digest</TableHead>
+                      <TableHead>Timestamp</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {platformAudit.map((ev) => (
+                      <TableRow key={ev.event_id}>
+                        <TableCell className="font-mono text-xs">{ev.seq}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-mono text-[11px]">
+                            {ev.action}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{ev.actor_principal_id}</TableCell>
+                        <TableCell className="max-w-[220px] truncate font-mono text-[11px] text-muted-foreground">
+                          {ev.event_digest}
+                        </TableCell>
+                        <TableCell className="font-mono text-[11px] text-muted-foreground">{ev.created_at}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* TENANT: GRANTS */}
         {tab === 'tenant-grants' && (
           <div className="space-y-5">
-            <h2 className="text-base font-semibold text-white">BP03 Agent Grants ({sessionInfo.session?.tenantId})</h2>
-            {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
-              <form onSubmit={issueGrant} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4 sm:grid-cols-5">
-                <input
-                  value={grantFormId}
-                  onChange={(e) => setGrantFormId(e.target.value)}
-                  placeholder="Grant ID"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  value={grantFormModels}
-                  onChange={(e) => setGrantFormModels(e.target.value)}
-                  placeholder="Models CSV"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  value={grantFormBudget}
-                  onChange={(e) => setGrantFormBudget(Number(e.target.value))}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <input
-                  value={grantFormPrincipal}
-                  onChange={(e) => setGrantFormPrincipal(e.target.value)}
-                  placeholder="Principal (optional)"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-                >
-                  Issue Grant
-                </button>
-              </form>
-            )}
-            <div className="space-y-2.5">
-              {grants.map((g) => (
-                <div key={g.grant_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                  <div>
-                    <div className="font-mono text-xs font-semibold text-white">
-                      {g.grant_id} · principal={g.principal_id}
-                      {g.revoked && <span className="ml-2 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">REVOKED</span>}
-                      {g.budget_frozen && <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">FROZEN</span>}
-                    </div>
-                    <div className="mt-1 font-mono text-[11px] text-slate-400">
-                      models=[{g.allowed_models.join(', ')}] · used={g.used_tokens ?? 0} / {g.budget_token_limit}
-                    </div>
-                  </div>
-                  {!g.revoked && (!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
-                    <button
-                      type="button"
-                      onClick={() => void revokeGrant(g.grant_id)}
-                      className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-200 hover:bg-rose-500/20"
-                    >
-                      Revoke
-                    </button>
-                  )}
-                </div>
-              ))}
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                BP03 Agent Grants ({sessionInfo.session?.tenantId})
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Issue model allowlists and hard token budgets with atomic pre-call reservation enforcement.
+              </p>
             </div>
+            {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Issue New Grant</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+                    <Input
+                      value={grantFormId}
+                      onChange={(e) => setGrantFormId(e.target.value)}
+                      placeholder="Grant ID"
+                      className="font-mono text-xs"
+                      required
+                    />
+                    <Input
+                      value={grantFormModels}
+                      onChange={(e) => setGrantFormModels(e.target.value)}
+                      placeholder="Models CSV"
+                      className="font-mono text-xs"
+                      required
+                    />
+                    <Input
+                      type="number"
+                      min={1}
+                      value={grantFormBudget}
+                      onChange={(e) => setGrantFormBudget(Number(e.target.value))}
+                      className="font-mono text-xs"
+                    />
+                    <Input
+                      value={grantFormPrincipal}
+                      onChange={(e) => setGrantFormPrincipal(e.target.value)}
+                      placeholder="Principal (optional)"
+                      className="font-mono text-xs"
+                    />
+                    <Button type="submit">Issue Grant</Button>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Grant / Principal</TableHead>
+                      <TableHead>Allowed Models</TableHead>
+                      <TableHead>Budget Usage</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {grants.map((g) => (
+                      <TableRow key={g.grant_id}>
+                        <TableCell>
+                          <div className="flex items-center gap-2 font-mono text-xs font-semibold">
+                            {g.grant_id}
+                            {g.revoked && <Badge variant="destructive">Revoked</Badge>}
+                            {g.budget_frozen && <Badge variant="warning">Frozen</Badge>}
+                          </div>
+                          <div className="font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {g.allowed_models.join(', ')}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {g.used_tokens ?? 0} / {g.budget_token_limit} tok
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {!g.revoked && (!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="xs"
+                              onClick={() => void revokeGrant(g.grant_id)}
+                            >
+                              Revoke
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           </div>
         )}
 
         {/* TENANT: MODULES */}
         {tab === 'tenant-modules' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-semibold text-white">B08 Governed Modules</h2>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">B08 Governed Modules</h2>
+              <p className="text-sm text-muted-foreground">
+                SHA-256 admitted built-in modules with subprocess isolation and instant cascading revocation.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {modules.map((m) => {
                 const modKey = m.module_dir || m.module_id;
                 return (
-                <div key={modKey} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-semibold text-white">{modKey}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
-                        m.state === 'active'
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : m.state === 'deprecated'
-                            ? 'bg-amber-500/15 text-amber-300'
-                            : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {m.state}
-                    </span>
-                  </div>
-                  {(!sessionInfo.rbacEnabled || tPerms.has('module:manage')) && (
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void runModuleAction(modKey, 'admit')}
-                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-200"
-                      >
-                        Admit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runModuleAction(modKey, 'deprecate')}
-                        className="rounded border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-200"
-                      >
-                        Deprecate
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runModuleAction(modKey, 'revoke')}
-                        className="rounded border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-200"
-                      >
-                        Revoke
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  <Card key={modKey}>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <CardTitle className="font-mono text-sm">{modKey}</CardTitle>
+                        <Badge
+                          variant={
+                            m.state === 'active' ? 'success' : m.state === 'deprecated' ? 'warning' : 'secondary'
+                          }
+                          className="font-mono text-[11px]"
+                        >
+                          {m.state}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    {(!sessionInfo.rbacEnabled || tPerms.has('module:manage')) && (
+                      <CardContent className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => void runModuleAction(modKey, 'admit')}
+                        >
+                          Admit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => void runModuleAction(modKey, 'deprecate')}
+                        >
+                          Deprecate
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="xs"
+                          onClick={() => void runModuleAction(modKey, 'revoke')}
+                        >
+                          Revoke
+                        </Button>
+                      </CardContent>
+                    )}
+                  </Card>
                 );
               })}
             </div>
@@ -1116,31 +1284,30 @@ export function AdminConsoleClient({
 
         {/* TENANT: AUDIT */}
         {tab === 'tenant-audit' && (
-          <div className="space-y-4">
-            <h2 className="text-base font-semibold text-white">Tamper-Evident Audit Snapshots</h2>
-            <p className="text-xs text-slate-400">
-              Export cryptographically sealed JSON snapshots for offline verification via the Veronica CLI or Go Witness.
-            </p>
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">Tamper-Evident Audit Snapshots</h2>
+              <p className="text-sm text-muted-foreground">
+                Export cryptographically sealed JSON snapshots for offline verification via the Veronica CLI or Go
+                Witness.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => void exportSnapshot('agent')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
-              >
-                <Download className="h-3.5 w-3.5" /> Export Agent Audit Snapshot
-              </button>
-              <button
-                type="button"
-                onClick={() => void exportSnapshot('modules')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500"
-              >
-                <Download className="h-3.5 w-3.5" /> Export Module Audit Snapshot
-              </button>
+              <Button type="button" onClick={() => void exportSnapshot('agent')}>
+                <Download className="size-4" /> Export Agent Audit Snapshot
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void exportSnapshot('modules')}>
+                <Download className="size-4" /> Export Module Audit Snapshot
+              </Button>
             </div>
             {snapshotPreview && (
-              <pre className="max-h-96 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5 font-mono text-[11px] text-slate-300">
-                {snapshotPreview}
-              </pre>
+              <Card>
+                <CardContent className="pt-5">
+                  <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3.5 font-mono text-[11px]">
+                    {snapshotPreview}
+                  </pre>
+                </CardContent>
+              </Card>
             )}
           </div>
         )}

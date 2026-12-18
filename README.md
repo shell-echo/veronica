@@ -139,7 +139,7 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | Path | Responsibility |
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
-| `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Node.js 26 Active LTS, Next.js 16, React 19, TypeScript 7, server-side Sig v2 BFF, OIDC PKCE + pure-Node JWKS, `/workspace`, `/admin`, plugin & HITL policy) |
+| `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Node.js 26 Active LTS, Next.js 16, React 19, TypeScript 7, **shadcn/ui** + Radix UI Light/Dark theme, server-side Sig v2 BFF, OIDC PKCE + pure-Node JWKS, `/workspace`, `/admin`, plugin & HITL policy) |
 | `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), and hardened Kubernetes baselines (`deploy/k8s/`) |

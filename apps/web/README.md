@@ -1,6 +1,6 @@
 # Veronica Web Studio & Enterprise Control Plane Template
 
-An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control Plane template built on **Node.js 26 Active LTS**, Next.js 16 App Router, React 19, TypeScript 7, and Tailwind CSS v4.
+An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control Plane template built on **Node.js 26 Active LTS**, Next.js 16 App Router, React 19, TypeScript 7, Tailwind CSS v4, and **shadcn/ui** (New York style, OKLCH Light/Dark theme tokens, Radix UI primitives, and `components.json` ready for `npx shadcn@latest add`).
 
 <table>
   <tr>

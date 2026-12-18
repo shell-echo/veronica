@@ -2,13 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { Copy, Check, Download, Eye, Code2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { WorkspaceArtifact } from './MarkdownMessage';
 
 const SANDBOX_CSP_META =
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">';
 
 function buildSandboxedPreviewDoc(content: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8">${SANDBOX_CSP_META}</head><body>${content}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8">${SANDBOX_CSP_META}<style>html,body{margin:0;padding:12px;display:flex;justify-content:center;align-items:center;min-height:100%;box-sizing:border-box;background:#ffffff;font-family:system-ui,sans-serif;}svg{max-width:100%;height:auto;display:block;}</style></head><body>${content}</body></html>`;
 }
 
 const EXT_MAP: Record<string, string> = {
@@ -51,8 +53,8 @@ export function ArtifactsPanel({
 
   if (!active) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
-        Fenced code blocks, JSON outputs, HTML/SVG snippets, and generated reports appear here as downloadable artifacts.
+      <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+        Fenced code blocks, JSON outputs, and HTML/SVG snippets appear here as sandboxed downloadable artifacts.
       </div>
     );
   }
@@ -81,53 +83,47 @@ export function ArtifactsPanel({
   };
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap gap-1">
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1.5">
         {artifacts.map((art) => (
           <button
             key={art.id}
             type="button"
             onClick={() => onSelect(art.id)}
-            className={`rounded-md border px-2 py-1 font-mono text-[10px] transition ${
+            className={cn(
+              'rounded-md border px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer',
               art.id === active.id
-                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-            }`}
+                ? 'border-foreground/30 bg-secondary font-medium text-foreground shadow-2xs'
+                : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+            )}
           >
             {art.title}
           </button>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
-        <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-2.5 py-1.5">
-          <span className="font-mono text-[10px] uppercase text-slate-300">{active.language}</span>
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="flex items-center justify-between border-b bg-muted/50 px-2.5 py-1.5">
+          <span className="font-mono text-[11px] font-medium uppercase text-muted-foreground">{active.language}</span>
           <div className="flex items-center gap-1">
             {canVisualPreview && (
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="xs"
                 onClick={() => setPreviewMode((m) => (m === 'code' ? 'preview' : 'code'))}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-sky-300"
               >
-                {previewMode === 'code' ? <Eye className="h-3 w-3" /> : <Code2 className="h-3 w-3" />}
+                {previewMode === 'code' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
                 {previewMode === 'code' ? 'Preview' : 'Source'}
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300"
-            >
-              {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200"
-            >
-              <Download className="h-3 w-3" />
+            <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
+              {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+            </Button>
+            <Button type="button" variant="secondary" size="xs" onClick={handleDownload}>
+              <Download className="size-3" />
               Save
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -137,10 +133,10 @@ export function ArtifactsPanel({
             sandbox=""
             referrerPolicy="no-referrer"
             srcDoc={buildSandboxedPreviewDoc(active.content)}
-            className="h-64 w-full bg-white"
+            className="h-56 w-full bg-white"
           />
         ) : (
-          <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+          <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
             {active.content}
           </pre>
         )}

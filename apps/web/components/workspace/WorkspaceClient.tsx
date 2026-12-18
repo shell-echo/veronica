@@ -16,10 +16,30 @@ import {
   ShieldCheck,
   XCircle,
   CheckCircle2,
+  Bot,
+  User,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveToolResultRenderer } from '@/plugins/registry';
 import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
+import { NativeSelect } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   MarkdownMessage,
   extractArtifactsFromMessages,
@@ -473,44 +493,45 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     : 0;
 
   return (
-    <div className="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 p-4 lg:grid-cols-12">
-      {/* Left Pane: Sessions */}
-      <aside className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900/85 p-3.5 lg:col-span-3">
+    <div className="mx-auto grid min-h-[calc(100vh-5.75rem)] max-w-[1600px] grid-cols-1 lg:grid-cols-12">
+      {/* Left Sidebar: Sessions */}
+      <aside className="flex flex-col gap-3 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">Sessions</h2>
-          <button
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sessions</h2>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={() => void loadSidebar()}
-            className="rounded-md border border-slate-800 p-1 text-slate-400 hover:text-white"
             title="Refresh sessions"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
+            <RefreshCw className="size-3.5" />
+          </Button>
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-500" />
-          <input
+          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
+          <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter sessions..."
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="h-8 pl-8 text-xs"
           />
         </div>
 
         {canExecute && (
-          <form onSubmit={handleCreateSession} className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
-            <input
+          <form onSubmit={handleCreateSession} className="space-y-2 rounded-lg border bg-card p-3 shadow-2xs">
+            <Input
               value={newSessionId}
               onChange={(e) => setNewSessionId(e.target.value)}
               placeholder="New session ID (auto if blank)"
-              className="w-full rounded border border-slate-800 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+              className="h-8 font-mono text-xs"
             />
             <div className="flex gap-1.5">
-              <select
+              <NativeSelect
                 value={newSessionGrant}
                 onChange={(e) => setNewSessionGrant(e.target.value)}
-                className="min-w-0 flex-1 rounded border border-slate-800 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-slate-200"
+                className="h-8 min-w-0 flex-1 font-mono text-[11px]"
               >
                 <option value="">Select Grant...</option>
                 {activeGrants.map((g) => (
@@ -518,22 +539,21 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     {g.grant_id} ({g.remaining_tokens ?? g.budget_token_limit} tok)
                   </option>
                 ))}
-              </select>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
-              >
-                <Plus className="h-3.5 w-3.5" />
+              </NativeSelect>
+              <Button type="submit" size="sm" className="h-8 px-2.5">
+                <Plus className="size-3.5" />
                 New
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
-        <div className="max-h-[540px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+        <Separator />
+
+        <div className="max-h-[560px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
           {filteredSessions.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-800 p-4 text-center text-xs text-slate-500">
-              No sessions yet. Create a session above to begin.
+            <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+              No sessions yet. Create one above to begin.
             </div>
           ) : (
             filteredSessions.map((s) => {
@@ -543,38 +563,35 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 <div
                   key={s.session_id}
                   onClick={() => setSelectedSessionId(s.session_id)}
-                  className={`cursor-pointer rounded-lg border p-2.5 transition ${
+                  className={cn(
+                    'group cursor-pointer rounded-lg border px-3 py-2.5 transition-colors',
                     selected
-                      ? 'border-emerald-500/60 bg-emerald-500/10'
-                      : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700'
-                  }`}
+                      ? 'border-foreground/25 bg-card shadow-2xs'
+                      : 'border-transparent hover:border-border hover:bg-accent/50',
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-xs font-semibold text-white">{s.session_id}</span>
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                        erased
-                          ? 'bg-rose-500/15 text-rose-300'
-                          : 'bg-emerald-500/15 text-emerald-300'
-                      }`}
-                    >
+                    <span className="truncate font-mono text-xs font-medium text-foreground">{s.session_id}</span>
+                    <Badge variant={erased ? 'destructive' : 'secondary'} className="font-mono text-[10px]">
                       {erased ? 'erased' : `v${s.version ?? 1}`}
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-slate-400">
-                    <span className="truncate">grant={s.grant_id ?? '--'}</span>
+                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                    <span className="truncate">{s.grant_id ?? '--'}</span>
                     {!erased && canExecute && (
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="size-6 opacity-60 hover:text-destructive hover:opacity-100"
                         onClick={(ev) => {
                           ev.stopPropagation();
                           void handleEraseSession(s.session_id);
                         }}
                         title="BP03R2 Cryptographic Session Erasure"
-                        className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
                       >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                        <Trash2 className="size-3" />
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -584,361 +601,391 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </div>
       </aside>
 
-      {/* Center Pane: Rich Markdown Live SSE Chat + HITL Gate */}
-      <section className="flex min-h-[680px] flex-col rounded-xl border border-slate-800 bg-slate-900/85 p-4 lg:col-span-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      {/* Center Pane: Editorial Chat Surface */}
+      <section className="flex flex-col bg-background lg:col-span-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
           <div>
-            <h1 className="text-sm font-semibold text-white">
-              {selectedSessionId ? `Session: ${selectedSessionId}` : 'Agent Workspace'}
+            <h1 className="text-sm font-semibold tracking-tight">
+              {selectedSessionId ? selectedSessionId : 'Agent Workspace'}
             </h1>
-            <p className="font-mono text-[11px] text-slate-400">
-              tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE · Markdown + Artifacts
+            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-slate-200"
-            >
-              {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
+          <NativeSelect
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="h-8 w-auto min-w-[150px] font-mono text-xs"
+          >
+            {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
 
-        {bannerError && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 font-mono text-xs text-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
-            <span>{bannerError}</span>
-          </div>
-        )}
-        {bannerInfo && (
-          <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 font-mono text-xs text-emerald-200">
-            {bannerInfo}
-          </div>
-        )}
-
-        {/* Human-in-the-Loop Tool Approval Gate */}
-        {pendingHitl && (
-          <div className="mt-3 rounded-xl border border-amber-500/50 bg-amber-950/40 p-3.5 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-amber-200">
-              <ShieldCheck className="h-4 w-4 text-amber-400" />
-              Human-in-the-Loop Tool Approval Required
-            </div>
-            <p className="mt-1 text-slate-300">
-              This turn requests governed B08 tools requiring explicit operator confirmation before execution:
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px]">
-              {pendingHitl.gatedTools.map((t) => (
-                <span key={t} className="rounded bg-amber-500/20 px-2 py-0.5 text-amber-200">
-                  {t}
-                </span>
-              ))}
-              <span className="rounded bg-slate-900 px-2 py-0.5 text-slate-300">model={pendingHitl.model}</span>
-              <span className="rounded bg-slate-900 px-2 py-0.5 text-slate-300">grant={pendingHitl.grantId}</span>
-            </div>
-            <div className="mt-2 rounded border border-slate-800 bg-slate-950/80 p-2 font-mono text-[11px] text-slate-300">
-              {pendingHitl.prompt}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => void approveHitl()}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Approve &amp; Execute
-              </button>
-              <button
-                type="button"
-                onClick={rejectHitl}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                Reject
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Messages */}
-        <div className="my-3 flex-1 space-y-3 overflow-y-auto rounded-lg border border-slate-800/80 bg-slate-950/70 p-3.5">
-          {sessionDetail?.tombstone_digest ? (
-            <div className="rounded-lg border border-rose-500/30 bg-rose-950/20 p-4 font-mono text-xs text-rose-200">
-              <div className="font-semibold text-rose-300">BP03R2 Erasure Tombstone (Immutable)</div>
-              <div className="mt-1 break-all text-slate-300">digest: {sessionDetail.tombstone_digest}</div>
-              <div className="mt-1 text-slate-400">reason: {sessionDetail.deleted_reason ?? 'erased'}</div>
-            </div>
-          ) : (
-            <>
-              {(sessionDetail?.messages ?? []).map((m, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed ${
-                    m.role === 'user'
-                      ? 'ml-8 border-sky-500/30 bg-sky-500/10 text-slate-100'
-                      : m.role === 'assistant'
-                        ? 'mr-6 border-emerald-500/30 bg-emerald-500/8 text-slate-100'
-                        : 'border-amber-500/30 bg-amber-500/8 font-mono text-xs text-amber-100'
-                  }`}
-                >
-                  <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                    {m.role}
-                    {m.tool_name ? ` · ${m.tool_name}` : ''}
-                  </div>
-                  {m.role === 'assistant' ? (
-                    <MarkdownMessage content={m.content} onOpenArtifact={handleOpenArtifact} />
-                  ) : (
-                    <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                  )}
-                </div>
-              ))}
-              {streaming && (
-                <div className="mr-6 rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-50">
-                  <div className="mb-1 flex items-center gap-2 font-mono text-[10px] uppercase text-emerald-300">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                    assistant · streaming (run={activeRunId})
-                  </div>
-                  <MarkdownMessage content={streamingText || '...'} onOpenArtifact={handleOpenArtifact} />
-                </div>
-              )}
-              {(sessionDetail?.messages?.length ?? 0) === 0 && !streaming && (
-                <div className="py-12 text-center text-xs text-slate-500">
-                  {selectedSessionId
-                    ? 'Send a prompt below to run a BP03/B08 governed streaming turn.'
-                    : 'Select or create a session on the left to start.'}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Admitted B08 Tool Toggles + HITL Policy Toggle */}
-        {admittedModules.length > 0 && canExecute && (
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-                <Wrench className="h-3 w-3" /> B08 Tools:
-              </span>
-              {admittedModules.map((mod) => {
-                const toolKey = mod.module_dir || mod.module_id;
-                const checked = enabledTools.includes(toolKey);
-                const isHitlGated = requireHitlAllTools || hitlToolSet.has(toolKey);
-                return (
-                  <label
-                    key={toolKey}
-                    className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition ${
-                      checked
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={checked}
-                      onChange={() =>
-                        setEnabledTools((prev) =>
-                          checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
-                        )
-                      }
-                    />
-                    {toolKey}
-                    {isHitlGated && <span className="ml-1 text-[9px] text-amber-300">HITL</span>}
-                  </label>
-                );
-              })}
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] text-slate-400">
-              <input
-                type="checkbox"
-                checked={requireHitlAllTools}
-                onChange={(e) => setRequireHitlAllTools(e.target.checked)}
-                className="accent-amber-500"
-              />
-              Approve all tool turns
-            </label>
-          </div>
-        )}
-
-        {/* Composer */}
-        <form onSubmit={handleSendTurn} className="flex gap-2">
-          <input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            disabled={!selectedSessionId || !canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
-            placeholder={
-              !canExecute
-                ? 'Read-only role (agent:turn:execute not granted)'
-                : selectedSessionId
-                  ? 'Ask Veronica (streams via Sig v2 SSE with BP03 budget reservation)...'
-                  : 'Create or select a session first...'
-            }
-            className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none disabled:opacity-50"
-          />
-          {streaming ? (
-            <button
-              type="button"
-              onClick={() => void handleStopStream()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-500"
-            >
-              <Square className="h-3.5 w-3.5" />
-              Stop
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!selectedSessionId || !canExecute || !prompt.trim() || Boolean(sessionDetail?.tombstone_digest)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Send
-            </button>
-          )}
-        </form>
-      </section>
-
-      {/* Right Pane: Budget Meter + Tabbed DeerFlow Inspector (Branch Graph | Artifacts | Tool Inspector) */}
-      <aside className="flex flex-col gap-4 lg:col-span-3">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              <Gauge className="h-3.5 w-3.5 text-emerald-400" />
-              BP03 Budget Meter
-            </h3>
-            {currentGrant?.budget_frozen && (
-              <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] text-rose-300">
-                FROZEN
-              </span>
+        {(bannerError || bannerInfo) && (
+          <div className="space-y-2 px-6 pt-3">
+            {bannerError && (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertTitle>Action blocked</AlertTitle>
+                <AlertDescription className="font-mono">{bannerError}</AlertDescription>
+              </Alert>
+            )}
+            {bannerInfo && (
+              <Alert variant="success">
+                <CheckCircle2 className="size-4" />
+                <AlertDescription className="font-mono">{bannerInfo}</AlertDescription>
+              </Alert>
             )}
           </div>
-          {currentGrant ? (
-            <div className="space-y-2">
-              <div className="flex justify-between font-mono text-xs">
-                <span className="text-slate-300">{currentGrant.grant_id}</span>
-                <span className="text-emerald-300">{usedPct}%</span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className={`h-full transition-all ${
-                    usedPct >= 90 ? 'bg-rose-500' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${usedPct}%` }}
-                />
-              </div>
-              <div className="flex justify-between font-mono text-[11px] text-slate-400">
-                <span>used: {currentGrant.used_tokens ?? 0}</span>
-                <span>limit: {currentGrant.budget_token_limit}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="text-xs text-slate-500">No active BP03 grant found for this principal.</div>
-          )}
-        </div>
+        )}
 
-        <div className="flex flex-1 flex-col rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
-          <div className="mb-3 grid grid-cols-3 gap-1 rounded-lg bg-slate-950 p-1">
-            <button
-              type="button"
-              onClick={() => setInspectorTab('tree')}
-              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
-                inspectorTab === 'tree' ? 'bg-slate-800 text-sky-300' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <GitBranch className="h-3 w-3" />
-              Tree
-            </button>
-            <button
-              type="button"
-              onClick={() => setInspectorTab('artifacts')}
-              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
-                inspectorTab === 'artifacts' ? 'bg-slate-800 text-emerald-300' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <FileCode2 className="h-3 w-3" />
-              Artifacts ({allArtifacts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setInspectorTab('tools')}
-              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
-                inspectorTab === 'tools' ? 'bg-slate-800 text-amber-300' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Wrench className="h-3 w-3" />
-              Tools ({toolCards.length})
-            </button>
-          </div>
-
-          {inspectorTab === 'tree' && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] text-slate-400">
-                  v{treeVersion} · {treeEntries.length} nodes
-                </span>
-                {canExecute && selectedSessionId && treeEntries.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSwitchBranch(null)}
-                    className="rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 hover:border-sky-400"
-                  >
-                    Reset Root
-                  </button>
-                )}
-              </div>
-              <BranchTreeGraph
-                entries={treeEntries}
-                activeLeafId={activeLeafId}
-                canSwitch={canExecute}
-                onSwitchBranch={(id) => void handleSwitchBranch(id)}
-              />
-            </div>
-          )}
-
-          {inspectorTab === 'artifacts' && (
-            <ArtifactsPanel
-              artifacts={allArtifacts}
-              selectedId={selectedArtifactId}
-              onSelect={setSelectedArtifactId}
-            />
-          )}
-
-          {inspectorTab === 'tools' && (
-            <div className="max-h-80 space-y-2 overflow-y-auto">
-              {toolCards.length === 0 ? (
-                <div className="text-xs text-slate-500">
-                  HITL approval decisions, tool invocations, and custom plugin renderers appear here.
-                </div>
-              ) : (
-                toolCards.map((card) => {
-                  const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
-                  return (
-                    <div key={card.id}>
-                      {customRenderer ? (
-                        customRenderer.render({ toolName: card.toolName, payload: card.payload })
+        {/* Messages Stream */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="mx-auto max-w-3xl space-y-5">
+            {sessionDetail?.tombstone_digest ? (
+              <Alert variant="destructive">
+                <ShieldCheck className="size-4" />
+                <AlertTitle>BP03R2 Erasure Tombstone (Immutable)</AlertTitle>
+                <AlertDescription className="mt-1 space-y-1 font-mono">
+                  <div className="break-all">digest: {sessionDetail.tombstone_digest}</div>
+                  <div>reason: {sessionDetail.deleted_reason ?? 'erased'}</div>
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <>
+                {(sessionDetail?.messages ?? []).map((m, idx) => (
+                  <div key={idx} className={cn('flex gap-3', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+                    {m.role !== 'user' && (
+                      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
+                        <Bot className="size-3.5 text-foreground" />
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        'min-w-0 max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed',
+                        m.role === 'user'
+                          ? 'bg-primary text-primary-foreground shadow-2xs'
+                          : m.role === 'assistant'
+                            ? 'w-full border bg-card text-card-foreground shadow-2xs'
+                            : 'w-full border bg-muted/50 font-mono text-xs',
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          'mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider',
+                          m.role === 'user' ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                        )}
+                      >
+                        {m.role}
+                        {m.tool_name ? ` · ${m.tool_name}` : ''}
+                      </div>
+                      {m.role === 'assistant' ? (
+                        <MarkdownMessage content={m.content} onOpenArtifact={handleOpenArtifact} />
                       ) : (
-                        <div className="rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-[11px]">
-                          <div className="mb-1 flex justify-between text-amber-300">
-                            <span>{card.toolName}</span>
-                            <span>{card.status}</span>
-                          </div>
-                          <pre className="max-h-28 overflow-auto text-[10px] text-slate-300">
-                            {JSON.stringify(card.payload, null, 2)}
-                          </pre>
-                        </div>
+                        <div className="whitespace-pre-wrap break-words">{m.content}</div>
                       )}
                     </div>
-                  );
-                })
+                    {m.role === 'user' && (
+                      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-secondary">
+                        <User className="size-3.5 text-foreground" />
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {streaming && (
+                  <div className="flex gap-3">
+                    <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
+                      <Bot className="size-3.5 text-foreground" />
+                    </div>
+                    <div className="w-full rounded-xl border bg-card px-4 py-3 shadow-2xs">
+                      <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase text-muted-foreground">
+                        <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                        assistant · streaming ({activeRunId})
+                      </div>
+                      <MarkdownMessage content={streamingText || '...'} onOpenArtifact={handleOpenArtifact} />
+                    </div>
+                  </div>
+                )}
+
+                {(sessionDetail?.messages?.length ?? 0) === 0 && !streaming && (
+                  <div className="rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
+                    {selectedSessionId
+                      ? 'Send a prompt below to run a BP03/B08 governed streaming turn.'
+                      : 'Select or create a session on the left to start.'}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Composer */}
+        <div className="border-t bg-muted/20 px-6 py-4">
+          <div className="mx-auto max-w-3xl space-y-2.5">
+            {admittedModules.length > 0 && canExecute && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    <Wrench className="size-3" /> B08 Tools:
+                  </span>
+                  {admittedModules.map((mod) => {
+                    const toolKey = mod.module_dir || mod.module_id;
+                    const checked = enabledTools.includes(toolKey);
+                    const isHitlGated = requireHitlAllTools || hitlToolSet.has(toolKey);
+                    return (
+                      <label
+                        key={toolKey}
+                        className={cn(
+                          'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                          checked
+                            ? 'border-foreground/40 bg-primary text-primary-foreground'
+                            : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          className="sr-only"
+                          checked={checked}
+                          onChange={() =>
+                            setEnabledTools((prev) =>
+                              checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
+                            )
+                          }
+                        />
+                        {toolKey}
+                        {isHitlGated && (
+                          <span
+                            className={cn(
+                              'rounded px-1 text-[9px] font-semibold',
+                              checked ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                            )}
+                          >
+                            HITL
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={requireHitlAllTools}
+                    onChange={(e) => setRequireHitlAllTools(e.target.checked)}
+                    className="rounded border-input accent-primary"
+                  />
+                  Approve all tools
+                </label>
+              </div>
+            )}
+
+            <form onSubmit={handleSendTurn} className="flex items-center gap-2">
+              <Input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                disabled={!selectedSessionId || !canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
+                placeholder={
+                  !canExecute
+                    ? 'Read-only role (agent:turn:execute not granted)'
+                    : selectedSessionId
+                      ? 'Message Veronica (streams via Sig v2 SSE with BP03 budget reservation)...'
+                      : 'Create or select a session first...'
+                }
+                className="h-10 flex-1 bg-background"
+              />
+              {streaming ? (
+                <Button type="button" variant="destructive" className="h-10" onClick={() => void handleStopStream()}>
+                  <Square className="size-3.5" />
+                  Stop
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  className="h-10"
+                  disabled={!selectedSessionId || !canExecute || !prompt.trim() || Boolean(sessionDetail?.tombstone_digest)}
+                >
+                  <Send className="size-3.5" />
+                  Send
+                </Button>
               )}
+            </form>
+          </div>
+        </div>
+      </section>
+
+      {/* Right Inspector */}
+      <aside className="flex flex-col gap-4 border-t bg-sidebar p-4 lg:col-span-3 lg:border-t-0 lg:border-l">
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Gauge className="size-3.5 text-foreground" />
+                BP03 Budget Meter
+              </CardTitle>
+              {currentGrant?.budget_frozen && <Badge variant="destructive">Frozen</Badge>}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {currentGrant ? (
+              <>
+                <div className="flex items-baseline justify-between font-mono text-xs">
+                  <span className="font-medium text-foreground">{currentGrant.grant_id}</span>
+                  <span className="text-muted-foreground">{usedPct}%</span>
+                </div>
+                <Progress
+                  value={usedPct}
+                  indicatorClassName={
+                    usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
+                  }
+                />
+                <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                  <span>used: {currentGrant.used_tokens ?? 0}</span>
+                  <span>limit: {currentGrant.budget_token_limit}</span>
+                </div>
+              </>
+            ) : (
+              <div className="text-xs text-muted-foreground">No active BP03 grant found for this principal.</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="flex-1">
+          <CardContent className="pt-4">
+            <Tabs value={inspectorTab} onValueChange={(v) => setInspectorTab(v as InspectorTab)}>
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="tree">
+                  <GitBranch className="size-3" />
+                  Tree
+                </TabsTrigger>
+                <TabsTrigger value="artifacts">
+                  <FileCode2 className="size-3" />
+                  Artifacts ({allArtifacts.length})
+                </TabsTrigger>
+                <TabsTrigger value="tools">
+                  <Wrench className="size-3" />
+                  Tools ({toolCards.length})
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="tree" className="mt-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    v{treeVersion} · {treeEntries.length} nodes
+                  </span>
+                  {canExecute && selectedSessionId && treeEntries.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-6 text-[10px]"
+                      onClick={() => void handleSwitchBranch(null)}
+                    >
+                      Reset Root
+                    </Button>
+                  )}
+                </div>
+                <BranchTreeGraph
+                  entries={treeEntries}
+                  activeLeafId={activeLeafId}
+                  canSwitch={canExecute}
+                  onSwitchBranch={(id) => void handleSwitchBranch(id)}
+                />
+              </TabsContent>
+
+              <TabsContent value="artifacts" className="mt-3">
+                <ArtifactsPanel
+                  artifacts={allArtifacts}
+                  selectedId={selectedArtifactId}
+                  onSelect={setSelectedArtifactId}
+                />
+              </TabsContent>
+
+              <TabsContent value="tools" className="mt-3">
+                <div className="max-h-80 space-y-2 overflow-y-auto">
+                  {toolCards.length === 0 ? (
+                    <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                      HITL approval decisions, tool invocations, and custom plugin renderers appear here.
+                    </div>
+                  ) : (
+                    toolCards.map((card) => {
+                      const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
+                      return (
+                        <div key={card.id}>
+                          {customRenderer ? (
+                            customRenderer.render({ toolName: card.toolName, payload: card.payload })
+                          ) : (
+                            <div className="rounded-lg border bg-muted/40 p-2.5 font-mono text-[11px]">
+                              <div className="mb-1 flex items-center justify-between">
+                                <span className="font-medium text-foreground">{card.toolName}</span>
+                                <Badge variant={card.status === 'rejected' ? 'destructive' : 'secondary'}>
+                                  {card.status}
+                                </Badge>
+                              </div>
+                              <pre className="max-h-28 overflow-auto text-[10px] text-muted-foreground">
+                                {JSON.stringify(card.payload, null, 2)}
+                              </pre>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </aside>
+
+      {/* Radix Dialog for HITL Tool Approval Gate */}
+      <Dialog open={pendingHitl !== null} onOpenChange={(open) => !open && rejectHitl()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="size-5 text-amber-600" />
+              Human-in-the-Loop Approval Required
+            </DialogTitle>
+            <DialogDescription>
+              This turn requests governed B08 tools that require explicit operator approval before server-side execution.
+            </DialogDescription>
+          </DialogHeader>
+          {pendingHitl && (
+            <div className="space-y-3 text-xs">
+              <div className="flex flex-wrap gap-1.5">
+                {pendingHitl.gatedTools.map((t) => (
+                  <Badge key={t} variant="warning" className="font-mono">
+                    {t}
+                  </Badge>
+                ))}
+                <Badge variant="outline" className="font-mono">
+                  model={pendingHitl.model}
+                </Badge>
+                <Badge variant="outline" className="font-mono">
+                  grant={pendingHitl.grantId}
+                </Badge>
+              </div>
+              <div className="rounded-lg border bg-muted/50 p-3 font-mono text-xs text-foreground">
+                {pendingHitl.prompt}
+              </div>
             </div>
           )}
-        </div>
-      </aside>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={rejectHitl}>
+              <XCircle className="size-4" />
+              Reject
+            </Button>
+            <Button type="button" onClick={() => void approveHitl()}>
+              <CheckCircle2 className="size-4" />
+              Approve &amp; Execute
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

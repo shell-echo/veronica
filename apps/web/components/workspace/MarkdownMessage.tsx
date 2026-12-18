@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Check, Copy, FileCode2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export interface WorkspaceArtifact {
   id: string;
@@ -54,20 +55,20 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={k++}
-          className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[12px] text-emerald-200"
+          className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground"
         >
           {seg.slice(1, -1)}
         </code>,
       );
     } else if (seg.startsWith('**') && seg.endsWith('**')) {
       tokens.push(
-        <strong key={k++} className="font-semibold text-white">
+        <strong key={k++} className="font-semibold text-foreground">
           {seg.slice(2, -2)}
         </strong>,
       );
     } else if (seg.startsWith('*') && seg.endsWith('*')) {
       tokens.push(
-        <em key={k++} className="italic text-slate-200">
+        <em key={k++} className="italic">
           {seg.slice(1, -1)}
         </em>,
       );
@@ -86,7 +87,7 @@ const KEYWORD_RE =
 function highlightLine(line: string): React.ReactNode {
   const trimmed = line.trimStart();
   if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
-    return <span className="text-slate-500">{line}</span>;
+    return <span className="text-muted-foreground">{line}</span>;
   }
   const parts: React.ReactNode[] = [];
   let last = 0;
@@ -96,7 +97,7 @@ function highlightLine(line: string): React.ReactNode {
   while ((m = KEYWORD_RE.exec(line)) !== null) {
     if (m.index > last) parts.push(line.slice(last, m.index));
     parts.push(
-      <span key={key++} className="text-sky-300">
+      <span key={key++} className="font-medium text-blue-600 dark:text-sky-400">
         {m[0]}
       </span>,
     );
@@ -128,13 +129,17 @@ function CodeBlock({
   };
 
   return (
-    <div className="my-2 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-950">
-      <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-3 py-1.5 font-mono text-[10px] text-slate-400">
-        <span className="uppercase">{language || 'text'}</span>
-        <div className="flex items-center gap-1.5">
+    <div className="my-3 overflow-hidden rounded-lg border bg-muted/40">
+      <div className="flex items-center justify-between border-b bg-muted/60 px-3 py-1.5">
+        <span className="font-mono text-[11px] font-medium uppercase text-muted-foreground">
+          {language || 'text'}
+        </span>
+        <div className="flex items-center gap-1">
           {onOpenArtifact && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() =>
                 onOpenArtifact({
                   id: `inline-${Date.now()}`,
@@ -144,23 +149,18 @@ function CodeBlock({
                   sourceIndex: -1,
                 })
               }
-              className="inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 text-emerald-300 hover:border-emerald-500/50"
             >
-              <FileCode2 className="h-3 w-3" />
+              <FileCode2 className="size-3" />
               Artifact
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1 rounded border border-slate-700 px-1.5 py-0.5 text-slate-300 hover:border-slate-500"
-          >
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
+            {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
             {copied ? 'Copied' : 'Copy'}
-          </button>
+          </Button>
         </div>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-xs leading-relaxed text-slate-200">
+      <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-foreground">
         {code.split('\n').map((line, i) => (
           <div key={i}>{highlightLine(line)}</div>
         ))}
@@ -182,7 +182,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
     }
     if (line.startsWith('### ')) {
       elements.push(
-        <h4 key={`${blockKey}-${i}`} className="mt-2 text-xs font-semibold uppercase tracking-wide text-emerald-300">
+        <h4 key={`${blockKey}-${i}`} className="mt-3 mb-1 text-sm font-semibold tracking-tight text-foreground">
           {renderInlineMarkdown(line.slice(4))}
         </h4>,
       );
@@ -191,7 +191,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
     }
     if (line.startsWith('## ')) {
       elements.push(
-        <h3 key={`${blockKey}-${i}`} className="mt-2 text-sm font-semibold text-white">
+        <h3 key={`${blockKey}-${i}`} className="mt-3 mb-1 text-base font-semibold tracking-tight text-foreground">
           {renderInlineMarkdown(line.slice(3))}
         </h3>,
       );
@@ -200,7 +200,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
     }
     if (line.startsWith('# ')) {
       elements.push(
-        <h2 key={`${blockKey}-${i}`} className="mt-2 text-base font-bold text-white">
+        <h2 key={`${blockKey}-${i}`} className="mt-3 mb-1.5 text-lg font-semibold tracking-tight text-foreground">
           {renderInlineMarkdown(line.slice(2))}
         </h2>,
       );
@@ -211,7 +211,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       elements.push(
         <blockquote
           key={`${blockKey}-${i}`}
-          className="my-1.5 border-l-2 border-emerald-500/60 pl-3 text-xs italic text-slate-300"
+          className="my-2 border-l-2 border-border pl-3.5 text-sm italic text-muted-foreground"
         >
           {renderInlineMarkdown(line.slice(2))}
         </blockquote>,
@@ -219,7 +219,6 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       i += 1;
       continue;
     }
-    // Pipe table detection
     if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
       const parseCells = (row: string) =>
         row
@@ -236,22 +235,22 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
         i += 1;
       }
       elements.push(
-        <div key={`${blockKey}-tbl-${i}`} className="my-2 overflow-x-auto rounded-lg border border-slate-800">
+        <div key={`${blockKey}-tbl-${i}`} className="my-3 overflow-x-auto rounded-lg border bg-card">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="bg-slate-900/90 font-mono text-[11px] text-slate-300">
+            <thead className="border-b bg-muted/50 text-muted-foreground">
               <tr>
                 {headers.map((h, hi) => (
-                  <th key={hi} className="border-b border-slate-800 px-2.5 py-1.5">
+                  <th key={hi} className="px-3 py-2 font-medium">
                     {renderInlineMarkdown(h)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y">
               {rows.map((r, ri) => (
-                <tr key={ri} className="border-b border-slate-800/60 last:border-0">
+                <tr key={ri} className="hover:bg-muted/30">
                   {r.map((c, ci) => (
-                    <td key={ci} className="px-2.5 py-1.5 text-slate-200">
+                    <td key={ci} className="px-3 py-2 text-foreground">
                       {renderInlineMarkdown(c)}
                     </td>
                   ))}
@@ -263,7 +262,6 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       );
       continue;
     }
-    // Bullet list
     if (/^\s*[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
@@ -271,7 +269,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
         i += 1;
       }
       elements.push(
-        <ul key={`${blockKey}-ul-${i}`} className="my-1.5 list-disc space-y-1 pl-5 text-sm">
+        <ul key={`${blockKey}-ul-${i}`} className="my-2 list-disc space-y-1 pl-5 text-sm">
           {items.map((item, li) => (
             <li key={li}>{renderInlineMarkdown(item)}</li>
           ))}
@@ -279,7 +277,6 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       );
       continue;
     }
-    // Numbered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -287,7 +284,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
         i += 1;
       }
       elements.push(
-        <ol key={`${blockKey}-ol-${i}`} className="my-1.5 list-decimal space-y-1 pl-5 text-sm">
+        <ol key={`${blockKey}-ol-${i}`} className="my-2 list-decimal space-y-1 pl-5 text-sm">
           {items.map((item, li) => (
             <li key={li}>{renderInlineMarkdown(item)}</li>
           ))}
@@ -296,7 +293,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       continue;
     }
     elements.push(
-      <p key={`${blockKey}-${i}`} className="my-1 whitespace-pre-wrap break-words leading-relaxed">
+      <p key={`${blockKey}-${i}`} className="my-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed">
         {renderInlineMarkdown(line)}
       </p>,
     );

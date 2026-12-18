@@ -19,26 +19,33 @@ const governedToolResultRenderer: ToolResultRenderer = {
     const entries = Object.entries(rec).slice(0, 8);
     return React.createElement(
       'div',
-      { className: 'rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-3 text-xs' },
+      { className: 'rounded-lg border bg-card p-3 text-xs shadow-2xs' },
       React.createElement(
         'div',
-        { className: 'mb-2 flex items-center justify-between font-mono text-[11px] text-emerald-300' },
+        { className: 'mb-2 flex items-center justify-between font-mono text-[11px] font-medium text-foreground' },
         React.createElement('span', null, `Governed Tool · ${toolName}`),
         rec.verified === true
-          ? React.createElement('span', { className: 'rounded bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200' }, 'VERIFIED')
+          ? React.createElement(
+              'span',
+              {
+                className:
+                  'rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-300',
+              },
+              'VERIFIED',
+            )
           : null,
       ),
       React.createElement(
         'dl',
-        { className: 'grid grid-cols-1 gap-1 sm:grid-cols-2' },
+        { className: 'grid grid-cols-1 gap-1.5 sm:grid-cols-2' },
         entries.map(([k, v]) =>
           React.createElement(
             'div',
-            { key: k, className: 'rounded bg-slate-900/70 px-2 py-1' },
-            React.createElement('dt', { className: 'font-mono text-[10px] text-slate-400' }, k),
+            { key: k, className: 'rounded-md border bg-muted/40 px-2 py-1' },
+            React.createElement('dt', { className: 'font-mono text-[10px] text-muted-foreground' }, k),
             React.createElement(
               'dd',
-              { className: 'truncate font-mono text-[11px] text-slate-100' },
+              { className: 'truncate font-mono text-[11px] text-foreground' },
               typeof v === 'string' ? v : JSON.stringify(v),
             ),
           ),

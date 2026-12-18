@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, FileCode2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 
 export interface WorkspaceArtifact {
   id: string;
@@ -116,6 +117,7 @@ function CodeBlock({
   code: string;
   onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -151,12 +153,12 @@ function CodeBlock({
               }
             >
               <FileCode2 className="size-3" />
-              Artifact
+              {t('markdown.artifact')}
             </Button>
           )}
           <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
             {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('common.copied') : t('common.copy')}
           </Button>
         </div>
       </div>

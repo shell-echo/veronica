@@ -35,6 +35,10 @@ An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control P
    - **Platform Plane** (`/v1/platform/*`, strictly fail-closed & Sig v2 enforced): Tenant Registry & Lifecycle (`active` / `suspended` HTTP 423 / `archived` HTTP 410), **Model Providers & Multi-Tenant Routing** (OpenAI / DeepSeek / vLLM / Ollama / stub, env-var API key references only + live health probes), Dynamic RBAC Policy Editor (version CAS + anti-lockout guards), BP03R1 Budget Recovery & Freeze controls, and Hash-Chained Platform Audit Ledger + Health telemetry.
    - **Tenant Plane** (`/v1/tenants/{tenant_id}/*`): BP03 Agent Grants issuance/revocation, B08 Governed Module lifecycle (`admit` / `deprecate` / `revoke`), and tamper-evident Audit Snapshot downloads.
 
+4. **Multi-Language i18n & System-Following Theme**:
+   - Built-in **English (`en`)** and **Simplified Chinese (`zh-CN`)** localization (`lib/i18n/`) with browser language auto-detection, one-click header toggle persisted in `localStorage`, compile-time key parity, and automated unit-test parity verification. Adding another locale only requires adding a typed catalog file under `lib/i18n/` and registering it in `lib/i18n/index.ts`.
+   - **System-following Light/Dark theme** (`lib/theme/ThemeProvider.tsx`) defaulting to OS `prefers-color-scheme` with a zero-flash pre-hydration script, live OS theme change tracking, and a 3-state manual toggle (`System` / `Light` / `Dark`) persisted in `localStorage`.
+
 ## One-Command Local Quickstart (Dev Mode)
 
 From `apps/web/`:

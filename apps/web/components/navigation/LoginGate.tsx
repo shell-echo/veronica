@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { ShieldCheck, KeyRound, ArrowRight, Lock, AlertCircle } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import type { MessageKey } from '@/lib/i18n';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,7 +19,10 @@ interface LoginGateProps {
   onAuthenticated: () => Promise<void>;
 }
 
+const KNOWN_PERSONA_IDS = new Set(['platform-admin', 'tenant-admin', 'agent-operator', 'auditor']);
+
 export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
+  const { t } = useI18n();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tenantId, setTenantId] = useState('acme');
   const [principalId, setPrincipalId] = useState('alice');
@@ -32,7 +37,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
     });
     setBusyId(null);
     if (!res.ok) {
-      setError(res.error ?? 'Sign-in failed');
+      setError(res.error ?? t('login.authFailed'));
       return;
     }
     await onAuthenticated();
@@ -48,7 +53,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
     });
     setBusyId(null);
     if (!res.ok) {
-      setError(res.error ?? 'Sign-in failed');
+      setError(res.error ?? t('login.authFailed'));
       return;
     }
     await onAuthenticated();
@@ -71,16 +76,16 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
           </div>
           <Badge variant={healthOk ? 'success' : 'destructive'} className="gap-1.5 px-2.5 py-1 font-mono text-xs">
             <span className={`size-1.5 rounded-full ${healthOk ? 'bg-emerald-500' : 'bg-destructive'}`} />
-            {healthOk ? 'Veronica Runtime Online' : 'Veronica Runtime Offline'}
+            {healthOk ? t('login.runtimeOnline') : t('login.runtimeOffline')}
           </Badge>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sign in to your workspace</CardTitle>
+            <CardTitle className="text-base">{t('login.title')}</CardTitle>
             <CardDescription>
-              Browser sessions use signed <code className="font-mono text-xs">HttpOnly</code> cookies. Upstream Veronica
-              requests are signed server-side via <code className="font-mono text-xs">X-Veronica-Sig-Version: 2</code>.
+              {t('login.subtitlePrefix')} <code className="font-mono text-xs">HttpOnly</code> {t('login.subtitleMid')}{' '}
+              <code className="font-mono text-xs">X-Veronica-Sig-Version: 2</code>.
             </CardDescription>
           </CardHeader>
 
@@ -88,7 +93,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
-                <AlertTitle>Authentication failed</AlertTitle>
+                <AlertTitle>{t('login.authFailed')}</AlertTitle>
                 <AlertDescription className="font-mono">{error}</AlertDescription>
               </Alert>
             )}
@@ -98,37 +103,43 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                     <ShieldCheck className="size-4 text-foreground" />
-                    Development Personas ({sessionInfo.authProvider.displayName})
+                    {t('login.devPersonasHeading', { provider: sessionInfo.authProvider.displayName })}
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {sessionInfo.authProvider.personas.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        disabled={busyId !== null}
-                        onClick={() => loginWithPersona(p.id)}
-                        className="group flex flex-col justify-between rounded-lg border bg-card p-4 text-left shadow-2xs transition-all hover:border-foreground/30 hover:bg-accent/40 disabled:opacity-50 cursor-pointer"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-sm font-medium text-foreground">{p.label}</span>
-                            <Badge variant="secondary" className="font-mono text-[10px]">
-                              {p.badge}
-                            </Badge>
+                    {sessionInfo.authProvider.personas.map((p) => {
+                      const known = KNOWN_PERSONA_IDS.has(p.id);
+                      const label = known ? t(`login.persona.${p.id}.label` as MessageKey) : p.label;
+                      const desc = known ? t(`login.persona.${p.id}.desc` as MessageKey) : p.description;
+                      const badge = known ? t(`login.persona.${p.id}.badge` as MessageKey) : p.badge;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={busyId !== null}
+                          onClick={() => loginWithPersona(p.id)}
+                          className="group flex cursor-pointer flex-col justify-between rounded-lg border bg-card p-4 text-left shadow-2xs transition-all hover:border-foreground/30 hover:bg-accent/40 disabled:opacity-50"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-sm font-medium text-foreground">{label}</span>
+                              <Badge variant="secondary" className="font-mono text-[10px]">
+                                {badge}
+                              </Badge>
+                            </div>
+                            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{desc}</p>
                           </div>
-                          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{p.description}</p>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between border-t pt-2.5 font-mono text-[11px] text-muted-foreground">
-                          <span>
-                            {p.tenantId} / {p.principalId}
-                          </span>
-                          <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-foreground transition-transform group-hover:translate-x-0.5">
-                            {busyId === p.id ? 'Signing in...' : 'Continue'}
-                            <ArrowRight className="size-3.5" />
-                          </span>
-                        </div>
-                      </button>
-                    ))}
+                          <div className="mt-3 flex items-center justify-between border-t pt-2.5 font-mono text-[11px] text-muted-foreground">
+                            <span>
+                              {p.tenantId} / {p.principalId}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-foreground transition-transform group-hover:translate-x-0.5">
+                              {busyId === p.id ? t('login.signingIn') : t('login.continue')}
+                              <ArrowRight className="size-3.5" />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -137,11 +148,11 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                 <form onSubmit={loginCustom} className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                     <KeyRound className="size-4 text-foreground" />
-                    Custom Tenant &amp; Principal (Dev Mode)
+                    {t('login.customHeading')}
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
                     <div className="space-y-1.5">
-                      <Label htmlFor="dev-tenant">Tenant ID</Label>
+                      <Label htmlFor="dev-tenant">{t('login.tenantId')}</Label>
                       <Input
                         id="dev-tenant"
                         value={tenantId}
@@ -152,7 +163,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="dev-principal">Principal ID</Label>
+                      <Label htmlFor="dev-principal">{t('login.principalId')}</Label>
                       <Input
                         id="dev-principal"
                         value={principalId}
@@ -163,7 +174,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                       />
                     </div>
                     <Button type="submit" disabled={busyId !== null} className="w-full">
-                      Sign In
+                      {t('login.signIn')}
                     </Button>
                   </div>
                 </form>
@@ -174,12 +185,10 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                   <Lock className="size-4 text-foreground" />
                 </div>
                 <p className="text-sm font-medium">{sessionInfo.authProvider.displayName}</p>
-                <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                  Authenticates via OIDC Authorization Code + PKCE (S256) with pure-Node JWKS ID token verification.
-                </p>
+                <p className="mt-1 max-w-md text-xs text-muted-foreground">{t('login.oidcDescription')}</p>
                 <Button asChild className="mt-5">
                   <a href="/api/auth/oidc/start">
-                    Sign in with Enterprise SSO
+                    {t('login.oidcButton')}
                     <ArrowRight className="size-4" />
                   </a>
                 </Button>

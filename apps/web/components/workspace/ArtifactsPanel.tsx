@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Check, Download, Eye, Code2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import type { WorkspaceArtifact } from './MarkdownMessage';
 
@@ -42,6 +43,7 @@ export function ArtifactsPanel({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const [previewMode, setPreviewMode] = useState<'code' | 'preview'>('code');
   const [copied, setCopied] = useState(false);
 
@@ -54,7 +56,7 @@ export function ArtifactsPanel({
   if (!active) {
     return (
       <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-        Fenced code blocks, JSON outputs, and HTML/SVG snippets appear here as sandboxed downloadable artifacts.
+        {t('artifacts.empty')}
       </div>
     );
   }
@@ -114,7 +116,7 @@ export function ArtifactsPanel({
                 onClick={() => setPreviewMode((m) => (m === 'code' ? 'preview' : 'code'))}
               >
                 {previewMode === 'code' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
-                {previewMode === 'code' ? 'Preview' : 'Source'}
+                {previewMode === 'code' ? t('artifacts.preview') : t('artifacts.source')}
               </Button>
             )}
             <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
@@ -122,7 +124,7 @@ export function ArtifactsPanel({
             </Button>
             <Button type="button" variant="secondary" size="xs" onClick={handleDownload}>
               <Download className="size-3" />
-              Save
+              {t('common.save')}
             </Button>
           </div>
         </div>

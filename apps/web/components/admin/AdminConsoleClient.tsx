@@ -16,6 +16,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -108,6 +109,7 @@ export function AdminConsoleClient({
   sessionInfo: SessionInfoResponse;
   refreshSession: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   const csrf = sessionInfo.csrfToken ?? '';
   const pPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
   const tPerms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
@@ -349,18 +351,18 @@ export function AdminConsoleClient({
     await loadTenants();
   };
 
-  const transitionTenant = async (t: TenantRecord, action: 'suspend' | 'resume' | 'archive') => {
+  const transitionTenant = async (tenant: TenantRecord, action: 'suspend' | 'resume' | 'archive') => {
     clearFlash();
-    const res = await apiJson(`/api/platform/tenants/${encodeURIComponent(t.tenant_id)}/${action}`, {
+    const res = await apiJson(`/api/platform/tenants/${encodeURIComponent(tenant.tenant_id)}/${action}`, {
       method: 'POST',
       csrfToken: csrf,
-      body: { expected_version: t.version, reason: lifecycleReason.trim() || action },
+      body: { expected_version: tenant.version, reason: lifecycleReason.trim() || action },
     });
     if (!res.ok) {
       setError(`Transition failed (${res.status}): ${res.error}`);
       return;
     }
-    setNotice(`Tenant ${t.tenant_id} transitioned via ${action}.`);
+    setNotice(`Tenant ${tenant.tenant_id} transitioned via ${action}.`);
     await loadTenants();
     await refreshSession();
   };
@@ -518,18 +520,18 @@ export function AdminConsoleClient({
       <aside className="space-y-6 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
         <div className="space-y-1.5">
           <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Platform Plane (Sig v2)
+            {t('admin.section.platform')}
           </div>
           <div className="space-y-0.5">
-            {navBtn('platform-tenants', 'Tenant Registry & Lifecycle', Building2, pPerms.has('platform:tenant:read'))}
-            {navBtn('platform-providers', 'Model Providers & Routing', Cpu, pPerms.has('platform:provider:read'))}
-            {navBtn('platform-rbac', 'Dynamic RBAC Policies', Shield, pPerms.has('platform:rbac:read'))}
-            {navBtn('platform-budget', 'Budget Recovery & Freeze', Flame, pPerms.has('platform:budget:read'))}
-            {navBtn('platform-audit', 'Platform Audit & Health', FileSearch, pPerms.has('platform:audit:read'))}
+            {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
+            {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
+            {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
+            {navBtn('platform-budget', t('admin.tab.budget'), Flame, pPerms.has('platform:budget:read'))}
+            {navBtn('platform-audit', t('admin.tab.audit'), FileSearch, pPerms.has('platform:audit:read'))}
           </div>
           {!hasAnyPlatform && (
             <p className="px-3 pt-1 text-xs text-muted-foreground">
-              Current principal has no platform roles (fail-closed).
+              {t('admin.noPlatformRoles')}
             </p>
           )}
         </div>
@@ -538,14 +540,14 @@ export function AdminConsoleClient({
 
         <div className="space-y-1.5">
           <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Tenant Plane ({sessionInfo.session?.tenantId})
+            {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
           </div>
           <div className="space-y-0.5">
-            {navBtn('tenant-grants', 'BP03 Agent Grants', Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
-            {navBtn('tenant-modules', 'B08 Governed Modules', Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
+            {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
+            {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
             {navBtn(
               'tenant-audit',
-              'Audit Snapshots & Export',
+              t('admin.tab.snapshots'),
               Download,
               !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'),
             )}
@@ -573,43 +575,41 @@ export function AdminConsoleClient({
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Tenant Registry &amp; Lifecycle</h2>
-                <p className="text-sm text-muted-foreground">
-                  Register tenants, configure quotas, and enforce suspended (HTTP 423) or archived (HTTP 410) isolation.
-                </p>
+                <h2 className="text-lg font-semibold tracking-tight">{t('admin.tenants.title')}</h2>
+                <p className="text-sm text-muted-foreground">{t('admin.tenants.desc')}</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadTenants()}>
-                <RefreshCw className="size-3.5" /> Refresh
+                <RefreshCw className="size-3.5" /> {t('common.refresh')}
               </Button>
             </div>
 
             {pPerms.has('platform:tenant:write') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Register Tenant</CardTitle>
+                  <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={createTenant} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <Input
                       value={newTenantId}
                       onChange={(e) => setNewTenantId(e.target.value)}
-                      placeholder="tenant_id (e.g. globex)"
+                      placeholder={t('admin.tenants.idPlaceholder')}
                       className="font-mono text-xs"
                       required
                     />
                     <Input
                       value={newTenantName}
                       onChange={(e) => setNewTenantName(e.target.value)}
-                      placeholder="Display Name"
+                      placeholder={t('admin.tenants.namePlaceholder')}
                       required
                     />
                     <Input
                       value={newTenantPlan}
                       onChange={(e) => setNewTenantPlan(e.target.value)}
-                      placeholder="Plan (e.g. enterprise)"
+                      placeholder={t('admin.tenants.planPlaceholder')}
                       className="font-mono text-xs"
                     />
-                    <Button type="submit">Create Tenant</Button>
+                    <Button type="submit">{t('admin.tenants.createBtn')}</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -619,12 +619,12 @@ export function AdminConsoleClient({
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <CardTitle className="text-sm">Registered Tenants ({tenants.length})</CardTitle>
-                    <CardDescription>All transitions require CAS version matching and audit reason.</CardDescription>
+                    <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
+                    <CardDescription>{t('admin.tenants.listDesc')}</CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lifecycle-reason" className="text-xs text-muted-foreground">
-                      Audit reason
+                      {t('admin.tenants.auditReason')}
                     </Label>
                     <Input
                       id="lifecycle-reason"
@@ -639,62 +639,66 @@ export function AdminConsoleClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Tenant</TableHead>
-                      <TableHead>State</TableHead>
-                      <TableHead>Plan / Quota</TableHead>
-                      <TableHead className="text-right">Lifecycle Actions</TableHead>
+                      <TableHead>{t('admin.tenants.colTenant')}</TableHead>
+                      <TableHead>{t('admin.tenants.colState')}</TableHead>
+                      <TableHead>{t('admin.tenants.colPlan')}</TableHead>
+                      <TableHead className="text-right">{t('admin.tenants.colActions')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {tenants.map((t) => (
-                      <TableRow key={t.tenant_id}>
+                    {tenants.map((tenant) => (
+                      <TableRow key={tenant.tenant_id}>
                         <TableCell>
-                          <div className="font-mono text-xs font-semibold">{t.tenant_id}</div>
-                          <div className="text-xs text-muted-foreground">{t.display_name}</div>
+                          <div className="font-mono text-xs font-semibold">{tenant.tenant_id}</div>
+                          <div className="text-xs text-muted-foreground">{tenant.display_name}</div>
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant={
-                              t.state === 'active' ? 'success' : t.state === 'suspended' ? 'warning' : 'destructive'
+                              tenant.state === 'active'
+                                ? 'success'
+                                : tenant.state === 'suspended'
+                                  ? 'warning'
+                                  : 'destructive'
                             }
                             className="font-mono text-[11px]"
                           >
-                            {t.state} · v{t.version}
+                            {t(`common.${tenant.state}`)} · v{tenant.version}
                           </Badge>
                         </TableCell>
                         <TableCell className="font-mono text-xs text-muted-foreground">
-                          plan={t.metadata?.plan ?? '--'} · streams={t.quota?.max_active_streams ?? '--'}
+                          plan={tenant.metadata?.plan ?? '--'} · streams={tenant.quota?.max_active_streams ?? '--'}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex gap-1.5">
-                            {t.state === 'active' && pPerms.has('platform:tenant:suspend') && (
+                            {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="xs"
-                                onClick={() => void transitionTenant(t, 'suspend')}
+                                onClick={() => void transitionTenant(tenant, 'suspend')}
                               >
-                                Suspend (423)
+                                {t('admin.tenants.suspend')}
                               </Button>
                             )}
-                            {t.state === 'suspended' && pPerms.has('platform:tenant:write') && (
+                            {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
                               <Button
                                 type="button"
                                 variant="secondary"
                                 size="xs"
-                                onClick={() => void transitionTenant(t, 'resume')}
+                                onClick={() => void transitionTenant(tenant, 'resume')}
                               >
-                                Resume
+                                {t('admin.tenants.resume')}
                               </Button>
                             )}
-                            {t.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
+                            {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
                               <Button
                                 type="button"
                                 variant="destructive"
                                 size="xs"
-                                onClick={() => void transitionTenant(t, 'archive')}
+                                onClick={() => void transitionTenant(tenant, 'archive')}
                               >
-                                Archive (410)
+                                {t('admin.tenants.archive')}
                               </Button>
                             )}
                           </div>
@@ -704,7 +708,7 @@ export function AdminConsoleClient({
                     {tenants.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          No tenants registered yet.
+                          {t('admin.tenants.empty')}
                         </TableCell>
                       </TableRow>
                     )}
@@ -720,35 +724,32 @@ export function AdminConsoleClient({
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Model Providers &amp; Multi-Tenant Routing</h2>
-                <p className="text-sm text-muted-foreground">
-                  Route models dynamically to OpenAI, DeepSeek, vLLM, Ollama, or stub backends. API keys are referenced
-                  by server env var name only — never stored in the database.
-                </p>
+                <h2 className="text-lg font-semibold tracking-tight">{t('admin.providers.title')}</h2>
+                <p className="text-sm text-muted-foreground">{t('admin.providers.desc')}</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadProviders()}>
-                <RefreshCw className="size-3.5" /> Refresh
+                <RefreshCw className="size-3.5" /> {t('common.refresh')}
               </Button>
             </div>
 
             {pPerms.has('platform:provider:write') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Register Model Provider</CardTitle>
+                  <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={createProvider} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <Input
                       value={provId}
                       onChange={(e) => setProvId(e.target.value)}
-                      placeholder="provider_id (e.g. deepseek-prod)"
+                      placeholder={t('admin.providers.idPlaceholder')}
                       className="font-mono text-xs"
                       required
                     />
                     <Input
                       value={provName}
                       onChange={(e) => setProvName(e.target.value)}
-                      placeholder="Display Name (e.g. DeepSeek API)"
+                      placeholder={t('admin.providers.namePlaceholder')}
                       required
                     />
                     <NativeSelect
@@ -756,22 +757,22 @@ export function AdminConsoleClient({
                       onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
                       className="font-mono text-xs"
                     >
-                      <option value="openai_compat">openai_compat (HTTPS / loopback)</option>
-                      <option value="stub">stub (deterministic local)</option>
+                      <option value="openai_compat">{t('admin.providers.kindOpenAi')}</option>
+                      <option value="stub">{t('admin.providers.kindStub')}</option>
                     </NativeSelect>
                     {provKind === 'openai_compat' && (
                       <>
                         <Input
                           value={provUrl}
                           onChange={(e) => setProvUrl(e.target.value)}
-                          placeholder="Base URL (e.g. https://api.openai.com/v1)"
+                          placeholder={t('admin.providers.urlPlaceholder')}
                           className="font-mono text-xs"
                           required
                         />
                         <Input
                           value={provKeyEnv}
                           onChange={(e) => setProvKeyEnv(e.target.value)}
-                          placeholder="API Key Env Var (e.g. OPENAI_API_KEY)"
+                          placeholder={t('admin.providers.keyEnvPlaceholder')}
                           className="font-mono text-xs"
                         />
                       </>
@@ -779,17 +780,17 @@ export function AdminConsoleClient({
                     <Input
                       value={provModels}
                       onChange={(e) => setProvModels(e.target.value)}
-                      placeholder="Models CSV (e.g. deepseek-*,gpt-4o-mini)"
+                      placeholder={t('admin.providers.modelsPlaceholder')}
                       className="font-mono text-xs"
                       required
                     />
                     <Input
                       value={provScope}
                       onChange={(e) => setProvScope(e.target.value)}
-                      placeholder="Tenant scope (blank = global)"
+                      placeholder={t('admin.providers.scopePlaceholder')}
                       className="font-mono text-xs"
                     />
-                    <Button type="submit">Register Provider</Button>
+                    <Button type="submit">{t('admin.providers.registerBtn')}</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -797,17 +798,17 @@ export function AdminConsoleClient({
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Active Routing Registry ({providers.length})</CardTitle>
-                <CardDescription>Tenant-scoped providers override global routes for matching model patterns.</CardDescription>
+                <CardTitle className="text-sm">{t('admin.providers.registryTitle', { count: providers.length })}</CardTitle>
+                <CardDescription>{t('admin.providers.registryDesc')}</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Provider</TableHead>
-                      <TableHead>Scope &amp; Models</TableHead>
-                      <TableHead>Credentials &amp; Health</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead>{t('admin.providers.colProvider')}</TableHead>
+                      <TableHead>{t('admin.providers.colScope')}</TableHead>
+                      <TableHead>{t('admin.providers.colCreds')}</TableHead>
+                      <TableHead className="text-right">{t('admin.providers.colActions')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -819,7 +820,7 @@ export function AdminConsoleClient({
                             <div className="flex items-center gap-2">
                               <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
                               <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
-                                {p.enabled ? 'enabled' : 'disabled'} · v{p.version}
+                                {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
                               </Badge>
                             </div>
                             <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
@@ -829,7 +830,7 @@ export function AdminConsoleClient({
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="font-mono text-[10px]">
-                              scope={p.tenant_scope ?? 'global'}
+                              scope={p.tenant_scope ?? t('common.global')}
                             </Badge>
                             <div className="mt-1 font-mono text-[11px] text-muted-foreground">
                               {p.models.join(', ')}
@@ -844,8 +845,8 @@ export function AdminConsoleClient({
                                 className="font-mono text-[10px]"
                               >
                                 {p.api_key_env_var
-                                  ? `${p.api_key_env_var}: ${p.api_key_configured ? 'set' : 'missing'}`
-                                  : 'keyless local'}
+                                  ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
+                                  : t('admin.providers.keyless')}
                               </Badge>
                               {pr && (
                                 <div
@@ -869,7 +870,7 @@ export function AdminConsoleClient({
                                 size="xs"
                                 onClick={() => void probeProvider(p.provider_id)}
                               >
-                                <Activity className="size-3" /> Probe
+                                <Activity className="size-3" /> {t('admin.providers.probe')}
                               </Button>
                               {pPerms.has('platform:provider:write') && (
                                 <>
@@ -879,7 +880,7 @@ export function AdminConsoleClient({
                                     size="xs"
                                     onClick={() => void toggleProviderEnabled(p)}
                                   >
-                                    {p.enabled ? 'Disable' : 'Enable'}
+                                    {p.enabled ? t('common.disable') : t('common.enable')}
                                   </Button>
                                   <Button
                                     type="button"
@@ -887,7 +888,7 @@ export function AdminConsoleClient({
                                     size="xs"
                                     onClick={() => void deleteProvider(p)}
                                   >
-                                    Delete
+                                    {t('common.delete')}
                                   </Button>
                                 </>
                               )}
@@ -899,7 +900,7 @@ export function AdminConsoleClient({
                     {providers.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          No custom model providers registered yet (using runtime default provider).
+                          {t('admin.providers.empty')}
                         </TableCell>
                       </TableRow>
                     )}
@@ -914,11 +915,8 @@ export function AdminConsoleClient({
         {tab === 'platform-rbac' && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Dynamic RBAC Policy Editor</h2>
-              <p className="text-sm text-muted-foreground">
-                Hot-applied role bindings backed by ControlPlaneStorePort with optimistic version CAS and anti-lockout
-                guards.
-              </p>
+              <h2 className="text-lg font-semibold tracking-tight">{t('admin.rbac.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('admin.rbac.desc')}</p>
             </div>
             <Card>
               <CardContent className="space-y-4 pt-5">
@@ -928,8 +926,8 @@ export function AdminConsoleClient({
                     onChange={(e) => setRbacScope(e.target.value as 'platform' | 'tenant')}
                     className="w-56 font-mono text-xs"
                   >
-                    <option value="tenant">Tenant RBAC Policy</option>
-                    <option value="platform">Platform Admin RBAC Policy</option>
+                    <option value="tenant">{t('admin.rbac.scopeTenant')}</option>
+                    <option value="platform">{t('admin.rbac.scopePlatform')}</option>
                   </NativeSelect>
                   {rbacScope === 'tenant' && (
                     <Input
@@ -939,7 +937,7 @@ export function AdminConsoleClient({
                     />
                   )}
                   <Button type="button" variant="outline" size="sm" onClick={() => void loadRbacPolicy()}>
-                    Load Policy (v{rbacVersion})
+                    {t('admin.rbac.loadBtn', { version: rbacVersion })}
                   </Button>
                 </div>
                 <form onSubmit={saveRbacPolicy} className="space-y-3">
@@ -953,12 +951,12 @@ export function AdminConsoleClient({
                     <Input
                       value={rbacReason}
                       onChange={(e) => setRbacReason(e.target.value)}
-                      placeholder="Audit reason (required)"
+                      placeholder={t('admin.rbac.reasonPlaceholder')}
                       className="flex-1 font-mono text-xs"
                       required
                     />
                     {pPerms.has('platform:rbac:write') && (
-                      <Button type="submit">Save Policy (expected_version={rbacVersion})</Button>
+                      <Button type="submit">{t('admin.rbac.saveBtn', { version: rbacVersion })}</Button>
                     )}
                   </div>
                 </form>
@@ -971,10 +969,8 @@ export function AdminConsoleClient({
         {tab === 'platform-budget' && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">BP03R1 Budget Recovery &amp; Freeze Control</h2>
-              <p className="text-sm text-muted-foreground">
-                Inspect active/unresolved reservations and unfreeze grants after verifying settlement evidence.
-              </p>
+              <h2 className="text-lg font-semibold tracking-tight">{t('admin.budget.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('admin.budget.desc')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -983,21 +979,21 @@ export function AdminConsoleClient({
                 className="w-48 font-mono text-xs"
               />
               <Button type="button" variant="outline" size="sm" onClick={() => void loadBudgetReservations()}>
-                Load Reservations
+                {t('admin.budget.loadBtn')}
               </Button>
             </div>
 
             {pPerms.has('platform:budget:recover') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Grant Freeze Override</CardTitle>
+                  <CardTitle className="text-sm">{t('admin.budget.freezeCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2">
                     <Input
                       value={freezeGrantId}
                       onChange={(e) => setFreezeGrantId(e.target.value)}
-                      placeholder="Grant ID (e.g. g-rec)"
+                      placeholder={t('admin.budget.grantPlaceholder')}
                       className="w-56 font-mono text-xs"
                       required
                     />
@@ -1006,11 +1002,11 @@ export function AdminConsoleClient({
                       onChange={(e) => setFreezeFlag(e.target.value === 'freeze')}
                       className="w-60 font-mono text-xs"
                     >
-                      <option value="unfreeze">Unfreeze Grant (frozen=false)</option>
-                      <option value="freeze">Freeze Grant (frozen=true)</option>
+                      <option value="unfreeze">{t('admin.budget.unfreezeOpt')}</option>
+                      <option value="freeze">{t('admin.budget.freezeOpt')}</option>
                     </NativeSelect>
                     <Button type="submit" variant="secondary">
-                      Apply Freeze State
+                      {t('admin.budget.applyBtn')}
                     </Button>
                   </form>
                 </CardContent>
@@ -1022,10 +1018,10 @@ export function AdminConsoleClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Turn / Grant</TableHead>
-                      <TableHead>State</TableHead>
-                      <TableHead>Reserved</TableHead>
-                      <TableHead>Execution / Epoch</TableHead>
+                      <TableHead>{t('admin.budget.colTurn')}</TableHead>
+                      <TableHead>{t('admin.budget.colState')}</TableHead>
+                      <TableHead>{t('admin.budget.colReserved')}</TableHead>
+                      <TableHead>{t('admin.budget.colExec')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1049,7 +1045,7 @@ export function AdminConsoleClient({
                     {reservations.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          Zero reservations found for tenant {budgetTenantId}.
+                          {t('admin.budget.empty', { tenant: budgetTenantId })}
                         </TableCell>
                       </TableRow>
                     )}
@@ -1065,19 +1061,17 @@ export function AdminConsoleClient({
           <div className="space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight">Platform Audit Ledger &amp; Runtime Health</h2>
-                <p className="text-sm text-muted-foreground">
-                  Hash-chained control plane mutations and live Veronica runtime telemetry.
-                </p>
+                <h2 className="text-lg font-semibold tracking-tight">{t('admin.audit.title')}</h2>
+                <p className="text-sm text-muted-foreground">{t('admin.audit.desc')}</p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadPlatformAuditAndHealth()}>
-                <RefreshCw className="size-3.5" /> Refresh
+                <RefreshCw className="size-3.5" /> {t('common.refresh')}
               </Button>
             </div>
             {platformHealth && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Control Plane Health Telemetry</CardTitle>
+                  <CardTitle className="text-sm">{t('admin.audit.healthCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px]">
@@ -1092,10 +1086,10 @@ export function AdminConsoleClient({
                   <TableHeader>
                     <TableRow>
                       <TableHead>#</TableHead>
-                      <TableHead>Action</TableHead>
-                      <TableHead>Actor</TableHead>
-                      <TableHead>Event Digest</TableHead>
-                      <TableHead>Timestamp</TableHead>
+                      <TableHead>{t('admin.audit.colAction')}</TableHead>
+                      <TableHead>{t('admin.audit.colActor')}</TableHead>
+                      <TableHead>{t('admin.audit.colDigest')}</TableHead>
+                      <TableHead>{t('admin.audit.colTime')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1126,30 +1120,28 @@ export function AdminConsoleClient({
           <div className="space-y-5">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">
-                BP03 Agent Grants ({sessionInfo.session?.tenantId})
+                {t('admin.grants.title', { tenant: sessionInfo.session?.tenantId ?? '' })}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                Issue model allowlists and hard token budgets with atomic pre-call reservation enforcement.
-              </p>
+              <p className="text-sm text-muted-foreground">{t('admin.grants.desc')}</p>
             </div>
             {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">Issue New Grant</CardTitle>
+                  <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={issueGrant} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
                     <Input
                       value={grantFormId}
                       onChange={(e) => setGrantFormId(e.target.value)}
-                      placeholder="Grant ID"
+                      placeholder={t('admin.grants.idPlaceholder')}
                       className="font-mono text-xs"
                       required
                     />
                     <Input
                       value={grantFormModels}
                       onChange={(e) => setGrantFormModels(e.target.value)}
-                      placeholder="Models CSV"
+                      placeholder={t('admin.grants.modelsPlaceholder')}
                       className="font-mono text-xs"
                       required
                     />
@@ -1163,10 +1155,10 @@ export function AdminConsoleClient({
                     <Input
                       value={grantFormPrincipal}
                       onChange={(e) => setGrantFormPrincipal(e.target.value)}
-                      placeholder="Principal (optional)"
+                      placeholder={t('admin.grants.principalPlaceholder')}
                       className="font-mono text-xs"
                     />
-                    <Button type="submit">Issue Grant</Button>
+                    <Button type="submit">{t('admin.grants.issueBtn')}</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -1176,10 +1168,10 @@ export function AdminConsoleClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Grant / Principal</TableHead>
-                      <TableHead>Allowed Models</TableHead>
-                      <TableHead>Budget Usage</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
+                      <TableHead>{t('admin.grants.colGrant')}</TableHead>
+                      <TableHead>{t('admin.grants.colModels')}</TableHead>
+                      <TableHead>{t('admin.grants.colUsage')}</TableHead>
+                      <TableHead className="text-right">{t('admin.grants.colAction')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1188,8 +1180,8 @@ export function AdminConsoleClient({
                         <TableCell>
                           <div className="flex items-center gap-2 font-mono text-xs font-semibold">
                             {g.grant_id}
-                            {g.revoked && <Badge variant="destructive">Revoked</Badge>}
-                            {g.budget_frozen && <Badge variant="warning">Frozen</Badge>}
+                            {g.revoked && <Badge variant="destructive">{t('common.revoked')}</Badge>}
+                            {g.budget_frozen && <Badge variant="warning">{t('common.frozen')}</Badge>}
                           </div>
                           <div className="font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
                         </TableCell>
@@ -1207,7 +1199,7 @@ export function AdminConsoleClient({
                               size="xs"
                               onClick={() => void revokeGrant(g.grant_id)}
                             >
-                              Revoke
+                              {t('admin.grants.revoke')}
                             </Button>
                           )}
                         </TableCell>
@@ -1224,10 +1216,8 @@ export function AdminConsoleClient({
         {tab === 'tenant-modules' && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">B08 Governed Modules</h2>
-              <p className="text-sm text-muted-foreground">
-                SHA-256 admitted built-in modules with subprocess isolation and instant cascading revocation.
-              </p>
+              <h2 className="text-lg font-semibold tracking-tight">{t('admin.modules.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('admin.modules.desc')}</p>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {modules.map((m) => {
@@ -1255,7 +1245,7 @@ export function AdminConsoleClient({
                           size="xs"
                           onClick={() => void runModuleAction(modKey, 'admit')}
                         >
-                          Admit
+                          {t('admin.modules.admit')}
                         </Button>
                         <Button
                           type="button"
@@ -1263,7 +1253,7 @@ export function AdminConsoleClient({
                           size="xs"
                           onClick={() => void runModuleAction(modKey, 'deprecate')}
                         >
-                          Deprecate
+                          {t('admin.modules.deprecate')}
                         </Button>
                         <Button
                           type="button"
@@ -1271,7 +1261,7 @@ export function AdminConsoleClient({
                           size="xs"
                           onClick={() => void runModuleAction(modKey, 'revoke')}
                         >
-                          Revoke
+                          {t('admin.modules.revoke')}
                         </Button>
                       </CardContent>
                     )}
@@ -1286,18 +1276,15 @@ export function AdminConsoleClient({
         {tab === 'tenant-audit' && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Tamper-Evident Audit Snapshots</h2>
-              <p className="text-sm text-muted-foreground">
-                Export cryptographically sealed JSON snapshots for offline verification via the Veronica CLI or Go
-                Witness.
-              </p>
+              <h2 className="text-lg font-semibold tracking-tight">{t('admin.snapshots.title')}</h2>
+              <p className="text-sm text-muted-foreground">{t('admin.snapshots.desc')}</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={() => void exportSnapshot('agent')}>
-                <Download className="size-4" /> Export Agent Audit Snapshot
+                <Download className="size-4" /> {t('admin.snapshots.exportAgent')}
               </Button>
               <Button type="button" variant="outline" onClick={() => void exportSnapshot('modules')}>
-                <Download className="size-4" /> Export Module Audit Snapshot
+                <Download className="size-4" /> {t('admin.snapshots.exportModules')}
               </Button>
             </div>
             {snapshotPreview && (

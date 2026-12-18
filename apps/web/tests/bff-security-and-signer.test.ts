@@ -26,6 +26,8 @@ import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '../serv
 import { signVeronicaV2Headers } from '../server/veronica/signer.ts';
 import { defineStudioConfig, resolveToolResultRenderer } from '../plugins/registry.ts';
 import { DEFAULT_HITL_APPROVAL_TOOLS, findGatedToolsInPayload } from '../studio.policy.ts';
+import { MESSAGE_CATALOGS, SUPPORTED_LOCALES, normalizeLocale, translate, type MessageKey } from '../lib/i18n/index.ts';
+import { nextThemeMode, normalizeThemeMode, resolveThemeMode } from '../lib/theme/mode.ts';
 
 const TEST_HMAC_SECRET = 'veronica-web-studio-test-secret-0123456789';
 const SESSION_KEY = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8');
@@ -507,4 +509,59 @@ test('OIDC PKCE transaction cookie seals state/nonce/codeVerifier and rejects ta
     headers: { cookie: `${cookiePair}tampered` },
   });
   assert.equal(verifyOidcTransactionFromRequest(badReq, SESSION_KEY), null);
+});
+
+test('i18n catalogs maintain 100% key and placeholder parity across supported locales', () => {
+  const enKeys = Object.keys(MESSAGE_CATALOGS.en).sort() as MessageKey[];
+  assert.ok(enKeys.length > 100, 'Expected full Studio message catalog');
+
+  const extractPlaceholders = (msg: string) => [...msg.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]).sort();
+
+  for (const localeMeta of SUPPORTED_LOCALES) {
+    const catalog = MESSAGE_CATALOGS[localeMeta.code];
+    const keys = Object.keys(catalog).sort();
+    assert.deepEqual(keys, enKeys, `Locale ${localeMeta.code} keys must match en`);
+
+    for (const key of enKeys) {
+      const value = catalog[key];
+      assert.equal(typeof value, 'string');
+      assert.ok(value.trim().length > 0, `Empty translation for ${localeMeta.code}:${key}`);
+      assert.deepEqual(
+        extractPlaceholders(value),
+        extractPlaceholders(MESSAGE_CATALOGS.en[key]),
+        `Placeholder mismatch for ${localeMeta.code}:${key}`,
+      );
+    }
+  }
+
+  assert.equal(normalizeLocale('zh-CN'), 'zh-CN');
+  assert.equal(normalizeLocale('zh-Hans-CN'), 'zh-CN');
+  assert.equal(normalizeLocale('zh_TW'), 'zh-CN');
+  assert.equal(normalizeLocale('en-US'), 'en');
+  assert.equal(normalizeLocale(undefined), 'en');
+
+  assert.equal(translate('zh-CN', 'workspace.budgetUsed', { used: 120 }), '已用：120');
+  assert.equal(translate('en', 'workspace.budgetUsed', { used: 120 }), 'used: 120');
+  assert.equal(
+    translate('en', 'shell.nav.workspace', undefined, { en: { 'shell.nav.workspace': 'Custom Lab' } }),
+    'Custom Lab',
+  );
+});
+
+test('Theme mode defaults to system, resolves OS preference, and cycles cleanly', () => {
+  assert.equal(normalizeThemeMode(null), 'system');
+  assert.equal(normalizeThemeMode(undefined), 'system');
+  assert.equal(normalizeThemeMode('invalid'), 'system');
+  assert.equal(normalizeThemeMode('light'), 'light');
+  assert.equal(normalizeThemeMode('dark'), 'dark');
+  assert.equal(normalizeThemeMode('system'), 'system');
+
+  assert.equal(resolveThemeMode('system', false), 'light');
+  assert.equal(resolveThemeMode('system', true), 'dark');
+  assert.equal(resolveThemeMode('light', true), 'light');
+  assert.equal(resolveThemeMode('dark', false), 'dark');
+
+  assert.equal(nextThemeMode('system'), 'light');
+  assert.equal(nextThemeMode('light'), 'dark');
+  assert.equal(nextThemeMode('dark'), 'system');
 });

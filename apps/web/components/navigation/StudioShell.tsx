@@ -3,9 +3,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, RefreshCw, ShieldAlert, Terminal, Layers, Moon, Sun } from 'lucide-react';
+import { LogOut, RefreshCw, ShieldAlert, Terminal, Layers, Moon, Sun, Monitor, Languages } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import { useTheme } from '@/lib/theme/ThemeProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,9 +23,10 @@ interface StudioShellProps {
 
 export function StudioShell({ children }: StudioShellProps) {
   const pathname = usePathname();
+  const { locale, toggleLocale, t } = useI18n();
+  const { theme, cycleTheme } = useTheme();
   const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [dark, setDark] = useState(false);
 
   const loadSession = useCallback(async () => {
     const res = await apiJson<SessionInfoResponse>('/api/auth/session');
@@ -37,16 +40,6 @@ export function StudioShell({ children }: StudioShellProps) {
     void loadSession();
   }, [loadSession]);
 
-  const toggleTheme = () => {
-    setDark((prev) => {
-      const next = !prev;
-      if (typeof document !== 'undefined') {
-        document.documentElement.classList.toggle('dark', next);
-      }
-      return next;
-    });
-  };
-
   const handleLogout = async () => {
     if (!sessionInfo?.csrfToken) return;
     await apiJson('/api/auth/logout', {
@@ -59,7 +52,7 @@ export function StudioShell({ children }: StudioShellProps) {
   if (loading || !sessionInfo) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-        Connecting to Veronica Studio BFF...
+        {t('common.loading')}
       </div>
     );
   }
@@ -67,6 +60,16 @@ export function StudioShell({ children }: StudioShellProps) {
   const maturity = (sessionInfo.health?.maturity as Record<string, unknown> | undefined) ?? {};
   const healthOk = sessionInfo.health?.status === 'ok';
   const readyOk = sessionInfo.ready?.status === 'ready';
+
+  const ThemeIcon = theme === 'system' ? Monitor : theme === 'dark' ? Moon : Sun;
+  const themeLabel =
+    theme === 'system' ? t('shell.theme.system') : theme === 'dark' ? t('shell.theme.dark') : t('shell.theme.light');
+
+  const navLabel = (id: string, fallback: string) => {
+    if (id === 'workspace') return t('shell.nav.workspace');
+    if (id === 'admin') return t('shell.nav.admin');
+    return fallback;
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -82,7 +85,7 @@ export function StudioShell({ children }: StudioShellProps) {
                 <div className="text-sm font-semibold leading-none tracking-tight">
                   {studioConfig.branding.productName}
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">Multi-Tenant Sig v2 BFF</div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">{t('shell.subtitle')}</div>
               </div>
             </Link>
 
@@ -112,7 +115,7 @@ export function StudioShell({ children }: StudioShellProps) {
                         )}
                       >
                         <Icon className="size-3.5" />
-                        {item.label}
+                        {navLabel(item.id, item.label)}
                       </Link>
                     );
                   })}
@@ -121,20 +124,20 @@ export function StudioShell({ children }: StudioShellProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <div className="hidden items-center gap-1.5 md:flex">
               <Badge variant={healthOk ? 'success' : 'destructive'} className="gap-1.5 font-mono text-[11px]">
                 <span className={cn('size-1.5 rounded-full', healthOk ? 'bg-emerald-500' : 'bg-destructive')} />
-                {healthOk ? 'healthy' : 'offline'}
+                {healthOk ? t('shell.health.ok') : t('shell.health.offline')}
               </Badge>
               <Badge variant={readyOk ? 'secondary' : 'warning'} className="font-mono text-[11px]">
-                {readyOk ? 'ready' : 'degraded'}
+                {readyOk ? t('shell.ready.ok') : t('shell.ready.degraded')}
               </Badge>
             </div>
 
             {sessionInfo.authenticated && sessionInfo.session && (
               <>
-                <Separator orientation="vertical" className="hidden h-5 md:block" />
+                <Separator orientation="vertical" className="mx-1 hidden h-5 md:block" />
                 <div className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs">
                   <span className="font-mono font-medium text-foreground">{sessionInfo.session.tenantId}</span>
                   <span className="text-muted-foreground">/</span>
@@ -150,35 +153,43 @@ export function StudioShell({ children }: StudioShellProps) {
                   variant="ghost"
                   size="icon-sm"
                   onClick={() => void loadSession()}
-                  title="Refresh live session & permissions"
+                  title={t('shell.refreshSession')}
                 >
                   <RefreshCw className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={toggleTheme}
-                  title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-                >
-                  {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-                </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => void handleLogout()}>
-                  <LogOut className="size-3.5" />
-                  <span className="hidden sm:inline">Sign out</span>
                 </Button>
               </>
             )}
 
-            {!sessionInfo.authenticated && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={toggleTheme}
-                title={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-              >
-                {dark ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+            {/* Language Switcher (EN / 中文) */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1 px-2 text-xs font-medium"
+              onClick={toggleLocale}
+              title={t('shell.switchLanguage')}
+            >
+              <Languages className="size-3.5" />
+              <span>{locale === 'zh-CN' ? '中文' : 'EN'}</span>
+            </Button>
+
+            {/* Theme Mode Switcher (System / Light / Dark) */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1 px-2 text-xs font-medium"
+              onClick={cycleTheme}
+              title={t('shell.theme.toggle', { mode: themeLabel })}
+            >
+              <ThemeIcon className="size-3.5" />
+              <span className="hidden xl:inline">{themeLabel}</span>
+            </Button>
+
+            {sessionInfo.authenticated && sessionInfo.session && (
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleLogout()}>
+                <LogOut className="size-3.5" />
+                <span className="hidden sm:inline">{t('shell.signOut')}</span>
               </Button>
             )}
           </div>
@@ -189,7 +200,7 @@ export function StudioShell({ children }: StudioShellProps) {
           <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
               <ShieldAlert className="size-3.5 text-amber-600 dark:text-amber-400" />
-              <span className="font-medium text-foreground">Maturity Disclosure:</span>
+              <span className="font-medium text-foreground">{t('shell.maturityLabel')}</span>
               <code className="font-mono">
                 formal_contract_gate_passed={String(maturity.formal_contract_gate_passed ?? false)}
               </code>
@@ -200,7 +211,7 @@ export function StudioShell({ children }: StudioShellProps) {
                 r36_49_formal_status={String(maturity.r36_49_formal_status ?? 'not_executed')}
               </code>
             </span>
-            <span className="hidden font-mono text-[10px] sm:inline">Zero-CDN diagnostic shell at Veronica /ui</span>
+            <span className="hidden font-mono text-[10px] sm:inline">{t('shell.zeroCdnHint')}</span>
           </div>
         </div>
       </header>

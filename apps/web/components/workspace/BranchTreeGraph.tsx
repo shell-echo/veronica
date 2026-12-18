@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { GitFork } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
 export interface BranchTreeEntry {
@@ -33,6 +34,7 @@ export function BranchTreeGraph({
   canSwitch: boolean;
   onSwitchBranch: (entryId: string | null) => void;
 }) {
+  const { t } = useI18n();
   const orderedNodes = useMemo<TreeNode[]>(() => {
     if (entries.length === 0) return [];
     const byId = new Map<string, BranchTreeEntry>();
@@ -81,7 +83,7 @@ export function BranchTreeGraph({
   if (orderedNodes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-        No tree entries yet. Send a prompt to begin a branch.
+        {t('tree.empty')}
       </div>
     );
   }
@@ -128,7 +130,7 @@ export function BranchTreeGraph({
               </span>
               {isActiveLeaf ? (
                 <Badge variant="success" className="px-1.5 py-0 font-mono text-[10px]">
-                  Active
+                  {t('tree.active')}
                 </Badge>
               ) : (
                 canSwitch && (
@@ -139,7 +141,7 @@ export function BranchTreeGraph({
                     className="h-6 px-2 text-[10px]"
                     onClick={() => onSwitchBranch(entry.entry_id)}
                   >
-                    Fork / Switch
+                    {t('tree.forkSwitch')}
                   </Button>
                 )
               )}

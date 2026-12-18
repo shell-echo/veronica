@@ -22,6 +22,7 @@ import {
 import studioConfig from '@/studio.config';
 import { resolveToolResultRenderer } from '@/plugins/registry';
 import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -106,6 +107,7 @@ interface WorkspaceClientProps {
 }
 
 export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
+  const { t } = useI18n();
   const csrf = sessionInfo.csrfToken ?? '';
   const perms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
   const canExecute = !sessionInfo.rbacEnabled || perms.has('agent:turn:execute');
@@ -254,7 +256,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     setBannerInfo(null);
     const sid = newSessionId.trim() || `sess-${Date.now().toString(36)}`;
     if (!newSessionGrant) {
-      setBannerError('Issue or select an active BP03 grant first (see Control Plane -> Tenant Grants).');
+      setBannerError(t('workspace.errNoGrant'));
       return;
     }
     const res = await apiJson('/api/tenant/agent/sessions', {
@@ -271,7 +273,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       return;
     }
     setNewSessionId('');
-    setBannerInfo(`Created session ${sid}`);
+    setBannerInfo(t('workspace.infoCreatedSession', { sessionId: sid }));
     await loadSidebar();
     setSelectedSessionId(sid);
   };
@@ -287,7 +289,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setBannerError(`BP03R2 erasure failed (${res.status}): ${res.error}`);
       return;
     }
-    setBannerInfo(`Session ${sid} cryptographically erased (BP03R2 tombstone written).`);
+    setBannerInfo(t('workspace.infoErasedSession', { sessionId: sid }));
     await loadSidebar();
     await loadSelectedSession(sid);
   };
@@ -307,7 +309,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setBannerError(`Branch switch failed (${res.status}): ${res.error}`);
       return;
     }
-    setBannerInfo(`Active branch switched to ${entryId ?? 'root'}. Next prompt forks from here.`);
+    setBannerInfo(t('workspace.infoSwitchedBranch', { target: entryId ?? 'root' }));
     await loadSelectedSession(selectedSessionId);
   };
 
@@ -406,7 +408,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         } else if (ev.event === 'error' || ev.json.event_type === 'error') {
           setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
         } else if (ev.event === 'cancelled' || ev.json.event_type === 'cancelled') {
-          setBannerInfo('Stream cooperatively cancelled.');
+          setBannerInfo(t('workspace.infoCancelled'));
         }
       });
     } catch (err) {
@@ -428,7 +430,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     const model = selectedModel || currentGrant?.allowed_models[0] || 'gpt-4o-mini';
     const gatedTools = requireHitlAllTools
       ? enabledTools
-      : enabledTools.filter((t) => hitlToolSet.has(t));
+      : enabledTools.filter((toolName) => hitlToolSet.has(toolName));
 
     if (gatedTools.length > 0) {
       setPendingHitl({
@@ -449,7 +451,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     const req = pendingHitl;
     setPendingHitl(null);
     if (req.sessionId !== selectedSessionId) {
-      setBannerError('Active session changed while HITL approval was pending; action cancelled.');
+      setBannerError(t('workspace.errHitlSessionChanged'));
       return;
     }
     setToolCards((prev) => [
@@ -477,7 +479,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       },
       ...prev.slice(0, 15),
     ]);
-    setBannerInfo(`HITL gate rejected tool execution (${req.gatedTools.join(', ')}).`);
+    setBannerInfo(t('workspace.infoHitlRejected', { tools: req.gatedTools.join(', ') }));
   };
 
   const filteredSessions = useMemo(
@@ -497,13 +499,15 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       {/* Left Sidebar: Sessions */}
       <aside className="flex flex-col gap-3 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sessions</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t('workspace.sessions')}
+          </h2>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={() => void loadSidebar()}
-            title="Refresh sessions"
+            title={t('workspace.refreshSessions')}
           >
             <RefreshCw className="size-3.5" />
           </Button>
@@ -514,7 +518,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter sessions..."
+            placeholder={t('workspace.filterSessions')}
             className="h-8 pl-8 text-xs"
           />
         </div>
@@ -524,7 +528,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             <Input
               value={newSessionId}
               onChange={(e) => setNewSessionId(e.target.value)}
-              placeholder="New session ID (auto if blank)"
+              placeholder={t('workspace.newSessionPlaceholder')}
               className="h-8 font-mono text-xs"
             />
             <div className="flex gap-1.5">
@@ -533,7 +537,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 onChange={(e) => setNewSessionGrant(e.target.value)}
                 className="h-8 min-w-0 flex-1 font-mono text-[11px]"
               >
-                <option value="">Select Grant...</option>
+                <option value="">{t('workspace.selectGrant')}</option>
                 {activeGrants.map((g) => (
                   <option key={g.grant_id} value={g.grant_id}>
                     {g.grant_id} ({g.remaining_tokens ?? g.budget_token_limit} tok)
@@ -542,7 +546,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </NativeSelect>
               <Button type="submit" size="sm" className="h-8 px-2.5">
                 <Plus className="size-3.5" />
-                New
+                {t('workspace.newButton')}
               </Button>
             </div>
           </form>
@@ -553,7 +557,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         <div className="max-h-[560px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
           {filteredSessions.length === 0 ? (
             <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-              No sessions yet. Create one above to begin.
+              {t('workspace.noSessions')}
             </div>
           ) : (
             filteredSessions.map((s) => {
@@ -573,7 +577,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-mono text-xs font-medium text-foreground">{s.session_id}</span>
                     <Badge variant={erased ? 'destructive' : 'secondary'} className="font-mono text-[10px]">
-                      {erased ? 'erased' : `v${s.version ?? 1}`}
+                      {erased ? t('common.erased') : `v${s.version ?? 1}`}
                     </Badge>
                   </div>
                   <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
@@ -588,7 +592,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                           ev.stopPropagation();
                           void handleEraseSession(s.session_id);
                         }}
-                        title="BP03R2 Cryptographic Session Erasure"
+                        title={t('workspace.eraseTooltip')}
                       >
                         <Trash2 className="size-3" />
                       </Button>
@@ -606,7 +610,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
           <div>
             <h1 className="text-sm font-semibold tracking-tight">
-              {selectedSessionId ? selectedSessionId : 'Agent Workspace'}
+              {selectedSessionId ? selectedSessionId : t('workspace.titleFallback')}
             </h1>
             <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
               tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
@@ -630,7 +634,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             {bannerError && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
-                <AlertTitle>Action blocked</AlertTitle>
+                <AlertTitle>{t('workspace.actionBlocked')}</AlertTitle>
                 <AlertDescription className="font-mono">{bannerError}</AlertDescription>
               </Alert>
             )}
@@ -649,7 +653,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             {sessionDetail?.tombstone_digest ? (
               <Alert variant="destructive">
                 <ShieldCheck className="size-4" />
-                <AlertTitle>BP03R2 Erasure Tombstone (Immutable)</AlertTitle>
+                <AlertTitle>{t('workspace.tombstoneTitle')}</AlertTitle>
                 <AlertDescription className="mt-1 space-y-1 font-mono">
                   <div className="break-all">digest: {sessionDetail.tombstone_digest}</div>
                   <div>reason: {sessionDetail.deleted_reason ?? 'erased'}</div>
@@ -705,7 +709,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     <div className="w-full rounded-xl border bg-card px-4 py-3 shadow-2xs">
                       <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase text-muted-foreground">
                         <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                        assistant · streaming ({activeRunId})
+                        {t('workspace.streamingLabel', { runId: activeRunId ?? '' })}
                       </div>
                       <MarkdownMessage content={streamingText || '...'} onOpenArtifact={handleOpenArtifact} />
                     </div>
@@ -715,8 +719,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 {(sessionDetail?.messages?.length ?? 0) === 0 && !streaming && (
                   <div className="rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
                     {selectedSessionId
-                      ? 'Send a prompt below to run a BP03/B08 governed streaming turn.'
-                      : 'Select or create a session on the left to start.'}
+                      ? t('workspace.emptyMessagesSelected')
+                      : t('workspace.emptyMessagesNone')}
                   </div>
                 )}
               </>
@@ -731,7 +735,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                    <Wrench className="size-3" /> B08 Tools:
+                    <Wrench className="size-3" /> {t('workspace.b08Tools')}
                   </span>
                   {admittedModules.map((mod) => {
                     const toolKey = mod.module_dir || mod.module_id;
@@ -779,7 +783,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     onChange={(e) => setRequireHitlAllTools(e.target.checked)}
                     className="rounded border-input accent-primary"
                   />
-                  Approve all tools
+                  {t('workspace.approveAllTools')}
                 </label>
               </div>
             )}
@@ -791,17 +795,17 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 disabled={!selectedSessionId || !canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
                 placeholder={
                   !canExecute
-                    ? 'Read-only role (agent:turn:execute not granted)'
+                    ? t('workspace.placeholderReadOnly')
                     : selectedSessionId
-                      ? 'Message Veronica (streams via Sig v2 SSE with BP03 budget reservation)...'
-                      : 'Create or select a session first...'
+                      ? t('workspace.placeholderActive')
+                      : t('workspace.placeholderNoSession')
                 }
                 className="h-10 flex-1 bg-background"
               />
               {streaming ? (
                 <Button type="button" variant="destructive" className="h-10" onClick={() => void handleStopStream()}>
                   <Square className="size-3.5" />
-                  Stop
+                  {t('workspace.stop')}
                 </Button>
               ) : (
                 <Button
@@ -810,7 +814,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   disabled={!selectedSessionId || !canExecute || !prompt.trim() || Boolean(sessionDetail?.tombstone_digest)}
                 >
                   <Send className="size-3.5" />
-                  Send
+                  {t('workspace.send')}
                 </Button>
               )}
             </form>
@@ -825,9 +829,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             <div className="flex items-center justify-between">
               <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <Gauge className="size-3.5 text-foreground" />
-                BP03 Budget Meter
+                {t('workspace.budgetMeter')}
               </CardTitle>
-              {currentGrant?.budget_frozen && <Badge variant="destructive">Frozen</Badge>}
+              {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
             </div>
           </CardHeader>
           <CardContent className="space-y-2.5">
@@ -844,12 +848,12 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   }
                 />
                 <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
-                  <span>used: {currentGrant.used_tokens ?? 0}</span>
-                  <span>limit: {currentGrant.budget_token_limit}</span>
+                  <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
+                  <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
                 </div>
               </>
             ) : (
-              <div className="text-xs text-muted-foreground">No active BP03 grant found for this principal.</div>
+              <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
             )}
           </CardContent>
         </Card>
@@ -860,22 +864,22 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="tree">
                   <GitBranch className="size-3" />
-                  Tree
+                  {t('workspace.tab.tree')}
                 </TabsTrigger>
                 <TabsTrigger value="artifacts">
                   <FileCode2 className="size-3" />
-                  Artifacts ({allArtifacts.length})
+                  {t('workspace.tab.artifacts', { count: allArtifacts.length })}
                 </TabsTrigger>
                 <TabsTrigger value="tools">
                   <Wrench className="size-3" />
-                  Tools ({toolCards.length})
+                  {t('workspace.tab.tools', { count: toolCards.length })}
                 </TabsTrigger>
               </TabsList>
 
               <TabsContent value="tree" className="mt-3 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    v{treeVersion} · {treeEntries.length} nodes
+                    {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
                   </span>
                   {canExecute && selectedSessionId && treeEntries.length > 0 && (
                     <Button
@@ -885,7 +889,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                       className="h-6 text-[10px]"
                       onClick={() => void handleSwitchBranch(null)}
                     >
-                      Reset Root
+                      {t('workspace.resetRoot')}
                     </Button>
                   )}
                 </div>
@@ -909,7 +913,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 <div className="max-h-80 space-y-2 overflow-y-auto">
                   {toolCards.length === 0 ? (
                     <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-                      HITL approval decisions, tool invocations, and custom plugin renderers appear here.
+                      {t('workspace.noTools')}
                     </div>
                   ) : (
                     toolCards.map((card) => {
@@ -948,18 +952,18 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShieldCheck className="size-5 text-amber-600" />
-              Human-in-the-Loop Approval Required
+              {t('workspace.hitlTitle')}
             </DialogTitle>
             <DialogDescription>
-              This turn requests governed B08 tools that require explicit operator approval before server-side execution.
+              {t('workspace.hitlDesc')}
             </DialogDescription>
           </DialogHeader>
           {pendingHitl && (
             <div className="space-y-3 text-xs">
               <div className="flex flex-wrap gap-1.5">
-                {pendingHitl.gatedTools.map((t) => (
-                  <Badge key={t} variant="warning" className="font-mono">
-                    {t}
+                {pendingHitl.gatedTools.map((toolName) => (
+                  <Badge key={toolName} variant="warning" className="font-mono">
+                    {toolName}
                   </Badge>
                 ))}
                 <Badge variant="outline" className="font-mono">
@@ -977,11 +981,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           <DialogFooter>
             <Button type="button" variant="outline" onClick={rejectHitl}>
               <XCircle className="size-4" />
-              Reject
+              {t('workspace.hitlReject')}
             </Button>
             <Button type="button" onClick={() => void approveHitl()}>
               <CheckCircle2 className="size-4" />
-              Approve &amp; Execute
+              {t('workspace.hitlApprove')}
             </Button>
           </DialogFooter>
         </DialogContent>

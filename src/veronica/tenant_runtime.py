@@ -73,6 +73,15 @@ from veronica.adapters.openai_gateway_boundary import (
     parse_openai_chat_completions_stream_request,
     parse_openai_responses_request,
 )
+from veronica.adapters.sandbox_boundary import (
+    SandboxBoundaryError,
+    SandboxProviderPort,
+    build_default_sandbox_provider_from_env,
+    derive_sandbox_workspace_id,
+    validate_sandbox_access_mode,
+    validate_sandbox_capability,
+    validate_sandbox_segment,
+)
 from veronica.adapters.store_boundary import AgentBudgetReservationPort
 from veronica.adapters.platform_state_boundary import (
     PlatformStateStorePort,
@@ -209,6 +218,10 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         or (m == 'POST' and parts[4] == 'explain')
     ):
         return True
+    if len(parts) >= 5 and parts[3] == 'sandbox':
+        return True
+    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'sandbox':
+        return True
     if m == 'POST' and body and (
         (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])
         or (len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'turns')
@@ -325,6 +338,7 @@ class MultiTenantPlatformRuntime:
         *,
         modules_root: Optional[Path] = None,
         llm_provider: Optional[LlmProviderPort] = None,
+        sandbox_provider: Optional[SandboxProviderPort] = None,
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_admin_policy: Optional[PlatformAdminPolicyPort] = None,
@@ -351,6 +365,13 @@ class MultiTenantPlatformRuntime:
         self._llm_provider: LlmProviderPort = (
             llm_provider if llm_provider is not None else build_default_llm_provider_from_env()
         )
+        if sandbox_provider is not None and not isinstance(sandbox_provider, SandboxProviderPort):
+            raise ValueError('multitenant-invalid-sandbox-provider')
+        self._sandbox_provider: SandboxProviderPort = (
+            sandbox_provider if sandbox_provider is not None else build_default_sandbox_provider_from_env()
+        )
+        self._sandbox_grants_lock = threading.Lock()
+        self._sandbox_session_grants: Dict[Tuple[str, str], set[str]] = {}
         if agent_postgres_dsn is not None:
             self._agent_postgres_dsn: Optional[str] = _validate_postgres_dsn(agent_postgres_dsn)
         else:
@@ -3459,7 +3480,438 @@ class MultiTenantPlatformRuntime:
                 reason=reason,
                 allow_tenant_admin_override=admin_override,
             )
-        return {**res, 'maturity': _honest_maturity()}
+        sandbox_teardown = self._teardown_session_sandbox_best_effort(t_tenant, session_id)
+        return {**res, 'sandbox_teardown': sandbox_teardown, 'maturity': _honest_maturity()}
+
+    def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
+        """Best-effort cleanup of any attached shell-echo/sandbox workspace upon BP03R2 session erasure."""
+        key = (tenant_id, session_id)
+        with self._sandbox_grants_lock:
+            tracked_grants = list(self._sandbox_session_grants.pop(key, set()))
+        if not self._sandbox_provider.is_configured():
+            return 'not_configured'
+        for gid in tracked_grants:
+            try:
+                self._sandbox_provider.revoke_grant(gid)
+            except Exception:
+                pass
+        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
+        try:
+            self._sandbox_provider.destroy_workspace(ws_id)
+            return 'destroyed'
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                return 'not_found'
+            return 'skipped_error'
+        except Exception:
+            return 'skipped_error'
+
+    def _require_session_for_sandbox(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        is_write: bool,
+        require_active_grant: bool = False,
+    ) -> Tuple[str, str]:
+        """Authorize tenant/principal RBAC, verify session ownership & active state, and optionally enforce active grant."""
+        perm = 'agent:turn:execute' if is_write else 'agent:grant:read'
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, perm)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        sid = _validate_identifier(session_id, 'session_id')
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            sess = runner.get_session(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                session_id=sid,
+                include_messages=False,
+                allow_metadata_override=False,
+            )
+            if (
+                sess.get('state') != 'active'
+                or sess.get('deletion_state', 'active') != 'active'
+                or bool(sess.get('tombstone_digest'))
+            ):
+                raise PermissionError('sandbox-session-erased')
+            if require_active_grant:
+                gid = str(sess.get('grant_id') or '').strip()
+                grants = runner.list_grants(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                ).get('grants', [])
+                matched = next((g for g in grants if g.get('grant_id') == gid), None)
+                if matched is None:
+                    raise PermissionError('sandbox-grant-not-found')
+                if matched.get('state') != 'active':
+                    raise PermissionError('sandbox-grant-revoked')
+                if bool(matched.get('budget_frozen', False)):
+                    raise PermissionError('sandbox-grant-budget-frozen')
+        return t_tenant, sid
+
+    def list_tenant_sandbox_capabilities(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        caps: List[Dict[str, Any]] = []
+        if not self._sandbox_provider.is_configured():
+            health = self._sandbox_provider.health()
+        else:
+            try:
+                caps = self._sandbox_provider.list_capabilities()
+                health = {
+                    'provider': self._sandbox_provider.provider_name(),
+                    'configured': True,
+                    'reachable': True,
+                    'capability_count': len(caps),
+                }
+            except SandboxBoundaryError as exc:
+                health = {
+                    'provider': self._sandbox_provider.provider_name(),
+                    'configured': True,
+                    'reachable': False,
+                    'error': exc.error_code,
+                }
+        return {
+            'tenant_id': _validate_identifier(target_tenant_id, 'tenant_id'),
+            'sandbox': health,
+            'capabilities': caps,
+            'maturity': _honest_maturity(),
+        }
+
+    def get_session_sandbox(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        health = self._sandbox_provider.health()
+        with self._sandbox_grants_lock:
+            tracked_grants = sorted(self._sandbox_session_grants.get((t_tenant, sid), set()))
+        if not self._sandbox_provider.is_configured():
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'attached': False,
+                'workspace': None,
+                'active_grant_ids': tracked_grants,
+                'sandbox': health,
+                'maturity': _honest_maturity(),
+            }
+        try:
+            ws = self._sandbox_provider.inspect_workspace(ws_id)
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'attached': True,
+                'workspace': ws,
+                'active_grant_ids': tracked_grants,
+                'sandbox': health,
+                'maturity': _honest_maturity(),
+            }
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                return {
+                    'tenant_id': t_tenant,
+                    'session_id': sid,
+                    'workspace_id': ws_id,
+                    'attached': False,
+                    'workspace': None,
+                    'active_grant_ids': tracked_grants,
+                    'sandbox': health,
+                    'maturity': _honest_maturity(),
+                }
+            raise
+
+    def ensure_session_sandbox(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        raw_caps = (payload or {}).get('capabilities')
+        if raw_caps is None:
+            caps = ['coding']
+        elif isinstance(raw_caps, list) and all(isinstance(x, str) for x in raw_caps):
+            deduped = list(dict.fromkeys(validate_sandbox_capability(x) for x in raw_caps))
+            if len(deduped) > 16:
+                raise ValueError('sandbox-too-many-capabilities')
+            caps = deduped or ['coding']
+        else:
+            raise ValueError('sandbox-invalid-capabilities-list')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        created = False
+        try:
+            ws = self._sandbox_provider.create_workspace(ws_id, caps)
+            created = True
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 409:
+                ws = self._sandbox_provider.inspect_workspace(ws_id)
+                for cap in caps:
+                    self._sandbox_provider.ensure_capability(ws_id, cap)
+                ws = self._sandbox_provider.inspect_workspace(ws_id)
+            else:
+                raise
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'created': created,
+            'attached': True,
+            'workspace': ws,
+            'maturity': _honest_maturity(),
+        }
+
+    def ensure_session_sandbox_capability(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        capability: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        cap = validate_sandbox_capability(capability)
+        body = payload or {}
+        access_mode = validate_sandbox_access_mode(body.get('access_mode')) if body.get('access_mode') is not None else None
+        if_match = body.get('if_match')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        try:
+            ensured = self._sandbox_provider.ensure_capability(
+                ws_id, cap, access_mode=access_mode, if_match=if_match
+            )
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                self._sandbox_provider.create_workspace(ws_id, [cap])
+                ensured = self._sandbox_provider.ensure_capability(ws_id, cap, access_mode=access_mode)
+            else:
+                raise
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'capability': cap,
+            'ensured': ensured,
+            'maturity': _honest_maturity(),
+        }
+
+    def exec_session_sandbox(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        if not isinstance(payload, dict):
+            raise ValueError('sandbox-exec-payload-must-be-object')
+        command = payload.get('command')
+        if not isinstance(command, str) or not command.strip():
+            raise ValueError('sandbox-exec-empty-command')
+        cap = validate_sandbox_capability(payload['capability']) if payload.get('capability') else None
+        raw_cwd = payload.get('cwd')
+        cwd: Optional[str] = None
+        if raw_cwd is not None:
+            if not isinstance(raw_cwd, str) or len(raw_cwd) > 512 or any(c in raw_cwd for c in ('\x00', '\r', '\n')):
+                raise ValueError('sandbox-exec-invalid-cwd')
+            cwd = raw_cwd.strip() or None
+        timeout_seconds = payload.get('timeout_seconds')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        try:
+            res = self._sandbox_provider.exec_in_workspace(
+                ws_id,
+                command,
+                capability=cap,
+                cwd=cwd,
+                timeout_seconds=timeout_seconds,
+                if_match=payload.get('if_match'),
+            )
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                self._sandbox_provider.create_workspace(ws_id, [cap or 'coding'])
+                res = self._sandbox_provider.exec_in_workspace(
+                    ws_id,
+                    command,
+                    capability=cap,
+                    cwd=cwd,
+                    timeout_seconds=timeout_seconds,
+                )
+            else:
+                raise
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'exec': res,
+            'maturity': _honest_maturity(),
+        }
+
+    def issue_session_sandbox_grant(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        if not isinstance(payload, dict):
+            raise ValueError('sandbox-grant-payload-must-be-object')
+        cap = validate_sandbox_capability(str(payload.get('capability') or ''))
+        access_mode = (
+            validate_sandbox_access_mode(payload.get('access_mode'))
+            if payload.get('access_mode') is not None
+            else 'view'
+        )
+        raw_auto = payload.get('auto_attach', True)
+        if type(raw_auto) is not bool:
+            raise ValueError('sandbox-grant-invalid-auto-attach')
+        auto_attach = raw_auto
+        with self._sandbox_grants_lock:
+            if len(self._sandbox_session_grants.get((t_tenant, sid), set())) >= 32:
+                raise ValueError('sandbox-too-many-active-grants')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        try:
+            grant = self._sandbox_provider.issue_slot_grant(
+                ws_id, cap, access_mode=access_mode, auto_attach=auto_attach
+            )
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404 and auto_attach:
+                self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                grant = self._sandbox_provider.issue_slot_grant(
+                    ws_id, cap, access_mode=access_mode, auto_attach=True
+                )
+            else:
+                raise
+        gid = str(grant.get('grant_id') or '').strip()
+        if gid:
+            with self._sandbox_grants_lock:
+                self._sandbox_session_grants.setdefault((t_tenant, sid), set()).add(gid)
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'capability': cap,
+            'grant': grant,
+            'maturity': _honest_maturity(),
+        }
+
+    def revoke_session_sandbox_grant(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        grant_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+        )
+        gid = validate_sandbox_segment(grant_id, 'sandbox-invalid-grant-id')
+        key = (t_tenant, sid)
+        with self._sandbox_grants_lock:
+            owned = self._sandbox_session_grants.get(key, set())
+            if gid not in owned:
+                raise PermissionError('sandbox-grant-not-owned-by-session')
+        revoked = self._sandbox_provider.revoke_grant(gid)
+        with self._sandbox_grants_lock:
+            owned = self._sandbox_session_grants.get(key)
+            if owned is not None:
+                owned.discard(gid)
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'grant_id': gid,
+            'revoke': revoked,
+            'maturity': _honest_maturity(),
+        }
+
+    def destroy_session_sandbox(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+        )
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        res = self._sandbox_provider.destroy_workspace(
+            ws_id,
+            if_match=(payload or {}).get('if_match'),
+        )
+        key = (t_tenant, sid)
+        with self._sandbox_grants_lock:
+            tracked_grants = list(self._sandbox_session_grants.get(key, set()))
+        revoked_ids: List[str] = []
+        for gid in tracked_grants:
+            try:
+                self._sandbox_provider.revoke_grant(gid)
+                revoked_ids.append(gid)
+            except Exception:
+                pass
+        if revoked_ids:
+            with self._sandbox_grants_lock:
+                owned = self._sandbox_session_grants.get(key)
+                if owned is not None:
+                    for gid in revoked_ids:
+                        owned.discard(gid)
+                    if not owned:
+                        self._sandbox_session_grants.pop(key, None)
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'destroyed': True,
+            'result': res,
+            'maturity': _honest_maturity(),
+        }
 
     def execute_agent_session_turn(
         self,
@@ -6878,6 +7330,9 @@ def _make_multitenant_handler(
                     self._send_json(400, {'error': msg})
             elif isinstance(exc, LlmProviderError):
                 self._send_json(502, {'error': str(exc)})
+            elif isinstance(exc, SandboxBoundaryError):
+                sc = max(400, min(599, exc.status_code))
+                self._send_json(sc, {'error': exc.error_code, 'detail': exc.detail})
             elif isinstance(exc, WorkOrderMetadataCorruptedError):
                 self._send_json(500, {'error': str(exc)})
             else:
@@ -7002,6 +7457,31 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_agent_sessions(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/capabilities
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'capabilities'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_tenant_sandbox_capabilities(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_session_sandbox(c_tenant, c_principal, parts[2], parts[5]))
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/tree
                 if (
@@ -7324,6 +7804,61 @@ def _make_multitenant_handler(
                     res = runtime.create_agent_session(c_tenant, c_principal, parts[2], payload)
                     self._send_json(200, res)
                     return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.ensure_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/capabilities/<cap>/ensure
+                if (
+                    len(parts) == 10
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'capabilities'
+                    and parts[9] == 'ensure'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(
+                        200,
+                        runtime.ensure_session_sandbox_capability(c_tenant, c_principal, parts[2], parts[5], parts[8], payload),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/exec
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'exec'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.exec_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/grants
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'grants'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.issue_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/branch
                 if (
                     len(parts) == 7
@@ -7537,14 +8072,32 @@ def _make_multitenant_handler(
             if path_only.startswith('/v1/platform/'):
                 self._handle_platform_mutation('DELETE')
                 return
-            parts = [p for p in self.path.split('/') if p]
-            if not (
+            parts = [p for p in path_only.split('/') if p]
+            is_session_delete = (
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
                 and parts[3] == 'agent'
                 and parts[4] == 'sessions'
-            ):
+            )
+            is_sandbox_delete = (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+            )
+            is_sandbox_grant_delete = (
+                len(parts) == 9
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'grants'
+            )
+            if not (is_session_delete or is_sandbox_delete or is_sandbox_grant_delete):
                 self._send_json(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
                 return
             raw_len = self.headers.get('Content-Length', '0')
@@ -7578,7 +8131,12 @@ def _make_multitenant_handler(
                 payload = parsed
             try:
                 c_tenant, c_principal = self._require_caller_headers()
-                res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                if is_session_delete:
+                    res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+                elif is_sandbox_delete:
+                    res = runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
+                else:
+                    res = runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
                 self._send_json(200, res)
             except Exception as exc:
                 self._send_exception(exc)

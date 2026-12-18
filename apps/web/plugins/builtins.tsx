@@ -62,7 +62,31 @@ const governedToolResultRenderer: ToolResultRenderer = {
 export const builtinGovernancePlugin: StudioPlugin = {
   id: 'builtin.governance',
   name: 'Built-in Governance Renderers',
-  description: 'Structured cards for Veronica B08 governed module tool outputs.',
+  description: 'Structured cards and compliance review skill for Veronica B08 governed module tool outputs.',
+  skills: [
+    {
+      id: 'skill.governance.audit',
+      name: { en: 'Compliance & Policy Audit', 'zh-CN': '合规审计与策略核查' },
+      description: {
+        en: 'Run deterministic compliance checks and summarize governed module audit trails.',
+        'zh-CN': '调用受治理合规审计与策略评估模块，输出确定性结构化结论与风险清单。',
+      },
+      category: 'governance',
+      slashCommand: '/audit',
+      intentKeywords: ['审计', '合规', '策略', 'audit', 'compliance', 'policy', 'governance'],
+      routingHint: { taskTag: 'compliance_eval', preferAutoRoute: true },
+      recommendedTools: ['audit_summary_module', 'json_policy_eval_module'],
+      starterPrompts: [
+        {
+          en: 'Evaluate our current tenant policy compliance and summarize open risks.',
+          'zh-CN': '对当前租户策略执行一次合规核查，并输出风险摘要。',
+        },
+      ],
+      followUpSuggestions: [
+        { en: 'List top remediation steps by priority', 'zh-CN': '按优先级列出具体整改步骤' },
+      ],
+    },
+  ],
   toolResultRenderers: {
     echo_governed_module: governedToolResultRenderer,
     audit_summary_module: governedToolResultRenderer,

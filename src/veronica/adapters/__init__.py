@@ -74,6 +74,15 @@ _EXPORT_MAP = {
     'SqliteAgentStoreBundle': 'veronica.adapters.store_boundary',
     'StaticTenantRbacPolicy': 'veronica.adapters.rbac_boundary',
     'load_rbac_policy_file': 'veronica.adapters.rbac_boundary',
+    'SANDBOX_BASE_URL_ENV_VAR': 'veronica.adapters.sandbox_boundary',
+    'SANDBOX_TIMEOUT_ENV_VAR': 'veronica.adapters.sandbox_boundary',
+    'SANDBOX_TOKEN_ENV_VAR': 'veronica.adapters.sandbox_boundary',
+    'SandboxBoundaryError': 'veronica.adapters.sandbox_boundary',
+    'SandboxProviderPort': 'veronica.adapters.sandbox_boundary',
+    'ShellEchoSandboxAdapter': 'veronica.adapters.sandbox_boundary',
+    'UnconfiguredSandboxAdapter': 'veronica.adapters.sandbox_boundary',
+    'build_default_sandbox_provider_from_env': 'veronica.adapters.sandbox_boundary',
+    'derive_sandbox_workspace_id': 'veronica.adapters.sandbox_boundary',
 }
 
 __all__ = tuple(sorted(_EXPORT_MAP))

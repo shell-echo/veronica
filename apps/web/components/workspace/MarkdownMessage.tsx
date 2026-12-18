@@ -26,6 +26,7 @@ export function extractArtifactsFromMessages(
     let match: RegExpExecArray | null;
     while ((match = FENCE_RE.exec(msg.content)) !== null) {
       const lang = (match[1] || 'text').toLowerCase();
+      if (lang === 'veronica-followup') continue;
       const code = match[2].replace(/\n$/, '');
       if (code.trim().length === 0) continue;
       artifacts.push({

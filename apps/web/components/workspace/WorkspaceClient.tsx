@@ -18,9 +18,26 @@ import {
   CheckCircle2,
   Bot,
   User,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Sparkles,
+  Blocks,
+  MessageSquare,
+  Box,
+  X,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
-import { resolveToolResultRenderer } from '@/plugins/registry';
+import {
+  buildSkillTurnPrompt,
+  detectIntentSkills,
+  matchSkillBySlashCommand,
+  resolveLocalizedText,
+  resolveToolResultRenderer,
+  type WorkspaceSkill,
+} from '@/plugins/registry';
+import { extractFollowUpsFromContent } from '@/lib/workspace/followups';
 import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -41,6 +58,7 @@ import { Progress } from '@/components/ui/progress';
 import { NativeSelect } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import {
   MarkdownMessage,
   extractArtifactsFromMessages,
@@ -48,12 +66,22 @@ import {
 } from './MarkdownMessage';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { BranchTreeGraph, type BranchTreeEntry } from './BranchTreeGraph';
+import { SandboxPanel } from './SandboxPanel';
+import { SkillHubSidebar, SkillLaunchpad } from './SkillHubPanel';
+import {
+  ExecutionTimelineBar,
+  FollowUpBar,
+  IntentDetectionBar,
+  SkillIntakeBar,
+  SlashCommandPalette,
+} from './SkillComposerWidgets';
 
 interface GrantItem {
   grant_id: string;
   principal_id: string;
   allowed_models: string[];
   budget_token_limit: number;
+  max_tokens_per_call?: number;
   used_tokens?: number;
   reserved_tokens?: number;
   remaining_tokens?: number;
@@ -64,6 +92,7 @@ interface GrantItem {
 interface SessionSummary {
   session_id: string;
   grant_id?: string;
+  state?: string;
   status?: string;
   message_count?: number;
   version?: number;
@@ -119,18 +148,26 @@ interface TenantRoutingExplain {
 
 const AUTO_ROUTE_MODEL = '__auto__';
 
-type InspectorTab = 'tree' | 'artifacts' | 'tools';
+type LeftRailTab = 'sessions' | 'skills';
+type ExecutionStage = 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
 
 interface WorkspaceClientProps {
   sessionInfo: SessionInfoResponse;
 }
 
 export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const csrf = sessionInfo.csrfToken ?? '';
   const perms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
+  const platformPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
   const canExecute = !sessionInfo.rbacEnabled || perms.has('agent:turn:execute');
 
+  // Shell layout state (collapsible rails)
+  const [leftRailOpen, setLeftRailOpen] = useState(true);
+  const [rightCanvasOpen, setRightCanvasOpen] = useState(true);
+  const [leftRailTab, setLeftRailTab] = useState<LeftRailTab>('sessions');
+
+  // Core data state
   const [grants, setGrants] = useState<GrantItem[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [modules, setModules] = useState<ModuleItem[]>([]);
@@ -158,22 +195,51 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
 
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('tree');
+  // Plugin Skill & Intake & Slash Command state
+  const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
+  const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string[]>>({});
+  const [dismissedIntentForPrompt, setDismissedIntentForPrompt] = useState('');
+  const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
+  const preserveSkillForSessionRef = useRef<string | null>(null);
+
+  // Right Canvas state
+  const [inspectorTab, setInspectorTab] = useState<string>('artifacts');
   const [pinnedArtifacts, setPinnedArtifacts] = useState<WorkspaceArtifact[]>([]);
   const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
+  const prevArtifactCountRef = useRef(0);
 
+  // Composer & Streaming state
   const [prompt, setPrompt] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [executionStage, setExecutionStage] = useState<ExecutionStage>('idle');
+  const [lastRouteSummary, setLastRouteSummary] = useState<string | null>(null);
+  const [turnToolCount, setTurnToolCount] = useState(0);
   const [toolCards, setToolCards] = useState<ToolEventCard[]>([]);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const activeGrants = useMemo(() => grants.filter((g) => !g.revoked), [grants]);
   const admittedModules = useMemo(() => modules.filter((m) => m.state === 'active'), [modules]);
   const hitlToolSet = useMemo(() => new Set(studioConfig.hitlApprovalTools), []);
+
+  const authorizedPluginPanels = useMemo(
+    () =>
+      studioConfig.workspacePanels.filter(
+        (panel) => !sessionInfo.rbacEnabled || perms.has(panel.permission) || platformPerms.has(panel.permission),
+      ),
+    [sessionInfo.rbacEnabled, perms, platformPerms],
+  );
+
+  const activeSkill = useMemo<WorkspaceSkill | null>(
+    () => (activeSkillId ? studioConfig.skills.find((s) => s.id === activeSkillId) ?? null : null),
+    [activeSkillId],
+  );
 
   const allArtifacts = useMemo(() => {
     const extracted = extractArtifactsFromMessages(sessionDetail?.messages ?? []);
@@ -181,6 +247,16 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     const extras = pinnedArtifacts.filter((a) => !seen.has(a.content));
     return [...extracted, ...extras];
   }, [sessionDetail?.messages, pinnedArtifacts]);
+
+  // Auto-open Artifacts tab whenever a new artifact arrives from an assistant reply
+  useEffect(() => {
+    if (allArtifacts.length > prevArtifactCountRef.current && allArtifacts.length > 0) {
+      setSelectedArtifactId(allArtifacts[allArtifacts.length - 1].id);
+      setInspectorTab('artifacts');
+      setRightCanvasOpen(true);
+    }
+    prevArtifactCountRef.current = allArtifacts.length;
+  }, [allArtifacts]);
 
   const loadSidebar = useCallback(async () => {
     const [gRes, sRes, mRes, cRes] = await Promise.all([
@@ -201,7 +277,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setSessions(sRes.data.sessions);
       setSelectedSessionId((prev) => {
         if (prev && sRes.data.sessions?.some((s) => s.session_id === prev)) return prev;
-        return sRes.data.sessions?.find((s) => s.status !== 'erased')?.session_id ?? sRes.data.sessions?.[0]?.session_id ?? '';
+        return (
+          sRes.data.sessions?.find(
+            (s) => s.state !== 'deleted' && s.status !== 'erased' && !s.tombstone_digest,
+          )?.session_id ??
+          sRes.data.sessions?.[0]?.session_id ??
+          ''
+        );
       });
     }
     if (mRes.ok && Array.isArray(mRes.data.modules)) {
@@ -256,6 +338,15 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     setPendingHitl(null);
     setPinnedArtifacts([]);
     setSelectedArtifactId(null);
+    setExecutionStage('idle');
+    setLastRouteSummary(null);
+    setTurnToolCount(0);
+    if (selectedSessionId && preserveSkillForSessionRef.current === selectedSessionId) {
+      preserveSkillForSessionRef.current = null;
+    } else if (selectedSessionId) {
+      setActiveSkillId(null);
+      setIntakeAnswers({});
+    }
     if (selectedSessionId) {
       void loadSelectedSession(selectedSessionId);
     }
@@ -315,38 +406,120 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     };
   }, [selectedModel, selectedTaskTag, currentGrant?.grant_id, enabledTools.length, csrf]);
 
+  // Skill activation logic: wires routing hint + admitted recommended tools cleanly
+  const activateSkill = useCallback(
+    (skill: WorkspaceSkill) => {
+      setActiveSkillId(skill.id);
+      setIntakeAnswers({});
+      if (skill.routingHint?.preferAutoRoute) {
+        setSelectedModel(AUTO_ROUTE_MODEL);
+      }
+      if (skill.routingHint?.taskTag && catalogTaskTags.includes(skill.routingHint.taskTag)) {
+        setSelectedTaskTag(skill.routingHint.taskTag);
+      }
+      if (skill.recommendedTools && skill.recommendedTools.length > 0) {
+        const admittedKeys = new Set(admittedModules.map((m) => m.module_dir || m.module_id));
+        const matchingTools = skill.recommendedTools.filter((tk) => admittedKeys.has(tk));
+        if (matchingTools.length > 0) {
+          setEnabledTools((prev) => Array.from(new Set([...prev, ...matchingTools])));
+        }
+      }
+      setTimeout(() => composerRef.current?.focus(), 0);
+    },
+    [catalogTaskTags, admittedModules],
+  );
+
+  const clearSkill = useCallback(() => {
+    setActiveSkillId(null);
+    setIntakeAnswers({});
+  }, []);
+
+  const toggleIntakeAnswer = useCallback((questionId: string, optionValue: string, multiSelect?: boolean) => {
+    setIntakeAnswers((prev) => {
+      const current = prev[questionId] ?? [];
+      if (multiSelect) {
+        const next = current.includes(optionValue)
+          ? current.filter((v) => v !== optionValue)
+          : [...current, optionValue];
+        return { ...prev, [questionId]: next };
+      }
+      const next = current.includes(optionValue) ? [] : [optionValue];
+      return { ...prev, [questionId]: next };
+    });
+  }, []);
+
+  // Slash command palette candidates when prompt starts with `/` and has no whitespace yet
+  const slashQuery = useMemo(() => {
+    const trimmed = prompt.trimStart();
+    if (!trimmed.startsWith('/') || /\s/.test(trimmed)) return null;
+    return trimmed.toLowerCase();
+  }, [prompt]);
+
+  const slashCandidates = useMemo(() => {
+    if (slashQuery === null) return [];
+    return studioConfig.skills.filter(
+      (s) =>
+        s.slashCommand.startsWith(slashQuery) ||
+        resolveLocalizedText(s.name, locale).toLowerCase().includes(slashQuery.slice(1)),
+    );
+  }, [slashQuery, locale]);
+
+  useEffect(() => {
+    setSlashSelectedIdx(0);
+  }, [slashQuery]);
+
+  // Intent detection when no skill is active and prompt is not a slash command
+  const detectedIntentSkills = useMemo(() => {
+    if (activeSkill || slashQuery !== null) return [];
+    const trimmed = prompt.trim();
+    if (trimmed.length < 2 || dismissedIntentForPrompt === trimmed) return [];
+    return detectIntentSkills(studioConfig, trimmed, 2);
+  }, [activeSkill, slashQuery, prompt, dismissedIntentForPrompt]);
+
   const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
     setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
     setSelectedArtifactId(artifact.id);
     setInspectorTab('artifacts');
+    setRightCanvasOpen(true);
   };
+
+  const createSessionOnDemand = useCallback(
+    async (customId?: string): Promise<string | null> => {
+      const grantId = newSessionGrant || activeGrants[0]?.grant_id || '';
+      if (!grantId) {
+        setBannerError(t('workspace.errNoGrant'));
+        return null;
+      }
+      const sid = (customId ?? '').trim() || `sess-${Date.now().toString(36)}`;
+      const res = await apiJson('/api/tenant/agent/sessions', {
+        method: 'POST',
+        csrfToken: csrf,
+        body: {
+          session_id: sid,
+          grant_id: grantId,
+          system_prompt:
+            'You are a versatile enterprise workspace agent governed by Veronica. Follow active plugin skill instructions and output structured fenced artifacts when requested.',
+        },
+      });
+      if (!res.ok) {
+        setBannerError(`Create session failed (${res.status}): ${res.error}`);
+        return null;
+      }
+      setNewSessionId('');
+      setBannerInfo(t('workspace.infoCreatedSession', { sessionId: sid }));
+      preserveSkillForSessionRef.current = sid;
+      await loadSidebar();
+      setSelectedSessionId(sid);
+      return sid;
+    },
+    [newSessionGrant, activeGrants, csrf, loadSidebar, t],
+  );
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     setBannerError(null);
     setBannerInfo(null);
-    const sid = newSessionId.trim() || `sess-${Date.now().toString(36)}`;
-    if (!newSessionGrant) {
-      setBannerError(t('workspace.errNoGrant'));
-      return;
-    }
-    const res = await apiJson('/api/tenant/agent/sessions', {
-      method: 'POST',
-      csrfToken: csrf,
-      body: {
-        session_id: sid,
-        grant_id: newSessionGrant,
-        system_prompt: 'You are a helpful enterprise assistant governed by Veronica.',
-      },
-    });
-    if (!res.ok) {
-      setBannerError(`Create session failed (${res.status}): ${res.error}`);
-      return;
-    }
-    setNewSessionId('');
-    setBannerInfo(t('workspace.infoCreatedSession', { sessionId: sid }));
-    await loadSidebar();
-    setSelectedSessionId(sid);
+    await createSessionOnDemand(newSessionId);
   };
 
   const handleEraseSession = async (sid: string) => {
@@ -362,7 +535,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     }
     setBannerInfo(t('workspace.infoErasedSession', { sessionId: sid }));
     await loadSidebar();
-    await loadSelectedSession(sid);
+    if (sid === selectedSessionId) {
+      await loadSelectedSession(sid);
+    }
   };
 
   const handleSwitchBranch = async (entryId: string | null) => {
@@ -395,149 +570,285 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     abortRef.current?.abort();
   };
 
-  const executeStreamingTurn = async (
-    targetSessionId: string,
-    userPrompt: string,
-    model: string,
-    toolsList: string[],
-    hitlApproved = false,
-    taskTag = '',
-  ) => {
-    if (!targetSessionId || streaming) return;
-    setBannerError(null);
-    setBannerInfo(null);
-    setStreaming(true);
-    setStreamingText('');
-    setActiveRunId(null);
-
-    const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    setActiveRunId(runId);
-    const ac = new AbortController();
-    abortRef.current = ac;
-
-    const toolDefs = toolsList.map((name) => ({
-      name,
-      description: `Governed B08 module ${name}`,
-      parameters: { type: 'object', additionalProperties: true },
-    }));
-
-    try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json; charset=utf-8',
-        'X-Studio-Csrf-Token': csrf,
-      };
-      if (hitlApproved) {
-        headers['X-Studio-Hitl-Approved'] = '1';
-      }
-      const res = await fetch(
-        `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers,
-          body: JSON.stringify({
-            ...(model === AUTO_ROUTE_MODEL
-              ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
-              : { model }),
-            message: userPrompt,
-            work_order_id: `wo-${targetSessionId}`,
-            max_tokens: 512,
-            run_id: runId,
-            ...(toolDefs.length > 0 ? { tools: toolDefs, allowed_tools: toolsList } : {}),
-          }),
-          signal: ac.signal,
-        },
-      );
-
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
-        setBannerError(`Turn rejected (${res.status}): ${errBody.error ?? 'unknown-error'}`);
-        return;
-      }
-
-      setPrompt('');
-      await consumeSseStream(res, (ev) => {
-        if (!ev.json) return;
-        const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
-        if (ev.event === 'text_delta' || ev.json.event_type === 'text_delta') {
-          const delta =
-            typeof payload.delta === 'string'
-              ? payload.delta
-              : typeof payload.text === 'string'
-                ? payload.text
-                : '';
-          if (delta) setStreamingText((prev) => prev + delta);
-        } else if (ev.event === 'tool_call_start' || ev.json.event_type === 'tool_call_start') {
-          const name = String(payload.tool_name ?? payload.name ?? 'tool');
-          setToolCards((prev) => [
-            { id: `${Date.now()}-${name}`, toolName: name, status: 'calling', payload },
-            ...prev.slice(0, 15),
-          ]);
-        } else if (ev.event === 'tool_call_end' || ev.json.event_type === 'tool_call_end') {
-          const name = String(payload.tool_name ?? payload.name ?? 'tool');
-          setToolCards((prev) => [
-            { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
-            ...prev.slice(0, 15),
-          ]);
-        } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
-          const mr = payload.model_resolution as Record<string, unknown> | undefined;
-          if (mr && typeof mr === 'object') {
-            const ruleName = String(mr.matched_rule_id ?? mr.model_role ?? 'auto');
-            const roleName = String(mr.model_role ?? '');
-            const execModel = String(mr.executed_model_id ?? mr.model_id ?? '');
-            const execProv = String(mr.executed_provider_id ?? mr.provider_id ?? '');
-            const failoverUsed = mr.failover_used === true;
-            if (execModel && execProv) {
-              setBannerInfo(
-                t(failoverUsed ? 'workspace.infoAutoRoutedFailover' : 'workspace.infoAutoRouted', {
-                  rule: ruleName,
-                  role: roleName,
-                  model: execModel,
-                  provider: execProv,
-                }),
-              );
-            }
-          }
-        } else if (ev.event === 'error' || ev.json.event_type === 'error') {
-          setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
-        } else if (ev.event === 'cancelled' || ev.json.event_type === 'cancelled') {
-          setBannerInfo(t('workspace.infoCancelled'));
-        }
-      });
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        setBannerError(err instanceof Error ? err.message : 'Streaming failed');
-      }
-    } finally {
-      abortRef.current = null;
-      setStreaming(false);
+  const executeStreamingTurn = useCallback(
+    async (
+      targetSessionId: string,
+      userPrompt: string,
+      model: string,
+      toolsList: string[],
+      hitlApproved = false,
+      taskTag = '',
+    ) => {
+      if (!targetSessionId || streaming) return;
+      setBannerError(null);
+      setBannerInfo(null);
+      setStreaming(true);
       setStreamingText('');
+      setExecutionStage('routing');
+      setLastRouteSummary(model === AUTO_ROUTE_MODEL ? `auto${taskTag ? `(${taskTag})` : ''}` : model);
+      setTurnToolCount(0);
       setActiveRunId(null);
-      await Promise.all([loadSidebar(), loadSelectedSession(targetSessionId)]);
-    }
-  };
+
+      const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      setActiveRunId(runId);
+      const ac = new AbortController();
+      abortRef.current = ac;
+
+      const toolDefs = toolsList.map((name) => ({
+        name,
+        description: `Governed B08 module ${name}`,
+        parameters: { type: 'object', additionalProperties: true },
+      }));
+
+      const effectiveMaxTokens = Math.max(
+        1,
+        Math.min(1024, currentGrant?.max_tokens_per_call ?? 512),
+      );
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Studio-Csrf-Token': csrf,
+        };
+        if (hitlApproved) {
+          headers['X-Studio-Hitl-Approved'] = '1';
+        }
+        const res = await fetch(
+          `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
+          {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            body: JSON.stringify({
+              ...(model === AUTO_ROUTE_MODEL
+                ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
+                : { model }),
+              message: userPrompt,
+              work_order_id: `wo-${targetSessionId}`,
+              max_tokens: effectiveMaxTokens,
+              run_id: runId,
+              ...(toolDefs.length > 0 ? { tools: toolDefs, allowed_tools: toolsList } : {}),
+            }),
+            signal: ac.signal,
+          },
+        );
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
+          setBannerError(`Turn rejected (${res.status}): ${errBody.error ?? 'unknown-error'}`);
+          setExecutionStage('idle');
+          return;
+        }
+
+        setPrompt('');
+        await consumeSseStream(res, (ev) => {
+          if (!ev.json) return;
+          const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
+          if (ev.event === 'text_delta' || ev.json.event_type === 'text_delta') {
+            setExecutionStage('streaming');
+            const delta =
+              typeof payload.delta === 'string'
+                ? payload.delta
+                : typeof payload.text === 'string'
+                  ? payload.text
+                  : '';
+            if (delta) setStreamingText((prev) => prev + delta);
+          } else if (ev.event === 'tool_call_start' || ev.json.event_type === 'tool_call_start') {
+            setExecutionStage('tools');
+            setTurnToolCount((n) => n + 1);
+            const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            setToolCards((prev) => [
+              { id: `${Date.now()}-${name}`, toolName: name, status: 'calling', payload },
+              ...prev.slice(0, 15),
+            ]);
+          } else if (ev.event === 'tool_call_end' || ev.json.event_type === 'tool_call_end') {
+            const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            setToolCards((prev) => [
+              { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
+              ...prev.slice(0, 15),
+            ]);
+          } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
+            setExecutionStage('done');
+            const mr = payload.model_resolution as Record<string, unknown> | undefined;
+            if (mr && typeof mr === 'object') {
+              const ruleName = String(mr.matched_rule_id ?? mr.model_role ?? 'auto');
+              const roleName = String(mr.model_role ?? '');
+              const execModel = String(mr.executed_model_id ?? mr.model_id ?? '');
+              const execProv = String(mr.executed_provider_id ?? mr.provider_id ?? '');
+              const failoverUsed = mr.failover_used === true;
+              if (execModel) {
+                setLastRouteSummary(`${execModel}${execProv ? ` @ ${execProv}` : ''}`);
+              }
+              if (execModel && execProv) {
+                setBannerInfo(
+                  t(failoverUsed ? 'workspace.infoAutoRoutedFailover' : 'workspace.infoAutoRouted', {
+                    rule: ruleName,
+                    role: roleName,
+                    model: execModel,
+                    provider: execProv,
+                  }),
+                );
+              }
+            }
+          } else if (ev.event === 'error' || ev.json.event_type === 'error') {
+            setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
+            setExecutionStage('idle');
+          } else if (ev.event === 'cancelled' || ev.json.event_type === 'cancelled') {
+            setBannerInfo(t('workspace.infoCancelled'));
+            setExecutionStage('idle');
+          }
+        });
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          setBannerError(err instanceof Error ? err.message : 'Streaming failed');
+          setExecutionStage('idle');
+        }
+      } finally {
+        abortRef.current = null;
+        setStreaming(false);
+        setStreamingText('');
+        setActiveRunId(null);
+        await Promise.all([loadSidebar(), loadSelectedSession(targetSessionId)]);
+        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60);
+      }
+    },
+    [csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
+  );
+
+  const dispatchTurn = useCallback(
+    async (rawText: string, overrideSkill?: WorkspaceSkill | null) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || streaming || submittingRef.current || pendingHitl || !canExecute) return;
+      submittingRef.current = true;
+      try {
+        // Resolve slash command inline if user typed `/xhs ...` directly
+        let resolvedSkill = overrideSkill !== undefined ? overrideSkill : activeSkill;
+        let effectiveIntake = intakeAnswers;
+        let userBody = trimmed;
+        const slashMatch = matchSkillBySlashCommand(studioConfig, trimmed);
+        if (slashMatch) {
+          if (slashMatch.skill.id !== activeSkill?.id) {
+            effectiveIntake = {};
+          }
+          resolvedSkill = slashMatch.skill;
+          activateSkill(slashMatch.skill);
+          userBody =
+            slashMatch.remainder || resolveLocalizedText(slashMatch.skill.starterPrompts?.[0], locale) || trimmed;
+        }
+
+        // Ensure an active non-erased session exists (auto-create seamlessly if needed)
+        let targetSessionId = selectedSessionId;
+        if (!targetSessionId || sessionDetail?.tombstone_digest) {
+          const created = await createSessionOnDemand();
+          if (!created) return;
+          targetSessionId = created;
+        }
+
+        const finalPrompt = resolvedSkill
+          ? buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale)
+          : userBody;
+
+        const model =
+          (resolvedSkill?.routingHint?.preferAutoRoute ? AUTO_ROUTE_MODEL : selectedModel) ||
+          currentGrant?.allowed_models[0] ||
+          'gpt-4o-mini';
+        const taskTag =
+          (resolvedSkill?.routingHint?.taskTag && catalogTaskTags.includes(resolvedSkill.routingHint.taskTag)
+            ? resolvedSkill.routingHint.taskTag
+            : selectedTaskTag) || '';
+
+        const gatedTools = requireHitlAllTools
+          ? enabledTools
+          : enabledTools.filter((toolName) => hitlToolSet.has(toolName));
+
+        if (gatedTools.length > 0) {
+          setPendingHitl({
+            sessionId: targetSessionId,
+            prompt: finalPrompt,
+            model,
+            taskTag,
+            tools: [...enabledTools],
+            gatedTools,
+            grantId: currentGrant?.grant_id ?? '--',
+          });
+          return;
+        }
+
+        await executeStreamingTurn(targetSessionId, finalPrompt, model, enabledTools, false, taskTag);
+      } finally {
+        submittingRef.current = false;
+      }
+    },
+    [
+      streaming,
+      pendingHitl,
+      canExecute,
+      activeSkill,
+      activateSkill,
+      locale,
+      selectedSessionId,
+      sessionDetail?.tombstone_digest,
+      createSessionOnDemand,
+      intakeAnswers,
+      selectedModel,
+      currentGrant?.allowed_models,
+      currentGrant?.grant_id,
+      catalogTaskTags,
+      selectedTaskTag,
+      requireHitlAllTools,
+      enabledTools,
+      hitlToolSet,
+      executeStreamingTurn,
+    ],
+  );
 
   const handleSendTurn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSessionId || !prompt.trim() || streaming || pendingHitl) return;
-    const model = selectedModel || currentGrant?.allowed_models[0] || 'gpt-4o-mini';
-    const gatedTools = requireHitlAllTools
-      ? enabledTools
-      : enabledTools.filter((toolName) => hitlToolSet.has(toolName));
+    await dispatchTurn(prompt);
+  };
 
-    if (gatedTools.length > 0) {
-      setPendingHitl({
-        sessionId: selectedSessionId,
-        prompt: prompt.trim(),
-        model,
-        taskTag: selectedTaskTag,
-        tools: [...enabledTools],
-        gatedTools,
-        grantId: currentGrant?.grant_id ?? '--',
-      });
-      return;
+  const handleRunStarterPrompt = (skill: WorkspaceSkill, starterPrompt: string) => {
+    activateSkill(skill);
+    setPrompt(starterPrompt);
+    composerRef.current?.focus();
+  };
+
+  const handleSelectFollowUp = (followUpText: string) => {
+    if (streaming || !canExecute) return;
+    void dispatchTurn(followUpText);
+  };
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (slashCandidates.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSlashSelectedIdx((i) => (i + 1) % slashCandidates.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSlashSelectedIdx((i) => (i - 1 + slashCandidates.length) % slashCandidates.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        const picked = slashCandidates[slashSelectedIdx] ?? slashCandidates[0];
+        if (picked) {
+          activateSkill(picked);
+          setPrompt('');
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPrompt('');
+        return;
+      }
     }
-    await executeStreamingTurn(selectedSessionId, prompt.trim(), model, enabledTools, false, selectedTaskTag);
+
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void dispatchTurn(prompt);
+    }
   };
 
   const approveHitl = async () => {
@@ -588,133 +899,208 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     ? Math.min(100, Math.round(((currentGrant.used_tokens ?? 0) / Math.max(1, currentGrant.budget_token_limit)) * 100))
     : 0;
 
+  const messages = sessionDetail?.messages ?? [];
+  const lastAssistantIdx = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'assistant') return i;
+    }
+    return -1;
+  }, [messages]);
+
+  const canSendNow =
+    canExecute &&
+    !streaming &&
+    Boolean(prompt.trim()) &&
+    (Boolean(selectedSessionId && !sessionDetail?.tombstone_digest) || activeGrants.length > 0);
+
   return (
-    <div className="mx-auto grid min-h-[calc(100vh-5.75rem)] max-w-[1600px] grid-cols-1 lg:grid-cols-12">
-      {/* Left Sidebar: Sessions */}
-      <aside className="flex flex-col gap-3 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('workspace.sessions')}
-          </h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => void loadSidebar()}
-            title={t('workspace.refreshSessions')}
-          >
-            <RefreshCw className="size-3.5" />
-          </Button>
-        </div>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('workspace.filterSessions')}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-
-        {canExecute && (
-          <form onSubmit={handleCreateSession} className="space-y-2 rounded-lg border bg-card p-3 shadow-2xs">
-            <Input
-              value={newSessionId}
-              onChange={(e) => setNewSessionId(e.target.value)}
-              placeholder={t('workspace.newSessionPlaceholder')}
-              className="h-8 font-mono text-xs"
-            />
-            <div className="flex gap-1.5">
-              <NativeSelect
-                value={newSessionGrant}
-                onChange={(e) => setNewSessionGrant(e.target.value)}
-                className="h-8 min-w-0 flex-1 font-mono text-[11px]"
+    <div className="mx-auto flex min-h-[calc(100vh-5.75rem)] max-w-[1760px] flex-col lg:flex-row">
+      {/* Collapsible Left Rail: Sessions + Plugin Skills Hub */}
+      {leftRailOpen && (
+        <aside className="flex w-full shrink-0 flex-col gap-3 border-b bg-sidebar p-3.5 lg:w-[264px] lg:border-r lg:border-b-0 xl:w-[288px]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="grid flex-1 grid-cols-2 rounded-lg border bg-muted/60 p-0.5">
+              <button
+                type="button"
+                onClick={() => setLeftRailTab('sessions')}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  leftRailTab === 'sessions'
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
               >
-                <option value="">{t('workspace.selectGrant')}</option>
-                {activeGrants.map((g) => (
-                  <option key={g.grant_id} value={g.grant_id}>
-                    {g.grant_id} ({g.remaining_tokens ?? g.budget_token_limit} tok)
-                  </option>
-                ))}
-              </NativeSelect>
-              <Button type="submit" size="sm" className="h-8 px-2.5">
-                <Plus className="size-3.5" />
-                {t('workspace.newButton')}
-              </Button>
+                <MessageSquare className="size-3" />
+                {t('workspace.sessions')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftRailTab('skills')}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  leftRailTab === 'skills'
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Blocks className="size-3" />
+                {t('workspace.skillsHubTab', { count: studioConfig.skills.length })}
+              </button>
             </div>
-          </form>
-        )}
-
-        <Separator />
-
-        <div className="max-h-[560px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-          {filteredSessions.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-              {t('workspace.noSessions')}
-            </div>
-          ) : (
-            filteredSessions.map((s) => {
-              const selected = s.session_id === selectedSessionId;
-              const erased = s.status === 'erased' || Boolean(s.tombstone_digest);
-              return (
-                <div
-                  key={s.session_id}
-                  onClick={() => setSelectedSessionId(s.session_id)}
-                  className={cn(
-                    'group cursor-pointer rounded-lg border px-3 py-2.5 transition-colors',
-                    selected
-                      ? 'border-foreground/25 bg-card shadow-2xs'
-                      : 'border-transparent hover:border-border hover:bg-accent/50',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-xs font-medium text-foreground">{s.session_id}</span>
-                    <Badge variant={erased ? 'destructive' : 'secondary'} className="font-mono text-[10px]">
-                      {erased ? t('common.erased') : `v${s.version ?? 1}`}
-                    </Badge>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-                    <span className="truncate">{s.grant_id ?? '--'}</span>
-                    {!erased && canExecute && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="size-6 opacity-60 hover:text-destructive hover:opacity-100"
-                        onClick={(ev) => {
-                          ev.stopPropagation();
-                          void handleEraseSession(s.session_id);
-                        }}
-                        title={t('workspace.eraseTooltip')}
-                      >
-                        <Trash2 className="size-3" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </aside>
-
-      {/* Center Pane: Editorial Chat Surface */}
-      <section className="flex flex-col bg-background lg:col-span-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight">
-              {selectedSessionId ? selectedSessionId : t('workspace.titleFallback')}
-            </h1>
-            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-              tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
-            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => void loadSidebar()}
+              title={t('workspace.refreshSessions')}
+            >
+              <RefreshCw className="size-3.5" />
+            </Button>
           </div>
+
+          {leftRailTab === 'sessions' ? (
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('workspace.filterSessions')}
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+
+              {canExecute && (
+                <form onSubmit={handleCreateSession} className="space-y-2 rounded-lg border bg-card p-2.5 shadow-2xs">
+                  <Input
+                    value={newSessionId}
+                    onChange={(e) => setNewSessionId(e.target.value)}
+                    placeholder={t('workspace.newSessionPlaceholder')}
+                    className="h-8 font-mono text-xs"
+                  />
+                  <div className="flex gap-1.5">
+                    <NativeSelect
+                      value={newSessionGrant}
+                      onChange={(e) => setNewSessionGrant(e.target.value)}
+                      className="h-8 min-w-0 flex-1 font-mono text-[11px]"
+                    >
+                      <option value="">{t('workspace.selectGrant')}</option>
+                      {activeGrants.map((g) => (
+                        <option key={g.grant_id} value={g.grant_id}>
+                          {g.grant_id} ({g.remaining_tokens ?? g.budget_token_limit} tok)
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    <Button type="submit" size="sm" className="h-8 px-2.5">
+                      <Plus className="size-3.5" />
+                      {t('workspace.newButton')}
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              <Separator />
+
+              <div className="max-h-[540px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+                {filteredSessions.length === 0 ? (
+                  <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                    {t('workspace.noSessions')}
+                  </div>
+                ) : (
+                  filteredSessions.map((s) => {
+                    const selected = s.session_id === selectedSessionId;
+                    const erased = s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
+                    return (
+                      <div
+                        key={s.session_id}
+                        onClick={() => setSelectedSessionId(s.session_id)}
+                        className={cn(
+                          'group cursor-pointer rounded-lg border px-3 py-2 transition-colors',
+                          selected
+                            ? 'border-foreground/25 bg-card shadow-2xs'
+                            : 'border-transparent hover:border-border hover:bg-accent/50',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-xs font-medium text-foreground">{s.session_id}</span>
+                          <Badge variant={erased ? 'destructive' : 'secondary'} className="font-mono text-[10px]">
+                            {erased ? t('common.erased') : `v${s.version ?? 1}`}
+                          </Badge>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                          <span className="truncate">{s.grant_id ?? '--'}</span>
+                          {!erased && canExecute && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-6 opacity-60 hover:text-destructive hover:opacity-100"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                void handleEraseSession(s.session_id);
+                              }}
+                              title={t('workspace.eraseTooltip')}
+                            >
+                              <Trash2 className="size-3" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </>
+          ) : (
+            <SkillHubSidebar
+              skills={studioConfig.skills}
+              activeSkillId={activeSkillId}
+              locale={locale}
+              onSelectSkill={activateSkill}
+              onClearSkill={clearSkill}
+            />
+          )}
+        </aside>
+      )}
+
+      {/* Center Pane: Extensible Editorial Workspace Surface */}
+      <section className="flex min-w-0 flex-1 flex-col bg-background">
+        {/* Top Workspace Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-3 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setLeftRailOpen((v) => !v)}
+              title={t('workspace.toggleLeftRail')}
+              aria-label={t('workspace.toggleLeftRail')}
+            >
+              {leftRailOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+            </Button>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-sm font-semibold tracking-tight">
+                  {selectedSessionId ? selectedSessionId : t('workspace.titleFallback')}
+                </h1>
+                {activeSkill && (
+                  <Badge variant="default" className="gap-1 font-mono text-[10px]">
+                    <Sparkles className="size-2.5" />
+                    {resolveLocalizedText(activeSkill.name, locale)} ({activeSkill.slashCommand})
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
+              </p>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <NativeSelect
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
-              className="h-8 w-auto min-w-[180px] font-mono text-xs"
+              className="h-8 w-auto min-w-[175px] font-mono text-xs"
             >
               <option value={AUTO_ROUTE_MODEL}>{t('workspace.autoRouteOption')}</option>
               {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
@@ -727,7 +1113,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               <NativeSelect
                 value={selectedTaskTag}
                 onChange={(e) => setSelectedTaskTag(e.target.value)}
-                className="h-8 w-auto min-w-[150px] font-mono text-xs"
+                className="h-8 w-auto min-w-[140px] font-mono text-xs"
               >
                 <option value="">{t('workspace.taskTagDefault')}</option>
                 {catalogTaskTags.map((tag) => {
@@ -745,9 +1131,20 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 })}
               </NativeSelect>
             )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setRightCanvasOpen((v) => !v)}
+              title={t('workspace.toggleRightCanvas')}
+              aria-label={t('workspace.toggleRightCanvas')}
+            >
+              {rightCanvasOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
+            </Button>
           </div>
+
           {routePreview && (
-            <div className="flex w-full flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+            <div className="flex w-full flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
               <span className="font-mono text-muted-foreground">{t('workspace.routePreviewLabel')}</span>
               {routePreview.matched ? (
                 <>
@@ -787,6 +1184,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           )}
         </div>
 
+        {/* Live Turn Execution Timeline */}
+        <ExecutionTimelineBar
+          stage={executionStage}
+          routeSummary={lastRouteSummary}
+          toolCallCount={turnToolCount}
+        />
+
         {(bannerError || bannerInfo) && (
           <div className="space-y-2 px-6 pt-3">
             {bannerError && (
@@ -805,8 +1209,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           </div>
         )}
 
-        {/* Messages Stream */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        {/* Messages Stream / Plugin Skill Launchpad */}
+        <div className="@container flex-1 overflow-y-auto px-4 py-5 lg:px-6">
           <div className="mx-auto max-w-3xl space-y-5">
             {sessionDetail?.tombstone_digest ? (
               <Alert variant="destructive">
@@ -819,45 +1223,70 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </Alert>
             ) : (
               <>
-                {(sessionDetail?.messages ?? []).map((m, idx) => (
-                  <div key={idx} className={cn('flex gap-3', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                    {m.role !== 'user' && (
-                      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
-                        <Bot className="size-3.5 text-foreground" />
-                      </div>
-                    )}
-                    <div
-                      className={cn(
-                        'min-w-0 max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed',
-                        m.role === 'user'
-                          ? 'bg-primary text-primary-foreground shadow-2xs'
-                          : m.role === 'assistant'
-                            ? 'w-full border bg-card text-card-foreground shadow-2xs'
-                            : 'w-full border bg-muted/50 font-mono text-xs',
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          'mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider',
-                          m.role === 'user' ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                {messages.map((m, idx) => {
+                  const isAssistant = m.role === 'assistant';
+                  const parsedAssistant = isAssistant
+                    ? extractFollowUpsFromContent(m.content)
+                    : { cleanedContent: m.content, followUps: [] };
+                  const showFollowUps = isAssistant && idx === lastAssistantIdx && !streaming;
+
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <div className={cn('flex gap-3', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+                        {m.role !== 'user' && (
+                          <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
+                            <Bot className="size-3.5 text-foreground" />
+                          </div>
                         )}
-                      >
-                        {m.role}
-                        {m.tool_name ? ` · ${m.tool_name}` : ''}
+                        <div
+                          className={cn(
+                            'min-w-0 max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed',
+                            m.role === 'user'
+                              ? 'bg-primary text-primary-foreground shadow-2xs'
+                              : isAssistant
+                                ? 'w-full border bg-card text-card-foreground shadow-2xs'
+                                : 'w-full border bg-muted/50 font-mono text-xs',
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              'mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider',
+                              m.role === 'user' ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                            )}
+                          >
+                            {m.role}
+                            {m.tool_name ? ` · ${m.tool_name}` : ''}
+                          </div>
+                          {isAssistant ? (
+                            parsedAssistant.cleanedContent || parsedAssistant.followUps.length === 0 ? (
+                              <MarkdownMessage
+                                content={parsedAssistant.cleanedContent || m.content}
+                                onOpenArtifact={handleOpenArtifact}
+                              />
+                            ) : null
+                          ) : (
+                            <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                          )}
+                        </div>
+                        {m.role === 'user' && (
+                          <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-secondary">
+                            <User className="size-3.5 text-foreground" />
+                          </div>
+                        )}
                       </div>
-                      {m.role === 'assistant' ? (
-                        <MarkdownMessage content={m.content} onOpenArtifact={handleOpenArtifact} />
-                      ) : (
-                        <div className="whitespace-pre-wrap break-words">{m.content}</div>
+
+                      {showFollowUps && (
+                        <FollowUpBar
+                          parsedFollowUps={parsedAssistant.followUps}
+                          activeSkill={activeSkill}
+                          locale={locale}
+                          disabled={!canExecute || streaming}
+                          onSelectFollowUp={handleSelectFollowUp}
+                        />
                       )}
                     </div>
-                    {m.role === 'user' && (
-                      <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-secondary">
-                        <User className="size-3.5 text-foreground" />
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
 
                 {streaming && (
                   <div className="flex gap-3">
@@ -874,21 +1303,74 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   </div>
                 )}
 
-                {(sessionDetail?.messages?.length ?? 0) === 0 && !streaming && (
-                  <div className="rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
-                    {selectedSessionId
-                      ? t('workspace.emptyMessagesSelected')
-                      : t('workspace.emptyMessagesNone')}
-                  </div>
+                {messages.length === 0 && !streaming && (
+                  <SkillLaunchpad
+                    skills={studioConfig.skills}
+                    pluginCount={studioConfig.plugins.length}
+                    activeSkillId={activeSkillId}
+                    hasSession={Boolean(selectedSessionId)}
+                    canExecute={canExecute}
+                    locale={locale}
+                    onSelectSkill={activateSkill}
+                    onRunStarterPrompt={handleRunStarterPrompt}
+                  />
                 )}
+                <div ref={messagesEndRef} />
               </>
             )}
           </div>
         </div>
 
-        {/* Bottom Composer */}
-        <div className="border-t bg-muted/20 px-6 py-4">
-          <div className="mx-auto max-w-3xl space-y-2.5">
+        {/* Bottom Rich Composer with Skill Intake, Intent Detection & Slash Command Palette */}
+        <div className="border-t bg-muted/20 px-4 py-3.5 lg:px-6">
+          <div className="mx-auto max-w-3xl space-y-2">
+            {detectedIntentSkills.length > 0 && (
+              <IntentDetectionBar
+                skills={detectedIntentSkills}
+                locale={locale}
+                onActivateSkill={activateSkill}
+                onDismiss={() => setDismissedIntentForPrompt(prompt.trim())}
+              />
+            )}
+
+            {activeSkill && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant="default" className="gap-1 px-2 py-0.5 text-[11px]">
+                      <Sparkles className="size-3" />
+                      {resolveLocalizedText(activeSkill.name, locale)}
+                      <span className="font-mono opacity-80">{activeSkill.slashCommand}</span>
+                    </Badge>
+                    {activeSkill.requiredSandboxCapabilities?.map((cap) => (
+                      <Badge key={cap} variant="outline" className="gap-1 font-mono text-[10px]">
+                        <Box className="size-2.5" />
+                        sandbox:{cap}
+                      </Badge>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground"
+                    onClick={clearSkill}
+                  >
+                    <X className="size-3" />
+                    {t('workspace.clearSkill')}
+                  </Button>
+                </div>
+
+                <SkillIntakeBar
+                  skill={activeSkill}
+                  answers={intakeAnswers}
+                  locale={locale}
+                  onToggleAnswer={toggleIntakeAnswer}
+                  onClearAnswers={() => setIntakeAnswers({})}
+                />
+              </div>
+            )}
+
             {admittedModules.length > 0 && canExecute && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -924,7 +1406,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                           <span
                             className={cn(
                               'rounded px-1 text-[9px] font-semibold',
-                              checked ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                              checked
+                                ? 'bg-primary-foreground/20 text-primary-foreground'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                             )}
                           >
                             HITL
@@ -946,163 +1430,211 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </div>
             )}
 
-            <form onSubmit={handleSendTurn} className="flex items-center gap-2">
-              <Input
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                disabled={!selectedSessionId || !canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
-                placeholder={
-                  !canExecute
-                    ? t('workspace.placeholderReadOnly')
-                    : selectedSessionId
-                      ? t('workspace.placeholderActive')
-                      : t('workspace.placeholderNoSession')
-                }
-                className="h-10 flex-1 bg-background"
+            <form onSubmit={handleSendTurn} className="relative">
+              <SlashCommandPalette
+                skills={slashCandidates}
+                selectedIndex={slashSelectedIdx}
+                locale={locale}
+                onSelectSkill={(skill) => {
+                  activateSkill(skill);
+                  setPrompt('');
+                }}
               />
-              {streaming ? (
-                <Button type="button" variant="destructive" className="h-10" onClick={() => void handleStopStream()}>
-                  <Square className="size-3.5" />
-                  {t('workspace.stop')}
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  className="h-10"
-                  disabled={!selectedSessionId || !canExecute || !prompt.trim() || Boolean(sessionDetail?.tombstone_digest)}
-                >
-                  <Send className="size-3.5" />
-                  {t('workspace.send')}
-                </Button>
-              )}
+              <div className="flex items-end gap-2 rounded-xl border bg-background p-2 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
+                <Textarea
+                  ref={composerRef}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={handleComposerKeyDown}
+                  disabled={!canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
+                  rows={2}
+                  placeholder={
+                    !canExecute
+                      ? t('workspace.placeholderReadOnly')
+                      : activeSkill
+                        ? t('workspace.placeholderSkillActive', {
+                            skill: resolveLocalizedText(activeSkill.name, locale),
+                          })
+                        : t('workspace.placeholderSlash')
+                  }
+                  className="max-h-40 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
+                />
+                {streaming ? (
+                  <Button type="button" variant="destructive" className="h-9 shrink-0" onClick={() => void handleStopStream()}>
+                    <Square className="size-3.5" />
+                    {t('workspace.stop')}
+                  </Button>
+                ) : (
+                  <Button type="submit" className="h-9 shrink-0" disabled={!canSendNow}>
+                    <Send className="size-3.5" />
+                    {t('workspace.send')}
+                  </Button>
+                )}
+              </div>
             </form>
           </div>
         </div>
       </section>
 
-      {/* Right Inspector */}
-      <aside className="flex flex-col gap-4 border-t bg-sidebar p-4 lg:col-span-3 lg:border-t-0 lg:border-l">
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <Gauge className="size-3.5 text-foreground" />
-                {t('workspace.budgetMeter')}
-              </CardTitle>
-              {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {currentGrant ? (
-              <>
-                <div className="flex items-baseline justify-between font-mono text-xs">
-                  <span className="font-medium text-foreground">{currentGrant.grant_id}</span>
-                  <span className="text-muted-foreground">{usedPct}%</span>
-                </div>
-                <Progress
-                  value={usedPct}
-                  indicatorClassName={
-                    usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
-                  }
-                />
-                <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
-                  <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
-                  <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
-                </div>
-              </>
-            ) : (
-              <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
-            )}
-          </CardContent>
-        </Card>
+      {/* Collapsible Right Workspace Canvas: Budget + Artifacts / Tools / Branch Tree / Plugin Panels */}
+      {rightCanvasOpen && (
+        <aside className="flex w-full shrink-0 flex-col gap-3.5 border-t bg-sidebar p-3.5 lg:w-[332px] lg:border-t-0 lg:border-l xl:w-[392px]">
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Gauge className="size-3.5 text-foreground" />
+                  {t('workspace.budgetMeter')}
+                </CardTitle>
+                {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {currentGrant ? (
+                <>
+                  <div className="flex items-baseline justify-between font-mono text-xs">
+                    <span className="font-medium text-foreground">{currentGrant.grant_id}</span>
+                    <span className="text-muted-foreground">{usedPct}%</span>
+                  </div>
+                  <Progress
+                    value={usedPct}
+                    indicatorClassName={
+                      usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
+                    }
+                  />
+                  <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                    <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
+                    <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card className="flex-1">
-          <CardContent className="pt-4">
-            <Tabs value={inspectorTab} onValueChange={(v) => setInspectorTab(v as InspectorTab)}>
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="tree">
-                  <GitBranch className="size-3" />
-                  {t('workspace.tab.tree')}
-                </TabsTrigger>
-                <TabsTrigger value="artifacts">
-                  <FileCode2 className="size-3" />
-                  {t('workspace.tab.artifacts', { count: allArtifacts.length })}
-                </TabsTrigger>
-                <TabsTrigger value="tools">
-                  <Wrench className="size-3" />
-                  {t('workspace.tab.tools', { count: toolCards.length })}
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="tree" className="mt-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
-                  </span>
-                  {canExecute && selectedSessionId && treeEntries.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="h-6 text-[10px]"
-                      onClick={() => void handleSwitchBranch(null)}
-                    >
-                      {t('workspace.resetRoot')}
-                    </Button>
+          <Card className="flex flex-1 flex-col">
+            <CardContent className="flex flex-1 flex-col pt-4">
+              <Tabs value={inspectorTab} onValueChange={setInspectorTab} className="flex flex-1 flex-col">
+                <TabsList
+                  className={cn(
+                    'w-full gap-0.5',
+                    authorizedPluginPanels.length === 0 ? 'grid grid-cols-4' : 'flex flex-wrap',
                   )}
-                </div>
-                <BranchTreeGraph
-                  entries={treeEntries}
-                  activeLeafId={activeLeafId}
-                  canSwitch={canExecute}
-                  onSwitchBranch={(id) => void handleSwitchBranch(id)}
-                />
-              </TabsContent>
+                >
+                  <TabsTrigger value="artifacts" className="min-w-0 px-1.5 text-[11px]">
+                    <FileCode2 className="size-3 shrink-0" />
+                    <span className="truncate">{t('workspace.tab.artifacts', { count: allArtifacts.length })}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="sandbox" className="min-w-0 px-1.5 text-[11px]">
+                    <Box className="size-3 shrink-0" />
+                    <span className="truncate">{t('workspace.tab.sandbox')}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="tools" className="min-w-0 px-1.5 text-[11px]">
+                    <Wrench className="size-3 shrink-0" />
+                    <span className="truncate">{t('workspace.tab.tools', { count: toolCards.length })}</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="tree" className="min-w-0 px-1.5 text-[11px]">
+                    <GitBranch className="size-3 shrink-0" />
+                    <span className="truncate">{t('workspace.tab.tree')}</span>
+                  </TabsTrigger>
+                  {authorizedPluginPanels.map((panel) => (
+                    <TabsTrigger key={panel.id} value={`panel:${panel.id}`} className="min-w-0 flex-1 px-1.5 text-[11px]">
+                      <span className="truncate">{resolveLocalizedText(panel.label, locale)}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
 
-              <TabsContent value="artifacts" className="mt-3">
-                <ArtifactsPanel
-                  artifacts={allArtifacts}
-                  selectedId={selectedArtifactId}
-                  onSelect={setSelectedArtifactId}
-                />
-              </TabsContent>
+                <TabsContent value="artifacts" className="mt-3 flex-1">
+                  <ArtifactsPanel
+                    artifacts={allArtifacts}
+                    selectedId={selectedArtifactId}
+                    onSelect={setSelectedArtifactId}
+                  />
+                </TabsContent>
 
-              <TabsContent value="tools" className="mt-3">
-                <div className="max-h-80 space-y-2 overflow-y-auto">
-                  {toolCards.length === 0 ? (
-                    <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-                      {t('workspace.noTools')}
-                    </div>
-                  ) : (
-                    toolCards.map((card) => {
-                      const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
-                      return (
-                        <div key={card.id}>
-                          {customRenderer ? (
-                            customRenderer.render({ toolName: card.toolName, payload: card.payload })
-                          ) : (
-                            <div className="rounded-lg border bg-muted/40 p-2.5 font-mono text-[11px]">
-                              <div className="mb-1 flex items-center justify-between">
-                                <span className="font-medium text-foreground">{card.toolName}</span>
-                                <Badge variant={card.status === 'rejected' ? 'destructive' : 'secondary'}>
-                                  {card.status}
-                                </Badge>
+                <TabsContent value="sandbox" className="mt-3 flex-1">
+                  <SandboxPanel
+                    sessionId={selectedSessionId}
+                    csrfToken={csrf}
+                    canExecute={canExecute}
+                    isErased={Boolean(sessionDetail?.tombstone_digest)}
+                    activeSkill={activeSkill}
+                  />
+                </TabsContent>
+
+                <TabsContent value="tools" className="mt-3 flex-1">
+                  <div className="max-h-96 space-y-2 overflow-y-auto">
+                    {toolCards.length === 0 ? (
+                      <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                        {t('workspace.noTools')}
+                      </div>
+                    ) : (
+                      toolCards.map((card) => {
+                        const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
+                        return (
+                          <div key={card.id}>
+                            {customRenderer ? (
+                              customRenderer.render({ toolName: card.toolName, payload: card.payload })
+                            ) : (
+                              <div className="rounded-lg border bg-muted/40 p-2.5 font-mono text-[11px]">
+                                <div className="mb-1 flex items-center justify-between">
+                                  <span className="font-medium text-foreground">{card.toolName}</span>
+                                  <Badge variant={card.status === 'rejected' ? 'destructive' : 'secondary'}>
+                                    {card.status}
+                                  </Badge>
+                                </div>
+                                <pre className="max-h-28 overflow-auto text-[10px] text-muted-foreground">
+                                  {JSON.stringify(card.payload, null, 2)}
+                                </pre>
                               </div>
-                              <pre className="max-h-28 overflow-auto text-[10px] text-muted-foreground">
-                                {JSON.stringify(card.payload, null, 2)}
-                              </pre>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </aside>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="tree" className="mt-3 flex-1 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
+                    </span>
+                    {canExecute && selectedSessionId && treeEntries.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        className="h-6 text-[10px]"
+                        onClick={() => void handleSwitchBranch(null)}
+                      >
+                        {t('workspace.resetRoot')}
+                      </Button>
+                    )}
+                  </div>
+                  <BranchTreeGraph
+                    entries={treeEntries}
+                    activeLeafId={activeLeafId}
+                    canSwitch={canExecute}
+                    onSwitchBranch={(id) => void handleSwitchBranch(id)}
+                  />
+                </TabsContent>
+
+                {authorizedPluginPanels.map((panel) => (
+                  <TabsContent key={panel.id} value={`panel:${panel.id}`} className="mt-3 flex-1">
+                    {panel.render({
+                      sessionId: selectedSessionId,
+                      activeSkill,
+                      locale,
+                    })}
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </CardContent>
+          </Card>
+        </aside>
+      )}
 
       {/* Radix Dialog for HITL Tool Approval Gate */}
       <Dialog open={pendingHitl !== null} onOpenChange={(open) => !open && rejectHitl()}>
@@ -1112,9 +1644,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               <ShieldCheck className="size-5 text-amber-600" />
               {t('workspace.hitlTitle')}
             </DialogTitle>
-            <DialogDescription>
-              {t('workspace.hitlDesc')}
-            </DialogDescription>
+            <DialogDescription>{t('workspace.hitlDesc')}</DialogDescription>
           </DialogHeader>
           {pendingHitl && (
             <div className="space-y-3 text-xs">
@@ -1131,7 +1661,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   grant={pendingHitl.grantId}
                 </Badge>
               </div>
-              <div className="rounded-lg border bg-muted/50 p-3 font-mono text-xs text-foreground">
+              <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs text-foreground whitespace-pre-wrap">
                 {pendingHitl.prompt}
               </div>
             </div>

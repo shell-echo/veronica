@@ -38,6 +38,7 @@ from veronica.adapters.rbac_boundary import (
     load_rbac_policy_file,
 )
 from veronica.adapters.llm_provider_boundary import LlmProviderError
+from veronica.adapters.sandbox_boundary import SandboxBoundaryError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     InMemoryNonceStore,
@@ -361,6 +362,9 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(400, {'error': msg})
         if isinstance(exc, LlmProviderError):
             return HttpAdapterResponse.json_response(502, {'error': str(exc)})
+        if isinstance(exc, SandboxBoundaryError):
+            sc = max(400, min(599, exc.status_code))
+            return HttpAdapterResponse.json_response(sc, {'error': exc.error_code, 'detail': exc.detail})
         if isinstance(exc, WorkOrderMetadataCorruptedError):
             return HttpAdapterResponse.json_response(500, {'error': str(exc)})
         return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
@@ -512,6 +516,33 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.list_agent_sessions(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'capabilities'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_sandbox_capabilities(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_session_sandbox(c_tenant, c_principal, parts[2], parts[5]),
                 )
             if (
                 len(parts) == 7
@@ -940,6 +971,64 @@ class MultiTenantAsgiAdapter:
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
             if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.ensure_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'capabilities'
+                and parts[9] == 'ensure'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.ensure_session_sandbox_capability(
+                        c_tenant, c_principal, parts[2], parts[5], parts[8], payload
+                    ),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'exec'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.exec_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'grants'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.issue_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
                 len(parts) == 5
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
@@ -984,14 +1073,32 @@ class MultiTenantAsgiAdapter:
         path_only = req.path.split('?', 1)[0]
         if path_only.startswith('/v1/platform/'):
             return self._handle_platform_mutation(req)
-        parts = [p for p in req.path.split('/') if p]
-        if not (
+        parts = [p for p in path_only.split('/') if p]
+        is_session_delete = (
             len(parts) == 6
             and parts[0] == 'v1'
             and parts[1] == 'tenants'
             and parts[3] == 'agent'
             and parts[4] == 'sessions'
-        ):
+        )
+        is_sandbox_delete = (
+            len(parts) == 7
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'sessions'
+            and parts[6] == 'sandbox'
+        )
+        is_sandbox_grant_delete = (
+            len(parts) == 9
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'sessions'
+            and parts[6] == 'sandbox'
+            and parts[7] == 'grants'
+        )
+        if not (is_session_delete or is_sandbox_delete or is_sandbox_grant_delete):
             return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
@@ -1011,7 +1118,12 @@ class MultiTenantAsgiAdapter:
             payload = parsed
         try:
             c_tenant, c_principal = self._require_caller_headers(headers)
-            res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+            if is_session_delete:
+                res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
+            elif is_sandbox_delete:
+                res = self._runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
+            else:
+                res = self._runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
             return HttpAdapterResponse.json_response(200, res)
         except Exception as exc:
             return self._exception_to_error_response(exc)

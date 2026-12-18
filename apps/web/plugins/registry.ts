@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
 
+export type StudioLocale = 'en' | 'zh-CN';
+
+export type LocalizedText = string | { en: string; 'zh-CN': string };
+
+export function resolveLocalizedText(text: LocalizedText | undefined, locale: StudioLocale): string {
+  if (!text) return '';
+  if (typeof text === 'string') return text;
+  return text[locale] ?? text.en ?? '';
+}
+
 export interface StudioBranding {
   productName: string;
   tagline: string;
@@ -31,12 +41,91 @@ export interface ToolResultRenderer {
   render: (ctx: ToolResultContext) => ReactNode;
 }
 
+export type SkillCategory = 'content' | 'education' | 'video' | 'engineering' | 'governance' | 'custom';
+
+export interface SkillIntakeOption {
+  value: string;
+  label: LocalizedText;
+}
+
+export interface SkillIntakeQuestion {
+  id: string;
+  label: LocalizedText;
+  options: SkillIntakeOption[];
+  multiSelect?: boolean;
+}
+
+export interface SkillRoutingHint {
+  taskTag?: string;
+  modelRole?: string;
+  preferAutoRoute?: boolean;
+}
+
+export interface WorkspaceSkill {
+  id: string;
+  pluginId?: string;
+  name: LocalizedText;
+  description: LocalizedText;
+  category: SkillCategory;
+  /** Slash command trigger starting with `/`, e.g. `/xhs`, `/wechat`, `/courseware`, `/drama`. */
+  slashCommand: string;
+  /** Case-insensitive intent keywords used for deterministic local skill discovery. */
+  intentKeywords: string[];
+  /** Optional routing hint bridging this skill directly into Veronica Control Plane CT42 rules. */
+  routingHint?: SkillRoutingHint;
+  /** Optional shell-echo/sandbox capability slots required for isolated execution (e.g. `coding`, `browser`, `desktop`). */
+  requiredSandboxCapabilities?: string[];
+  /** Optional admitted B08 governed module tool names recommended for this skill. */
+  recommendedTools?: string[];
+  /** Starter prompt suggestions displayed in the empty-state Workspace Launchpad. */
+  starterPrompts?: LocalizedText[];
+  /** Structured pre-flight intake/clarification chips shown before sending a turn. */
+  intakeQuestions?: SkillIntakeQuestion[];
+  /** Default follow-up prompt chips offered after a turn completes. */
+  followUpSuggestions?: LocalizedText[];
+  /** Concise structured output guidance injected into the turn envelope. */
+  outputHint?: string;
+  /** Optional custom prompt composer overriding the default structured envelope. */
+  buildPrompt?: (userInput: string, intakeAnswers: Record<string, string[]>, locale: StudioLocale) => string;
+}
+
+export interface ArtifactRenderCandidate {
+  id: string;
+  title: string;
+  language: string;
+  content: string;
+}
+
+export interface ArtifactRenderer {
+  id: string;
+  /** Fenced block language identifiers handled by this renderer (lowercased). */
+  languages: string[];
+  label?: LocalizedText;
+  validate: (artifact: ArtifactRenderCandidate) => boolean;
+  render: (ctx: { artifact: ArtifactRenderCandidate; locale: StudioLocale }) => ReactNode;
+}
+
+export interface WorkspaceInspectorPanel {
+  id: string;
+  label: LocalizedText;
+  /** Required tenant or platform permission key to mount this panel (fail-closed). */
+  permission: string;
+  render: (ctx: {
+    sessionId: string;
+    activeSkill: WorkspaceSkill | null;
+    locale: StudioLocale;
+  }) => ReactNode;
+}
+
 export interface StudioPlugin {
   id: string;
   name: string;
   description?: string;
   nav?: StudioNavItem[];
   toolResultRenderers?: Record<string, ToolResultRenderer>;
+  skills?: WorkspaceSkill[];
+  artifactRenderers?: ArtifactRenderer[];
+  workspacePanels?: WorkspaceInspectorPanel[];
   themeTokens?: Record<string, string>;
 }
 
@@ -45,10 +134,16 @@ export interface StudioConfig {
   navigation: StudioNavItem[];
   plugins: StudioPlugin[];
   toolResultRenderers: Record<string, ToolResultRenderer>;
+  skills: WorkspaceSkill[];
+  artifactRenderers: ArtifactRenderer[];
+  workspacePanels: WorkspaceInspectorPanel[];
   themeTokens: Record<string, string>;
   /** B08 module / tool names requiring explicit Human-in-the-Loop approval before execution. */
   hitlApprovalTools: string[];
 }
+
+const SAFE_PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const SAFE_SLASH_CMD_RE = /^\/[a-z0-9][a-z0-9_-]{0,31}$/;
 
 export function defineStudioConfig(input: {
   branding: StudioBranding;
@@ -63,16 +158,35 @@ export function defineStudioConfig(input: {
   const mergedRenderers: Record<string, ToolResultRenderer> = {
     ...(input.toolResultRenderers ?? {}),
   };
+  const mergedSkills: WorkspaceSkill[] = [];
+  const mergedArtifactRenderers: ArtifactRenderer[] = [];
+  const mergedPanels: WorkspaceInspectorPanel[] = [];
   const mergedTokens: Record<string, string> = {
     '--studio-accent': input.branding.accentColor,
     '--studio-accent-muted': input.branding.accentMuted,
     ...(input.themeTokens ?? {}),
   };
 
+  const seenPluginIds = new Set<string>();
+  const seenSkillIds = new Set<string>();
+  const seenSlashCommands = new Set<string>();
+  const seenArtifactRendererIds = new Set<string>();
+  const seenToolRenderers = new Map<string, ToolResultRenderer>(
+    Object.values(mergedRenderers)
+      .filter((r) => Boolean(r?.id))
+      .map((r) => [r.id, r]),
+  );
+  const seenPanelIds = new Set<string>();
+
   for (const plugin of plugins) {
-    if (!plugin.id || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(plugin.id)) {
+    if (!plugin.id || !SAFE_PLUGIN_ID_RE.test(plugin.id)) {
       throw new Error(`studio-plugin-invalid-id:${plugin.id}`);
     }
+    if (seenPluginIds.has(plugin.id)) {
+      throw new Error(`studio-plugin-duplicate-id:${plugin.id}`);
+    }
+    seenPluginIds.add(plugin.id);
+
     if (plugin.nav) {
       for (const item of plugin.nav) {
         if (!item.permission) {
@@ -82,7 +196,73 @@ export function defineStudioConfig(input: {
       }
     }
     if (plugin.toolResultRenderers) {
-      Object.assign(mergedRenderers, plugin.toolResultRenderers);
+      for (const [toolKey, renderer] of Object.entries(plugin.toolResultRenderers)) {
+        if (!renderer.id || !SAFE_PLUGIN_ID_RE.test(renderer.id)) {
+          throw new Error(`studio-tool-renderer-invalid-id:${plugin.id}:${renderer.id}`);
+        }
+        const existing = seenToolRenderers.get(renderer.id);
+        if (existing && existing !== renderer) {
+          throw new Error(`studio-tool-renderer-duplicate-id:${renderer.id}`);
+        }
+        seenToolRenderers.set(renderer.id, renderer);
+        mergedRenderers[toolKey] = renderer;
+      }
+    }
+    if (plugin.skills) {
+      for (const skill of plugin.skills) {
+        if (!skill.id || !SAFE_PLUGIN_ID_RE.test(skill.id)) {
+          throw new Error(`studio-skill-invalid-id:${plugin.id}:${skill.id}`);
+        }
+        if (seenSkillIds.has(skill.id)) {
+          throw new Error(`studio-skill-duplicate-id:${skill.id}`);
+        }
+        const normalizedSlash = (skill.slashCommand || '').trim().toLowerCase();
+        if (!SAFE_SLASH_CMD_RE.test(normalizedSlash)) {
+          throw new Error(`studio-skill-invalid-slash-command:${plugin.id}:${skill.id}:${skill.slashCommand}`);
+        }
+        if (seenSlashCommands.has(normalizedSlash)) {
+          throw new Error(`studio-skill-duplicate-slash-command:${normalizedSlash}`);
+        }
+        seenSkillIds.add(skill.id);
+        seenSlashCommands.add(normalizedSlash);
+        mergedSkills.push({
+          ...skill,
+          pluginId: plugin.id,
+          slashCommand: normalizedSlash,
+          intentKeywords: (skill.intentKeywords ?? []).map((kw) => kw.trim().toLowerCase()).filter(Boolean),
+        });
+      }
+    }
+    if (plugin.artifactRenderers) {
+      for (const ar of plugin.artifactRenderers) {
+        if (!ar.id || !SAFE_PLUGIN_ID_RE.test(ar.id)) {
+          throw new Error(`studio-artifact-renderer-invalid-id:${plugin.id}:${ar.id}`);
+        }
+        if (seenArtifactRendererIds.has(ar.id)) {
+          throw new Error(`studio-artifact-renderer-duplicate-id:${ar.id}`);
+        }
+        const langs = (ar.languages ?? []).map((l) => l.trim().toLowerCase()).filter(Boolean);
+        if (langs.length === 0) {
+          throw new Error(`studio-artifact-renderer-empty-languages:${plugin.id}:${ar.id}`);
+        }
+        seenArtifactRendererIds.add(ar.id);
+        mergedArtifactRenderers.push({ ...ar, languages: langs });
+      }
+    }
+    if (plugin.workspacePanels) {
+      for (const panel of plugin.workspacePanels) {
+        if (!panel.id || !SAFE_PLUGIN_ID_RE.test(panel.id)) {
+          throw new Error(`studio-panel-invalid-id:${plugin.id}:${panel.id}`);
+        }
+        if (!panel.permission) {
+          throw new Error(`studio-panel-requires-permission:${plugin.id}:${panel.id}`);
+        }
+        if (seenPanelIds.has(panel.id)) {
+          throw new Error(`studio-panel-duplicate-id:${panel.id}`);
+        }
+        seenPanelIds.add(panel.id);
+        mergedPanels.push(panel);
+      }
     }
     if (plugin.themeTokens) {
       Object.assign(mergedTokens, plugin.themeTokens);
@@ -94,6 +274,9 @@ export function defineStudioConfig(input: {
     navigation: mergedNav,
     plugins,
     toolResultRenderers: mergedRenderers,
+    skills: mergedSkills,
+    artifactRenderers: mergedArtifactRenderers,
+    workspacePanels: mergedPanels,
     themeTokens: mergedTokens,
     hitlApprovalTools: input.hitlApprovalTools ?? [],
   };
@@ -111,4 +294,91 @@ export function resolveToolResultRenderer(
   } catch {
     return null;
   }
+}
+
+export function resolveArtifactRenderer(
+  config: StudioConfig,
+  artifact: ArtifactRenderCandidate,
+): ArtifactRenderer | null {
+  const lang = (artifact.language || '').trim().toLowerCase();
+  if (!lang) return null;
+  for (const renderer of config.artifactRenderers) {
+    if (!renderer.languages.includes(lang)) continue;
+    try {
+      if (renderer.validate(artifact)) {
+        return renderer;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+export function matchSkillBySlashCommand(
+  config: StudioConfig,
+  rawInput: string,
+): { skill: WorkspaceSkill; remainder: string } | null {
+  const trimmed = rawInput.trimStart();
+  if (!trimmed.startsWith('/')) return null;
+  const spaceIdx = trimmed.search(/\s/);
+  const cmd = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
+  const remainder = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx).trim();
+  const hit = config.skills.find((s) => s.slashCommand === cmd);
+  if (!hit) return null;
+  return { skill: hit, remainder };
+}
+
+export function detectIntentSkills(config: StudioConfig, rawInput: string, limit = 3): WorkspaceSkill[] {
+  const text = rawInput.trim().toLowerCase();
+  if (text.length < 2) return [];
+  const scored: Array<{ skill: WorkspaceSkill; score: number }> = [];
+  for (const skill of config.skills) {
+    let score = 0;
+    if (text.startsWith(skill.slashCommand)) {
+      score += 100;
+    }
+    for (const kw of skill.intentKeywords) {
+      if (kw && text.includes(kw)) {
+        score += Math.min(10, Math.max(2, kw.length));
+      }
+    }
+    if (score > 0) {
+      scored.push({ skill, score });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score || a.skill.id.localeCompare(b.skill.id));
+  return scored.slice(0, Math.max(1, limit)).map((x) => x.skill);
+}
+
+export function buildSkillTurnPrompt(
+  skill: WorkspaceSkill,
+  userInput: string,
+  intakeAnswers: Record<string, string[]>,
+  locale: StudioLocale,
+): string {
+  const cleanInput = userInput.trim();
+  if (skill.buildPrompt) {
+    return skill.buildPrompt(cleanInput, intakeAnswers, locale);
+  }
+  const lines: string[] = [];
+  const skillLabel = resolveLocalizedText(skill.name, locale);
+  lines.push(`[Skill: ${skillLabel} (${skill.slashCommand})]`);
+  const answerLines: string[] = [];
+  for (const q of skill.intakeQuestions ?? []) {
+    const picked = intakeAnswers[q.id];
+    if (picked && picked.length > 0) {
+      const qLabel = resolveLocalizedText(q.label, locale);
+      answerLines.push(`- ${qLabel}: ${picked.join(', ')}`);
+    }
+  }
+  if (answerLines.length > 0) {
+    lines.push(locale === 'zh-CN' ? '已确认需求参数：' : 'Confirmed parameters:');
+    lines.push(...answerLines);
+  }
+  if (skill.outputHint) {
+    lines.push(skill.outputHint);
+  }
+  lines.push(cleanInput);
+  return lines.join('\n\n');
 }

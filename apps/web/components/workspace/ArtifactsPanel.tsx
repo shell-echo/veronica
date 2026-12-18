@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Copy, Check, Download, Eye, Code2 } from 'lucide-react';
+import { Copy, Check, Download, Eye, Code2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
+import studioConfig from '@/studio.config';
+import { resolveArtifactRenderer, resolveLocalizedText } from '@/plugins/registry';
 import type { WorkspaceArtifact } from './MarkdownMessage';
 
 const SANDBOX_CSP_META =
@@ -32,7 +34,32 @@ const EXT_MAP: Record<string, string> = {
   yml: 'yaml',
   bash: 'sh',
   sh: 'sh',
+  'xhs-post': 'json',
+  'wechat-article': 'json',
+  'courseware-deck': 'json',
+  'drama-storyboard': 'json',
 };
+
+class ArtifactRenderErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 export function ArtifactsPanel({
   artifacts,
@@ -43,15 +70,18 @@ export function ArtifactsPanel({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const { t } = useI18n();
-  const [previewMode, setPreviewMode] = useState<'code' | 'preview'>('code');
+  const { t, locale } = useI18n();
+  const active = artifacts.find((a) => a.id === selectedId) ?? artifacts[0] ?? null;
+  const pluginRenderer = active ? resolveArtifactRenderer(studioConfig, active) : null;
+  const canSandboxedHtmlPreview = active ? active.language === 'html' || active.language === 'svg' : false;
+  const canVisualPreview = Boolean(pluginRenderer) || canSandboxedHtmlPreview;
+
+  const [previewMode, setPreviewMode] = useState<'code' | 'preview'>(pluginRenderer ? 'preview' : 'code');
   const [copied, setCopied] = useState(false);
 
-  const active = artifacts.find((a) => a.id === selectedId) ?? artifacts[0] ?? null;
-
   useEffect(() => {
-    setPreviewMode('code');
-  }, [active?.id]);
+    setPreviewMode(pluginRenderer ? 'preview' : 'code');
+  }, [active?.id, pluginRenderer]);
 
   if (!active) {
     return (
@@ -60,8 +90,6 @@ export function ArtifactsPanel({
       </div>
     );
   }
-
-  const canVisualPreview = active.language === 'html' || active.language === 'svg';
 
   const handleDownload = () => {
     const ext = EXT_MAP[active.language] ?? 'txt';
@@ -93,7 +121,7 @@ export function ArtifactsPanel({
             type="button"
             onClick={() => onSelect(art.id)}
             className={cn(
-              'rounded-md border px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer',
+              'cursor-pointer rounded-md border px-2 py-1 font-mono text-[11px] transition-colors',
               art.id === active.id
                 ? 'border-foreground/30 bg-secondary font-medium text-foreground shadow-2xs'
                 : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
@@ -105,8 +133,11 @@ export function ArtifactsPanel({
       </div>
 
       <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="flex items-center justify-between border-b bg-muted/50 px-2.5 py-1.5">
-          <span className="font-mono text-[11px] font-medium uppercase text-muted-foreground">{active.language}</span>
+        <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+            {pluginRenderer && <Sparkles className="size-3 text-primary" />}
+            {pluginRenderer?.label ? resolveLocalizedText(pluginRenderer.label, locale) : active.language.toUpperCase()}
+          </span>
           <div className="flex items-center gap-1">
             {canVisualPreview && (
               <Button
@@ -129,7 +160,20 @@ export function ArtifactsPanel({
           </div>
         </div>
 
-        {canVisualPreview && previewMode === 'preview' ? (
+        {previewMode === 'preview' && pluginRenderer ? (
+          <ArtifactRenderErrorBoundary
+            key={active.id}
+            fallback={
+              <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
+                {active.content}
+              </pre>
+            }
+          >
+            <div className="max-h-[420px] overflow-auto bg-background">
+              {pluginRenderer.render({ artifact: active, locale })}
+            </div>
+          </ArtifactRenderErrorBoundary>
+        ) : canSandboxedHtmlPreview && previewMode === 'preview' ? (
           <iframe
             title={active.title}
             sandbox=""

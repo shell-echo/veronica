@@ -1,12 +1,15 @@
 import { builtinGovernancePlugin } from './plugins/builtins';
+import { contentCreatorPlugin } from './plugins/contentCreator';
+import { mediaCoursewarePlugin } from './plugins/mediaCourseware';
 import { defineStudioConfig } from './plugins/registry';
 import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
 
 /**
  * Single-file developer customization entry point for Veronica Web Studio.
  *
- * Customize branding, theme tokens, navigation tabs, and custom tool-result renderers here
- * without modifying BFF authentication, Sig v2 signing, or Veronica kernel code.
+ * Customize branding, theme tokens, navigation tabs, skills, artifact renderers,
+ * and custom tool-result renderers here without modifying BFF authentication,
+ * Sig v2 signing, or Veronica kernel code.
  */
 const studioConfig = defineStudioConfig({
   branding: {
@@ -21,7 +24,7 @@ const studioConfig = defineStudioConfig({
       id: 'workspace',
       href: '/workspace',
       label: 'Workspace',
-      description: 'Streaming agent chat, branching session tree, tool execution & budget meter',
+      description: 'Streaming agent chat, extensible skill hub, branching session tree & budget meter',
       scope: 'workspace',
     },
     {
@@ -32,7 +35,7 @@ const studioConfig = defineStudioConfig({
       scope: 'platform',
     },
   ],
-  plugins: [builtinGovernancePlugin],
+  plugins: [builtinGovernancePlugin, contentCreatorPlugin, mediaCoursewarePlugin],
   hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
 });
 

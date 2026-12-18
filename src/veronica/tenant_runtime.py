@@ -205,7 +205,7 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
     if m == 'POST' and len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'runs' and parts[6] == 'cancel':
         return True
     if len(parts) == 5 and parts[3] == 'routing' and (
-        (m == 'GET' and parts[4] in ('catalog', 'decisions'))
+        (m == 'GET' and parts[4] in ('catalog', 'decisions', 'analytics'))
         or (m == 'POST' and parts[4] == 'explain')
     ):
         return True
@@ -424,7 +424,9 @@ class MultiTenantPlatformRuntime:
         self._provider_circuit_breaker = ProviderCircuitBreaker(
             store_getter=lambda: self._get_control_plane_store(create=False),
         )
-        self._routing_telemetry = ModelRoutingTelemetry()
+        self._routing_telemetry = ModelRoutingTelemetry(
+            store_getter=lambda: self._get_control_plane_store(create=False),
+        )
         if max_cached_agent_runners is None:
             raw_cap = os.environ.get(MAX_CACHED_AGENT_RUNNERS_ENV_VAR, '').strip()
             if raw_cap:
@@ -3860,6 +3862,7 @@ class MultiTenantPlatformRuntime:
             if p.get('enabled', True) and (p.get('tenant_scope') is None or p.get('tenant_scope') == target_tenant_id)
         }
         circuit_snaps = self._provider_circuit_breaker.all_snapshots(force_sync=False)
+        tel_snaps = self._routing_telemetry.all_offering_snapshots(force_sync=False)
         raw_offs = cp.list_model_offerings(enabled_only=True)
         safe_offs: List[dict] = []
         for off in raw_offs:
@@ -3890,7 +3893,7 @@ class MultiTenantPlatformRuntime:
                 'latency_ms_p50': int(off.get('latency_ms_p50', 0)),
                 'tenant_scope': t_scope,
                 'circuit_state': str(cb.get('circuit_state', 'closed')) if isinstance(cb, dict) else 'closed',
-                'live_telemetry': self._routing_telemetry.offering_snapshot(oid),
+                'live_telemetry': tel_snaps.get(oid),
             })
 
         raw_rules = cp.list_routing_rules(enabled_only=True)
@@ -4105,6 +4108,62 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    @staticmethod
+    def _validate_routing_analytics_query(
+        *,
+        tenant_id: Optional[str] = None,
+        window_hours: Optional[int] = None,
+    ) -> Tuple[Optional[str], Optional[int]]:
+        clean_tenant: Optional[str] = None
+        if tenant_id is not None and tenant_id != '':
+            clean_tenant = _validate_identifier(tenant_id, 'tenant_id')
+        clean_hours: Optional[int] = None
+        if window_hours is not None:
+            if type(window_hours) is not int or not (1 <= window_hours <= 720):
+                raise ValueError('control-plane-analytics-invalid-window-hours')
+            clean_hours = window_hours
+        return clean_tenant, clean_hours
+
+    @staticmethod
+    def _empty_routing_analytics(*, tenant_id: Optional[str], window_hours: Optional[int]) -> dict:
+        return {
+            'tenant_id': tenant_id,
+            'window_hours': window_hours,
+            'total_decisions': 0,
+            'succeeded_count': 0,
+            'failed_count': 0,
+            'rejected_count': 0,
+            'failover_count': 0,
+            'success_rate': 0.0,
+            'failover_rate': 0.0,
+            'avg_latency_ms': None,
+            'p50_latency_ms': None,
+            'p95_latency_ms': None,
+            'by_rule': [],
+            'by_model': [],
+            'by_surface': {'sync': 0, 'sse': 0, 'ws': 0},
+            'by_mode': {'auto_route': 0, 'model_role': 0, 'explicit_model': 0},
+        }
+
+    def get_tenant_routing_analytics(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        window_hours: Optional[int] = None,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
+        self._enforce_tenant_lifecycle(target_tenant_id, is_write=False)
+        _, clean_hours = self._validate_routing_analytics_query(window_hours=window_hours)
+        cp = self._get_control_plane_store(create=False)
+        summary = (
+            cp.summarize_routing_decisions(tenant_id=target_tenant_id, window_hours=clean_hours)
+            if (cp is not None and hasattr(cp, 'summarize_routing_decisions'))
+            else self._empty_routing_analytics(tenant_id=target_tenant_id, window_hours=clean_hours)
+        )
+        return {'analytics': summary, 'maturity': _honest_maturity()}
+
     # ------------------------------------------------------------------
     # Enterprise Platform Control Plane (Tenant Registry, Dynamic RBAC,
     # Budget Recovery, Platform Audit & Compliance Session Erasure)
@@ -4151,7 +4210,7 @@ class MultiTenantPlatformRuntime:
                 **state_counts,
             },
             'circuit_breakers': self._provider_circuit_breaker.all_snapshots(),
-            'routing_telemetry': self._routing_telemetry.summary(),
+            'routing_telemetry': self._routing_telemetry.summary(force_sync=True),
             'require_registered_tenant': self._require_registered_tenant,
             'maturity': _honest_maturity(),
         }
@@ -4928,9 +4987,20 @@ class MultiTenantPlatformRuntime:
             )
         return {**res, 'maturity': _honest_maturity()}
 
-    def _decorate_offering_record(self, rec: dict) -> dict:
+    def _decorate_offering_record(
+        self,
+        rec: dict,
+        *,
+        telemetry_snapshot: Optional[dict] = None,
+        use_prefetched: bool = False,
+        force_sync: bool = False,
+    ) -> dict:
         oid = str(rec.get('offering_id', ''))
-        tel = self._routing_telemetry.offering_snapshot(oid)
+        tel = (
+            telemetry_snapshot
+            if use_prefetched
+            else self._routing_telemetry.offering_snapshot(oid, force_sync=force_sync)
+        )
         return {**rec, 'live_telemetry': tel}
 
     def platform_list_model_offerings(
@@ -4954,7 +5024,15 @@ class MultiTenantPlatformRuntime:
             if cp is not None and hasattr(cp, 'list_model_offerings')
             else []
         )
-        items = [self._decorate_offering_record(r) for r in raw_items]
+        tel_snaps = self._routing_telemetry.all_offering_snapshots(force_sync=True)
+        items = [
+            self._decorate_offering_record(
+                r,
+                telemetry_snapshot=tel_snaps.get(str(r.get('offering_id', ''))),
+                use_prefetched=True,
+            )
+            for r in raw_items
+        ]
         return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
 
     def platform_create_model_offering(self, actor_principal_id: str, payload: dict) -> dict:
@@ -5003,7 +5081,7 @@ class MultiTenantPlatformRuntime:
         rec = cp.get_model_offering(offering_id) if cp is not None and hasattr(cp, 'get_model_offering') else None
         if rec is None:
             raise ControlPlaneNotFoundError(f'model-offering-not-found:{offering_id}')
-        return {'offering': self._decorate_offering_record(rec), 'maturity': _honest_maturity()}
+        return {'offering': self._decorate_offering_record(rec, force_sync=True), 'maturity': _honest_maturity()}
 
     def platform_update_model_offering(self, actor_principal_id: str, offering_id: str, payload: dict) -> dict:
         actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
@@ -5093,7 +5171,7 @@ class MultiTenantPlatformRuntime:
         use_live = payload.get('use_live_telemetry', False)
         if type(use_live) is not bool:
             raise ValueError('platform-model-offering-resolve-invalid-use-live-telemetry')
-        obs_latencies = self._routing_telemetry.observed_p50_by_offering() if use_live else None
+        obs_latencies = self._routing_telemetry.observed_p50_by_offering(force_sync=True) if use_live else None
         raw_exclude = payload.get('exclude_provider_ids')
         exclude_set: set[str] = set()
         if raw_exclude is not None:
@@ -5308,7 +5386,7 @@ class MultiTenantPlatformRuntime:
         use_live = payload.get('use_live_telemetry', False)
         if type(use_live) is not bool:
             raise ValueError('platform-routing-rule-evaluate-invalid-use-live-telemetry')
-        obs_latencies = self._routing_telemetry.observed_p50_by_offering() if use_live else None
+        obs_latencies = self._routing_telemetry.observed_p50_by_offering(force_sync=True) if use_live else None
         raw_exclude = payload.get('exclude_provider_ids')
         exclude_set: set[str] = set()
         if raw_exclude is not None:
@@ -5390,6 +5468,26 @@ class MultiTenantPlatformRuntime:
             else []
         )
         return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
+
+    def platform_get_routing_analytics(
+        self,
+        actor_principal_id: str,
+        *,
+        tenant_id: Optional[str] = None,
+        window_hours: Optional[int] = None,
+    ) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:audit:read')
+        clean_tenant, clean_hours = self._validate_routing_analytics_query(
+            tenant_id=tenant_id,
+            window_hours=window_hours,
+        )
+        cp = self._get_control_plane_store(create=False)
+        summary = (
+            cp.summarize_routing_decisions(tenant_id=clean_tenant, window_hours=clean_hours)
+            if (cp is not None and hasattr(cp, 'summarize_routing_decisions'))
+            else self._empty_routing_analytics(tenant_id=clean_tenant, window_hours=clean_hours)
+        )
+        return {'analytics': summary, 'maturity': _honest_maturity()}
 
     def runtime_counts(self) -> dict:
         with self._registry_lock:
@@ -5854,6 +5952,7 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/routing/catalog': _op('/v1/tenants/{tenant_id}/routing/catalog', 'get', 'Tenant-scoped zero-secret discovery of enabled model roles, offerings, auto-routing rules, and task tags (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
         '/v1/tenants/{tenant_id}/routing/explain': _op('/v1/tenants/{tenant_id}/routing/explain', 'post', 'Pre-flight dry-run explanation of deterministic CT42 model routing and rule selection for a tenant caller (requires X-Veronica-Sig-Version: 2)', responses=auth_responses, request_body_schema='TenantRoutingExplainRequest'),
         '/v1/tenants/{tenant_id}/routing/decisions': _op('/v1/tenants/{tenant_id}/routing/decisions', 'get', 'List tenant-scoped zero-PII routing decision execution logs (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/routing/analytics': _op('/v1/tenants/{tenant_id}/routing/analytics', 'get', 'Aggregated zero-PII routing analytics (success/failover rates, P50/P95 latency, rule & model distribution) scoped to caller tenant (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway (sync & stream=true SSE) enforcing BP03 budget reservation, allowlist, RBAC, and audit', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='OpenAiChatCompletionsRequest'),
         '/v1/tenants/{tenant_id}/openai/v1/responses': _op('/v1/tenants/{tenant_id}/openai/v1/responses', 'post', 'OpenAI Responses API stateless subset (sync & stream=true SSE; requires X-Veronica-Sig-Version: 2; rejects store/background/hosted tools)', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='OpenAiResponsesRequest'),
         '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host supporting revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
@@ -5925,6 +6024,7 @@ def build_openapi_schema() -> dict:
         },
         '/v1/platform/routing-rules/evaluate': _plat_op('/v1/platform/routing-rules/evaluate', 'post', 'Dry-run evaluate governed deterministic auto-routing rules and resolve target offering for request features', request_body_schema='EvaluateRoutingRulesRequest'),
         '/v1/platform/routing-decisions': _plat_op('/v1/platform/routing-decisions', 'get', 'List zero-PII persisted routing decision execution logs across tenants (filterable by tenant_id, outcome, limit)'),
+        '/v1/platform/routing-analytics': _plat_op('/v1/platform/routing-analytics', 'get', 'Aggregated zero-PII routing analytics across tenants (filterable by tenant_id, window_hours)'),
     }
     schemas = {
         'EmptyObjectRequest': {
@@ -6548,6 +6648,19 @@ def dispatch_platform_request(
                 outcome=_q1('outcome'),
                 limit=limit,
             )
+        if len(parts) == 3 and parts[2] == 'routing-analytics':
+            raw_wh = _q1('window_hours')
+            wh_val: Optional[int] = None
+            if raw_wh is not None:
+                try:
+                    wh_val = int(raw_wh)
+                except ValueError as exc:
+                    raise ValueError('control-plane-analytics-invalid-window-hours') from exc
+            return 200, runtime.platform_get_routing_analytics(
+                actor_principal_id,
+                tenant_id=_q1('tenant_id'),
+                window_hours=wh_val,
+            )
         return None
 
     body = payload if payload is not None else {}
@@ -6981,6 +7094,34 @@ def _make_multitenant_handler(
                             parts[2],
                             outcome=outcome_f,
                             limit=lim_val,
+                        ),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/routing/analytics
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'routing'
+                    and parts[4] == 'analytics'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    raw_wh = qs.get('window_hours', [None])[0]
+                    wh_val: Optional[int] = None
+                    if raw_wh is not None:
+                        try:
+                            wh_val = int(raw_wh)
+                        except ValueError as exc:
+                            raise ValueError('control-plane-analytics-invalid-window-hours') from exc
+                    self._send_json(
+                        200,
+                        runtime.get_tenant_routing_analytics(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            window_hours=wh_val,
                         ),
                     )
                     return

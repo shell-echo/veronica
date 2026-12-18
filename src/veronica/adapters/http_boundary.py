@@ -608,6 +608,32 @@ class MultiTenantAsgiAdapter:
                     ),
                 )
             if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'routing'
+                and parts[4] == 'analytics'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
+                raw_wh = qs.get('window_hours', [None])[0]
+                wh_val: Optional[int] = None
+                if raw_wh is not None:
+                    try:
+                        wh_val = int(raw_wh)
+                    except ValueError as exc:
+                        raise ValueError('control-plane-analytics-invalid-window-hours') from exc
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_tenant_routing_analytics(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        window_hours=wh_val,
+                    ),
+                )
+            if (
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'

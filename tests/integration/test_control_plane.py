@@ -3311,6 +3311,317 @@ class TestEnterpriseControlPlane(unittest.TestCase):
             finally:
                 rt.close()
 
+    def test_phase5_shared_telemetry_convergence_and_routing_analytics(self) -> None:
+        """Phase 5 end-to-end: multi-replica shared offering telemetry convergence, cleanup, and zero-PII routing analytics."""
+        from veronica.adapters.control_plane_boundary import PostgresControlPlaneStore, SqliteControlPlaneStore
+        from veronica.adapters.http_boundary import HttpAdapterRequest
+        from veronica.adapters.llm_provider_boundary import ModelRoutingTelemetry
+
+        # 0. Verify PostgresControlPlaneStore parity for Phase 5 methods.
+        for meth in (
+            'record_offering_telemetry_sample',
+            'list_offering_telemetry_snapshots',
+            'summarize_routing_decisions',
+        ):
+            self.assertTrue(callable(getattr(PostgresControlPlaneStore, meth, None)), f'missing PG method {meth}')
+
+        with tempfile.TemporaryDirectory(prefix='veronica-phase5-') as td:
+            root = Path(td)
+            shared_cp = SqliteControlPlaneStore(root / 'shared_cp')
+            plat_pol = StaticPlatformAdminPolicy({
+                'plat-admin': ('platform_admin',),
+                'plat-auditor': ('platform_auditor',),
+            })
+            rt_a = MultiTenantPlatformRuntime(
+                root / 'replica_a',
+                platform_admin_policy=plat_pol,
+                control_plane_store=shared_cp,
+            )
+            rt_b = MultiTenantPlatformRuntime(
+                root / 'replica_b',
+                platform_admin_policy=plat_pol,
+                control_plane_store=shared_cp,
+            )
+            try:
+                app_a = MultiTenantAsgiAdapter(rt_a, signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(_TEST_SECRET)))
+                app_b = MultiTenantAsgiAdapter(rt_b, signature_verifier=HmacSignatureAdapter(InterserviceAuthVerifier(_TEST_SECRET)))
+
+                for t_doc in (
+                    {'tenant_id': 'acme', 'display_name': 'Acme P5'},
+                    {'tenant_id': 'beta', 'display_name': 'Beta P5'},
+                ):
+                    st, _ = _json_req(app_a, 'POST', '/v1/platform/tenants', principal_id='plat-admin', payload=t_doc)
+                    self.assertEqual(st, 201)
+
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/platform/providers', principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'prov-p5-stub',
+                        'display_name': 'Shared Stub P5',
+                        'provider_kind': 'stub',
+                        'models': ['m-decl-fast', 'm-decl-slow'],
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                for off in (
+                    {
+                        'offering_id': 'off-p5-fast',
+                        'provider_id': 'prov-p5-stub',
+                        'model_id': 'm-decl-fast',
+                        'display_name': 'Declared Fast (Actually Slow)',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                        'latency_ms_p50': 80,
+                    },
+                    {
+                        'offering_id': 'off-p5-slow',
+                        'provider_id': 'prov-p5-stub',
+                        'model_id': 'm-decl-slow',
+                        'display_name': 'Declared Slow (Actually Fast)',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                        'latency_ms_p50': 900,
+                    },
+                ):
+                    st, _ = _json_req(app_a, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201)
+
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin',
+                    payload={
+                        'rule_id': 'rule-p5-low-lat',
+                        'display_name': 'Lowest Latency Rule',
+                        'priority': 10,
+                        'match': {'task_tag': 'low_lat'},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'lowest_latency',
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                # 1. Replica A writes 4 latency samples -> Replica B (cold!) immediately converges on live P50!
+                for _ in range(4):
+                    rt_a._routing_telemetry.record_attempt(
+                        offering_id='off-p5-fast',
+                        provider_id='prov-p5-stub',
+                        model_id='m-decl-fast',
+                        latency_ms=1400,
+                        success=True,
+                    )
+                    rt_a._routing_telemetry.record_attempt(
+                        offering_id='off-p5-slow',
+                        provider_id='prov-p5-stub',
+                        model_id='m-decl-slow',
+                        latency_ms=35,
+                        success=True,
+                    )
+
+                st, off_list_b = _json_req(app_b, 'GET', '/v1/platform/model-offerings', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                by_id_b = {o['offering_id']: o for o in off_list_b['items']}
+                self.assertEqual(by_id_b['off-p5-fast']['live_telemetry']['observed_latency_ms_p50'], 1400)
+                self.assertEqual(by_id_b['off-p5-slow']['live_telemetry']['observed_latency_ms_p50'], 35)
+
+                # Replica B routes lowest_latency directly to off-p5-slow using Replica A's shared telemetry!
+                st, _ = _json_req(
+                    app_b, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p5-b',
+                        'allowed_models': ['m-decl-fast', 'm-decl-slow'],
+                        'budget_token_limit': 10000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+                st, turn_b = _json_req(
+                    app_b, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p5-b',
+                        'work_order_id': 'wo-p5-1',
+                        'auto_route': True,
+                        'task_tag': 'low_lat',
+                        'messages': [{'role': 'user', 'content': 'converged telemetry route'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(turn_b['response']['model'], 'm-decl-slow')
+                self.assertEqual(turn_b['model_resolution']['offering_id'], 'off-p5-slow')
+
+                # 2. Rebinding offering model_id on Replica A clears shared DB telemetry -> Replica B sees None & anti-orphan holds!
+                st, _ = _json_req(
+                    app_a, 'PATCH', '/v1/platform/model-offerings/off-p5-fast', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'model_id': 'm-decl-slow', 'reason': 'rebind-model'},
+                )
+                self.assertEqual(st, 200)
+                st, off_b_rebound = _json_req(app_b, 'GET', '/v1/platform/model-offerings/off-p5-fast', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertIsNone(off_b_rebound['offering']['live_telemetry'])
+                # Late in-flight sample with old model_id must NOT insert orphan snapshot!
+                orphan_tel = shared_cp.record_offering_telemetry_sample(
+                    'off-p5-fast',
+                    provider_id='prov-p5-stub',
+                    model_id='m-decl-fast',
+                    latency_ms=500,
+                    success=True,
+                )
+                self.assertIsNone(orphan_tel)
+
+                # 3. Zero-PII Routing Analytics (Platform & Tenant isolation, Sig v2, window_hours validation).
+                shared_cp.record_routing_decision(
+                    tenant_id='acme',
+                    principal_id='alice',
+                    execution_surface='sse',
+                    requested_mode='auto_route',
+                    matched_rule_id='rule-p5-low-lat',
+                    executed_model_id='m-decl-slow',
+                    failover_used=True,
+                    executed_latency_ms=80,
+                    outcome='succeeded',
+                )
+                shared_cp.record_routing_decision(
+                    tenant_id='acme',
+                    principal_id='alice',
+                    execution_surface='sync',
+                    requested_mode='auto_route',
+                    outcome='rejected',
+                    error_code='routing-rule-evaluation-failed:no-rule-matched',
+                )
+                shared_cp.record_routing_decision(
+                    tenant_id='beta',
+                    principal_id='bob',
+                    execution_surface='sync',
+                    requested_mode='explicit_model',
+                    executed_model_id='m-beta-only',
+                    executed_latency_ms=250,
+                    outcome='succeeded',
+                )
+
+                st, ana_acme = _json_req(
+                    app_b, 'GET', '/v1/tenants/acme/routing/analytics?window_hours=24',
+                    principal_id='alice', tenant_id='acme',
+                )
+                self.assertEqual(st, 200)
+                a_doc = ana_acme['analytics']
+                self.assertEqual(a_doc['tenant_id'], 'acme')
+                self.assertEqual(a_doc['window_hours'], 24)
+                self.assertEqual(a_doc['total_decisions'], 3)
+                self.assertEqual(a_doc['succeeded_count'], 2)
+                self.assertEqual(a_doc['rejected_count'], 1)
+                self.assertEqual(a_doc['failover_count'], 1)
+                self.assertEqual(a_doc['by_rule'][0]['rule_id'], 'rule-p5-low-lat')
+                self.assertEqual(a_doc['by_rule'][0]['count'], 2)
+                self.assertFalse(any(m['model_id'] == 'm-beta-only' for m in a_doc['by_model']))
+
+                st, ana_plat = _json_req(app_a, 'GET', '/v1/platform/routing-analytics?window_hours=24', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(ana_plat['analytics']['total_decisions'], 4)
+                self.assertTrue(any(m['model_id'] == 'm-beta-only' for m in ana_plat['analytics']['by_model']))
+
+                # Sig v1 rejected on /routing/analytics (401); invalid window_hours fails closed (400) even when cp=None.
+                v1_hdrs = sign_interservice_headers(
+                    _TEST_SECRET, 'GET', '/v1/tenants/acme/routing/analytics', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice'},
+                    sig_version=1,
+                )
+                v1_resp = app_a.handle_request(HttpAdapterRequest('GET', '/v1/tenants/acme/routing/analytics', tuple(v1_hdrs.items()), b''))
+                self.assertEqual(v1_resp.status_code, 401)
+                st, _ = _json_req(app_a, 'GET', '/v1/platform/routing-analytics?window_hours=9999', principal_id='plat-auditor')
+                self.assertEqual(st, 400)
+                st, _ = _json_req(app_a, 'GET', '/v1/tenants/acme/routing/analytics?window_hours=0', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 400)
+
+                fresh_rt = MultiTenantPlatformRuntime(root / 'fresh_p5_no_cp')
+                try:
+                    with self.assertRaisesRegex(ValueError, 'control-plane-analytics-invalid-window-hours'):
+                        fresh_rt.get_tenant_routing_analytics('acme', 'alice', 'acme', window_hours=9999)
+                finally:
+                    fresh_rt.close()
+
+                # 4. ModelRoutingTelemetry outage backoff & _mutation_gen race guard.
+                getter_hits = 0
+
+                def _broken_tel_store() -> Any:
+                    nonlocal getter_hits
+                    getter_hits += 1
+                    raise RuntimeError('pg-telemetry-outage')
+
+                outage_tel = ModelRoutingTelemetry(store_getter=_broken_tel_store, sync_ttl_seconds=60.0)
+                self.assertEqual(outage_tel.observed_p50_by_offering(), {})
+                self.assertEqual(outage_tel.observed_p50_by_offering(), {})
+                self.assertEqual(getter_hits, 1)
+
+                # 5. P1-1: Anti-orphan None from DB must NOT resurrect deleted/rebound offering in local RAM!
+                rt_b._routing_telemetry.record_attempt(
+                    offering_id='off-p5-fast',
+                    provider_id='prov-p5-stub',
+                    model_id='m-decl-fast',  # stale model_id after rebind to m-decl-slow
+                    latency_ms=999,
+                    success=True,
+                )
+                self.assertIsNone(rt_b._routing_telemetry.offering_snapshot('off-p5-fast'))
+
+                # 6. P1-2: Concurrent forget_offering & out-of-order remote_snap regression guards.
+                class _RacyTelStore:
+                    def __init__(self) -> None:
+                        self.tel: Optional[ModelRoutingTelemetry] = None
+                        self.calls = 0
+
+                    def list_offering_telemetry_snapshots(self) -> dict:
+                        return {}
+
+                    def record_offering_telemetry_sample(self, oid: str, **kwargs: Any) -> Optional[dict]:
+                        self.calls += 1
+                        if self.calls == 1 and self.tel is not None:
+                            # Forget offering while DB write is in flight.
+                            self.tel.forget_offering(oid)
+                            return {'provider_id': 'p', 'model_id': 'm', 'samples': [50], 'success_count': 1, 'failure_count': 0, 'failover_in_count': 0}
+                        if self.calls == 2:
+                            return {'provider_id': 'p', 'model_id': 'm', 'samples': [10, 20], 'success_count': 2, 'failure_count': 0, 'failover_in_count': 0}
+                        # Out-of-order older snapshot (total=1 < local total=2) must NOT regress local cache!
+                        return {'provider_id': 'p', 'model_id': 'm', 'samples': [999], 'success_count': 1, 'failure_count': 0, 'failover_in_count': 0}
+
+                rtel_store = _RacyTelStore()
+                rtel = ModelRoutingTelemetry(store_getter=lambda: rtel_store, sync_ttl_seconds=60.0)
+                rtel_store.tel = rtel
+                rtel.record_attempt(offering_id='o-race', provider_id='p', model_id='m', latency_ms=50, success=True)
+                self.assertIsNone(rtel.offering_snapshot('o-race'))
+                rtel.record_attempt(offering_id='o-race', provider_id='p', model_id='m', latency_ms=20, success=True)
+                rtel.record_attempt(offering_id='o-race', provider_id='p', model_id='m', latency_ms=999, success=True)
+                snap_race = rtel.offering_snapshot('o-race')
+                self.assertIsNotNone(snap_race)
+                assert snap_race is not None
+                self.assertEqual(snap_race['success_count'], 2)
+
+                # 7. P1-3: failover_rate stays in [0.0, 1.0] even when failover attempts fail!
+                from veronica.adapters.control_plane_boundary import _aggregate_routing_decision_rows
+                agg_fail_fo = _aggregate_routing_decision_rows(
+                    [
+                        ('sync', 'auto_route', 'r1', 'text_chat', 'm1', True, 40, 'failed'),
+                        ('sync', 'auto_route', 'r1', 'text_chat', 'm1', True, 50, 'failed'),
+                    ],
+                    tenant_id='acme',
+                    window_hours=24,
+                )
+                self.assertEqual(agg_fail_fo['failover_count'], 2)
+                self.assertEqual(agg_fail_fo['failover_rate'], 1.0)
+                agg_mixed_fo = _aggregate_routing_decision_rows(
+                    [
+                        ('sync', 'auto_route', 'r1', 'text_chat', 'm1', True, 40, 'succeeded'),
+                        ('sync', 'auto_route', 'r1', 'text_chat', 'm1', True, 50, 'failed'),
+                    ],
+                    tenant_id='acme',
+                    window_hours=24,
+                )
+                self.assertLessEqual(agg_mixed_fo['failover_rate'], 1.0)
+                self.assertEqual(agg_mixed_fo['failover_rate'], 1.0)
+            finally:
+                rt_a.close()
+                rt_b.close()
+                shared_cp.close()
+
 
 if __name__ == '__main__':
     unittest.main()

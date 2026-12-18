@@ -1605,7 +1605,11 @@ class ProviderCircuitBreaker:
 
 
 class ModelRoutingTelemetry:
-    """Thread-safe zero-PII sliding-window latency and routing execution telemetry collector."""
+    """Thread-safe zero-PII sliding-window latency and routing execution telemetry collector.
+
+    Supports optional multi-replica persistence via `store_getter` with write-through
+    sample merging, TTL read-through sync, `_mutation_gen` race protection, and DB outage backoff.
+    """
 
     def __init__(
         self,
@@ -1613,18 +1617,91 @@ class ModelRoutingTelemetry:
         window_size: int = 64,
         min_samples_for_routing: int = 3,
         max_offerings: int = 2048,
+        store_getter: Optional[Callable[[], Any]] = None,
+        sync_ttl_seconds: float = 1.0,
+        clock_fn: Optional[Callable[[], float]] = None,
     ) -> None:
         _require(type(window_size) is int and 4 <= window_size <= 512, 'telemetry-invalid-window-size')
         _require(type(min_samples_for_routing) is int and 1 <= min_samples_for_routing <= window_size, 'telemetry-invalid-min-samples')
         _require(type(max_offerings) is int and 1 <= max_offerings <= 65536, 'telemetry-invalid-max-offerings')
+        _require(
+            not isinstance(sync_ttl_seconds, bool)
+            and isinstance(sync_ttl_seconds, (int, float))
+            and math.isfinite(float(sync_ttl_seconds))
+            and float(sync_ttl_seconds) >= 0.0,
+            'telemetry-invalid-sync-ttl',
+        )
         self._window_size = window_size
         self._min_samples = min_samples_for_routing
         self._max_offerings = max_offerings
+        self._store_getter = store_getter
+        self._sync_ttl = float(sync_ttl_seconds)
+        self._clock = clock_fn or time.monotonic
         self._lock = threading.Lock()
         self._offerings: Dict[str, Dict[str, Any]] = {}
         self._failovers_total = 0
         self._auto_routed_total = 0
         self._rule_rejections_total = 0
+        self._last_sync: float = -math.inf
+        self._mutation_gen: int = 0
+        self._forget_gen: int = 0
+
+    @staticmethod
+    def _clean_samples(raw_samples: Any, *, max_len: int) -> List[int]:
+        if not isinstance(raw_samples, list):
+            return []
+        cleaned: List[int] = []
+        for x in raw_samples:
+            if isinstance(x, bool) or not isinstance(x, (int, float)):
+                continue
+            fv = float(x)
+            if not math.isfinite(fv):
+                continue
+            cleaned.append(max(1, min(3_600_000, int(round(fv)))))
+        return cleaned[-max_len:]
+
+    def _sync_from_store(self, *, force: bool = False) -> None:
+        if self._store_getter is None:
+            return
+        now = float(self._clock())
+        with self._lock:
+            if not force and (now - self._last_sync) < self._sync_ttl:
+                return
+            gen_before = self._mutation_gen
+        try:
+            store = self._store_getter()
+            if store is None or not hasattr(store, 'list_offering_telemetry_snapshots'):
+                return
+            remote = store.list_offering_telemetry_snapshots()
+        except Exception:
+            with self._lock:
+                if self._mutation_gen == gen_before:
+                    self._last_sync = now
+            return
+        if not isinstance(remote, dict):
+            return
+        ordered_items = sorted(
+            ((str(oid), snap) for oid, snap in remote.items() if isinstance(snap, dict)),
+            key=lambda kv: (str(kv[1].get('updated_at', '')), kv[0]),
+            reverse=True,
+        )
+        with self._lock:
+            if self._mutation_gen != gen_before:
+                return
+            refreshed: Dict[str, Dict[str, Any]] = {}
+            for oid, snap in ordered_items[: self._max_offerings]:
+                clean_s = self._clean_samples(snap.get('samples'), max_len=self._window_size)
+                refreshed[oid] = {
+                    'provider_id': str(snap.get('provider_id', '')),
+                    'model_id': str(snap.get('model_id', '')),
+                    'success_count': max(0, int(snap.get('success_count', 0))),
+                    'failure_count': max(0, int(snap.get('failure_count', 0))),
+                    'failover_in_count': max(0, int(snap.get('failover_in_count', 0))),
+                    'samples': deque(clean_s, maxlen=self._window_size),
+                    'last_observed_unix': now,
+                }
+            self._offerings = refreshed
+            self._last_sync = now
 
     def record_attempt(
         self,
@@ -1645,8 +1722,41 @@ class ModelRoutingTelemetry:
             'telemetry-invalid-latency-ms',
         )
         lat = max(1, int(round(float(latency_ms))))
-        now = time.time()
+        now = float(self._clock())
         with self._lock:
+            forget_gen_before = self._forget_gen
+        remote_snap: Optional[dict] = None
+        store_rejected = False
+        if self._store_getter is not None:
+            try:
+                store = self._store_getter()
+                if store is not None and hasattr(store, 'record_offering_telemetry_sample'):
+                    remote_snap = store.record_offering_telemetry_sample(
+                        offering_id,
+                        provider_id=provider_id,
+                        model_id=model_id,
+                        latency_ms=lat,
+                        success=bool(success),
+                        failover_used=bool(failover_used),
+                        window_size=self._window_size,
+                    )
+                    if remote_snap is None:
+                        store_rejected = True
+            except Exception:
+                remote_snap = None
+        with self._lock:
+            self._mutation_gen += 1
+            if store_rejected:
+                existing = self._offerings.get(offering_id)
+                if existing is not None and existing['provider_id'] == provider_id and existing['model_id'] == model_id:
+                    self._offerings.pop(offering_id, None)
+                self._last_sync = -math.inf
+                return
+            if self._forget_gen != forget_gen_before:
+                self._last_sync = -math.inf
+                if success and failover_used:
+                    self._failovers_total += 1
+                return
             ent = self._offerings.get(offering_id)
             if ent is None:
                 while len(self._offerings) >= self._max_offerings:
@@ -1673,20 +1783,38 @@ class ModelRoutingTelemetry:
                 ent['failover_in_count'] = 0
                 ent['samples'].clear()
             ent['last_observed_unix'] = now
-            if success:
-                ent['success_count'] = int(ent['success_count']) + 1
-                ent['samples'].append(lat)
-                if failover_used:
-                    ent['failover_in_count'] = int(ent['failover_in_count']) + 1
+            if isinstance(remote_snap, dict):
+                r_succ = max(0, int(remote_snap.get('success_count', 0)))
+                r_fail = max(0, int(remote_snap.get('failure_count', 0)))
+                local_total = int(ent['success_count']) + int(ent['failure_count'])
+                if (r_succ + r_fail) >= local_total:
+                    clean_s = self._clean_samples(remote_snap.get('samples'), max_len=self._window_size)
+                    ent['provider_id'] = str(remote_snap.get('provider_id', provider_id))
+                    ent['model_id'] = str(remote_snap.get('model_id', model_id))
+                    ent['success_count'] = r_succ
+                    ent['failure_count'] = r_fail
+                    ent['failover_in_count'] = max(0, int(remote_snap.get('failover_in_count', 0)))
+                    ent['samples'] = deque(clean_s, maxlen=self._window_size)
+                if success and failover_used:
                     self._failovers_total += 1
             else:
-                ent['failure_count'] = int(ent['failure_count']) + 1
+                if success:
+                    ent['success_count'] = int(ent['success_count']) + 1
+                    ent['samples'].append(lat)
+                    if failover_used:
+                        ent['failover_in_count'] = int(ent['failover_in_count']) + 1
+                        self._failovers_total += 1
+                else:
+                    ent['failure_count'] = int(ent['failure_count']) + 1
 
     def forget_offering(self, offering_id: str) -> None:
         if not offering_id:
             return
         with self._lock:
+            self._mutation_gen += 1
+            self._forget_gen += 1
             self._offerings.pop(offering_id, None)
+            self._last_sync = -math.inf
 
     def record_auto_route(self, *, matched: bool) -> None:
         with self._lock:
@@ -1720,19 +1848,31 @@ class ModelRoutingTelemetry:
             'error_rate': round(fail / total, 4) if total > 0 else 0.0,
         }
 
-    def offering_snapshot(self, offering_id: str) -> Optional[dict]:
+    def offering_snapshot(self, offering_id: str, *, force_sync: bool = False) -> Optional[dict]:
+        self._sync_from_store(force=force_sync)
         with self._lock:
             ent = self._offerings.get(offering_id)
             if ent is None:
                 return None
             return self._format_entry(ent)
 
-    def observed_p50_by_offering(self, *, min_samples: Optional[int] = None) -> Dict[str, int]:
+    def all_offering_snapshots(self, *, force_sync: bool = True) -> Dict[str, dict]:
+        self._sync_from_store(force=force_sync)
+        with self._lock:
+            return {oid: self._format_entry(ent) for oid, ent in sorted(self._offerings.items())}
+
+    def observed_p50_by_offering(
+        self,
+        *,
+        min_samples: Optional[int] = None,
+        force_sync: bool = False,
+    ) -> Dict[str, int]:
         if min_samples is None:
             threshold = self._min_samples
         else:
             _require(type(min_samples) is int and min_samples >= 1, 'telemetry-invalid-min-samples')
             threshold = min_samples
+        self._sync_from_store(force=force_sync)
         out: Dict[str, int] = {}
         with self._lock:
             for oid, ent in self._offerings.items():
@@ -1752,7 +1892,8 @@ class ModelRoutingTelemetry:
                 'tracked_offerings': len(self._offerings),
             }
 
-    def summary(self) -> dict:
+    def summary(self, *, force_sync: bool = False) -> dict:
+        self._sync_from_store(force=force_sync)
         with self._lock:
             offerings_map = {oid: self._format_entry(self._offerings[oid]) for oid in sorted(self._offerings)}
             return {

@@ -390,6 +390,17 @@ export const enMessages = {
   'admin.offerings.colDecisionOutcome': 'Outcome / Latency',
   'admin.offerings.decisionsFailoverBadge': 'FAILOVER',
   'admin.offerings.decisionsEmpty': 'No routing decisions recorded yet.',
+  'admin.offerings.decisionsWindowAll': 'Window: all',
+  'admin.offerings.decisionsWindow1h': 'Window: 1h',
+  'admin.offerings.decisionsWindow24h': 'Window: 24h',
+  'admin.offerings.decisionsWindow7d': 'Window: 7d',
+  'admin.offerings.kpiTotalRouted': 'Total Routed',
+  'admin.offerings.kpiSuccessRate': 'Success Rate',
+  'admin.offerings.kpiFailoverRate': 'Failover Rate',
+  'admin.offerings.kpiFailoverCount': '{count} failover(s)',
+  'admin.offerings.kpiLatency': 'Observed P50 Latency',
+  'admin.offerings.kpiTopRules': 'Top Matched Rules',
+  'admin.offerings.kpiTopModels': 'Top Executed Models',
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

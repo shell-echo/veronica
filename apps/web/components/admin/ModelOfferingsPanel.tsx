@@ -113,6 +113,31 @@ interface RoutingDecisionRecord {
   created_at: string;
 }
 
+interface RoutingAnalyticsSummary {
+  tenant_id: string | null;
+  window_hours: number | null;
+  total_decisions: number;
+  succeeded_count: number;
+  failed_count: number;
+  rejected_count: number;
+  failover_count: number;
+  success_rate: number;
+  failover_rate: number;
+  avg_latency_ms: number | null;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  by_rule: Array<{ rule_id: string; count: number; failover_count: number; avg_latency_ms: number | null }>;
+  by_model: Array<{
+    model_id: string;
+    count: number;
+    succeeded_count: number;
+    failed_count: number;
+    avg_latency_ms: number | null;
+  }>;
+  by_surface: Record<string, number>;
+  by_mode: Record<string, number>;
+}
+
 interface ProviderOption {
   provider_id: string;
   display_name: string;
@@ -208,10 +233,25 @@ export function ModelOfferingsPanel({
   const [offerings, setOfferings] = useState<ModelOfferingRecord[]>([]);
   const [rules, setRules] = useState<RoutingRuleRecord[]>([]);
   const [decisions, setDecisions] = useState<RoutingDecisionRecord[]>([]);
+  const [analytics, setAnalytics] = useState<RoutingAnalyticsSummary | null>(null);
   const [decTenantFilter, setDecTenantFilter] = useState('');
   const [decOutcomeFilter, setDecOutcomeFilter] = useState<'' | 'succeeded' | 'failed' | 'rejected'>('');
-  const decFiltersRef = useRef<{ tenant: string; outcome: string }>({ tenant: '', outcome: '' });
+  const [decWindowFilter, setDecWindowFilter] = useState<'' | '1' | '24' | '168'>('24');
+  const decFiltersRef = useRef<{ tenant: string; outcome: string; window: string }>({
+    tenant: '',
+    outcome: '',
+    window: '24',
+  });
   const decReqSeqRef = useRef(0);
+
+  // Inline edit state for auto-routing rules
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const [savingRuleId, setSavingRuleId] = useState<string | null>(null);
+  const [editRulePriority, setEditRulePriority] = useState('50');
+  const [editRuleStrategy, setEditRuleStrategy] = useState<'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity'>('priority');
+  const [editRuleTier, setEditRuleTier] = useState('');
+  const [editRuleMaxCost, setEditRuleMaxCost] = useState('');
+  const [editRuleMaxLatency, setEditRuleMaxLatency] = useState('');
 
   // Offering creation form
   const [offId, setOffId] = useState('');
@@ -310,27 +350,42 @@ export function ModelOfferingsPanel({
     onErrorRef.current = onError;
   }, [onError]);
 
-  const loadDecisions = useCallback(async (tenantFilter?: string, outcomeFilter?: string) => {
+  const loadDecisions = useCallback(async (tenantFilter?: string, outcomeFilter?: string, windowFilter?: string) => {
     const seq = ++decReqSeqRef.current;
-    const params = new URLSearchParams({ limit: '100' });
+    const decParams = new URLSearchParams({ limit: '100' });
+    const anaParams = new URLSearchParams();
     const cleanTenant = (tenantFilter ?? '').trim();
     const cleanOutcome = (outcomeFilter ?? '').trim();
-    if (cleanTenant) params.set('tenant_id', cleanTenant);
-    if (cleanOutcome) params.set('outcome', cleanOutcome);
-    const decRes = await apiJson<{ items?: RoutingDecisionRecord[] }>(
-      `/api/platform/routing-decisions?${params.toString()}`,
-    );
+    const cleanWindow = (windowFilter ?? '').trim();
+    if (cleanTenant) {
+      decParams.set('tenant_id', cleanTenant);
+      anaParams.set('tenant_id', cleanTenant);
+    }
+    if (cleanOutcome) decParams.set('outcome', cleanOutcome);
+    if (cleanWindow) anaParams.set('window_hours', cleanWindow);
+    const anaQuery = anaParams.toString();
+    const [decRes, anaRes] = await Promise.all([
+      apiJson<{ items?: RoutingDecisionRecord[] }>(`/api/platform/routing-decisions?${decParams.toString()}`),
+      apiJson<{ analytics?: RoutingAnalyticsSummary }>(
+        `/api/platform/routing-analytics${anaQuery ? `?${anaQuery}` : ''}`,
+      ),
+    ]);
     if (seq !== decReqSeqRef.current) return;
     if (decRes.ok) {
       setDecisions(decRes.data.items ?? []);
     } else if (decRes.status !== 403) {
       onErrorRef.current(decRes.error ?? `load-routing-decisions-failed (${decRes.status})`);
     }
+    if (anaRes.ok && anaRes.data.analytics) {
+      setAnalytics(anaRes.data.analytics);
+    } else if (anaRes.status !== 403) {
+      onErrorRef.current(anaRes.error ?? `load-routing-analytics-failed (${anaRes.status})`);
+    }
   }, []);
 
   useEffect(() => {
-    decFiltersRef.current = { tenant: decTenantFilter, outcome: decOutcomeFilter };
-  }, [decTenantFilter, decOutcomeFilter]);
+    decFiltersRef.current = { tenant: decTenantFilter, outcome: decOutcomeFilter, window: decWindowFilter };
+  }, [decTenantFilter, decOutcomeFilter, decWindowFilter]);
 
   const loadAll = useCallback(async () => {
     const [rolesRes, offRes, rulesRes] = await Promise.all([
@@ -359,7 +414,7 @@ export function ModelOfferingsPanel({
     } else {
       onErrorRef.current(rulesRes.error ?? `load-routing-rules-failed (${rulesRes.status})`);
     }
-    await loadDecisions(decFiltersRef.current.tenant, decFiltersRef.current.outcome);
+    await loadDecisions(decFiltersRef.current.tenant, decFiltersRef.current.outcome, decFiltersRef.current.window);
   }, [loadDecisions]);
 
   useEffect(() => {
@@ -622,6 +677,70 @@ export function ModelOfferingsPanel({
     setRuleSurface('any');
     setRuleEvaluation(null);
     await loadAll();
+  }
+
+  function startEditRule(rule: RoutingRuleRecord) {
+    setEditingRuleId(rule.rule_id);
+    setEditRulePriority(String(rule.priority));
+    setEditRuleStrategy(rule.selection_strategy);
+    setEditRuleTier(rule.required_tier ?? '');
+    setEditRuleMaxCost(rule.max_cost_per_1k_tokens != null ? String(rule.max_cost_per_1k_tokens) : '');
+    setEditRuleMaxLatency(rule.max_latency_ms != null ? String(rule.max_latency_ms) : '');
+  }
+
+  async function saveEditRule(rule: RoutingRuleRecord) {
+    if (savingRuleId === rule.rule_id) return;
+    const prioRaw = editRulePriority.trim();
+    const prioVal = prioRaw === '' ? rule.priority : Number(prioRaw);
+    if (!Number.isInteger(prioVal) || prioVal < 0) {
+      onError('invalid-rule-priority');
+      return;
+    }
+    let maxCostVal: number | null = null;
+    if (editRuleMaxCost.trim()) {
+      const parsedCost = Number(editRuleMaxCost.trim());
+      if (!Number.isFinite(parsedCost) || parsedCost < 0) {
+        onError('invalid-rule-max-cost');
+        return;
+      }
+      maxCostVal = parsedCost;
+    }
+    let maxLatVal: number | null = null;
+    if (editRuleMaxLatency.trim()) {
+      const parsedLat = Number(editRuleMaxLatency.trim());
+      if (!Number.isInteger(parsedLat) || parsedLat < 1) {
+        onError('invalid-rule-max-latency');
+        return;
+      }
+      maxLatVal = parsedLat;
+    }
+    const body: Record<string, unknown> = {
+      expected_version: rule.version,
+      priority: prioVal,
+      selection_strategy: editRuleStrategy,
+      required_tier: editRuleTier.trim() ? editRuleTier.trim().toLowerCase() : null,
+      max_cost_per_1k_tokens: maxCostVal,
+      max_latency_ms: maxLatVal,
+      reason: 'admin-inline-edit-routing-rule',
+    };
+    setSavingRuleId(rule.rule_id);
+    try {
+      const res = await apiJson(`/api/platform/routing-rules/${encodeURIComponent(rule.rule_id)}`, {
+        method: 'PATCH',
+        csrfToken: csrf,
+        body,
+      });
+      if (!res.ok) {
+        onError(res.error ?? 'update-routing-rule-failed');
+        return;
+      }
+      onNotice(t('admin.offerings.ruleUpdatedNotice', { id: rule.rule_id, version: rule.version + 1 }));
+      setEditingRuleId(null);
+      setRuleEvaluation(null);
+      await loadAll();
+    } finally {
+      setSavingRuleId(null);
+    }
   }
 
   async function toggleRuleEnabled(rule: RoutingRuleRecord) {
@@ -1505,6 +1624,7 @@ export function ModelOfferingsPanel({
                 <TableBody>
                   {rules.map((rule) => {
                     const m = rule.match || {};
+                    const isEditingRule = editingRuleId === rule.rule_id;
                     const predicates: string[] = [];
                     if (m.task_tag) predicates.push(`task_tag=${m.task_tag}`);
                     if (typeof m.has_tools === 'boolean') predicates.push(`has_tools=${String(m.has_tools)}`);
@@ -1519,9 +1639,20 @@ export function ModelOfferingsPanel({
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-xs font-semibold">{rule.rule_id}</span>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {t('admin.offerings.priorityBadge', { priority: rule.priority })}
-                            </Badge>
+                            {isEditingRule ? (
+                              <Input
+                                type="number"
+                                min={0}
+                                value={editRulePriority}
+                                onChange={(e) => setEditRulePriority(e.target.value)}
+                                className="h-6 w-20 font-mono text-[11px]"
+                                placeholder="prio"
+                              />
+                            ) : (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {t('admin.offerings.priorityBadge', { priority: rule.priority })}
+                              </Badge>
+                            )}
                             <Badge variant={rule.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
                               {rule.enabled ? t('common.enabled') : t('common.disabled')} · v{rule.version}
                             </Badge>
@@ -1550,54 +1681,127 @@ export function ModelOfferingsPanel({
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            <Badge variant="default" className="font-mono text-[10px]">
-                              {rule.target_model_role}
-                            </Badge>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {rule.selection_strategy}
-                            </Badge>
-                            {rule.required_tier && (
-                              <Badge variant="outline" className="font-mono text-[10px]">
-                                tier={rule.required_tier}
+                          {isEditingRule ? (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <NativeSelect
+                                value={editRuleStrategy}
+                                onChange={(e) =>
+                                  setEditRuleStrategy(
+                                    e.target.value as 'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity',
+                                  )
+                                }
+                                className="h-7 font-mono text-[11px]"
+                              >
+                                <option value="priority">priority</option>
+                                <option value="lowest_cost">lowest_cost</option>
+                                <option value="lowest_latency">lowest_latency</option>
+                                <option value="highest_capacity">highest_capacity</option>
+                              </NativeSelect>
+                              <Input
+                                value={editRuleTier}
+                                onChange={(e) => setEditRuleTier(e.target.value)}
+                                className="h-7 font-mono text-[11px]"
+                                placeholder="tier"
+                              />
+                              <Input
+                                type="number"
+                                min={0}
+                                step="0.0001"
+                                value={editRuleMaxCost}
+                                onChange={(e) => setEditRuleMaxCost(e.target.value)}
+                                className="h-7 font-mono text-[11px]"
+                                placeholder="max cost/1k"
+                              />
+                              <Input
+                                type="number"
+                                min={1}
+                                value={editRuleMaxLatency}
+                                onChange={(e) => setEditRuleMaxLatency(e.target.value)}
+                                className="h-7 font-mono text-[11px]"
+                                placeholder="max p50 ms"
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant="default" className="font-mono text-[10px]">
+                                {rule.target_model_role}
                               </Badge>
-                            )}
-                            {rule.min_context_window != null && rule.min_context_window > 0 && (
                               <Badge variant="outline" className="font-mono text-[10px]">
-                                ctx&gt;={rule.min_context_window.toLocaleString()}
+                                {rule.selection_strategy}
                               </Badge>
-                            )}
-                            {rule.max_cost_per_1k_tokens != null && (
-                              <Badge variant="outline" className="font-mono text-[10px]">
-                                cost&lt;=${Number(rule.max_cost_per_1k_tokens).toFixed(4)}
-                              </Badge>
-                            )}
-                            {rule.max_latency_ms != null && rule.max_latency_ms > 0 && (
-                              <Badge variant="outline" className="font-mono text-[10px]">
-                                p50&lt;={rule.max_latency_ms}ms
-                              </Badge>
-                            )}
-                          </div>
+                              {rule.required_tier && (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  tier={rule.required_tier}
+                                </Badge>
+                              )}
+                              {rule.min_context_window != null && rule.min_context_window > 0 && (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  ctx&gt;={rule.min_context_window.toLocaleString()}
+                                </Badge>
+                              )}
+                              {rule.max_cost_per_1k_tokens != null && (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  cost&lt;=${Number(rule.max_cost_per_1k_tokens).toFixed(4)}
+                                </Badge>
+                              )}
+                              {rule.max_latency_ms != null && rule.max_latency_ms > 0 && (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  p50&lt;={rule.max_latency_ms}ms
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">
                           {canWrite && (
                             <div className="inline-flex gap-1.5">
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="xs"
-                                onClick={() => void toggleRuleEnabled(rule)}
-                              >
-                                {rule.enabled ? t('common.disable') : t('common.enable')}
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="xs"
-                                onClick={() => void deleteRule(rule)}
-                              >
-                                {t('common.delete')}
-                              </Button>
+                              {isEditingRule ? (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    disabled={savingRuleId === rule.rule_id}
+                                    onClick={() => void saveEditRule(rule)}
+                                  >
+                                    {t('admin.offerings.saveBtn')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() => setEditingRuleId(null)}
+                                  >
+                                    {t('admin.offerings.cancelBtn')}
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => startEditRule(rule)}
+                                  >
+                                    {t('admin.offerings.editBtn')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="xs"
+                                    onClick={() => void toggleRuleEnabled(rule)}
+                                  >
+                                    {rule.enabled ? t('common.disable') : t('common.enable')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="xs"
+                                    onClick={() => void deleteRule(rule)}
+                                  >
+                                    {t('common.delete')}
+                                  </Button>
+                                </>
+                              )}
                             </div>
                           )}
                         </TableCell>
@@ -1949,9 +2153,93 @@ export function ModelOfferingsPanel({
         </Card>
       )}
 
-      {/* SUB-TAB 5: ZERO-PII ROUTING DECISIONS AUDIT TRAIL */}
+      {/* SUB-TAB 5: ZERO-PII ROUTING DECISIONS AUDIT TRAIL & ANALYTICS */}
       {subTab === 'decisions' && (
         <div className="space-y-4">
+          {analytics && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Card>
+                <CardContent className="p-3.5">
+                  <div className="text-[11px] text-muted-foreground">{t('admin.offerings.kpiTotalRouted')}</div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {analytics.total_decisions.toLocaleString()}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    ok={analytics.succeeded_count} · fail={analytics.failed_count} · rej={analytics.rejected_count}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3.5">
+                  <div className="text-[11px] text-muted-foreground">{t('admin.offerings.kpiSuccessRate')}</div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {(analytics.success_rate * 100).toFixed(1)}%
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    sync={analytics.by_surface.sync ?? 0} · sse={analytics.by_surface.sse ?? 0} · ws=
+                    {analytics.by_surface.ws ?? 0}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3.5">
+                  <div className="text-[11px] text-muted-foreground">{t('admin.offerings.kpiFailoverRate')}</div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {(analytics.failover_rate * 100).toFixed(1)}%
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    {t('admin.offerings.kpiFailoverCount', { count: analytics.failover_count })}
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3.5">
+                  <div className="text-[11px] text-muted-foreground">{t('admin.offerings.kpiLatency')}</div>
+                  <div className="mt-1 font-mono text-lg font-semibold">
+                    {analytics.p50_latency_ms != null ? `${analytics.p50_latency_ms}ms` : '--'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    p95={analytics.p95_latency_ms != null ? `${analytics.p95_latency_ms}ms` : '--'} · avg=
+                    {analytics.avg_latency_ms != null ? `${analytics.avg_latency_ms}ms` : '--'}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {analytics && (analytics.by_rule.length > 0 || analytics.by_model.length > 0) && (
+            <Card>
+              <CardContent className="grid grid-cols-1 gap-3 p-3.5 md:grid-cols-2">
+                <div>
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    {t('admin.offerings.kpiTopRules')}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {analytics.by_rule.slice(0, 6).map((r) => (
+                      <Badge key={r.rule_id} variant="secondary" className="font-mono text-[10px]">
+                        {r.rule_id} ×{r.count}
+                        {r.avg_latency_ms != null ? ` · ${r.avg_latency_ms}ms` : ''}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    {t('admin.offerings.kpiTopModels')}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {analytics.by_model.slice(0, 6).map((m) => (
+                      <Badge key={m.model_id} variant="outline" className="font-mono text-[10px]">
+                        {m.model_id} ×{m.count}
+                        {m.avg_latency_ms != null ? ` · ${m.avg_latency_ms}ms` : ''}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">{t('admin.offerings.decisionsCard')}</CardTitle>
@@ -1961,7 +2249,7 @@ export function ModelOfferingsPanel({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void loadDecisions(decTenantFilter, decOutcomeFilter);
+                  void loadDecisions(decTenantFilter, decOutcomeFilter, decWindowFilter);
                 }}
                 className="flex flex-wrap items-center gap-2"
               >
@@ -1982,6 +2270,16 @@ export function ModelOfferingsPanel({
                   <option value="succeeded">{t('admin.offerings.decisionsOutcomeSucceeded')}</option>
                   <option value="failed">{t('admin.offerings.decisionsOutcomeFailed')}</option>
                   <option value="rejected">{t('admin.offerings.decisionsOutcomeRejected')}</option>
+                </NativeSelect>
+                <NativeSelect
+                  value={decWindowFilter}
+                  onChange={(e) => setDecWindowFilter(e.target.value as '' | '1' | '24' | '168')}
+                  className="w-36 font-mono text-xs"
+                >
+                  <option value="">{t('admin.offerings.decisionsWindowAll')}</option>
+                  <option value="1">{t('admin.offerings.decisionsWindow1h')}</option>
+                  <option value="24">{t('admin.offerings.decisionsWindow24h')}</option>
+                  <option value="168">{t('admin.offerings.decisionsWindow7d')}</option>
                 </NativeSelect>
                 <Button type="submit" size="sm" variant="outline">
                   <RefreshCw className="size-3.5" /> {t('admin.offerings.decisionsFilterBtn')}

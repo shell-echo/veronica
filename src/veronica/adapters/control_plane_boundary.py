@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import ipaddress
 import json
@@ -835,6 +835,31 @@ class ControlPlaneStorePort(Protocol):
     ) -> List[dict]:
         ...
 
+    def summarize_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        window_hours: Optional[int] = None,
+        max_rows: int = 5000,
+    ) -> dict:
+        ...
+
+    def record_offering_telemetry_sample(
+        self,
+        offering_id: str,
+        *,
+        provider_id: str,
+        model_id: str,
+        latency_ms: int,
+        success: bool,
+        failover_used: bool = False,
+        window_size: int = 64,
+    ) -> Optional[dict]:
+        ...
+
+    def list_offering_telemetry_snapshots(self) -> Dict[str, dict]:
+        ...
+
     def close(self) -> None:
         ...
 
@@ -1241,6 +1266,213 @@ def _normalize_routing_decision_input(
         'error_code': _sanitize_error_code(error_code),
         'created_at': _utc_now_iso(),
         'max_rows': max_rows,
+    }
+
+
+def _telemetry_percentile(sorted_vals: List[int], pct: float) -> int:
+    if not sorted_vals:
+        return 0
+    idx = int(math.ceil((pct / 100.0) * len(sorted_vals))) - 1
+    idx = max(0, min(len(sorted_vals) - 1, idx))
+    return int(sorted_vals[idx])
+
+
+def _format_offering_telemetry_snapshot(
+    *,
+    offering_id: str,
+    provider_id: str,
+    model_id: str,
+    samples: List[int],
+    success_count: int,
+    failure_count: int,
+    failover_in_count: int,
+    updated_at: str = '',
+) -> dict:
+    clean_samples = [max(1, int(x)) for x in samples]
+    sorted_vals = sorted(clean_samples)
+    succ = max(0, int(success_count))
+    fail = max(0, int(failure_count))
+    total = succ + fail
+    return {
+        'offering_id': str(offering_id),
+        'provider_id': str(provider_id),
+        'model_id': str(model_id),
+        'samples': clean_samples,
+        'sample_count': len(sorted_vals),
+        'observed_latency_ms_p50': _telemetry_percentile(sorted_vals, 50.0) if sorted_vals else None,
+        'observed_latency_ms_p95': _telemetry_percentile(sorted_vals, 95.0) if sorted_vals else None,
+        'success_count': succ,
+        'failure_count': fail,
+        'failover_in_count': max(0, int(failover_in_count)),
+        'error_rate': round(fail / total, 4) if total > 0 else 0.0,
+        'updated_at': str(updated_at),
+    }
+
+
+def _validate_telemetry_sample_input(
+    offering_id: str,
+    *,
+    provider_id: str,
+    model_id: str,
+    latency_ms: int,
+    success: bool,
+    failover_used: bool,
+    window_size: int,
+) -> Tuple[str, str, str, int, bool, bool, int]:
+    o_id = _validate_id(offering_id, 'offering_id')
+    p_id = _validate_id(provider_id, 'provider_id')
+    if not isinstance(model_id, str) or not model_id.strip():
+        raise ValueError('control-plane-telemetry-invalid-model-id')
+    clean_model = model_id.strip()[:128]
+    if (
+        isinstance(latency_ms, bool)
+        or not isinstance(latency_ms, (int, float))
+        or not math.isfinite(float(latency_ms))
+    ):
+        raise ValueError('control-plane-telemetry-invalid-latency')
+    lat = max(1, min(3_600_000, int(round(float(latency_ms)))))
+    if type(success) is not bool:
+        raise ValueError('control-plane-telemetry-invalid-success')
+    if type(failover_used) is not bool:
+        raise ValueError('control-plane-telemetry-invalid-failover-used')
+    if type(window_size) is not int or not (4 <= window_size <= 512):
+        raise ValueError('control-plane-telemetry-invalid-window-size')
+    return o_id, p_id, clean_model, lat, success, failover_used, window_size
+
+
+def _validate_analytics_params(
+    *,
+    tenant_id: Optional[str] = None,
+    window_hours: Optional[int] = None,
+    max_rows: int = 5000,
+) -> Tuple[Optional[str], Optional[int], Optional[str], int]:
+    clean_tenant: Optional[str] = None
+    if tenant_id is not None and tenant_id != '':
+        clean_tenant = _validate_id(tenant_id, 'tenant_id')
+    clean_hours: Optional[int] = None
+    cutoff_iso: Optional[str] = None
+    if window_hours is not None:
+        if type(window_hours) is not int or not (1 <= window_hours <= 720):
+            raise ValueError('control-plane-analytics-invalid-window-hours')
+        clean_hours = window_hours
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(hours=window_hours)).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+    if type(max_rows) is not int or not (1 <= max_rows <= 50_000):
+        raise ValueError('control-plane-analytics-invalid-max-rows')
+    return clean_tenant, clean_hours, cutoff_iso, max_rows
+
+
+def _aggregate_routing_decision_rows(
+    rows: List[Tuple[str, str, str, str, str, bool, int, str]],
+    *,
+    tenant_id: Optional[str],
+    window_hours: Optional[int],
+) -> dict:
+    """Pure deterministic zero-PII aggregation over routing decision tuples.
+
+    Each tuple is `(execution_surface, requested_mode, matched_rule_id, model_role,
+    executed_model_id, failover_used, executed_latency_ms, outcome)`.
+    """
+    total = len(rows)
+    succ = 0
+    fail = 0
+    rej = 0
+    fo_cnt = 0
+    latencies: List[int] = []
+    by_surface: Dict[str, int] = {'sync': 0, 'sse': 0, 'ws': 0}
+    by_mode: Dict[str, int] = {'auto_route': 0, 'model_role': 0, 'explicit_model': 0}
+    rule_acc: Dict[str, Dict[str, Any]] = {}
+    model_acc: Dict[str, Dict[str, Any]] = {}
+
+    for surf, mode, rule_id, _role, model_id, fo, lat_ms, out_val in rows:
+        if out_val == 'succeeded':
+            succ += 1
+        elif out_val == 'failed':
+            fail += 1
+        elif out_val == 'rejected':
+            rej += 1
+        if fo:
+            fo_cnt += 1
+        if lat_ms > 0:
+            latencies.append(lat_ms)
+        if surf in by_surface:
+            by_surface[surf] += 1
+        if mode in by_mode:
+            by_mode[mode] += 1
+        if rule_id:
+            ra = rule_acc.get(rule_id)
+            if ra is None:
+                ra = {'rule_id': rule_id, 'count': 0, 'failover_count': 0, 'lat_sum': 0, 'lat_cnt': 0}
+                rule_acc[rule_id] = ra
+            ra['count'] += 1
+            if fo:
+                ra['failover_count'] += 1
+            if lat_ms > 0:
+                ra['lat_sum'] += lat_ms
+                ra['lat_cnt'] += 1
+        if model_id:
+            ma = model_acc.get(model_id)
+            if ma is None:
+                ma = {'model_id': model_id, 'count': 0, 'succeeded_count': 0, 'failed_count': 0, 'lat_sum': 0, 'lat_cnt': 0}
+                model_acc[model_id] = ma
+            ma['count'] += 1
+            if out_val == 'succeeded':
+                ma['succeeded_count'] += 1
+            elif out_val == 'failed':
+                ma['failed_count'] += 1
+            if lat_ms > 0:
+                ma['lat_sum'] += lat_ms
+                ma['lat_cnt'] += 1
+
+    sorted_lats = sorted(latencies)
+    by_rule = sorted(
+        (
+            {
+                'rule_id': v['rule_id'],
+                'count': v['count'],
+                'failover_count': v['failover_count'],
+                'avg_latency_ms': int(round(v['lat_sum'] / v['lat_cnt'])) if v['lat_cnt'] > 0 else None,
+            }
+            for v in rule_acc.values()
+        ),
+        key=lambda x: (-int(x['count']), str(x['rule_id'])),
+    )[:20]
+    by_model = sorted(
+        (
+            {
+                'model_id': v['model_id'],
+                'count': v['count'],
+                'succeeded_count': v['succeeded_count'],
+                'failed_count': v['failed_count'],
+                'avg_latency_ms': int(round(v['lat_sum'] / v['lat_cnt'])) if v['lat_cnt'] > 0 else None,
+            }
+            for v in model_acc.values()
+        ),
+        key=lambda x: (-int(x['count']), str(x['model_id'])),
+    )[:20]
+
+    executed = succ + fail
+    failover_rate = (
+        round(min(1.0, fo_cnt / executed), 4)
+        if executed > 0
+        else (round(min(1.0, fo_cnt / total), 4) if total > 0 else 0.0)
+    )
+    return {
+        'tenant_id': tenant_id,
+        'window_hours': window_hours,
+        'total_decisions': total,
+        'succeeded_count': succ,
+        'failed_count': fail,
+        'rejected_count': rej,
+        'failover_count': fo_cnt,
+        'success_rate': round(succ / total, 4) if total > 0 else 0.0,
+        'failover_rate': failover_rate,
+        'avg_latency_ms': int(round(sum(sorted_lats) / len(sorted_lats))) if sorted_lats else None,
+        'p50_latency_ms': _telemetry_percentile(sorted_lats, 50.0) if sorted_lats else None,
+        'p95_latency_ms': _telemetry_percentile(sorted_lats, 95.0) if sorted_lats else None,
+        'by_rule': by_rule,
+        'by_model': by_model,
+        'by_surface': by_surface,
+        'by_mode': by_mode,
     }
 
 
@@ -2154,6 +2386,20 @@ class SqliteControlPlaneStore:
                 )
                 self._conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_routing_decision_logs_outcome_seq ON routing_decision_logs (outcome, seq DESC)'
+                )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS offering_telemetry_snapshots (
+                        offering_id TEXT PRIMARY KEY,
+                        provider_id TEXT NOT NULL,
+                        model_id TEXT NOT NULL,
+                        samples_json TEXT NOT NULL DEFAULT '[]',
+                        success_count INTEGER NOT NULL DEFAULT 0 CHECK (success_count >= 0),
+                        failure_count INTEGER NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+                        failover_in_count INTEGER NOT NULL DEFAULT 0 CHECK (failover_in_count >= 0),
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -3814,6 +4060,8 @@ class SqliteControlPlaneStore:
                         o_id, expected_version,
                     ),
                 )
+                if new_prov != cur['provider_id'] or new_model != cur['model_id']:
+                    self._conn.execute('DELETE FROM offering_telemetry_snapshots WHERE offering_id = ?', (o_id,))
                 self._append_audit_in_tx(
                     tenant_id=cur['tenant_scope'],
                     actor_principal_id=actor_id,
@@ -3875,6 +4123,7 @@ class SqliteControlPlaneStore:
                         f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
                     )
                 self._conn.execute('DELETE FROM model_offerings WHERE offering_id = ? AND version = ?', (o_id, expected_version))
+                self._conn.execute('DELETE FROM offering_telemetry_snapshots WHERE offering_id = ?', (o_id,))
                 self._append_audit_in_tx(
                     tenant_id=cur['tenant_scope'],
                     actor_principal_id=actor_id,
@@ -4723,6 +4972,175 @@ class SqliteControlPlaneStore:
             for r in rows
         ]
 
+    def summarize_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        window_hours: Optional[int] = None,
+        max_rows: int = 5000,
+    ) -> dict:
+        clean_tenant, clean_hours, cutoff_iso, clean_max = _validate_analytics_params(
+            tenant_id=tenant_id,
+            window_hours=window_hours,
+            max_rows=max_rows,
+        )
+        clauses: List[str] = []
+        params: List[Any] = []
+        if clean_tenant is not None:
+            clauses.append('tenant_id = ?')
+            params.append(clean_tenant)
+        if cutoff_iso is not None:
+            clauses.append('created_at >= ?')
+            params.append(cutoff_iso)
+        where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+        params.append(clean_max)
+        with self._lock:
+            self._require_open()
+            raw_rows = self._conn.execute(
+                f"""
+                SELECT execution_surface, requested_mode, matched_rule_id, model_role,
+                       executed_model_id, failover_used, executed_latency_ms, outcome
+                FROM routing_decision_logs
+                {where_sql}
+                ORDER BY seq DESC
+                LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
+        norm_rows = [
+            (str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), bool(r[5]), int(r[6]), str(r[7]))
+            for r in raw_rows
+        ]
+        return _aggregate_routing_decision_rows(norm_rows, tenant_id=clean_tenant, window_hours=clean_hours)
+
+    def record_offering_telemetry_sample(
+        self,
+        offering_id: str,
+        *,
+        provider_id: str,
+        model_id: str,
+        latency_ms: int,
+        success: bool,
+        failover_used: bool = False,
+        window_size: int = 64,
+    ) -> Optional[dict]:
+        o_id, p_id, m_id, lat, ok, fo, win = _validate_telemetry_sample_input(
+            offering_id,
+            provider_id=provider_id,
+            model_id=model_id,
+            latency_ms=latency_ms,
+            success=success,
+            failover_used=failover_used,
+            window_size=window_size,
+        )
+        now_iso = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                off_row = self._conn.execute(
+                    'SELECT provider_id, model_id FROM model_offerings WHERE offering_id = ?',
+                    (o_id,),
+                ).fetchone()
+                if off_row is None or str(off_row[0]) != p_id or str(off_row[1]) != m_id:
+                    self._conn.execute('ROLLBACK')
+                    return None
+                row = self._conn.execute(
+                    """
+                    SELECT provider_id, model_id, samples_json, success_count, failure_count, failover_in_count
+                    FROM offering_telemetry_snapshots WHERE offering_id = ?
+                    """,
+                    (o_id,),
+                ).fetchone()
+                if row is None or str(row[0]) != p_id or str(row[1]) != m_id:
+                    samples: List[int] = []
+                    succ_cnt = 0
+                    fail_cnt = 0
+                    fo_cnt = 0
+                else:
+                    try:
+                        parsed = json.loads(str(row[2]))
+                        samples = [max(1, int(x)) for x in parsed if not isinstance(x, bool)] if isinstance(parsed, list) else []
+                    except Exception:
+                        samples = []
+                    succ_cnt = int(row[3])
+                    fail_cnt = int(row[4])
+                    fo_cnt = int(row[5])
+                if ok:
+                    succ_cnt += 1
+                    samples.append(lat)
+                    if len(samples) > win:
+                        samples = samples[-win:]
+                    if fo:
+                        fo_cnt += 1
+                else:
+                    fail_cnt += 1
+                if row is None:
+                    self._conn.execute(
+                        """
+                        INSERT INTO offering_telemetry_snapshots (
+                            offering_id, provider_id, model_id, samples_json,
+                            success_count, failure_count, failover_in_count, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (o_id, p_id, m_id, _canonical_json(samples), succ_cnt, fail_cnt, fo_cnt, now_iso),
+                    )
+                else:
+                    self._conn.execute(
+                        """
+                        UPDATE offering_telemetry_snapshots
+                        SET provider_id = ?, model_id = ?, samples_json = ?,
+                            success_count = ?, failure_count = ?, failover_in_count = ?, updated_at = ?
+                        WHERE offering_id = ?
+                        """,
+                        (p_id, m_id, _canonical_json(samples), succ_cnt, fail_cnt, fo_cnt, now_iso, o_id),
+                    )
+                self._conn.execute('COMMIT')
+                return _format_offering_telemetry_snapshot(
+                    offering_id=o_id,
+                    provider_id=p_id,
+                    model_id=m_id,
+                    samples=samples,
+                    success_count=succ_cnt,
+                    failure_count=fail_cnt,
+                    failover_in_count=fo_cnt,
+                    updated_at=now_iso,
+                )
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def list_offering_telemetry_snapshots(self) -> Dict[str, dict]:
+        with self._lock:
+            self._require_open()
+            rows = self._conn.execute(
+                """
+                SELECT offering_id, provider_id, model_id, samples_json,
+                       success_count, failure_count, failover_in_count, updated_at
+                FROM offering_telemetry_snapshots
+                ORDER BY offering_id ASC
+                """
+            ).fetchall()
+        out: Dict[str, dict] = {}
+        for r in rows:
+            try:
+                parsed = json.loads(str(r[3]))
+                samples = [max(1, int(x)) for x in parsed if not isinstance(x, bool)] if isinstance(parsed, list) else []
+            except Exception:
+                samples = []
+            oid = str(r[0])
+            out[oid] = _format_offering_telemetry_snapshot(
+                offering_id=oid,
+                provider_id=str(r[1]),
+                model_id=str(r[2]),
+                samples=samples,
+                success_count=int(r[4]),
+                failure_count=int(r[5]),
+                failover_in_count=int(r[6]),
+                updated_at=str(r[7]),
+            )
+        return out
+
     def close(self) -> None:
         with self._lock:
             if not self._closed:
@@ -4977,6 +5395,20 @@ class PostgresControlPlaneStore:
                 )
                 await conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_veronica_cp_routing_decision_outcome_seq ON veronica_cp_routing_decision_logs (outcome, seq DESC)'
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_offering_telemetry_snapshots (
+                        offering_id TEXT PRIMARY KEY,
+                        provider_id TEXT NOT NULL,
+                        model_id TEXT NOT NULL,
+                        samples_json TEXT NOT NULL DEFAULT '[]',
+                        success_count BIGINT NOT NULL DEFAULT 0 CHECK (success_count >= 0),
+                        failure_count BIGINT NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+                        failover_in_count BIGINT NOT NULL DEFAULT 0 CHECK (failover_in_count >= 0),
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -6672,6 +7104,13 @@ class PostgresControlPlaneStore:
                         new_tier, new_cost, new_lat,
                         o_id, expected_version,
                     )
+                    if new_prov != cur['provider_id'] or new_model != cur['model_id']:
+                        t_lock = _pg_lock_keys(f'veronica:cp:telemetry:{o_id}')
+                        await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', t_lock[0], t_lock[1])
+                        await conn.execute(
+                            'DELETE FROM veronica_cp_offering_telemetry_snapshots WHERE offering_id = $1',
+                            o_id,
+                        )
                     await self._append_audit_in_tx(
                         conn,
                         tenant_id=cur['tenant_scope'],
@@ -6723,10 +7162,16 @@ class PostgresControlPlaneStore:
                         raise ControlPlaneConflictError(
                             f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
                         )
+                    t_lock = _pg_lock_keys(f'veronica:cp:telemetry:{o_id}')
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', t_lock[0], t_lock[1])
                     await conn.execute(
                         'DELETE FROM veronica_cp_model_offerings WHERE offering_id = $1 AND version = $2',
                         o_id,
                         expected_version,
+                    )
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_offering_telemetry_snapshots WHERE offering_id = $1',
+                        o_id,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -7615,6 +8060,195 @@ class PostgresControlPlaneStore:
                 }
                 for r in rows
             ]
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def summarize_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        window_hours: Optional[int] = None,
+        max_rows: int = 5000,
+    ) -> dict:
+        clean_tenant, clean_hours, cutoff_iso, clean_max = _validate_analytics_params(
+            tenant_id=tenant_id,
+            window_hours=window_hours,
+            max_rows=max_rows,
+        )
+        clauses: List[str] = []
+        params: List[Any] = []
+        idx = 1
+        if clean_tenant is not None:
+            clauses.append(f'tenant_id = ${idx}')
+            params.append(clean_tenant)
+            idx += 1
+        if cutoff_iso is not None:
+            clauses.append(f'created_at >= ${idx}')
+            params.append(cutoff_iso)
+            idx += 1
+        where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+        params.append(clean_max)
+        limit_placeholder = f'${idx}'
+
+        async def _op() -> dict:
+            async with self._pool.acquire() as conn:
+                raw_rows = await conn.fetch(
+                    f"""
+                    SELECT execution_surface, requested_mode, matched_rule_id, model_role,
+                           executed_model_id, failover_used, executed_latency_ms, outcome
+                    FROM veronica_cp_routing_decision_logs
+                    {where_sql}
+                    ORDER BY seq DESC
+                    LIMIT {limit_placeholder}
+                    """,
+                    *params,
+                )
+            norm_rows = [
+                (
+                    str(r['execution_surface']), str(r['requested_mode']), str(r['matched_rule_id']),
+                    str(r['model_role']), str(r['executed_model_id']), bool(r['failover_used']),
+                    int(r['executed_latency_ms']), str(r['outcome']),
+                )
+                for r in raw_rows
+            ]
+            return _aggregate_routing_decision_rows(norm_rows, tenant_id=clean_tenant, window_hours=clean_hours)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def record_offering_telemetry_sample(
+        self,
+        offering_id: str,
+        *,
+        provider_id: str,
+        model_id: str,
+        latency_ms: int,
+        success: bool,
+        failover_used: bool = False,
+        window_size: int = 64,
+    ) -> Optional[dict]:
+        o_id, p_id, m_id, lat, ok, fo, win = _validate_telemetry_sample_input(
+            offering_id,
+            provider_id=provider_id,
+            model_id=model_id,
+            latency_ms=latency_ms,
+            success=success,
+            failover_used=failover_used,
+            window_size=window_size,
+        )
+        now_iso = _utc_now_iso()
+
+        async def _op() -> Optional[dict]:
+            o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
+            t_lock = _pg_lock_keys(f'veronica:cp:telemetry:{o_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', t_lock[0], t_lock[1])
+                    off_row = await conn.fetchrow(
+                        'SELECT provider_id, model_id FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR SHARE',
+                        o_id,
+                    )
+                    if off_row is None or str(off_row['provider_id']) != p_id or str(off_row['model_id']) != m_id:
+                        return None
+                    row = await conn.fetchrow(
+                        """
+                        SELECT provider_id, model_id, samples_json, success_count, failure_count, failover_in_count
+                        FROM veronica_cp_offering_telemetry_snapshots WHERE offering_id = $1 FOR UPDATE
+                        """,
+                        o_id,
+                    )
+                    if row is None or str(row['provider_id']) != p_id or str(row['model_id']) != m_id:
+                        samples: List[int] = []
+                        succ_cnt = 0
+                        fail_cnt = 0
+                        fo_cnt = 0
+                    else:
+                        try:
+                            parsed = json.loads(str(row['samples_json']))
+                            samples = [max(1, int(x)) for x in parsed if not isinstance(x, bool)] if isinstance(parsed, list) else []
+                        except Exception:
+                            samples = []
+                        succ_cnt = int(row['success_count'])
+                        fail_cnt = int(row['failure_count'])
+                        fo_cnt = int(row['failover_in_count'])
+                    if ok:
+                        succ_cnt += 1
+                        samples.append(lat)
+                        if len(samples) > win:
+                            samples = samples[-win:]
+                        if fo:
+                            fo_cnt += 1
+                    else:
+                        fail_cnt += 1
+                    if row is None:
+                        await conn.execute(
+                            """
+                            INSERT INTO veronica_cp_offering_telemetry_snapshots (
+                                offering_id, provider_id, model_id, samples_json,
+                                success_count, failure_count, failover_in_count, updated_at
+                            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                            """,
+                            o_id, p_id, m_id, _canonical_json(samples), succ_cnt, fail_cnt, fo_cnt, now_iso,
+                        )
+                    else:
+                        await conn.execute(
+                            """
+                            UPDATE veronica_cp_offering_telemetry_snapshots
+                            SET provider_id = $1, model_id = $2, samples_json = $3,
+                                success_count = $4, failure_count = $5, failover_in_count = $6, updated_at = $7
+                            WHERE offering_id = $8
+                            """,
+                            p_id, m_id, _canonical_json(samples), succ_cnt, fail_cnt, fo_cnt, now_iso, o_id,
+                        )
+                    return _format_offering_telemetry_snapshot(
+                        offering_id=o_id,
+                        provider_id=p_id,
+                        model_id=m_id,
+                        samples=samples,
+                        success_count=succ_cnt,
+                        failure_count=fail_cnt,
+                        failover_in_count=fo_cnt,
+                        updated_at=now_iso,
+                    )
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_offering_telemetry_snapshots(self) -> Dict[str, dict]:
+        async def _op() -> Dict[str, dict]:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT offering_id, provider_id, model_id, samples_json,
+                           success_count, failure_count, failover_in_count, updated_at
+                    FROM veronica_cp_offering_telemetry_snapshots
+                    ORDER BY offering_id ASC
+                    """
+                )
+            out: Dict[str, dict] = {}
+            for r in rows:
+                try:
+                    parsed = json.loads(str(r['samples_json']))
+                    samples = [max(1, int(x)) for x in parsed if not isinstance(x, bool)] if isinstance(parsed, list) else []
+                except Exception:
+                    samples = []
+                oid = str(r['offering_id'])
+                out[oid] = _format_offering_telemetry_snapshot(
+                    offering_id=oid,
+                    provider_id=str(r['provider_id']),
+                    model_id=str(r['model_id']),
+                    samples=samples,
+                    success_count=int(r['success_count']),
+                    failure_count=int(r['failure_count']),
+                    failover_in_count=int(r['failover_in_count']),
+                    updated_at=str(r['updated_at']),
+                )
+            return out
 
         with self._lock:
             self._require_open()

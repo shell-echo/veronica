@@ -257,11 +257,82 @@ async function main() {
       {
         grant_id: grantId,
         principal_id: principal,
-        allowed_models: ['gpt-4o-mini', 'deepseek-chat'],
+        allowed_models: ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'],
         budget_token_limit: 20000,
         max_tokens_per_call: 512,
       },
       { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    );
+  }
+
+  console.log('[bootstrap] Seeding demo model providers and role-based model offerings...');
+  await signedPost(
+    hmacSecret,
+    '/v1/platform/providers',
+    {
+      provider_id: 'demo-stub-primary',
+      display_name: 'Veronica Local Deterministic Stub',
+      provider_kind: 'stub',
+      models: ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'],
+      enabled: true,
+    },
+    { 'X-Veronica-Principal-Id': 'plat-admin' },
+  );
+
+  for (const offering of [
+    {
+      offering_id: 'off-gpt4o-mini-chat',
+      provider_id: 'demo-stub-primary',
+      model_id: 'gpt-4o-mini',
+      display_name: 'GPT-4o Mini Primary Chat',
+      model_role: 'text_chat',
+      priority: 10,
+      context_window: 128000,
+    },
+    {
+      offering_id: 'off-deepseek-chat-fallback',
+      provider_id: 'demo-stub-primary',
+      model_id: 'deepseek-chat',
+      display_name: 'DeepSeek Chat Fallback',
+      model_role: 'text_chat',
+      priority: 20,
+      context_window: 64000,
+    },
+    {
+      offering_id: 'off-vision-pro',
+      provider_id: 'demo-stub-primary',
+      model_id: 'vision-pro-v1',
+      display_name: 'Vision Pro Multimodal Reader',
+      model_role: 'vision_understand',
+      priority: 10,
+      context_window: 128000,
+    },
+    {
+      offering_id: 'off-jev-arbiter',
+      provider_id: 'demo-stub-primary',
+      model_id: 'jev-arbiter-v1',
+      display_name: 'JEV Deterministic Judge Arbiter',
+      model_role: 'judge_arbiter',
+      priority: 10,
+      context_window: 64000,
+      allow_tool_calls: false,
+    },
+    {
+      offering_id: 'off-imagen-studio',
+      provider_id: 'demo-stub-primary',
+      model_id: 'imagen-studio-v1',
+      display_name: 'Imagen Studio Asset Generator',
+      model_role: 'image_generation',
+      priority: 10,
+      context_window: 8192,
+      allow_tool_calls: false,
+    },
+  ]) {
+    await signedPost(
+      hmacSecret,
+      '/v1/platform/model-offerings',
+      offering,
+      { 'X-Veronica-Principal-Id': 'plat-admin' },
     );
   }
 
@@ -274,7 +345,7 @@ async function main() {
   console.log('  NOTE: Ephemeral LOCAL DEV MODE — Press Ctrl+C to stop and clean up.');
   console.log('------------------------------------------------------------------------');
 
-  const webProc = spawn('pnpm', ['exec', 'next', 'dev', '--port', String(webPort)], {
+  const webProc = spawn('pnpm', ['exec', 'next', 'dev', '--hostname', '127.0.0.1', '--port', String(webPort)], {
     cwd: webDir,
     env: {
       ...process.env,

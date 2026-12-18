@@ -59,9 +59,112 @@ DEFAULT_TENANT_METADATA: Mapping[str, Any] = {
 }
 
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+_MODEL_ROLE_ID_RE = re.compile(r'^[a-z][a-z0-9_-]{1,63}\Z')
+_CAPABILITY_TOKEN_RE = re.compile(r'^[a-z][a-z0-9_:-]{1,63}\Z')
 _ENV_VAR_RE = re.compile(r'^[A-Z][A-Z0-9_]{1,63}\Z')
 _MODEL_PATTERN_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,126}\*?\Z')
+_OFFERING_MODEL_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\Z')
 _PROVIDER_KINDS: Tuple[str, ...] = ('openai_compat', 'stub')
+_MAX_DESCRIPTION_LEN = 512
+
+BUILTIN_MODEL_ROLES: Tuple[Mapping[str, Any], ...] = (
+    {
+        'role_id': 'text_chat',
+        'display_name': 'Text Chat & Tool Calling',
+        'description': 'General text dialogue, reasoning, and governed tool calling.',
+        'default_input_modalities': ('text',),
+        'default_output_modalities': ('text', 'tool_call'),
+        'allowed_completion_modes': ('sync', 'sse'),
+        'default_usage_dimension': 'tokens',
+        'default_allow_tool_calls': True,
+        'require_structured_output': False,
+        'metadata': {'category': 'foundation', 'extensible': True},
+    },
+    {
+        'role_id': 'vision_understand',
+        'display_name': 'Vision & Image Understanding',
+        'description': 'Multimodal image and document comprehension with structured extraction.',
+        'default_input_modalities': ('text', 'image'),
+        'default_output_modalities': ('text', 'json'),
+        'allowed_completion_modes': ('sync', 'sse'),
+        'default_usage_dimension': 'tokens',
+        'default_allow_tool_calls': True,
+        'require_structured_output': False,
+        'metadata': {'category': 'multimodal', 'extensible': True},
+    },
+    {
+        'role_id': 'image_generation',
+        'display_name': 'Image Generation',
+        'description': 'Text-to-image and image-conditioned visual asset synthesis.',
+        'default_input_modalities': ('text', 'image'),
+        'default_output_modalities': ('artifact:image',),
+        'allowed_completion_modes': ('sync', 'async_job'),
+        'default_usage_dimension': 'images',
+        'default_allow_tool_calls': False,
+        'require_structured_output': False,
+        'metadata': {'category': 'generative_media', 'extensible': True},
+    },
+    {
+        'role_id': 'judge_arbiter',
+        'display_name': 'Judge / Arbiter (JEV)',
+        'description': 'Deterministic evaluation, safety arbitration, and structured verdict scoring without tool side effects.',
+        'default_input_modalities': ('text',),
+        'default_output_modalities': ('structured_verdict',),
+        'allowed_completion_modes': ('sync',),
+        'default_usage_dimension': 'evals',
+        'default_allow_tool_calls': False,
+        'require_structured_output': True,
+        'metadata': {'category': 'governance_eval', 'extensible': True},
+    },
+    {
+        'role_id': 'video_generation',
+        'display_name': 'Video Generation',
+        'description': 'Asynchronous video synthesis from text or reference frames.',
+        'default_input_modalities': ('text', 'image'),
+        'default_output_modalities': ('artifact:video',),
+        'allowed_completion_modes': ('async_job',),
+        'default_usage_dimension': 'video_seconds',
+        'default_allow_tool_calls': False,
+        'require_structured_output': False,
+        'metadata': {'category': 'generative_media', 'extensible': True},
+    },
+    {
+        'role_id': 'realtime_interactive',
+        'display_name': 'Realtime Interactive',
+        'description': 'Low-latency bidirectional audio/video/text interactive session models (reserved for Realtime Broker).',
+        'default_input_modalities': ('audio', 'text'),
+        'default_output_modalities': ('audio', 'text', 'action_intent'),
+        'allowed_completion_modes': ('realtime',),
+        'default_usage_dimension': 'session_seconds',
+        'default_allow_tool_calls': True,
+        'require_structured_output': False,
+        'metadata': {'category': 'realtime', 'extensible': True},
+    },
+)
+
+
+def default_builtin_model_roles() -> List[dict]:
+    """Return canonical copies of built-in seed model roles (open for dynamic extension)."""
+    out: List[dict] = []
+    for spec in BUILTIN_MODEL_ROLES:
+        out.append({
+            'role_id': str(spec['role_id']),
+            'display_name': str(spec['display_name']),
+            'description': str(spec['description']),
+            'default_input_modalities': list(spec['default_input_modalities']),
+            'default_output_modalities': list(spec['default_output_modalities']),
+            'allowed_completion_modes': list(spec['allowed_completion_modes']),
+            'default_usage_dimension': str(spec['default_usage_dimension']),
+            'default_allow_tool_calls': bool(spec['default_allow_tool_calls']),
+            'require_structured_output': bool(spec['require_structured_output']),
+            'builtin': True,
+            'enabled': True,
+            'version': 1,
+            'metadata': dict(spec['metadata']),
+            'created_at': '',
+            'updated_at': '',
+        })
+    return out
 _LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
 ALLOWED_PROVIDER_KEY_ENV_VARS_ENV = 'VERONICA_ALLOWED_PROVIDER_KEY_ENV_VARS'
 _FORBIDDEN_ENV_PREFIXES: Tuple[str, ...] = (
@@ -420,6 +523,150 @@ class ControlPlaneStorePort(Protocol):
     def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
         ...
 
+    def create_model_role(
+        self,
+        *,
+        role_id: str,
+        display_name: str,
+        description: str = '',
+        default_input_modalities: List[str],
+        default_output_modalities: List[str],
+        allowed_completion_modes: List[str],
+        default_usage_dimension: str,
+        default_allow_tool_calls: bool = True,
+        require_structured_output: bool = False,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def get_model_role(self, role_id: str) -> Optional[dict]:
+        ...
+
+    def list_model_roles(self, *, enabled_only: bool = False) -> List[dict]:
+        ...
+
+    def update_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        description: Optional[str] = None,
+        default_input_modalities: Optional[List[str]] = None,
+        default_output_modalities: Optional[List[str]] = None,
+        allowed_completion_modes: Optional[List[str]] = None,
+        default_usage_dimension: Optional[str] = None,
+        default_allow_tool_calls: Optional[bool] = None,
+        require_structured_output: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def delete_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def create_model_offering(
+        self,
+        *,
+        offering_id: str,
+        provider_id: str,
+        model_id: str,
+        display_name: str,
+        model_role: str,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: int = 128000,
+        priority: int = 100,
+        allow_tool_calls: Optional[bool] = None,
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def get_model_offering(self, offering_id: str) -> Optional[dict]:
+        ...
+
+    def list_model_offerings(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        model_role: Optional[str] = None,
+        provider_id: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        ...
+
+    def update_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        provider_id: Optional[str] = None,
+        model_id: Optional[str] = None,
+        display_name: Optional[str] = None,
+        model_role: Optional[str] = None,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: Optional[int] = None,
+        priority: Optional[int] = None,
+        allow_tool_calls: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def delete_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def resolve_model_offering(
+        self,
+        *,
+        tenant_id: str,
+        model_role: str,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
+        allowed_models: Optional[List[str]] = None,
+        explicit_model: Optional[str] = None,
+    ) -> dict:
+        ...
+
+    def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
+        ...
+
     def close(self) -> None:
         ...
 
@@ -557,6 +804,393 @@ def _select_best_provider(providers: List[dict], *, tenant_id: str, model: str) 
             best_key = cand_key
             best_rec = rec
     return best_rec
+
+
+def _validate_model_role_id(value: object) -> str:
+    if not isinstance(value, str) or _MODEL_ROLE_ID_RE.fullmatch(value) is None:
+        raise ValueError('control-plane-invalid-model-role-id')
+    return value
+
+
+def _validate_capability_token(value: object, field: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f'control-plane-invalid-{field}')
+    cleaned = value.strip().lower()
+    if not cleaned or _CAPABILITY_TOKEN_RE.fullmatch(cleaned) is None:
+        raise ValueError(f'control-plane-invalid-{field}:{value}')
+    return cleaned
+
+
+def _validate_capability_token_list(
+    raw: object,
+    field: str,
+    *,
+    allow_empty: bool = False,
+    max_items: int = 32,
+) -> List[str]:
+    if not isinstance(raw, list) or len(raw) > max_items:
+        raise ValueError(f'control-plane-invalid-{field}')
+    out: List[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        tok = _validate_capability_token(item, field)
+        if tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    if not allow_empty and not out:
+        raise ValueError(f'control-plane-invalid-{field}')
+    return out
+
+
+def _validate_offering_model_id(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError('control-plane-invalid-offering-model-id')
+    cleaned = value.strip()
+    if not cleaned or _OFFERING_MODEL_ID_RE.fullmatch(cleaned) is None:
+        raise ValueError(f'control-plane-invalid-offering-model-id:{value}')
+    return cleaned
+
+
+def _validate_role_description(value: object) -> str:
+    if value is None:
+        return ''
+    if not isinstance(value, str):
+        raise ValueError('control-plane-invalid-description')
+    cleaned = value.strip()
+    if len(cleaned) > _MAX_DESCRIPTION_LEN:
+        raise ValueError('control-plane-invalid-description')
+    return cleaned
+
+
+def _validate_context_window(value: object) -> int:
+    if type(value) is not int or value < 1 or value > 100_000_000:
+        raise ValueError('control-plane-invalid-context-window')
+    return value
+
+
+def _validate_priority(value: object) -> int:
+    if type(value) is not int or value < 0 or value > 100_000:
+        raise ValueError('control-plane-invalid-priority')
+    return value
+
+
+def _validate_extensible_metadata(raw: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, Mapping):
+        raise ValueError('control-plane-invalid-metadata')
+    if len(raw) > 64:
+        raise ValueError('control-plane-invalid-metadata')
+    try:
+        serialized = _canonical_json(dict(raw))
+    except (TypeError, ValueError) as exc:
+        raise ValueError('control-plane-invalid-metadata') from exc
+    if len(serialized.encode('utf-8')) > _MAX_METADATA_JSON_BYTES:
+        raise ValueError('control-plane-metadata-too-large')
+    return json.loads(serialized)
+
+
+def compute_effective_offering_guardrails(role_rec: Mapping[str, Any], offering_rec: Mapping[str, Any]) -> Dict[str, Any]:
+    """Compute fail-closed effective guardrails intersecting Role policy and Offering config."""
+    role_allow_tools = bool(role_rec.get('default_allow_tool_calls', False))
+    offering_allow_tools = bool(offering_rec.get('allow_tool_calls', False))
+    return {
+        'allow_tool_calls': bool(role_allow_tools and offering_allow_tools),
+        'require_structured_output': bool(role_rec.get('require_structured_output', False)),
+        'completion_mode': str(offering_rec.get('completion_mode', '')),
+        'usage_dimension': str(offering_rec.get('usage_dimension', '')),
+        'model_role': str(offering_rec.get('model_role', '')),
+    }
+
+
+def _offering_rank_key(offering: Mapping[str, Any], provider: Mapping[str, Any], tenant_id: str) -> Tuple[int, int, int, str]:
+    # Tenant-scoped offering wins, then lower priority wins, then tenant-scoped provider, then offering_id ASC.
+    off_scope_rank = 0 if offering.get('tenant_scope') == tenant_id else 1
+    prov_scope_rank = 0 if provider.get('tenant_scope') == tenant_id else 1
+    return (off_scope_rank, int(offering.get('priority', 100)), prov_scope_rank, str(offering.get('offering_id', '')))
+
+
+def _select_provider_for_model(
+    providers: List[dict],
+    offerings: List[dict],
+    *,
+    tenant_id: str,
+    model: str,
+    roles: Optional[List[dict]] = None,
+) -> Optional[dict]:
+    """Resolve provider via offerings first (fail-closed if registered offerings are disabled), else legacy pattern."""
+    prov_by_id = {
+        p['provider_id']: p
+        for p in providers
+        if p.get('enabled') and (p.get('tenant_scope') is None or p.get('tenant_scope') == tenant_id)
+    }
+    role_by_id = {r['role_id']: r for r in roles} if roles is not None else None
+    matched_pairs: List[Tuple[Tuple[int, int, int, str], dict]] = []
+    any_registered_in_scope = False
+    for off in offerings:
+        if off.get('model_id') != model:
+            continue
+        off_scope = off.get('tenant_scope')
+        if off_scope is not None and off_scope != tenant_id:
+            continue
+        any_registered_in_scope = True
+        if not off.get('enabled'):
+            continue
+        if role_by_id is not None:
+            r_rec = role_by_id.get(off.get('model_role', ''))
+            if r_rec is None or not r_rec.get('enabled'):
+                continue
+        prov = prov_by_id.get(off.get('provider_id', ''))
+        if prov is None:
+            continue
+        matched_pairs.append((_offering_rank_key(off, prov, tenant_id), prov))
+    if matched_pairs:
+        matched_pairs.sort(key=lambda item: item[0])
+        return matched_pairs[0][1]
+    if any_registered_in_scope:
+        # Registered offerings exist in scope for this model, but all are disabled/unavailable -> fail closed.
+        return None
+    return _select_best_provider(providers, tenant_id=tenant_id, model=model)
+
+
+def inspect_explicit_model_from_records(
+    *,
+    roles: List[dict],
+    offerings: List[dict],
+    providers: List[dict],
+    tenant_id: str,
+    model: str,
+) -> dict:
+    """Inspect all registered offerings (enabled and disabled) in scope for an explicit model_id."""
+    t_id = _validate_id(tenant_id, 'tenant_id')
+    clean_model = _validate_offering_model_id(model)
+    role_by_id = {r['role_id']: r for r in roles}
+    prov_by_id = {p['provider_id']: p for p in providers}
+    in_scope: List[dict] = []
+    active: List[Tuple[Tuple[int, int, int, str], dict, dict, dict]] = []
+    unavailable_reasons: List[str] = []
+
+    for off in offerings:
+        if off.get('model_id') != clean_model:
+            continue
+        off_scope = off.get('tenant_scope')
+        if off_scope is not None and off_scope != t_id:
+            continue
+        in_scope.append(off)
+        if not off.get('enabled'):
+            unavailable_reasons.append(f'model-offering-disabled:{off["offering_id"]}')
+            continue
+        role_rec = role_by_id.get(off.get('model_role', ''))
+        if role_rec is None:
+            unavailable_reasons.append(f'model-role-unknown:{off.get("model_role", "")}')
+            continue
+        if not role_rec.get('enabled'):
+            unavailable_reasons.append(f'model-role-disabled:{role_rec["role_id"]}')
+            continue
+        prov = prov_by_id.get(off.get('provider_id', ''))
+        if prov is None or not prov.get('enabled'):
+            unavailable_reasons.append(f'provider-disabled-or-missing:{off.get("provider_id", "")}')
+            continue
+        prov_scope = prov.get('tenant_scope')
+        if prov_scope is not None and prov_scope != t_id:
+            unavailable_reasons.append(f'provider-out-of-tenant-scope:{prov["provider_id"]}')
+            continue
+        active.append((_offering_rank_key(off, prov, t_id), off, role_rec, prov))
+
+    active.sort(key=lambda item: item[0])
+    active_entries = [
+        {
+            'offering': off,
+            'role': role_rec,
+            'provider': prov,
+            'effective_guardrails': compute_effective_offering_guardrails(role_rec, off),
+        }
+        for _, off, role_rec, prov in active
+    ]
+    return {
+        'tenant_id': t_id,
+        'model': clean_model,
+        'registered_count': len(in_scope),
+        'active_entries': active_entries,
+        'unavailable_reasons': unavailable_reasons,
+    }
+
+
+def resolve_model_offering_from_records(
+    *,
+    roles: List[dict],
+    offerings: List[dict],
+    providers: List[dict],
+    tenant_id: str,
+    model_role: str,
+    required_input_modalities: Optional[List[str]] = None,
+    required_output_modalities: Optional[List[str]] = None,
+    required_completion_mode: Optional[str] = None,
+    allowed_models: Optional[List[str]] = None,
+    explicit_model: Optional[str] = None,
+) -> dict:
+    """Deterministic CT42-aligned offering selector with fail-closed role/modality/allowlist checks."""
+    t_id = _validate_id(tenant_id, 'tenant_id')
+    r_id = _validate_model_role_id(model_role)
+    req_in = (
+        _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+        if required_input_modalities is not None
+        else []
+    )
+    req_out = (
+        _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+        if required_output_modalities is not None
+        else []
+    )
+    req_mode = (
+        _validate_capability_token(required_completion_mode, 'required_completion_mode')
+        if required_completion_mode is not None and required_completion_mode != ''
+        else None
+    )
+    allowed_set: Optional[set[str]] = None
+    if allowed_models is not None:
+        if not isinstance(allowed_models, list):
+            raise ValueError('control-plane-invalid-allowed-models')
+        allowed_set = {str(m).strip() for m in allowed_models if isinstance(m, str) and m.strip()}
+    clean_explicit: Optional[str] = None
+    if explicit_model is not None and explicit_model != '':
+        clean_explicit = _validate_offering_model_id(explicit_model)
+
+    role_by_id = {r['role_id']: r for r in roles}
+    role_rec = role_by_id.get(r_id)
+    if role_rec is None:
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'model_role': r_id,
+            'reason': f'model-role-unknown:{r_id}',
+            'role': None,
+            'selected': None,
+            'provider': None,
+            'effective_guardrails': None,
+            'fallbacks': [],
+            'rejected_candidates': [],
+        }
+    if not role_rec.get('enabled'):
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'model_role': r_id,
+            'reason': f'model-role-disabled:{r_id}',
+            'role': role_rec,
+            'selected': None,
+            'provider': None,
+            'effective_guardrails': None,
+            'fallbacks': [],
+            'rejected_candidates': [],
+        }
+
+    prov_by_id = {p['provider_id']: p for p in providers}
+    eligible: List[Tuple[Tuple[int, int, int, str], dict, dict]] = []
+    rejected: List[dict] = []
+    explicit_mismatch_roles: List[str] = []
+    explicit_found_any = False
+
+    for off in offerings:
+        if not off.get('enabled'):
+            continue
+        off_scope = off.get('tenant_scope')
+        if off_scope is not None and off_scope != t_id:
+            continue
+        prov = prov_by_id.get(off.get('provider_id', ''))
+        if prov is None or not prov.get('enabled'):
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-disabled-or-missing'})
+            continue
+        prov_scope = prov.get('tenant_scope')
+        if prov_scope is not None and prov_scope != t_id:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'provider-out-of-tenant-scope'})
+            continue
+
+        if clean_explicit is not None:
+            if off['model_id'] != clean_explicit:
+                continue
+            explicit_found_any = True
+            if off['model_role'] != r_id:
+                explicit_mismatch_roles.append(off['model_role'])
+                rejected.append({
+                    'offering_id': off['offering_id'],
+                    'model_id': off['model_id'],
+                    'reason': f'model-role-mismatch:expected={r_id}:actual={off["model_role"]}',
+                })
+                continue
+        else:
+            if off['model_role'] != r_id:
+                continue
+
+        if req_in and not set(req_in).issubset(set(off.get('input_modalities', []))):
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'input-modality-incompatible'})
+            continue
+        if req_out and not set(req_out).issubset(set(off.get('output_modalities', []))):
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'output-modality-incompatible'})
+            continue
+        if req_mode is not None and off.get('completion_mode') != req_mode:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'completion-mode-incompatible'})
+            continue
+        if allowed_set is not None and off['model_id'] not in allowed_set:
+            rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'model-not-in-grant-allowlist'})
+            continue
+
+        eligible.append((_offering_rank_key(off, prov, t_id), off, prov))
+
+    eligible.sort(key=lambda item: item[0])
+    if not eligible:
+        if clean_explicit is not None:
+            if explicit_mismatch_roles:
+                reason = f'model-role-mismatch:{clean_explicit}:expected={r_id}:actual={",".join(sorted(set(explicit_mismatch_roles)))}'
+            elif explicit_found_any and rejected:
+                reason = f'model-offering-incompatible:{clean_explicit}:{rejected[0]["reason"]}'
+            else:
+                reason = f'model-offering-not-registered:{clean_explicit}:{r_id}'
+        else:
+            reason = f'no-eligible-model-offering:{r_id}'
+        return {
+            'matched': False,
+            'tenant_id': t_id,
+            'model_role': r_id,
+            'reason': reason,
+            'role': role_rec,
+            'selected': None,
+            'provider': None,
+            'effective_guardrails': None,
+            'fallbacks': [],
+            'rejected_candidates': rejected[:20],
+        }
+
+    _, primary_off, primary_prov = eligible[0]
+    fallbacks = [
+        {
+            'offering': off,
+            'provider': {
+                'provider_id': prov['provider_id'],
+                'display_name': prov['display_name'],
+                'provider_kind': prov['provider_kind'],
+                'base_url': prov.get('base_url', ''),
+                'api_key_env_var': prov.get('api_key_env_var', ''),
+                'timeout_seconds': prov.get('timeout_seconds', 30.0),
+                'tenant_scope': prov['tenant_scope'],
+                'enabled': prov.get('enabled', True),
+            },
+            'effective_guardrails': compute_effective_offering_guardrails(role_rec, off),
+        }
+        for _, off, prov in eligible[1:]
+    ]
+    return {
+        'matched': True,
+        'tenant_id': t_id,
+        'model_role': r_id,
+        'reason': 'explicit-model-verified' if clean_explicit is not None else 'deterministic-role-selection',
+        'role': role_rec,
+        'selected': primary_off,
+        'provider': primary_prov,
+        'effective_guardrails': compute_effective_offering_guardrails(role_rec, primary_off),
+        'fallbacks': fallbacks,
+        'rejected_candidates': rejected[:20],
+    }
 
 
 def _ensure_no_symlink_path(path: Path, label: str) -> None:
@@ -698,6 +1332,84 @@ class SqliteControlPlaneStore:
                     )
                     """
                 )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS model_roles (
+                        role_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        default_input_modalities_json TEXT NOT NULL,
+                        default_output_modalities_json TEXT NOT NULL,
+                        allowed_completion_modes_json TEXT NOT NULL,
+                        default_usage_dimension TEXT NOT NULL,
+                        default_allow_tool_calls INTEGER NOT NULL DEFAULT 1 CHECK (default_allow_tool_calls IN (0, 1)),
+                        require_structured_output INTEGER NOT NULL DEFAULT 0 CHECK (require_structured_output IN (0, 1)),
+                        builtin INTEGER NOT NULL DEFAULT 0 CHECK (builtin IN (0, 1)),
+                        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                        version INTEGER NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS model_offerings (
+                        offering_id TEXT PRIMARY KEY,
+                        provider_id TEXT NOT NULL,
+                        model_id TEXT NOT NULL,
+                        display_name TEXT NOT NULL,
+                        model_role TEXT NOT NULL,
+                        input_modalities_json TEXT NOT NULL,
+                        output_modalities_json TEXT NOT NULL,
+                        completion_mode TEXT NOT NULL,
+                        usage_dimension TEXT NOT NULL,
+                        context_window INTEGER NOT NULL DEFAULT 128000 CHECK (context_window >= 1),
+                        priority INTEGER NOT NULL DEFAULT 100 CHECK (priority >= 0),
+                        allow_tool_calls INTEGER NOT NULL DEFAULT 1 CHECK (allow_tool_calls IN (0, 1)),
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                        version INTEGER NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_cp_offerings_role_scope ON model_offerings (model_role, tenant_scope, priority)'
+                )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_cp_offerings_provider ON model_offerings (provider_id)'
+                )
+                seed_now = _utc_now_iso()
+                for spec in BUILTIN_MODEL_ROLES:
+                    self._conn.execute(
+                        """
+                        INSERT OR IGNORE INTO model_roles (
+                            role_id, display_name, description,
+                            default_input_modalities_json, default_output_modalities_json,
+                            allowed_completion_modes_json, default_usage_dimension,
+                            default_allow_tool_calls, require_structured_output,
+                            builtin, enabled, version, metadata_json, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, ?, ?, ?)
+                        """,
+                        (
+                            str(spec['role_id']),
+                            str(spec['display_name']),
+                            str(spec['description']),
+                            _canonical_json(list(spec['default_input_modalities'])),
+                            _canonical_json(list(spec['default_output_modalities'])),
+                            _canonical_json(list(spec['allowed_completion_modes'])),
+                            str(spec['default_usage_dimension']),
+                            1 if spec['default_allow_tool_calls'] else 0,
+                            1 if spec['require_structured_output'] else 0,
+                            _canonical_json(dict(spec['metadata'])),
+                            seed_now,
+                            seed_now,
+                        ),
+                    )
                 self._conn.execute('COMMIT')
             except Exception:
                 self._conn.execute('ROLLBACK')
@@ -1501,6 +2213,12 @@ class SqliteControlPlaneStore:
                     raise ControlPlaneConflictError(
                         f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
                     )
+                ref_row = self._conn.execute(
+                    'SELECT COUNT(*) FROM model_offerings WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if ref_row is not None and int(ref_row[0]) > 0:
+                    raise ControlPlaneConflictError(f'provider-referenced-by-offerings:{p_id}:{int(ref_row[0])}')
                 self._conn.execute('DELETE FROM model_providers WHERE provider_id = ? AND version = ?', (p_id, expected_version))
                 self._append_audit_in_tx(
                     tenant_id=cur['tenant_scope'],
@@ -1515,12 +2233,848 @@ class SqliteControlPlaneStore:
                 self._conn.execute('ROLLBACK')
                 raise
 
+    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict]]:
+        """Read roles, offerings (all), and providers (all) in a single SQLite read transaction."""
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN')
+            try:
+                role_rows = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles
+                    ORDER BY builtin DESC, role_id ASC
+                    """
+                ).fetchall()
+                off_rows = self._conn.execute(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM model_offerings
+                    ORDER BY priority ASC, offering_id ASC
+                    """
+                ).fetchall()
+                prov_rows = self._conn.execute(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM model_providers
+                    ORDER BY provider_id ASC
+                    """
+                ).fetchall()
+                self._conn.execute('COMMIT')
+                return (
+                    [self._model_role_row_to_dict(r) for r in role_rows],
+                    [self._model_offering_row_to_dict(r) for r in off_rows],
+                    [self._provider_row_to_dict(r) for r in prov_rows],
+                )
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
     def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
         t_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(model, str) or not model.strip():
             return None
-        providers = self.list_model_providers(enabled_only=True)
-        return _select_best_provider(providers, tenant_id=t_id, model=model.strip())
+        roles, offerings, providers = self._read_routing_snapshot()
+        return _select_provider_for_model(providers, offerings, tenant_id=t_id, model=model.strip(), roles=roles)
+
+    @staticmethod
+    def _model_role_row_to_dict(row: tuple) -> dict:
+        return {
+            'role_id': str(row[0]),
+            'display_name': str(row[1]),
+            'description': str(row[2]),
+            'default_input_modalities': json.loads(str(row[3])),
+            'default_output_modalities': json.loads(str(row[4])),
+            'allowed_completion_modes': json.loads(str(row[5])),
+            'default_usage_dimension': str(row[6]),
+            'default_allow_tool_calls': bool(int(row[7])),
+            'require_structured_output': bool(int(row[8])),
+            'builtin': bool(int(row[9])),
+            'enabled': bool(int(row[10])),
+            'version': int(row[11]),
+            'metadata': json.loads(str(row[12])),
+            'created_at': str(row[13]),
+            'updated_at': str(row[14]),
+        }
+
+    @staticmethod
+    def _model_offering_row_to_dict(row: tuple) -> dict:
+        scope = str(row[12])
+        return {
+            'offering_id': str(row[0]),
+            'provider_id': str(row[1]),
+            'model_id': str(row[2]),
+            'display_name': str(row[3]),
+            'model_role': str(row[4]),
+            'input_modalities': json.loads(str(row[5])),
+            'output_modalities': json.loads(str(row[6])),
+            'completion_mode': str(row[7]),
+            'usage_dimension': str(row[8]),
+            'context_window': int(row[9]),
+            'priority': int(row[10]),
+            'allow_tool_calls': bool(int(row[11])),
+            'tenant_scope': scope if scope else None,
+            'enabled': bool(int(row[13])),
+            'version': int(row[14]),
+            'metadata': json.loads(str(row[15])),
+            'created_at': str(row[16]),
+            'updated_at': str(row[17]),
+        }
+
+    def create_model_role(
+        self,
+        *,
+        role_id: str,
+        display_name: str,
+        description: str = '',
+        default_input_modalities: List[str],
+        default_output_modalities: List[str],
+        allowed_completion_modes: List[str],
+        default_usage_dimension: str,
+        default_allow_tool_calls: bool = True,
+        require_structured_output: bool = False,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        d_name = _validate_display_name(display_name)
+        desc = _validate_role_description(description)
+        in_mods = _validate_capability_token_list(default_input_modalities, 'default_input_modalities')
+        out_mods = _validate_capability_token_list(default_output_modalities, 'default_output_modalities')
+        comp_modes = _validate_capability_token_list(allowed_completion_modes, 'allowed_completion_modes')
+        usage_dim = _validate_capability_token(default_usage_dimension, 'default_usage_dimension')
+        if type(default_allow_tool_calls) is not bool:
+            raise ValueError('control-plane-invalid-default-allow-tool-calls')
+        if type(require_structured_output) is not bool:
+            raise ValueError('control-plane-invalid-require-structured-output')
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-role-enabled')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                existing = self._conn.execute(
+                    'SELECT role_id FROM model_roles WHERE role_id = ?',
+                    (r_id,),
+                ).fetchone()
+                if existing is not None:
+                    raise ControlPlaneConflictError(f'model-role-already-exists:{r_id}')
+                self._conn.execute(
+                    """
+                    INSERT INTO model_roles (
+                        role_id, display_name, description,
+                        default_input_modalities_json, default_output_modalities_json,
+                        allowed_completion_modes_json, default_usage_dimension,
+                        default_allow_tool_calls, require_structured_output,
+                        builtin, enabled, version, metadata_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?)
+                    """,
+                    (
+                        r_id, d_name, desc,
+                        _canonical_json(in_mods), _canonical_json(out_mods),
+                        _canonical_json(comp_modes), usage_dim,
+                        1 if default_allow_tool_calls else 0,
+                        1 if require_structured_output else 0,
+                        1 if enabled else 0,
+                        _canonical_json(norm_meta), now, now,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=None,
+                    actor_principal_id=actor_id,
+                    action='model_role.create',
+                    request_digest=request_digest,
+                    payload={'role_id': r_id, 'display_name': d_name, 'builtin': False, 'version': 1},
+                )
+                row = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (r_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert row is not None
+                return self._model_role_row_to_dict(row)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def get_model_role(self, role_id: str) -> Optional[dict]:
+        r_id = _validate_model_role_id(role_id)
+        with self._lock:
+            self._require_open()
+            row = self._conn.execute(
+                """
+                SELECT role_id, display_name, description,
+                       default_input_modalities_json, default_output_modalities_json,
+                       allowed_completion_modes_json, default_usage_dimension,
+                       default_allow_tool_calls, require_structured_output,
+                       builtin, enabled, version, metadata_json, created_at, updated_at
+                FROM model_roles WHERE role_id = ?
+                """,
+                (r_id,),
+            ).fetchone()
+            return self._model_role_row_to_dict(row) if row is not None else None
+
+    def list_model_roles(self, *, enabled_only: bool = False) -> List[dict]:
+        with self._lock:
+            self._require_open()
+            where_sql = 'WHERE enabled = 1' if enabled_only else ''
+            rows = self._conn.execute(
+                f"""
+                SELECT role_id, display_name, description,
+                       default_input_modalities_json, default_output_modalities_json,
+                       allowed_completion_modes_json, default_usage_dimension,
+                       default_allow_tool_calls, require_structured_output,
+                       builtin, enabled, version, metadata_json, created_at, updated_at
+                FROM model_roles {where_sql}
+                ORDER BY builtin DESC, role_id ASC
+                """
+            ).fetchall()
+            return [self._model_role_row_to_dict(r) for r in rows]
+
+    def update_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        description: Optional[str] = None,
+        default_input_modalities: Optional[List[str]] = None,
+        default_output_modalities: Optional[List[str]] = None,
+        allowed_completion_modes: Optional[List[str]] = None,
+        default_usage_dimension: Optional[str] = None,
+        default_allow_tool_calls: Optional[bool] = None,
+        require_structured_output: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (r_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                cur = self._model_role_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'model-role-version-conflict:{r_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                new_desc = _validate_role_description(description) if description is not None else cur['description']
+                new_in = (
+                    _validate_capability_token_list(default_input_modalities, 'default_input_modalities')
+                    if default_input_modalities is not None
+                    else cur['default_input_modalities']
+                )
+                new_out = (
+                    _validate_capability_token_list(default_output_modalities, 'default_output_modalities')
+                    if default_output_modalities is not None
+                    else cur['default_output_modalities']
+                )
+                new_modes = (
+                    _validate_capability_token_list(allowed_completion_modes, 'allowed_completion_modes')
+                    if allowed_completion_modes is not None
+                    else cur['allowed_completion_modes']
+                )
+                if allowed_completion_modes is not None:
+                    used_rows = self._conn.execute(
+                        'SELECT DISTINCT completion_mode FROM model_offerings WHERE model_role = ?',
+                        (r_id,),
+                    ).fetchall()
+                    for ur in used_rows:
+                        used_mode = str(ur[0])
+                        if used_mode not in new_modes:
+                            raise ControlPlaneConflictError(f'model-role-completion-mode-in-use:{r_id}:{used_mode}')
+                new_usage = (
+                    _validate_capability_token(default_usage_dimension, 'default_usage_dimension')
+                    if default_usage_dimension is not None
+                    else cur['default_usage_dimension']
+                )
+                if default_allow_tool_calls is not None and type(default_allow_tool_calls) is not bool:
+                    raise ValueError('control-plane-invalid-default-allow-tool-calls')
+                new_tools = default_allow_tool_calls if default_allow_tool_calls is not None else cur['default_allow_tool_calls']
+                if require_structured_output is not None and type(require_structured_output) is not bool:
+                    raise ValueError('control-plane-invalid-require-structured-output')
+                new_struct = require_structured_output if require_structured_output is not None else cur['require_structured_output']
+                if enabled is not None and type(enabled) is not bool:
+                    raise ValueError('control-plane-invalid-role-enabled')
+                new_enabled = enabled if enabled is not None else cur['enabled']
+                new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                new_ver = cur['version'] + 1
+                now = _utc_now_iso()
+                self._conn.execute(
+                    """
+                    UPDATE model_roles
+                    SET display_name = ?, description = ?,
+                        default_input_modalities_json = ?, default_output_modalities_json = ?,
+                        allowed_completion_modes_json = ?, default_usage_dimension = ?,
+                        default_allow_tool_calls = ?, require_structured_output = ?,
+                        enabled = ?, version = ?, metadata_json = ?, updated_at = ?
+                    WHERE role_id = ? AND version = ?
+                    """,
+                    (
+                        new_display, new_desc,
+                        _canonical_json(new_in), _canonical_json(new_out),
+                        _canonical_json(new_modes), new_usage,
+                        1 if new_tools else 0, 1 if new_struct else 0,
+                        1 if new_enabled else 0, new_ver, _canonical_json(new_meta), now,
+                        r_id, expected_version,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=None,
+                    actor_principal_id=actor_id,
+                    action='model_role.update',
+                    request_digest=request_digest,
+                    payload={'role_id': r_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                )
+                updated = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (r_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert updated is not None
+                return self._model_role_row_to_dict(updated)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def delete_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (r_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                cur = self._model_role_row_to_dict(row)
+                if cur['builtin']:
+                    raise ControlPlaneConflictError(f'model-role-builtin-cannot-delete:{r_id}')
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'model-role-version-conflict:{r_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                ref_row = self._conn.execute(
+                    'SELECT COUNT(*) FROM model_offerings WHERE model_role = ?',
+                    (r_id,),
+                ).fetchone()
+                if ref_row is not None and int(ref_row[0]) > 0:
+                    raise ControlPlaneConflictError(f'model-role-referenced-by-offerings:{r_id}:{int(ref_row[0])}')
+                self._conn.execute('DELETE FROM model_roles WHERE role_id = ? AND version = ?', (r_id, expected_version))
+                self._append_audit_in_tx(
+                    tenant_id=None,
+                    actor_principal_id=actor_id,
+                    action='model_role.delete',
+                    request_digest=request_digest,
+                    payload={'role_id': r_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                )
+                self._conn.execute('COMMIT')
+                return {'deleted': True, 'role_id': r_id, 'deleted_version': cur['version']}
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def create_model_offering(
+        self,
+        *,
+        offering_id: str,
+        provider_id: str,
+        model_id: str,
+        display_name: str,
+        model_role: str,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: int = 128000,
+        priority: int = 100,
+        allow_tool_calls: Optional[bool] = None,
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        p_id = _validate_id(provider_id, 'provider_id')
+        m_id = _validate_offering_model_id(model_id)
+        d_name = _validate_display_name(display_name)
+        r_id = _validate_model_role_id(model_role)
+        ctx_win = _validate_context_window(context_window)
+        prio = _validate_priority(priority)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-offering-enabled')
+        if allow_tool_calls is not None and type(allow_tool_calls) is not bool:
+            raise ValueError('control-plane-invalid-allow-tool-calls')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                existing = self._conn.execute(
+                    'SELECT offering_id FROM model_offerings WHERE offering_id = ?',
+                    (o_id,),
+                ).fetchone()
+                if existing is not None:
+                    raise ControlPlaneConflictError(f'model-offering-already-exists:{o_id}')
+                prov_row = self._conn.execute(
+                    'SELECT provider_id, tenant_scope FROM model_providers WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if prov_row is None:
+                    raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                prov_scope = str(prov_row[1])
+                if prov_scope and scope != prov_scope:
+                    raise ValueError(
+                        f'control-plane-offering-provider-tenant-scope-mismatch:{p_id}:provider={prov_scope}:offering={scope or "global"}'
+                    )
+                role_row = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (r_id,),
+                ).fetchone()
+                if role_row is None:
+                    raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                role_rec = self._model_role_row_to_dict(role_row)
+                in_mods = (
+                    _validate_capability_token_list(input_modalities, 'input_modalities')
+                    if input_modalities is not None
+                    else list(role_rec['default_input_modalities'])
+                )
+                out_mods = (
+                    _validate_capability_token_list(output_modalities, 'output_modalities')
+                    if output_modalities is not None
+                    else list(role_rec['default_output_modalities'])
+                )
+                comp_mode = (
+                    _validate_capability_token(completion_mode, 'completion_mode')
+                    if completion_mode is not None and completion_mode != ''
+                    else str(role_rec['allowed_completion_modes'][0])
+                )
+                if role_rec['allowed_completion_modes'] and comp_mode not in role_rec['allowed_completion_modes']:
+                    raise ValueError(f'control-plane-completion-mode-not-allowed-for-role:{r_id}:{comp_mode}')
+                u_dim = (
+                    _validate_capability_token(usage_dimension, 'usage_dimension')
+                    if usage_dimension is not None and usage_dimension != ''
+                    else str(role_rec['default_usage_dimension'])
+                )
+                eff_tools = role_rec['default_allow_tool_calls'] if allow_tool_calls is None else allow_tool_calls
+                self._conn.execute(
+                    """
+                    INSERT INTO model_offerings (
+                        offering_id, provider_id, model_id, display_name, model_role,
+                        input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                        context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                        version, metadata_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                    """,
+                    (
+                        o_id, p_id, m_id, d_name, r_id,
+                        _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
+                        ctx_win, prio, 1 if eff_tools else 0, scope, 1 if enabled else 0,
+                        _canonical_json(norm_meta), now, now,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=scope or None,
+                    actor_principal_id=actor_id,
+                    action='model_offering.create',
+                    request_digest=request_digest,
+                    payload={
+                        'offering_id': o_id,
+                        'provider_id': p_id,
+                        'model_id': m_id,
+                        'model_role': r_id,
+                        'tenant_scope': scope or None,
+                        'version': 1,
+                    },
+                )
+                row = self._conn.execute(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM model_offerings WHERE offering_id = ?
+                    """,
+                    (o_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert row is not None
+                return self._model_offering_row_to_dict(row)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def get_model_offering(self, offering_id: str) -> Optional[dict]:
+        o_id = _validate_id(offering_id, 'offering_id')
+        with self._lock:
+            self._require_open()
+            row = self._conn.execute(
+                """
+                SELECT offering_id, provider_id, model_id, display_name, model_role,
+                       input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                       context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                       version, metadata_json, created_at, updated_at
+                FROM model_offerings WHERE offering_id = ?
+                """,
+                (o_id,),
+            ).fetchone()
+            return self._model_offering_row_to_dict(row) if row is not None else None
+
+    def list_model_offerings(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        model_role: Optional[str] = None,
+        provider_id: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+        role_filter = _validate_model_role_id(model_role) if model_role is not None else None
+        prov_filter = _validate_id(provider_id, 'provider_id') if provider_id is not None else None
+        with self._lock:
+            self._require_open()
+            clauses: List[str] = []
+            params: List[Any] = []
+            if scope_filter is not None:
+                clauses.append('tenant_scope = ?')
+                params.append(scope_filter)
+            if role_filter is not None:
+                clauses.append('model_role = ?')
+                params.append(role_filter)
+            if prov_filter is not None:
+                clauses.append('provider_id = ?')
+                params.append(prov_filter)
+            if enabled_only:
+                clauses.append('enabled = 1')
+            where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+            rows = self._conn.execute(
+                f"""
+                SELECT offering_id, provider_id, model_id, display_name, model_role,
+                       input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                       context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                       version, metadata_json, created_at, updated_at
+                FROM model_offerings {where_sql}
+                ORDER BY priority ASC, offering_id ASC
+                """,
+                tuple(params),
+            ).fetchall()
+            return [self._model_offering_row_to_dict(r) for r in rows]
+
+    def update_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        provider_id: Optional[str] = None,
+        model_id: Optional[str] = None,
+        display_name: Optional[str] = None,
+        model_role: Optional[str] = None,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: Optional[int] = None,
+        priority: Optional[int] = None,
+        allow_tool_calls: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM model_offerings WHERE offering_id = ?
+                    """,
+                    (o_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'model-offering-not-found:{o_id}')
+                cur = self._model_offering_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                new_prov = _validate_id(provider_id, 'provider_id') if provider_id is not None else cur['provider_id']
+                if provider_id is not None:
+                    prov_row = self._conn.execute(
+                        'SELECT provider_id, tenant_scope FROM model_providers WHERE provider_id = ?',
+                        (new_prov,),
+                    ).fetchone()
+                    if prov_row is None:
+                        raise ControlPlaneNotFoundError(f'provider-not-found:{new_prov}')
+                    prov_scope = str(prov_row[1])
+                    cur_scope = cur['tenant_scope'] or ''
+                    if prov_scope and cur_scope != prov_scope:
+                        raise ValueError(
+                            f'control-plane-offering-provider-tenant-scope-mismatch:{new_prov}:provider={prov_scope}:offering={cur_scope or "global"}'
+                        )
+                new_role = _validate_model_role_id(model_role) if model_role is not None else cur['model_role']
+                role_row = self._conn.execute(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM model_roles WHERE role_id = ?
+                    """,
+                    (new_role,),
+                ).fetchone()
+                if role_row is None:
+                    raise ControlPlaneNotFoundError(f'model-role-not-found:{new_role}')
+                role_rec = self._model_role_row_to_dict(role_row)
+                new_model = _validate_offering_model_id(model_id) if model_id is not None else cur['model_id']
+                new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                new_in = (
+                    _validate_capability_token_list(input_modalities, 'input_modalities')
+                    if input_modalities is not None
+                    else cur['input_modalities']
+                )
+                new_out = (
+                    _validate_capability_token_list(output_modalities, 'output_modalities')
+                    if output_modalities is not None
+                    else cur['output_modalities']
+                )
+                new_mode = (
+                    _validate_capability_token(completion_mode, 'completion_mode')
+                    if completion_mode is not None
+                    else cur['completion_mode']
+                )
+                if role_rec['allowed_completion_modes'] and new_mode not in role_rec['allowed_completion_modes']:
+                    raise ValueError(f'control-plane-completion-mode-not-allowed-for-role:{new_role}:{new_mode}')
+                new_usage = (
+                    _validate_capability_token(usage_dimension, 'usage_dimension')
+                    if usage_dimension is not None
+                    else cur['usage_dimension']
+                )
+                new_ctx = _validate_context_window(context_window) if context_window is not None else cur['context_window']
+                new_prio = _validate_priority(priority) if priority is not None else cur['priority']
+                if allow_tool_calls is not None and type(allow_tool_calls) is not bool:
+                    raise ValueError('control-plane-invalid-allow-tool-calls')
+                new_tools = allow_tool_calls if allow_tool_calls is not None else cur['allow_tool_calls']
+                if enabled is not None and type(enabled) is not bool:
+                    raise ValueError('control-plane-invalid-offering-enabled')
+                new_enabled = enabled if enabled is not None else cur['enabled']
+                new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                new_ver = cur['version'] + 1
+                now = _utc_now_iso()
+                self._conn.execute(
+                    """
+                    UPDATE model_offerings
+                    SET provider_id = ?, model_id = ?, display_name = ?, model_role = ?,
+                        input_modalities_json = ?, output_modalities_json = ?, completion_mode = ?,
+                        usage_dimension = ?, context_window = ?, priority = ?, allow_tool_calls = ?,
+                        enabled = ?, version = ?, metadata_json = ?, updated_at = ?
+                    WHERE offering_id = ? AND version = ?
+                    """,
+                    (
+                        new_prov, new_model, new_display, new_role,
+                        _canonical_json(new_in), _canonical_json(new_out), new_mode,
+                        new_usage, new_ctx, new_prio, 1 if new_tools else 0,
+                        1 if new_enabled else 0, new_ver, _canonical_json(new_meta), now,
+                        o_id, expected_version,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='model_offering.update',
+                    request_digest=request_digest,
+                    payload={'offering_id': o_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                )
+                updated = self._conn.execute(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM model_offerings WHERE offering_id = ?
+                    """,
+                    (o_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert updated is not None
+                return self._model_offering_row_to_dict(updated)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def delete_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM model_offerings WHERE offering_id = ?
+                    """,
+                    (o_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'model-offering-not-found:{o_id}')
+                cur = self._model_offering_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                self._conn.execute('DELETE FROM model_offerings WHERE offering_id = ? AND version = ?', (o_id, expected_version))
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='model_offering.delete',
+                    request_digest=request_digest,
+                    payload={'offering_id': o_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                )
+                self._conn.execute('COMMIT')
+                return {'deleted': True, 'offering_id': o_id, 'deleted_version': cur['version']}
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def resolve_model_offering(
+        self,
+        *,
+        tenant_id: str,
+        model_role: str,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
+        allowed_models: Optional[List[str]] = None,
+        explicit_model: Optional[str] = None,
+    ) -> dict:
+        roles, all_offerings, providers = self._read_routing_snapshot()
+        return resolve_model_offering_from_records(
+            roles=roles,
+            offerings=[o for o in all_offerings if o.get('enabled')],
+            providers=providers,
+            tenant_id=tenant_id,
+            model_role=model_role,
+            required_input_modalities=required_input_modalities,
+            required_output_modalities=required_output_modalities,
+            required_completion_mode=required_completion_mode,
+            allowed_models=allowed_models,
+            explicit_model=explicit_model,
+        )
+
+    def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
+        roles, all_offerings, providers = self._read_routing_snapshot()
+        return inspect_explicit_model_from_records(
+            roles=roles,
+            offerings=all_offerings,
+            providers=providers,
+            tenant_id=tenant_id,
+            model=model,
+        )
 
     def close(self) -> None:
         with self._lock:
@@ -1643,6 +3197,82 @@ class PostgresControlPlaneStore:
                     )
                     """
                 )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_model_roles (
+                        role_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        default_input_modalities_json TEXT NOT NULL,
+                        default_output_modalities_json TEXT NOT NULL,
+                        allowed_completion_modes_json TEXT NOT NULL,
+                        default_usage_dimension TEXT NOT NULL,
+                        default_allow_tool_calls BOOLEAN NOT NULL DEFAULT TRUE,
+                        require_structured_output BOOLEAN NOT NULL DEFAULT FALSE,
+                        builtin BOOLEAN NOT NULL DEFAULT FALSE,
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        version BIGINT NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_model_offerings (
+                        offering_id TEXT PRIMARY KEY,
+                        provider_id TEXT NOT NULL,
+                        model_id TEXT NOT NULL,
+                        display_name TEXT NOT NULL,
+                        model_role TEXT NOT NULL,
+                        input_modalities_json TEXT NOT NULL,
+                        output_modalities_json TEXT NOT NULL,
+                        completion_mode TEXT NOT NULL,
+                        usage_dimension TEXT NOT NULL,
+                        context_window BIGINT NOT NULL DEFAULT 128000 CHECK (context_window >= 1),
+                        priority INTEGER NOT NULL DEFAULT 100 CHECK (priority >= 0),
+                        allow_tool_calls BOOLEAN NOT NULL DEFAULT TRUE,
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        version BIGINT NOT NULL CHECK (version >= 1),
+                        metadata_json TEXT NOT NULL DEFAULT '{}',
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
+                )
+                await conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_cp_offerings_role_scope ON veronica_cp_model_offerings (model_role, tenant_scope, priority)'
+                )
+                await conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_cp_offerings_provider ON veronica_cp_model_offerings (provider_id)'
+                )
+                seed_now = _utc_now_iso()
+                for spec in BUILTIN_MODEL_ROLES:
+                    await conn.execute(
+                        """
+                        INSERT INTO veronica_cp_model_roles (
+                            role_id, display_name, description,
+                            default_input_modalities_json, default_output_modalities_json,
+                            allowed_completion_modes_json, default_usage_dimension,
+                            default_allow_tool_calls, require_structured_output,
+                            builtin, enabled, version, metadata_json, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE, TRUE, 1, $10, $11, $11)
+                        ON CONFLICT (role_id) DO NOTHING
+                        """,
+                        str(spec['role_id']),
+                        str(spec['display_name']),
+                        str(spec['description']),
+                        _canonical_json(list(spec['default_input_modalities'])),
+                        _canonical_json(list(spec['default_output_modalities'])),
+                        _canonical_json(list(spec['allowed_completion_modes'])),
+                        str(spec['default_usage_dimension']),
+                        bool(spec['default_allow_tool_calls']),
+                        bool(spec['require_structured_output']),
+                        _canonical_json(dict(spec['metadata'])),
+                        seed_now,
+                    )
 
     def _require_open(self) -> None:
         if self._closed:
@@ -2464,6 +4094,12 @@ class PostgresControlPlaneStore:
                         raise ControlPlaneConflictError(
                             f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
                         )
+                    ref_row = await conn.fetchrow(
+                        'SELECT COUNT(*) AS cnt FROM veronica_cp_model_offerings WHERE provider_id = $1',
+                        p_id,
+                    )
+                    if ref_row is not None and int(ref_row['cnt']) > 0:
+                        raise ControlPlaneConflictError(f'provider-referenced-by-offerings:{p_id}:{int(ref_row["cnt"])}')
                     await conn.execute(
                         'DELETE FROM veronica_cp_model_providers WHERE provider_id = $1 AND version = $2',
                         p_id,
@@ -2483,12 +4119,852 @@ class PostgresControlPlaneStore:
             self._require_open()
             return self._run(_op())
 
+    def _read_routing_snapshot(self) -> Tuple[List[dict], List[dict], List[dict]]:
+        """Read roles, offerings (all), and providers (all) in a single REPEATABLE READ snapshot."""
+        async def _op() -> Tuple[List[dict], List[dict], List[dict]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction(isolation='repeatable_read', readonly=True):
+                    role_rows = await conn.fetch(
+                        """
+                        SELECT role_id, display_name, description,
+                               default_input_modalities_json, default_output_modalities_json,
+                               allowed_completion_modes_json, default_usage_dimension,
+                               default_allow_tool_calls, require_structured_output,
+                               builtin, enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_roles
+                        ORDER BY builtin DESC, role_id ASC
+                        """
+                    )
+                    off_rows = await conn.fetch(
+                        """
+                        SELECT offering_id, provider_id, model_id, display_name, model_role,
+                               input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                               context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                               version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_offerings
+                        ORDER BY priority ASC, offering_id ASC
+                        """
+                    )
+                    prov_rows = await conn.fetch(
+                        """
+                        SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        FROM veronica_cp_model_providers
+                        ORDER BY provider_id ASC
+                        """
+                    )
+                    return (
+                        [self._model_role_row_to_dict(r) for r in role_rows],
+                        [self._model_offering_row_to_dict(r) for r in off_rows],
+                        [self._provider_row_to_dict(r) for r in prov_rows],
+                    )
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
     def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
         t_id = _validate_id(tenant_id, 'tenant_id')
         if not isinstance(model, str) or not model.strip():
             return None
-        providers = self.list_model_providers(enabled_only=True)
-        return _select_best_provider(providers, tenant_id=t_id, model=model.strip())
+        roles, offerings, providers = self._read_routing_snapshot()
+        return _select_provider_for_model(providers, offerings, tenant_id=t_id, model=model.strip(), roles=roles)
+
+    @staticmethod
+    def _model_role_row_to_dict(row: Any) -> dict:
+        return {
+            'role_id': str(row['role_id']),
+            'display_name': str(row['display_name']),
+            'description': str(row['description']),
+            'default_input_modalities': json.loads(str(row['default_input_modalities_json'])),
+            'default_output_modalities': json.loads(str(row['default_output_modalities_json'])),
+            'allowed_completion_modes': json.loads(str(row['allowed_completion_modes_json'])),
+            'default_usage_dimension': str(row['default_usage_dimension']),
+            'default_allow_tool_calls': bool(row['default_allow_tool_calls']),
+            'require_structured_output': bool(row['require_structured_output']),
+            'builtin': bool(row['builtin']),
+            'enabled': bool(row['enabled']),
+            'version': int(row['version']),
+            'metadata': json.loads(str(row['metadata_json'])),
+            'created_at': str(row['created_at']),
+            'updated_at': str(row['updated_at']),
+        }
+
+    @staticmethod
+    def _model_offering_row_to_dict(row: Any) -> dict:
+        scope = str(row['tenant_scope'])
+        return {
+            'offering_id': str(row['offering_id']),
+            'provider_id': str(row['provider_id']),
+            'model_id': str(row['model_id']),
+            'display_name': str(row['display_name']),
+            'model_role': str(row['model_role']),
+            'input_modalities': json.loads(str(row['input_modalities_json'])),
+            'output_modalities': json.loads(str(row['output_modalities_json'])),
+            'completion_mode': str(row['completion_mode']),
+            'usage_dimension': str(row['usage_dimension']),
+            'context_window': int(row['context_window']),
+            'priority': int(row['priority']),
+            'allow_tool_calls': bool(row['allow_tool_calls']),
+            'tenant_scope': scope if scope else None,
+            'enabled': bool(row['enabled']),
+            'version': int(row['version']),
+            'metadata': json.loads(str(row['metadata_json'])),
+            'created_at': str(row['created_at']),
+            'updated_at': str(row['updated_at']),
+        }
+
+    def create_model_role(
+        self,
+        *,
+        role_id: str,
+        display_name: str,
+        description: str = '',
+        default_input_modalities: List[str],
+        default_output_modalities: List[str],
+        allowed_completion_modes: List[str],
+        default_usage_dimension: str,
+        default_allow_tool_calls: bool = True,
+        require_structured_output: bool = False,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        d_name = _validate_display_name(display_name)
+        desc = _validate_role_description(description)
+        in_mods = _validate_capability_token_list(default_input_modalities, 'default_input_modalities')
+        out_mods = _validate_capability_token_list(default_output_modalities, 'default_output_modalities')
+        comp_modes = _validate_capability_token_list(allowed_completion_modes, 'allowed_completion_modes')
+        usage_dim = _validate_capability_token(default_usage_dimension, 'default_usage_dimension')
+        if type(default_allow_tool_calls) is not bool:
+            raise ValueError('control-plane-invalid-default-allow-tool-calls')
+        if type(require_structured_output) is not bool:
+            raise ValueError('control-plane-invalid-require-structured-output')
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-role-enabled')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+
+        async def _op() -> dict:
+            r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
+                    existing = await conn.fetchrow(
+                        'SELECT role_id FROM veronica_cp_model_roles WHERE role_id = $1 FOR UPDATE',
+                        r_id,
+                    )
+                    if existing is not None:
+                        raise ControlPlaneConflictError(f'model-role-already-exists:{r_id}')
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_cp_model_roles (
+                            role_id, display_name, description,
+                            default_input_modalities_json, default_output_modalities_json,
+                            allowed_completion_modes_json, default_usage_dimension,
+                            default_allow_tool_calls, require_structured_output,
+                            builtin, enabled, version, metadata_json, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE, $10, 1, $11, $12, $12)
+                        RETURNING role_id, display_name, description,
+                                  default_input_modalities_json, default_output_modalities_json,
+                                  allowed_completion_modes_json, default_usage_dimension,
+                                  default_allow_tool_calls, require_structured_output,
+                                  builtin, enabled, version, metadata_json, created_at, updated_at
+                        """,
+                        r_id, d_name, desc,
+                        _canonical_json(in_mods), _canonical_json(out_mods),
+                        _canonical_json(comp_modes), usage_dim,
+                        default_allow_tool_calls, require_structured_output,
+                        enabled, _canonical_json(norm_meta), now,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=None,
+                        actor_principal_id=actor_id,
+                        action='model_role.create',
+                        request_digest=request_digest,
+                        payload={'role_id': r_id, 'display_name': d_name, 'builtin': False, 'version': 1},
+                    )
+                    return self._model_role_row_to_dict(row)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def get_model_role(self, role_id: str) -> Optional[dict]:
+        r_id = _validate_model_role_id(role_id)
+
+        async def _op() -> Optional[dict]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_model_roles WHERE role_id = $1
+                    """,
+                    r_id,
+                )
+                return self._model_role_row_to_dict(row) if row is not None else None
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_model_roles(self, *, enabled_only: bool = False) -> List[dict]:
+        async def _op() -> List[dict]:
+            async with self._pool.acquire() as conn:
+                where_sql = 'WHERE enabled = TRUE' if enabled_only else ''
+                rows = await conn.fetch(
+                    f"""
+                    SELECT role_id, display_name, description,
+                           default_input_modalities_json, default_output_modalities_json,
+                           allowed_completion_modes_json, default_usage_dimension,
+                           default_allow_tool_calls, require_structured_output,
+                           builtin, enabled, version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_model_roles {where_sql}
+                    ORDER BY builtin DESC, role_id ASC
+                    """
+                )
+                return [self._model_role_row_to_dict(r) for r in rows]
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def update_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        description: Optional[str] = None,
+        default_input_modalities: Optional[List[str]] = None,
+        default_output_modalities: Optional[List[str]] = None,
+        allowed_completion_modes: Optional[List[str]] = None,
+        default_usage_dimension: Optional[str] = None,
+        default_allow_tool_calls: Optional[bool] = None,
+        require_structured_output: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+
+        async def _op() -> dict:
+            r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT role_id, display_name, description,
+                               default_input_modalities_json, default_output_modalities_json,
+                               allowed_completion_modes_json, default_usage_dimension,
+                               default_allow_tool_calls, require_structured_output,
+                               builtin, enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_roles WHERE role_id = $1 FOR UPDATE
+                        """,
+                        r_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                    cur = self._model_role_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'model-role-version-conflict:{r_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                    new_desc = _validate_role_description(description) if description is not None else cur['description']
+                    new_in = (
+                        _validate_capability_token_list(default_input_modalities, 'default_input_modalities')
+                        if default_input_modalities is not None
+                        else cur['default_input_modalities']
+                    )
+                    new_out = (
+                        _validate_capability_token_list(default_output_modalities, 'default_output_modalities')
+                        if default_output_modalities is not None
+                        else cur['default_output_modalities']
+                    )
+                    new_modes = (
+                        _validate_capability_token_list(allowed_completion_modes, 'allowed_completion_modes')
+                        if allowed_completion_modes is not None
+                        else cur['allowed_completion_modes']
+                    )
+                    if allowed_completion_modes is not None:
+                        used_rows = await conn.fetch(
+                            'SELECT DISTINCT completion_mode FROM veronica_cp_model_offerings WHERE model_role = $1',
+                            r_id,
+                        )
+                        for ur in used_rows:
+                            used_mode = str(ur['completion_mode'])
+                            if used_mode not in new_modes:
+                                raise ControlPlaneConflictError(f'model-role-completion-mode-in-use:{r_id}:{used_mode}')
+                    new_usage = (
+                        _validate_capability_token(default_usage_dimension, 'default_usage_dimension')
+                        if default_usage_dimension is not None
+                        else cur['default_usage_dimension']
+                    )
+                    if default_allow_tool_calls is not None and type(default_allow_tool_calls) is not bool:
+                        raise ValueError('control-plane-invalid-default-allow-tool-calls')
+                    new_tools = default_allow_tool_calls if default_allow_tool_calls is not None else cur['default_allow_tool_calls']
+                    if require_structured_output is not None and type(require_structured_output) is not bool:
+                        raise ValueError('control-plane-invalid-require-structured-output')
+                    new_struct = require_structured_output if require_structured_output is not None else cur['require_structured_output']
+                    if enabled is not None and type(enabled) is not bool:
+                        raise ValueError('control-plane-invalid-role-enabled')
+                    new_enabled = enabled if enabled is not None else cur['enabled']
+                    new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                    new_ver = cur['version'] + 1
+                    now = _utc_now_iso()
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE veronica_cp_model_roles
+                        SET display_name = $1, description = $2,
+                            default_input_modalities_json = $3, default_output_modalities_json = $4,
+                            allowed_completion_modes_json = $5, default_usage_dimension = $6,
+                            default_allow_tool_calls = $7, require_structured_output = $8,
+                            enabled = $9, version = $10, metadata_json = $11, updated_at = $12
+                        WHERE role_id = $13 AND version = $14
+                        RETURNING role_id, display_name, description,
+                                  default_input_modalities_json, default_output_modalities_json,
+                                  allowed_completion_modes_json, default_usage_dimension,
+                                  default_allow_tool_calls, require_structured_output,
+                                  builtin, enabled, version, metadata_json, created_at, updated_at
+                        """,
+                        new_display, new_desc,
+                        _canonical_json(new_in), _canonical_json(new_out),
+                        _canonical_json(new_modes), new_usage,
+                        new_tools, new_struct, new_enabled, new_ver, _canonical_json(new_meta), now,
+                        r_id, expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=None,
+                        actor_principal_id=actor_id,
+                        action='model_role.update',
+                        request_digest=request_digest,
+                        payload={'role_id': r_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                    )
+                    return self._model_role_row_to_dict(updated)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def delete_model_role(
+        self,
+        *,
+        role_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        r_id = _validate_model_role_id(role_id)
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+
+        async def _op() -> dict:
+            r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT role_id, display_name, description,
+                               default_input_modalities_json, default_output_modalities_json,
+                               allowed_completion_modes_json, default_usage_dimension,
+                               default_allow_tool_calls, require_structured_output,
+                               builtin, enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_roles WHERE role_id = $1 FOR UPDATE
+                        """,
+                        r_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                    cur = self._model_role_row_to_dict(row)
+                    if cur['builtin']:
+                        raise ControlPlaneConflictError(f'model-role-builtin-cannot-delete:{r_id}')
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'model-role-version-conflict:{r_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    ref_row = await conn.fetchrow(
+                        'SELECT COUNT(*) AS cnt FROM veronica_cp_model_offerings WHERE model_role = $1',
+                        r_id,
+                    )
+                    if ref_row is not None and int(ref_row['cnt']) > 0:
+                        raise ControlPlaneConflictError(f'model-role-referenced-by-offerings:{r_id}:{int(ref_row["cnt"])}')
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_model_roles WHERE role_id = $1 AND version = $2',
+                        r_id,
+                        expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=None,
+                        actor_principal_id=actor_id,
+                        action='model_role.delete',
+                        request_digest=request_digest,
+                        payload={'role_id': r_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                    )
+                    return {'deleted': True, 'role_id': r_id, 'deleted_version': cur['version']}
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def create_model_offering(
+        self,
+        *,
+        offering_id: str,
+        provider_id: str,
+        model_id: str,
+        display_name: str,
+        model_role: str,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: int = 128000,
+        priority: int = 100,
+        allow_tool_calls: Optional[bool] = None,
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        p_id = _validate_id(provider_id, 'provider_id')
+        m_id = _validate_offering_model_id(model_id)
+        d_name = _validate_display_name(display_name)
+        r_id = _validate_model_role_id(model_role)
+        ctx_win = _validate_context_window(context_window)
+        prio = _validate_priority(priority)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-offering-enabled')
+        if allow_tool_calls is not None and type(allow_tool_calls) is not bool:
+            raise ValueError('control-plane-invalid-allow-tool-calls')
+        norm_meta = _validate_extensible_metadata(metadata)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+
+        async def _op() -> dict:
+            o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
+                    existing = await conn.fetchrow(
+                        'SELECT offering_id FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE',
+                        o_id,
+                    )
+                    if existing is not None:
+                        raise ControlPlaneConflictError(f'model-offering-already-exists:{o_id}')
+                    prov_row = await conn.fetchrow(
+                        'SELECT provider_id, tenant_scope FROM veronica_cp_model_providers WHERE provider_id = $1 FOR SHARE',
+                        p_id,
+                    )
+                    if prov_row is None:
+                        raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                    prov_scope = str(prov_row['tenant_scope'])
+                    if prov_scope and scope != prov_scope:
+                        raise ValueError(
+                            f'control-plane-offering-provider-tenant-scope-mismatch:{p_id}:provider={prov_scope}:offering={scope or "global"}'
+                        )
+                    role_row = await conn.fetchrow(
+                        """
+                        SELECT role_id, display_name, description,
+                               default_input_modalities_json, default_output_modalities_json,
+                               allowed_completion_modes_json, default_usage_dimension,
+                               default_allow_tool_calls, require_structured_output,
+                               builtin, enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_roles WHERE role_id = $1 FOR SHARE
+                        """,
+                        r_id,
+                    )
+                    if role_row is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{r_id}')
+                    role_rec = self._model_role_row_to_dict(role_row)
+                    in_mods = (
+                        _validate_capability_token_list(input_modalities, 'input_modalities')
+                        if input_modalities is not None
+                        else list(role_rec['default_input_modalities'])
+                    )
+                    out_mods = (
+                        _validate_capability_token_list(output_modalities, 'output_modalities')
+                        if output_modalities is not None
+                        else list(role_rec['default_output_modalities'])
+                    )
+                    comp_mode = (
+                        _validate_capability_token(completion_mode, 'completion_mode')
+                        if completion_mode is not None and completion_mode != ''
+                        else str(role_rec['allowed_completion_modes'][0])
+                    )
+                    if role_rec['allowed_completion_modes'] and comp_mode not in role_rec['allowed_completion_modes']:
+                        raise ValueError(f'control-plane-completion-mode-not-allowed-for-role:{r_id}:{comp_mode}')
+                    u_dim = (
+                        _validate_capability_token(usage_dimension, 'usage_dimension')
+                        if usage_dimension is not None and usage_dimension != ''
+                        else str(role_rec['default_usage_dimension'])
+                    )
+                    eff_tools = role_rec['default_allow_tool_calls'] if allow_tool_calls is None else allow_tool_calls
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_cp_model_offerings (
+                            offering_id, provider_id, model_id, display_name, model_role,
+                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                            version, metadata_json, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16)
+                        RETURNING offering_id, provider_id, model_id, display_name, model_role,
+                                  input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                                  context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                                  version, metadata_json, created_at, updated_at
+                        """,
+                        o_id, p_id, m_id, d_name, r_id,
+                        _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
+                        ctx_win, prio, eff_tools, scope, enabled, _canonical_json(norm_meta), now,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=scope or None,
+                        actor_principal_id=actor_id,
+                        action='model_offering.create',
+                        request_digest=request_digest,
+                        payload={
+                            'offering_id': o_id,
+                            'provider_id': p_id,
+                            'model_id': m_id,
+                            'model_role': r_id,
+                            'tenant_scope': scope or None,
+                            'version': 1,
+                        },
+                    )
+                    return self._model_offering_row_to_dict(row)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def get_model_offering(self, offering_id: str) -> Optional[dict]:
+        o_id = _validate_id(offering_id, 'offering_id')
+
+        async def _op() -> Optional[dict]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_model_offerings WHERE offering_id = $1
+                    """,
+                    o_id,
+                )
+                return self._model_offering_row_to_dict(row) if row is not None else None
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_model_offerings(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        model_role: Optional[str] = None,
+        provider_id: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+        role_filter = _validate_model_role_id(model_role) if model_role is not None else None
+        prov_filter = _validate_id(provider_id, 'provider_id') if provider_id is not None else None
+
+        async def _op() -> List[dict]:
+            async with self._pool.acquire() as conn:
+                clauses: List[str] = []
+                params: List[Any] = []
+                if scope_filter is not None:
+                    params.append(scope_filter)
+                    clauses.append(f'tenant_scope = ${len(params)}')
+                if role_filter is not None:
+                    params.append(role_filter)
+                    clauses.append(f'model_role = ${len(params)}')
+                if prov_filter is not None:
+                    params.append(prov_filter)
+                    clauses.append(f'provider_id = ${len(params)}')
+                if enabled_only:
+                    clauses.append('enabled = TRUE')
+                where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+                rows = await conn.fetch(
+                    f"""
+                    SELECT offering_id, provider_id, model_id, display_name, model_role,
+                           input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                           context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                           version, metadata_json, created_at, updated_at
+                    FROM veronica_cp_model_offerings {where_sql}
+                    ORDER BY priority ASC, offering_id ASC
+                    """,
+                    *params,
+                )
+                return [self._model_offering_row_to_dict(r) for r in rows]
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def update_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        provider_id: Optional[str] = None,
+        model_id: Optional[str] = None,
+        display_name: Optional[str] = None,
+        model_role: Optional[str] = None,
+        input_modalities: Optional[List[str]] = None,
+        output_modalities: Optional[List[str]] = None,
+        completion_mode: Optional[str] = None,
+        usage_dimension: Optional[str] = None,
+        context_window: Optional[int] = None,
+        priority: Optional[int] = None,
+        allow_tool_calls: Optional[bool] = None,
+        enabled: Optional[bool] = None,
+        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+
+        async def _op() -> dict:
+            o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT offering_id, provider_id, model_id, display_name, model_role,
+                               input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                               context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                               version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE
+                        """,
+                        o_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'model-offering-not-found:{o_id}')
+                    cur = self._model_offering_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    new_prov = _validate_id(provider_id, 'provider_id') if provider_id is not None else cur['provider_id']
+                    if provider_id is not None:
+                        prov_row = await conn.fetchrow(
+                            'SELECT provider_id, tenant_scope FROM veronica_cp_model_providers WHERE provider_id = $1 FOR SHARE',
+                            new_prov,
+                        )
+                        if prov_row is None:
+                            raise ControlPlaneNotFoundError(f'provider-not-found:{new_prov}')
+                        prov_scope = str(prov_row['tenant_scope'])
+                        cur_scope = cur['tenant_scope'] or ''
+                        if prov_scope and cur_scope != prov_scope:
+                            raise ValueError(
+                                f'control-plane-offering-provider-tenant-scope-mismatch:{new_prov}:provider={prov_scope}:offering={cur_scope or "global"}'
+                            )
+                    new_role = _validate_model_role_id(model_role) if model_role is not None else cur['model_role']
+                    role_row = await conn.fetchrow(
+                        """
+                        SELECT role_id, display_name, description,
+                               default_input_modalities_json, default_output_modalities_json,
+                               allowed_completion_modes_json, default_usage_dimension,
+                               default_allow_tool_calls, require_structured_output,
+                               builtin, enabled, version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_roles WHERE role_id = $1 FOR SHARE
+                        """,
+                        new_role,
+                    )
+                    if role_row is None:
+                        raise ControlPlaneNotFoundError(f'model-role-not-found:{new_role}')
+                    role_rec = self._model_role_row_to_dict(role_row)
+                    new_model = _validate_offering_model_id(model_id) if model_id is not None else cur['model_id']
+                    new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                    new_in = (
+                        _validate_capability_token_list(input_modalities, 'input_modalities')
+                        if input_modalities is not None
+                        else cur['input_modalities']
+                    )
+                    new_out = (
+                        _validate_capability_token_list(output_modalities, 'output_modalities')
+                        if output_modalities is not None
+                        else cur['output_modalities']
+                    )
+                    new_mode = (
+                        _validate_capability_token(completion_mode, 'completion_mode')
+                        if completion_mode is not None
+                        else cur['completion_mode']
+                    )
+                    if role_rec['allowed_completion_modes'] and new_mode not in role_rec['allowed_completion_modes']:
+                        raise ValueError(f'control-plane-completion-mode-not-allowed-for-role:{new_role}:{new_mode}')
+                    new_usage = (
+                        _validate_capability_token(usage_dimension, 'usage_dimension')
+                        if usage_dimension is not None
+                        else cur['usage_dimension']
+                    )
+                    new_ctx = _validate_context_window(context_window) if context_window is not None else cur['context_window']
+                    new_prio = _validate_priority(priority) if priority is not None else cur['priority']
+                    if allow_tool_calls is not None and type(allow_tool_calls) is not bool:
+                        raise ValueError('control-plane-invalid-allow-tool-calls')
+                    new_tools = allow_tool_calls if allow_tool_calls is not None else cur['allow_tool_calls']
+                    if enabled is not None and type(enabled) is not bool:
+                        raise ValueError('control-plane-invalid-offering-enabled')
+                    new_enabled = enabled if enabled is not None else cur['enabled']
+                    new_meta = _validate_extensible_metadata(metadata) if metadata is not None else cur['metadata']
+                    new_ver = cur['version'] + 1
+                    now = _utc_now_iso()
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE veronica_cp_model_offerings
+                        SET provider_id = $1, model_id = $2, display_name = $3, model_role = $4,
+                            input_modalities_json = $5, output_modalities_json = $6, completion_mode = $7,
+                            usage_dimension = $8, context_window = $9, priority = $10, allow_tool_calls = $11,
+                            enabled = $12, version = $13, metadata_json = $14, updated_at = $15
+                        WHERE offering_id = $16 AND version = $17
+                        RETURNING offering_id, provider_id, model_id, display_name, model_role,
+                                  input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                                  context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                                  version, metadata_json, created_at, updated_at
+                        """,
+                        new_prov, new_model, new_display, new_role,
+                        _canonical_json(new_in), _canonical_json(new_out), new_mode,
+                        new_usage, new_ctx, new_prio, new_tools,
+                        new_enabled, new_ver, _canonical_json(new_meta), now,
+                        o_id, expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='model_offering.update',
+                        request_digest=request_digest,
+                        payload={'offering_id': o_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                    )
+                    return self._model_offering_row_to_dict(updated)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def delete_model_offering(
+        self,
+        *,
+        offering_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        o_id = _validate_id(offering_id, 'offering_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+
+        async def _op() -> dict:
+            o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT offering_id, provider_id, model_id, display_name, model_role,
+                               input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
+                               context_window, priority, allow_tool_calls, tenant_scope, enabled,
+                               version, metadata_json, created_at, updated_at
+                        FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE
+                        """,
+                        o_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'model-offering-not-found:{o_id}')
+                    cur = self._model_offering_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'model-offering-version-conflict:{o_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_model_offerings WHERE offering_id = $1 AND version = $2',
+                        o_id,
+                        expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='model_offering.delete',
+                        request_digest=request_digest,
+                        payload={'offering_id': o_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                    )
+                    return {'deleted': True, 'offering_id': o_id, 'deleted_version': cur['version']}
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def resolve_model_offering(
+        self,
+        *,
+        tenant_id: str,
+        model_role: str,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
+        allowed_models: Optional[List[str]] = None,
+        explicit_model: Optional[str] = None,
+    ) -> dict:
+        roles, all_offerings, providers = self._read_routing_snapshot()
+        return resolve_model_offering_from_records(
+            roles=roles,
+            offerings=[o for o in all_offerings if o.get('enabled')],
+            providers=providers,
+            tenant_id=tenant_id,
+            model_role=model_role,
+            required_input_modalities=required_input_modalities,
+            required_output_modalities=required_output_modalities,
+            required_completion_mode=required_completion_mode,
+            allowed_models=allowed_models,
+            explicit_model=explicit_model,
+        )
+
+    def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
+        roles, all_offerings, providers = self._read_routing_snapshot()
+        return inspect_explicit_model_from_records(
+            roles=roles,
+            offerings=all_offerings,
+            providers=providers,
+            tenant_id=tenant_id,
+            model=model,
+        )
 
     def close(self) -> None:
         with self._lock:

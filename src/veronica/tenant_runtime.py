@@ -50,6 +50,8 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     ModelCompatibility,
     OpenAICompatibleHttpAdapter,
+    PinnedModelRoute,
+    PinnedRouteTarget,
     RoutingLlmProviderAdapter,
     probe_openai_compatible_provider,
 )
@@ -95,7 +97,12 @@ from veronica.adapters.control_plane_boundary import (
     SqliteControlPlaneStore,
     TenantArchivedError,
     TenantSuspendedError,
+    _validate_capability_token,
+    _validate_capability_token_list,
     canonical_digest as _cp_canonical_digest,
+    compute_effective_offering_guardrails,
+    default_builtin_model_roles,
+    resolve_model_offering_from_records,
     validate_provider_api_key_env_var as _validate_provider_key_env_var,
 )
 from veronica.adapters.signature_boundary import InMemoryNonceStore, SqliteNonceStore
@@ -463,6 +470,265 @@ class MultiTenantPlatformRuntime:
         if cp is None or not hasattr(cp, 'resolve_model_provider'):
             return None
         return cp.resolve_model_provider(tenant_id=tenant_id, model=model)
+
+    _CHAT_COMPATIBLE_OUTPUT_MODALITIES = frozenset(('text', 'json', 'tool_call', 'structured_verdict', 'markdown', 'code'))
+
+    @staticmethod
+    @contextlib.contextmanager
+    def _pin_route_for_runner(
+        runner: GovernedAgentLlmRunner,
+        pinned_route: Optional[PinnedModelRoute],
+    ) -> Iterator[None]:
+        prov = getattr(runner, '_provider', None)
+        pin_fn = getattr(prov, 'pin_route', None)
+        if callable(pin_fn):
+            with pin_fn(pinned_route):
+                yield
+            return
+        yield
+
+    @classmethod
+    def _validate_chat_surface_compatibility(
+        cls,
+        role_rec: Mapping[str, Any],
+        offering_rec: Mapping[str, Any],
+        *,
+        execution_surface: str,
+    ) -> None:
+        comp_mode = str(offering_rec.get('completion_mode', '')).strip().lower()
+        if comp_mode not in ('sync', 'sse'):
+            raise ValueError(f'model-completion-mode-unsupported-on-surface:{comp_mode}:{execution_surface}')
+        out_mods = [str(m).strip().lower() for m in offering_rec.get('output_modalities', [])]
+        if not any(m in cls._CHAT_COMPATIBLE_OUTPUT_MODALITIES for m in out_mods):
+            raise ValueError(
+                f'model-output-modality-unsupported-on-surface:{",".join(out_mods) or "none"}:{execution_surface}'
+            )
+        if execution_surface == 'sse':
+            allowed_modes = [str(m).strip().lower() for m in role_rec.get('allowed_completion_modes', [])]
+            if allowed_modes and 'sse' not in allowed_modes:
+                raise ValueError(f'model-role-forbids-streaming:{role_rec.get("role_id", "")}')
+
+    def _lookup_grant_allowed_models(
+        self,
+        runner: GovernedAgentLlmRunner,
+        *,
+        caller_principal_id: Optional[str] = None,
+        grant_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> Optional[List[str]]:
+        gid = grant_id
+        if not gid and session_id and isinstance(session_id, str):
+            get_sess = getattr(runner._store, 'get_session', None)
+            sess = get_sess(session_id) if callable(get_sess) else None
+            if isinstance(sess, dict):
+                if caller_principal_id and sess.get('principal_id') and str(sess['principal_id']) != caller_principal_id:
+                    raise PermissionError('agent-session-principal-mismatch')
+                if sess.get('grant_id'):
+                    gid = str(sess['grant_id'])
+        if not gid or not isinstance(gid, str):
+            return None
+        grant = runner._store.get_grant(gid)
+        if isinstance(grant, dict):
+            if caller_principal_id and grant.get('principal_id') and str(grant['principal_id']) != caller_principal_id:
+                raise PermissionError('agent-grant-principal-mismatch')
+            if isinstance(grant.get('allowed_models'), list):
+                return [str(m) for m in grant['allowed_models']]
+        return None
+
+    def _resolve_and_guard_model_invocation(
+        self,
+        runner: GovernedAgentLlmRunner,
+        *,
+        target_tenant_id: str,
+        caller_principal_id: Optional[str] = None,
+        explicit_model: Optional[object],
+        model_role: Optional[object],
+        required_input_modalities: Optional[object] = None,
+        required_output_modalities: Optional[object] = None,
+        required_completion_mode: Optional[object] = None,
+        grant_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        has_tools: bool = False,
+        execution_surface: str = 'sync',
+    ) -> Tuple[str, Optional[dict], Optional[PinnedModelRoute]]:
+        clean_role: Optional[str] = None
+        if model_role is not None and model_role != '':
+            if not isinstance(model_role, str) or not model_role.strip():
+                raise ValueError('control-plane-invalid-model-role-id')
+            clean_role = model_role.strip()
+        clean_model: Optional[str] = None
+        if explicit_model is not None and explicit_model != '':
+            if not isinstance(explicit_model, str) or not explicit_model.strip():
+                raise ValueError('llm-request-invalid-model')
+            clean_model = explicit_model.strip()
+
+        norm_req_in: Optional[List[str]] = (
+            _validate_capability_token_list(required_input_modalities, 'required_input_modalities', allow_empty=True)
+            if required_input_modalities is not None
+            else None
+        )
+        norm_req_out: Optional[List[str]] = (
+            _validate_capability_token_list(required_output_modalities, 'required_output_modalities', allow_empty=True)
+            if required_output_modalities is not None
+            else None
+        )
+        norm_req_mode: Optional[str] = (
+            _validate_capability_token(required_completion_mode, 'required_completion_mode')
+            if required_completion_mode is not None and required_completion_mode != ''
+            else None
+        )
+        has_req_constraints = bool(norm_req_in or norm_req_out or norm_req_mode)
+
+        if clean_role is not None:
+            allowed_models = self._lookup_grant_allowed_models(
+                runner,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                session_id=session_id,
+            )
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None and hasattr(cp, 'resolve_model_offering'):
+                resolution = cp.resolve_model_offering(
+                    tenant_id=target_tenant_id,
+                    model_role=clean_role,
+                    required_input_modalities=norm_req_in,
+                    required_output_modalities=norm_req_out,
+                    required_completion_mode=norm_req_mode,
+                    allowed_models=allowed_models,
+                    explicit_model=clean_model,
+                )
+            else:
+                resolution = resolve_model_offering_from_records(
+                    roles=default_builtin_model_roles(),
+                    offerings=[],
+                    providers=[],
+                    tenant_id=target_tenant_id,
+                    model_role=clean_role,
+                    required_input_modalities=norm_req_in,
+                    required_output_modalities=norm_req_out,
+                    required_completion_mode=norm_req_mode,
+                    allowed_models=allowed_models,
+                    explicit_model=clean_model,
+                )
+            if not resolution.get('matched'):
+                raise ValueError(f'model-offering-resolution-failed:{resolution.get("reason", "unknown")}')
+            role_rec = resolution['role']
+            selected = resolution['selected']
+            primary_prov = resolution['provider']
+            guardrails = resolution.get('effective_guardrails') or {}
+            if has_tools and not guardrails.get('allow_tool_calls', False):
+                raise ValueError(f'model-role-forbids-tool-calls:{clean_role}')
+            self._validate_chat_surface_compatibility(role_rec, selected, execution_surface=execution_surface)
+
+            primary_target = PinnedRouteTarget(
+                provider_record=dict(primary_prov),
+                model_id=str(selected['model_id']),
+                offering_id=str(selected['offering_id']),
+                model_role=str(selected['model_role']),
+                require_structured_output=bool(guardrails.get('require_structured_output', False)),
+            )
+            fb_targets: List[PinnedRouteTarget] = []
+            for fb in resolution.get('fallbacks', []):
+                fb_off = fb.get('offering') or {}
+                fb_prov = fb.get('provider') or {}
+                fb_guards = fb.get('effective_guardrails') or {}
+                if has_tools and not fb_guards.get('allow_tool_calls', False):
+                    continue
+                try:
+                    self._validate_chat_surface_compatibility(role_rec, fb_off, execution_surface=execution_surface)
+                except ValueError:
+                    continue
+                fb_targets.append(
+                    PinnedRouteTarget(
+                        provider_record=dict(fb_prov),
+                        model_id=str(fb_off['model_id']),
+                        offering_id=str(fb_off['offering_id']),
+                        model_role=str(fb_off['model_role']),
+                        require_structured_output=bool(fb_guards.get('require_structured_output', False)),
+                    )
+                )
+            pinned = PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets))
+            return str(selected['model_id']), {
+                'offering_id': selected['offering_id'],
+                'provider_id': selected['provider_id'],
+                'model_id': selected['model_id'],
+                'model_role': selected['model_role'],
+                'reason': resolution['reason'],
+                'effective_guardrails': guardrails,
+                'fallback_count': len(fb_targets),
+            }, pinned
+
+        if clean_model is not None:
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None and hasattr(cp, 'inspect_explicit_model'):
+                insp = cp.inspect_explicit_model(tenant_id=target_tenant_id, model=clean_model)
+                if insp['registered_count'] > 0:
+                    active = list(insp['active_entries'])
+                    if not active:
+                        first_reason = insp['unavailable_reasons'][0] if insp['unavailable_reasons'] else 'disabled'
+                        raise ValueError(f'model-offering-unavailable:{clean_model}:{first_reason}')
+                    if has_req_constraints:
+                        req_in = set(norm_req_in or [])
+                        req_out = set(norm_req_out or [])
+                        req_mode = norm_req_mode
+                        filtered = [
+                            e for e in active
+                            if req_in.issubset({str(x).lower() for x in e['offering'].get('input_modalities', [])})
+                            and req_out.issubset({str(x).lower() for x in e['offering'].get('output_modalities', [])})
+                            and (req_mode is None or str(e['offering'].get('completion_mode', '')).lower() == req_mode)
+                        ]
+                        if not filtered:
+                            raise ValueError(f'model-offering-requirements-unmet:{clean_model}')
+                        active = filtered
+                    distinct_roles = {str(e['offering']['model_role']) for e in active}
+                    if len(distinct_roles) > 1:
+                        tool_policies = {bool(e['effective_guardrails']['allow_tool_calls']) for e in active}
+                        struct_policies = {bool(e['effective_guardrails']['require_structured_output']) for e in active}
+                        if (has_tools and len(tool_policies) > 1) or len(struct_policies) > 1:
+                            raise ValueError(
+                                f'explicit-model-ambiguous-roles:{clean_model}:{",".join(sorted(distinct_roles))}'
+                            )
+                    primary_entry = active[0]
+                    p_role = primary_entry['role']
+                    p_off = primary_entry['offering']
+                    p_prov = primary_entry['provider']
+                    p_guards = primary_entry['effective_guardrails']
+                    if has_tools and not p_guards.get('allow_tool_calls', False):
+                        raise ValueError(f'model-role-forbids-tool-calls:{p_off["model_role"]}')
+                    self._validate_chat_surface_compatibility(p_role, p_off, execution_surface=execution_surface)
+                    primary_target = PinnedRouteTarget(
+                        provider_record=dict(p_prov),
+                        model_id=str(p_off['model_id']),
+                        offering_id=str(p_off['offering_id']),
+                        model_role=str(p_off['model_role']),
+                        require_structured_output=bool(p_guards.get('require_structured_output', False)),
+                    )
+                    fb_targets = []
+                    for entry in active[1:]:
+                        e_guards = entry['effective_guardrails']
+                        if has_tools and not e_guards.get('allow_tool_calls', False):
+                            continue
+                        try:
+                            self._validate_chat_surface_compatibility(
+                                entry['role'], entry['offering'], execution_surface=execution_surface
+                            )
+                        except ValueError:
+                            continue
+                        fb_targets.append(
+                            PinnedRouteTarget(
+                                provider_record=dict(entry['provider']),
+                                model_id=str(entry['offering']['model_id']),
+                                offering_id=str(entry['offering']['offering_id']),
+                                model_role=str(entry['offering']['model_role']),
+                                require_structured_output=bool(e_guards.get('require_structured_output', False)),
+                            )
+                        )
+                    return clean_model, None, PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets))
+            if has_req_constraints:
+                raise ValueError(f'model-offering-not-registered:{clean_model}')
+            return clean_model, None, None
+
+        return explicit_model, None, None  # type: ignore[return-value]
 
     def _effective_tenant_rbac(self, tenant_id: str) -> Optional[RbacPolicyPort]:
         cp = self._get_control_plane_store(create=False)
@@ -1736,21 +2002,44 @@ class MultiTenantPlatformRuntime:
         temperature = payload.get('temperature', 0.0)
         if type(temperature) is bool or not isinstance(temperature, (int, float)):
             raise ValueError('agent-turn-temperature-invalid')
-        req = LlmCompletionRequest(
-            model=payload.get('model'),  # type: ignore[arg-type]
-            messages=tuple(msgs),
-            max_tokens=max_tokens,
-            temperature=float(temperature),
-        )
+        grant_id = payload.get('grant_id')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
-            res = runner.execute_turn(
-                caller_tenant_id=caller_tenant_id,
+            resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
+                runner,
+                target_tenant_id=target_tenant_id,
                 caller_principal_id=caller_principal_id,
-                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                request=req,
+                explicit_model=payload.get('model'),
+                model_role=payload.get('model_role'),
+                required_input_modalities=payload.get('required_input_modalities'),
+                required_output_modalities=payload.get('required_output_modalities'),
+                required_completion_mode=payload.get('required_completion_mode'),
+                grant_id=grant_id if isinstance(grant_id, str) else None,
+                has_tools=False,
+                execution_surface='sync',
             )
-        return {**res, 'maturity': _honest_maturity()}
+            req = LlmCompletionRequest(
+                model=resolved_model,
+                messages=tuple(msgs),
+                max_tokens=max_tokens,
+                temperature=float(temperature),
+                response_format=(
+                    'json_object'
+                    if pinned_route is not None and pinned_route.primary.require_structured_output
+                    else ''
+                ),
+            )
+            with self._pin_route_for_runner(runner, pinned_route):
+                res = runner.execute_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,  # type: ignore[arg-type]
+                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                    request=req,
+                )
+        out = {**res, 'maturity': _honest_maturity()}
+        if resolution_meta is not None:
+            out['model_resolution'] = resolution_meta
+        return out
 
     def list_openai_models(
         self,
@@ -1761,6 +2050,31 @@ class MultiTenantPlatformRuntime:
         grants_res = self.list_agent_grants(caller_tenant_id, caller_principal_id, target_tenant_id)
         return format_openai_models_response(grants_res, maturity=_honest_maturity())
 
+    @staticmethod
+    def _extract_openai_model_role(
+        payload: dict,
+        headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]],
+    ) -> Optional[object]:
+        candidates: List[str] = []
+        if headers is not None:
+            pairs = headers.items() if isinstance(headers, Mapping) else headers
+            for k, v in pairs:
+                if str(k).lower() == 'x-veronica-model-role':
+                    cleaned = str(v).strip()
+                    if not cleaned:
+                        raise ValueError('openai-gateway-model-role-invalid')
+                    candidates.append(cleaned)
+        if isinstance(payload, dict) and 'model_role' in payload and payload['model_role'] is not None:
+            body_role = payload['model_role']
+            if type(body_role) is not str or not body_role.strip():
+                raise ValueError('openai-gateway-model-role-invalid')
+            candidates.append(body_role.strip())
+        if not candidates:
+            return None
+        if len(set(candidates)) != 1:
+            raise ValueError('openai-gateway-conflicting-model-role')
+        return candidates[0]
+
     def execute_openai_chat_completions(
         self,
         caller_tenant_id: str,
@@ -1770,18 +2084,42 @@ class MultiTenantPlatformRuntime:
         headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
-        grant_id, work_order_id, req, stream_requested = parse_openai_chat_completions_stream_request(headers or {}, payload)
-        if stream_requested:
-            raise ValueError('openai-gateway-use-stream-handler')
+        model_role = self._extract_openai_model_role(payload, headers)
+        effective_payload = payload
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
-            res = runner.execute_turn(
-                caller_tenant_id=caller_tenant_id,
+            from veronica.adapters.openai_gateway_boundary import extract_openai_gateway_grant_id
+
+            gid = extract_openai_gateway_grant_id(headers, payload) if isinstance(payload, dict) else None
+            resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
+                runner,
+                target_tenant_id=target_tenant_id,
                 caller_principal_id=caller_principal_id,
-                grant_id=grant_id,
-                work_order_id=work_order_id,
-                request=req,
+                explicit_model=payload.get('model') if isinstance(payload, dict) else None,
+                model_role=model_role,
+                required_input_modalities=payload.get('required_input_modalities') if isinstance(payload, dict) else None,
+                required_output_modalities=payload.get('required_output_modalities') if isinstance(payload, dict) else None,
+                required_completion_mode=payload.get('required_completion_mode') if isinstance(payload, dict) else None,
+                grant_id=gid,
+                has_tools=bool(payload.get('tools')) if isinstance(payload, dict) else False,
+                execution_surface='sync',
             )
-        return format_openai_chat_completions_response(res, maturity=_honest_maturity())
+            if isinstance(payload, dict) and resolved_model is not None:
+                effective_payload = {**payload, 'model': resolved_model}
+            grant_id, work_order_id, req, stream_requested = parse_openai_chat_completions_stream_request(headers or {}, effective_payload)
+            if stream_requested:
+                raise ValueError('openai-gateway-use-stream-handler')
+            with self._pin_route_for_runner(runner, pinned_route):
+                res = runner.execute_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=work_order_id,
+                    request=req,
+                )
+        out = format_openai_chat_completions_response(res, maturity=_honest_maturity())
+        if resolution_meta is not None and isinstance(out.get('x_veronica'), dict):
+            out['x_veronica']['model_resolution'] = resolution_meta
+        return out
 
     @staticmethod
     def _prime_byte_stream(gen: Iterator[bytes]) -> Tuple[bytes, Iterator[bytes]]:
@@ -1806,21 +2144,44 @@ class MultiTenantPlatformRuntime:
         cancel_event: Optional[threading.Event] = None,
     ) -> Tuple[bytes, Iterator[bytes]]:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
-        grant_id, work_order_id, req, _ = parse_openai_chat_completions_stream_request(headers or {}, payload)
+        model_role = self._extract_openai_model_role(payload, headers)
         maturity = _honest_maturity()
         created_unix = int(time.time())
 
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
-            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-            ) as runner:
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(self._lease_stream_slot(target_tenant_id, caller_principal_id))
+                runner = stack.enter_context(
+                    self._lease_agent_runner(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                    )
+                )
+                from veronica.adapters.openai_gateway_boundary import extract_openai_gateway_grant_id
+
+                gid = extract_openai_gateway_grant_id(headers, payload) if isinstance(payload, dict) else None
+                resolved_model, _, pinned_route = self._resolve_and_guard_model_invocation(
+                    runner,
+                    target_tenant_id=target_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    explicit_model=payload.get('model') if isinstance(payload, dict) else None,
+                    model_role=model_role,
+                    required_input_modalities=payload.get('required_input_modalities') if isinstance(payload, dict) else None,
+                    required_output_modalities=payload.get('required_output_modalities') if isinstance(payload, dict) else None,
+                    required_completion_mode=payload.get('required_completion_mode') if isinstance(payload, dict) else None,
+                    grant_id=gid,
+                    has_tools=bool(payload.get('tools')) if isinstance(payload, dict) else False,
+                    execution_surface='sse',
+                )
+                effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
+                grant_id, work_order_id, req, _ = parse_openai_chat_completions_stream_request(headers or {}, effective_payload)
                 turn_id = ''
                 model_out = req.model
                 role_sent = False
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -1933,18 +2294,42 @@ class MultiTenantPlatformRuntime:
         headers: Optional[Union[Mapping[str, str], Iterable[Tuple[str, str]]]] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
-        grant_id, work_order_id, req, stream_requested = parse_openai_responses_request(headers or {}, payload)
-        if stream_requested:
-            raise ValueError('openai-gateway-use-stream-handler')
+        model_role = self._extract_openai_model_role(payload, headers)
+        effective_payload = payload
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
-            res = runner.execute_turn(
-                caller_tenant_id=caller_tenant_id,
+            from veronica.adapters.openai_gateway_boundary import extract_openai_gateway_grant_id
+
+            gid = extract_openai_gateway_grant_id(headers, payload) if isinstance(payload, dict) else None
+            resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
+                runner,
+                target_tenant_id=target_tenant_id,
                 caller_principal_id=caller_principal_id,
-                grant_id=grant_id,
-                work_order_id=work_order_id,
-                request=req,
+                explicit_model=payload.get('model') if isinstance(payload, dict) else None,
+                model_role=model_role,
+                required_input_modalities=payload.get('required_input_modalities') if isinstance(payload, dict) else None,
+                required_output_modalities=payload.get('required_output_modalities') if isinstance(payload, dict) else None,
+                required_completion_mode=payload.get('required_completion_mode') if isinstance(payload, dict) else None,
+                grant_id=gid,
+                has_tools=bool(payload.get('tools')) if isinstance(payload, dict) else False,
+                execution_surface='sync',
             )
-        return format_openai_responses_response(res, maturity=_honest_maturity())
+            if isinstance(payload, dict) and resolved_model is not None:
+                effective_payload = {**payload, 'model': resolved_model}
+            grant_id, work_order_id, req, stream_requested = parse_openai_responses_request(headers or {}, effective_payload)
+            if stream_requested:
+                raise ValueError('openai-gateway-use-stream-handler')
+            with self._pin_route_for_runner(runner, pinned_route):
+                res = runner.execute_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=work_order_id,
+                    request=req,
+                )
+        out = format_openai_responses_response(res, maturity=_honest_maturity())
+        if resolution_meta is not None and isinstance(out.get('x_veronica'), dict):
+            out['x_veronica']['model_resolution'] = resolution_meta
+        return out
 
     def open_openai_responses_stream(
         self,
@@ -1957,18 +2342,40 @@ class MultiTenantPlatformRuntime:
         cancel_event: Optional[threading.Event] = None,
     ) -> Tuple[bytes, Iterator[bytes]]:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
-        grant_id, work_order_id, req, _ = parse_openai_responses_request(headers or {}, payload)
+        model_role = self._extract_openai_model_role(payload, headers)
         maturity = _honest_maturity()
         created_unix = int(time.time())
 
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
-            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-            ) as runner:
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(self._lease_stream_slot(target_tenant_id, caller_principal_id))
+                runner = stack.enter_context(
+                    self._lease_agent_runner(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                    )
+                )
+                from veronica.adapters.openai_gateway_boundary import extract_openai_gateway_grant_id
+
+                gid = extract_openai_gateway_grant_id(headers, payload) if isinstance(payload, dict) else None
+                resolved_model, _, pinned_route = self._resolve_and_guard_model_invocation(
+                    runner,
+                    target_tenant_id=target_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    explicit_model=payload.get('model') if isinstance(payload, dict) else None,
+                    model_role=model_role,
+                    required_input_modalities=payload.get('required_input_modalities') if isinstance(payload, dict) else None,
+                    required_output_modalities=payload.get('required_output_modalities') if isinstance(payload, dict) else None,
+                    required_completion_mode=payload.get('required_completion_mode') if isinstance(payload, dict) else None,
+                    grant_id=gid,
+                    has_tools=bool(payload.get('tools')) if isinstance(payload, dict) else False,
+                    execution_surface='sse',
+                )
+                effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
+                grant_id, work_order_id, req, _ = parse_openai_responses_request(headers or {}, effective_payload)
                 seq_num = 0
                 raw_turn_id = ''
                 resp_id = ''
@@ -1978,6 +2385,7 @@ class MultiTenantPlatformRuntime:
                 output_order: list = []
                 fc_started: Dict[int, dict] = {}
                 text_acc: list = []
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -2258,29 +2666,47 @@ class MultiTenantPlatformRuntime:
         if type(temperature) is bool or not isinstance(temperature, (int, float)):
             raise ValueError('agent-turn-temperature-invalid')
         allowed_tools = payload.get('allowed_tools')
+        grant_id = payload.get('grant_id')
 
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
-            res = runner.execute_tool_loop(
-                caller_tenant_id=caller_tenant_id,
+            resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
+                runner,
+                target_tenant_id=target_tenant_id,
                 caller_principal_id=caller_principal_id,
-                grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
-                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                model=payload.get('model'),  # type: ignore[arg-type]
-                messages=tuple(msgs),
-                tools=tuple(tool_defs),
-                tool_executor=lambda name, args: self.invoke_module(
-                    caller_tenant_id,
-                    caller_principal_id,
-                    target_tenant_id,
-                    name,
-                    args,
-                ),
-                allowed_tools=allowed_tools,
-                max_steps=max_steps,
-                max_tokens=max_tokens,
-                temperature=float(temperature),
+                explicit_model=payload.get('model'),
+                model_role=payload.get('model_role'),
+                required_input_modalities=payload.get('required_input_modalities'),
+                required_output_modalities=payload.get('required_output_modalities'),
+                required_completion_mode=payload.get('required_completion_mode'),
+                grant_id=grant_id if isinstance(grant_id, str) else None,
+                has_tools=bool(tool_defs),
+                execution_surface='sync',
             )
-        return {**res, 'maturity': _honest_maturity()}
+            with self._pin_route_for_runner(runner, pinned_route):
+                res = runner.execute_tool_loop(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,  # type: ignore[arg-type]
+                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                    model=resolved_model,
+                    messages=tuple(msgs),
+                    tools=tuple(tool_defs),
+                    tool_executor=lambda name, args: self.invoke_module(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        name,
+                        args,
+                    ),
+                    allowed_tools=allowed_tools,
+                    max_steps=max_steps,
+                    max_tokens=max_tokens,
+                    temperature=float(temperature),
+                )
+        out = {**res, 'maturity': _honest_maturity()}
+        if resolution_meta is not None:
+            out['model_resolution'] = resolution_meta
+        return out
 
     def create_agent_session(
         self,
@@ -2431,31 +2857,48 @@ class MultiTenantPlatformRuntime:
         allowed_tools = payload.get('allowed_tools')
 
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
-            res = runner.execute_session_turn(
-                caller_tenant_id=caller_tenant_id,
+            resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
+                runner,
+                target_tenant_id=target_tenant_id,
                 caller_principal_id=caller_principal_id,
+                explicit_model=payload.get('model'),
+                model_role=payload.get('model_role'),
+                required_input_modalities=payload.get('required_input_modalities'),
+                required_output_modalities=payload.get('required_output_modalities'),
+                required_completion_mode=payload.get('required_completion_mode'),
                 session_id=session_id,
-                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                model=payload.get('model'),  # type: ignore[arg-type]
-                user_message=payload.get('message'),  # type: ignore[arg-type]
-                max_tokens=max_tokens,
-                temperature=float(temperature),
-                tools=tuple(tool_defs),
-                allowed_tools=allowed_tools,
-                tool_executor=(
-                    (lambda name, args: self.invoke_module(
-                        caller_tenant_id,
-                        caller_principal_id,
-                        target_tenant_id,
-                        name,
-                        args,
-                    ))
-                    if tool_defs
-                    else None
-                ),
-                max_steps=max_steps,
+                has_tools=bool(tool_defs),
+                execution_surface='sync',
             )
-        return {**res, 'maturity': _honest_maturity()}
+            with self._pin_route_for_runner(runner, pinned_route):
+                res = runner.execute_session_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=session_id,
+                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                    model=resolved_model,
+                    user_message=payload.get('message'),  # type: ignore[arg-type]
+                    max_tokens=max_tokens,
+                    temperature=float(temperature),
+                    tools=tuple(tool_defs),
+                    allowed_tools=allowed_tools,
+                    tool_executor=(
+                        (lambda name, args: self.invoke_module(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            name,
+                            args,
+                        ))
+                        if tool_defs
+                        else None
+                    ),
+                    max_steps=max_steps,
+                )
+        out = {**res, 'maturity': _honest_maturity()}
+        if resolution_meta is not None:
+            out['model_resolution'] = resolution_meta
+        return out
 
     def get_agent_session_tree(
         self,
@@ -2600,17 +3043,35 @@ class MultiTenantPlatformRuntime:
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
-            with self._lease_stream_slot(target_tenant_id, caller_principal_id), self._lease_agent_runner(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-            ) as runner:
+            with contextlib.ExitStack() as stack:
+                stack.enter_context(self._lease_stream_slot(target_tenant_id, caller_principal_id))
+                runner = stack.enter_context(
+                    self._lease_agent_runner(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                    )
+                )
+                resolved_model, _, pinned_route = self._resolve_and_guard_model_invocation(
+                    runner,
+                    target_tenant_id=target_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    explicit_model=payload.get('model'),
+                    model_role=payload.get('model_role'),
+                    required_input_modalities=payload.get('required_input_modalities'),
+                    required_output_modalities=payload.get('required_output_modalities'),
+                    required_completion_mode=payload.get('required_completion_mode'),
+                    session_id=session_id,
+                    has_tools=bool(tool_defs),
+                    execution_surface='sse',
+                )
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
                     session_id=session_id,
                     work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                    model=payload.get('model'),  # type: ignore[arg-type]
+                    model=resolved_model,
                     user_message=payload.get('message'),  # type: ignore[arg-type]
                     max_tokens=max_tokens,
                     temperature=float(temperature),
@@ -3325,6 +3786,288 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
+    def platform_list_model_roles(self, actor_principal_id: str, *, enabled_only: bool = False) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None and hasattr(cp, 'list_model_roles'):
+            items = cp.list_model_roles(enabled_only=enabled_only)
+        else:
+            items = default_builtin_model_roles()
+            if enabled_only:
+                items = [r for r in items if r.get('enabled')]
+        return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
+
+    def platform_create_model_role(self, actor_principal_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-role-payload-must-be-object')
+        allowed_keys = {
+            'role_id', 'display_name', 'description',
+            'default_input_modalities', 'default_output_modalities',
+            'allowed_completion_modes', 'default_usage_dimension',
+            'default_allow_tool_calls', 'require_structured_output',
+            'enabled', 'metadata',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-model-role-unknown-field:{unknown_keys[0]}')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.create_model_role(
+                role_id=payload.get('role_id'),  # type: ignore[arg-type]
+                display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                description=payload.get('description', ''),  # type: ignore[arg-type]
+                default_input_modalities=payload.get('default_input_modalities'),  # type: ignore[arg-type]
+                default_output_modalities=payload.get('default_output_modalities'),  # type: ignore[arg-type]
+                allowed_completion_modes=payload.get('allowed_completion_modes'),  # type: ignore[arg-type]
+                default_usage_dimension=payload.get('default_usage_dimension'),  # type: ignore[arg-type]
+                default_allow_tool_calls=payload.get('default_allow_tool_calls', True),
+                require_structured_output=payload.get('require_structured_output', False),
+                enabled=payload.get('enabled', True),
+                metadata=payload.get('metadata'),
+                actor=actor,
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'role': rec, 'maturity': _honest_maturity()}
+
+    def platform_get_model_role(self, actor_principal_id: str, role_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None and hasattr(cp, 'get_model_role'):
+            rec = cp.get_model_role(role_id)
+        else:
+            rec = next((r for r in default_builtin_model_roles() if r['role_id'] == role_id), None)
+        if rec is None:
+            raise ControlPlaneNotFoundError(f'model-role-not-found:{role_id}')
+        return {'role': rec, 'maturity': _honest_maturity()}
+
+    def platform_update_model_role(self, actor_principal_id: str, role_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-role-payload-must-be-object')
+        allowed_keys = {
+            'expected_version', 'display_name', 'description',
+            'default_input_modalities', 'default_output_modalities',
+            'allowed_completion_modes', 'default_usage_dimension',
+            'default_allow_tool_calls', 'require_structured_output',
+            'enabled', 'metadata', 'reason',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-model-role-unknown-field:{unknown_keys[0]}')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.update_model_role(
+                role_id=role_id,
+                expected_version=payload['expected_version'],
+                display_name=payload.get('display_name'),
+                description=payload.get('description'),
+                default_input_modalities=payload.get('default_input_modalities'),
+                default_output_modalities=payload.get('default_output_modalities'),
+                allowed_completion_modes=payload.get('allowed_completion_modes'),
+                default_usage_dimension=payload.get('default_usage_dimension'),
+                default_allow_tool_calls=payload.get('default_allow_tool_calls'),
+                require_structured_output=payload.get('require_structured_output'),
+                enabled=payload.get('enabled'),
+                metadata=payload.get('metadata'),
+                actor=actor,
+                reason=payload.get('reason', ''),
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'role': rec, 'maturity': _honest_maturity()}
+
+    def platform_delete_model_role(self, actor_principal_id: str, role_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-role-payload-must-be-object')
+        unknown_keys = sorted(set(payload.keys()) - {'expected_version', 'reason'})
+        if unknown_keys:
+            raise ValueError(f'platform-model-role-unknown-field:{unknown_keys[0]}')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            res = cp.delete_model_role(
+                role_id=role_id,
+                expected_version=payload['expected_version'],
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def platform_list_model_offerings(
+        self,
+        actor_principal_id: str,
+        *,
+        tenant_scope: Optional[str] = None,
+        model_role: Optional[str] = None,
+        provider_id: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        items = (
+            cp.list_model_offerings(
+                tenant_scope=tenant_scope,
+                model_role=model_role,
+                provider_id=provider_id,
+                enabled_only=enabled_only,
+            )
+            if cp is not None and hasattr(cp, 'list_model_offerings')
+            else []
+        )
+        return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
+
+    def platform_create_model_offering(self, actor_principal_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-offering-payload-must-be-object')
+        allowed_keys = {
+            'offering_id', 'provider_id', 'model_id', 'display_name', 'model_role',
+            'input_modalities', 'output_modalities', 'completion_mode', 'usage_dimension',
+            'context_window', 'priority', 'allow_tool_calls', 'tenant_scope', 'enabled', 'metadata',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-model-offering-unknown-field:{unknown_keys[0]}')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.create_model_offering(
+                offering_id=payload.get('offering_id'),  # type: ignore[arg-type]
+                provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
+                model_id=payload.get('model_id'),  # type: ignore[arg-type]
+                display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                model_role=payload.get('model_role'),  # type: ignore[arg-type]
+                input_modalities=payload.get('input_modalities'),
+                output_modalities=payload.get('output_modalities'),
+                completion_mode=payload.get('completion_mode'),
+                usage_dimension=payload.get('usage_dimension'),
+                context_window=payload.get('context_window', 128000),
+                priority=payload.get('priority', 100),
+                allow_tool_calls=payload.get('allow_tool_calls'),
+                tenant_scope=payload.get('tenant_scope'),
+                enabled=payload.get('enabled', True),
+                metadata=payload.get('metadata'),
+                actor=actor,
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'offering': rec, 'maturity': _honest_maturity()}
+
+    def platform_get_model_offering(self, actor_principal_id: str, offering_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        rec = cp.get_model_offering(offering_id) if cp is not None and hasattr(cp, 'get_model_offering') else None
+        if rec is None:
+            raise ControlPlaneNotFoundError(f'model-offering-not-found:{offering_id}')
+        return {'offering': rec, 'maturity': _honest_maturity()}
+
+    def platform_update_model_offering(self, actor_principal_id: str, offering_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-offering-payload-must-be-object')
+        allowed_keys = {
+            'expected_version', 'provider_id', 'model_id', 'display_name', 'model_role',
+            'input_modalities', 'output_modalities', 'completion_mode', 'usage_dimension',
+            'context_window', 'priority', 'allow_tool_calls', 'enabled', 'metadata', 'reason',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-model-offering-unknown-field:{unknown_keys[0]}')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.update_model_offering(
+                offering_id=offering_id,
+                expected_version=payload['expected_version'],
+                provider_id=payload.get('provider_id'),
+                model_id=payload.get('model_id'),
+                display_name=payload.get('display_name'),
+                model_role=payload.get('model_role'),
+                input_modalities=payload.get('input_modalities'),
+                output_modalities=payload.get('output_modalities'),
+                completion_mode=payload.get('completion_mode'),
+                usage_dimension=payload.get('usage_dimension'),
+                context_window=payload.get('context_window'),
+                priority=payload.get('priority'),
+                allow_tool_calls=payload.get('allow_tool_calls'),
+                enabled=payload.get('enabled'),
+                metadata=payload.get('metadata'),
+                actor=actor,
+                reason=payload.get('reason', ''),
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'offering': rec, 'maturity': _honest_maturity()}
+
+    def platform_delete_model_offering(self, actor_principal_id: str, offering_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-offering-payload-must-be-object')
+        unknown_keys = sorted(set(payload.keys()) - {'expected_version', 'reason'})
+        if unknown_keys:
+            raise ValueError(f'platform-model-offering-unknown-field:{unknown_keys[0]}')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            res = cp.delete_model_offering(
+                offering_id=offering_id,
+                expected_version=payload['expected_version'],
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def platform_resolve_model_offering(self, actor_principal_id: str, payload: dict) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-model-offering-resolve-payload-must-be-object')
+        allowed_keys = {
+            'tenant_id', 'model_role', 'required_input_modalities',
+            'required_output_modalities', 'required_completion_mode',
+            'allowed_models', 'explicit_model',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-model-offering-resolve-unknown-field:{unknown_keys[0]}')
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None and hasattr(cp, 'resolve_model_offering'):
+            res = cp.resolve_model_offering(
+                tenant_id=payload.get('tenant_id'),  # type: ignore[arg-type]
+                model_role=payload.get('model_role'),  # type: ignore[arg-type]
+                required_input_modalities=payload.get('required_input_modalities'),
+                required_output_modalities=payload.get('required_output_modalities'),
+                required_completion_mode=payload.get('required_completion_mode'),
+                allowed_models=payload.get('allowed_models'),
+                explicit_model=payload.get('explicit_model'),
+            )
+        else:
+            res = resolve_model_offering_from_records(
+                roles=default_builtin_model_roles(),
+                offerings=[],
+                providers=[],
+                tenant_id=payload.get('tenant_id'),  # type: ignore[arg-type]
+                model_role=payload.get('model_role'),  # type: ignore[arg-type]
+                required_input_modalities=payload.get('required_input_modalities'),
+                required_output_modalities=payload.get('required_output_modalities'),
+                required_completion_mode=payload.get('required_completion_mode'),
+                allowed_models=payload.get('allowed_models'),
+                explicit_model=payload.get('explicit_model'),
+            )
+        if isinstance(res.get('provider'), dict):
+            res = {**res, 'provider': self._decorate_provider_record(res['provider'])}
+        return {'resolution': res, 'maturity': _honest_maturity()}
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -3803,6 +4546,25 @@ def build_openapi_schema() -> dict:
             **_plat_op('/v1/platform/providers/{provider_id}', 'delete', 'Delete a registered model provider with optimistic version CAS', request_body_schema='TenantLifecycleRequest'),
         },
         '/v1/platform/providers/{provider_id}/health': _plat_op('/v1/platform/providers/{provider_id}/health', 'post', 'Probe live upstream connectivity and API key env presence for a registered model provider', request_body_schema='EmptyObjectRequest', request_body_required=False),
+        '/v1/platform/model-roles': {
+            **_plat_op('/v1/platform/model-roles', 'get', 'List built-in and custom extensible model positioning roles'),
+            **_plat_op('/v1/platform/model-roles', 'post', 'Register a new extensible custom model positioning role with modality and guardrail defaults', responses={**platform_responses, '201': {'description': 'Model role created'}}, request_body_schema='CreateModelRoleRequest'),
+        },
+        '/v1/platform/model-roles/{role_id}': {
+            **_plat_op('/v1/platform/model-roles/{role_id}', 'get', 'Inspect a model positioning role definition'),
+            **_plat_op('/v1/platform/model-roles/{role_id}', 'patch', 'Update a model positioning role with optimistic version CAS', request_body_schema='UpdateModelRoleRequest'),
+            **_plat_op('/v1/platform/model-roles/{role_id}', 'delete', 'Delete a custom model positioning role with optimistic version CAS (built-in and referenced roles fail closed)', request_body_schema='TenantLifecycleRequest'),
+        },
+        '/v1/platform/model-offerings': {
+            **_plat_op('/v1/platform/model-offerings', 'get', 'List configured provider-bound model offerings with role, modality, and priority metadata'),
+            **_plat_op('/v1/platform/model-offerings', 'post', 'Register a new model offering bound to a registered provider and model role', responses={**platform_responses, '201': {'description': 'Model offering created'}}, request_body_schema='CreateModelOfferingRequest'),
+        },
+        '/v1/platform/model-offerings/{offering_id}': {
+            **_plat_op('/v1/platform/model-offerings/{offering_id}', 'get', 'Inspect a registered model offering'),
+            **_plat_op('/v1/platform/model-offerings/{offering_id}', 'patch', 'Update a registered model offering with optimistic version CAS', request_body_schema='UpdateModelOfferingRequest'),
+            **_plat_op('/v1/platform/model-offerings/{offering_id}', 'delete', 'Delete a registered model offering with optimistic version CAS', request_body_schema='TenantLifecycleRequest'),
+        },
+        '/v1/platform/model-offerings/resolve': _plat_op('/v1/platform/model-offerings/resolve', 'post', 'Deterministically resolve primary and fallback model offerings for a tenant, role, and modality requirements', request_body_schema='ResolveModelOfferingRequest'),
     }
     schemas = {
         'EmptyObjectRequest': {
@@ -4059,6 +4821,99 @@ def build_openapi_schema() -> dict:
                 'reason': {'type': 'string'},
             },
         },
+        'CreateModelRoleRequest': {
+            'type': 'object',
+            'required': [
+                'role_id', 'display_name', 'default_input_modalities',
+                'default_output_modalities', 'allowed_completion_modes', 'default_usage_dimension',
+            ],
+            'properties': {
+                'role_id': {'type': 'string', 'description': 'Canonical extensible role identifier (e.g. text_chat, judge_arbiter, spatial_3d_gen).'},
+                'display_name': {'type': 'string'},
+                'description': {'type': 'string'},
+                'default_input_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'default_output_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'allowed_completion_modes': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'default_usage_dimension': {'type': 'string'},
+                'default_allow_tool_calls': {'type': 'boolean', 'default': True},
+                'require_structured_output': {'type': 'boolean', 'default': False},
+                'enabled': {'type': 'boolean', 'default': True},
+                'metadata': {'type': 'object', 'additionalProperties': True},
+            },
+        },
+        'UpdateModelRoleRequest': {
+            'type': 'object',
+            'required': ['expected_version'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 1},
+                'display_name': {'type': 'string'},
+                'description': {'type': 'string'},
+                'default_input_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'default_output_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'allowed_completion_modes': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'default_usage_dimension': {'type': 'string'},
+                'default_allow_tool_calls': {'type': 'boolean'},
+                'require_structured_output': {'type': 'boolean'},
+                'enabled': {'type': 'boolean'},
+                'metadata': {'type': 'object', 'additionalProperties': True},
+                'reason': {'type': 'string'},
+            },
+        },
+        'CreateModelOfferingRequest': {
+            'type': 'object',
+            'required': ['offering_id', 'provider_id', 'model_id', 'display_name', 'model_role'],
+            'properties': {
+                'offering_id': {'type': 'string'},
+                'provider_id': {'type': 'string'},
+                'model_id': {'type': 'string'},
+                'display_name': {'type': 'string'},
+                'model_role': {'type': 'string'},
+                'input_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'output_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'completion_mode': {'type': 'string'},
+                'usage_dimension': {'type': 'string'},
+                'context_window': {'type': 'integer', 'minimum': 1, 'default': 128000},
+                'priority': {'type': 'integer', 'minimum': 0, 'default': 100, 'description': 'Lower integer wins during deterministic selection.'},
+                'allow_tool_calls': {'type': 'boolean'},
+                'tenant_scope': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+                'enabled': {'type': 'boolean', 'default': True},
+                'metadata': {'type': 'object', 'additionalProperties': True},
+            },
+        },
+        'UpdateModelOfferingRequest': {
+            'type': 'object',
+            'required': ['expected_version'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 1},
+                'provider_id': {'type': 'string'},
+                'model_id': {'type': 'string'},
+                'display_name': {'type': 'string'},
+                'model_role': {'type': 'string'},
+                'input_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'output_modalities': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'completion_mode': {'type': 'string'},
+                'usage_dimension': {'type': 'string'},
+                'context_window': {'type': 'integer', 'minimum': 1},
+                'priority': {'type': 'integer', 'minimum': 0},
+                'allow_tool_calls': {'type': 'boolean'},
+                'enabled': {'type': 'boolean'},
+                'metadata': {'type': 'object', 'additionalProperties': True},
+                'reason': {'type': 'string'},
+            },
+        },
+        'ResolveModelOfferingRequest': {
+            'type': 'object',
+            'required': ['tenant_id', 'model_role'],
+            'properties': {
+                'tenant_id': {'type': 'string'},
+                'model_role': {'type': 'string'},
+                'required_input_modalities': {'type': 'array', 'items': {'type': 'string'}},
+                'required_output_modalities': {'type': 'array', 'items': {'type': 'string'}},
+                'required_completion_mode': {'type': 'string'},
+                'allowed_models': {'type': 'array', 'items': {'type': 'string'}},
+                'explicit_model': {'type': 'string'},
+            },
+        },
     }
     return {
         'openapi': '3.1.0',
@@ -4187,6 +5042,22 @@ def dispatch_platform_request(
             return 200, runtime.platform_list_providers(actor_principal_id, tenant_scope=_q1('tenant_scope'))
         if len(parts) == 4 and parts[2] == 'providers':
             return 200, runtime.platform_get_provider(actor_principal_id, parts[3])
+        if len(parts) == 3 and parts[2] == 'model-roles':
+            enabled_only = (_q1('enabled_only') or '').lower() in ('1', 'true', 'yes')
+            return 200, runtime.platform_list_model_roles(actor_principal_id, enabled_only=enabled_only)
+        if len(parts) == 4 and parts[2] == 'model-roles':
+            return 200, runtime.platform_get_model_role(actor_principal_id, parts[3])
+        if len(parts) == 3 and parts[2] == 'model-offerings':
+            enabled_only = (_q1('enabled_only') or '').lower() in ('1', 'true', 'yes')
+            return 200, runtime.platform_list_model_offerings(
+                actor_principal_id,
+                tenant_scope=_q1('tenant_scope'),
+                model_role=_q1('model_role'),
+                provider_id=_q1('provider_id'),
+                enabled_only=enabled_only,
+            )
+        if len(parts) == 4 and parts[2] == 'model-offerings':
+            return 200, runtime.platform_get_model_offering(actor_principal_id, parts[3])
         return None
 
     body = payload if payload is not None else {}
@@ -4197,6 +5068,12 @@ def dispatch_platform_request(
             return 201, runtime.platform_create_provider(actor_principal_id, body)
         if len(parts) == 5 and parts[2] == 'providers' and parts[4] == 'health':
             return 200, runtime.platform_probe_provider_health(actor_principal_id, parts[3])
+        if len(parts) == 3 and parts[2] == 'model-roles':
+            return 201, runtime.platform_create_model_role(actor_principal_id, body)
+        if len(parts) == 3 and parts[2] == 'model-offerings':
+            return 201, runtime.platform_create_model_offering(actor_principal_id, body)
+        if len(parts) == 4 and parts[2] == 'model-offerings' and parts[3] == 'resolve':
+            return 200, runtime.platform_resolve_model_offering(actor_principal_id, body)
         if len(parts) == 5 and parts[2] == 'tenants' and parts[4] in ('suspend', 'resume', 'archive'):
             state_map = {'suspend': 'suspended', 'resume': 'active', 'archive': 'archived'}
             return 200, runtime.platform_transition_tenant(
@@ -4228,6 +5105,10 @@ def dispatch_platform_request(
             return 200, runtime.platform_update_tenant(actor_principal_id, parts[3], body)
         if len(parts) == 4 and parts[2] == 'providers':
             return 200, runtime.platform_update_provider(actor_principal_id, parts[3], body)
+        if len(parts) == 4 and parts[2] == 'model-roles':
+            return 200, runtime.platform_update_model_role(actor_principal_id, parts[3], body)
+        if len(parts) == 4 and parts[2] == 'model-offerings':
+            return 200, runtime.platform_update_model_offering(actor_principal_id, parts[3], body)
         return None
 
     if m == 'PUT':
@@ -4242,6 +5123,10 @@ def dispatch_platform_request(
             return 200, runtime.platform_erase_tenant_session(actor_principal_id, parts[3], parts[5], payload)
         if len(parts) == 4 and parts[2] == 'providers':
             return 200, runtime.platform_delete_provider(actor_principal_id, parts[3], body)
+        if len(parts) == 4 and parts[2] == 'model-roles':
+            return 200, runtime.platform_delete_model_role(actor_principal_id, parts[3], body)
+        if len(parts) == 4 and parts[2] == 'model-offerings':
+            return 200, runtime.platform_delete_model_offering(actor_principal_id, parts[3], body)
         return None
 
     return None

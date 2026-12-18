@@ -28,6 +28,7 @@ import { NativeSelect } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -145,6 +146,7 @@ export function AdminConsoleClient({
 
   // Platform Model Providers state
   const [providers, setProviders] = useState<ModelProviderRecord[]>([]);
+  const [providerRefreshToken, setProviderRefreshToken] = useState(0);
   const [provId, setProvId] = useState('');
   const [provName, setProvName] = useState('');
   const [provKind, setProvKind] = useState<'openai_compat' | 'stub'>('openai_compat');
@@ -209,8 +211,10 @@ export function AdminConsoleClient({
 
   const loadProviders = useCallback(async () => {
     const res = await apiJson<{ items?: ModelProviderRecord[] }>('/api/platform/providers');
-    if (res.ok) setProviders(res.data.items ?? []);
-    else setError(`Load model providers failed (${res.status}): ${res.error}`);
+    if (res.ok) {
+      setProviders(res.data.items ?? []);
+      setProviderRefreshToken((n) => n + 1);
+    } else setError(`Load model providers failed (${res.status}): ${res.error}`);
   }, []);
 
   const loadTenantGrants = useCallback(async () => {
@@ -908,6 +912,24 @@ export function AdminConsoleClient({
                 </Table>
               </CardContent>
             </Card>
+
+            <Separator />
+
+            <ModelOfferingsPanel
+              providers={providers}
+              defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
+              canWrite={pPerms.has('platform:provider:write')}
+              csrf={csrf}
+              refreshToken={providerRefreshToken}
+              onNotice={(msg) => {
+                setError(null);
+                setNotice(msg);
+              }}
+              onError={(msg) => {
+                setNotice(null);
+                setError(msg);
+              }}
+            />
           </div>
         )}
 

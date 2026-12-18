@@ -11,7 +11,8 @@ Honesty boundary: adapter implementation does NOT alter formal Gate status.
 from __future__ import annotations
 
 import codecs
-from dataclasses import dataclass
+import contextlib
+from dataclasses import dataclass, replace
 import hashlib
 from http import client as httpclient
 import ipaddress
@@ -36,6 +37,7 @@ DEFAULT_TOOL_ARGS_MAX_BYTES = 32 * 1024
 DEFAULT_TOOL_ARGS_MAX_DEPTH = 16
 _REASONING_REPLAY_MODES = frozenset(('disabled', 'same_turn', 'required_for_tool_continuation'))
 _WIRE_PROTOCOLS = frozenset(('openai_chat', 'openai_responses'))
+_RESPONSE_FORMATS = frozenset(('', 'json_object'))
 
 
 class LlmProviderError(RuntimeError):
@@ -282,6 +284,7 @@ class LlmCompletionRequest:
     tenant_id: str = ''
     work_order_id: str = ''
     tools: Tuple[LlmToolDefinition, ...] = ()
+    response_format: str = ''
 
     def __post_init__(self) -> None:
         _require(isinstance(self.model, str) and bool(self.model.strip()), 'llm-request-invalid-model')
@@ -306,6 +309,10 @@ class LlmCompletionRequest:
         )
         tool_names = [t.name for t in self.tools]
         _require(len(tool_names) == len(set(tool_names)), 'llm-request-duplicate-tool-names')
+        _require(
+            isinstance(self.response_format, str) and self.response_format in _RESPONSE_FORMATS,
+            'llm-request-invalid-response-format',
+        )
 
 
 @dataclass(frozen=True)
@@ -731,6 +738,8 @@ class OpenAICompatibleHttpAdapter:
         if request.tools:
             wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
             wire_payload['tool_choice'] = 'auto'
+        if request.response_format == 'json_object':
+            wire_payload['response_format'] = {'type': 'json_object'}
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
         req_headers = {
             'Content-Type': 'application/json',
@@ -899,6 +908,8 @@ class OpenAICompatibleHttpAdapter:
         if request.tools:
             wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
             wire_payload['tool_choice'] = 'auto'
+        if request.response_format == 'json_object':
+            wire_payload['response_format'] = {'type': 'json_object'}
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
         conn, resp = self._open_streaming_connection(raw_req, '/chat/completions')
 
@@ -1141,15 +1152,25 @@ class DeterministicStubLlmAdapter:
                 tool_calls=(tool_call,),
             )
         last_user = next((m.content for m in reversed(request.messages) if m.role == 'user'), request.messages[-1].content)
-        if request.messages[-1].role == 'tool':
-            reply = f'[{self._provider_id}:{request.model}] tool_result={request.messages[-1].content.strip()}'
+        if request.response_format == 'json_object':
+            verdict_doc = {
+                'verdict': 'approved',
+                'provider_id': self._provider_id,
+                'model': request.model,
+                'summary': last_user.strip()[:120],
+            }
+            reply = json.dumps(verdict_doc, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            completion_tokens = max(1, min(request.max_tokens, (len(reply.encode('utf-8')) + 3) // 4))
         else:
-            reply = f'[{self._provider_id}:{request.model}] {last_user.strip()}'
-        reply_words = reply.split()
-        if len(reply_words) > request.max_tokens:
-            reply = ' '.join(reply_words[:request.max_tokens])
+            if request.messages[-1].role == 'tool':
+                reply = f'[{self._provider_id}:{request.model}] tool_result={request.messages[-1].content.strip()}'
+            else:
+                reply = f'[{self._provider_id}:{request.model}] {last_user.strip()}'
             reply_words = reply.split()
-        completion_tokens = max(1, len(reply_words))
+            if len(reply_words) > request.max_tokens:
+                reply = ' '.join(reply_words[:request.max_tokens])
+                reply_words = reply.split()
+            completion_tokens = max(1, len(reply_words))
         return _build_normalized_response(
             content=reply,
             finish_reason='stop',
@@ -1308,12 +1329,44 @@ def probe_openai_compatible_provider(
         }
 
 
+@dataclass(frozen=True)
+class PinnedRouteTarget:
+    """Single pre-verified execution target pinned by the Control Plane admission gate."""
+
+    provider_record: Dict[str, Any]
+    model_id: str
+    offering_id: str = ''
+    model_role: str = ''
+    require_structured_output: bool = False
+
+
+@dataclass(frozen=True)
+class PinnedModelRoute:
+    """Immutable pinned execution route with deterministic pre-verified failover targets."""
+
+    primary: PinnedRouteTarget
+    fallbacks: Tuple[PinnedRouteTarget, ...] = ()
+
+    def all_targets(self) -> Tuple[PinnedRouteTarget, ...]:
+        return (self.primary,) + self.fallbacks
+
+
+def _validate_structured_json_object(content: str, *, role: str) -> None:
+    try:
+        parsed = json.loads(content, parse_constant=_reject_nonfinite_json)
+    except Exception as exc:
+        raise LlmProviderError(f'llm-provider-structured-output-invalid:{role or "unknown"}') from exc
+    if type(parsed) is not dict:
+        raise LlmProviderError(f'llm-provider-structured-output-not-object:{role or "unknown"}')
+
+
 class RoutingLlmProviderAdapter:
     """Tenant-aware dynamic LLM provider router implementing both `LlmProviderPort` and `StreamingLlmProviderPort`.
 
-    Resolves enabled Control Plane model providers (tenant-scoped first, then global) for the
-    requested model, reads any referenced API key strictly from server environment variables at
-    call time, and falls back to `fallback_provider` when no registry rule matches.
+    When a `PinnedModelRoute` is bound via `pin_route(...)` by the runtime admission gate,
+    dispatches directly to the pinned `provider_record` without re-resolving by `model_id`
+    (preventing split-brain routing across same-named models) and performs pre-output active
+    failover across pre-verified `fallbacks`. Otherwise falls back to legacy `resolve_provider_fn`.
     """
 
     def __init__(
@@ -1326,9 +1379,27 @@ class RoutingLlmProviderAdapter:
         self._tenant_id = tenant_id
         self._resolve_provider_fn = resolve_provider_fn
         self._fallback = fallback_provider
+        self._local = threading.local()
 
-    def _select_provider(self, model: str) -> LlmProviderPort:
-        rec = self._resolve_provider_fn(self._tenant_id, model)
+    def _current_pinned_route(self) -> Optional[PinnedModelRoute]:
+        stack = getattr(self._local, 'route_stack', None)
+        if stack:
+            return stack[-1]
+        return None
+
+    @contextlib.contextmanager
+    def pin_route(self, route: Optional[PinnedModelRoute]) -> Iterator[None]:
+        stack = getattr(self._local, 'route_stack', None)
+        if stack is None:
+            stack = []
+            self._local.route_stack = stack
+        stack.append(route)
+        try:
+            yield
+        finally:
+            stack.pop()
+
+    def _build_adapter_from_record(self, rec: Optional[dict]) -> LlmProviderPort:
         if rec is None:
             return self._fallback
         kind = str(rec.get('provider_kind', ''))
@@ -1357,8 +1428,41 @@ class RoutingLlmProviderAdapter:
             )
         raise LlmProviderError(f'llm-provider-unsupported-kind:{kind}')
 
+    def _select_provider(self, model: str) -> LlmProviderPort:
+        rec = self._resolve_provider_fn(self._tenant_id, model)
+        return self._build_adapter_from_record(rec)
+
+    @staticmethod
+    def _prepare_target_request(request: LlmCompletionRequest, target: PinnedRouteTarget) -> LlmCompletionRequest:
+        new_fmt = 'json_object' if target.require_structured_output else request.response_format
+        if target.model_id == request.model and new_fmt == request.response_format:
+            return request
+        return replace(request, model=target.model_id, response_format=new_fmt)
+
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
-        return self._select_provider(request.model).complete(request)
+        pinned = self._current_pinned_route()
+        if pinned is None:
+            return self._select_provider(request.model).complete(request)
+        targets = pinned.all_targets()
+        last_exc: Optional[LlmProviderError] = None
+        selected_target: Optional[PinnedRouteTarget] = None
+        resp: Optional[LlmCompletionResponse] = None
+        for target in targets:
+            eff_req = self._prepare_target_request(request, target)
+            try:
+                resp = self._build_adapter_from_record(target.provider_record).complete(eff_req)
+                selected_target = target
+                break
+            except LlmProviderError as exc:
+                last_exc = exc
+                continue
+        if resp is None or selected_target is None:
+            assert last_exc is not None
+            raise last_exc
+        # Validate structured output AFTER breaking out of failover loop so a billable response never double-bills.
+        if selected_target.require_structured_output and not resp.tool_calls:
+            _validate_structured_json_object(resp.content, role=selected_target.model_role)
+        return resp
 
     def stream(
         self,
@@ -1367,7 +1471,42 @@ class RoutingLlmProviderAdapter:
         cancel_event: Optional[threading.Event] = None,
         compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
     ) -> Iterator[LlmStreamEvent]:
-        selected = self._select_provider(request.model)
+        pinned = self._current_pinned_route()
+        if pinned is None:
+            selected = self._select_provider(request.model)
+            yield from self._stream_single(selected, request, cancel_event=cancel_event, compat=compat)
+            return
+
+        targets = pinned.all_targets()
+        last_exc: Optional[LlmProviderError] = None
+        for target in targets:
+            eff_req = self._prepare_target_request(request, target)
+            yielded_any = False
+            try:
+                adapter = self._build_adapter_from_record(target.provider_record)
+                for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
+                    if ev.event_type == 'completed' and target.require_structured_output and not ev.tool_calls:
+                        yielded_any = True
+                        _validate_structured_json_object(ev.content, role=target.model_role)
+                    yielded_any = True
+                    yield ev
+                return
+            except LlmProviderError as exc:
+                if yielded_any or (cancel_event is not None and cancel_event.is_set()):
+                    raise
+                last_exc = exc
+                continue
+        assert last_exc is not None
+        raise last_exc
+
+    @staticmethod
+    def _stream_single(
+        selected: LlmProviderPort,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> Iterator[LlmStreamEvent]:
         if isinstance(selected, StreamingLlmProviderPort):
             yield from selected.stream(request, cancel_event=cancel_event, compat=compat)
             return

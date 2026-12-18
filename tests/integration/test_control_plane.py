@@ -1174,6 +1174,649 @@ class TestEnterpriseControlPlane(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_extensible_model_roles_offerings_deterministic_routing_and_guardrails(self) -> None:
+        from veronica.adapters.control_plane_boundary import (
+            ControlPlaneStorePort,
+            PostgresControlPlaneStore,
+            SqliteControlPlaneStore,
+            verify_control_plane_audit_chain,
+        )
+
+        # Verify both SQLite and PostgreSQL adapters expose full ControlPlaneStorePort methods.
+        for meth in (
+            'create_model_role', 'get_model_role', 'list_model_roles', 'update_model_role', 'delete_model_role',
+            'create_model_offering', 'get_model_offering', 'list_model_offerings', 'update_model_offering',
+            'delete_model_offering', 'resolve_model_offering',
+        ):
+            self.assertTrue(hasattr(SqliteControlPlaneStore, meth), msg=f'Sqlite missing {meth}')
+            self.assertTrue(hasattr(PostgresControlPlaneStore, meth), msg=f'Postgres missing {meth}')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rt, app = self._make_stack(Path(tmp), with_tenant_rbac=True)
+            try:
+
+                # 1. GET /v1/platform/model-roles returns the 6 built-in roles even before any writes.
+                st, roles_doc = _json_req(app, 'GET', '/v1/platform/model-roles', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                builtin_ids = {r['role_id'] for r in roles_doc['items']}
+                self.assertEqual(
+                    builtin_ids,
+                    {
+                        'text_chat', 'vision_understand', 'image_generation',
+                        'judge_arbiter', 'video_generation', 'realtime_interactive',
+                    },
+                )
+
+                # 2. Auditor cannot mutate model roles (403); admin can register custom extensible role.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-roles', principal_id='plat-auditor',
+                    payload={
+                        'role_id': 'spatial_3d_gen',
+                        'display_name': '3D Mesh Generation',
+                        'default_input_modalities': ['text', 'image'],
+                        'default_output_modalities': ['artifact:3d_mesh'],
+                        'allowed_completion_modes': ['async_job'],
+                        'default_usage_dimension': 'mesh_units',
+                        'default_allow_tool_calls': False,
+                    },
+                )
+                self.assertEqual(st, 403)
+
+                st, custom_role = _json_req(
+                    app, 'POST', '/v1/platform/model-roles', principal_id='plat-admin',
+                    payload={
+                        'role_id': 'spatial_3d_gen',
+                        'display_name': '3D Mesh Generation',
+                        'description': 'Extensible custom role for 3D scene/mesh synthesis.',
+                        'default_input_modalities': ['text', 'image'],
+                        'default_output_modalities': ['artifact:3d_mesh'],
+                        'allowed_completion_modes': ['async_job', 'sync'],
+                        'default_usage_dimension': 'mesh_units',
+                        'default_allow_tool_calls': False,
+                        'require_structured_output': False,
+                    },
+                )
+                self.assertEqual(st, 201)
+                self.assertFalse(custom_role['role']['builtin'])
+                self.assertEqual(custom_role['role']['default_usage_dimension'], 'mesh_units')
+
+                # Built-in role cannot be deleted (409).
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/model-roles/judge_arbiter', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'try-delete-builtin'},
+                )
+                self.assertEqual(st, 409)
+
+                # 3. Register two stub providers (global + tenant-scoped) and offerings.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/providers', principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'stub-global',
+                        'display_name': 'Global Stub Provider',
+                        'provider_kind': 'stub',
+                        'models': ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'mesh-pro-v1'],
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/providers', principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'stub-acme',
+                        'display_name': 'Acme Dedicated Stub',
+                        'provider_kind': 'stub',
+                        'models': ['acme-chat-v1'],
+                        'tenant_scope': 'acme',
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                # Offering referencing unknown role fails closed (404).
+                st, _ = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin',
+                    payload={
+                        'offering_id': 'off-bad-role',
+                        'provider_id': 'stub-global',
+                        'model_id': 'm-bad',
+                        'display_name': 'Bad Role Model',
+                        'model_role': 'nonexistent_role',
+                    },
+                )
+                self.assertEqual(st, 404)
+
+                # Create offerings across roles, priorities, and tenant scopes.
+                for off_payload in (
+                    {
+                        'offering_id': 'off-chat-primary',
+                        'provider_id': 'stub-global',
+                        'model_id': 'gpt-4o-mini',
+                        'display_name': 'GPT-4o Mini Primary',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                    },
+                    {
+                        'offering_id': 'off-chat-fallback',
+                        'provider_id': 'stub-global',
+                        'model_id': 'deepseek-chat',
+                        'display_name': 'DeepSeek Fallback',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                    },
+                    {
+                        'offering_id': 'off-chat-acme',
+                        'provider_id': 'stub-acme',
+                        'model_id': 'acme-chat-v1',
+                        'display_name': 'Acme Private Chat',
+                        'model_role': 'text_chat',
+                        'tenant_scope': 'acme',
+                        'priority': 50,
+                    },
+                    {
+                        'offering_id': 'off-jev-arbiter',
+                        'provider_id': 'stub-global',
+                        'model_id': 'jev-arbiter-v1',
+                        'display_name': 'JEV Arbiter',
+                        'model_role': 'judge_arbiter',
+                        'priority': 10,
+                    },
+                    {
+                        'offering_id': 'off-spatial-3d',
+                        'provider_id': 'stub-global',
+                        'model_id': 'mesh-pro-v1',
+                        'display_name': 'Mesh Pro 3D',
+                        'model_role': 'spatial_3d_gen',
+                        'completion_mode': 'async_job',
+                        'priority': 15,
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off_payload)
+                    self.assertEqual(st, 201, msg=f'failed creating {off_payload["offering_id"]}')
+
+                # 4. Deterministic resolve: tenant-scoped beats global even with higher priority integer; fallbacks ordered.
+                st, r_acme = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat'},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(r_acme['resolution']['matched'])
+                self.assertEqual(r_acme['resolution']['selected']['offering_id'], 'off-chat-acme')
+                self.assertEqual(
+                    [fb['offering']['offering_id'] for fb in r_acme['resolution']['fallbacks']],
+                    ['off-chat-primary', 'off-chat-fallback'],
+                )
+
+                # Other tenant sees global priority ordering (10 before 20) and never sees acme-scoped offering.
+                st, r_beta = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'beta', 'model_role': 'text_chat'},
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(r_beta['resolution']['selected']['offering_id'], 'off-chat-primary')
+                self.assertEqual(
+                    [fb['offering']['offering_id'] for fb in r_beta['resolution']['fallbacks']],
+                    ['off-chat-fallback'],
+                )
+
+                # Custom extensible role resolves cleanly!
+                st, r_3d = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={
+                        'tenant_id': 'acme',
+                        'model_role': 'spatial_3d_gen',
+                        'required_output_modalities': ['artifact:3d_mesh'],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(r_3d['resolution']['matched'])
+                self.assertEqual(r_3d['resolution']['selected']['model_id'], 'mesh-pro-v1')
+                self.assertFalse(r_3d['resolution']['effective_guardrails']['allow_tool_calls'])
+
+                # Explicit cross-role mismatch fails closed!
+                st, r_mismatch = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={
+                        'tenant_id': 'acme',
+                        'model_role': 'vision_understand',
+                        'explicit_model': 'gpt-4o-mini',
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(r_mismatch['resolution']['matched'])
+                self.assertIn('model-role-mismatch', r_mismatch['resolution']['reason'])
+
+                # 5. Runtime integration: issue BP03 grant restricting allowed_models to ['deepseek-chat', 'jev-arbiter-v1'].
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'allowed_models': ['deepseek-chat', 'jev-arbiter-v1'],
+                        'budget_token_limit': 5000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+
+                # Role-based Agent turn skips disallowed acme-chat-v1 & gpt-4o-mini and selects grant-permitted deepseek-chat!
+                st, turn_role = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'work_order_id': 'wo-role-1',
+                        'model_role': 'text_chat',
+                        'messages': [{'role': 'user', 'content': 'hello by role'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(turn_role['response']['model'], 'deepseek-chat')
+                self.assertEqual(turn_role['model_resolution']['offering_id'], 'off-chat-fallback')
+
+                # Cross-role explicit model fails closed at runtime!
+                st, err_cross = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'work_order_id': 'wo-role-2',
+                        'model': 'deepseek-chat',
+                        'model_role': 'judge_arbiter',
+                        'messages': [{'role': 'user', 'content': 'wrong role'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-mismatch', err_cross['error'])
+
+                # judge_arbiter rejects tool calls BOTH when invoked via model_role AND when invoked via explicit model!
+                st, err_j1 = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'work_order_id': 'wo-role-3',
+                        'model_role': 'judge_arbiter',
+                        'messages': [{'role': 'user', 'content': 'judge with tools'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-forbids-tool-calls', err_j1['error'])
+
+                st, err_j2 = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'work_order_id': 'wo-role-4',
+                        'model': 'jev-arbiter-v1',
+                        'messages': [{'role': 'user', 'content': 'judge explicit model with tools'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-forbids-tool-calls', err_j2['error'])
+
+                # OpenAI Chat Completions supports model_role resolution.
+                st, oai_doc = _json_req(
+                    app, 'POST', '/v1/tenants/acme/openai/v1/chat/completions',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-role-test',
+                        'model_role': 'judge_arbiter',
+                        'messages': [{'role': 'user', 'content': 'score compliance'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(oai_doc['model'], 'jev-arbiter-v1')
+
+                # 6. Referential integrity: cannot delete provider or custom role while referenced by offering (409).
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/model-roles/spatial_3d_gen', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'still-referenced'},
+                )
+                self.assertEqual(st, 409)
+
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/providers/stub-acme', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'still-referenced'},
+                )
+                self.assertEqual(st, 409)
+
+                # Delete offering -> now custom role delete succeeds.
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/model-offerings/off-spatial-3d', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'retire-3d'},
+                )
+                self.assertEqual(st, 200)
+                st, del_role = _json_req(
+                    app, 'DELETE', '/v1/platform/model-roles/spatial_3d_gen', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'retire-custom-role'},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(del_role['deleted'])
+
+                # 7. Audit chain integrity holds across all role/offering mutations.
+                st, audit_doc = _json_req(app, 'GET', '/v1/platform/audit?limit=100', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                ok_chain, err_chain = verify_control_plane_audit_chain(audit_doc['items'])
+                self.assertTrue(ok_chain, msg=f'audit chain broken: {err_chain}')
+                actions = {ev['action'] for ev in audit_doc['items']}
+                self.assertTrue({'model_role.create', 'model_role.delete', 'model_offering.create', 'model_offering.delete'}.issubset(actions))
+            finally:
+                rt.close()
+
+    def test_pinned_route_fail_closed_surface_responses_fallback_and_storage_invariants(self) -> None:
+        """Adversarial regressions for P0-1..P0-4, P1-5..P1-6, P2-8..P2-9, and active fallback failover."""
+        import socket
+
+        # Grab a guaranteed-closed ephemeral loopback port for unreachable primary failover test.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            closed_port = s.getsockname()[1]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rt, app = self._make_stack(Path(tmp), with_tenant_rbac=True)
+            try:
+                # 1. Providers: two stubs serving the SAME model_id + one tenant-scoped + one unreachable primary.
+                for prov in (
+                    {
+                        'provider_id': 'stub-prov-a',
+                        'display_name': 'Stub Provider A',
+                        'provider_kind': 'stub',
+                        'models': ['shared-model', 'locked-judge', 'vid-1', 'img-1'],
+                    },
+                    {
+                        'provider_id': 'stub-prov-b',
+                        'display_name': 'Stub Provider B',
+                        'provider_kind': 'stub',
+                        'models': ['shared-model', 'failover-model'],
+                    },
+                    {
+                        'provider_id': 'tenant-b-only',
+                        'display_name': 'Tenant B Private Provider',
+                        'provider_kind': 'stub',
+                        'models': ['private-b'],
+                        'tenant_scope': 'beta',
+                    },
+                    {
+                        'provider_id': 'http-down-primary',
+                        'display_name': 'Unreachable Primary HTTP',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{closed_port}/v1',
+                        'models': ['failover-model'],
+                        'timeout_seconds': 1.0,
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/providers', principal_id='plat-admin', payload=prov)
+                    self.assertEqual(st, 201, msg=f'create provider failed: {prov["provider_id"]}')
+
+                # 2. Cross-tenant provider/offering binding must fail closed (400).
+                st, err_scope = _json_req(
+                    app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin',
+                    payload={
+                        'offering_id': 'off-cross-tenant',
+                        'provider_id': 'tenant-b-only',
+                        'model_id': 'private-b',
+                        'display_name': 'Illegal Global on Beta Provider',
+                        'model_role': 'text_chat',
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('tenant-scope-mismatch', err_scope['error'])
+
+                # 3. Register offerings: same model_id across two providers/roles, media offerings, disabled offering, failover pair.
+                for off in (
+                    {
+                        'offering_id': 'off-shared-judge-a',
+                        'provider_id': 'stub-prov-a',
+                        'model_id': 'shared-model',
+                        'display_name': 'Shared Judge on A',
+                        'model_role': 'judge_arbiter',
+                        'priority': 5,
+                    },
+                    {
+                        'offering_id': 'off-shared-chat-b',
+                        'provider_id': 'stub-prov-b',
+                        'model_id': 'shared-model',
+                        'display_name': 'Shared Chat on B',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                    },
+                    {
+                        'offering_id': 'off-locked-judge',
+                        'provider_id': 'stub-prov-a',
+                        'model_id': 'locked-judge',
+                        'display_name': 'Disabled Judge',
+                        'model_role': 'judge_arbiter',
+                        'enabled': False,
+                        'priority': 10,
+                    },
+                    {
+                        'offering_id': 'off-video-gen',
+                        'provider_id': 'stub-prov-a',
+                        'model_id': 'vid-1',
+                        'display_name': 'Video Gen Async',
+                        'model_role': 'video_generation',
+                        'priority': 10,
+                    },
+                    {
+                        'offering_id': 'off-image-gen',
+                        'provider_id': 'stub-prov-a',
+                        'model_id': 'img-1',
+                        'display_name': 'Image Gen Sync',
+                        'model_role': 'image_generation',
+                        'completion_mode': 'sync',
+                        'priority': 10,
+                    },
+                    {
+                        'offering_id': 'off-failover-primary',
+                        'provider_id': 'http-down-primary',
+                        'model_id': 'failover-model',
+                        'display_name': 'Down Primary',
+                        'model_role': 'text_chat',
+                        'priority': 0,
+                    },
+                    {
+                        'offering_id': 'off-failover-backup',
+                        'provider_id': 'stub-prov-b',
+                        'model_id': 'failover-model',
+                        'display_name': 'Healthy Fallback',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201, msg=f'create offering failed: {off["offering_id"]}')
+
+                # 4. Updating role to remove an in-use completion_mode must fail closed (409).
+                st, err_mode = _json_req(
+                    app, 'PATCH', '/v1/platform/model-roles/image_generation', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'allowed_completion_modes': ['async_job'], 'reason': 'drop-sync'},
+                )
+                self.assertEqual(st, 409)
+                self.assertIn('completion-mode-in-use', err_mode['error'])
+
+                # Unknown fields on DELETE rejected (400).
+                st, _ = _json_req(
+                    app, 'DELETE', '/v1/platform/model-offerings/off-video-gen', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'x', 'unexpected': True},
+                )
+                self.assertEqual(st, 400)
+
+                # Admit echo module and issue BP03 grant for acme/alice.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/modules/echo_governed_module/admit',
+                    principal_id='alice', tenant_id='acme', payload={},
+                )
+                self.assertEqual(st, 200)
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'allowed_models': ['shared-model', 'locked-judge', 'vid-1', 'img-1', 'failover-model'],
+                        'budget_token_limit': 10000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+
+                # 5. P0-1: Same model_id across two providers/roles routes to exact pinned provider (ZERO split-brain & ZERO frozen budget!).
+                st, tool_res = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-1',
+                        'model_role': 'text_chat',
+                        'explicit_model': None,
+                        'model': 'shared-model',
+                        'messages': [{'role': 'user', 'content': 'run tool via prov B'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'expected 200 got {st}: {tool_res}')
+                self.assertEqual(tool_res['model_resolution']['provider_id'], 'stub-prov-b')
+                self.assertEqual(tool_res['final_response']['provider_id'], 'stub-prov-b')
+
+                # Judge role on same model_id routes to stub-prov-a AND enforces structured JSON object output!
+                st, judge_res = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-2',
+                        'model_role': 'judge_arbiter',
+                        'model': 'shared-model',
+                        'messages': [{'role': 'user', 'content': 'evaluate policy'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'judge turn failed: {judge_res}')
+                self.assertEqual(judge_res['response']['provider_id'], 'stub-prov-a')
+                parsed_verdict = json.loads(judge_res['response']['content'])
+                self.assertIsInstance(parsed_verdict, dict)
+                self.assertEqual(parsed_verdict['provider_id'], 'stub-prov-a')
+
+                # 6. P0-2: /openai/v1/responses sync & SSE enforce model_role, tool guardrails, streaming guard, with ZERO unresolved reservations.
+                st, resp_ok = _json_req(
+                    app, 'POST', '/v1/tenants/acme/openai/v1/responses',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'model_role': 'judge_arbiter',
+                        'input': 'score this response',
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'responses judge failed: {resp_ok}')
+                self.assertEqual(resp_ok['x_veronica']['model_resolution']['offering_id'], 'off-shared-judge-a')
+
+                st, resp_block = _json_req(
+                    app, 'POST', '/v1/tenants/acme/openai/v1/responses',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'model_role': 'judge_arbiter',
+                        'input': 'try tools on judge',
+                        'tools': [{'type': 'function', 'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-forbids-tool-calls', resp_block['error'])
+
+                st, resp_sse_block = _json_req(
+                    app, 'POST', '/v1/tenants/acme/openai/v1/responses',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'model_role': 'judge_arbiter',
+                        'input': 'try streaming judge',
+                        'stream': True,
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-role-forbids-streaming', resp_sse_block['error'])
+
+                # 7. P0-3: Non-chat completion_mode (async_job) & media-artifact-only offerings fail closed on chat endpoints.
+                st, err_vid = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-vid',
+                        'model_role': 'video_generation',
+                        'messages': [{'role': 'user', 'content': 'make video'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-completion-mode-unsupported-on-surface', err_vid['error'])
+
+                st, err_img = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-img',
+                        'model_role': 'image_generation',
+                        'messages': [{'role': 'user', 'content': 'draw cat'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-output-modality-unsupported-on-surface', err_img['error'])
+
+                # 8. P0-4: Disabled offering & ambiguous multi-role explicit model fail closed (no fail-open legacy fallback).
+                st, err_disabled = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-dis',
+                        'model': 'locked-judge',
+                        'messages': [{'role': 'user', 'content': 'bypass disabled offering'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-offering-unavailable', err_disabled['error'])
+
+                st, err_ambig = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/tool-turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-amb',
+                        'model': 'shared-model',
+                        'messages': [{'role': 'user', 'content': 'ambiguous explicit model'}],
+                        'tools': [{'name': 'echo_governed_module', 'description': 'Echo'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('explicit-model-ambiguous-roles', err_ambig['error'])
+
+                # 9. Active pre-output Fallback failover: unreachable prio-0 primary fails over to healthy stub-prov-b!
+                st, fo_res = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-adv',
+                        'work_order_id': 'wo-adv-fo',
+                        'model_role': 'text_chat',
+                        'model': 'failover-model',
+                        'messages': [{'role': 'user', 'content': 'failover test'}],
+                    },
+                )
+                self.assertEqual(st, 200, msg=f'active failover failed: {fo_res}')
+                self.assertEqual(fo_res['response']['provider_id'], 'stub-prov-b')
+
+                # 10. Verify ZERO unresolved budget reservations across all rejected calls (no grant freeze!).
+                st, resv_doc = _json_req(
+                    app, 'GET', '/v1/platform/tenants/acme/budget/reservations?state=unresolved',
+                    principal_id='plat-auditor',
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(len(resv_doc['items']), 0)
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

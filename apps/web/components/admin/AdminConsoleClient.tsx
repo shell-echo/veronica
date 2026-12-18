@@ -320,6 +320,21 @@ export function AdminConsoleClient({
     await loadProviders();
   };
 
+  const resetProviderCircuit = async (providerId: string) => {
+    clearFlash();
+    const res = await apiJson(`/api/platform/providers/${encodeURIComponent(providerId)}/circuit/reset`, {
+      method: 'POST',
+      csrfToken: csrf,
+      body: { reason: 'studio-operator-circuit-reset' },
+    });
+    if (!res.ok) {
+      setError(`Reset provider circuit failed (${res.status}): ${res.error}`);
+      return;
+    }
+    setNotice(t('admin.providers.resetCircuitNotice', { id: providerId }));
+    await loadProviders();
+  };
+
   const probeProvider = async (providerId: string) => {
     clearFlash();
     const res = await apiJson<{
@@ -843,7 +858,7 @@ export function AdminConsoleClient({
                                   className="font-mono text-[10px]"
                                 >
                                   {p.circuit.circuit_state === 'open'
-                                    ? t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })
+                                    ? `${t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })}${p.circuit.cooldown_remaining_seconds > 0 ? ` · ${t('admin.providers.circuitCooldown', { seconds: Math.ceil(p.circuit.cooldown_remaining_seconds) })}` : ''}`
                                     : p.circuit.circuit_state === 'half_open'
                                       ? t('admin.providers.circuitHalfOpen')
                                       : t('admin.providers.circuitClosed')}
@@ -901,6 +916,17 @@ export function AdminConsoleClient({
                               </Button>
                               {pPerms.has('platform:provider:write') && (
                                 <>
+                                  {p.circuit &&
+                                    (p.circuit.circuit_state !== 'closed' || p.circuit.consecutive_failures > 0) && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() => void resetProviderCircuit(p.provider_id)}
+                                      >
+                                        {t('admin.providers.resetCircuit')}
+                                      </Button>
+                                    )}
                                   <Button
                                     type="button"
                                     variant="secondary"

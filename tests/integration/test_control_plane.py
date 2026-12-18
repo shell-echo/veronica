@@ -2504,6 +2504,445 @@ class TestEnterpriseControlPlane(unittest.TestCase):
             finally:
                 rt.close()
 
+    def test_phase3_shared_circuit_reset_live_telemetry_and_openai_headers(self) -> None:
+        """Phase 3 end-to-end tests: multi-replica circuit store, audited reset, live P50 feedback, OpenAI headers & /metrics."""
+        import socket
+        from veronica.adapters.control_plane_boundary import PostgresControlPlaneStore, SqliteControlPlaneStore
+
+        # 0. Verify PostgresControlPlaneStore parity for Phase 3 circuit store methods.
+        for meth in (
+            'record_provider_circuit_failure',
+            'record_provider_circuit_success',
+            'reset_provider_circuit',
+            'list_provider_circuit_states',
+        ):
+            self.assertTrue(callable(getattr(PostgresControlPlaneStore, meth, None)), f'missing PG method {meth}')
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            closed_port = s.getsockname()[1]
+
+        with tempfile.TemporaryDirectory(prefix='veronica-phase3-') as td:
+            root = Path(td)
+            shared_cp = SqliteControlPlaneStore(root / 'shared_cp')
+            plat_pol = StaticPlatformAdminPolicy({
+                'plat-admin': ('platform_admin',),
+                'plat-auditor': ('platform_auditor',),
+            })
+            rt_a = MultiTenantPlatformRuntime(
+                root / 'replica_a',
+                platform_admin_policy=plat_pol,
+                control_plane_store=shared_cp,
+            )
+            rt_b = MultiTenantPlatformRuntime(
+                root / 'replica_b',
+                platform_admin_policy=plat_pol,
+                control_plane_store=shared_cp,
+            )
+            try:
+                verifier_a = HmacSignatureAdapter(InterserviceAuthVerifier(_TEST_SECRET))
+                verifier_b = HmacSignatureAdapter(InterserviceAuthVerifier(_TEST_SECRET))
+                app_a = MultiTenantAsgiAdapter(rt_a, signature_verifier=verifier_a)
+                app_b = MultiTenantAsgiAdapter(rt_b, signature_verifier=verifier_b)
+
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/platform/tenants', principal_id='plat-admin',
+                    payload={'tenant_id': 'acme', 'display_name': 'Acme Phase 3'},
+                )
+                self.assertEqual(st, 201)
+
+                for prov in (
+                    {
+                        'provider_id': 'prov-dead-shared',
+                        'display_name': 'Dead Upstream Shared',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{closed_port}/v1',
+                        'models': ['shared-cb-m'],
+                        'timeout_seconds': 1.0,
+                    },
+                    {
+                        'provider_id': 'prov-live-a',
+                        'display_name': 'Stub Provider A',
+                        'provider_kind': 'stub',
+                        'models': ['shared-cb-m', 'decl-fast-m', 'decl-slow-m'],
+                    },
+                ):
+                    st, _ = _json_req(app_a, 'POST', '/v1/platform/providers', principal_id='plat-admin', payload=prov)
+                    self.assertEqual(st, 201)
+
+                for off in (
+                    {
+                        'offering_id': 'off-dead-shared',
+                        'provider_id': 'prov-dead-shared',
+                        'model_id': 'shared-cb-m',
+                        'display_name': 'Dead Primary',
+                        'model_role': 'text_chat',
+                        'priority': 1,
+                        'latency_ms_p50': 50,
+                    },
+                    {
+                        'offering_id': 'off-decl-fast',
+                        'provider_id': 'prov-live-a',
+                        'model_id': 'decl-fast-m',
+                        'display_name': 'Declared Fast (Slow In Reality)',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                        'latency_ms_p50': 100,
+                    },
+                    {
+                        'offering_id': 'off-decl-slow',
+                        'provider_id': 'prov-live-a',
+                        'model_id': 'decl-slow-m',
+                        'display_name': 'Declared Slow (Fast In Reality)',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                        'latency_ms_p50': 900,
+                    },
+                ):
+                    st, body = _json_req(app_a, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201, msg=f'offering create failed: {body}')
+
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin',
+                    payload={
+                        'rule_id': 'rule-fast-triage',
+                        'display_name': 'Fast Triage Lowest Latency',
+                        'priority': 10,
+                        'match': {'task_tag': 'fast_triage'},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'lowest_latency',
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p3',
+                        'allowed_models': ['shared-cb-m', 'decl-fast-m', 'decl-slow-m'],
+                        'budget_token_limit': 20000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+
+                # 1. Trip circuit 3 times on Replica A -> Replica B MUST observe open circuit via shared store!
+                for idx in range(3):
+                    st, fo = _json_req(
+                        app_a, 'POST', '/v1/tenants/acme/agent/turns',
+                        principal_id='alice', tenant_id='acme',
+                        payload={
+                            'grant_id': 'g-p3',
+                            'work_order_id': f'wo-p3-cb-{idx}',
+                            'model_role': 'text_chat',
+                            'messages': [{'role': 'user', 'content': f'trip shared cb {idx}'}],
+                        },
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertTrue(fo['model_resolution']['failover_used'])
+                    self.assertGreaterEqual(int(fo['model_resolution'].get('executed_latency_ms', 0)), 1)
+
+                st, prov_b = _json_req(app_b, 'GET', '/v1/platform/providers/prov-dead-shared', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(prov_b['provider']['circuit']['circuit_state'], 'open')
+
+                # 2. Operator Circuit Reset API: RBAC, validation, 404, success + audit trail + cross-replica close.
+                st, _ = _json_req(
+                    app_b, 'POST', '/v1/platform/providers/prov-dead-shared/circuit/reset',
+                    principal_id='plat-auditor', payload={'reason': 'auditor-forbidden'},
+                )
+                self.assertEqual(st, 403)
+                st, _ = _json_req(
+                    app_b, 'POST', '/v1/platform/providers/prov-dead-shared/circuit/reset',
+                    principal_id='plat-admin', payload={},
+                )
+                self.assertEqual(st, 400)
+                st, _ = _json_req(
+                    app_b, 'POST', '/v1/platform/providers/prov-dead-shared/circuit/reset',
+                    principal_id='plat-admin', payload={'reason': 'ok', 'unexpected': 1},
+                )
+                self.assertEqual(st, 400)
+                st, _ = _json_req(
+                    app_b, 'POST', '/v1/platform/providers/no-such-prov/circuit/reset',
+                    principal_id='plat-admin', payload={'reason': 'missing-provider'},
+                )
+                self.assertEqual(st, 404)
+
+                st, reset_doc = _json_req(
+                    app_b, 'POST', '/v1/platform/providers/prov-dead-shared/circuit/reset',
+                    principal_id='plat-admin', payload={'reason': 'upstream-restored'},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(reset_doc['reset'])
+                self.assertEqual(reset_doc['circuit']['circuit_state'], 'closed')
+                self.assertTrue(reset_doc['audit_event_id'])
+
+                # Replica A immediately observes closed circuit via list & get (force_sync, no stale 1s cache!).
+                st, list_a = _json_req(app_a, 'GET', '/v1/platform/providers', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                prov_a_map = {p['provider_id']: p for p in list_a['items']}
+                self.assertEqual(prov_a_map['prov-dead-shared']['circuit']['circuit_state'], 'closed')
+                st, get_a = _json_req(app_a, 'GET', '/v1/platform/providers/prov-dead-shared', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(get_a['provider']['circuit']['circuit_state'], 'closed')
+
+                # Disable dead offering now so telemetry tests cleanly compare off-decl-fast vs off-decl-slow.
+                st, _ = _json_req(
+                    app_a, 'PATCH', '/v1/platform/model-offerings/off-dead-shared', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'enabled': False, 'reason': 'isolate-telemetry-test'},
+                )
+                self.assertEqual(st, 200)
+
+                # 3. Live P50 telemetry closed-loop overrides stale static latency_ms_p50!
+                for _ in range(4):
+                    rt_a._routing_telemetry.record_attempt(
+                        offering_id='off-decl-fast',
+                        provider_id='prov-live-a',
+                        model_id='decl-fast-m',
+                        latency_ms=1200,
+                        success=True,
+                    )
+                    rt_a._routing_telemetry.record_attempt(
+                        offering_id='off-decl-slow',
+                        provider_id='prov-live-a',
+                        model_id='decl-slow-m',
+                        latency_ms=45,
+                        success=True,
+                    )
+
+                st, off_list = _json_req(app_a, 'GET', '/v1/platform/model-offerings', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                by_id = {o['offering_id']: o for o in off_list['items']}
+                self.assertEqual(by_id['off-decl-slow']['live_telemetry']['observed_latency_ms_p50'], 45)
+                self.assertEqual(by_id['off-decl-fast']['live_telemetry']['observed_latency_ms_p50'], 1200)
+
+                # Static resolve picks off-decl-fast (100ms), live-telemetry resolve picks off-decl-slow (45ms)!
+                st, r_static = _json_req(
+                    app_a, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={'tenant_id': 'acme', 'model_role': 'text_chat', 'selection_strategy': 'lowest_latency', 'use_live_telemetry': False},
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(r_static['resolution']['selected']['offering_id'], 'off-decl-fast')
+
+                st, r_live = _json_req(
+                    app_a, 'POST', '/v1/platform/model-offerings/resolve', principal_id='plat-auditor',
+                    payload={
+                        'tenant_id': 'acme',
+                        'model_role': 'text_chat',
+                        'selection_strategy': 'lowest_latency',
+                        'max_latency_ms': 500,
+                        'use_live_telemetry': True,
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(r_live['resolution']['selected']['offering_id'], 'off-decl-slow')
+                self.assertTrue(
+                    any(rc['offering_id'] == 'off-decl-fast' and rc['reason'].startswith('latency-above-max:1200>500') for rc in r_live['resolution']['rejected_candidates'])
+                )
+
+                # 4. OpenAI SDK zero-code model="auto" + X-Veronica-Task-Tag header + conflict fail-closed!
+                oai_hdrs = {
+                    'X-Veronica-Grant-Id': 'g-p3',
+                    'X-Veronica-Task-Tag': 'fast_triage',
+                }
+                oai_res = rt_a.execute_openai_chat_completions(
+                    'acme', 'alice', 'acme',
+                    payload={'model': 'auto', 'messages': [{'role': 'user', 'content': 'sdk auto header'}]},
+                    headers=oai_hdrs,
+                )
+                self.assertEqual(oai_res['model'], 'decl-slow-m')
+                self.assertEqual(oai_res['x_veronica']['model_resolution']['matched_rule_id'], 'rule-fast-triage')
+                self.assertEqual(oai_res['x_veronica']['model_resolution']['offering_id'], 'off-decl-slow')
+
+                resp_res = rt_a.execute_openai_responses(
+                    'acme', 'alice', 'acme',
+                    payload={'input': 'responses auto header'},
+                    headers={'X-Veronica-Grant-Id': 'g-p3', 'X-Veronica-Auto-Route': 'true', 'X-Veronica-Task-Tag': 'fast_triage'},
+                )
+                self.assertEqual(resp_res['x_veronica']['model_resolution']['matched_rule_id'], 'rule-fast-triage')
+
+                # Conflict checks fail closed!
+                with self.assertRaisesRegex(ValueError, 'openai-gateway-conflicting-task-tag'):
+                    rt_a.execute_openai_chat_completions(
+                        'acme', 'alice', 'acme',
+                        payload={'model': 'auto', 'task_tag': 'other_tag', 'messages': [{'role': 'user', 'content': 'x'}]},
+                        headers={'X-Veronica-Task-Tag': 'fast_triage'},
+                    )
+                with self.assertRaisesRegex(ValueError, 'openai-gateway-conflicting-auto-route'):
+                    rt_a.execute_openai_chat_completions(
+                        'acme', 'alice', 'acme',
+                        payload={'model': 'auto', 'messages': [{'role': 'user', 'content': 'x'}]},
+                        headers={'X-Veronica-Auto-Route': 'false'},
+                    )
+                with self.assertRaisesRegex(ValueError, 'openai-gateway-conflicting-model-role'):
+                    rt_a.execute_openai_chat_completions(
+                        'acme', 'alice', 'acme',
+                        payload={'model': 'auto', 'messages': [{'role': 'user', 'content': 'x'}]},
+                        headers={'X-Veronica-Model-Role': 'text_chat'},
+                    )
+                # Whitespace-padded model=" auto " is normalized as the auto-route alias.
+                oai_ws = rt_a.execute_openai_chat_completions(
+                    'acme', 'alice', 'acme',
+                    payload={'model': ' auto ', 'messages': [{'role': 'user', 'content': 'ws alias'}]},
+                    headers={'X-Veronica-Grant-Id': 'g-p3', 'X-Veronica-Task-Tag': 'fast_triage'},
+                )
+                self.assertEqual(oai_ws['x_veronica']['model_resolution']['matched_rule_id'], 'rule-fast-triage')
+
+                # Path C explicit model + max_latency_ms honors live P50 telemetry (same as Paths A & B).
+                st, err_path_c = _json_req(
+                    app_a, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p3',
+                        'work_order_id': 'wo-p3-pathc-reject',
+                        'model': 'decl-fast-m',
+                        'max_latency_ms': 500,
+                        'messages': [{'role': 'user', 'content': 'live p50 is 1200ms'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                self.assertIn('model-offering-requirements-unmet:decl-fast-m', err_path_c['error'])
+
+                st, ok_path_c = _json_req(
+                    app_a, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p3',
+                        'work_order_id': 'wo-p3-pathc-ok',
+                        'model': 'decl-slow-m',
+                        'max_latency_ms': 500,
+                        'messages': [{'role': 'user', 'content': 'live p50 is 45ms'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(ok_path_c['response']['model'], 'decl-slow-m')
+
+                # 5. Platform health & zero-PII Prometheus metrics expose routing telemetry counters.
+                st, h_doc = _json_req(app_a, 'GET', '/v1/platform/health', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertGreaterEqual(h_doc['routing_telemetry']['failovers_total'], 3)
+                self.assertGreaterEqual(h_doc['routing_telemetry']['auto_routed_total'], 3)
+
+                from veronica.tenant_runtime import _MultiTenantMetrics, render_prometheus_metrics
+                m_snap = _MultiTenantMetrics().snapshot(rt_a, hmac_required=True)
+                self.assertGreaterEqual(m_snap['routing_failovers_total'], 3)
+                self.assertGreaterEqual(m_snap['routing_auto_routed_total'], 3)
+                prom_txt = render_prometheus_metrics(m_snap)
+                self.assertIn('veronica_provider_circuits_open', prom_txt)
+                self.assertIn('veronica_routing_failovers_total', prom_txt)
+                self.assertIn('veronica_routing_auto_routed_total', prom_txt)
+                self.assertIn('veronica_routing_rule_rejections_total', prom_txt)
+
+                # 6. Deleting provider clears in-memory circuit state and never leaves orphan circuit rows on recreate.
+                st, _ = _json_req(
+                    app_a, 'DELETE', '/v1/platform/model-offerings/off-dead-shared', principal_id='plat-admin',
+                    payload={'expected_version': 2, 'reason': 'retire-before-provider-delete'},
+                )
+                self.assertEqual(st, 200)
+                rt_a._provider_circuit_breaker.record_failure('prov-dead-shared', 'pre-delete-err')
+                st, _ = _json_req(
+                    app_a, 'DELETE', '/v1/platform/providers/prov-dead-shared', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'reason': 'retire-provider'},
+                )
+                self.assertEqual(st, 200)
+                # Recording failure for a deleted provider must NOT insert an orphan DB row!
+                orphan_snap = shared_cp.record_provider_circuit_failure('prov-dead-shared', error='late-in-flight')
+                self.assertEqual(orphan_snap['circuit_state'], 'closed')
+                self.assertNotIn('prov-dead-shared', shared_cp.list_provider_circuit_states())
+                st, _ = _json_req(
+                    app_a, 'POST', '/v1/platform/providers', principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'prov-dead-shared',
+                        'display_name': 'Recreated Healthy Provider',
+                        'provider_kind': 'stub',
+                        'models': ['shared-cb-m'],
+                    },
+                )
+                self.assertEqual(st, 201)
+                st, recreated = _json_req(app_a, 'GET', '/v1/platform/providers/prov-dead-shared', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(recreated['provider']['circuit']['circuit_state'], 'closed')
+                self.assertEqual(recreated['provider']['circuit']['consecutive_failures'], 0)
+
+                # 7. Offering update (model_id change) & delete forget stale telemetry; LRU cap & generation guard work.
+                st, _ = _json_req(
+                    app_a, 'PATCH', '/v1/platform/model-offerings/off-decl-fast', principal_id='plat-admin',
+                    payload={'expected_version': 1, 'model_id': 'decl-slow-m', 'reason': 'rebind-model'},
+                )
+                self.assertEqual(st, 200)
+                self.assertIsNone(rt_a._routing_telemetry.offering_snapshot('off-decl-fast'))
+
+                from veronica.adapters.llm_provider_boundary import ModelRoutingTelemetry, ProviderCircuitBreaker
+                bounded_tel = ModelRoutingTelemetry(window_size=8, min_samples_for_routing=2, max_offerings=2)
+                bounded_tel.record_attempt(offering_id='o1', provider_id='p1', model_id='m1', latency_ms=10, success=True)
+                bounded_tel.record_attempt(offering_id='o2', provider_id='p1', model_id='m2', latency_ms=20, success=True)
+                bounded_tel.record_attempt(offering_id='o3', provider_id='p1', model_id='m3', latency_ms=30, success=True)
+                self.assertEqual(bounded_tel.counters()['tracked_offerings'], 2)
+                self.assertIsNone(bounded_tel.offering_snapshot('o1'))
+                with self.assertRaises(ValueError):
+                    bounded_tel.record_attempt(offering_id='o2', provider_id='p1', model_id='m2', latency_ms=True, success=True)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    bounded_tel.observed_p50_by_offering(min_samples=True)  # type: ignore[arg-type]
+
+                # Concurrent stale _sync_from_store() must not clobber a newer local mutation (_mutation_gen guard).
+                class _RacyStore:
+                    def __init__(self) -> None:
+                        self.breaker: Optional[ProviderCircuitBreaker] = None
+                        self.list_calls = 0
+                        self.persisted: Dict[str, dict] = {
+                            'p-racy': {
+                                'consecutive_failures': 0,
+                                'total_failures': 0,
+                                'total_successes': 0,
+                                'opened_until_epoch': 0.0,
+                                'last_error': '',
+                            }
+                        }
+
+                    def list_provider_circuit_states(self, *, failure_threshold: int = 3, now_unix: Optional[float] = None) -> dict:
+                        self.list_calls += 1
+                        snapshot_before = {k: dict(v) for k, v in self.persisted.items()}
+                        if self.list_calls == 1 and self.breaker is not None:
+                            # Simulate concurrent local mutation committing while the SELECT snapshot was in flight.
+                            self.breaker.record_failure('p-racy', 'trip-during-sync')
+                        return snapshot_before
+
+                    def record_provider_circuit_failure(self, provider_id: str, **kwargs: Any) -> dict:
+                        snap = {
+                            'consecutive_failures': 1,
+                            'total_failures': 1,
+                            'total_successes': 0,
+                            'opened_until_epoch': 9999999999.0,
+                            'last_error': 'trip-during-sync',
+                        }
+                        self.persisted[provider_id] = snap
+                        return snap
+
+                racy_store = _RacyStore()
+                racy_cb = ProviderCircuitBreaker(failure_threshold=1, cooldown_seconds=30.0, store_getter=lambda: racy_store, sync_ttl_seconds=10.0)
+                racy_store.breaker = racy_cb
+                racy_cb._sync_from_store(force=True)
+                self.assertEqual(racy_cb._states['p-racy']['consecutive_failures'], 1)
+                self.assertTrue(racy_cb.is_open('p-racy'))
+
+                # Startup/outage store_getter exceptions must back off for sync_ttl_seconds instead of stalling every call.
+                getter_calls = 0
+
+                def _failing_getter() -> Any:
+                    nonlocal getter_calls
+                    getter_calls += 1
+                    raise RuntimeError('pg-connect-timeout')
+
+                outage_cb = ProviderCircuitBreaker(store_getter=_failing_getter, sync_ttl_seconds=60.0)
+                self.assertEqual(outage_cb.open_provider_ids(), [])
+                self.assertEqual(outage_cb.open_provider_ids(), [])
+                self.assertEqual(getter_calls, 1)
+            finally:
+                rt_a.close()
+                rt_b.close()
+                shared_cp.close()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -44,6 +44,14 @@ export interface ModelOfferingRecord {
   tier?: string;
   cost_per_1k_tokens?: number;
   latency_ms_p50?: number;
+  live_telemetry?: {
+    sample_count: number;
+    observed_latency_ms_p50: number | null;
+    observed_latency_ms_p95: number | null;
+    success_count: number;
+    failure_count: number;
+    error_rate: number;
+  } | null;
   tenant_scope: string | null;
   enabled: boolean;
   version: number;
@@ -226,6 +234,7 @@ export function ModelOfferingsPanel({
   const [ruleScope, setRuleScope] = useState('');
   const [ruleTaskTag, setRuleTaskTag] = useState('');
   const [ruleHasTools, setRuleHasTools] = useState<'any' | 'true' | 'false'>('any');
+  const [ruleSurface, setRuleSurface] = useState<'any' | 'sync' | 'sse' | 'ws'>('any');
   const [ruleInMods, setRuleInMods] = useState('');
   const [ruleMinChars, setRuleMinChars] = useState('');
   const [ruleMaxChars, setRuleMaxChars] = useState('');
@@ -233,6 +242,8 @@ export function ModelOfferingsPanel({
   const [ruleStrategy, setRuleStrategy] = useState<'priority' | 'lowest_cost' | 'lowest_latency' | 'highest_capacity'>('priority');
   const [ruleReqTier, setRuleReqTier] = useState('');
   const [ruleMinCtx, setRuleMinCtx] = useState('');
+  const [ruleMaxCost, setRuleMaxCost] = useState('');
+  const [ruleMaxLatency, setRuleMaxLatency] = useState('');
 
   // Rule evaluator state
   const [evalTenant, setEvalTenant] = useState(defaultTenantId || 'acme');
@@ -241,6 +252,7 @@ export function ModelOfferingsPanel({
   const [evalInMods, setEvalInMods] = useState('text');
   const [evalHasTools, setEvalHasTools] = useState(false);
   const [evalUseCircuit, setEvalUseCircuit] = useState(true);
+  const [evalUseLiveTelemetry, setEvalUseLiveTelemetry] = useState(true);
   const [ruleEvaluation, setRuleEvaluation] = useState<RuleEvaluationResult | null>(null);
 
   // Resolver simulator state
@@ -252,6 +264,7 @@ export function ModelOfferingsPanel({
   const [resMaxCost, setResMaxCost] = useState('');
   const [resMaxLatency, setResMaxLatency] = useState('');
   const [resUseCircuit, setResUseCircuit] = useState(true);
+  const [resUseLiveTelemetry, setResUseLiveTelemetry] = useState(true);
   const [resExplicit, setResExplicit] = useState('');
   const [resAllowed, setResAllowed] = useState('');
   const [resReqIn, setResReqIn] = useState('');
@@ -513,6 +526,7 @@ export function ModelOfferingsPanel({
     if (ruleTaskTag.trim()) match.task_tag = ruleTaskTag.trim().toLowerCase();
     if (ruleHasTools === 'true') match.has_tools = true;
     if (ruleHasTools === 'false') match.has_tools = false;
+    if (ruleSurface !== 'any') match.execution_surface = ruleSurface;
     const inList = parseCsvTokens(ruleInMods);
     if (inList.length > 0) match.input_modalities_contains = inList;
     if (ruleMinChars.trim()) match.min_prompt_chars = parseNonNegativeInt(ruleMinChars, 0);
@@ -531,6 +545,8 @@ export function ModelOfferingsPanel({
     };
     if (ruleReqTier.trim()) body.required_tier = ruleReqTier.trim().toLowerCase();
     if (ruleMinCtx.trim()) body.min_context_window = parsePositiveInt(ruleMinCtx, 1);
+    if (ruleMaxCost.trim()) body.max_cost_per_1k_tokens = parseNonNegativeFloat(ruleMaxCost, 0);
+    if (ruleMaxLatency.trim()) body.max_latency_ms = parsePositiveInt(ruleMaxLatency, 1);
 
     const res = await apiJson<{ rule?: RoutingRuleRecord }>('/api/platform/routing-rules', {
       method: 'POST',
@@ -551,6 +567,9 @@ export function ModelOfferingsPanel({
     setRuleMaxChars('');
     setRuleReqTier('');
     setRuleMinCtx('');
+    setRuleMaxCost('');
+    setRuleMaxLatency('');
+    setRuleSurface('any');
     setRuleEvaluation(null);
     await loadAll();
   }
@@ -599,6 +618,7 @@ export function ModelOfferingsPanel({
       has_tools: evalHasTools,
       prompt_chars: parseNonNegativeInt(evalPromptChars, 0),
       use_circuit_breaker: evalUseCircuit,
+      use_live_telemetry: evalUseLiveTelemetry,
     };
     if (evalTaskTag.trim()) payload.task_tag = evalTaskTag.trim().toLowerCase();
     const inList = parseCsvTokens(evalInMods);
@@ -623,6 +643,7 @@ export function ModelOfferingsPanel({
       model_role: resRole,
       selection_strategy: resStrategy,
       use_circuit_breaker: resUseCircuit,
+      use_live_telemetry: resUseLiveTelemetry,
     };
     if (resReqTier.trim()) payload.required_tier = resReqTier.trim().toLowerCase();
     if (resMinCtx.trim()) payload.min_context_window = parsePositiveInt(resMinCtx, 1);
@@ -1002,6 +1023,18 @@ export function ModelOfferingsPanel({
                               <div className="mt-1 font-mono text-[11px] text-muted-foreground">
                                 ctx={off.context_window.toLocaleString()} · cost=${Number(off.cost_per_1k_tokens ?? 0).toFixed(4)}/1k · p50={off.latency_ms_p50 ?? 0}ms
                               </div>
+                              {off.live_telemetry &&
+                                (off.live_telemetry.sample_count > 0 || off.live_telemetry.failure_count > 0) && (
+                                  <div className="mt-1">
+                                    <Badge variant="secondary" className="font-mono text-[10px]">
+                                      {t('admin.offerings.liveTelemetryBadge', {
+                                        p50: off.live_telemetry.observed_latency_ms_p50 ?? '--',
+                                        ok: off.live_telemetry.success_count,
+                                        err: off.live_telemetry.failure_count,
+                                      })}
+                                    </Badge>
+                                  </div>
+                                )}
                             </>
                           )}
                         </TableCell>
@@ -1303,6 +1336,16 @@ export function ModelOfferingsPanel({
                     <option value="true">{t('admin.offerings.ruleHasToolsTrue')}</option>
                     <option value="false">{t('admin.offerings.ruleHasToolsFalse')}</option>
                   </NativeSelect>
+                  <NativeSelect
+                    value={ruleSurface}
+                    onChange={(e) => setRuleSurface(e.target.value as 'any' | 'sync' | 'sse' | 'ws')}
+                    className="font-mono text-xs"
+                  >
+                    <option value="any">{t('admin.offerings.ruleSurfaceAny')}</option>
+                    <option value="sync">{t('admin.offerings.ruleSurfaceSync')}</option>
+                    <option value="sse">{t('admin.offerings.ruleSurfaceSse')}</option>
+                    <option value="ws">{t('admin.offerings.ruleSurfaceWs')}</option>
+                  </NativeSelect>
                   <Input
                     value={ruleInMods}
                     onChange={(e) => setRuleInMods(e.target.value)}
@@ -1362,6 +1405,23 @@ export function ModelOfferingsPanel({
                     value={ruleMinCtx}
                     onChange={(e) => setRuleMinCtx(e.target.value)}
                     placeholder={t('admin.offerings.resolverMinCtxPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.0001"
+                    value={ruleMaxCost}
+                    onChange={(e) => setRuleMaxCost(e.target.value)}
+                    placeholder={t('admin.offerings.resolverMaxCostPlaceholder')}
+                    className="font-mono text-xs"
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    value={ruleMaxLatency}
+                    onChange={(e) => setRuleMaxLatency(e.target.value)}
+                    placeholder={t('admin.offerings.resolverMaxLatencyPlaceholder')}
                     className="font-mono text-xs"
                   />
                   <Button type="submit">
@@ -1443,9 +1503,19 @@ export function ModelOfferingsPanel({
                                 tier={rule.required_tier}
                               </Badge>
                             )}
-                            {rule.min_context_window && (
+                            {rule.min_context_window != null && rule.min_context_window > 0 && (
                               <Badge variant="outline" className="font-mono text-[10px]">
                                 ctx&gt;={rule.min_context_window.toLocaleString()}
+                              </Badge>
+                            )}
+                            {rule.max_cost_per_1k_tokens != null && (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                cost&lt;=${Number(rule.max_cost_per_1k_tokens).toFixed(4)}
+                              </Badge>
+                            )}
+                            {rule.max_latency_ms != null && rule.max_latency_ms > 0 && (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                p50&lt;={rule.max_latency_ms}ms
                               </Badge>
                             )}
                           </div>
@@ -1539,6 +1609,15 @@ export function ModelOfferingsPanel({
                       className="size-3.5 rounded border-input accent-primary"
                     />
                     {t('admin.offerings.resolverUseCircuit')}
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={evalUseLiveTelemetry}
+                      onChange={(e) => setEvalUseLiveTelemetry(e.target.checked)}
+                      className="size-3.5 rounded border-input accent-primary"
+                    />
+                    {t('admin.offerings.useLiveTelemetry')}
                   </label>
                 </div>
                 <Button type="submit">
@@ -1684,15 +1763,26 @@ export function ModelOfferingsPanel({
                 placeholder={t('admin.offerings.resolverModePlaceholder')}
                 className="font-mono text-xs"
               />
-              <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={resUseCircuit}
-                  onChange={(e) => setResUseCircuit(e.target.checked)}
-                  className="size-3.5 rounded border-input accent-primary"
-                />
-                {t('admin.offerings.resolverUseCircuit')}
-              </label>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:col-span-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={resUseCircuit}
+                    onChange={(e) => setResUseCircuit(e.target.checked)}
+                    className="size-3.5 rounded border-input accent-primary"
+                  />
+                  {t('admin.offerings.resolverUseCircuit')}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={resUseLiveTelemetry}
+                    onChange={(e) => setResUseLiveTelemetry(e.target.checked)}
+                    className="size-3.5 rounded border-input accent-primary"
+                  />
+                  {t('admin.offerings.useLiveTelemetry')}
+                </label>
+              </div>
               <div>
                 <Button type="submit">
                   <Route className="size-3.5" /> {t('admin.offerings.resolverBtn')}

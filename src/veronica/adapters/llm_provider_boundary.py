@@ -11,6 +11,7 @@ Honesty boundary: adapter implementation does NOT alter formal Gate status.
 from __future__ import annotations
 
 import codecs
+from collections import deque
 import contextlib
 from dataclasses import dataclass, replace
 import hashlib
@@ -1364,6 +1365,8 @@ class ProviderCircuitBreaker:
         failure_threshold: int = 3,
         cooldown_seconds: float = 30.0,
         clock_fn: Optional[Callable[[], float]] = None,
+        store_getter: Optional[Callable[[], Any]] = None,
+        sync_ttl_seconds: float = 1.0,
     ) -> None:
         _require(type(failure_threshold) is int and 1 <= failure_threshold <= 100, 'circuit-invalid-threshold')
         _require(
@@ -1375,10 +1378,62 @@ class ProviderCircuitBreaker:
         )
         self._failure_threshold = failure_threshold
         self._cooldown_seconds = float(cooldown_seconds)
-        self._clock = clock_fn or time.monotonic
+        self._store_getter = store_getter
+        self._sync_ttl = max(0.0, float(sync_ttl_seconds))
+        self._clock = clock_fn or (time.time if store_getter is not None else time.monotonic)
         self._lock = threading.RLock()
         self._states: Dict[str, Dict[str, Any]] = {}
         self._probes_in_flight: set[str] = set()
+        self._last_sync: float = -math.inf
+        self._mutation_gen: int = 0
+
+    def _get_store(self) -> Any:
+        if self._store_getter is None:
+            return None
+        try:
+            st = self._store_getter()
+            return st if (st is not None and hasattr(st, 'list_provider_circuit_states')) else None
+        except Exception:
+            return None
+
+    def _sync_from_store(self, *, force: bool = False) -> None:
+        if self._store_getter is None:
+            return
+        now = float(self._clock())
+        with self._lock:
+            if not force and (now - self._last_sync) < self._sync_ttl:
+                return
+            gen_before = self._mutation_gen
+        try:
+            store = self._store_getter()
+            if store is None or not hasattr(store, 'list_provider_circuit_states'):
+                return
+            remote = store.list_provider_circuit_states(
+                failure_threshold=self._failure_threshold,
+                now_unix=now,
+            )
+        except Exception:
+            with self._lock:
+                if self._mutation_gen == gen_before:
+                    self._last_sync = now
+            return
+        if not isinstance(remote, dict):
+            return
+        with self._lock:
+            if self._mutation_gen != gen_before:
+                return
+            refreshed: Dict[str, Dict[str, Any]] = {}
+            for pid, snap in remote.items():
+                if isinstance(snap, dict):
+                    refreshed[str(pid)] = {
+                        'consecutive_failures': int(snap.get('consecutive_failures', 0)),
+                        'total_failures': int(snap.get('total_failures', 0)),
+                        'total_successes': int(snap.get('total_successes', 0)),
+                        'opened_until': float(snap.get('opened_until_epoch', 0.0)),
+                        'last_error': str(snap.get('last_error', '')),
+                    }
+            self._states = refreshed
+            self._last_sync = now
 
     def _entry(self, provider_id: str) -> Dict[str, Any]:
         ent = self._states.get(provider_id)
@@ -1394,6 +1449,7 @@ class ProviderCircuitBreaker:
         return ent
 
     def is_open(self, provider_id: str) -> bool:
+        self._sync_from_store()
         now = float(self._clock())
         with self._lock:
             ent = self._states.get(provider_id)
@@ -1405,6 +1461,7 @@ class ProviderCircuitBreaker:
         """Atomically admit an upstream attempt, permitting at most one concurrent probe when half-open."""
         if not provider_id:
             return True
+        self._sync_from_store()
         now = float(self._clock())
         with self._lock:
             ent = self._states.get(provider_id)
@@ -1425,6 +1482,7 @@ class ProviderCircuitBreaker:
             self._probes_in_flight.discard(provider_id)
 
     def open_provider_ids(self) -> List[str]:
+        self._sync_from_store()
         now = float(self._clock())
         with self._lock:
             return sorted(pid for pid, ent in self._states.items() if float(ent['opened_until']) > now)
@@ -1432,37 +1490,81 @@ class ProviderCircuitBreaker:
     def record_success(self, provider_id: str) -> None:
         if not provider_id:
             return
+        now = float(self._clock())
+        store = self._get_store()
+        remote_snap: Optional[dict] = None
+        if store is not None:
+            try:
+                remote_snap = store.record_provider_circuit_success(
+                    provider_id,
+                    failure_threshold=self._failure_threshold,
+                    now_unix=now,
+                )
+            except Exception:
+                remote_snap = None
         with self._lock:
+            self._mutation_gen += 1
             self._probes_in_flight.discard(provider_id)
             ent = self._entry(provider_id)
-            ent['consecutive_failures'] = 0
-            ent['opened_until'] = 0.0
-            ent['total_successes'] = int(ent['total_successes']) + 1
-            ent['last_error'] = ''
+            if isinstance(remote_snap, dict):
+                ent['consecutive_failures'] = int(remote_snap.get('consecutive_failures', 0))
+                ent['total_failures'] = int(remote_snap.get('total_failures', 0))
+                ent['total_successes'] = int(remote_snap.get('total_successes', 0))
+                ent['opened_until'] = float(remote_snap.get('opened_until_epoch', 0.0))
+                ent['last_error'] = str(remote_snap.get('last_error', ''))
+            else:
+                ent['consecutive_failures'] = 0
+                ent['opened_until'] = 0.0
+                ent['total_successes'] = int(ent['total_successes']) + 1
+                ent['last_error'] = ''
 
     def record_failure(self, provider_id: str, error: str = '') -> None:
         if not provider_id:
             return
         now = float(self._clock())
+        store = self._get_store()
+        remote_snap: Optional[dict] = None
+        if store is not None:
+            try:
+                remote_snap = store.record_provider_circuit_failure(
+                    provider_id,
+                    failure_threshold=self._failure_threshold,
+                    cooldown_seconds=self._cooldown_seconds,
+                    error=error,
+                    now_unix=now,
+                )
+            except Exception:
+                remote_snap = None
         with self._lock:
+            self._mutation_gen += 1
             self._probes_in_flight.discard(provider_id)
             ent = self._entry(provider_id)
-            ent['consecutive_failures'] = int(ent['consecutive_failures']) + 1
-            ent['total_failures'] = int(ent['total_failures']) + 1
-            ent['last_error'] = str(error)[:200]
-            if int(ent['consecutive_failures']) >= self._failure_threshold:
-                ent['opened_until'] = now + self._cooldown_seconds
+            if isinstance(remote_snap, dict):
+                ent['consecutive_failures'] = int(remote_snap.get('consecutive_failures', 0))
+                ent['total_failures'] = int(remote_snap.get('total_failures', 0))
+                ent['total_successes'] = int(remote_snap.get('total_successes', 0))
+                ent['opened_until'] = float(remote_snap.get('opened_until_epoch', 0.0))
+                ent['last_error'] = str(remote_snap.get('last_error', ''))
+            else:
+                ent['consecutive_failures'] = int(ent['consecutive_failures']) + 1
+                ent['total_failures'] = int(ent['total_failures']) + 1
+                ent['last_error'] = str(error)[:200]
+                if int(ent['consecutive_failures']) >= self._failure_threshold:
+                    ent['opened_until'] = now + self._cooldown_seconds
 
     def reset(self, provider_id: Optional[str] = None) -> None:
         with self._lock:
+            self._mutation_gen += 1
             if provider_id is None:
                 self._states.clear()
                 self._probes_in_flight.clear()
             else:
                 self._states.pop(provider_id, None)
                 self._probes_in_flight.discard(provider_id)
+            self._last_sync = -math.inf
 
-    def snapshot(self, provider_id: str) -> dict:
+    def snapshot(self, provider_id: str, *, force_sync: bool = False) -> dict:
+        self._sync_from_store(force=force_sync)
         now = float(self._clock())
         with self._lock:
             ent = self._states.get(provider_id)
@@ -1494,10 +1596,171 @@ class ProviderCircuitBreaker:
                 'last_error': str(ent['last_error']),
             }
 
-    def all_snapshots(self) -> Dict[str, dict]:
+    def all_snapshots(self, *, force_sync: bool = True) -> Dict[str, dict]:
+        self._sync_from_store(force=force_sync)
         with self._lock:
             pids = sorted(self._states.keys())
-        return {pid: self.snapshot(pid) for pid in pids}
+        return {pid: self.snapshot(pid, force_sync=False) for pid in pids}
+
+
+class ModelRoutingTelemetry:
+    """Thread-safe zero-PII sliding-window latency and routing execution telemetry collector."""
+
+    def __init__(
+        self,
+        *,
+        window_size: int = 64,
+        min_samples_for_routing: int = 3,
+        max_offerings: int = 2048,
+    ) -> None:
+        _require(type(window_size) is int and 4 <= window_size <= 512, 'telemetry-invalid-window-size')
+        _require(type(min_samples_for_routing) is int and 1 <= min_samples_for_routing <= window_size, 'telemetry-invalid-min-samples')
+        _require(type(max_offerings) is int and 1 <= max_offerings <= 65536, 'telemetry-invalid-max-offerings')
+        self._window_size = window_size
+        self._min_samples = min_samples_for_routing
+        self._max_offerings = max_offerings
+        self._lock = threading.Lock()
+        self._offerings: Dict[str, Dict[str, Any]] = {}
+        self._failovers_total = 0
+        self._auto_routed_total = 0
+        self._rule_rejections_total = 0
+
+    def record_attempt(
+        self,
+        *,
+        offering_id: str,
+        provider_id: str,
+        model_id: str,
+        latency_ms: int,
+        success: bool,
+        failover_used: bool = False,
+    ) -> None:
+        if not offering_id:
+            return
+        _require(
+            not isinstance(latency_ms, bool)
+            and isinstance(latency_ms, (int, float))
+            and math.isfinite(float(latency_ms)),
+            'telemetry-invalid-latency-ms',
+        )
+        lat = max(1, int(round(float(latency_ms))))
+        now = time.time()
+        with self._lock:
+            ent = self._offerings.get(offering_id)
+            if ent is None:
+                while len(self._offerings) >= self._max_offerings:
+                    oldest_oid = min(
+                        self._offerings,
+                        key=lambda k: float(self._offerings[k].get('last_observed_unix', 0.0)),
+                    )
+                    self._offerings.pop(oldest_oid, None)
+                ent = {
+                    'provider_id': provider_id,
+                    'model_id': model_id,
+                    'success_count': 0,
+                    'failure_count': 0,
+                    'failover_in_count': 0,
+                    'samples': deque(maxlen=self._window_size),
+                    'last_observed_unix': now,
+                }
+                self._offerings[offering_id] = ent
+            elif ent['provider_id'] != provider_id or ent['model_id'] != model_id:
+                ent['provider_id'] = provider_id
+                ent['model_id'] = model_id
+                ent['success_count'] = 0
+                ent['failure_count'] = 0
+                ent['failover_in_count'] = 0
+                ent['samples'].clear()
+            ent['last_observed_unix'] = now
+            if success:
+                ent['success_count'] = int(ent['success_count']) + 1
+                ent['samples'].append(lat)
+                if failover_used:
+                    ent['failover_in_count'] = int(ent['failover_in_count']) + 1
+                    self._failovers_total += 1
+            else:
+                ent['failure_count'] = int(ent['failure_count']) + 1
+
+    def forget_offering(self, offering_id: str) -> None:
+        if not offering_id:
+            return
+        with self._lock:
+            self._offerings.pop(offering_id, None)
+
+    def record_auto_route(self, *, matched: bool) -> None:
+        with self._lock:
+            if matched:
+                self._auto_routed_total += 1
+            else:
+                self._rule_rejections_total += 1
+
+    @staticmethod
+    def _percentile(sorted_vals: List[int], pct: float) -> int:
+        if not sorted_vals:
+            return 0
+        idx = int(math.ceil((pct / 100.0) * len(sorted_vals))) - 1
+        idx = max(0, min(len(sorted_vals) - 1, idx))
+        return int(sorted_vals[idx])
+
+    def _format_entry(self, ent: Dict[str, Any]) -> dict:
+        samples = sorted(int(x) for x in ent['samples'])
+        succ = int(ent['success_count'])
+        fail = int(ent['failure_count'])
+        total = succ + fail
+        return {
+            'provider_id': str(ent['provider_id']),
+            'model_id': str(ent['model_id']),
+            'sample_count': len(samples),
+            'observed_latency_ms_p50': self._percentile(samples, 50.0) if samples else None,
+            'observed_latency_ms_p95': self._percentile(samples, 95.0) if samples else None,
+            'success_count': succ,
+            'failure_count': fail,
+            'failover_in_count': int(ent['failover_in_count']),
+            'error_rate': round(fail / total, 4) if total > 0 else 0.0,
+        }
+
+    def offering_snapshot(self, offering_id: str) -> Optional[dict]:
+        with self._lock:
+            ent = self._offerings.get(offering_id)
+            if ent is None:
+                return None
+            return self._format_entry(ent)
+
+    def observed_p50_by_offering(self, *, min_samples: Optional[int] = None) -> Dict[str, int]:
+        if min_samples is None:
+            threshold = self._min_samples
+        else:
+            _require(type(min_samples) is int and min_samples >= 1, 'telemetry-invalid-min-samples')
+            threshold = min_samples
+        out: Dict[str, int] = {}
+        with self._lock:
+            for oid, ent in self._offerings.items():
+                samples = sorted(int(x) for x in ent['samples'])
+                if len(samples) >= threshold:
+                    p50 = self._percentile(samples, 50.0)
+                    if p50 > 0:
+                        out[oid] = p50
+        return out
+
+    def counters(self) -> dict:
+        with self._lock:
+            return {
+                'failovers_total': int(self._failovers_total),
+                'auto_routed_total': int(self._auto_routed_total),
+                'rule_rejections_total': int(self._rule_rejections_total),
+                'tracked_offerings': len(self._offerings),
+            }
+
+    def summary(self) -> dict:
+        with self._lock:
+            offerings_map = {oid: self._format_entry(self._offerings[oid]) for oid in sorted(self._offerings)}
+            return {
+                'failovers_total': int(self._failovers_total),
+                'auto_routed_total': int(self._auto_routed_total),
+                'rule_rejections_total': int(self._rule_rejections_total),
+                'min_samples_for_routing': self._min_samples,
+                'offerings': offerings_map,
+            }
 
 
 def _validate_structured_json_object(content: str, *, role: str) -> None:
@@ -1525,11 +1788,13 @@ class RoutingLlmProviderAdapter:
         resolve_provider_fn: Callable[[str, str], Optional[dict]],
         fallback_provider: LlmProviderPort,
         circuit_breaker: Optional[ProviderCircuitBreaker] = None,
+        telemetry: Optional[ModelRoutingTelemetry] = None,
     ) -> None:
         self._tenant_id = tenant_id
         self._resolve_provider_fn = resolve_provider_fn
         self._fallback = fallback_provider
         self._circuit_breaker = circuit_breaker
+        self._telemetry = telemetry
         self._local = threading.local()
 
     def _current_pinned_route(self) -> Optional[PinnedModelRoute]:
@@ -1629,21 +1894,44 @@ class RoutingLlmProviderAdapter:
                 skipped_open += 1
                 continue
             eff_req = self._prepare_target_request(request, target)
+            t0 = time.monotonic()
             try:
                 resp = self._build_adapter_from_record(target.provider_record).complete(eff_req)
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                failover_used = idx > 0 or skipped_open > 0
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.record_success(pid)
+                if self._telemetry is not None:
+                    self._telemetry.record_attempt(
+                        offering_id=target.offering_id,
+                        provider_id=pid,
+                        model_id=target.model_id,
+                        latency_ms=lat_ms,
+                        success=True,
+                        failover_used=failover_used,
+                    )
                 selected_target = target
                 self._local.last_receipt = {
                     'executed_provider_id': pid,
                     'executed_model_id': target.model_id,
                     'executed_offering_id': target.offering_id,
-                    'failover_used': idx > 0 or skipped_open > 0,
+                    'executed_latency_ms': lat_ms,
+                    'failover_used': failover_used,
                 }
                 break
             except LlmProviderError as exc:
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.record_failure(pid, str(exc))
+                if self._telemetry is not None:
+                    self._telemetry.record_attempt(
+                        offering_id=target.offering_id,
+                        provider_id=pid,
+                        model_id=target.model_id,
+                        latency_ms=lat_ms,
+                        success=False,
+                        failover_used=False,
+                    )
                 last_exc = exc
                 continue
             except BaseException:
@@ -1706,38 +1994,83 @@ class RoutingLlmProviderAdapter:
             eff_req = self._prepare_target_request(request, target)
             yielded_any = False
             recorded_success = False
+            recorded_telemetry = False
+            t0 = time.monotonic()
             try:
                 adapter = self._build_adapter_from_record(target.provider_record)
                 for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
                     if ev.event_type == 'completed' and target.require_structured_output and not ev.tool_calls:
                         yielded_any = True
+                        lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                        failover_used = idx > 0 or skipped_open > 0
                         if self._circuit_breaker is not None and pid and not recorded_success:
                             self._circuit_breaker.record_success(pid)
                             recorded_success = True
+                        if not recorded_telemetry:
+                            if self._telemetry is not None:
+                                self._telemetry.record_attempt(
+                                    offering_id=target.offering_id,
+                                    provider_id=pid,
+                                    model_id=target.model_id,
+                                    latency_ms=lat_ms,
+                                    success=True,
+                                    failover_used=failover_used,
+                                )
+                            self._local.last_receipt = {
+                                'executed_provider_id': pid,
+                                'executed_model_id': target.model_id,
+                                'executed_offering_id': target.offering_id,
+                                'executed_latency_ms': lat_ms,
+                                'failover_used': failover_used,
+                            }
+                            recorded_telemetry = True
                         _validate_structured_json_object(ev.content, role=target.model_role)
                     yielded_any = True
                     yield ev
                 cancelled = cancel_event is not None and cancel_event.is_set()
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                failover_used = idx > 0 or skipped_open > 0
                 if self._circuit_breaker is not None and pid and not recorded_success:
                     if cancelled:
                         self._circuit_breaker.release_probe(pid)
                     else:
                         self._circuit_breaker.record_success(pid)
                         recorded_success = True
-                if not cancelled:
+                if not cancelled and not recorded_telemetry:
+                    if self._telemetry is not None:
+                        self._telemetry.record_attempt(
+                            offering_id=target.offering_id,
+                            provider_id=pid,
+                            model_id=target.model_id,
+                            latency_ms=lat_ms,
+                            success=True,
+                            failover_used=failover_used,
+                        )
                     self._local.last_receipt = {
                         'executed_provider_id': pid,
                         'executed_model_id': target.model_id,
                         'executed_offering_id': target.offering_id,
-                        'failover_used': idx > 0 or skipped_open > 0,
+                        'executed_latency_ms': lat_ms,
+                        'failover_used': failover_used,
                     }
+                    recorded_telemetry = True
                 return
             except LlmProviderError as exc:
                 cancelled = cancel_event is not None and cancel_event.is_set()
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if not yielded_any and self._circuit_breaker is not None and pid and not cancelled:
                     self._circuit_breaker.record_failure(pid, str(exc))
                 elif self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                if not recorded_telemetry and not cancelled and self._telemetry is not None:
+                    self._telemetry.record_attempt(
+                        offering_id=target.offering_id,
+                        provider_id=pid,
+                        model_id=target.model_id,
+                        latency_ms=lat_ms,
+                        success=False,
+                        failover_used=False,
+                    )
                 if yielded_any or cancelled:
                     raise
                 last_exc = exc

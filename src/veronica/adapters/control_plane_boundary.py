@@ -29,6 +29,7 @@ import secrets
 import sqlite3
 import struct
 import threading
+import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
 from urllib import parse as urlparse
 
@@ -753,11 +754,53 @@ class ControlPlaneStorePort(Protocol):
         task_tag: Optional[str] = None,
         has_tools: bool = False,
         input_modalities: Optional[List[str]] = None,
+        required_input_modalities: Optional[List[str]] = None,
+        required_output_modalities: Optional[List[str]] = None,
+        required_completion_mode: Optional[str] = None,
         execution_surface: Optional[str] = None,
         prompt_chars: int = 0,
         allowed_models: Optional[List[str]] = None,
         exclude_provider_ids: Optional[List[str]] = None,
+        observed_latency_by_offering: Optional[Mapping[str, int]] = None,
     ) -> dict:
+        ...
+
+    def record_provider_circuit_failure(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        cooldown_seconds: float = 30.0,
+        error: str = '',
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        ...
+
+    def record_provider_circuit_success(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        ...
+
+    def reset_provider_circuit(
+        self,
+        provider_id: str,
+        *,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def list_provider_circuit_states(
+        self,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> Dict[str, dict]:
         ...
 
     def close(self) -> None:
@@ -1073,11 +1116,70 @@ def _validate_routing_match(raw: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     return out
 
 
+def _validate_circuit_params(
+    *,
+    failure_threshold: int,
+    cooldown_seconds: Optional[float] = None,
+    now_unix: Optional[float] = None,
+) -> float:
+    if type(failure_threshold) is not int or not (1 <= failure_threshold <= 100):
+        raise ValueError('control-plane-circuit-invalid-threshold')
+    if cooldown_seconds is not None:
+        if (
+            isinstance(cooldown_seconds, bool)
+            or not isinstance(cooldown_seconds, (int, float))
+            or not math.isfinite(float(cooldown_seconds))
+            or not (0.1 <= float(cooldown_seconds) <= 3600.0)
+        ):
+            raise ValueError('control-plane-circuit-invalid-cooldown')
+    if now_unix is not None:
+        if (
+            isinstance(now_unix, bool)
+            or not isinstance(now_unix, (int, float))
+            or not math.isfinite(float(now_unix))
+        ):
+            raise ValueError('control-plane-circuit-invalid-timestamp')
+        return float(now_unix)
+    return time.time()
+
+
+def _format_circuit_state_snapshot(
+    *,
+    consecutive_failures: int,
+    total_failures: int,
+    total_successes: int,
+    opened_until_epoch: float,
+    last_error: str,
+    failure_threshold: int,
+    now_unix: float,
+) -> dict:
+    if opened_until_epoch > now_unix:
+        state = 'open'
+        rem = round(opened_until_epoch - now_unix, 2)
+    elif consecutive_failures >= failure_threshold:
+        state = 'half_open'
+        rem = 0.0
+    else:
+        state = 'closed'
+        rem = 0.0
+    return {
+        'circuit_state': state,
+        'consecutive_failures': int(consecutive_failures),
+        'total_failures': int(total_failures),
+        'total_successes': int(total_successes),
+        'cooldown_remaining_seconds': rem,
+        'opened_until_epoch': float(opened_until_epoch),
+        'last_error': str(last_error),
+    }
+
+
 def _offering_strategy_rank_key(
     offering: Mapping[str, Any],
     provider: Mapping[str, Any],
     tenant_id: str,
     strategy: str,
+    *,
+    effective_latency_ms: Optional[int] = None,
 ) -> Tuple[Any, ...]:
     off_scope_rank = 0 if offering.get('tenant_scope') == tenant_id else 1
     prov_scope_rank = 0 if provider.get('tenant_scope') == tenant_id else 1
@@ -1087,7 +1189,7 @@ def _offering_strategy_rank_key(
         cost = float(offering.get('cost_per_1k_tokens', 0.0))
         return (off_scope_rank, cost, prio, prov_scope_rank, off_id)
     if strategy == 'lowest_latency':
-        lat = int(offering.get('latency_ms_p50', 0))
+        lat = int(effective_latency_ms) if effective_latency_ms is not None else int(offering.get('latency_ms_p50', 0))
         lat_key = (0, lat) if lat > 0 else (1, 0)
         return (off_scope_rank, lat_key, prio, prov_scope_rank, off_id)
     if strategy == 'highest_capacity':
@@ -1256,6 +1358,7 @@ def resolve_model_offering_from_records(
     max_cost_per_1k_tokens: Optional[float] = None,
     max_latency_ms: Optional[int] = None,
     exclude_provider_ids: Optional[List[str]] = None,
+    observed_latency_by_offering: Optional[Mapping[str, int]] = None,
 ) -> dict:
     """Deterministic CT42-aligned offering selector with multi-dimensional constraints & fail-closed checks."""
     t_id = _validate_id(tenant_id, 'tenant_id')
@@ -1390,16 +1493,21 @@ def resolve_model_offering_from_records(
         if max_cost is not None and float(off.get('cost_per_1k_tokens', 0.0)) > max_cost:
             rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'cost-above-max:{off.get("cost_per_1k_tokens", 0.0)}>{max_cost}'})
             continue
+        obs_lat = (
+            observed_latency_by_offering.get(off['offering_id'])
+            if isinstance(observed_latency_by_offering, Mapping)
+            else None
+        )
+        eff_lat_val = int(obs_lat) if (isinstance(obs_lat, int) and not isinstance(obs_lat, bool) and obs_lat > 0) else int(off.get('latency_ms_p50', 0))
         if max_lat is not None:
-            lat_val = int(off.get('latency_ms_p50', 0))
-            if lat_val <= 0:
+            if eff_lat_val <= 0:
                 rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': 'latency-unmeasured'})
                 continue
-            if lat_val > max_lat:
-                rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'latency-above-max:{lat_val}>{max_lat}'})
+            if eff_lat_val > max_lat:
+                rejected.append({'offering_id': off['offering_id'], 'model_id': off['model_id'], 'reason': f'latency-above-max:{eff_lat_val}>{max_lat}'})
                 continue
 
-        eligible.append((_offering_strategy_rank_key(off, prov, t_id, strategy), off, prov))
+        eligible.append((_offering_strategy_rank_key(off, prov, t_id, strategy, effective_latency_ms=eff_lat_val), off, prov))
 
     eligible.sort(key=lambda item: item[0])
     if not eligible:
@@ -1505,6 +1613,7 @@ def evaluate_routing_rules_from_records(
     prompt_chars: int = 0,
     allowed_models: Optional[List[str]] = None,
     exclude_provider_ids: Optional[List[str]] = None,
+    observed_latency_by_offering: Optional[Mapping[str, int]] = None,
 ) -> dict:
     """Deterministically evaluate Control Plane routing rules to pick model_role + CT42 selection policy."""
     t_id = _validate_id(tenant_id, 'tenant_id')
@@ -1595,6 +1704,7 @@ def evaluate_routing_rules_from_records(
         max_cost_per_1k_tokens=matched_rule.get('max_cost_per_1k_tokens'),
         max_latency_ms=matched_rule.get('max_latency_ms'),
         exclude_provider_ids=exclude_provider_ids,
+        observed_latency_by_offering=observed_latency_by_offering,
     )
     if not resolution.get('matched'):
         return {
@@ -1872,6 +1982,19 @@ class SqliteControlPlaneStore:
                 )
                 self._conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_cp_offerings_provider ON model_offerings (provider_id)'
+                )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS provider_circuit_states (
+                        provider_id TEXT PRIMARY KEY,
+                        consecutive_failures INTEGER NOT NULL DEFAULT 0 CHECK (consecutive_failures >= 0),
+                        total_failures INTEGER NOT NULL DEFAULT 0 CHECK (total_failures >= 0),
+                        total_successes INTEGER NOT NULL DEFAULT 0 CHECK (total_successes >= 0),
+                        opened_until_epoch REAL NOT NULL DEFAULT 0.0,
+                        last_error TEXT NOT NULL DEFAULT '',
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -2710,6 +2833,7 @@ class SqliteControlPlaneStore:
                 if ref_row is not None and int(ref_row[0]) > 0:
                     raise ControlPlaneConflictError(f'provider-referenced-by-offerings:{p_id}:{int(ref_row[0])}')
                 self._conn.execute('DELETE FROM model_providers WHERE provider_id = ? AND version = ?', (p_id, expected_version))
+                self._conn.execute('DELETE FROM provider_circuit_states WHERE provider_id = ?', (p_id,))
                 self._append_audit_in_tx(
                     tenant_id=cur['tenant_scope'],
                     actor_principal_id=actor_id,
@@ -3621,6 +3745,7 @@ class SqliteControlPlaneStore:
         max_cost_per_1k_tokens: Optional[float] = None,
         max_latency_ms: Optional[int] = None,
         exclude_provider_ids: Optional[List[str]] = None,
+        observed_latency_by_offering: Optional[Mapping[str, int]] = None,
     ) -> dict:
         roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return resolve_model_offering_from_records(
@@ -3640,6 +3765,7 @@ class SqliteControlPlaneStore:
             max_cost_per_1k_tokens=max_cost_per_1k_tokens,
             max_latency_ms=max_latency_ms,
             exclude_provider_ids=exclude_provider_ids,
+            observed_latency_by_offering=observed_latency_by_offering,
         )
 
     def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
@@ -3998,6 +4124,7 @@ class SqliteControlPlaneStore:
         prompt_chars: int = 0,
         allowed_models: Optional[List[str]] = None,
         exclude_provider_ids: Optional[List[str]] = None,
+        observed_latency_by_offering: Optional[Mapping[str, int]] = None,
     ) -> dict:
         roles, all_offerings, providers, rules = self._read_routing_snapshot()
         return evaluate_routing_rules_from_records(
@@ -4016,7 +4143,279 @@ class SqliteControlPlaneStore:
             prompt_chars=prompt_chars,
             allowed_models=allowed_models,
             exclude_provider_ids=exclude_provider_ids,
+            observed_latency_by_offering=observed_latency_by_offering,
         )
+
+    def record_provider_circuit_failure(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        cooldown_seconds: float = 30.0,
+        error: str = '',
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        now_ts = _validate_circuit_params(
+            failure_threshold=failure_threshold,
+            cooldown_seconds=cooldown_seconds,
+            now_unix=now_unix,
+        )
+        err_s = str(error)[:200]
+        now_iso = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                prov_exists = self._conn.execute(
+                    'SELECT 1 FROM model_providers WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if prov_exists is None:
+                    self._conn.execute('ROLLBACK')
+                    return _format_circuit_state_snapshot(
+                        consecutive_failures=0,
+                        total_failures=0,
+                        total_successes=0,
+                        opened_until_epoch=0.0,
+                        last_error='',
+                        failure_threshold=failure_threshold,
+                        now_unix=now_ts,
+                    )
+                row = self._conn.execute(
+                    """
+                    SELECT consecutive_failures, total_failures, total_successes, opened_until_epoch
+                    FROM provider_circuit_states WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                if row is None:
+                    consec = 1
+                    tot_f = 1
+                    tot_s = 0
+                    opened = now_ts + float(cooldown_seconds) if consec >= failure_threshold else 0.0
+                    self._conn.execute(
+                        """
+                        INSERT INTO provider_circuit_states (
+                            provider_id, consecutive_failures, total_failures,
+                            total_successes, opened_until_epoch, last_error, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (p_id, consec, tot_f, tot_s, opened, err_s, now_iso),
+                    )
+                else:
+                    consec = int(row[0]) + 1
+                    tot_f = int(row[1]) + 1
+                    tot_s = int(row[2])
+                    opened = float(row[3])
+                    if consec >= failure_threshold:
+                        opened = now_ts + float(cooldown_seconds)
+                    self._conn.execute(
+                        """
+                        UPDATE provider_circuit_states
+                        SET consecutive_failures = ?, total_failures = ?,
+                            opened_until_epoch = ?, last_error = ?, updated_at = ?
+                        WHERE provider_id = ?
+                        """,
+                        (consec, tot_f, opened, err_s, now_iso, p_id),
+                    )
+                self._conn.execute('COMMIT')
+                return _format_circuit_state_snapshot(
+                    consecutive_failures=consec,
+                    total_failures=tot_f,
+                    total_successes=tot_s,
+                    opened_until_epoch=opened,
+                    last_error=err_s,
+                    failure_threshold=failure_threshold,
+                    now_unix=now_ts,
+                )
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def record_provider_circuit_success(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        now_ts = _validate_circuit_params(failure_threshold=failure_threshold, now_unix=now_unix)
+        now_iso = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                prov_exists = self._conn.execute(
+                    'SELECT 1 FROM model_providers WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if prov_exists is None:
+                    self._conn.execute('ROLLBACK')
+                    return _format_circuit_state_snapshot(
+                        consecutive_failures=0,
+                        total_failures=0,
+                        total_successes=0,
+                        opened_until_epoch=0.0,
+                        last_error='',
+                        failure_threshold=failure_threshold,
+                        now_unix=now_ts,
+                    )
+                row = self._conn.execute(
+                    """
+                    SELECT total_failures, total_successes
+                    FROM provider_circuit_states WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                if row is None:
+                    tot_f = 0
+                    tot_s = 1
+                    self._conn.execute(
+                        """
+                        INSERT INTO provider_circuit_states (
+                            provider_id, consecutive_failures, total_failures,
+                            total_successes, opened_until_epoch, last_error, updated_at
+                        ) VALUES (?, 0, 0, 1, 0.0, '', ?)
+                        """,
+                        (p_id, now_iso),
+                    )
+                else:
+                    tot_f = int(row[0])
+                    tot_s = int(row[1]) + 1
+                    self._conn.execute(
+                        """
+                        UPDATE provider_circuit_states
+                        SET consecutive_failures = 0, total_successes = ?,
+                            opened_until_epoch = 0.0, last_error = '', updated_at = ?
+                        WHERE provider_id = ?
+                        """,
+                        (tot_s, now_iso, p_id),
+                    )
+                self._conn.execute('COMMIT')
+                return _format_circuit_state_snapshot(
+                    consecutive_failures=0,
+                    total_failures=tot_f,
+                    total_successes=tot_s,
+                    opened_until_epoch=0.0,
+                    last_error='',
+                    failure_threshold=failure_threshold,
+                    now_unix=now_ts,
+                )
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def reset_provider_circuit(
+        self,
+        provider_id: str,
+        *,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        clean_reason = _validate_reason(reason, required=True)
+        now_ts = time.time()
+        now_iso = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                prov_row = self._conn.execute(
+                    'SELECT tenant_scope FROM model_providers WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if prov_row is None:
+                    raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                t_scope = str(prov_row[0]) or None
+                row = self._conn.execute(
+                    'SELECT consecutive_failures, total_failures, total_successes, opened_until_epoch FROM provider_circuit_states WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                prev_consec = int(row[0]) if row is not None else 0
+                tot_f = int(row[1]) if row is not None else 0
+                tot_s = int(row[2]) if row is not None else 0
+                if row is None:
+                    self._conn.execute(
+                        """
+                        INSERT INTO provider_circuit_states (
+                            provider_id, consecutive_failures, total_failures,
+                            total_successes, opened_until_epoch, last_error, updated_at
+                        ) VALUES (?, 0, 0, 0, 0.0, '', ?)
+                        """,
+                        (p_id, now_iso),
+                    )
+                else:
+                    self._conn.execute(
+                        """
+                        UPDATE provider_circuit_states
+                        SET consecutive_failures = 0, opened_until_epoch = 0.0, last_error = '', updated_at = ?
+                        WHERE provider_id = ?
+                        """,
+                        (now_iso, p_id),
+                    )
+                audit_ev = self._append_audit_in_tx(
+                    tenant_id=t_scope,
+                    actor_principal_id=actor_id,
+                    action='provider_circuit.reset',
+                    request_digest=request_digest,
+                    payload={
+                        'provider_id': p_id,
+                        'previous_consecutive_failures': prev_consec,
+                        'reason': clean_reason,
+                    },
+                )
+                self._conn.execute('COMMIT')
+                return {
+                    'provider_id': p_id,
+                    'reset': True,
+                    'audit_event_id': audit_ev['event_id'],
+                    'circuit': _format_circuit_state_snapshot(
+                        consecutive_failures=0,
+                        total_failures=tot_f,
+                        total_successes=tot_s,
+                        opened_until_epoch=0.0,
+                        last_error='',
+                        failure_threshold=3,
+                        now_unix=now_ts,
+                    ),
+                }
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def list_provider_circuit_states(
+        self,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> Dict[str, dict]:
+        now_ts = _validate_circuit_params(failure_threshold=failure_threshold, now_unix=now_unix)
+        with self._lock:
+            self._require_open()
+            rows = self._conn.execute(
+                """
+                SELECT provider_id, consecutive_failures, total_failures,
+                       total_successes, opened_until_epoch, last_error
+                FROM provider_circuit_states
+                ORDER BY provider_id ASC
+                """
+            ).fetchall()
+        out: Dict[str, dict] = {}
+        for r in rows:
+            out[str(r[0])] = _format_circuit_state_snapshot(
+                consecutive_failures=int(r[1]),
+                total_failures=int(r[2]),
+                total_successes=int(r[3]),
+                opened_until_epoch=float(r[4]),
+                last_error=str(r[5]),
+                failure_threshold=failure_threshold,
+                now_unix=now_ts,
+            )
+        return out
 
     def close(self) -> None:
         with self._lock:
@@ -4228,6 +4627,19 @@ class PostgresControlPlaneStore:
                 )
                 await conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_veronica_cp_offerings_provider ON veronica_cp_model_offerings (provider_id)'
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_provider_circuit_states (
+                        provider_id TEXT PRIMARY KEY,
+                        consecutive_failures INTEGER NOT NULL DEFAULT 0 CHECK (consecutive_failures >= 0),
+                        total_failures BIGINT NOT NULL DEFAULT 0 CHECK (total_failures >= 0),
+                        total_successes BIGINT NOT NULL DEFAULT 0 CHECK (total_successes >= 0),
+                        opened_until_epoch DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+                        last_error TEXT NOT NULL DEFAULT '',
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -5057,9 +5469,11 @@ class PostgresControlPlaneStore:
 
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            c_lock = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', c_lock[0], c_lock[1])
                     row = await conn.fetchrow(
                         """
                         SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
@@ -5085,6 +5499,10 @@ class PostgresControlPlaneStore:
                         'DELETE FROM veronica_cp_model_providers WHERE provider_id = $1 AND version = $2',
                         p_id,
                         expected_version,
+                    )
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_provider_circuit_states WHERE provider_id = $1',
+                        p_id,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -6003,6 +6421,7 @@ class PostgresControlPlaneStore:
         max_cost_per_1k_tokens: Optional[float] = None,
         max_latency_ms: Optional[int] = None,
         exclude_provider_ids: Optional[List[str]] = None,
+        observed_latency_by_offering: Optional[Mapping[str, int]] = None,
     ) -> dict:
         roles, all_offerings, providers, _ = self._read_routing_snapshot()
         return resolve_model_offering_from_records(
@@ -6022,6 +6441,7 @@ class PostgresControlPlaneStore:
             max_cost_per_1k_tokens=max_cost_per_1k_tokens,
             max_latency_ms=max_latency_ms,
             exclude_provider_ids=exclude_provider_ids,
+            observed_latency_by_offering=observed_latency_by_offering,
         )
 
     def inspect_explicit_model(self, *, tenant_id: str, model: str) -> dict:
@@ -6384,6 +6804,7 @@ class PostgresControlPlaneStore:
         prompt_chars: int = 0,
         allowed_models: Optional[List[str]] = None,
         exclude_provider_ids: Optional[List[str]] = None,
+        observed_latency_by_offering: Optional[Mapping[str, int]] = None,
     ) -> dict:
         roles, all_offerings, providers, rules = self._read_routing_snapshot()
         return evaluate_routing_rules_from_records(
@@ -6402,7 +6823,298 @@ class PostgresControlPlaneStore:
             prompt_chars=prompt_chars,
             allowed_models=allowed_models,
             exclude_provider_ids=exclude_provider_ids,
+            observed_latency_by_offering=observed_latency_by_offering,
         )
+
+    def record_provider_circuit_failure(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        cooldown_seconds: float = 30.0,
+        error: str = '',
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        now_ts = _validate_circuit_params(
+            failure_threshold=failure_threshold,
+            cooldown_seconds=cooldown_seconds,
+            now_unix=now_unix,
+        )
+        err_s = str(error)[:200]
+        now_iso = _utc_now_iso()
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
+                    prov_exists = await conn.fetchrow(
+                        'SELECT 1 FROM veronica_cp_model_providers WHERE provider_id = $1 FOR SHARE',
+                        p_id,
+                    )
+                    if prov_exists is None:
+                        return _format_circuit_state_snapshot(
+                            consecutive_failures=0,
+                            total_failures=0,
+                            total_successes=0,
+                            opened_until_epoch=0.0,
+                            last_error='',
+                            failure_threshold=failure_threshold,
+                            now_unix=now_ts,
+                        )
+                    row = await conn.fetchrow(
+                        """
+                        SELECT consecutive_failures, total_failures, total_successes, opened_until_epoch
+                        FROM veronica_cp_provider_circuit_states WHERE provider_id = $1 FOR UPDATE
+                        """,
+                        p_id,
+                    )
+                    if row is None:
+                        consec = 1
+                        tot_f = 1
+                        tot_s = 0
+                        opened = now_ts + float(cooldown_seconds) if consec >= failure_threshold else 0.0
+                        await conn.execute(
+                            """
+                            INSERT INTO veronica_cp_provider_circuit_states (
+                                provider_id, consecutive_failures, total_failures,
+                                total_successes, opened_until_epoch, last_error, updated_at
+                            ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                            """,
+                            p_id, consec, tot_f, tot_s, opened, err_s, now_iso,
+                        )
+                    else:
+                        consec = int(row['consecutive_failures']) + 1
+                        tot_f = int(row['total_failures']) + 1
+                        tot_s = int(row['total_successes'])
+                        opened = float(row['opened_until_epoch'])
+                        if consec >= failure_threshold:
+                            opened = now_ts + float(cooldown_seconds)
+                        await conn.execute(
+                            """
+                            UPDATE veronica_cp_provider_circuit_states
+                            SET consecutive_failures = $1, total_failures = $2,
+                                opened_until_epoch = $3, last_error = $4, updated_at = $5
+                            WHERE provider_id = $6
+                            """,
+                            consec, tot_f, opened, err_s, now_iso, p_id,
+                        )
+                    return _format_circuit_state_snapshot(
+                        consecutive_failures=consec,
+                        total_failures=tot_f,
+                        total_successes=tot_s,
+                        opened_until_epoch=opened,
+                        last_error=err_s,
+                        failure_threshold=failure_threshold,
+                        now_unix=now_ts,
+                    )
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def record_provider_circuit_success(
+        self,
+        provider_id: str,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        now_ts = _validate_circuit_params(failure_threshold=failure_threshold, now_unix=now_unix)
+        now_iso = _utc_now_iso()
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
+                    prov_exists = await conn.fetchrow(
+                        'SELECT 1 FROM veronica_cp_model_providers WHERE provider_id = $1 FOR SHARE',
+                        p_id,
+                    )
+                    if prov_exists is None:
+                        return _format_circuit_state_snapshot(
+                            consecutive_failures=0,
+                            total_failures=0,
+                            total_successes=0,
+                            opened_until_epoch=0.0,
+                            last_error='',
+                            failure_threshold=failure_threshold,
+                            now_unix=now_ts,
+                        )
+                    row = await conn.fetchrow(
+                        """
+                        SELECT total_failures, total_successes
+                        FROM veronica_cp_provider_circuit_states WHERE provider_id = $1 FOR UPDATE
+                        """,
+                        p_id,
+                    )
+                    if row is None:
+                        tot_f = 0
+                        tot_s = 1
+                        await conn.execute(
+                            """
+                            INSERT INTO veronica_cp_provider_circuit_states (
+                                provider_id, consecutive_failures, total_failures,
+                                total_successes, opened_until_epoch, last_error, updated_at
+                            ) VALUES ($1, 0, 0, 1, 0.0, '', $2)
+                            """,
+                            p_id, now_iso,
+                        )
+                    else:
+                        tot_f = int(row['total_failures'])
+                        tot_s = int(row['total_successes']) + 1
+                        await conn.execute(
+                            """
+                            UPDATE veronica_cp_provider_circuit_states
+                            SET consecutive_failures = 0, total_successes = $1,
+                                opened_until_epoch = 0.0, last_error = '', updated_at = $2
+                            WHERE provider_id = $3
+                            """,
+                            tot_s, now_iso, p_id,
+                        )
+                    return _format_circuit_state_snapshot(
+                        consecutive_failures=0,
+                        total_failures=tot_f,
+                        total_successes=tot_s,
+                        opened_until_epoch=0.0,
+                        last_error='',
+                        failure_threshold=failure_threshold,
+                        now_unix=now_ts,
+                    )
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def reset_provider_circuit(
+        self,
+        provider_id: str,
+        *,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        clean_reason = _validate_reason(reason, required=True)
+        now_ts = time.time()
+        now_iso = _utc_now_iso()
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
+                    prov_row = await conn.fetchrow(
+                        'SELECT tenant_scope FROM veronica_cp_model_providers WHERE provider_id = $1 FOR SHARE',
+                        p_id,
+                    )
+                    if prov_row is None:
+                        raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                    t_scope = str(prov_row['tenant_scope']) or None
+                    row = await conn.fetchrow(
+                        """
+                        SELECT consecutive_failures, total_failures, total_successes, opened_until_epoch
+                        FROM veronica_cp_provider_circuit_states WHERE provider_id = $1 FOR UPDATE
+                        """,
+                        p_id,
+                    )
+                    prev_consec = int(row['consecutive_failures']) if row is not None else 0
+                    tot_f = int(row['total_failures']) if row is not None else 0
+                    tot_s = int(row['total_successes']) if row is not None else 0
+                    if row is None:
+                        await conn.execute(
+                            """
+                            INSERT INTO veronica_cp_provider_circuit_states (
+                                provider_id, consecutive_failures, total_failures,
+                                total_successes, opened_until_epoch, last_error, updated_at
+                            ) VALUES ($1, 0, 0, 0, 0.0, '', $2)
+                            """,
+                            p_id, now_iso,
+                        )
+                    else:
+                        await conn.execute(
+                            """
+                            UPDATE veronica_cp_provider_circuit_states
+                            SET consecutive_failures = 0, opened_until_epoch = 0.0, last_error = '', updated_at = $1
+                            WHERE provider_id = $2
+                            """,
+                            now_iso, p_id,
+                        )
+                    audit_ev = await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=t_scope,
+                        actor_principal_id=actor_id,
+                        action='provider_circuit.reset',
+                        request_digest=request_digest,
+                        payload={
+                            'provider_id': p_id,
+                            'previous_consecutive_failures': prev_consec,
+                            'reason': clean_reason,
+                        },
+                    )
+                    return {
+                        'provider_id': p_id,
+                        'reset': True,
+                        'audit_event_id': audit_ev['event_id'],
+                        'circuit': _format_circuit_state_snapshot(
+                            consecutive_failures=0,
+                            total_failures=tot_f,
+                            total_successes=tot_s,
+                            opened_until_epoch=0.0,
+                            last_error='',
+                            failure_threshold=3,
+                            now_unix=now_ts,
+                        ),
+                    }
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_provider_circuit_states(
+        self,
+        *,
+        failure_threshold: int = 3,
+        now_unix: Optional[float] = None,
+    ) -> Dict[str, dict]:
+        now_ts = _validate_circuit_params(failure_threshold=failure_threshold, now_unix=now_unix)
+
+        async def _op() -> Dict[str, dict]:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT provider_id, consecutive_failures, total_failures,
+                           total_successes, opened_until_epoch, last_error
+                    FROM veronica_cp_provider_circuit_states
+                    ORDER BY provider_id ASC
+                    """
+                )
+            out: Dict[str, dict] = {}
+            for r in rows:
+                out[str(r['provider_id'])] = _format_circuit_state_snapshot(
+                    consecutive_failures=int(r['consecutive_failures']),
+                    total_failures=int(r['total_failures']),
+                    total_successes=int(r['total_successes']),
+                    opened_until_epoch=float(r['opened_until_epoch']),
+                    last_error=str(r['last_error']),
+                    failure_threshold=failure_threshold,
+                    now_unix=now_ts,
+                )
+            return out
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
 
     def close(self) -> None:
         with self._lock:

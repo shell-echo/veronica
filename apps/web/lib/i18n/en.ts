@@ -265,6 +265,9 @@ export const enMessages = {
   'admin.providers.circuitClosed': 'circuit: closed',
   'admin.providers.circuitOpen': 'circuit: OPEN (fail={failures})',
   'admin.providers.circuitHalfOpen': 'circuit: half-open',
+  'admin.providers.circuitCooldown': 'cooldown {seconds}s',
+  'admin.providers.resetCircuit': 'Reset Circuit',
+  'admin.providers.resetCircuitNotice': 'Reset circuit breaker for provider {id}.',
   'admin.offerings.registerCard': 'Register Model Offering',
   'admin.offerings.idPlaceholder': 'Offering ID (e.g. off-gpt4o-chat)',
   'admin.offerings.modelPlaceholder': 'Model ID (e.g. gpt-4o-mini)',
@@ -360,6 +363,12 @@ export const enMessages = {
   'admin.offerings.ruleEvalBtn': 'Evaluate Rules',
   'admin.offerings.ruleEvalMatched': 'RULE MATCHED: {rule} → {role}',
   'admin.offerings.ruleEvalRejected': 'NO RULE MATCHED ({reason})',
+  'admin.offerings.liveTelemetryBadge': 'live p50={p50}ms · ok={ok} · err={err}',
+  'admin.offerings.useLiveTelemetry': 'Use live observed P50 latency telemetry',
+  'admin.offerings.ruleSurfaceAny': 'Surface: any',
+  'admin.offerings.ruleSurfaceSync': 'Surface: sync',
+  'admin.offerings.ruleSurfaceSse': 'Surface: sse',
+  'admin.offerings.ruleSurfaceWs': 'Surface: ws',
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

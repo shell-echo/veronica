@@ -12,6 +12,8 @@ import {
   RefreshCw,
   AlertCircle,
   CheckCircle2,
+  Cpu,
+  Activity,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 
@@ -64,8 +66,23 @@ interface ModuleRecord {
   version?: string;
 }
 
+interface ModelProviderRecord {
+  provider_id: string;
+  display_name: string;
+  provider_kind: 'openai_compat' | 'stub';
+  base_url: string;
+  api_key_env_var: string;
+  api_key_configured: boolean;
+  models: string[];
+  tenant_scope: string | null;
+  enabled: boolean;
+  timeout_seconds: number;
+  version: number;
+}
+
 type AdminTab =
   | 'platform-tenants'
+  | 'platform-providers'
   | 'platform-rbac'
   | 'platform-budget'
   | 'platform-audit'
@@ -112,6 +129,17 @@ export function AdminConsoleClient({
   // Platform Audit & Health
   const [platformAudit, setPlatformAudit] = useState<AuditEvent[]>([]);
   const [platformHealth, setPlatformHealth] = useState<Record<string, unknown> | null>(null);
+
+  // Platform Model Providers state
+  const [providers, setProviders] = useState<ModelProviderRecord[]>([]);
+  const [provId, setProvId] = useState('');
+  const [provName, setProvName] = useState('');
+  const [provKind, setProvKind] = useState<'openai_compat' | 'stub'>('openai_compat');
+  const [provUrl, setProvUrl] = useState('https://api.openai.com/v1');
+  const [provKeyEnv, setProvKeyEnv] = useState('OPENAI_API_KEY');
+  const [provModels, setProvModels] = useState('gpt-4o-mini,gpt-4o*');
+  const [provScope, setProvScope] = useState('');
+  const [probeResults, setProbeResults] = useState<Record<string, { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null }>>({});
 
   // Tenant Grants & Modules
   const [grants, setGrants] = useState<GrantRecord[]>([]);
@@ -164,6 +192,12 @@ export function AdminConsoleClient({
     if (hRes.ok) setPlatformHealth(hRes.data);
   }, []);
 
+  const loadProviders = useCallback(async () => {
+    const res = await apiJson<{ items?: ModelProviderRecord[] }>('/api/platform/providers');
+    if (res.ok) setProviders(res.data.items ?? []);
+    else setError(`Load model providers failed (${res.status}): ${res.error}`);
+  }, []);
+
   const loadTenantGrants = useCallback(async () => {
     const res = await apiJson<{ grants?: GrantRecord[] }>('/api/tenant/agent/grants');
     if (res.ok) setGrants(res.data.grants ?? []);
@@ -179,12 +213,93 @@ export function AdminConsoleClient({
   useEffect(() => {
     clearFlash();
     if (tab === 'platform-tenants' && pPerms.has('platform:tenant:read')) void loadTenants();
+    if (tab === 'platform-providers' && pPerms.has('platform:provider:read')) void loadProviders();
     if (tab === 'platform-rbac' && pPerms.has('platform:rbac:read')) void loadRbacPolicy();
     if (tab === 'platform-budget' && pPerms.has('platform:budget:read')) void loadBudgetReservations();
     if (tab === 'platform-audit' && pPerms.has('platform:audit:read')) void loadPlatformAuditAndHealth();
     if (tab === 'tenant-grants') void loadTenantGrants();
     if (tab === 'tenant-modules') void loadTenantModules();
-  }, [tab, pPerms, loadTenants, loadRbacPolicy, loadBudgetReservations, loadPlatformAuditAndHealth, loadTenantGrants, loadTenantModules]);
+  }, [tab, pPerms, loadTenants, loadProviders, loadRbacPolicy, loadBudgetReservations, loadPlatformAuditAndHealth, loadTenantGrants, loadTenantModules]);
+
+  const createProvider = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearFlash();
+    const models = provModels
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const res = await apiJson('/api/platform/providers', {
+      method: 'POST',
+      csrfToken: csrf,
+      body: {
+        provider_id: provId.trim(),
+        display_name: provName.trim(),
+        provider_kind: provKind,
+        base_url: provKind === 'stub' ? '' : provUrl.trim(),
+        api_key_env_var: provKind === 'stub' ? '' : provKeyEnv.trim(),
+        models,
+        tenant_scope: provScope.trim() || null,
+        enabled: true,
+      },
+    });
+    if (!res.ok) {
+      setError(`Register provider failed (${res.status}): ${res.error}`);
+      return;
+    }
+    setProvId('');
+    setProvName('');
+    setNotice('Model provider registered in control plane.');
+    await loadProviders();
+  };
+
+  const toggleProviderEnabled = async (p: ModelProviderRecord) => {
+    clearFlash();
+    const res = await apiJson(`/api/platform/providers/${encodeURIComponent(p.provider_id)}`, {
+      method: 'PATCH',
+      csrfToken: csrf,
+      body: {
+        expected_version: p.version,
+        enabled: !p.enabled,
+        reason: p.enabled ? 'studio-disable-provider' : 'studio-enable-provider',
+      },
+    });
+    if (!res.ok) {
+      setError(`Update provider failed (${res.status}): ${res.error}`);
+      return;
+    }
+    setNotice(`Provider ${p.provider_id} enabled=${String(!p.enabled)}.`);
+    await loadProviders();
+  };
+
+  const deleteProvider = async (p: ModelProviderRecord) => {
+    clearFlash();
+    const res = await apiJson(`/api/platform/providers/${encodeURIComponent(p.provider_id)}`, {
+      method: 'DELETE',
+      csrfToken: csrf,
+      body: { expected_version: p.version, reason: 'studio-remove-provider' },
+    });
+    if (!res.ok) {
+      setError(`Delete provider failed (${res.status}): ${res.error}`);
+      return;
+    }
+    setNotice(`Deleted provider ${p.provider_id}.`);
+    await loadProviders();
+  };
+
+  const probeProvider = async (providerId: string) => {
+    clearFlash();
+    const res = await apiJson<{ probe?: { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null } }>(
+      `/api/platform/providers/${encodeURIComponent(providerId)}/health`,
+      { method: 'POST', csrfToken: csrf, body: {} },
+    );
+    if (!res.ok) {
+      setError(`Probe failed (${res.status}): ${res.error}`);
+      return;
+    }
+    if (res.data.probe) {
+      setProbeResults((prev) => ({ ...prev, [providerId]: res.data.probe! }));
+    }
+  };
 
   const createTenant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,6 +495,7 @@ export function AdminConsoleClient({
           </div>
           <div className="space-y-1">
             {navBtn('platform-tenants', 'Tenant Registry & Lifecycle', Building2, pPerms.has('platform:tenant:read'))}
+            {navBtn('platform-providers', 'Model Providers & Routing', Cpu, pPerms.has('platform:provider:read'))}
             {navBtn('platform-rbac', 'Dynamic RBAC Policies', Shield, pPerms.has('platform:rbac:read'))}
             {navBtn('platform-budget', 'Budget Recovery & Freeze', Flame, pPerms.has('platform:budget:read'))}
             {navBtn('platform-audit', 'Platform Audit & Health', FileSearch, pPerms.has('platform:audit:read'))}
@@ -537,6 +653,167 @@ export function AdminConsoleClient({
               {tenants.length === 0 && (
                 <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
                   No tenants registered yet.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* PLATFORM: MODEL PROVIDERS */}
+        {tab === 'platform-providers' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-white">Model Providers &amp; Multi-Tenant Routing</h2>
+                <p className="text-xs text-slate-400">
+                  Route models dynamically to OpenAI, DeepSeek, vLLM, Ollama, or stub backends. API keys are referenced by server env var name only (never stored in DB).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadProviders()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh
+              </button>
+            </div>
+
+            {pPerms.has('platform:provider:write') && (
+              <form onSubmit={createProvider} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4 sm:grid-cols-3">
+                <input
+                  value={provId}
+                  onChange={(e) => setProvId(e.target.value)}
+                  placeholder="provider_id (e.g. deepseek-prod)"
+                  required
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                />
+                <input
+                  value={provName}
+                  onChange={(e) => setProvName(e.target.value)}
+                  placeholder="Display Name (e.g. DeepSeek API)"
+                  required
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                />
+                <select
+                  value={provKind}
+                  onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                >
+                  <option value="openai_compat">openai_compat (HTTPS / loopback)</option>
+                  <option value="stub">stub (deterministic local)</option>
+                </select>
+                {provKind === 'openai_compat' && (
+                  <>
+                    <input
+                      value={provUrl}
+                      onChange={(e) => setProvUrl(e.target.value)}
+                      placeholder="Base URL (e.g. https://api.openai.com/v1)"
+                      required
+                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                    />
+                    <input
+                      value={provKeyEnv}
+                      onChange={(e) => setProvKeyEnv(e.target.value)}
+                      placeholder="API Key Env Var (e.g. OPENAI_API_KEY)"
+                      className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                    />
+                  </>
+                )}
+                <input
+                  value={provModels}
+                  onChange={(e) => setProvModels(e.target.value)}
+                  placeholder="Models CSV (e.g. deepseek-*,gpt-4o-mini)"
+                  required
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                />
+                <input
+                  value={provScope}
+                  onChange={(e) => setProvScope(e.target.value)}
+                  placeholder="Tenant scope (blank = global)"
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  Register Provider
+                </button>
+              </form>
+            )}
+
+            <div className="space-y-2.5">
+              {providers.map((p) => {
+                const pr = probeResults[p.provider_id];
+                return (
+                  <div
+                    key={p.provider_id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-semibold text-white">{p.provider_id}</span>
+                        <span className="text-xs text-slate-300">{p.display_name}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                            p.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {p.enabled ? 'enabled' : 'disabled'} · v{p.version}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                            p.api_key_configured ? 'bg-sky-500/15 text-sky-300' : 'bg-rose-500/15 text-rose-300'
+                          }`}
+                        >
+                          {p.api_key_env_var
+                            ? `${p.api_key_env_var}: ${p.api_key_configured ? 'set' : 'missing'}`
+                            : 'no key env'}
+                        </span>
+                      </div>
+                      <div className="font-mono text-[11px] text-slate-400">
+                        kind={p.provider_kind} · scope={p.tenant_scope ?? 'global'} · models=[{p.models.join(', ')}]
+                        {p.base_url ? ` · url=${p.base_url}` : ''}
+                      </div>
+                      {pr && (
+                        <div className={`font-mono text-[11px] ${pr.reachable ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} latency={pr.latency_ms}ms
+                          {pr.error ? ` error=${pr.error}` : ''}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void probeProvider(p.provider_id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs text-sky-200 hover:bg-sky-500/20"
+                      >
+                        <Activity className="h-3.5 w-3.5" /> Probe
+                      </button>
+                      {pPerms.has('platform:provider:write') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void toggleProviderEnabled(p)}
+                            className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-200"
+                          >
+                            {p.enabled ? 'Disable' : 'Enable'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteProvider(p)}
+                            className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-200"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {providers.length === 0 && (
+                <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center text-xs text-slate-500">
+                  No custom model providers registered yet (using runtime default provider).
                 </div>
               )}
             </div>

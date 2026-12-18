@@ -46,6 +46,8 @@ export interface StudioConfig {
   plugins: StudioPlugin[];
   toolResultRenderers: Record<string, ToolResultRenderer>;
   themeTokens: Record<string, string>;
+  /** B08 module / tool names requiring explicit Human-in-the-Loop approval before execution. */
+  hitlApprovalTools: string[];
 }
 
 export function defineStudioConfig(input: {
@@ -54,6 +56,7 @@ export function defineStudioConfig(input: {
   plugins?: StudioPlugin[];
   toolResultRenderers?: Record<string, ToolResultRenderer>;
   themeTokens?: Record<string, string>;
+  hitlApprovalTools?: string[];
 }): StudioConfig {
   const plugins = input.plugins ?? [];
   const mergedNav: StudioNavItem[] = [...input.navigation];
@@ -92,6 +95,7 @@ export function defineStudioConfig(input: {
     plugins,
     toolResultRenderers: mergedRenderers,
     themeTokens: mergedTokens,
+    hitlApprovalTools: input.hitlApprovalTools ?? [],
   };
 }
 

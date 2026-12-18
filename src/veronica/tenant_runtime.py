@@ -50,6 +50,8 @@ from veronica.adapters.llm_provider_boundary import (
     LlmToolDefinition,
     ModelCompatibility,
     OpenAICompatibleHttpAdapter,
+    RoutingLlmProviderAdapter,
+    probe_openai_compatible_provider,
 )
 from veronica.adapters.mcp_server_boundary import (
     MCP_PROTOCOL_VERSION,
@@ -94,6 +96,7 @@ from veronica.adapters.control_plane_boundary import (
     TenantArchivedError,
     TenantSuspendedError,
     canonical_digest as _cp_canonical_digest,
+    validate_provider_api_key_env_var as _validate_provider_key_env_var,
 )
 from veronica.adapters.signature_boundary import InMemoryNonceStore, SqliteNonceStore
 from veronica.adapters.rbac_boundary import (
@@ -451,6 +454,12 @@ class MultiTenantPlatformRuntime:
                 self._control_plane_store = SqliteControlPlaneStore(self.data_dir)
             self._owns_control_plane_store = True
             return self._control_plane_store
+
+    def _resolve_model_provider_for_tenant(self, tenant_id: str, model: str) -> Optional[dict]:
+        cp = self._get_control_plane_store(create=False)
+        if cp is None or not hasattr(cp, 'resolve_model_provider'):
+            return None
+        return cp.resolve_model_provider(tenant_id=tenant_id, model=model)
 
     def _effective_tenant_rbac(self, tenant_id: str) -> Optional[RbacPolicyPort]:
         cp = self._get_control_plane_store(create=False)
@@ -1079,6 +1088,9 @@ class MultiTenantPlatformRuntime:
             raise PermissionError('cross-tenant-access-denied')
         tenant_rec = self._enforce_tenant_lifecycle(t_tenant, is_write=False)
         policy = self._effective_tenant_rbac(t_tenant)
+        cp = self._get_control_plane_store(create=False)
+        dyn_rbac = cp.get_rbac_policy(scope='tenant', tenant_id=t_tenant) if cp is not None else None
+        policy_version = int(dyn_rbac['version']) if dyn_rbac is not None else 0
         if policy is None:
             perms = sorted(ALL_RBAC_PERMISSIONS)
             roles: List[str] = []
@@ -1091,6 +1103,7 @@ class MultiTenantPlatformRuntime:
             'tenant_id': t_tenant,
             'principal_id': c_principal,
             'rbac_enabled': rbac_enabled,
+            'policy_version': policy_version,
             'roles': roles,
             'permissions': perms,
             'tenant_state': tenant_rec['state'] if tenant_rec is not None else 'unregistered',
@@ -1540,12 +1553,17 @@ class MultiTenantPlatformRuntime:
                 if lease:
                     self._agent_runner_inflight[runner] = self._agent_runner_inflight.get(runner, 0) + 1
                 return runner
+            routed_provider = RoutingLlmProviderAdapter(
+                tenant_id=t_tenant,
+                resolve_provider_fn=self._resolve_model_provider_for_tenant,
+                fallback_provider=self._llm_provider,
+            )
             if self._agent_postgres_dsn is not None:
                 pg_store = PostgresAgentStoreBundle(self._agent_postgres_dsn, t_tenant)
                 runner = GovernedAgentLlmRunner(
                     None,
                     t_tenant,
-                    self._llm_provider,
+                    routed_provider,
                     store=pg_store,
                     model_compat_map=self._model_compat_map,
                 )
@@ -1557,7 +1575,7 @@ class MultiTenantPlatformRuntime:
                 runner = GovernedAgentLlmRunner(
                     agent_dir,
                     t_tenant,
-                    self._llm_provider,
+                    routed_provider,
                     model_compat_map=self._model_compat_map,
                 )
             self._agent_runners[t_tenant] = runner
@@ -2660,11 +2678,13 @@ class MultiTenantPlatformRuntime:
         actor = _validate_identifier(actor_principal_id, 'principal_id')
         policy = self._effective_platform_policy()
         configured = policy.is_configured()
+        policy_version = int(policy.effective_bindings()[0]) if configured else 0
         roles = list(policy.roles_for(principal_id=actor)) if configured else []
         perms = sorted(policy.permissions_for(principal_id=actor)) if configured else []
         return {
             'principal_id': actor,
             'platform_rbac_configured': configured,
+            'policy_version': policy_version,
             'roles': roles,
             'permissions': perms,
             'maturity': _honest_maturity(),
@@ -3147,6 +3167,161 @@ class MultiTenantPlatformRuntime:
             )
         return {**res, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
 
+    @staticmethod
+    def _decorate_provider_record(rec: dict) -> dict:
+        env_var = str(rec.get('api_key_env_var') or '').strip()
+        if not env_var:
+            key_configured = True
+        else:
+            try:
+                safe_env = _validate_provider_key_env_var(env_var)
+                key_configured = bool(os.environ.get(safe_env, '').strip())
+            except ValueError:
+                key_configured = False
+        return {**rec, 'api_key_configured': key_configured}
+
+    def platform_list_providers(self, actor_principal_id: str, *, tenant_scope: Optional[str] = None) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        raw_items = cp.list_model_providers(tenant_scope=tenant_scope) if cp is not None else []
+        items = [self._decorate_provider_record(r) for r in raw_items]
+        return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
+
+    def platform_create_provider(self, actor_principal_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-provider-payload-must-be-object')
+        allowed_keys = {
+            'provider_id', 'display_name', 'provider_kind', 'base_url',
+            'api_key_env_var', 'models', 'tenant_scope', 'enabled', 'timeout_seconds',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-provider-unknown-field:{unknown_keys[0]}')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.create_model_provider(
+                provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
+                display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                provider_kind=payload.get('provider_kind', 'openai_compat'),  # type: ignore[arg-type]
+                base_url=payload.get('base_url', ''),  # type: ignore[arg-type]
+                api_key_env_var=payload.get('api_key_env_var', ''),  # type: ignore[arg-type]
+                models=payload.get('models'),  # type: ignore[arg-type]
+                tenant_scope=payload.get('tenant_scope'),
+                enabled=payload.get('enabled', True),
+                timeout_seconds=payload.get('timeout_seconds', 30.0),
+                actor=actor,
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'provider': self._decorate_provider_record(rec), 'maturity': _honest_maturity()}
+
+    def platform_get_provider(self, actor_principal_id: str, provider_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        rec = cp.get_model_provider(provider_id) if cp is not None else None
+        if rec is None:
+            raise ControlPlaneNotFoundError(f'provider-not-found:{provider_id}')
+        return {'provider': self._decorate_provider_record(rec), 'maturity': _honest_maturity()}
+
+    def platform_update_provider(self, actor_principal_id: str, provider_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-provider-payload-must-be-object')
+        allowed_keys = {
+            'expected_version', 'display_name', 'base_url', 'api_key_env_var',
+            'models', 'enabled', 'timeout_seconds', 'reason',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'platform-provider-unknown-field:{unknown_keys[0]}')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            rec = cp.update_model_provider(
+                provider_id=provider_id,
+                expected_version=payload['expected_version'],
+                display_name=payload.get('display_name'),
+                base_url=payload.get('base_url'),
+                api_key_env_var=payload.get('api_key_env_var'),
+                models=payload.get('models'),
+                enabled=payload.get('enabled'),
+                timeout_seconds=payload.get('timeout_seconds'),
+                actor=actor,
+                reason=payload.get('reason', ''),
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {'provider': self._decorate_provider_record(rec), 'maturity': _honest_maturity()}
+
+    def platform_delete_provider(self, actor_principal_id: str, provider_id: str, payload: dict) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:provider:write')
+        if not isinstance(payload, dict):
+            raise ValueError('platform-provider-payload-must-be-object')
+        if 'expected_version' not in payload:
+            raise ValueError('control-plane-expected-version-required')
+        with self._lease_operation():
+            cp = self._get_control_plane_store(create=True)
+            assert cp is not None
+            res = cp.delete_model_provider(
+                provider_id=provider_id,
+                expected_version=payload['expected_version'],
+                actor=actor,
+                reason=payload.get('reason'),  # type: ignore[arg-type]
+                request_digest=_cp_canonical_digest(payload),
+            )
+        return {**res, 'maturity': _honest_maturity()}
+
+    def platform_probe_provider_health(self, actor_principal_id: str, provider_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:provider:read')
+        cp = self._get_control_plane_store(create=False)
+        rec = cp.get_model_provider(provider_id) if cp is not None else None
+        if rec is None:
+            raise ControlPlaneNotFoundError(f'provider-not-found:{provider_id}')
+        decorated = self._decorate_provider_record(rec)
+        if rec['provider_kind'] == 'stub':
+            probe = {'reachable': True, 'status_code': 200, 'latency_ms': 0.0, 'model_count': len(rec['models']), 'error': None}
+        else:
+            env_var = str(rec.get('api_key_env_var') or '').strip()
+            api_key = None
+            env_forbidden = False
+            if env_var:
+                try:
+                    safe_env = _validate_provider_key_env_var(env_var)
+                    api_key = os.environ.get(safe_env, '').strip() or None
+                except ValueError:
+                    env_forbidden = True
+            if env_forbidden:
+                probe = {
+                    'reachable': False,
+                    'status_code': None,
+                    'latency_ms': 0.0,
+                    'model_count': None,
+                    'error': 'api-key-env-forbidden',
+                }
+            elif env_var and api_key is None:
+                probe = {
+                    'reachable': False,
+                    'status_code': None,
+                    'latency_ms': 0.0,
+                    'model_count': None,
+                    'error': 'api-key-env-missing',
+                }
+            else:
+                probe = probe_openai_compatible_provider(
+                    rec['base_url'],
+                    api_key=api_key,
+                    timeout_seconds=min(8.0, float(rec.get('timeout_seconds', 10.0))),
+                )
+        return {
+            'provider_id': rec['provider_id'],
+            'provider_kind': rec['provider_kind'],
+            'api_key_configured': decorated['api_key_configured'],
+            'probe': probe,
+            'maturity': _honest_maturity(),
+        }
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -3615,6 +3790,16 @@ def build_openapi_schema() -> dict:
         '/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile', 'post', 'Reconcile and settle an unresolved BP03R1 budget reservation with verified settlement evidence', request_body_schema='BudgetReconcileRequest'),
         '/v1/platform/tenants/{tenant_id}/sessions/{session_id}': _plat_op('/v1/platform/tenants/{tenant_id}/sessions/{session_id}', 'delete', 'Platform compliance BP03R2 session erasure (available even when tenant is suspended or archived)', request_body_schema='DeleteAgentSessionRequest', request_body_required=False),
         '/v1/platform/audit': _plat_op('/v1/platform/audit', 'get', 'List hash-chained append-only control-plane audit events'),
+        '/v1/platform/providers': {
+            **_plat_op('/v1/platform/providers', 'get', 'List configured global and tenant-scoped LLM model providers (never exposes API keys)'),
+            **_plat_op('/v1/platform/providers', 'post', 'Register a new OpenAI-compatible or stub LLM model provider (references API key via env var name only)', responses={**platform_responses, '201': {'description': 'Provider created'}}, request_body_schema='CreateModelProviderRequest'),
+        },
+        '/v1/platform/providers/{provider_id}': {
+            **_plat_op('/v1/platform/providers/{provider_id}', 'get', 'Inspect a registered model provider configuration'),
+            **_plat_op('/v1/platform/providers/{provider_id}', 'patch', 'Update a registered model provider with optimistic version CAS', request_body_schema='UpdateModelProviderRequest'),
+            **_plat_op('/v1/platform/providers/{provider_id}', 'delete', 'Delete a registered model provider with optimistic version CAS', request_body_schema='TenantLifecycleRequest'),
+        },
+        '/v1/platform/providers/{provider_id}/health': _plat_op('/v1/platform/providers/{provider_id}/health', 'post', 'Probe live upstream connectivity and API key env presence for a registered model provider', request_body_schema='EmptyObjectRequest', request_body_required=False),
     }
     schemas = {
         'EmptyObjectRequest': {
@@ -3842,6 +4027,35 @@ def build_openapi_schema() -> dict:
                 'reason': {'type': 'string'},
             },
         },
+        'CreateModelProviderRequest': {
+            'type': 'object',
+            'required': ['provider_id', 'display_name', 'models'],
+            'properties': {
+                'provider_id': {'type': 'string'},
+                'display_name': {'type': 'string'},
+                'provider_kind': {'type': 'string', 'enum': ['openai_compat', 'stub'], 'default': 'openai_compat'},
+                'base_url': {'type': 'string'},
+                'api_key_env_var': {'type': 'string', 'description': 'Server environment variable name holding the upstream API key (never plaintext).'},
+                'models': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'tenant_scope': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+                'enabled': {'type': 'boolean', 'default': True},
+                'timeout_seconds': {'type': 'number', 'minimum': 1.0, 'maximum': 300.0, 'default': 30.0},
+            },
+        },
+        'UpdateModelProviderRequest': {
+            'type': 'object',
+            'required': ['expected_version'],
+            'properties': {
+                'expected_version': {'type': 'integer', 'minimum': 1},
+                'display_name': {'type': 'string'},
+                'base_url': {'type': 'string'},
+                'api_key_env_var': {'type': 'string'},
+                'models': {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1},
+                'enabled': {'type': 'boolean'},
+                'timeout_seconds': {'type': 'number', 'minimum': 1.0, 'maximum': 300.0},
+                'reason': {'type': 'string'},
+            },
+        },
     }
     return {
         'openapi': '3.1.0',
@@ -3966,12 +4180,20 @@ def dispatch_platform_request(
                 limit=limit,
                 cursor=_q1('cursor'),
             )
+        if len(parts) == 3 and parts[2] == 'providers':
+            return 200, runtime.platform_list_providers(actor_principal_id, tenant_scope=_q1('tenant_scope'))
+        if len(parts) == 4 and parts[2] == 'providers':
+            return 200, runtime.platform_get_provider(actor_principal_id, parts[3])
         return None
 
     body = payload if payload is not None else {}
     if m == 'POST':
         if len(parts) == 3 and parts[2] == 'tenants':
             return 201, runtime.platform_create_tenant(actor_principal_id, body)
+        if len(parts) == 3 and parts[2] == 'providers':
+            return 201, runtime.platform_create_provider(actor_principal_id, body)
+        if len(parts) == 5 and parts[2] == 'providers' and parts[4] == 'health':
+            return 200, runtime.platform_probe_provider_health(actor_principal_id, parts[3])
         if len(parts) == 5 and parts[2] == 'tenants' and parts[4] in ('suspend', 'resume', 'archive'):
             state_map = {'suspend': 'suspended', 'resume': 'active', 'archive': 'archived'}
             return 200, runtime.platform_transition_tenant(
@@ -4001,6 +4223,8 @@ def dispatch_platform_request(
     if m == 'PATCH':
         if len(parts) == 4 and parts[2] == 'tenants':
             return 200, runtime.platform_update_tenant(actor_principal_id, parts[3], body)
+        if len(parts) == 4 and parts[2] == 'providers':
+            return 200, runtime.platform_update_provider(actor_principal_id, parts[3], body)
         return None
 
     if m == 'PUT':
@@ -4013,6 +4237,8 @@ def dispatch_platform_request(
     if m == 'DELETE':
         if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'sessions':
             return 200, runtime.platform_erase_tenant_session(actor_principal_id, parts[3], parts[5], payload)
+        if len(parts) == 4 and parts[2] == 'providers':
+            return 200, runtime.platform_delete_provider(actor_principal_id, parts[3], body)
         return None
 
     return None

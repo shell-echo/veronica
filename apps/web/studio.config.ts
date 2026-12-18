@@ -1,5 +1,6 @@
 import { builtinGovernancePlugin } from './plugins/builtins';
 import { defineStudioConfig } from './plugins/registry';
+import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
 
 /**
  * Single-file developer customization entry point for Veronica Web Studio.
@@ -32,6 +33,7 @@ const studioConfig = defineStudioConfig({
     },
   ],
   plugins: [builtinGovernancePlugin],
+  hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
 });
 
 export default studioConfig;

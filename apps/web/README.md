@@ -7,18 +7,19 @@ An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control P
 ## What Is Included
 
 1. **Secure Server-Side BFF (`server/`)**:
-   - Browser authenticates via HMAC-signed `HttpOnly; SameSite=Lax` session cookie with Origin & per-session CSRF token validation on all mutations.
+   - Browser authenticates via HMAC-signed `HttpOnly; SameSite=Lax` session cookie (`Secure` enforced in production) with Origin & per-session CSRF token validation on all mutations and live RBAC `policy_version` session invalidation on revocation.
+   - Built-in **OIDC Authorization Code + PKCE (S256)** routes (`/api/auth/oidc/start`, `/api/auth/oidc/callback`) backed by a pure-Node `node:crypto` **JWKS ID token verifier** (`RS256`, `ES256`, `EdDSA`).
    - Upstream Veronica requests are signed strictly server-side with `X-Veronica-Sig-Version: 2` (supports both **HMAC-SHA256** and **Ed25519** using Node's built-in `node:crypto`).
    - Browser-supplied `X-Veronica-*` identity headers are never trusted; `(tenant_id, principal_id)` is bound from the verified session.
    - Zero-buffer SSE streaming proxy (`server/veronica/sseProxy.ts`) with disconnect abort propagation and cooperative cancellation (`/agent/runs/{run_id}/cancel`).
 
 2. **End-User Workspace (`/workspace`)**:
    - Session management (create, search, BP03R2 cryptographic session erasure).
-   - Live SSE streaming conversation with stop/cancel, model selector, and admitted B08 governed module tool toggles.
-   - Interactive **branching session tree** (`/tree` + `/branch` with optimistic version CAS), live **BP03 budget meter**, and **plugin-extensible tool result inspector**.
+   - Live SSE streaming conversation with stop/cancel, **safe Markdown + syntax-highlighted code blocks + tables**, model selector, admitted B08 governed module tool toggles, and a **Human-in-the-Loop (HITL) Tool Approval Gate** (configurable per tool via `hitlApprovalTools` in `studio.config.ts`).
+   - Tabbed DeerFlow-style Inspector: **Visual Branching Tree Graph** (`/tree` + `/branch` CAS fork/switch), **Artifacts Panel** (automatic extraction, sandboxed HTML/SVG preview, one-click file download), live **BP03 budget meter**, and **plugin-extensible tool result inspector**.
 
 3. **Two-Tier Enterprise Control Plane (`/admin`)**:
-   - **Platform Plane** (`/v1/platform/*`, strictly fail-closed & Sig v2 enforced): Tenant Registry & Lifecycle (`active` / `suspended` HTTP 423 / `archived` HTTP 410), Dynamic RBAC Policy Editor (version CAS + anti-lockout guards), BP03R1 Budget Recovery & Freeze controls, and Hash-Chained Platform Audit Ledger + Health telemetry.
+   - **Platform Plane** (`/v1/platform/*`, strictly fail-closed & Sig v2 enforced): Tenant Registry & Lifecycle (`active` / `suspended` HTTP 423 / `archived` HTTP 410), **Model Providers & Multi-Tenant Routing** (OpenAI / DeepSeek / vLLM / Ollama / stub, env-var API key references only + live health probes), Dynamic RBAC Policy Editor (version CAS + anti-lockout guards), BP03R1 Budget Recovery & Freeze controls, and Hash-Chained Platform Audit Ledger + Health telemetry.
    - **Tenant Plane** (`/v1/tenants/{tenant_id}/*`): BP03 Agent Grants issuance/revocation, B08 Governed Module lifecycle (`admit` / `deprecate` / `revoke`), and tamper-evident Audit Snapshot downloads.
 
 ## One-Command Local Quickstart (Dev Mode)

@@ -1,5 +1,5 @@
 import { resolveAuthProvider } from '@/server/auth/resolveAuthProvider';
-import { deriveCsrfToken, readSessionFromRequest } from '@/server/auth/session';
+import { buildClearSessionCookieHeader, deriveCsrfToken, readSessionFromRequest } from '@/server/auth/session';
 import { veronicaPlatformRequest, veronicaPublicFetch, veronicaTenantRequest } from '@/server/veronica/client';
 import { bindTenantIdentityFromSession } from '@/server/veronica/identityBinding';
 
@@ -45,15 +45,80 @@ export async function GET(request: Request) {
 
   let tenantWhoami: Record<string, unknown> | null = null;
   let platformWhoami: Record<string, unknown> | null = null;
+  let tenantArchived = false;
   try {
     const [tRes, pRes] = await Promise.all([
       veronicaTenantRequest<Record<string, unknown>>(identity, 'GET', '/rbac/whoami'),
       veronicaPlatformRequest<Record<string, unknown>>(identity.principalId, 'GET', '/whoami'),
     ]);
-    if (tRes.ok) tenantWhoami = tRes.data;
+    if (tRes.status === 410) {
+      tenantArchived = true;
+    } else if (tRes.ok) {
+      tenantWhoami = tRes.data;
+    }
     if (pRes.ok) platformWhoami = pRes.data;
   } catch {
     // Upstream unreachable; surface cleanly via health=null
+  }
+
+  const tenantPermissions = Array.isArray(tenantWhoami?.permissions) ? tenantWhoami.permissions : [];
+  const platformPermissions = Array.isArray(platformWhoami?.permissions) ? platformWhoami.permissions : [];
+  const liveTenantPolicyVersion =
+    typeof tenantWhoami?.policy_version === 'number' ? tenantWhoami.policy_version : undefined;
+  const livePlatformPolicyVersion =
+    typeof platformWhoami?.policy_version === 'number' ? platformWhoami.policy_version : undefined;
+  const livePolicyVersion = (liveTenantPolicyVersion ?? 0) + (livePlatformPolicyVersion ?? 0);
+
+  const hasSplitVersions =
+    typeof session.tenantPolicyVersion === 'number' || typeof session.platformPolicyVersion === 'number';
+  const tenantPolicyRotated =
+    typeof session.tenantPolicyVersion === 'number' &&
+    typeof liveTenantPolicyVersion === 'number' &&
+    liveTenantPolicyVersion > session.tenantPolicyVersion;
+  const platformPolicyRotated =
+    typeof session.platformPolicyVersion === 'number' &&
+    typeof livePlatformPolicyVersion === 'number' &&
+    livePlatformPolicyVersion > session.platformPolicyVersion;
+  const legacyPolicyRotated =
+    !hasSplitVersions &&
+    (liveTenantPolicyVersion !== undefined || livePlatformPolicyVersion !== undefined) &&
+    livePolicyVersion > session.policyVersion;
+
+  const anyPolicyRotated = tenantPolicyRotated || platformPolicyRotated || legacyPolicyRotated;
+  const tenantRevoked =
+    Boolean(tenantWhoami?.rbac_enabled) && tenantPermissions.length === 0 && platformPermissions.length === 0;
+  const platformRevoked =
+    Boolean(platformWhoami?.platform_rbac_configured) &&
+    platformPermissions.length === 0 &&
+    (!tenantWhoami?.rbac_enabled || tenantPermissions.length === 0);
+
+  const shouldEvictSession =
+    tenantArchived ||
+    (anyPolicyRotated && process.env.STUDIO_STRICT_POLICY_VERSION_LOGOUT === '1') ||
+    ((tenantPolicyRotated || legacyPolicyRotated) && tenantRevoked) ||
+    ((platformPolicyRotated || legacyPolicyRotated) && platformRevoked);
+
+  if (shouldEvictSession) {
+    return Response.json(
+      {
+        authenticated: false,
+        reason: tenantArchived ? 'tenant-archived' : 'rbac-policy-rotated',
+        authProvider: {
+          id: provider.id,
+          displayName: provider.displayName,
+          isDevelopmentMode: provider.isDevelopmentMode,
+          personas: provider.listPersonas?.() ?? [],
+        },
+        health,
+        ready,
+      },
+      {
+        headers: {
+          'Set-Cookie': buildClearSessionCookieHeader(),
+          'Cache-Control': 'no-store, private',
+        },
+      },
+    );
   }
 
   return Response.json(
@@ -68,13 +133,14 @@ export async function GET(request: Request) {
         expiresAt: session.expiresAt,
       },
       csrfToken,
-      tenantPermissions: Array.isArray(tenantWhoami?.permissions) ? tenantWhoami.permissions : [],
+      tenantPermissions,
       tenantRoles: Array.isArray(tenantWhoami?.roles) ? tenantWhoami.roles : [],
       tenantState: typeof tenantWhoami?.tenant_state === 'string' ? tenantWhoami.tenant_state : 'unregistered',
       rbacEnabled: Boolean(tenantWhoami?.rbac_enabled),
-      platformPermissions: Array.isArray(platformWhoami?.permissions) ? platformWhoami.permissions : [],
+      platformPermissions,
       platformRoles: Array.isArray(platformWhoami?.roles) ? platformWhoami.roles : [],
       platformRbacConfigured: Boolean(platformWhoami?.platform_rbac_configured),
+      policyVersion: livePolicyVersion,
       authProvider: {
         id: provider.id,
         displayName: provider.displayName,

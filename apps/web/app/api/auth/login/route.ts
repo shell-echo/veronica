@@ -5,6 +5,7 @@ import {
   deriveCsrfToken,
   verifySameOrigin,
 } from '@/server/auth/session';
+import { veronicaPlatformRequest, veronicaTenantRequest } from '@/server/veronica/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,13 +34,35 @@ export async function POST(request: Request) {
       principalId: typeof body.principalId === 'string' ? body.principalId : undefined,
       password: typeof body.password === 'string' ? body.password : undefined,
     });
+    let tenantPolicyVersion: number | undefined;
+    let platformPolicyVersion: number | undefined;
+    try {
+      const [tRes, pRes] = await Promise.all([
+        veronicaTenantRequest<{ policy_version?: number }>(
+          { tenantId: identity.tenantId, principalId: identity.principalId },
+          'GET',
+          '/rbac/whoami',
+        ),
+        veronicaPlatformRequest<{ policy_version?: number }>(identity.principalId, 'GET', '/whoami'),
+      ]);
+      if (tRes.ok && typeof tRes.data.policy_version === 'number') {
+        tenantPolicyVersion = tRes.data.policy_version;
+      }
+      if (pRes.ok && typeof pRes.data.policy_version === 'number') {
+        platformPolicyVersion = pRes.data.policy_version;
+      }
+    } catch {
+      // Upstream may still be starting; leave versions undefined so strict mode does not false-logout
+    }
     const { token, session } = createSignedSessionToken({
       tenantId: identity.tenantId,
       principalId: identity.principalId,
       displayName: identity.displayName,
       email: identity.email,
       provider: identity.provider,
-      policyVersion: 1,
+      policyVersion: (tenantPolicyVersion ?? 0) + (platformPolicyVersion ?? 0),
+      tenantPolicyVersion,
+      platformPolicyVersion,
     });
     const csrfToken = deriveCsrfToken(session);
     return Response.json(

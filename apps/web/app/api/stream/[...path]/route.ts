@@ -1,6 +1,11 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
 import { proxyVeronicaSseStream } from '@/server/veronica/sseProxy';
+import {
+  findGatedToolsInPayload,
+  HITL_APPROVED_HEADER,
+  resolveHitlApprovalTools,
+} from '@/studio.policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +66,20 @@ export async function POST(request: Request, context: RouteContext) {
     body = JSON.parse(rawText) as Record<string, unknown>;
   } catch {
     return Response.json({ error: 'invalid-json-body' }, { status: 400 });
+  }
+
+  const gatedTools = findGatedToolsInPayload(
+    body,
+    resolveHitlApprovalTools(process.env.STUDIO_HITL_APPROVAL_TOOLS),
+  );
+  if (gatedTools.length > 0 && request.headers.get(HITL_APPROVED_HEADER) !== '1') {
+    return Response.json(
+      {
+        error: 'hitl-approval-required',
+        gated_tools: gatedTools,
+      },
+      { status: 403 },
+    );
   }
 
   const identity = bindTenantIdentityFromSession(guard.session);

@@ -31,7 +31,7 @@ export interface AuthProvider {
   readonly isDevelopmentMode: boolean;
   listPersonas?(): AuthPersonaHint[];
   authenticate(input: LoginInput): Promise<VerifiedIdentity>;
-  getAuthorizationUrl?(state: string, nonce: string): Promise<string>;
-  handleOidcCallback?(code: string, expectedNonce: string): Promise<VerifiedIdentity>;
+  getAuthorizationUrl?(state: string, nonce: string, codeChallenge?: string): Promise<string>;
+  handleOidcCallback?(code: string, expectedNonce: string, codeVerifier?: string): Promise<VerifiedIdentity>;
   logout?(session: StudioSession): Promise<void>;
 }

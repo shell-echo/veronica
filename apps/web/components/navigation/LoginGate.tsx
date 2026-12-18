@@ -170,13 +170,19 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
           </div>
         ) : (
           <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/70 p-6 text-center">
-            <p className="text-sm text-slate-300">
+            <p className="text-sm font-medium text-slate-200">
               Enterprise SSO ({sessionInfo.authProvider.displayName}) is active.
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Configure your identity provider redirect handler in{' '}
-              <code className="font-mono text-slate-300">server/auth/resolveAuthProvider.ts</code>.
+            <p className="mt-1 text-xs text-slate-400">
+              Authenticates via OIDC Authorization Code + PKCE (S256) with server-side JWKS ID token verification.
             </p>
+            <a
+              href="/api/auth/oidc/start"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+            >
+              Sign in with Enterprise SSO
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
           </div>
         )}
       </div>

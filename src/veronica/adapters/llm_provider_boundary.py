@@ -14,8 +14,10 @@ import codecs
 from dataclasses import dataclass
 import hashlib
 from http import client as httpclient
+import ipaddress
 import json
 import math
+import os
 import re
 import ssl
 import threading
@@ -52,13 +54,25 @@ def _canonical_digest(obj: dict) -> str:
 
 def _validate_base_url(base_url: str) -> str:
     _require(isinstance(base_url, str) and bool(base_url.strip()), 'llm-provider-invalid-base-url')
+    _require(not any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in base_url.strip()), 'llm-provider-unsafe-base-url')
     cleaned = base_url.strip().rstrip('/')
     parsed = urlparse.urlsplit(cleaned)
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError('llm-provider-unsafe-base-url') from exc
     _require(bool(parsed.hostname), 'llm-provider-invalid-base-url')
     _require(not parsed.username and not parsed.password and not parsed.fragment and not parsed.query, 'llm-provider-unsafe-base-url')
+    host = parsed.hostname.lower()
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None and (ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast):
+        raise ValueError('llm-provider-unsafe-base-url')
     if parsed.scheme == 'https':
         return cleaned
-    if parsed.scheme == 'http' and parsed.hostname.lower() in _LOOPBACK_HOSTS:
+    if parsed.scheme == 'http' and host in _LOOPBACK_HOSTS:
         return cleaned
     raise ValueError('llm-provider-cleartext-http-rejected')
 
@@ -676,22 +690,27 @@ class OpenAICompatibleHttpAdapter:
         self,
         *,
         base_url: str,
-        api_key: str,
+        api_key: Optional[str] = None,
         provider_id: str = 'openai-compatible',
         timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS,
         max_response_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
+        allow_unauthenticated: bool = False,
     ) -> None:
         self._base_url = _validate_base_url(base_url)
-        _require(isinstance(api_key, str) and bool(api_key.strip()), 'llm-provider-api-key-missing')
+        if not allow_unauthenticated:
+            _require(isinstance(api_key, str) and bool(api_key.strip()), 'llm-provider-api-key-missing')
+        elif api_key is not None and not isinstance(api_key, str):
+            raise ValueError('llm-provider-api-key-missing')
         _require(isinstance(provider_id, str) and bool(provider_id.strip()), 'llm-provider-invalid-provider-id')
         _require(
             isinstance(timeout_seconds, (int, float))
             and not isinstance(timeout_seconds, bool)
+            and math.isfinite(float(timeout_seconds))
             and float(timeout_seconds) > 0,
             'llm-provider-invalid-timeout',
         )
         _require(type(max_response_bytes) is int and max_response_bytes > 0, 'llm-provider-invalid-max-response-bytes')
-        self._api_key = api_key
+        self._api_key = api_key.strip() if isinstance(api_key, str) and api_key.strip() else None
         self._provider_id = provider_id.strip()
         self._timeout = float(timeout_seconds)
         self._max_response_bytes = max_response_bytes
@@ -713,15 +732,17 @@ class OpenAICompatibleHttpAdapter:
             wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
             wire_payload['tool_choice'] = 'auto'
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+        req_headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+        }
+        if self._api_key:
+            req_headers['Authorization'] = f'Bearer {self._api_key}'
         http_req = urlrequest.Request(
             endpoint,
             data=raw_req,
             method='POST',
-            headers={
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'Authorization': f'Bearer {self._api_key}',
-            },
+            headers=req_headers,
         )
         try:
             with self._opener.open(http_req, timeout=self._timeout) as resp:
@@ -823,15 +844,17 @@ class OpenAICompatibleHttpAdapter:
         else:
             conn = httpclient.HTTPConnection(host, port=port, timeout=self._timeout)
         try:
+            stream_headers = {
+                'Content-Type': 'application/json',
+                'Accept': 'text/event-stream',
+            }
+            if self._api_key:
+                stream_headers['Authorization'] = f'Bearer {self._api_key}'
             conn.request(
                 'POST',
                 path,
                 body=payload_bytes,
-                headers={
-                    'Content-Type': 'application/json',
-                    'Accept': 'text/event-stream',
-                    'Authorization': f'Bearer {self._api_key}',
-                },
+                headers=stream_headers,
             )
             resp = conn.getresponse()
             if 300 <= resp.status < 400:
@@ -1216,4 +1239,159 @@ class DeterministicStubLlmAdapter:
             reasoning_content=reasoning_text if compat.capture_reasoning else '',
             model=resp.model,
             provider_id=self._provider_id,
+        )
+
+
+def probe_openai_compatible_provider(
+    base_url: str,
+    *,
+    api_key: Optional[str] = None,
+    timeout_seconds: float = 5.0,
+) -> dict:
+    """Zero-secret live health probe against `<base_url>/models` (refuses redirects and cleartext non-loopback)."""
+    clean_url = _validate_base_url(base_url)
+    timeout = max(1.0, min(30.0, float(timeout_seconds)))
+    endpoint = f'{clean_url}/models'
+    headers = {'Accept': 'application/json'}
+    if api_key:
+        headers['Authorization'] = f'Bearer {api_key}'
+    req = urlrequest.Request(endpoint, headers=headers, method='GET')
+    opener = urlrequest.build_opener(_DenyRedirectHandler())
+    t0 = time.monotonic()
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            status = int(getattr(resp, 'status', 200))
+            raw = resp.read(256 * 1024)
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        model_count: Optional[int] = None
+        try:
+            doc = json.loads(raw.decode('utf-8'))
+            if isinstance(doc, dict) and isinstance(doc.get('data'), list):
+                model_count = len(doc['data'])
+        except Exception:
+            model_count = None
+        return {
+            'reachable': 200 <= status < 300,
+            'status_code': status,
+            'latency_ms': latency_ms,
+            'model_count': model_count,
+            'error': None,
+        }
+    except LlmProviderError as exc:
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        return {
+            'reachable': False,
+            'status_code': None,
+            'latency_ms': latency_ms,
+            'model_count': None,
+            'error': str(exc),
+        }
+    except urlerror.HTTPError as exc:
+        code = int(exc.code)
+        exc.close()
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        return {
+            'reachable': False,
+            'status_code': code,
+            'latency_ms': latency_ms,
+            'model_count': None,
+            'error': f'upstream-http-{code}',
+        }
+    except Exception as exc:
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        return {
+            'reachable': False,
+            'status_code': None,
+            'latency_ms': latency_ms,
+            'model_count': None,
+            'error': f'upstream-probe-failed:{type(exc).__name__}',
+        }
+
+
+class RoutingLlmProviderAdapter:
+    """Tenant-aware dynamic LLM provider router implementing both `LlmProviderPort` and `StreamingLlmProviderPort`.
+
+    Resolves enabled Control Plane model providers (tenant-scoped first, then global) for the
+    requested model, reads any referenced API key strictly from server environment variables at
+    call time, and falls back to `fallback_provider` when no registry rule matches.
+    """
+
+    def __init__(
+        self,
+        *,
+        tenant_id: str,
+        resolve_provider_fn: Callable[[str, str], Optional[dict]],
+        fallback_provider: LlmProviderPort,
+    ) -> None:
+        self._tenant_id = tenant_id
+        self._resolve_provider_fn = resolve_provider_fn
+        self._fallback = fallback_provider
+
+    def _select_provider(self, model: str) -> LlmProviderPort:
+        rec = self._resolve_provider_fn(self._tenant_id, model)
+        if rec is None:
+            return self._fallback
+        kind = str(rec.get('provider_kind', ''))
+        provider_id = str(rec.get('provider_id', 'custom-provider'))
+        if kind == 'stub':
+            return DeterministicStubLlmAdapter(provider_id=provider_id)
+        if kind == 'openai_compat':
+            env_var = str(rec.get('api_key_env_var') or '').strip()
+            api_key: Optional[str] = None
+            if env_var:
+                from veronica.adapters.control_plane_boundary import validate_provider_api_key_env_var
+
+                try:
+                    safe_env = validate_provider_api_key_env_var(env_var)
+                except ValueError as exc:
+                    raise LlmProviderError(f'llm-provider-api-key-env-forbidden:{provider_id}') from exc
+                api_key = os.environ.get(safe_env, '').strip() or None
+                if api_key is None:
+                    raise LlmProviderError(f'llm-provider-api-key-env-missing:{provider_id}')
+            return OpenAICompatibleHttpAdapter(
+                base_url=str(rec['base_url']),
+                api_key=api_key,
+                provider_id=provider_id,
+                timeout_seconds=float(rec.get('timeout_seconds', DEFAULT_LLM_TIMEOUT_SECONDS)),
+                allow_unauthenticated=(not env_var),
+            )
+        raise LlmProviderError(f'llm-provider-unsupported-kind:{kind}')
+
+    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+        return self._select_provider(request.model).complete(request)
+
+    def stream(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> Iterator[LlmStreamEvent]:
+        selected = self._select_provider(request.model)
+        if isinstance(selected, StreamingLlmProviderPort):
+            yield from selected.stream(request, cancel_event=cancel_event, compat=compat)
+            return
+        resp = selected.complete(request)
+        if resp.content:
+            yield LlmStreamEvent(
+                event_type='text_delta',
+                text_delta=resp.content,
+                model=resp.model,
+                provider_id=resp.provider_id,
+            )
+        yield LlmStreamEvent(
+            event_type='usage',
+            usage=resp.usage,
+            model=resp.model,
+            provider_id=resp.provider_id,
+        )
+        yield LlmStreamEvent(
+            event_type='completed',
+            finish_reason=resp.finish_reason,
+            usage=resp.usage,
+            response_digest=resp.response_digest,
+            tool_calls=resp.tool_calls,
+            content=resp.content,
+            model=resp.model,
+            provider_id=resp.provider_id,
         )

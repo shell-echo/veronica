@@ -12,10 +12,21 @@ import {
   RefreshCw,
   AlertCircle,
   Search,
+  FileCode2,
+  ShieldCheck,
+  XCircle,
+  CheckCircle2,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveToolResultRenderer } from '@/plugins/registry';
 import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
+import {
+  MarkdownMessage,
+  extractArtifactsFromMessages,
+  type WorkspaceArtifact,
+} from './MarkdownMessage';
+import { ArtifactsPanel } from './ArtifactsPanel';
+import { BranchTreeGraph, type BranchTreeEntry } from './BranchTreeGraph';
 
 interface GrantItem {
   grant_id: string;
@@ -45,15 +56,6 @@ interface SessionMessage {
   tool_name?: string;
 }
 
-interface TreeEntry {
-  entry_id: string;
-  parent_entry_id: string | null;
-  role: string;
-  content?: string;
-  tool_name?: string;
-  created_at?: string;
-}
-
 interface ModuleItem {
   module_dir: string;
   module_id: string;
@@ -64,9 +66,20 @@ interface ModuleItem {
 interface ToolEventCard {
   id: string;
   toolName: string;
-  status: 'calling' | 'done' | 'error';
+  status: 'calling' | 'done' | 'error' | 'approved' | 'rejected';
   payload: unknown;
 }
+
+interface PendingHitlRequest {
+  sessionId: string;
+  prompt: string;
+  model: string;
+  tools: string[];
+  gatedTools: string[];
+  grantId: string;
+}
+
+type InspectorTab = 'tree' | 'artifacts' | 'tools';
 
 interface WorkspaceClientProps {
   sessionInfo: SessionInfoResponse;
@@ -89,7 +102,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     tombstone_digest?: string;
     deleted_reason?: string;
   } | null>(null);
-  const [treeEntries, setTreeEntries] = useState<TreeEntry[]>([]);
+  const [treeEntries, setTreeEntries] = useState<BranchTreeEntry[]>([]);
   const [activeLeafId, setActiveLeafId] = useState<string | null>(null);
   const [treeVersion, setTreeVersion] = useState<number>(1);
 
@@ -98,6 +111,12 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [newSessionGrant, setNewSessionGrant] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
+  const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
+  const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
+
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('tree');
+  const [pinnedArtifacts, setPinnedArtifacts] = useState<WorkspaceArtifact[]>([]);
+  const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
 
   const [prompt, setPrompt] = useState('');
   const [streaming, setStreaming] = useState(false);
@@ -110,6 +129,14 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
   const activeGrants = useMemo(() => grants.filter((g) => !g.revoked), [grants]);
   const admittedModules = useMemo(() => modules.filter((m) => m.state === 'active'), [modules]);
+  const hitlToolSet = useMemo(() => new Set(studioConfig.hitlApprovalTools), []);
+
+  const allArtifacts = useMemo(() => {
+    const extracted = extractArtifactsFromMessages(sessionDetail?.messages ?? []);
+    const seen = new Set(extracted.map((a) => a.content));
+    const extras = pinnedArtifacts.filter((a) => !seen.has(a.content));
+    return [...extracted, ...extras];
+  }, [sessionDetail?.messages, pinnedArtifacts]);
 
   const loadSidebar = useCallback(async () => {
     const [gRes, sRes, mRes] = await Promise.all([
@@ -162,7 +189,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setBannerError(detRes.error ?? 'Failed to load session');
     }
     if (treeRes.ok) {
-      setTreeEntries(Array.isArray(treeRes.data.entries) ? (treeRes.data.entries as TreeEntry[]) : []);
+      setTreeEntries(Array.isArray(treeRes.data.entries) ? (treeRes.data.entries as BranchTreeEntry[]) : []);
       setActiveLeafId(typeof treeRes.data.active_leaf_id === 'string' ? treeRes.data.active_leaf_id : null);
       setTreeVersion(typeof treeRes.data.version === 'number' ? treeRes.data.version : 1);
     } else {
@@ -176,6 +203,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   }, [loadSidebar]);
 
   useEffect(() => {
+    setPendingHitl(null);
+    setPinnedArtifacts([]);
+    setSelectedArtifactId(null);
     if (selectedSessionId) {
       void loadSelectedSession(selectedSessionId);
     }
@@ -191,6 +221,12 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setSelectedModel(currentGrant.allowed_models[0]);
     }
   }, [currentGrant, selectedModel]);
+
+  const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
+    setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
+    setSelectedArtifactId(artifact.id);
+    setInspectorTab('artifacts');
+  };
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,7 +287,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setBannerError(`Branch switch failed (${res.status}): ${res.error}`);
       return;
     }
-    setBannerInfo(`Active branch switched to ${entryId ?? 'root'}.`);
+    setBannerInfo(`Active branch switched to ${entryId ?? 'root'}. Next prompt forks from here.`);
     await loadSelectedSession(selectedSessionId);
   };
 
@@ -266,9 +302,14 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     abortRef.current?.abort();
   };
 
-  const handleSendTurn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSessionId || !prompt.trim() || streaming) return;
+  const executeStreamingTurn = async (
+    targetSessionId: string,
+    userPrompt: string,
+    model: string,
+    toolsList: string[],
+    hitlApproved = false,
+  ) => {
+    if (!targetSessionId || streaming) return;
     setBannerError(null);
     setBannerInfo(null);
     setStreaming(true);
@@ -280,29 +321,33 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     const ac = new AbortController();
     abortRef.current = ac;
 
-    const toolDefs = enabledTools.map((name) => ({
+    const toolDefs = toolsList.map((name) => ({
       name,
       description: `Governed B08 module ${name}`,
       parameters: { type: 'object', additionalProperties: true },
     }));
 
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json; charset=utf-8',
+        'X-Studio-Csrf-Token': csrf,
+      };
+      if (hitlApproved) {
+        headers['X-Studio-Hitl-Approved'] = '1';
+      }
       const res = await fetch(
-        `/api/stream/agent/sessions/${encodeURIComponent(selectedSessionId)}/turns/stream`,
+        `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
         {
           method: 'POST',
           credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'X-Studio-Csrf-Token': csrf,
-          },
+          headers,
           body: JSON.stringify({
-            model: selectedModel || currentGrant?.allowed_models[0] || 'gpt-4o-mini',
-            message: prompt.trim(),
-            work_order_id: `wo-${selectedSessionId}`,
-            max_tokens: 256,
+            model,
+            message: userPrompt,
+            work_order_id: `wo-${targetSessionId}`,
+            max_tokens: 512,
             run_id: runId,
-            ...(toolDefs.length > 0 ? { tools: toolDefs, allowed_tools: enabledTools } : {}),
+            ...(toolDefs.length > 0 ? { tools: toolDefs, allowed_tools: toolsList } : {}),
           }),
           signal: ac.signal,
         },
@@ -319,19 +364,24 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         if (!ev.json) return;
         const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
         if (ev.event === 'text_delta' || ev.json.event_type === 'text_delta') {
-          const delta = typeof payload.delta === 'string' ? payload.delta : typeof payload.text === 'string' ? payload.text : '';
+          const delta =
+            typeof payload.delta === 'string'
+              ? payload.delta
+              : typeof payload.text === 'string'
+                ? payload.text
+                : '';
           if (delta) setStreamingText((prev) => prev + delta);
         } else if (ev.event === 'tool_call_start' || ev.json.event_type === 'tool_call_start') {
           const name = String(payload.tool_name ?? payload.name ?? 'tool');
           setToolCards((prev) => [
             { id: `${Date.now()}-${name}`, toolName: name, status: 'calling', payload },
-            ...prev.slice(0, 11),
+            ...prev.slice(0, 15),
           ]);
         } else if (ev.event === 'tool_call_end' || ev.json.event_type === 'tool_call_end') {
           const name = String(payload.tool_name ?? payload.name ?? 'tool');
           setToolCards((prev) => [
             { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
-            ...prev.slice(0, 11),
+            ...prev.slice(0, 15),
           ]);
         } else if (ev.event === 'error' || ev.json.event_type === 'error') {
           setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
@@ -348,8 +398,66 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setStreaming(false);
       setStreamingText('');
       setActiveRunId(null);
-      await Promise.all([loadSidebar(), loadSelectedSession(selectedSessionId)]);
+      await Promise.all([loadSidebar(), loadSelectedSession(targetSessionId)]);
     }
+  };
+
+  const handleSendTurn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSessionId || !prompt.trim() || streaming || pendingHitl) return;
+    const model = selectedModel || currentGrant?.allowed_models[0] || 'gpt-4o-mini';
+    const gatedTools = requireHitlAllTools
+      ? enabledTools
+      : enabledTools.filter((t) => hitlToolSet.has(t));
+
+    if (gatedTools.length > 0) {
+      setPendingHitl({
+        sessionId: selectedSessionId,
+        prompt: prompt.trim(),
+        model,
+        tools: [...enabledTools],
+        gatedTools,
+        grantId: currentGrant?.grant_id ?? '--',
+      });
+      return;
+    }
+    await executeStreamingTurn(selectedSessionId, prompt.trim(), model, enabledTools, false);
+  };
+
+  const approveHitl = async () => {
+    if (!pendingHitl) return;
+    const req = pendingHitl;
+    setPendingHitl(null);
+    if (req.sessionId !== selectedSessionId) {
+      setBannerError('Active session changed while HITL approval was pending; action cancelled.');
+      return;
+    }
+    setToolCards((prev) => [
+      {
+        id: `hitl-ok-${Date.now()}`,
+        toolName: req.gatedTools.join(', '),
+        status: 'approved',
+        payload: { decision: 'approved', session_id: req.sessionId, model: req.model, grant_id: req.grantId },
+      },
+      ...prev.slice(0, 15),
+    ]);
+    await executeStreamingTurn(req.sessionId, req.prompt, req.model, req.tools, true);
+  };
+
+  const rejectHitl = () => {
+    if (!pendingHitl) return;
+    const req = pendingHitl;
+    setPendingHitl(null);
+    setToolCards((prev) => [
+      {
+        id: `hitl-no-${Date.now()}`,
+        toolName: req.gatedTools.join(', '),
+        status: 'rejected',
+        payload: { decision: 'rejected', model: req.model, grant_id: req.grantId },
+      },
+      ...prev.slice(0, 15),
+    ]);
+    setBannerInfo(`HITL gate rejected tool execution (${req.gatedTools.join(', ')}).`);
   };
 
   const filteredSessions = useMemo(
@@ -476,7 +584,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </div>
       </aside>
 
-      {/* Center Pane: Live SSE Chat */}
+      {/* Center Pane: Rich Markdown Live SSE Chat + HITL Gate */}
       <section className="flex min-h-[680px] flex-col rounded-xl border border-slate-800 bg-slate-900/85 p-4 lg:col-span-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <div>
@@ -484,7 +592,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               {selectedSessionId ? `Session: ${selectedSessionId}` : 'Agent Workspace'}
             </h1>
             <p className="font-mono text-[11px] text-slate-400">
-              tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
+              tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE · Markdown + Artifacts
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -514,6 +622,49 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           </div>
         )}
 
+        {/* Human-in-the-Loop Tool Approval Gate */}
+        {pendingHitl && (
+          <div className="mt-3 rounded-xl border border-amber-500/50 bg-amber-950/40 p-3.5 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-amber-200">
+              <ShieldCheck className="h-4 w-4 text-amber-400" />
+              Human-in-the-Loop Tool Approval Required
+            </div>
+            <p className="mt-1 text-slate-300">
+              This turn requests governed B08 tools requiring explicit operator confirmation before execution:
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[11px]">
+              {pendingHitl.gatedTools.map((t) => (
+                <span key={t} className="rounded bg-amber-500/20 px-2 py-0.5 text-amber-200">
+                  {t}
+                </span>
+              ))}
+              <span className="rounded bg-slate-900 px-2 py-0.5 text-slate-300">model={pendingHitl.model}</span>
+              <span className="rounded bg-slate-900 px-2 py-0.5 text-slate-300">grant={pendingHitl.grantId}</span>
+            </div>
+            <div className="mt-2 rounded border border-slate-800 bg-slate-950/80 p-2 font-mono text-[11px] text-slate-300">
+              {pendingHitl.prompt}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => void approveHitl()}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Approve &amp; Execute
+              </button>
+              <button
+                type="button"
+                onClick={rejectHitl}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                Reject
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Messages */}
         <div className="my-3 flex-1 space-y-3 overflow-y-auto rounded-lg border border-slate-800/80 bg-slate-950/70 p-3.5">
           {sessionDetail?.tombstone_digest ? (
@@ -531,7 +682,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     m.role === 'user'
                       ? 'ml-8 border-sky-500/30 bg-sky-500/10 text-slate-100'
                       : m.role === 'assistant'
-                        ? 'mr-8 border-emerald-500/30 bg-emerald-500/8 text-slate-100'
+                        ? 'mr-6 border-emerald-500/30 bg-emerald-500/8 text-slate-100'
                         : 'border-amber-500/30 bg-amber-500/8 font-mono text-xs text-amber-100'
                   }`}
                 >
@@ -539,16 +690,20 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     {m.role}
                     {m.tool_name ? ` · ${m.tool_name}` : ''}
                   </div>
-                  <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                  {m.role === 'assistant' ? (
+                    <MarkdownMessage content={m.content} onOpenArtifact={handleOpenArtifact} />
+                  ) : (
+                    <div className="whitespace-pre-wrap break-words">{m.content}</div>
+                  )}
                 </div>
               ))}
               {streaming && (
-                <div className="mr-8 rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-50">
+                <div className="mr-6 rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3.5 py-2.5 text-sm text-emerald-50">
                   <div className="mb-1 flex items-center gap-2 font-mono text-[10px] uppercase text-emerald-300">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                     assistant · streaming (run={activeRunId})
                   </div>
-                  <div className="whitespace-pre-wrap break-words">{streamingText || '...'}</div>
+                  <MarkdownMessage content={streamingText || '...'} onOpenArtifact={handleOpenArtifact} />
                 </div>
               )}
               {(sessionDetail?.messages?.length ?? 0) === 0 && !streaming && (
@@ -562,38 +717,51 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           )}
         </div>
 
-        {/* Admitted B08 Tool Toggles */}
+        {/* Admitted B08 Tool Toggles + HITL Policy Toggle */}
         {admittedModules.length > 0 && canExecute && (
-          <div className="mb-2.5 flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
-              <Wrench className="h-3 w-3" /> B08 Tools:
-            </span>
-            {admittedModules.map((mod) => {
-              const toolKey = mod.module_dir || mod.module_id;
-              const checked = enabledTools.includes(toolKey);
-              return (
-                <label
-                  key={toolKey}
-                  className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition ${
-                    checked
-                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
-                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={checked}
-                    onChange={() =>
-                      setEnabledTools((prev) =>
-                        checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
-                      )
-                    }
-                  />
-                  {toolKey}
-                </label>
-              );
-            })}
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
+                <Wrench className="h-3 w-3" /> B08 Tools:
+              </span>
+              {admittedModules.map((mod) => {
+                const toolKey = mod.module_dir || mod.module_id;
+                const checked = enabledTools.includes(toolKey);
+                const isHitlGated = requireHitlAllTools || hitlToolSet.has(toolKey);
+                return (
+                  <label
+                    key={toolKey}
+                    className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition ${
+                      checked
+                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={checked}
+                      onChange={() =>
+                        setEnabledTools((prev) =>
+                          checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
+                        )
+                      }
+                    />
+                    {toolKey}
+                    {isHitlGated && <span className="ml-1 text-[9px] text-amber-300">HITL</span>}
+                  </label>
+                );
+              })}
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] text-slate-400">
+              <input
+                type="checkbox"
+                checked={requireHitlAllTools}
+                onChange={(e) => setRequireHitlAllTools(e.target.checked)}
+                className="accent-amber-500"
+              />
+              Approve all tool turns
+            </label>
           </div>
         )}
 
@@ -634,9 +802,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </form>
       </section>
 
-      {/* Right Pane: Branching Tree + Budget Meter + Tool Renderers */}
+      {/* Right Pane: Budget Meter + Tabbed DeerFlow Inspector (Branch Graph | Artifacts | Tool Inspector) */}
       <aside className="flex flex-col gap-4 lg:col-span-3">
-        {/* Live BP03 Grant Budget Meter */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -673,100 +840,103 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           )}
         </div>
 
-        {/* Branching Session Tree */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-              <GitBranch className="h-3.5 w-3.5 text-sky-400" />
-              Branch Tree (v{treeVersion})
-            </h3>
-            {canExecute && selectedSessionId && treeEntries.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleSwitchBranch(null)}
-                className="rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 hover:border-sky-400"
-              >
-                Reset Root
-              </button>
-            )}
+        <div className="flex flex-1 flex-col rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
+          <div className="mb-3 grid grid-cols-3 gap-1 rounded-lg bg-slate-950 p-1">
+            <button
+              type="button"
+              onClick={() => setInspectorTab('tree')}
+              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
+                inspectorTab === 'tree' ? 'bg-slate-800 text-sky-300' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <GitBranch className="h-3 w-3" />
+              Tree
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectorTab('artifacts')}
+              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
+                inspectorTab === 'artifacts' ? 'bg-slate-800 text-emerald-300' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <FileCode2 className="h-3 w-3" />
+              Artifacts ({allArtifacts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setInspectorTab('tools')}
+              className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-medium transition ${
+                inspectorTab === 'tools' ? 'bg-slate-800 text-amber-300' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Wrench className="h-3 w-3" />
+              Tools ({toolCards.length})
+            </button>
           </div>
-          <div className="max-h-56 space-y-1.5 overflow-y-auto">
-            {treeEntries.length === 0 ? (
-              <div className="text-xs text-slate-500">No tree entries yet.</div>
-            ) : (
-              treeEntries.map((entry) => {
-                const isActive = entry.entry_id === activeLeafId;
-                return (
-                  <div
-                    key={entry.entry_id}
-                    className={`rounded-lg border p-2 text-xs ${
-                      isActive
-                        ? 'border-sky-400/60 bg-sky-500/12'
-                        : 'border-slate-800 bg-slate-950/70'
-                    }`}
+
+          {inspectorTab === 'tree' && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] text-slate-400">
+                  v{treeVersion} · {treeEntries.length} nodes
+                </span>
+                {canExecute && selectedSessionId && treeEntries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSwitchBranch(null)}
+                    className="rounded border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 hover:border-sky-400"
                   >
-                    <div className="flex items-center justify-between gap-1 font-mono text-[10px]">
-                      <span className="truncate text-slate-200">
-                        {entry.role} · {entry.entry_id.slice(0, 12)}
-                      </span>
-                      {isActive ? (
-                        <span className="rounded bg-sky-500/20 px-1 text-sky-300">ACTIVE LEAF</span>
+                    Reset Root
+                  </button>
+                )}
+              </div>
+              <BranchTreeGraph
+                entries={treeEntries}
+                activeLeafId={activeLeafId}
+                canSwitch={canExecute}
+                onSwitchBranch={(id) => void handleSwitchBranch(id)}
+              />
+            </div>
+          )}
+
+          {inspectorTab === 'artifacts' && (
+            <ArtifactsPanel
+              artifacts={allArtifacts}
+              selectedId={selectedArtifactId}
+              onSelect={setSelectedArtifactId}
+            />
+          )}
+
+          {inspectorTab === 'tools' && (
+            <div className="max-h-80 space-y-2 overflow-y-auto">
+              {toolCards.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  HITL approval decisions, tool invocations, and custom plugin renderers appear here.
+                </div>
+              ) : (
+                toolCards.map((card) => {
+                  const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
+                  return (
+                    <div key={card.id}>
+                      {customRenderer ? (
+                        customRenderer.render({ toolName: card.toolName, payload: card.payload })
                       ) : (
-                        canExecute && (
-                          <button
-                            type="button"
-                            onClick={() => void handleSwitchBranch(entry.entry_id)}
-                            className="rounded border border-slate-700 px-1.5 py-0.5 text-slate-300 hover:border-sky-400 hover:text-sky-200"
-                          >
-                            Switch
-                          </button>
-                        )
+                        <div className="rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-[11px]">
+                          <div className="mb-1 flex justify-between text-amber-300">
+                            <span>{card.toolName}</span>
+                            <span>{card.status}</span>
+                          </div>
+                          <pre className="max-h-28 overflow-auto text-[10px] text-slate-300">
+                            {JSON.stringify(card.payload, null, 2)}
+                          </pre>
+                        </div>
                       )}
                     </div>
-                    {entry.content && (
-                      <div className="mt-1 truncate text-[11px] text-slate-400">{entry.content}</div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Plugin-Extensible Tool Result Inspector */}
-        <div className="flex-1 rounded-xl border border-slate-800 bg-slate-900/85 p-3.5">
-          <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300">
-            <Wrench className="h-3.5 w-3.5 text-amber-400" />
-            Tool Inspector ({studioConfig.plugins.length} plugins)
-          </h3>
-          <div className="max-h-60 space-y-2 overflow-y-auto">
-            {toolCards.length === 0 ? (
-              <div className="text-xs text-slate-500">
-                Tool call inputs and custom plugin renderers appear here during governed tool turns.
-              </div>
-            ) : (
-              toolCards.map((card) => {
-                const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
-                return (
-                  <div key={card.id}>
-                    {customRenderer ? (
-                      customRenderer.render({ toolName: card.toolName, payload: card.payload })
-                    ) : (
-                      <div className="rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-[11px]">
-                        <div className="mb-1 flex justify-between text-amber-300">
-                          <span>{card.toolName}</span>
-                          <span>{card.status}</span>
-                        </div>
-                        <pre className="max-h-28 overflow-auto text-[10px] text-slate-300">
-                          {JSON.stringify(card.payload, null, 2)}
-                        </pre>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
       </aside>
     </div>

@@ -19,7 +19,10 @@ import asyncio
 import concurrent.futures
 from datetime import datetime, timezone
 import hashlib
+import ipaddress
 import json
+import math
+import os
 from pathlib import Path
 import re
 import secrets
@@ -56,6 +59,42 @@ DEFAULT_TENANT_METADATA: Mapping[str, Any] = {
 }
 
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
+_ENV_VAR_RE = re.compile(r'^[A-Z][A-Z0-9_]{1,63}\Z')
+_MODEL_PATTERN_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,126}\*?\Z')
+_PROVIDER_KINDS: Tuple[str, ...] = ('openai_compat', 'stub')
+_LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
+ALLOWED_PROVIDER_KEY_ENV_VARS_ENV = 'VERONICA_ALLOWED_PROVIDER_KEY_ENV_VARS'
+_FORBIDDEN_ENV_PREFIXES: Tuple[str, ...] = (
+    'VERONICA_INTERSERVICE_',
+    'VERONICA_CONTROL_PLANE_',
+    'VERONICA_AGENT_',
+    'VERONICA_ED25519_',
+    'VERONICA_HMAC_',
+    'VERONICA_POSTGRES_',
+    'STUDIO_',
+    'AWS_',
+    'GCP_',
+    'AZURE_',
+    'PG',
+    'POSTGRES_',
+    'DATABASE_',
+    'DB_',
+    'SSH_',
+    'GITHUB_',
+    'GITLAB_',
+)
+_FORBIDDEN_ENV_TOKENS: Tuple[str, ...] = (
+    'SECRET',
+    'PASSWORD',
+    'PASSWD',
+    'PRIVATE_KEY',
+    'DSN',
+    'COOKIE',
+    'SESSION',
+    'CREDENTIAL',
+)
+_ALLOWED_ENV_SUFFIXES: Tuple[str, ...] = ('_API_KEY', '_LLM_KEY')
+_ALLOWED_ENV_PREFIX = 'VERONICA_LLM_KEY_'
 _MAX_DISPLAY_NAME_LEN = 128
 _MAX_REASON_LEN = 256
 _MAX_METADATA_JSON_BYTES = 16384
@@ -322,8 +361,202 @@ class ControlPlaneStorePort(Protocol):
     ) -> dict:
         ...
 
+    def create_model_provider(
+        self,
+        *,
+        provider_id: str,
+        display_name: str,
+        provider_kind: str,
+        base_url: str = '',
+        api_key_env_var: str = '',
+        models: List[str],
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        timeout_seconds: float = 30.0,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def get_model_provider(self, provider_id: str) -> Optional[dict]:
+        ...
+
+    def list_model_providers(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        ...
+
+    def update_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        base_url: Optional[str] = None,
+        api_key_env_var: Optional[str] = None,
+        models: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        timeout_seconds: Optional[float] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def delete_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        ...
+
+    def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
+        ...
+
     def close(self) -> None:
         ...
+
+
+def _validate_provider_kind(kind: object) -> str:
+    if not isinstance(kind, str) or kind not in _PROVIDER_KINDS:
+        raise ValueError(f'control-plane-invalid-provider-kind:{kind}')
+    return kind
+
+
+def _validate_provider_base_url(kind: str, raw_url: object) -> str:
+    if kind == 'stub':
+        if raw_url is None or raw_url == '':
+            return ''
+        if not isinstance(raw_url, str):
+            raise ValueError('control-plane-invalid-provider-base-url')
+        return ''
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        raise ValueError('control-plane-provider-base-url-required')
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw_url.strip()):
+        raise ValueError('control-plane-unsafe-provider-base-url')
+    cleaned = raw_url.strip().rstrip('/')
+    parsed = urlparse.urlsplit(cleaned)
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError('control-plane-unsafe-provider-base-url') from exc
+    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError('control-plane-unsafe-provider-base-url')
+    host = parsed.hostname.lower()
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None and (ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast):
+        raise ValueError('control-plane-provider-forbidden-ip')
+    if parsed.scheme == 'https':
+        return cleaned
+    if parsed.scheme == 'http' and host in _LOOPBACK_HOSTS:
+        return cleaned
+    raise ValueError('control-plane-provider-cleartext-http-rejected')
+
+
+def validate_provider_api_key_env_var(raw: object) -> str:
+    """Validate that `api_key_env_var` is a safe LLM key env var name (blocks internal/infra secrets)."""
+    if raw is None or raw == '':
+        return ''
+    if not isinstance(raw, str):
+        raise ValueError('control-plane-invalid-api-key-env-var')
+    cleaned = raw.strip()
+    if not cleaned:
+        return ''
+    if _ENV_VAR_RE.fullmatch(cleaned) is None:
+        raise ValueError('control-plane-invalid-api-key-env-var')
+    if any(cleaned.startswith(pref) for pref in _FORBIDDEN_ENV_PREFIXES):
+        raise ValueError('control-plane-forbidden-api-key-env-var')
+    if any(tok in cleaned for tok in _FORBIDDEN_ENV_TOKENS):
+        raise ValueError('control-plane-forbidden-api-key-env-var')
+    explicit_allow = os.environ.get(ALLOWED_PROVIDER_KEY_ENV_VARS_ENV, '').strip()
+    if explicit_allow:
+        allowed_set = {x.strip() for x in explicit_allow.split(',') if x.strip()}
+        if cleaned not in allowed_set:
+            raise ValueError('control-plane-api-key-env-var-not-allowlisted')
+        return cleaned
+    if not (cleaned.startswith(_ALLOWED_ENV_PREFIX) or cleaned.endswith(_ALLOWED_ENV_SUFFIXES)):
+        raise ValueError('control-plane-forbidden-api-key-env-var')
+    return cleaned
+
+
+_validate_api_key_env_var = validate_provider_api_key_env_var
+
+
+def _validate_provider_models(raw: object) -> List[str]:
+    if not isinstance(raw, list) or not raw or len(raw) > 64:
+        raise ValueError('control-plane-invalid-provider-models')
+    out: List[str] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, str):
+            raise ValueError('control-plane-invalid-provider-models')
+        cleaned = item.strip()
+        if not cleaned or _MODEL_PATTERN_RE.fullmatch(cleaned) is None:
+            raise ValueError(f'control-plane-invalid-model-pattern:{item}')
+        if cleaned not in seen:
+            seen.add(cleaned)
+            out.append(cleaned)
+    return out
+
+
+def _validate_timeout_seconds(raw: object) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        raise ValueError('control-plane-invalid-provider-timeout')
+    val = float(raw)
+    if not math.isfinite(val) or val < 1.0 or val > 300.0:
+        raise ValueError('control-plane-invalid-provider-timeout')
+    return val
+
+
+def _validate_optional_tenant_scope(raw: object) -> str:
+    if raw is None or raw == '':
+        return ''
+    return _validate_id(raw, 'tenant_scope')
+
+
+def _match_model_score(patterns: List[str], model: str) -> int:
+    best = 0
+    for pat in patterns:
+        if pat == model:
+            return 3
+        if pat.endswith('*'):
+            prefix = pat[:-1]
+            if model.startswith(prefix):
+                best = max(best, 2 if prefix else 1)
+    return best
+
+
+def _select_best_provider(providers: List[dict], *, tenant_id: str, model: str) -> Optional[dict]:
+    best_key: Optional[Tuple[int, int, str]] = None
+    best_rec: Optional[dict] = None
+    for rec in providers:
+        if not rec.get('enabled'):
+            continue
+        scope = rec.get('tenant_scope')
+        if scope is not None and scope != tenant_id:
+            continue
+        score = _match_model_score(rec.get('models', []), model)
+        if score <= 0:
+            continue
+        scope_rank = 1 if scope == tenant_id else 0
+        # Higher scope_rank wins, higher match score wins, deterministic lowest provider_id tiebreak.
+        cand_key = (scope_rank, score, '')
+        if best_key is None or (scope_rank, score) > (best_key[0], best_key[1]) or (
+            (scope_rank, score) == (best_key[0], best_key[1]) and rec['provider_id'] < best_rec['provider_id']  # type: ignore[index]
+        ):
+            best_key = cand_key
+            best_rec = rec
+    return best_rec
 
 
 def _ensure_no_symlink_path(path: Path, label: str) -> None:
@@ -446,6 +679,24 @@ class SqliteControlPlaneStore:
                 )
                 self._conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_cp_audit_tenant_seq ON control_plane_audit (tenant_id, seq)'
+                )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS model_providers (
+                        provider_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        provider_kind TEXT NOT NULL CHECK (provider_kind IN ('openai_compat', 'stub')),
+                        base_url TEXT NOT NULL DEFAULT '',
+                        api_key_env_var TEXT NOT NULL DEFAULT '',
+                        models_json TEXT NOT NULL,
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+                        timeout_seconds REAL NOT NULL DEFAULT 30.0,
+                        version INTEGER NOT NULL CHECK (version >= 1),
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
                 self._conn.execute('COMMIT')
             except Exception:
@@ -1003,6 +1254,274 @@ class SqliteControlPlaneStore:
                 'next_cursor': next_cursor,
             }
 
+    @staticmethod
+    def _provider_row_to_dict(row: tuple) -> dict:
+        scope = str(row[6])
+        return {
+            'provider_id': str(row[0]),
+            'display_name': str(row[1]),
+            'provider_kind': str(row[2]),
+            'base_url': str(row[3]),
+            'api_key_env_var': str(row[4]),
+            'models': json.loads(str(row[5])),
+            'tenant_scope': scope if scope else None,
+            'enabled': bool(int(row[7])),
+            'timeout_seconds': float(row[8]),
+            'version': int(row[9]),
+            'created_at': str(row[10]),
+            'updated_at': str(row[11]),
+        }
+
+    def create_model_provider(
+        self,
+        *,
+        provider_id: str,
+        display_name: str,
+        provider_kind: str,
+        base_url: str = '',
+        api_key_env_var: str = '',
+        models: List[str],
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        timeout_seconds: float = 30.0,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        d_name = _validate_display_name(display_name)
+        kind = _validate_provider_kind(provider_kind)
+        clean_url = _validate_provider_base_url(kind, base_url)
+        clean_env = _validate_api_key_env_var(api_key_env_var)
+        clean_models = _validate_provider_models(models)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-provider-enabled')
+        timeout = _validate_timeout_seconds(timeout_seconds)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                existing = self._conn.execute(
+                    'SELECT provider_id FROM model_providers WHERE provider_id = ?',
+                    (p_id,),
+                ).fetchone()
+                if existing is not None:
+                    raise ControlPlaneConflictError(f'provider-already-exists:{p_id}')
+                self._conn.execute(
+                    """
+                    INSERT INTO model_providers (
+                        provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                        models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                    """,
+                    (
+                        p_id, d_name, kind, clean_url, clean_env,
+                        _canonical_json(clean_models), scope, 1 if enabled else 0, timeout, now, now,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=scope or None,
+                    actor_principal_id=actor_id,
+                    action='provider.create',
+                    request_digest=request_digest,
+                    payload={'provider_id': p_id, 'provider_kind': kind, 'tenant_scope': scope or None, 'version': 1},
+                )
+                row = self._conn.execute(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM model_providers WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert row is not None
+                return self._provider_row_to_dict(row)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def get_model_provider(self, provider_id: str) -> Optional[dict]:
+        p_id = _validate_id(provider_id, 'provider_id')
+        with self._lock:
+            self._require_open()
+            row = self._conn.execute(
+                """
+                SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                FROM model_providers WHERE provider_id = ?
+                """,
+                (p_id,),
+            ).fetchone()
+            return self._provider_row_to_dict(row) if row is not None else None
+
+    def list_model_providers(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+        with self._lock:
+            self._require_open()
+            clauses: List[str] = []
+            params: List[Any] = []
+            if scope_filter is not None:
+                clauses.append('tenant_scope = ?')
+                params.append(scope_filter)
+            if enabled_only:
+                clauses.append('enabled = 1')
+            where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+            rows = self._conn.execute(
+                f"""
+                SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                FROM model_providers {where_sql}
+                ORDER BY provider_id ASC
+                """,
+                tuple(params),
+            ).fetchall()
+            return [self._provider_row_to_dict(r) for r in rows]
+
+    def update_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        base_url: Optional[str] = None,
+        api_key_env_var: Optional[str] = None,
+        models: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        timeout_seconds: Optional[float] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM model_providers WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                cur = self._provider_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                new_url = _validate_provider_base_url(cur['provider_kind'], base_url) if base_url is not None else cur['base_url']
+                new_env = _validate_api_key_env_var(api_key_env_var) if api_key_env_var is not None else cur['api_key_env_var']
+                new_models = _validate_provider_models(models) if models is not None else cur['models']
+                if enabled is not None and type(enabled) is not bool:
+                    raise ValueError('control-plane-invalid-provider-enabled')
+                new_enabled = enabled if enabled is not None else cur['enabled']
+                new_timeout = _validate_timeout_seconds(timeout_seconds) if timeout_seconds is not None else cur['timeout_seconds']
+                new_ver = cur['version'] + 1
+                now = _utc_now_iso()
+                self._conn.execute(
+                    """
+                    UPDATE model_providers
+                    SET display_name = ?, base_url = ?, api_key_env_var = ?, models_json = ?,
+                        enabled = ?, timeout_seconds = ?, version = ?, updated_at = ?
+                    WHERE provider_id = ? AND version = ?
+                    """,
+                    (
+                        new_display, new_url, new_env, _canonical_json(new_models),
+                        1 if new_enabled else 0, new_timeout, new_ver, now, p_id, expected_version,
+                    ),
+                )
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='provider.update',
+                    request_digest=request_digest,
+                    payload={'provider_id': p_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                )
+                updated = self._conn.execute(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM model_providers WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                self._conn.execute('COMMIT')
+                assert updated is not None
+                return self._provider_row_to_dict(updated)
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def delete_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._conn.execute(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM model_providers WHERE provider_id = ?
+                    """,
+                    (p_id,),
+                ).fetchone()
+                if row is None:
+                    raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                cur = self._provider_row_to_dict(row)
+                if cur['version'] != expected_version:
+                    raise ControlPlaneConflictError(
+                        f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
+                    )
+                self._conn.execute('DELETE FROM model_providers WHERE provider_id = ? AND version = ?', (p_id, expected_version))
+                self._append_audit_in_tx(
+                    tenant_id=cur['tenant_scope'],
+                    actor_principal_id=actor_id,
+                    action='provider.delete',
+                    request_digest=request_digest,
+                    payload={'provider_id': p_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                )
+                self._conn.execute('COMMIT')
+                return {'deleted': True, 'provider_id': p_id, 'deleted_version': cur['version']}
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+
+    def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
+        t_id = _validate_id(tenant_id, 'tenant_id')
+        if not isinstance(model, str) or not model.strip():
+            return None
+        providers = self.list_model_providers(enabled_only=True)
+        return _select_best_provider(providers, tenant_id=t_id, model=model.strip())
+
     def close(self) -> None:
         with self._lock:
             if not self._closed:
@@ -1105,6 +1624,24 @@ class PostgresControlPlaneStore:
                 )
                 await conn.execute(
                     'CREATE INDEX IF NOT EXISTS idx_veronica_cp_audit_tenant_seq ON veronica_cp_audit (tenant_id, seq)'
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_model_providers (
+                        provider_id TEXT PRIMARY KEY,
+                        display_name TEXT NOT NULL,
+                        provider_kind TEXT NOT NULL CHECK (provider_kind IN ('openai_compat', 'stub')),
+                        base_url TEXT NOT NULL DEFAULT '',
+                        api_key_env_var TEXT NOT NULL DEFAULT '',
+                        models_json TEXT NOT NULL,
+                        tenant_scope TEXT NOT NULL DEFAULT '',
+                        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                        timeout_seconds DOUBLE PRECISION NOT NULL DEFAULT 30.0,
+                        version BIGINT NOT NULL CHECK (version >= 1),
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    )
+                    """
                 )
 
     def _require_open(self) -> None:
@@ -1679,6 +2216,279 @@ class PostgresControlPlaneStore:
         with self._lock:
             self._require_open()
             return self._run(_op())
+
+    @staticmethod
+    def _provider_row_to_dict(row: Any) -> dict:
+        scope = str(row['tenant_scope'])
+        return {
+            'provider_id': str(row['provider_id']),
+            'display_name': str(row['display_name']),
+            'provider_kind': str(row['provider_kind']),
+            'base_url': str(row['base_url']),
+            'api_key_env_var': str(row['api_key_env_var']),
+            'models': json.loads(str(row['models_json'])),
+            'tenant_scope': scope if scope else None,
+            'enabled': bool(row['enabled']),
+            'timeout_seconds': float(row['timeout_seconds']),
+            'version': int(row['version']),
+            'created_at': str(row['created_at']),
+            'updated_at': str(row['updated_at']),
+        }
+
+    def create_model_provider(
+        self,
+        *,
+        provider_id: str,
+        display_name: str,
+        provider_kind: str,
+        base_url: str = '',
+        api_key_env_var: str = '',
+        models: List[str],
+        tenant_scope: Optional[str] = None,
+        enabled: bool = True,
+        timeout_seconds: float = 30.0,
+        actor: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        d_name = _validate_display_name(display_name)
+        kind = _validate_provider_kind(provider_kind)
+        clean_url = _validate_provider_base_url(kind, base_url)
+        clean_env = _validate_api_key_env_var(api_key_env_var)
+        clean_models = _validate_provider_models(models)
+        scope = _validate_optional_tenant_scope(tenant_scope)
+        if type(enabled) is not bool:
+            raise ValueError('control-plane-invalid-provider-enabled')
+        timeout = _validate_timeout_seconds(timeout_seconds)
+        actor_id = _validate_id(actor, 'actor')
+        now = _utc_now_iso()
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    existing = await conn.fetchrow(
+                        'SELECT provider_id FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE',
+                        p_id,
+                    )
+                    if existing is not None:
+                        raise ControlPlaneConflictError(f'provider-already-exists:{p_id}')
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_cp_model_providers (
+                            provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                            models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $10)
+                        RETURNING provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        """,
+                        p_id, d_name, kind, clean_url, clean_env,
+                        _canonical_json(clean_models), scope, enabled, timeout, now,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=scope or None,
+                        actor_principal_id=actor_id,
+                        action='provider.create',
+                        request_digest=request_digest,
+                        payload={'provider_id': p_id, 'provider_kind': kind, 'tenant_scope': scope or None, 'version': 1},
+                    )
+                    return self._provider_row_to_dict(row)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def get_model_provider(self, provider_id: str) -> Optional[dict]:
+        p_id = _validate_id(provider_id, 'provider_id')
+
+        async def _op() -> Optional[dict]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM veronica_cp_model_providers WHERE provider_id = $1
+                    """,
+                    p_id,
+                )
+                return self._provider_row_to_dict(row) if row is not None else None
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_model_providers(
+        self,
+        *,
+        tenant_scope: Optional[str] = None,
+        enabled_only: bool = False,
+    ) -> List[dict]:
+        scope_filter = _validate_id(tenant_scope, 'tenant_scope') if tenant_scope is not None else None
+
+        async def _op() -> List[dict]:
+            async with self._pool.acquire() as conn:
+                clauses: List[str] = []
+                params: List[Any] = []
+                if scope_filter is not None:
+                    params.append(scope_filter)
+                    clauses.append(f'tenant_scope = ${len(params)}')
+                if enabled_only:
+                    clauses.append('enabled = TRUE')
+                where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+                rows = await conn.fetch(
+                    f"""
+                    SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                    FROM veronica_cp_model_providers {where_sql}
+                    ORDER BY provider_id ASC
+                    """,
+                    *params,
+                )
+                return [self._provider_row_to_dict(r) for r in rows]
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def update_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        display_name: Optional[str] = None,
+        base_url: Optional[str] = None,
+        api_key_env_var: Optional[str] = None,
+        models: Optional[List[str]] = None,
+        enabled: Optional[bool] = None,
+        timeout_seconds: Optional[float] = None,
+        actor: str,
+        reason: str = '',
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=False)
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE
+                        """,
+                        p_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                    cur = self._provider_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    new_display = _validate_display_name(display_name) if display_name is not None else cur['display_name']
+                    new_url = _validate_provider_base_url(cur['provider_kind'], base_url) if base_url is not None else cur['base_url']
+                    new_env = _validate_api_key_env_var(api_key_env_var) if api_key_env_var is not None else cur['api_key_env_var']
+                    new_models = _validate_provider_models(models) if models is not None else cur['models']
+                    if enabled is not None and type(enabled) is not bool:
+                        raise ValueError('control-plane-invalid-provider-enabled')
+                    new_enabled = enabled if enabled is not None else cur['enabled']
+                    new_timeout = _validate_timeout_seconds(timeout_seconds) if timeout_seconds is not None else cur['timeout_seconds']
+                    new_ver = cur['version'] + 1
+                    now = _utc_now_iso()
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE veronica_cp_model_providers
+                        SET display_name = $1, base_url = $2, api_key_env_var = $3, models_json = $4,
+                            enabled = $5, timeout_seconds = $6, version = $7, updated_at = $8
+                        WHERE provider_id = $9 AND version = $10
+                        RETURNING provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        """,
+                        new_display, new_url, new_env, _canonical_json(new_models),
+                        new_enabled, new_timeout, new_ver, now, p_id, expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='provider.update',
+                        request_digest=request_digest,
+                        payload={'provider_id': p_id, 'old_version': cur['version'], 'new_version': new_ver, 'reason': clean_reason},
+                    )
+                    return self._provider_row_to_dict(updated)
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def delete_model_provider(
+        self,
+        *,
+        provider_id: str,
+        expected_version: int,
+        actor: str,
+        reason: str,
+        request_digest: str,
+    ) -> dict:
+        p_id = _validate_id(provider_id, 'provider_id')
+        actor_id = _validate_id(actor, 'actor')
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('control-plane-invalid-expected-version')
+        clean_reason = _validate_reason(reason, required=True)
+
+        async def _op() -> dict:
+            p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
+                    row = await conn.fetchrow(
+                        """
+                        SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                        FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE
+                        """,
+                        p_id,
+                    )
+                    if row is None:
+                        raise ControlPlaneNotFoundError(f'provider-not-found:{p_id}')
+                    cur = self._provider_row_to_dict(row)
+                    if cur['version'] != expected_version:
+                        raise ControlPlaneConflictError(
+                            f'provider-version-conflict:{p_id}:expected={expected_version}:actual={cur["version"]}'
+                        )
+                    await conn.execute(
+                        'DELETE FROM veronica_cp_model_providers WHERE provider_id = $1 AND version = $2',
+                        p_id,
+                        expected_version,
+                    )
+                    await self._append_audit_in_tx(
+                        conn,
+                        tenant_id=cur['tenant_scope'],
+                        actor_principal_id=actor_id,
+                        action='provider.delete',
+                        request_digest=request_digest,
+                        payload={'provider_id': p_id, 'deleted_version': cur['version'], 'reason': clean_reason},
+                    )
+                    return {'deleted': True, 'provider_id': p_id, 'deleted_version': cur['version']}
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
+        t_id = _validate_id(tenant_id, 'tenant_id')
+        if not isinstance(model, str) or not model.strip():
+            return None
+        providers = self.list_model_providers(enabled_only=True)
+        return _select_best_provider(providers, tenant_id=t_id, model=model.strip())
 
     def close(self) -> None:
         with self._lock:

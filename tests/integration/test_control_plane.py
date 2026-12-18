@@ -837,6 +837,343 @@ class TestEnterpriseControlPlane(unittest.TestCase):
         finally:
             store.close()
 
+    def test_model_provider_registry_routing_probe_and_policy_version(self) -> None:
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        import threading
+
+        seen_auth: list[str] = []
+
+        class _MockOpenAi(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                if self.path.endswith('/models'):
+                    seen_auth.append(self.headers.get('Authorization', ''))
+                    body = json.dumps({'object': 'list', 'data': [{'id': 'deepseek-chat'}, {'id': 'deepseek-reasoner'}]}).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+            def do_POST(self):
+                if self.path.endswith('/chat/completions'):
+                    length = int(self.headers.get('Content-Length', '0'))
+                    req_doc = json.loads(self.rfile.read(length).decode('utf-8'))
+                    seen_auth.append(self.headers.get('Authorization', ''))
+                    resp_doc = {
+                        'id': 'chatcmpl-mock-1',
+                        'object': 'chat.completion',
+                        'model': req_doc.get('model', 'deepseek-chat'),
+                        'choices': [{
+                            'index': 0,
+                            'message': {'role': 'assistant', 'content': 'Routed via dynamic provider!'},
+                            'finish_reason': 'stop',
+                        }],
+                        'usage': {'prompt_tokens': 12, 'completion_tokens': 6, 'total_tokens': 18},
+                    }
+                    body = json.dumps(resp_doc).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(404)
+                self.end_headers()
+
+        srv = HTTPServer(('127.0.0.1', 0), _MockOpenAi)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        env_key = 'VERONICA_LLM_KEY_MOCK_ROUTING'
+        os.environ.pop(env_key, None)
+
+        with tempfile.TemporaryDirectory() as td:
+            rt, app = self._make_stack(Path(td), with_tenant_rbac=True)
+            try:
+                # Cleartext non-loopback rejected (400)
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'bad-http',
+                        'display_name': 'Bad HTTP',
+                        'provider_kind': 'openai_compat',
+                        'base_url': 'http://api.example.com/v1',
+                        'models': ['gpt-4o'],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                # IMDS link-local IP rejected (400)
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'bad-imds',
+                        'display_name': 'Bad IMDS',
+                        'provider_kind': 'openai_compat',
+                        'base_url': 'https://169.254.169.254/v1',
+                        'models': ['gpt-4o'],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                # Plaintext secret rejected as api_key_env_var (400)
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'bad-key',
+                        'display_name': 'Bad Key',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{port}/v1',
+                        'api_key_env_var': 'sk-live-secret-plaintext',
+                        'models': ['deepseek-*'],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                # Internal/cloud secret env vars blocked from exfiltration (400)
+                for forbidden_var in ('VERONICA_INTERSERVICE_SECRET', 'AWS_SECRET_ACCESS_KEY'):
+                    st, _ = _json_req(
+                        app,
+                        'POST',
+                        '/v1/platform/providers',
+                        principal_id='plat-admin',
+                        payload={
+                            'provider_id': 'bad-exfil',
+                            'display_name': 'Bad Exfil',
+                            'provider_kind': 'openai_compat',
+                            'base_url': f'http://127.0.0.1:{port}/v1',
+                            'api_key_env_var': forbidden_var,
+                            'models': ['deepseek-*'],
+                        },
+                    )
+                    self.assertEqual(st, 400)
+
+                # Unknown plaintext api_key field rejected fail-closed (400)
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'bad-raw-field',
+                        'display_name': 'Bad Raw Field',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{port}/v1',
+                        'api_key': 'sk-must-never-be-accepted',
+                        'models': ['deepseek-*'],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                # Keyless local Ollama/vLLM provider (empty api_key_env_var) works for probe & live turn
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'ollama-local',
+                        'display_name': 'Ollama Local',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{port}/v1',
+                        'api_key_env_var': '',
+                        'models': ['llama3-*'],
+                    },
+                )
+                self.assertEqual(st, 201)
+                st, pr_keyless = _json_req(
+                    app, 'POST', '/v1/platform/providers/ollama-local/health', principal_id='plat-auditor', payload={}
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(pr_keyless['probe']['reachable'])
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/tenants/acme/agent/grants',
+                    principal_id='alice',
+                    tenant_id='acme',
+                    payload={'grant_id': 'g-ollama', 'allowed_models': ['llama3-8b'], 'budget_token_limit': 500},
+                )
+                self.assertEqual(st, 200)
+                st, turn_keyless = _json_req(
+                    app,
+                    'POST',
+                    '/v1/tenants/acme/agent/turns',
+                    principal_id='alice',
+                    tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-ollama',
+                        'work_order_id': 'wo-ollama',
+                        'model': 'llama3-8b',
+                        'messages': [{'role': 'user', 'content': 'ping local'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(turn_keyless['response']['provider_id'], 'ollama-local')
+                self.assertIn('', seen_auth)
+
+                # Register valid global provider pointing to local loopback mock OpenAI
+                st, created = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'deepseek-mock',
+                        'display_name': 'DeepSeek Mock',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{port}/v1',
+                        'api_key_env_var': env_key,
+                        'models': ['deepseek-*'],
+                    },
+                )
+                self.assertEqual(st, 201)
+                self.assertFalse(created['provider']['api_key_configured'])
+
+                # Probe fails cleanly while env var is unset
+                st, pr_miss = _json_req(
+                    app, 'POST', '/v1/platform/providers/deepseek-mock/health', principal_id='plat-auditor', payload={}
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(pr_miss['probe']['reachable'])
+                self.assertEqual(pr_miss['probe']['error'], 'api-key-env-missing')
+
+                # Set env var -> probe succeeds + live turn routes through provider!
+                os.environ[env_key] = 'test-bearer-secret-999'
+                st, pr_ok = _json_req(
+                    app, 'POST', '/v1/platform/providers/deepseek-mock/health', principal_id='plat-auditor', payload={}
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(pr_ok['probe']['reachable'])
+                self.assertEqual(pr_ok['probe']['model_count'], 2)
+
+                # Issue grant & execute turn -> dynamically routed to deepseek-mock
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/tenants/acme/agent/grants',
+                    principal_id='alice',
+                    tenant_id='acme',
+                    payload={'grant_id': 'g-route', 'allowed_models': ['deepseek-chat'], 'budget_token_limit': 500},
+                )
+                self.assertEqual(st, 200)
+
+                st, turn = _json_req(
+                    app,
+                    'POST',
+                    '/v1/tenants/acme/agent/turns',
+                    principal_id='alice',
+                    tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-route',
+                        'work_order_id': 'wo-route',
+                        'model': 'deepseek-chat',
+                        'messages': [{'role': 'user', 'content': 'ping'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(turn['response']['provider_id'], 'deepseek-mock')
+                self.assertIn('Routed via dynamic provider!', turn['response']['content'])
+                self.assertIn('Bearer test-bearer-secret-999', seen_auth)
+
+                # Tenant-scoped override provider wins over global
+                st, _ = _json_req(
+                    app,
+                    'POST',
+                    '/v1/platform/providers',
+                    principal_id='plat-admin',
+                    payload={
+                        'provider_id': 'acme-stub-override',
+                        'display_name': 'Acme Override',
+                        'provider_kind': 'stub',
+                        'models': ['deepseek-chat'],
+                        'tenant_scope': 'acme',
+                    },
+                )
+                self.assertEqual(st, 201)
+
+                st, turn2 = _json_req(
+                    app,
+                    'POST',
+                    '/v1/tenants/acme/agent/turns',
+                    principal_id='alice',
+                    tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-route',
+                        'work_order_id': 'wo-route-2',
+                        'model': 'deepseek-chat',
+                        'messages': [{'role': 'user', 'content': 'ping2'}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(turn2['response']['provider_id'], 'acme-stub-override')
+
+                # PATCH CAS + DELETE provider
+                st, _ = _json_req(
+                    app,
+                    'PATCH',
+                    '/v1/platform/providers/deepseek-mock',
+                    principal_id='plat-admin',
+                    payload={'expected_version': 99, 'enabled': False},
+                )
+                self.assertEqual(st, 409)
+
+                st, upd = _json_req(
+                    app,
+                    'PATCH',
+                    '/v1/platform/providers/deepseek-mock',
+                    principal_id='plat-admin',
+                    payload={'expected_version': 1, 'enabled': False, 'reason': 'maintenance'},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(upd['provider']['enabled'])
+
+                st, deleted = _json_req(
+                    app,
+                    'DELETE',
+                    '/v1/platform/providers/deepseek-mock',
+                    principal_id='plat-admin',
+                    payload={'expected_version': 2, 'reason': 'decommission'},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(deleted['deleted'])
+
+                # RBAC whoami exposes policy_version and increments on PUT
+                st, w0 = _json_req(app, 'GET', '/v1/tenants/acme/rbac/whoami', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertEqual(w0['policy_version'], 0)
+                st, _ = _json_req(
+                    app,
+                    'PUT',
+                    '/v1/platform/tenants/acme/rbac/policy',
+                    principal_id='plat-admin',
+                    payload={'expected_version': 0, 'bindings': {'alice': ['tenant_admin']}, 'reason': 'ver-bump'},
+                )
+                self.assertEqual(st, 200)
+                st, w1 = _json_req(app, 'GET', '/v1/tenants/acme/rbac/whoami', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertEqual(w1['policy_version'], 1)
+            finally:
+                os.environ.pop(env_key, None)
+                rt.close()
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == '__main__':
     unittest.main()

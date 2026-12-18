@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
-import { createHash, createHmac, generateKeyPairSync, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign as cryptoSign, verify as cryptoVerify } from 'node:crypto';
 import test from 'node:test';
+
+import { verifyJwtWithJwk, type JwksKeyEntry } from '../server/auth/jwksVerifier.ts';
+import { createOidcTransaction, verifyOidcTransactionFromRequest } from '../server/auth/oidcTransaction.ts';
 
 import {
   CSRF_HEADER_NAME,
@@ -15,6 +18,7 @@ import {
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '../server/veronica/identityBinding.ts';
 import { signVeronicaV2Headers } from '../server/veronica/signer.ts';
 import { defineStudioConfig, resolveToolResultRenderer } from '../plugins/registry.ts';
+import { DEFAULT_HITL_APPROVAL_TOOLS, findGatedToolsInPayload } from '../studio.policy.ts';
 
 const TEST_HMAC_SECRET = 'veronica-web-studio-test-secret-0123456789';
 const SESSION_KEY = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8');
@@ -271,4 +275,225 @@ test('Cookie parser ignores malformed percent-encoding and production cookies en
     if (prevAllow === undefined) delete process.env.STUDIO_ALLOW_INSECURE_HTTP_COOKIE;
     else process.env.STUDIO_ALLOW_INSECURE_HTTP_COOKIE = prevAllow;
   }
+});
+
+test('Native JWKS verifier validates RS256/ES256/EdDSA ID tokens and rejects alg confusion/expiry/nonce mismatch', () => {
+  const now = 1700001000;
+  const basePayload = {
+    iss: 'https://idp.example.com',
+    aud: 'veronica-studio-client',
+    sub: 'alice',
+    tenant_id: 'acme',
+    nonce: 'nonce-xyz-123',
+    exp: now + 300,
+    iat: now - 10,
+  };
+
+  function makeSignedJwt(alg: 'RS256' | 'ES256' | 'EdDSA', keyPair: ReturnType<typeof generateKeyPairSync>, overrides?: Record<string, unknown>) {
+    const h = Buffer.from(JSON.stringify({ alg, typ: 'JWT', kid: `k-${alg}` })).toString('base64url');
+    const p = Buffer.from(JSON.stringify({ ...basePayload, ...(overrides ?? {}) })).toString('base64url');
+    const input = Buffer.from(`${h}.${p}`, 'utf8');
+    let sig: Buffer;
+    if (alg === 'RS256') {
+      sig = cryptoSign('sha256', input, keyPair.privateKey);
+    } else if (alg === 'ES256') {
+      sig = cryptoSign('sha256', input, { key: keyPair.privateKey, dsaEncoding: 'ieee-p1363' });
+    } else {
+      sig = cryptoSign(null, input, keyPair.privateKey);
+    }
+    return `${h}.${p}.${sig.toString('base64url')}`;
+  }
+
+  // RS256
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rsaJwk = { ...(rsa.publicKey.export({ format: 'jwk' }) as JwksKeyEntry), kid: 'k-RS256', use: 'sig' };
+  const rsaJwt = makeSignedJwt('RS256', rsa);
+  const rsaClaims = verifyJwtWithJwk(rsaJwt, rsaJwk, {
+    issuer: 'https://idp.example.com',
+    clientId: 'veronica-studio-client',
+    expectedNonce: 'nonce-xyz-123',
+    nowSeconds: now,
+  });
+  assert.equal(rsaClaims.sub, 'alice');
+
+  // ES256
+  const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const ecJwk = { ...(ec.publicKey.export({ format: 'jwk' }) as JwksKeyEntry), kid: 'k-ES256', use: 'sig' };
+  const ecJwt = makeSignedJwt('ES256', ec);
+  assert.equal(
+    verifyJwtWithJwk(ecJwt, ecJwk, {
+      issuer: 'https://idp.example.com',
+      clientId: 'veronica-studio-client',
+      expectedNonce: 'nonce-xyz-123',
+      nowSeconds: now,
+    }).tenant_id,
+    'acme',
+  );
+
+  // EdDSA
+  const ed = generateKeyPairSync('ed25519');
+  const edJwk = { ...(ed.publicKey.export({ format: 'jwk' }) as JwksKeyEntry), kid: 'k-EdDSA', use: 'sig' };
+  const edJwt = makeSignedJwt('EdDSA', ed);
+  assert.equal(
+    verifyJwtWithJwk(edJwt, edJwk, {
+      issuer: 'https://idp.example.com',
+      clientId: 'veronica-studio-client',
+      expectedNonce: 'nonce-xyz-123',
+      nowSeconds: now,
+    }).sub,
+    'alice',
+  );
+
+  // Reject nonce mismatch, expired token, and alg=none
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(edJwt, edJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'wrong-nonce',
+        nowSeconds: now,
+      }),
+    /nonce-mismatch/,
+  );
+  const expJwt = makeSignedJwt('EdDSA', ed, { exp: now - 120 });
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(expJwt, edJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /expired/,
+  );
+  const noneJwt = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(JSON.stringify(basePayload)).toString('base64url')}.sig`;
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(noneJwt, edJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /unsupported-alg/,
+  );
+
+  // Reject cross-family key confusion: RS256 with EC JWK, ES256 with RSA JWK, ES256 with P-384 JWK, and jwk.alg mismatch
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(rsaJwt, ecJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /key-type-mismatch/,
+  );
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(ecJwt, rsaJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /key-type-mismatch/,
+  );
+  const ec384 = generateKeyPairSync('ec', { namedCurve: 'secp384r1' });
+  const ec384Jwk = { ...(ec384.publicKey.export({ format: 'jwk' }) as JwksKeyEntry), kid: 'k-384', use: 'sig' };
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(ecJwt, ec384Jwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /key-type-mismatch/,
+  );
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(rsaJwt, { ...rsaJwk, alg: 'RS512' }, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /jwk-alg-mismatch/,
+  );
+
+  // OIDC Core §3.1.3.7: multi-audience ID token must carry matching azp; empty expectedNonce rejected
+  const multiAudNoAzp = makeSignedJwt('EdDSA', ed, { aud: ['veronica-studio-client', 'other-client'] });
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(multiAudNoAzp, edJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: 'nonce-xyz-123',
+        nowSeconds: now,
+      }),
+    /azp-mismatch/,
+  );
+  const multiAudGoodAzp = makeSignedJwt('EdDSA', ed, {
+    aud: ['veronica-studio-client', 'other-client'],
+    azp: 'veronica-studio-client',
+  });
+  assert.equal(
+    verifyJwtWithJwk(multiAudGoodAzp, edJwk, {
+      issuer: 'https://idp.example.com',
+      clientId: 'veronica-studio-client',
+      expectedNonce: 'nonce-xyz-123',
+      nowSeconds: now,
+    }).sub,
+    'alice',
+  );
+  assert.throws(
+    () =>
+      verifyJwtWithJwk(edJwt, edJwk, {
+        issuer: 'https://idp.example.com',
+        clientId: 'veronica-studio-client',
+        expectedNonce: '   ',
+        nowSeconds: now,
+      }),
+    /expected-nonce-required/,
+  );
+});
+
+test('Server-side HITL tool gate detects gated tools across allowed_tools and OpenAI/Veronica tool schemas', () => {
+  assert.deepEqual(
+    findGatedToolsInPayload({ allowed_tools: ['safe_tool', 'workspace_search_module'] }, DEFAULT_HITL_APPROVAL_TOOLS),
+    ['workspace_search_module'],
+  );
+  assert.deepEqual(
+    findGatedToolsInPayload(
+      { tools: [{ type: 'function', function: { name: 'json_policy_eval_module' } }] },
+      DEFAULT_HITL_APPROVAL_TOOLS,
+    ),
+    ['json_policy_eval_module'],
+  );
+  assert.deepEqual(
+    findGatedToolsInPayload({ tools: [{ name: 'safe_read_only' }] }, DEFAULT_HITL_APPROVAL_TOOLS),
+    [],
+  );
+});
+
+test('OIDC PKCE transaction cookie seals state/nonce/codeVerifier and rejects tampering', () => {
+  const { tx, codeChallenge, cookieHeader } = createOidcTransaction(SESSION_KEY);
+  const expectedChallenge = createHash('sha256').update(tx.codeVerifier, 'ascii').digest('base64url');
+  assert.equal(codeChallenge, expectedChallenge);
+
+  const cookiePair = cookieHeader.split(';')[0];
+  const req = new Request('http://localhost:3000/api/auth/oidc/callback', {
+    headers: { cookie: cookiePair },
+  });
+  const parsed = verifyOidcTransactionFromRequest(req, SESSION_KEY);
+  assert.ok(parsed);
+  assert.equal(parsed.state, tx.state);
+  assert.equal(parsed.nonce, tx.nonce);
+  assert.equal(parsed.codeVerifier, tx.codeVerifier);
+
+  const badReq = new Request('http://localhost:3000/api/auth/oidc/callback', {
+    headers: { cookie: `${cookiePair}tampered` },
+  });
+  assert.equal(verifyOidcTransactionFromRequest(badReq, SESSION_KEY), null);
 });

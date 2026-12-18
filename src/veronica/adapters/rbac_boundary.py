@@ -37,6 +37,8 @@ ALL_PLATFORM_PERMISSIONS: FrozenSet[str] = frozenset((
     'platform:audit:read',
     'platform:session:erase',
     'platform:health:read',
+    'platform:provider:read',
+    'platform:provider:write',
 ))
 
 PLATFORM_ROLES: Mapping[str, FrozenSet[str]] = {
@@ -47,6 +49,7 @@ PLATFORM_ROLES: Mapping[str, FrozenSet[str]] = {
         'platform:budget:read',
         'platform:audit:read',
         'platform:health:read',
+        'platform:provider:read',
     )),
     'budget_recovery_operator': frozenset((
         'platform:tenant:read',

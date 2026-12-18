@@ -12,6 +12,8 @@ export interface StudioSession {
   email: string;
   provider: 'local-dev' | 'oidc';
   policyVersion: number;
+  tenantPolicyVersion?: number;
+  platformPolicyVersion?: number;
   issuedAt: number;
   expiresAt: number;
 }
@@ -47,6 +49,8 @@ export function createSignedSessionToken(
     email: input.email,
     provider: input.provider,
     policyVersion: input.policyVersion,
+    ...(typeof input.tenantPolicyVersion === 'number' ? { tenantPolicyVersion: input.tenantPolicyVersion } : {}),
+    ...(typeof input.platformPolicyVersion === 'number' ? { platformPolicyVersion: input.platformPolicyVersion } : {}),
     issuedAt: now,
     expiresAt: now + ttl,
   };

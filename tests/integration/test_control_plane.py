@@ -2943,6 +2943,374 @@ class TestEnterpriseControlPlane(unittest.TestCase):
                 rt_b.close()
                 shared_cp.close()
 
+    def test_phase4_tenant_routing_catalog_explain_and_zero_pii_decision_trail(self) -> None:
+        """Phase 4 end-to-end: tenant routing catalog, pre-flight explain, zero-PII decision ledger & ring retention."""
+        import socket
+        from veronica.adapters.control_plane_boundary import PostgresControlPlaneStore
+
+        # 0. Verify PostgresControlPlaneStore parity for Phase 4 decision trail methods.
+        for meth in ('record_routing_decision', 'list_routing_decisions'):
+            self.assertTrue(callable(getattr(PostgresControlPlaneStore, meth, None)), f'missing PG method {meth}')
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('127.0.0.1', 0))
+            closed_port = s.getsockname()[1]
+
+        with tempfile.TemporaryDirectory(prefix='veronica-phase4-') as td:
+            rt, app = self._make_stack(Path(td), with_tenant_rbac=True)
+            try:
+                for t_doc in (
+                    {'tenant_id': 'acme', 'display_name': 'Acme P4'},
+                    {'tenant_id': 'beta', 'display_name': 'Beta P4'},
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/tenants', principal_id='plat-admin', payload=t_doc)
+                    self.assertEqual(st, 201)
+
+                for prov in (
+                    {
+                        'provider_id': 'prov-p4-down',
+                        'display_name': 'Down Primary P4',
+                        'provider_kind': 'openai_compat',
+                        'base_url': f'http://127.0.0.1:{closed_port}/v1',
+                        'models': ['m-failover'],
+                        'timeout_seconds': 1.0,
+                    },
+                    {
+                        'provider_id': 'prov-p4-stub',
+                        'display_name': 'Global Stub P4',
+                        'provider_kind': 'stub',
+                        'models': ['m-failover', 'm-fast', 'm-restricted'],
+                    },
+                    {
+                        'provider_id': 'prov-beta-secret',
+                        'display_name': 'Beta Private Provider',
+                        'provider_kind': 'stub',
+                        'models': ['m-beta-only'],
+                        'tenant_scope': 'beta',
+                    },
+                ):
+                    st, _ = _json_req(app, 'POST', '/v1/platform/providers', principal_id='plat-admin', payload=prov)
+                    self.assertEqual(st, 201)
+
+                for off in (
+                    {
+                        'offering_id': 'off-p4-down',
+                        'provider_id': 'prov-p4-down',
+                        'model_id': 'm-failover',
+                        'display_name': 'Down Primary',
+                        'model_role': 'text_chat',
+                        'priority': 1,
+                        'tier': 'balanced',
+                        'latency_ms_p50': 80,
+                    },
+                    {
+                        'offering_id': 'off-p4-backup',
+                        'provider_id': 'prov-p4-stub',
+                        'model_id': 'm-failover',
+                        'display_name': 'Healthy Backup',
+                        'model_role': 'text_chat',
+                        'priority': 10,
+                        'tier': 'balanced',
+                        'latency_ms_p50': 120,
+                    },
+                    {
+                        'offering_id': 'off-p4-fast',
+                        'provider_id': 'prov-p4-stub',
+                        'model_id': 'm-fast',
+                        'display_name': 'Fast Economy',
+                        'model_role': 'text_chat',
+                        'priority': 20,
+                        'tier': 'economy',
+                        'cost_per_1k_tokens': 0.0002,
+                        'latency_ms_p50': 40,
+                    },
+                    {
+                        'offering_id': 'off-p4-restricted',
+                        'provider_id': 'prov-p4-stub',
+                        'model_id': 'm-restricted',
+                        'display_name': 'Restricted Frontier',
+                        'model_role': 'text_chat',
+                        'priority': 5,
+                        'tier': 'frontier',
+                        'latency_ms_p50': 500,
+                    },
+                    {
+                        'offering_id': 'off-beta-private',
+                        'provider_id': 'prov-beta-secret',
+                        'model_id': 'm-beta-only',
+                        'display_name': 'Beta Only',
+                        'model_role': 'text_chat',
+                        'tenant_scope': 'beta',
+                        'priority': 1,
+                    },
+                ):
+                    st, body = _json_req(app, 'POST', '/v1/platform/model-offerings', principal_id='plat-admin', payload=off)
+                    self.assertEqual(st, 201, msg=f'offering create failed: {body}')
+
+                for rule in (
+                    {
+                        'rule_id': 'rule-p4-sql-audit',
+                        'display_name': 'SQL Audit Fast Route',
+                        'priority': 10,
+                        'match': {'task_tag': 'sql_audit'},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'lowest_cost',
+                        'required_tier': 'economy',
+                    },
+                    {
+                        'rule_id': 'rule-p4-failover',
+                        'display_name': 'Failover Route',
+                        'priority': 20,
+                        'match': {'task_tag': 'resilient_chat'},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'priority',
+                    },
+                    {
+                        'rule_id': 'rule-beta-only',
+                        'display_name': 'Beta Private Rule',
+                        'priority': 5,
+                        'tenant_scope': 'beta',
+                        'match': {'task_tag': 'beta_secret_tag'},
+                        'target_model_role': 'text_chat',
+                        'selection_strategy': 'priority',
+                    },
+                ):
+                    st, body = _json_req(app, 'POST', '/v1/platform/routing-rules', principal_id='plat-admin', payload=rule)
+                    self.assertEqual(st, 201, msg=f'rule create failed: {body}')
+
+                # 1. Tenant routing catalog: dynamic task_tags, strict tenant isolation, zero provider secrets!
+                st, cat = _json_req(app, 'GET', '/v1/tenants/acme/routing/catalog', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertEqual(cat['tenant_id'], 'acme')
+                self.assertEqual(cat['task_tags'], ['resilient_chat', 'sql_audit'])
+                self.assertNotIn('beta_secret_tag', cat['task_tags'])
+                off_ids = {o['offering_id'] for o in cat['offerings']}
+                self.assertNotIn('off-beta-private', off_ids)
+                self.assertIn('off-p4-fast', off_ids)
+                for o in cat['offerings']:
+                    self.assertNotIn('base_url', o)
+                    self.assertNotIn('api_key_env_var', o)
+                    self.assertNotIn('provider_kind', o)
+
+                # Sig v1 must be rejected on new /v1/tenants/{tid}/routing/* routes (401).
+                from veronica.adapters.http_boundary import HttpAdapterRequest
+                v1_hdrs = sign_interservice_headers(
+                    _TEST_SECRET, 'GET', '/v1/tenants/acme/routing/catalog', b'',
+                    extra_headers={'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice'},
+                    sig_version=1,
+                )
+                v1_resp = app.handle_request(HttpAdapterRequest('GET', '/v1/tenants/acme/routing/catalog', tuple(v1_hdrs.items()), b''))
+                self.assertEqual(v1_resp.status_code, 401)
+
+                # Issue grant for alice (excluding m-restricted!) and verify pre-flight explain.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/grants',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p4-alice',
+                        'allowed_models': ['m-failover', 'm-fast'],
+                        'budget_token_limit': 10000,
+                        'max_tokens_per_call': 256,
+                    },
+                )
+                self.assertEqual(st, 200)
+
+                # 2. Pre-flight explain matches dynamic rule, honors grant allowlist, and does NOT pollute decision logs!
+                st, exp_ok = _json_req(
+                    app, 'POST', '/v1/tenants/acme/routing/explain',
+                    principal_id='alice', tenant_id='acme',
+                    payload={'grant_id': 'g-p4-alice', 'auto_route': True, 'task_tag': 'sql_audit', 'execution_surface': 'sse'},
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(exp_ok['matched'])
+                self.assertEqual(exp_ok['matched_rule_id'], 'rule-p4-sql-audit')
+                self.assertEqual(exp_ok['resolved_model'], 'm-fast')
+                self.assertEqual(exp_ok['tier'], 'economy')
+                self.assertNotIn('base_url', exp_ok)
+
+                # Explicit model outside grant allowlist -> matched=False (grant-model-not-allowed).
+                st, exp_denied = _json_req(
+                    app, 'POST', '/v1/tenants/acme/routing/explain',
+                    principal_id='alice', tenant_id='acme',
+                    payload={'grant_id': 'g-p4-alice', 'model': 'm-restricted'},
+                )
+                self.assertEqual(st, 200)
+                self.assertFalse(exp_denied['matched'])
+                self.assertIn('grant-model-not-allowed:m-restricted', exp_denied['reason'])
+
+                # Dry-run explain must NOT write to routing_decision_logs or bump auto_routed_total.
+                st, dec_empty = _json_req(app, 'GET', '/v1/platform/routing-decisions', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(dec_empty['count'], 0)
+                self.assertEqual(rt._routing_telemetry.counters()['auto_routed_total'], 0)
+
+                # 3. Execute live routed turns (normal + failover + rejected) and verify zero-PII decision ledger!
+                secret_prompt = 'TOP_SECRET_CUSTOMER_PII_SSN_999_00_1234'
+                st, t_ok = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p4-alice',
+                        'work_order_id': 'wo-p4-1',
+                        'auto_route': True,
+                        'task_tag': 'sql_audit',
+                        'messages': [{'role': 'user', 'content': secret_prompt}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(t_ok['response']['model'], 'm-fast')
+
+                # Trigger active failover (off-p4-down -> off-p4-backup)
+                st, t_fo = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p4-alice',
+                        'work_order_id': 'wo-p4-2',
+                        'auto_route': True,
+                        'task_tag': 'resilient_chat',
+                        'messages': [{'role': 'user', 'content': secret_prompt}],
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertTrue(t_fo['model_resolution']['failover_used'])
+
+                # Trigger routing rejection (unmatched task_tag)
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p4-alice',
+                        'work_order_id': 'wo-p4-3',
+                        'auto_route': True,
+                        'task_tag': 'nonexistent_tag',
+                        'messages': [{'role': 'user', 'content': secret_prompt}],
+                    },
+                )
+                self.assertEqual(st, 400)
+
+                # Inspect platform & tenant decision trails (zero PII!).
+                st, plat_decs = _json_req(app, 'GET', '/v1/platform/routing-decisions?tenant_id=acme&limit=20', principal_id='plat-auditor')
+                self.assertEqual(st, 200)
+                self.assertEqual(plat_decs['count'], 3)
+                raw_json = json.dumps(plat_decs)
+                self.assertNotIn(secret_prompt, raw_json)
+                self.assertNotIn('999_00_1234', raw_json)
+                # Newest first (seq DESC): rejected, failover succeeded, sql_audit succeeded
+                self.assertEqual(plat_decs['items'][0]['outcome'], 'rejected')
+                self.assertEqual(plat_decs['items'][0]['task_tag'], 'nonexistent_tag')
+                self.assertEqual(plat_decs['items'][1]['outcome'], 'succeeded')
+                self.assertTrue(plat_decs['items'][1]['failover_used'])
+                self.assertEqual(plat_decs['items'][1]['executed_offering_id'], 'off-p4-backup')
+                self.assertGreaterEqual(plat_decs['items'][1]['executed_latency_ms'], 1)
+                self.assertEqual(plat_decs['items'][2]['matched_rule_id'], 'rule-p4-sql-audit')
+                self.assertEqual(plat_decs['items'][2]['executed_model_id'], 'm-fast')
+
+                # Tenant audit endpoint returns only acme decisions with outcome filter.
+                st, ten_decs = _json_req(app, 'GET', '/v1/tenants/acme/routing/decisions?outcome=succeeded', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertEqual(ten_decs['count'], 2)
+                self.assertTrue(all(d['tenant_id'] == 'acme' and d['outcome'] == 'succeeded' for d in ten_decs['items']))
+
+                # 4. Bounded ring retention: max_rows=3 keeps exact newest 3 rows.
+                cp = rt._get_control_plane_store(create=False)
+                assert cp is not None
+                for idx in range(5):
+                    cp.record_routing_decision(
+                        tenant_id='beta',
+                        principal_id='bob',
+                        execution_surface='sync',
+                        requested_mode='explicit_model',
+                        executed_model_id=f'm-ring-{idx}',
+                        outcome='succeeded',
+                        max_rows=3,
+                    )
+                ring_items = cp.list_routing_decisions(limit=50)
+                self.assertEqual(len(ring_items), 3)
+                self.assertEqual([r['executed_model_id'] for r in ring_items], ['m-ring-4', 'm-ring-3', 'm-ring-2'])
+
+                # 5. Zero-PII error_code sanitization: URLs/secrets/free-form text are NEVER persisted verbatim!
+                for leaky in (
+                    'Bearer sk-secret-999 https://internal.corp/leak?user=secret_prompt',
+                    'sk-secret-999 failed to authenticate',
+                    'TOP_SECRET_CUSTOMER_PII_SSN_999_00_1234 invalid',
+                    'alice.smith@company.com not allowed',
+                ):
+                    san_rec = cp.record_routing_decision(
+                        tenant_id='acme',
+                        principal_id='alice',
+                        execution_surface='sync',
+                        requested_mode='explicit_model',
+                        outcome='failed',
+                        error_code=leaky,
+                    )
+                    self.assertEqual(san_rec['error_code'], 'execution-error', msg=f'leaked: {san_rec["error_code"]}')
+                cat_rec = cp.record_routing_decision(
+                    tenant_id='acme',
+                    principal_id='alice',
+                    execution_surface='sync',
+                    requested_mode='explicit_model',
+                    outcome='failed',
+                    error_code='llm-provider-invalid-tool-calls: raw detail with secret_prompt',
+                )
+                self.assertEqual(cat_rec['error_code'], 'llm-provider-invalid-tool-calls')
+                ok_code = cp.record_routing_decision(
+                    tenant_id='acme',
+                    principal_id='alice',
+                    execution_surface='sync',
+                    requested_mode='explicit_model',
+                    outcome='rejected',
+                    error_code='model-role-forbids-tool-calls:judge_arbiter',
+                )
+                self.assertEqual(ok_code['error_code'], 'model-role-forbids-tool-calls:judge_arbiter')
+
+                # 6. Path C explicit-model rejection logs outcome='rejected' with empty executed_* fields.
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/turns',
+                    principal_id='alice', tenant_id='acme',
+                    payload={
+                        'grant_id': 'g-p4-alice',
+                        'work_order_id': 'wo-p4-pathc-rej',
+                        'model': 'm-fast',
+                        'max_latency_ms': 5,
+                        'messages': [{'role': 'user', 'content': 'too strict latency'}],
+                    },
+                )
+                self.assertEqual(st, 400)
+                st, rej_list = _json_req(app, 'GET', '/v1/tenants/acme/routing/decisions?outcome=rejected&limit=5', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertEqual(rej_list['items'][0]['requested_mode'], 'explicit_model')
+                self.assertEqual(rej_list['items'][0]['executed_offering_id'], '')
+                self.assertEqual(rej_list['items'][0]['executed_model_id'], '')
+
+                # 7. Early SSE client disconnect (GeneratorExit) records outcome='failed' (not 'rejected').
+                st, _ = _json_req(
+                    app, 'POST', '/v1/tenants/acme/agent/sessions',
+                    principal_id='alice', tenant_id='acme',
+                    payload={'session_id': 'sess-p4-abort', 'grant_id': 'g-p4-alice'},
+                )
+                self.assertEqual(st, 200)
+                _, rest_iter = rt.open_agent_session_turn_stream(
+                    'acme', 'alice', 'acme', 'sess-p4-abort',
+                    {'work_order_id': 'wo-p4-sse-abort', 'auto_route': True, 'task_tag': 'sql_audit', 'message': 'disconnect early'},
+                )
+                rest_iter.close()
+                st, abort_decs = _json_req(app, 'GET', '/v1/tenants/acme/routing/decisions?outcome=failed&limit=5', principal_id='alice', tenant_id='acme')
+                self.assertEqual(st, 200)
+                self.assertTrue(any(d['execution_surface'] == 'sse' and d['error_code'] == 'stream-aborted' for d in abort_decs['items']))
+
+                # 8. Invalid decision query params fail closed (400) even on a fresh runtime with cp=None!
+                fresh_rt = MultiTenantPlatformRuntime(Path(td) / 'fresh_no_cp')
+                try:
+                    with self.assertRaisesRegex(ValueError, 'control-plane-routing-decision-invalid-limit'):
+                        fresh_rt.list_tenant_routing_decisions('acme', 'alice', 'acme', limit=99999)
+                    with self.assertRaisesRegex(ValueError, 'control-plane-routing-decision-invalid-outcome'):
+                        fresh_rt.list_tenant_routing_decisions('acme', 'alice', 'acme', outcome='bogus')
+                finally:
+                    fresh_rt.close()
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

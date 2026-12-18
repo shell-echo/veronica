@@ -447,7 +447,7 @@ class MultiTenantAsgiAdapter:
                 if req.path == '/metrics?format=prometheus' or 'text/plain' in accept:
                     return HttpAdapterResponse.text_response(200, render_prometheus_metrics(snap))
                 return HttpAdapterResponse.json_response(200, snap)
-            parts = [p for p in req.path.split('/') if p]
+            parts = [p for p in path_only.split('/') if p]
             if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
                 self._verify_signature(req, headers, b'')
                 c_tenant, c_principal = self._require_caller_headers(headers)
@@ -567,6 +567,47 @@ class MultiTenantAsgiAdapter:
                     self._runtime.list_openai_models(c_tenant, c_principal, parts[2]),
                 )
             if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'routing'
+                and parts[4] == 'catalog'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_tenant_routing_catalog(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'routing'
+                and parts[4] == 'decisions'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
+                raw_lim = qs.get('limit', [None])[0]
+                lim_val = 50
+                if raw_lim is not None:
+                    try:
+                        lim_val = int(raw_lim)
+                    except ValueError as exc:
+                        raise ValueError('control-plane-routing-decision-invalid-limit') from exc
+                outcome_f = qs.get('outcome', [None])[0]
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_routing_decisions(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        outcome=outcome_f,
+                        limit=lim_val,
+                    ),
+                )
+            if (
                 len(parts) == 6
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
@@ -618,7 +659,7 @@ class MultiTenantAsgiAdapter:
             payload = parsed
 
         try:
-            parts = [p for p in req.path.split('/') if p]
+            parts = [p for p in path_only.split('/') if p]
             if (
                 len(parts) == 6
                 and parts[0] == 'v1'
@@ -872,6 +913,18 @@ class MultiTenantAsgiAdapter:
                 )
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'routing'
+                and parts[4] == 'explain'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.explain_tenant_routing(c_tenant, c_principal, parts[2], payload),
+                )
             if (
                 len(parts) == 4
                 and parts[0] == 'v1'

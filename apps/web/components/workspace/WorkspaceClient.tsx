@@ -101,6 +101,22 @@ interface PendingHitlRequest {
   grantId: string;
 }
 
+interface TenantRoutingExplain {
+  matched: boolean;
+  reason: string;
+  resolved_model?: string;
+  offering_id?: string | null;
+  display_name?: string;
+  model_role?: string | null;
+  matched_rule_id?: string | null;
+  selection_strategy?: string;
+  tier?: string | null;
+  cost_per_1k_tokens?: number | null;
+  static_latency_ms_p50?: number | null;
+  observed_latency_ms_p50?: number | null;
+  fallback_count?: number;
+}
+
 const AUTO_ROUTE_MODEL = '__auto__';
 
 type InspectorTab = 'tree' | 'artifacts' | 'tools';
@@ -136,6 +152,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [newSessionGrant, setNewSessionGrant] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [selectedTaskTag, setSelectedTaskTag] = useState('');
+  const [catalogTaskTags, setCatalogTaskTags] = useState<string[]>([]);
+  const [routePreview, setRoutePreview] = useState<TenantRoutingExplain | null>(null);
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
   const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
@@ -165,10 +183,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   }, [sessionDetail?.messages, pinnedArtifacts]);
 
   const loadSidebar = useCallback(async () => {
-    const [gRes, sRes, mRes] = await Promise.all([
+    const [gRes, sRes, mRes, cRes] = await Promise.all([
       apiJson<{ grants?: GrantItem[] }>('/api/tenant/agent/grants'),
       apiJson<{ sessions?: SessionSummary[] }>('/api/tenant/agent/sessions'),
       apiJson<{ modules?: ModuleItem[] }>('/api/tenant/modules'),
+      apiJson<{ task_tags?: string[] }>('/api/tenant/routing/catalog'),
     ]);
     if (gRes.ok && Array.isArray(gRes.data.grants)) {
       setGrants(gRes.data.grants);
@@ -187,6 +206,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     }
     if (mRes.ok && Array.isArray(mRes.data.modules)) {
       setModules(mRes.data.modules);
+    }
+    if (cRes.ok && Array.isArray(cRes.data.task_tags)) {
+      const nextTags = cRes.data.task_tags;
+      setCatalogTaskTags(nextTags);
+      setSelectedTaskTag((cur) => (cur && !nextTags.includes(cur) ? '' : cur));
     }
   }, []);
 
@@ -252,6 +276,44 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setSelectedModel(currentGrant.allowed_models[0]);
     }
   }, [currentGrant, selectedModel]);
+
+  useEffect(() => {
+    if (!selectedModel || !csrf) {
+      setRoutePreview(null);
+      return;
+    }
+    let cancelled = false;
+    const body: Record<string, unknown> = {
+      execution_surface: 'sse',
+      has_tools: enabledTools.length > 0,
+    };
+    if (currentGrant?.grant_id) {
+      body.grant_id = currentGrant.grant_id;
+    }
+    if (selectedModel === AUTO_ROUTE_MODEL) {
+      body.auto_route = true;
+      if (selectedTaskTag.trim()) {
+        body.task_tag = selectedTaskTag.trim();
+      }
+    } else {
+      body.model = selectedModel;
+    }
+    void apiJson<TenantRoutingExplain>('/api/tenant/routing/explain', {
+      method: 'POST',
+      csrfToken: csrf,
+      body,
+    }).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.data && typeof res.data.matched === 'boolean') {
+        setRoutePreview(res.data);
+      } else {
+        setRoutePreview(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedModel, selectedTaskTag, currentGrant?.grant_id, enabledTools.length, csrf]);
 
   const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
     setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
@@ -668,11 +730,61 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 className="h-8 w-auto min-w-[150px] font-mono text-xs"
               >
                 <option value="">{t('workspace.taskTagDefault')}</option>
-                <option value="deep_analysis">{t('workspace.taskTagDeepAnalysis')}</option>
-                <option value="fast_triage">{t('workspace.taskTagFastTriage')}</option>
+                {catalogTaskTags.map((tag) => {
+                  const label =
+                    tag === 'deep_analysis'
+                      ? t('workspace.taskTagDeepAnalysis')
+                      : tag === 'fast_triage'
+                        ? t('workspace.taskTagFastTriage')
+                        : `task_tag=${tag}`;
+                  return (
+                    <option key={tag} value={tag}>
+                      {label}
+                    </option>
+                  );
+                })}
               </NativeSelect>
             )}
           </div>
+          {routePreview && (
+            <div className="flex w-full flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+              <span className="font-mono text-muted-foreground">{t('workspace.routePreviewLabel')}</span>
+              {routePreview.matched ? (
+                <>
+                  {routePreview.matched_rule_id && (
+                    <Badge variant="default" className="font-mono text-[10px]">
+                      {routePreview.matched_rule_id}
+                    </Badge>
+                  )}
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {routePreview.resolved_model}
+                    {routePreview.model_role ? ` · ${routePreview.model_role}` : ''}
+                  </Badge>
+                  {routePreview.tier && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      tier={routePreview.tier}
+                    </Badge>
+                  )}
+                  {(routePreview.observed_latency_ms_p50 != null || (routePreview.static_latency_ms_p50 ?? 0) > 0) && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {routePreview.observed_latency_ms_p50 != null
+                        ? t('workspace.routePreviewLiveP50', { ms: routePreview.observed_latency_ms_p50 })
+                        : t('workspace.routePreviewStaticP50', { ms: routePreview.static_latency_ms_p50 ?? 0 })}
+                    </Badge>
+                  )}
+                  {(routePreview.fallback_count ?? 0) > 0 && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {t('workspace.routePreviewFallbacks', { count: routePreview.fallback_count ?? 0 })}
+                    </Badge>
+                  )}
+                </>
+              ) : (
+                <Badge variant="destructive" className="font-mono text-[10px]">
+                  {t('workspace.routePreviewBlocked', { reason: routePreview.reason })}
+                </Badge>
+              )}
+            </div>
+          )}
         </div>
 
         {(bannerError || bannerInfo) && (

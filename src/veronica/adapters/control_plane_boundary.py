@@ -803,6 +803,38 @@ class ControlPlaneStorePort(Protocol):
     ) -> Dict[str, dict]:
         ...
 
+    def record_routing_decision(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        execution_surface: str,
+        requested_mode: str,
+        task_tag: str = '',
+        matched_rule_id: str = '',
+        model_role: str = '',
+        selection_strategy: str = 'priority',
+        selected_offering_id: str = '',
+        executed_offering_id: str = '',
+        executed_provider_id: str = '',
+        executed_model_id: str = '',
+        failover_used: bool = False,
+        executed_latency_ms: int = 0,
+        outcome: str = 'succeeded',
+        error_code: str = '',
+        max_rows: int = 5000,
+    ) -> dict:
+        ...
+
+    def list_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[dict]:
+        ...
+
     def close(self) -> None:
         ...
 
@@ -1114,6 +1146,102 @@ def _validate_routing_match(raw: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
     if min_c is not None and max_c is not None and min_c > max_c:
         raise ValueError('control-plane-invalid-routing-match-prompt-char-range')
     return out
+
+
+_ROUTING_DECISION_SURFACES = frozenset(('sync', 'sse', 'ws'))
+_ROUTING_DECISION_MODES = frozenset(('auto_route', 'model_role', 'explicit_model'))
+_ROUTING_DECISION_OUTCOMES = frozenset(('succeeded', 'failed', 'rejected'))
+_SAFE_ERROR_CODE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}(?::[A-Za-z0-9_.-]{1,63}){0,2}\Z')
+_SAFE_ERROR_CATEGORY_PREFIX_RE = re.compile(r'^([a-z][a-z0-9-]{2,63}):')
+
+
+def _sanitize_decision_field(val: Optional[object], *, max_len: int = 128) -> str:
+    if val is None:
+        return ''
+    cleaned = ''.join(ch if ord(ch) >= 0x20 and ord(ch) != 0x7F else ' ' for ch in str(val)).strip()
+    return cleaned[:max_len]
+
+
+def _sanitize_error_code(val: Optional[object]) -> str:
+    """Restrict persisted routing decision error_code strictly to machine-safe tokens (zero PII/secrets)."""
+    if val is None:
+        return ''
+    raw = str(val).strip()
+    if not raw:
+        return ''
+    low = raw.lower()
+    if (
+        _SAFE_ERROR_CODE_RE.fullmatch(raw) is not None
+        and '://' not in raw
+        and not low.startswith(('http', 'https', 'postgres', 'bearer', 'sk-'))
+    ):
+        return raw
+    m = _SAFE_ERROR_CATEGORY_PREFIX_RE.match(raw)
+    if m is not None:
+        cat = m.group(1)
+        if cat not in ('http', 'https', 'postgres', 'bearer') and not cat.startswith('sk-'):
+            return cat
+    return 'execution-error'
+
+
+def _normalize_routing_decision_input(
+    *,
+    tenant_id: str,
+    principal_id: str,
+    execution_surface: str,
+    requested_mode: str,
+    task_tag: str = '',
+    matched_rule_id: str = '',
+    model_role: str = '',
+    selection_strategy: str = 'priority',
+    selected_offering_id: str = '',
+    executed_offering_id: str = '',
+    executed_provider_id: str = '',
+    executed_model_id: str = '',
+    failover_used: bool = False,
+    executed_latency_ms: int = 0,
+    outcome: str = 'succeeded',
+    error_code: str = '',
+    max_rows: int = 5000,
+) -> dict:
+    t_id = _validate_id(tenant_id, 'tenant_id')
+    p_id = _validate_id(principal_id, 'principal_id')
+    surf = _sanitize_decision_field(execution_surface, max_len=16).lower()
+    if surf not in _ROUTING_DECISION_SURFACES:
+        raise ValueError(f'control-plane-routing-decision-invalid-surface:{surf}')
+    mode = _sanitize_decision_field(requested_mode, max_len=32).lower()
+    if mode not in _ROUTING_DECISION_MODES:
+        raise ValueError(f'control-plane-routing-decision-invalid-mode:{mode}')
+    out_val = _sanitize_decision_field(outcome, max_len=32).lower()
+    if out_val not in _ROUTING_DECISION_OUTCOMES:
+        raise ValueError(f'control-plane-routing-decision-invalid-outcome:{out_val}')
+    if type(failover_used) is not bool:
+        raise ValueError('control-plane-routing-decision-invalid-failover-used')
+    if type(executed_latency_ms) is not int or executed_latency_ms < 0 or executed_latency_ms > 3_600_000:
+        raise ValueError('control-plane-routing-decision-invalid-latency')
+    if type(max_rows) is not int or not (1 <= max_rows <= 100_000):
+        raise ValueError('control-plane-routing-decision-invalid-max-rows')
+    return {
+        'decision_id': f'rd-{secrets.token_hex(8)}',
+        'tenant_id': t_id,
+        'principal_id': p_id,
+        'execution_surface': surf,
+        'requested_mode': mode,
+        'task_tag': _sanitize_decision_field(task_tag, max_len=64),
+        'matched_rule_id': _sanitize_decision_field(matched_rule_id, max_len=64),
+        'model_role': _sanitize_decision_field(model_role, max_len=64),
+        'selection_strategy': _sanitize_decision_field(selection_strategy or 'priority', max_len=32),
+        'selected_offering_id': _sanitize_decision_field(selected_offering_id, max_len=64),
+        'executed_offering_id': _sanitize_decision_field(executed_offering_id, max_len=64),
+        'executed_provider_id': _sanitize_decision_field(executed_provider_id, max_len=64),
+        'executed_model_id': _sanitize_decision_field(executed_model_id, max_len=128),
+        'failover_used': failover_used,
+        'executed_latency_ms': executed_latency_ms,
+        'outcome': out_val,
+        'error_code': _sanitize_error_code(error_code),
+        'created_at': _utc_now_iso(),
+        'max_rows': max_rows,
+    }
 
 
 def _validate_circuit_params(
@@ -1995,6 +2123,37 @@ class SqliteControlPlaneStore:
                         updated_at TEXT NOT NULL
                     )
                     """
+                )
+                self._conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS routing_decision_logs (
+                        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                        decision_id TEXT NOT NULL UNIQUE,
+                        tenant_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        execution_surface TEXT NOT NULL,
+                        requested_mode TEXT NOT NULL,
+                        task_tag TEXT NOT NULL DEFAULT '',
+                        matched_rule_id TEXT NOT NULL DEFAULT '',
+                        model_role TEXT NOT NULL DEFAULT '',
+                        selection_strategy TEXT NOT NULL DEFAULT 'priority',
+                        selected_offering_id TEXT NOT NULL DEFAULT '',
+                        executed_offering_id TEXT NOT NULL DEFAULT '',
+                        executed_provider_id TEXT NOT NULL DEFAULT '',
+                        executed_model_id TEXT NOT NULL DEFAULT '',
+                        failover_used INTEGER NOT NULL DEFAULT 0 CHECK (failover_used IN (0, 1)),
+                        executed_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (executed_latency_ms >= 0),
+                        outcome TEXT NOT NULL,
+                        error_code TEXT NOT NULL DEFAULT '',
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_routing_decision_logs_tenant_seq ON routing_decision_logs (tenant_id, seq DESC)'
+                )
+                self._conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_routing_decision_logs_outcome_seq ON routing_decision_logs (outcome, seq DESC)'
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -4417,6 +4576,153 @@ class SqliteControlPlaneStore:
             )
         return out
 
+    def record_routing_decision(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        execution_surface: str,
+        requested_mode: str,
+        task_tag: str = '',
+        matched_rule_id: str = '',
+        model_role: str = '',
+        selection_strategy: str = 'priority',
+        selected_offering_id: str = '',
+        executed_offering_id: str = '',
+        executed_provider_id: str = '',
+        executed_model_id: str = '',
+        failover_used: bool = False,
+        executed_latency_ms: int = 0,
+        outcome: str = 'succeeded',
+        error_code: str = '',
+        max_rows: int = 5000,
+    ) -> dict:
+        rec = _normalize_routing_decision_input(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            execution_surface=execution_surface,
+            requested_mode=requested_mode,
+            task_tag=task_tag,
+            matched_rule_id=matched_rule_id,
+            model_role=model_role,
+            selection_strategy=selection_strategy,
+            selected_offering_id=selected_offering_id,
+            executed_offering_id=executed_offering_id,
+            executed_provider_id=executed_provider_id,
+            executed_model_id=executed_model_id,
+            failover_used=failover_used,
+            executed_latency_ms=executed_latency_ms,
+            outcome=outcome,
+            error_code=error_code,
+            max_rows=max_rows,
+        )
+        with self._lock:
+            self._require_open()
+            self._conn.execute('BEGIN IMMEDIATE')
+            try:
+                cur = self._conn.execute(
+                    """
+                    INSERT INTO routing_decision_logs (
+                        decision_id, tenant_id, principal_id, execution_surface, requested_mode,
+                        task_tag, matched_rule_id, model_role, selection_strategy,
+                        selected_offering_id, executed_offering_id, executed_provider_id,
+                        executed_model_id, failover_used, executed_latency_ms,
+                        outcome, error_code, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        rec['decision_id'], rec['tenant_id'], rec['principal_id'],
+                        rec['execution_surface'], rec['requested_mode'], rec['task_tag'],
+                        rec['matched_rule_id'], rec['model_role'], rec['selection_strategy'],
+                        rec['selected_offering_id'], rec['executed_offering_id'],
+                        rec['executed_provider_id'], rec['executed_model_id'],
+                        1 if rec['failover_used'] else 0, rec['executed_latency_ms'],
+                        rec['outcome'], rec['error_code'], rec['created_at'],
+                    ),
+                )
+                seq_val = int(cur.lastrowid or 0)
+                self._conn.execute(
+                    """
+                    DELETE FROM routing_decision_logs
+                    WHERE seq <= (
+                        SELECT seq FROM routing_decision_logs
+                        ORDER BY seq DESC
+                        LIMIT 1 OFFSET ?
+                    )
+                    """,
+                    (rec['max_rows'],),
+                )
+                self._conn.execute('COMMIT')
+            except Exception:
+                self._conn.execute('ROLLBACK')
+                raise
+        out = {k: v for k, v in rec.items() if k != 'max_rows'}
+        out['seq'] = seq_val
+        return out
+
+    def list_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[dict]:
+        if type(limit) is not int or not (1 <= limit <= 500):
+            raise ValueError('control-plane-routing-decision-invalid-limit')
+        clauses: List[str] = []
+        params: List[Any] = []
+        if tenant_id is not None and tenant_id != '':
+            clauses.append('tenant_id = ?')
+            params.append(_validate_id(tenant_id, 'tenant_id'))
+        if outcome is not None and outcome != '':
+            clean_out = _sanitize_decision_field(outcome, max_len=32).lower()
+            if clean_out not in _ROUTING_DECISION_OUTCOMES:
+                raise ValueError(f'control-plane-routing-decision-invalid-outcome:{clean_out}')
+            clauses.append('outcome = ?')
+            params.append(clean_out)
+        where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+        params.append(limit)
+        with self._lock:
+            self._require_open()
+            rows = self._conn.execute(
+                f"""
+                SELECT seq, decision_id, tenant_id, principal_id, execution_surface, requested_mode,
+                       task_tag, matched_rule_id, model_role, selection_strategy,
+                       selected_offering_id, executed_offering_id, executed_provider_id,
+                       executed_model_id, failover_used, executed_latency_ms,
+                       outcome, error_code, created_at
+                FROM routing_decision_logs
+                {where_sql}
+                ORDER BY seq DESC
+                LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
+        return [
+            {
+                'seq': int(r[0]),
+                'decision_id': str(r[1]),
+                'tenant_id': str(r[2]),
+                'principal_id': str(r[3]),
+                'execution_surface': str(r[4]),
+                'requested_mode': str(r[5]),
+                'task_tag': str(r[6]),
+                'matched_rule_id': str(r[7]),
+                'model_role': str(r[8]),
+                'selection_strategy': str(r[9]),
+                'selected_offering_id': str(r[10]),
+                'executed_offering_id': str(r[11]),
+                'executed_provider_id': str(r[12]),
+                'executed_model_id': str(r[13]),
+                'failover_used': bool(r[14]),
+                'executed_latency_ms': int(r[15]),
+                'outcome': str(r[16]),
+                'error_code': str(r[17]),
+                'created_at': str(r[18]),
+            }
+            for r in rows
+        ]
+
     def close(self) -> None:
         with self._lock:
             if not self._closed:
@@ -4640,6 +4946,37 @@ class PostgresControlPlaneStore:
                         updated_at TEXT NOT NULL
                     )
                     """
+                )
+                await conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS veronica_cp_routing_decision_logs (
+                        seq BIGSERIAL PRIMARY KEY,
+                        decision_id TEXT NOT NULL UNIQUE,
+                        tenant_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        execution_surface TEXT NOT NULL,
+                        requested_mode TEXT NOT NULL,
+                        task_tag TEXT NOT NULL DEFAULT '',
+                        matched_rule_id TEXT NOT NULL DEFAULT '',
+                        model_role TEXT NOT NULL DEFAULT '',
+                        selection_strategy TEXT NOT NULL DEFAULT 'priority',
+                        selected_offering_id TEXT NOT NULL DEFAULT '',
+                        executed_offering_id TEXT NOT NULL DEFAULT '',
+                        executed_provider_id TEXT NOT NULL DEFAULT '',
+                        executed_model_id TEXT NOT NULL DEFAULT '',
+                        failover_used BOOLEAN NOT NULL DEFAULT FALSE,
+                        executed_latency_ms INTEGER NOT NULL DEFAULT 0 CHECK (executed_latency_ms >= 0),
+                        outcome TEXT NOT NULL,
+                        error_code TEXT NOT NULL DEFAULT '',
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                await conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_cp_routing_decision_tenant_seq ON veronica_cp_routing_decision_logs (tenant_id, seq DESC)'
+                )
+                await conn.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_veronica_cp_routing_decision_outcome_seq ON veronica_cp_routing_decision_logs (outcome, seq DESC)'
                 )
                 seed_now = _utc_now_iso()
                 for spec in BUILTIN_MODEL_ROLES:
@@ -7111,6 +7448,173 @@ class PostgresControlPlaneStore:
                     now_unix=now_ts,
                 )
             return out
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def record_routing_decision(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        execution_surface: str,
+        requested_mode: str,
+        task_tag: str = '',
+        matched_rule_id: str = '',
+        model_role: str = '',
+        selection_strategy: str = 'priority',
+        selected_offering_id: str = '',
+        executed_offering_id: str = '',
+        executed_provider_id: str = '',
+        executed_model_id: str = '',
+        failover_used: bool = False,
+        executed_latency_ms: int = 0,
+        outcome: str = 'succeeded',
+        error_code: str = '',
+        max_rows: int = 5000,
+    ) -> dict:
+        rec = _normalize_routing_decision_input(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            execution_surface=execution_surface,
+            requested_mode=requested_mode,
+            task_tag=task_tag,
+            matched_rule_id=matched_rule_id,
+            model_role=model_role,
+            selection_strategy=selection_strategy,
+            selected_offering_id=selected_offering_id,
+            executed_offering_id=executed_offering_id,
+            executed_provider_id=executed_provider_id,
+            executed_model_id=executed_model_id,
+            failover_used=failover_used,
+            executed_latency_ms=executed_latency_ms,
+            outcome=outcome,
+            error_code=error_code,
+            max_rows=max_rows,
+        )
+
+        async def _op() -> dict:
+            prune_lock = _pg_lock_keys('veronica:cp:routing_decisions:prune')
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO veronica_cp_routing_decision_logs (
+                            decision_id, tenant_id, principal_id, execution_surface, requested_mode,
+                            task_tag, matched_rule_id, model_role, selection_strategy,
+                            selected_offering_id, executed_offering_id, executed_provider_id,
+                            executed_model_id, failover_used, executed_latency_ms,
+                            outcome, error_code, created_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                        RETURNING seq
+                        """,
+                        rec['decision_id'], rec['tenant_id'], rec['principal_id'],
+                        rec['execution_surface'], rec['requested_mode'], rec['task_tag'],
+                        rec['matched_rule_id'], rec['model_role'], rec['selection_strategy'],
+                        rec['selected_offering_id'], rec['executed_offering_id'],
+                        rec['executed_provider_id'], rec['executed_model_id'],
+                        rec['failover_used'], rec['executed_latency_ms'],
+                        rec['outcome'], rec['error_code'], rec['created_at'],
+                    )
+                    seq_val = int(row['seq']) if row is not None else 0
+                try:
+                    async with conn.transaction():
+                        got_lock = await conn.fetchval(
+                            'SELECT pg_try_advisory_xact_lock($1, $2)',
+                            prune_lock[0],
+                            prune_lock[1],
+                        )
+                        if got_lock:
+                            await conn.execute(
+                                """
+                                DELETE FROM veronica_cp_routing_decision_logs
+                                WHERE seq <= (
+                                    SELECT seq FROM veronica_cp_routing_decision_logs
+                                    ORDER BY seq DESC
+                                    LIMIT 1 OFFSET $1
+                                )
+                                """,
+                                rec['max_rows'],
+                            )
+                except Exception:
+                    # Retention pruning is best-effort and must never roll back the committed decision record.
+                    pass
+            out = {k: v for k, v in rec.items() if k != 'max_rows'}
+            out['seq'] = seq_val
+            return out
+
+        with self._lock:
+            self._require_open()
+            return self._run(_op())
+
+    def list_routing_decisions(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[dict]:
+        if type(limit) is not int or not (1 <= limit <= 500):
+            raise ValueError('control-plane-routing-decision-invalid-limit')
+        clauses: List[str] = []
+        params: List[Any] = []
+        idx = 1
+        if tenant_id is not None and tenant_id != '':
+            clauses.append(f'tenant_id = ${idx}')
+            params.append(_validate_id(tenant_id, 'tenant_id'))
+            idx += 1
+        if outcome is not None and outcome != '':
+            clean_out = _sanitize_decision_field(outcome, max_len=32).lower()
+            if clean_out not in _ROUTING_DECISION_OUTCOMES:
+                raise ValueError(f'control-plane-routing-decision-invalid-outcome:{clean_out}')
+            clauses.append(f'outcome = ${idx}')
+            params.append(clean_out)
+            idx += 1
+        where_sql = f'WHERE {" AND ".join(clauses)}' if clauses else ''
+        params.append(limit)
+        limit_placeholder = f'${idx}'
+
+        async def _op() -> List[dict]:
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
+                    f"""
+                    SELECT seq, decision_id, tenant_id, principal_id, execution_surface, requested_mode,
+                           task_tag, matched_rule_id, model_role, selection_strategy,
+                           selected_offering_id, executed_offering_id, executed_provider_id,
+                           executed_model_id, failover_used, executed_latency_ms,
+                           outcome, error_code, created_at
+                    FROM veronica_cp_routing_decision_logs
+                    {where_sql}
+                    ORDER BY seq DESC
+                    LIMIT {limit_placeholder}
+                    """,
+                    *params,
+                )
+            return [
+                {
+                    'seq': int(r['seq']),
+                    'decision_id': str(r['decision_id']),
+                    'tenant_id': str(r['tenant_id']),
+                    'principal_id': str(r['principal_id']),
+                    'execution_surface': str(r['execution_surface']),
+                    'requested_mode': str(r['requested_mode']),
+                    'task_tag': str(r['task_tag']),
+                    'matched_rule_id': str(r['matched_rule_id']),
+                    'model_role': str(r['model_role']),
+                    'selection_strategy': str(r['selection_strategy']),
+                    'selected_offering_id': str(r['selected_offering_id']),
+                    'executed_offering_id': str(r['executed_offering_id']),
+                    'executed_provider_id': str(r['executed_provider_id']),
+                    'executed_model_id': str(r['executed_model_id']),
+                    'failover_used': bool(r['failover_used']),
+                    'executed_latency_ms': int(r['executed_latency_ms']),
+                    'outcome': str(r['outcome']),
+                    'error_code': str(r['error_code']),
+                    'created_at': str(r['created_at']),
+                }
+                for r in rows
+            ]
 
         with self._lock:
             self._require_open()

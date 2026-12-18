@@ -204,6 +204,11 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if m == 'POST' and len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'runs' and parts[6] == 'cancel':
         return True
+    if len(parts) == 5 and parts[3] == 'routing' and (
+        (m == 'GET' and parts[4] in ('catalog', 'decisions'))
+        or (m == 'POST' and parts[4] == 'explain')
+    ):
+        return True
     if m == 'POST' and body and (
         (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])
         or (len(parts) == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'turns')
@@ -485,19 +490,189 @@ class MultiTenantPlatformRuntime:
 
     _CHAT_COMPATIBLE_OUTPUT_MODALITIES = frozenset(('text', 'json', 'tool_call', 'structured_verdict', 'markdown', 'code'))
 
+    def _record_routing_decision_safe(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        execution_surface: str,
+        requested_mode: str,
+        task_tag: str = '',
+        matched_rule_id: str = '',
+        model_role: str = '',
+        selection_strategy: str = 'priority',
+        selected_offering_id: str = '',
+        executed_offering_id: str = '',
+        executed_provider_id: str = '',
+        executed_model_id: str = '',
+        failover_used: bool = False,
+        executed_latency_ms: int = 0,
+        outcome: str = 'succeeded',
+        error_code: str = '',
+    ) -> None:
+        cp = self._get_control_plane_store(create=False)
+        if cp is None or not hasattr(cp, 'record_routing_decision'):
+            return
+        try:
+            cp.record_routing_decision(
+                tenant_id=tenant_id,
+                principal_id=principal_id or 'system',
+                execution_surface=execution_surface,
+                requested_mode=requested_mode,
+                task_tag=task_tag,
+                matched_rule_id=matched_rule_id,
+                model_role=model_role,
+                selection_strategy=selection_strategy,
+                selected_offering_id=selected_offering_id,
+                executed_offering_id=executed_offering_id,
+                executed_provider_id=executed_provider_id,
+                executed_model_id=executed_model_id,
+                failover_used=bool(failover_used),
+                executed_latency_ms=max(0, int(executed_latency_ms)),
+                outcome=outcome,
+                error_code=error_code,
+            )
+        except Exception:
+            # Decision logging must never disrupt a governed execution turn.
+            pass
+
     @staticmethod
+    def _safe_exception_code(exc: BaseException) -> str:
+        raw = str(exc).strip()
+        if raw and len(raw) <= 160 and not any(ch.isspace() for ch in raw) and '://' not in raw:
+            return raw
+        return f'internal-error:{type(exc).__name__}'
+
+    @staticmethod
+    def _validate_routing_decision_query(
+        *,
+        tenant_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        limit: int = 50,
+    ) -> Tuple[Optional[str], Optional[str], int]:
+        if type(limit) is not int or not (1 <= limit <= 500):
+            raise ValueError('control-plane-routing-decision-invalid-limit')
+        clean_tenant: Optional[str] = None
+        if tenant_id is not None and tenant_id != '':
+            clean_tenant = _validate_identifier(tenant_id, 'tenant_id')
+        clean_outcome: Optional[str] = None
+        if outcome is not None and outcome != '':
+            if not isinstance(outcome, str):
+                raise ValueError('control-plane-routing-decision-invalid-outcome')
+            cand = outcome.strip().lower()
+            if cand not in ('succeeded', 'failed', 'rejected'):
+                raise ValueError(f'control-plane-routing-decision-invalid-outcome:{cand}')
+            clean_outcome = cand
+        return clean_tenant, clean_outcome, limit
+
+    def _record_pinned_route_outcome(
+        self,
+        runner: GovernedAgentLlmRunner,
+        pinned_route: PinnedModelRoute,
+        *,
+        outcome: str,
+        error_code: str = '',
+    ) -> None:
+        if not pinned_route.decision_context:
+            return
+        ctx = dict(pinned_route.decision_context)
+        tenant_id = ctx.get('tenant_id', '')
+        if not tenant_id:
+            return
+        prov = getattr(runner, '_provider', None)
+        fn = getattr(prov, 'last_execution_receipt', None)
+        receipt = fn() if callable(fn) else None
+        primary = pinned_route.primary
+        if isinstance(receipt, dict):
+            exec_off = str(receipt.get('executed_offering_id') or primary.offering_id)
+            exec_prov = str(receipt.get('executed_provider_id') or primary.provider_record.get('provider_id', ''))
+            exec_model = str(receipt.get('executed_model_id') or primary.model_id)
+            failover = bool(receipt.get('failover_used', False))
+            lat_ms = max(0, int(receipt.get('executed_latency_ms', 0)))
+        elif outcome == 'succeeded':
+            exec_off = primary.offering_id
+            exec_prov = str(primary.provider_record.get('provider_id', ''))
+            exec_model = primary.model_id
+            failover = False
+            lat_ms = 0
+        else:
+            exec_off = ''
+            exec_prov = ''
+            exec_model = ''
+            failover = False
+            lat_ms = 0
+        self._record_routing_decision_safe(
+            tenant_id=tenant_id,
+            principal_id=ctx.get('principal_id', 'system'),
+            execution_surface=ctx.get('execution_surface', 'sync'),
+            requested_mode=ctx.get('requested_mode', 'explicit_model'),
+            task_tag=ctx.get('task_tag', ''),
+            matched_rule_id=ctx.get('matched_rule_id', ''),
+            model_role=primary.model_role,
+            selection_strategy=ctx.get('selection_strategy', 'priority'),
+            selected_offering_id=primary.offering_id,
+            executed_offering_id=exec_off,
+            executed_provider_id=exec_prov,
+            executed_model_id=exec_model,
+            failover_used=failover,
+            executed_latency_ms=lat_ms,
+            outcome=outcome,
+            error_code=error_code,
+        )
+
     @contextlib.contextmanager
     def _pin_route_for_runner(
+        self,
         runner: GovernedAgentLlmRunner,
         pinned_route: Optional[PinnedModelRoute],
+        *,
+        outcome_ref: Optional[Dict[str, str]] = None,
     ) -> Iterator[None]:
         prov = getattr(runner, '_provider', None)
         pin_fn = getattr(prov, 'pin_route', None)
-        if callable(pin_fn):
-            with pin_fn(pinned_route):
+        cm = pin_fn(pinned_route) if callable(pin_fn) else contextlib.nullcontext()
+        with cm:
+            try:
                 yield
-            return
-        yield
+            except GeneratorExit:
+                if pinned_route is not None and pinned_route.decision_context:
+                    if outcome_ref is not None:
+                        out_val = outcome_ref.get('outcome') or 'failed'
+                        err_val = outcome_ref.get('error_code') or ('stream-aborted' if out_val != 'succeeded' else '')
+                    else:
+                        out_val = 'failed'
+                        err_val = 'stream-aborted'
+                    self._record_pinned_route_outcome(
+                        runner,
+                        pinned_route,
+                        outcome=out_val,
+                        error_code=err_val,
+                    )
+                raise
+            except BaseException as exc:
+                if pinned_route is not None and pinned_route.decision_context:
+                    out_tag = 'failed' if isinstance(exc, LlmProviderError) else 'rejected'
+                    self._record_pinned_route_outcome(
+                        runner,
+                        pinned_route,
+                        outcome=out_tag,
+                        error_code=self._safe_exception_code(exc),
+                    )
+                raise
+            else:
+                if pinned_route is not None and pinned_route.decision_context:
+                    if outcome_ref is not None:
+                        out_val = outcome_ref.get('outcome') or 'failed'
+                        err_val = outcome_ref.get('error_code') or ''
+                    else:
+                        out_val = 'succeeded'
+                        err_val = ''
+                    self._record_pinned_route_outcome(
+                        runner,
+                        pinned_route,
+                        outcome=out_val,
+                        error_code=err_val,
+                    )
 
     @classmethod
     def _validate_chat_surface_compatibility(
@@ -623,6 +798,7 @@ class MultiTenantPlatformRuntime:
         min_context_window: Optional[object] = None,
         max_cost_per_1k_tokens: Optional[object] = None,
         max_latency_ms: Optional[object] = None,
+        record_telemetry: bool = True,
     ) -> Tuple[str, Optional[dict], Optional[PinnedModelRoute]]:
         clean_role: Optional[str] = None
         if model_role is not None and model_role != '':
@@ -663,15 +839,52 @@ class MultiTenantPlatformRuntime:
         has_req_constraints = bool(norm_req_in or norm_req_out or norm_req_mode)
         open_circuits = self._provider_circuit_breaker.open_provider_ids()
 
-        def _finalize_resolution(resolution: dict, *, matched_rule_id: Optional[str] = None) -> Tuple[str, dict, PinnedModelRoute]:
+        def _finalize_resolution(
+            resolution: dict,
+            *,
+            requested_mode: str,
+            matched_rule_id: Optional[str] = None,
+        ) -> Tuple[str, dict, PinnedModelRoute]:
             role_rec = resolution['role']
             selected = resolution['selected']
             primary_prov = resolution['provider']
             guardrails = resolution.get('effective_guardrails') or {}
             eff_role = str(selected['model_role'])
             if has_tools and not guardrails.get('allow_tool_calls', False):
-                raise ValueError(f'model-role-forbids-tool-calls:{eff_role}')
-            self._validate_chat_surface_compatibility(role_rec, selected, execution_surface=execution_surface)
+                err = f'model-role-forbids-tool-calls:{eff_role}'
+                if record_telemetry:
+                    self._record_routing_decision_safe(
+                        tenant_id=target_tenant_id,
+                        principal_id=caller_principal_id or 'system',
+                        execution_surface=execution_surface,
+                        requested_mode=requested_mode,
+                        task_tag=clean_task_tag or '',
+                        matched_rule_id=matched_rule_id or '',
+                        model_role=eff_role,
+                        selection_strategy=str(resolution.get('selection_strategy', 'priority')),
+                        selected_offering_id=str(selected['offering_id']),
+                        outcome='rejected',
+                        error_code=err,
+                    )
+                raise ValueError(err)
+            try:
+                self._validate_chat_surface_compatibility(role_rec, selected, execution_surface=execution_surface)
+            except ValueError as exc:
+                if record_telemetry:
+                    self._record_routing_decision_safe(
+                        tenant_id=target_tenant_id,
+                        principal_id=caller_principal_id or 'system',
+                        execution_surface=execution_surface,
+                        requested_mode=requested_mode,
+                        task_tag=clean_task_tag or '',
+                        matched_rule_id=matched_rule_id or '',
+                        model_role=eff_role,
+                        selection_strategy=str(resolution.get('selection_strategy', 'priority')),
+                        selected_offering_id=str(selected['offering_id']),
+                        outcome='rejected',
+                        error_code=str(exc)[:160],
+                    )
+                raise
             primary_target = PinnedRouteTarget(
                 provider_record=dict(primary_prov),
                 model_id=str(selected['model_id']),
@@ -699,7 +912,16 @@ class MultiTenantPlatformRuntime:
                         require_structured_output=bool(fb_guards.get('require_structured_output', False)),
                     )
                 )
-            pinned = PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets))
+            d_ctx = (
+                ('tenant_id', target_tenant_id),
+                ('principal_id', caller_principal_id or 'system'),
+                ('execution_surface', execution_surface),
+                ('requested_mode', requested_mode),
+                ('task_tag', clean_task_tag or ''),
+                ('matched_rule_id', matched_rule_id or ''),
+                ('selection_strategy', str(resolution.get('selection_strategy', 'priority'))),
+            ) if record_telemetry else ()
+            pinned = PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets), decision_context=d_ctx)
             meta = {
                 'offering_id': selected['offering_id'],
                 'provider_id': selected['provider_id'],
@@ -766,11 +988,27 @@ class MultiTenantPlatformRuntime:
                     observed_latency_by_offering=live_latencies or None,
                 )
             if not eval_res.get('matched') or not isinstance(eval_res.get('resolution'), dict):
-                self._routing_telemetry.record_auto_route(matched=False)
-                raise ValueError(f'routing-rule-evaluation-failed:{eval_res.get("reason", "unknown")}')
-            self._routing_telemetry.record_auto_route(matched=True)
+                err_code = f'routing-rule-evaluation-failed:{eval_res.get("reason", "unknown")}'
+                if record_telemetry:
+                    self._routing_telemetry.record_auto_route(matched=False)
+                    self._record_routing_decision_safe(
+                        tenant_id=target_tenant_id,
+                        principal_id=caller_principal_id or 'system',
+                        execution_surface=execution_surface,
+                        requested_mode='auto_route',
+                        task_tag=clean_task_tag or '',
+                        outcome='rejected',
+                        error_code=err_code,
+                    )
+                raise ValueError(err_code)
+            if record_telemetry:
+                self._routing_telemetry.record_auto_route(matched=True)
             m_rule = eval_res.get('matched_rule') or {}
-            return _finalize_resolution(eval_res['resolution'], matched_rule_id=str(m_rule.get('rule_id', '')))
+            return _finalize_resolution(
+                eval_res['resolution'],
+                requested_mode='auto_route',
+                matched_rule_id=str(m_rule.get('rule_id', '')),
+            )
 
         # Path B: Explicit model_role selection with CT42 constraints & circuit-breaker awareness
         if clean_role is not None:
@@ -821,10 +1059,38 @@ class MultiTenantPlatformRuntime:
                     observed_latency_by_offering=live_latencies or None,
                 )
             if not resolution.get('matched'):
-                raise ValueError(f'model-offering-resolution-failed:{resolution.get("reason", "unknown")}')
-            return _finalize_resolution(resolution)
+                err_code = f'model-offering-resolution-failed:{resolution.get("reason", "unknown")}'
+                if record_telemetry:
+                    self._record_routing_decision_safe(
+                        tenant_id=target_tenant_id,
+                        principal_id=caller_principal_id or 'system',
+                        execution_surface=execution_surface,
+                        requested_mode='model_role',
+                        task_tag=clean_task_tag or '',
+                        model_role=clean_role,
+                        selection_strategy=eff_strategy,
+                        outcome='rejected',
+                        error_code=err_code,
+                    )
+                raise ValueError(err_code)
+            return _finalize_resolution(resolution, requested_mode='model_role')
 
         if clean_model is not None:
+            def _reject_explicit(err_code: str, *, role_id: str = '', offering_id: str = '') -> None:
+                if record_telemetry:
+                    self._record_routing_decision_safe(
+                        tenant_id=target_tenant_id,
+                        principal_id=caller_principal_id or 'system',
+                        execution_surface=execution_surface,
+                        requested_mode='explicit_model',
+                        task_tag=clean_task_tag or '',
+                        model_role=role_id,
+                        selected_offering_id=offering_id,
+                        outcome='rejected',
+                        error_code=err_code,
+                    )
+                raise ValueError(err_code)
+
             ct42_req_tier = _validate_optional_tier(required_tier) if required_tier is not None else None
             ct42_min_ctx = _validate_optional_min_context_window(min_context_window) if min_context_window is not None else None
             ct42_max_cost = _validate_optional_max_cost(max_cost_per_1k_tokens) if max_cost_per_1k_tokens is not None else None
@@ -840,13 +1106,13 @@ class MultiTenantPlatformRuntime:
                     active = list(insp['active_entries'])
                     if not active:
                         first_reason = insp['unavailable_reasons'][0] if insp['unavailable_reasons'] else 'disabled'
-                        raise ValueError(f'model-offering-unavailable:{clean_model}:{first_reason}')
+                        _reject_explicit(f'model-offering-unavailable:{clean_model}:{first_reason}')
                     if open_circuit_set:
                         healthy_active = [
                             e for e in active if str(e['provider'].get('provider_id', '')) not in open_circuit_set
                         ]
                         if not healthy_active:
-                            raise ValueError(f'model-offering-unavailable:{clean_model}:provider-circuit-open')
+                            _reject_explicit(f'model-offering-unavailable:{clean_model}:provider-circuit-open')
                         active = healthy_active
                     if has_req_constraints or has_ct42_constraints:
                         req_in = set(norm_req_in or [])
@@ -881,14 +1147,14 @@ class MultiTenantPlatformRuntime:
                             )
                         ]
                         if not filtered:
-                            raise ValueError(f'model-offering-requirements-unmet:{clean_model}')
+                            _reject_explicit(f'model-offering-requirements-unmet:{clean_model}')
                         active = filtered
                     distinct_roles = {str(e['offering']['model_role']) for e in active}
                     if len(distinct_roles) > 1:
                         tool_policies = {bool(e['effective_guardrails']['allow_tool_calls']) for e in active}
                         struct_policies = {bool(e['effective_guardrails']['require_structured_output']) for e in active}
                         if (has_tools and len(tool_policies) > 1) or len(struct_policies) > 1:
-                            raise ValueError(
+                            _reject_explicit(
                                 f'explicit-model-ambiguous-roles:{clean_model}:{",".join(sorted(distinct_roles))}'
                             )
                     primary_entry = active[0]
@@ -897,8 +1163,19 @@ class MultiTenantPlatformRuntime:
                     p_prov = primary_entry['provider']
                     p_guards = primary_entry['effective_guardrails']
                     if has_tools and not p_guards.get('allow_tool_calls', False):
-                        raise ValueError(f'model-role-forbids-tool-calls:{p_off["model_role"]}')
-                    self._validate_chat_surface_compatibility(p_role, p_off, execution_surface=execution_surface)
+                        _reject_explicit(
+                            f'model-role-forbids-tool-calls:{p_off["model_role"]}',
+                            role_id=str(p_off['model_role']),
+                            offering_id=str(p_off['offering_id']),
+                        )
+                    try:
+                        self._validate_chat_surface_compatibility(p_role, p_off, execution_surface=execution_surface)
+                    except ValueError as exc:
+                        _reject_explicit(
+                            str(exc),
+                            role_id=str(p_off['model_role']),
+                            offering_id=str(p_off['offering_id']),
+                        )
                     primary_target = PinnedRouteTarget(
                         provider_record=dict(p_prov),
                         model_id=str(p_off['model_id']),
@@ -926,13 +1203,22 @@ class MultiTenantPlatformRuntime:
                                 require_structured_output=bool(e_guards.get('require_structured_output', False)),
                             )
                         )
-                    return clean_model, None, PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets))
+                    d_ctx = (
+                        ('tenant_id', target_tenant_id),
+                        ('principal_id', caller_principal_id or 'system'),
+                        ('execution_surface', execution_surface),
+                        ('requested_mode', 'explicit_model'),
+                        ('task_tag', clean_task_tag or ''),
+                        ('matched_rule_id', ''),
+                        ('selection_strategy', 'priority'),
+                    ) if record_telemetry else ()
+                    return clean_model, None, PinnedModelRoute(primary=primary_target, fallbacks=tuple(fb_targets), decision_context=d_ctx)
             if has_req_constraints or has_ct42_constraints:
-                raise ValueError(f'model-offering-not-registered:{clean_model}')
+                _reject_explicit(f'model-offering-not-registered:{clean_model}')
             if open_circuit_set:
                 legacy_prov = self._resolve_model_provider_for_tenant(target_tenant_id, clean_model)
                 if legacy_prov is not None and str(legacy_prov.get('provider_id', '')) in open_circuit_set:
-                    raise ValueError(f'model-provider-circuit-open:{legacy_prov["provider_id"]}')
+                    _reject_explicit(f'model-provider-circuit-open:{legacy_prov["provider_id"]}')
             return clean_model, None, None
 
         return explicit_model, None, None  # type: ignore[return-value]
@@ -2489,7 +2775,8 @@ class MultiTenantPlatformRuntime:
                 turn_id = ''
                 model_out = req.model
                 role_sent = False
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
+                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -2575,10 +2862,14 @@ class MultiTenantPlatformRuntime:
                                 x_veronica=xv,
                             )
                             outcome = 'completed'
+                            route_outcome['outcome'] = 'succeeded'
+                            route_outcome['error_code'] = ''
                             yield format_sse_frame(end_chunk)
                             yield format_sse_frame('[DONE]')
                         elif ev.event_type in ('error', 'cancelled'):
                             err_msg = str((ev.payload or {}).get('error') or ev.event_type)
+                            route_outcome['outcome'] = 'failed'
+                            route_outcome['error_code'] = err_msg[:160]
                             if ev.event_type == 'cancelled':
                                 outcome = 'cancelled'
                             if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
@@ -2719,7 +3010,8 @@ class MultiTenantPlatformRuntime:
                 output_order: list = []
                 fc_started: Dict[int, dict] = {}
                 text_acc: list = []
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
+                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -2874,6 +3166,8 @@ class MultiTenantPlatformRuntime:
                                     runner, resolution_meta
                                 )
                             outcome = 'completed'
+                            route_outcome['outcome'] = 'succeeded'
+                            route_outcome['error_code'] = ''
                             yield format_responses_sse_event(
                                 event_type='response.completed',
                                 sequence_number=seq_num,
@@ -2881,6 +3175,8 @@ class MultiTenantPlatformRuntime:
                             )
                         elif ev.event_type in ('error', 'cancelled'):
                             err_msg = str((ev.payload or {}).get('error') or ev.event_type)
+                            route_outcome['outcome'] = 'failed'
+                            route_outcome['error_code'] = err_msg[:160]
                             if ev.event_type == 'cancelled':
                                 outcome = 'cancelled'
                             if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
@@ -3432,7 +3728,8 @@ class MultiTenantPlatformRuntime:
                     max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
                     max_latency_ms=payload.get('max_latency_ms'),
                 )
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route))
+                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -3463,10 +3760,16 @@ class MultiTenantPlatformRuntime:
                     for ev in ev_gen:
                         if ev.event_type == 'agent_end':
                             outcome = 'completed'
+                            route_outcome['outcome'] = 'succeeded'
+                            route_outcome['error_code'] = ''
                         elif ev.event_type == 'cancelled':
                             outcome = 'cancelled'
+                            route_outcome['outcome'] = 'failed'
+                            route_outcome['error_code'] = 'cancelled'
                         elif ev.event_type == 'error':
                             err_s = str((ev.payload or {}).get('error', ''))
+                            route_outcome['outcome'] = 'failed'
+                            route_outcome['error_code'] = err_s[:160] or 'error'
                             if self._is_unresolved_stream_error(err_s):
                                 unresolved_flag = True
                         ev_doc = ev.to_dict()
@@ -3499,6 +3802,308 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
+
+    def get_tenant_routing_catalog(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        """Zero-secret tenant-scoped discovery of enabled roles, offerings, rules, and task_tags."""
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        self._enforce_tenant_lifecycle(target_tenant_id, is_write=False)
+        cp = self._get_control_plane_store(create=False)
+        if cp is None:
+            roles = [
+                {
+                    'role_id': r['role_id'],
+                    'display_name': r['display_name'],
+                    'description': r.get('description', ''),
+                    'default_input_modalities': list(r.get('default_input_modalities', [])),
+                    'default_output_modalities': list(r.get('default_output_modalities', [])),
+                    'allowed_completion_modes': list(r.get('allowed_completion_modes', [])),
+                    'default_allow_tool_calls': bool(r.get('default_allow_tool_calls', True)),
+                    'require_structured_output': bool(r.get('require_structured_output', False)),
+                }
+                for r in default_builtin_model_roles()
+                if r.get('enabled', True)
+            ]
+            return {
+                'tenant_id': target_tenant_id,
+                'roles': roles,
+                'offerings': [],
+                'rules': [],
+                'task_tags': [],
+                'maturity': _honest_maturity(),
+            }
+
+        raw_roles = cp.list_model_roles(enabled_only=True)
+        enabled_role_ids = {str(r['role_id']) for r in raw_roles}
+        safe_roles = [
+            {
+                'role_id': str(r['role_id']),
+                'display_name': str(r['display_name']),
+                'description': str(r.get('description', '')),
+                'default_input_modalities': list(r.get('default_input_modalities', [])),
+                'default_output_modalities': list(r.get('default_output_modalities', [])),
+                'allowed_completion_modes': list(r.get('allowed_completion_modes', [])),
+                'default_allow_tool_calls': bool(r.get('default_allow_tool_calls', True)),
+                'require_structured_output': bool(r.get('require_structured_output', False)),
+            }
+            for r in raw_roles
+        ]
+
+        raw_provs = cp.list_model_providers()
+        eligible_prov_ids = {
+            str(p['provider_id'])
+            for p in raw_provs
+            if p.get('enabled', True) and (p.get('tenant_scope') is None or p.get('tenant_scope') == target_tenant_id)
+        }
+        circuit_snaps = self._provider_circuit_breaker.all_snapshots(force_sync=False)
+        raw_offs = cp.list_model_offerings(enabled_only=True)
+        safe_offs: List[dict] = []
+        for off in raw_offs:
+            t_scope = off.get('tenant_scope')
+            if t_scope is not None and t_scope != target_tenant_id:
+                continue
+            pid = str(off.get('provider_id', ''))
+            if pid not in eligible_prov_ids:
+                continue
+            if str(off.get('model_role', '')) not in enabled_role_ids:
+                continue
+            oid = str(off['offering_id'])
+            cb = circuit_snaps.get(pid)
+            safe_offs.append({
+                'offering_id': oid,
+                'model_id': str(off['model_id']),
+                'display_name': str(off['display_name']),
+                'model_role': str(off['model_role']),
+                'input_modalities': list(off.get('input_modalities', [])),
+                'output_modalities': list(off.get('output_modalities', [])),
+                'completion_mode': str(off.get('completion_mode', 'sync')),
+                'usage_dimension': str(off.get('usage_dimension', 'tokens')),
+                'context_window': int(off.get('context_window', 128000)),
+                'priority': int(off.get('priority', 100)),
+                'allow_tool_calls': bool(off.get('allow_tool_calls', True)),
+                'tier': str(off.get('tier', 'balanced')),
+                'cost_per_1k_tokens': float(off.get('cost_per_1k_tokens', 0.0)),
+                'latency_ms_p50': int(off.get('latency_ms_p50', 0)),
+                'tenant_scope': t_scope,
+                'circuit_state': str(cb.get('circuit_state', 'closed')) if isinstance(cb, dict) else 'closed',
+                'live_telemetry': self._routing_telemetry.offering_snapshot(oid),
+            })
+
+        raw_rules = cp.list_routing_rules(enabled_only=True)
+        safe_rules: List[dict] = []
+        task_tags_set: set[str] = set()
+        for rule in raw_rules:
+            r_scope = rule.get('tenant_scope')
+            if r_scope is not None and r_scope != target_tenant_id:
+                continue
+            match_obj = dict(rule.get('match') or {})
+            tt = match_obj.get('task_tag')
+            if isinstance(tt, str) and tt.strip():
+                task_tags_set.add(tt.strip())
+            safe_rules.append({
+                'rule_id': str(rule['rule_id']),
+                'display_name': str(rule['display_name']),
+                'description': str(rule.get('description', '')),
+                'priority': int(rule.get('priority', 100)),
+                'tenant_scope': r_scope,
+                'match': match_obj,
+                'target_model_role': str(rule['target_model_role']),
+                'selection_strategy': str(rule.get('selection_strategy', 'priority')),
+                'required_tier': rule.get('required_tier'),
+                'min_context_window': rule.get('min_context_window'),
+                'max_cost_per_1k_tokens': rule.get('max_cost_per_1k_tokens'),
+                'max_latency_ms': rule.get('max_latency_ms'),
+            })
+
+        return {
+            'tenant_id': target_tenant_id,
+            'roles': safe_roles,
+            'offerings': safe_offs,
+            'rules': safe_rules,
+            'task_tags': sorted(task_tags_set),
+            'maturity': _honest_maturity(),
+        }
+
+    def explain_tenant_routing(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        """Zero-secret, zero-budget pre-flight routing explanation for a tenant caller."""
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        self._enforce_tenant_lifecycle(target_tenant_id, is_write=False)
+        if not isinstance(payload, dict):
+            raise ValueError('tenant-routing-explain-payload-must-be-object')
+        allowed_keys = {
+            'grant_id', 'session_id', 'auto_route', 'task_tag', 'model_role', 'model',
+            'has_tools', 'execution_surface', 'input_modalities',
+            'required_input_modalities', 'required_output_modalities',
+            'required_completion_mode', 'prompt_chars', 'selection_strategy',
+            'required_tier', 'min_context_window', 'max_cost_per_1k_tokens',
+            'max_latency_ms',
+        }
+        unknown_keys = sorted(set(payload.keys()) - allowed_keys)
+        if unknown_keys:
+            raise ValueError(f'tenant-routing-explain-unknown-field:{unknown_keys[0]}')
+
+        has_tools = payload.get('has_tools', False)
+        if type(has_tools) is not bool:
+            raise ValueError('tenant-routing-explain-invalid-has-tools')
+        auto_route = payload.get('auto_route', False)
+        if type(auto_route) is not bool:
+            raise ValueError('tenant-routing-explain-invalid-auto-route')
+        prompt_chars = payload.get('prompt_chars', 0)
+        if type(prompt_chars) is not int or prompt_chars < 0:
+            raise ValueError('tenant-routing-explain-invalid-prompt-chars')
+        surface = payload.get('execution_surface', 'sync')
+        if not isinstance(surface, str) or surface.strip().lower() not in ('sync', 'sse', 'ws'):
+            raise ValueError('tenant-routing-explain-invalid-execution-surface')
+        clean_surface = surface.strip().lower()
+        grant_id = payload.get('grant_id')
+        if grant_id is not None and (not isinstance(grant_id, str) or not grant_id.strip()):
+            raise ValueError('tenant-routing-explain-invalid-grant-id')
+        session_id = payload.get('session_id')
+        if session_id is not None and (not isinstance(session_id, str) or not session_id.strip()):
+            raise ValueError('tenant-routing-explain-invalid-session-id')
+
+        _ROUTING_MISS_PREFIXES = (
+            'routing-rule-evaluation-failed:',
+            'model-offering-',
+            'model-role-',
+            'model-completion-mode-',
+            'model-output-modality-',
+            'model-provider-circuit-open:',
+            'explicit-model-ambiguous-roles:',
+        )
+
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+            clean_gid = grant_id.strip() if isinstance(grant_id, str) else None
+            clean_sid = session_id.strip() if isinstance(session_id, str) else None
+            grant_allowed = self._lookup_grant_allowed_models(
+                runner,
+                caller_principal_id=caller_principal_id,
+                grant_id=clean_gid,
+                session_id=clean_sid,
+            )
+            try:
+                resolved_model, meta, pinned = self._resolve_and_guard_model_invocation(
+                    runner,
+                    target_tenant_id=target_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    explicit_model=payload.get('model'),
+                    model_role=payload.get('model_role'),
+                    required_input_modalities=payload.get('required_input_modalities'),
+                    required_output_modalities=payload.get('required_output_modalities'),
+                    required_completion_mode=payload.get('required_completion_mode'),
+                    grant_id=clean_gid,
+                    session_id=clean_sid,
+                    has_tools=has_tools,
+                    execution_surface=clean_surface,
+                    auto_route=auto_route,
+                    task_tag=payload.get('task_tag'),
+                    input_modalities=payload.get('input_modalities'),
+                    prompt_chars=prompt_chars,
+                    selection_strategy=payload.get('selection_strategy'),
+                    required_tier=payload.get('required_tier'),
+                    min_context_window=payload.get('min_context_window'),
+                    max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
+                    max_latency_ms=payload.get('max_latency_ms'),
+                    record_telemetry=False,
+                )
+            except ValueError as exc:
+                msg = str(exc)
+                if any(msg.startswith(pfx) for pfx in _ROUTING_MISS_PREFIXES):
+                    return {
+                        'tenant_id': target_tenant_id,
+                        'matched': False,
+                        'reason': msg,
+                        'maturity': _honest_maturity(),
+                    }
+                raise
+            if resolved_model and grant_allowed is not None and resolved_model not in grant_allowed:
+                return {
+                    'tenant_id': target_tenant_id,
+                    'matched': False,
+                    'reason': f'grant-model-not-allowed:{resolved_model}',
+                    'maturity': _honest_maturity(),
+                }
+
+        if not resolved_model:
+            return {
+                'tenant_id': target_tenant_id,
+                'matched': False,
+                'reason': 'no-model-or-routing-target-specified',
+                'maturity': _honest_maturity(),
+            }
+
+        offering_id = (
+            str(meta['offering_id'])
+            if isinstance(meta, dict) and meta.get('offering_id')
+            else (pinned.primary.offering_id if pinned is not None else '')
+        )
+        cp = self._get_control_plane_store(create=False)
+        off_rec = cp.get_model_offering(offering_id) if (cp is not None and offering_id) else None
+        live_snap = self._routing_telemetry.offering_snapshot(offering_id) if offering_id else None
+
+        return {
+            'tenant_id': target_tenant_id,
+            'matched': True,
+            'resolved_model': resolved_model,
+            'offering_id': offering_id or None,
+            'display_name': str(off_rec['display_name']) if isinstance(off_rec, dict) else resolved_model,
+            'model_role': (
+                str(meta['model_role'])
+                if isinstance(meta, dict) and meta.get('model_role')
+                else (pinned.primary.model_role if pinned is not None else None)
+            ),
+            'matched_rule_id': meta.get('matched_rule_id') if isinstance(meta, dict) else None,
+            'selection_strategy': meta.get('selection_strategy', 'priority') if isinstance(meta, dict) else 'priority',
+            'tier': str(off_rec.get('tier', 'balanced')) if isinstance(off_rec, dict) else None,
+            'cost_per_1k_tokens': float(off_rec.get('cost_per_1k_tokens', 0.0)) if isinstance(off_rec, dict) else None,
+            'static_latency_ms_p50': int(off_rec.get('latency_ms_p50', 0)) if isinstance(off_rec, dict) else None,
+            'observed_latency_ms_p50': (
+                live_snap.get('observed_latency_ms_p50') if isinstance(live_snap, dict) else None
+            ),
+            'fallback_count': (
+                int(meta.get('fallback_count', 0))
+                if isinstance(meta, dict)
+                else (len(pinned.fallbacks) if pinned is not None else 0)
+            ),
+            'effective_guardrails': meta.get('effective_guardrails') if isinstance(meta, dict) else None,
+            'reason': str(meta.get('reason', 'explicit-model')) if isinstance(meta, dict) else 'explicit-model',
+            'maturity': _honest_maturity(),
+        }
+
+    def list_tenant_routing_decisions(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        outcome: Optional[str] = None,
+        limit: int = 50,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
+        self._enforce_tenant_lifecycle(target_tenant_id, is_write=False)
+        _, clean_outcome, clean_limit = self._validate_routing_decision_query(outcome=outcome, limit=limit)
+        cp = self._get_control_plane_store(create=False)
+        items = (
+            cp.list_routing_decisions(tenant_id=target_tenant_id, outcome=clean_outcome, limit=clean_limit)
+            if (cp is not None and hasattr(cp, 'list_routing_decisions'))
+            else []
+        )
+        return {
+            'tenant_id': target_tenant_id,
+            'items': items,
+            'count': len(items),
+            'maturity': _honest_maturity(),
+        }
 
     # ------------------------------------------------------------------
     # Enterprise Platform Control Plane (Tenant Registry, Dynamic RBAC,
@@ -4764,6 +5369,28 @@ class MultiTenantPlatformRuntime:
             }
         return {'evaluation': res, 'maturity': _honest_maturity()}
 
+    def platform_list_routing_decisions(
+        self,
+        actor_principal_id: str,
+        *,
+        tenant_id: Optional[str] = None,
+        outcome: Optional[str] = None,
+        limit: int = 100,
+    ) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:audit:read')
+        clean_tenant, clean_outcome, clean_limit = self._validate_routing_decision_query(
+            tenant_id=tenant_id,
+            outcome=outcome,
+            limit=limit,
+        )
+        cp = self._get_control_plane_store(create=False)
+        items = (
+            cp.list_routing_decisions(tenant_id=clean_tenant, outcome=clean_outcome, limit=clean_limit)
+            if (cp is not None and hasattr(cp, 'list_routing_decisions'))
+            else []
+        )
+        return {'items': items, 'count': len(items), 'maturity': _honest_maturity()}
+
     def runtime_counts(self) -> dict:
         with self._registry_lock:
             tenants = {t for t, _ in self._owners}
@@ -5224,6 +5851,9 @@ def build_openapi_schema() -> dict:
         '/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel': _op('/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel', 'post', 'Cooperatively cancel an owned active streaming run across replicas (requires X-Veronica-Sig-Version: 2)', responses={**auth_responses, '404': {'description': 'Run not found'}}, request_body_schema='EmptyObjectRequest', request_body_required=False),
         '/v1/tenants/{tenant_id}/agent/audit': _op('/v1/tenants/{tenant_id}/agent/audit', 'get', 'Export tamper-evident 3-store agent audit snapshot', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/models': _op('/v1/tenants/{tenant_id}/openai/v1/models', 'get', 'OpenAI-compatible model list scoped to caller active BP03 grants', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/routing/catalog': _op('/v1/tenants/{tenant_id}/routing/catalog', 'get', 'Tenant-scoped zero-secret discovery of enabled model roles, offerings, auto-routing rules, and task tags (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/routing/explain': _op('/v1/tenants/{tenant_id}/routing/explain', 'post', 'Pre-flight dry-run explanation of deterministic CT42 model routing and rule selection for a tenant caller (requires X-Veronica-Sig-Version: 2)', responses=auth_responses, request_body_schema='TenantRoutingExplainRequest'),
+        '/v1/tenants/{tenant_id}/routing/decisions': _op('/v1/tenants/{tenant_id}/routing/decisions', 'get', 'List tenant-scoped zero-PII routing decision execution logs (requires X-Veronica-Sig-Version: 2)', responses=auth_responses),
         '/v1/tenants/{tenant_id}/openai/v1/chat/completions': _op('/v1/tenants/{tenant_id}/openai/v1/chat/completions', 'post', 'OpenAI-compatible governed Chat Completions gateway (sync & stream=true SSE) enforcing BP03 budget reservation, allowlist, RBAC, and audit', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error (failure provenance recorded)'}}, request_body_schema='OpenAiChatCompletionsRequest'),
         '/v1/tenants/{tenant_id}/openai/v1/responses': _op('/v1/tenants/{tenant_id}/openai/v1/responses', 'post', 'OpenAI Responses API stateless subset (sync & stream=true SSE; requires X-Veronica-Sig-Version: 2; rejects store/background/hosted tools)', responses={**auth_responses, '429': {'description': 'Too many active streams'}, '502': {'description': 'Upstream LLM provider error'}}, request_body_schema='OpenAiResponsesRequest'),
         '/v1/tenants/{tenant_id}/mcp': _op('/v1/tenants/{tenant_id}/mcp', 'post', 'MCP (Model Context Protocol) JSON-RPC 2.0 governed tool host supporting revisions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05', responses={**auth_responses, '202': {'description': 'Notification accepted (no JSON-RPC response body)'}}, request_body_schema='McpJsonRpcRequest'),
@@ -5294,6 +5924,7 @@ def build_openapi_schema() -> dict:
             **_plat_op('/v1/platform/routing-rules/{rule_id}', 'delete', 'Delete a governed auto-routing rule with optimistic version CAS', request_body_schema='TenantLifecycleRequest'),
         },
         '/v1/platform/routing-rules/evaluate': _plat_op('/v1/platform/routing-rules/evaluate', 'post', 'Dry-run evaluate governed deterministic auto-routing rules and resolve target offering for request features', request_body_schema='EvaluateRoutingRulesRequest'),
+        '/v1/platform/routing-decisions': _plat_op('/v1/platform/routing-decisions', 'get', 'List zero-PII persisted routing decision execution logs across tenants (filterable by tenant_id, outcome, limit)'),
     }
     schemas = {
         'EmptyObjectRequest': {
@@ -5555,6 +6186,29 @@ def build_openapi_schema() -> dict:
             'required': ['reason'],
             'properties': {
                 'reason': {'type': 'string', 'description': 'Audit reason for manually resetting the provider circuit breaker.'},
+            },
+        },
+        'TenantRoutingExplainRequest': {
+            'type': 'object',
+            'properties': {
+                'grant_id': {'type': 'string'},
+                'session_id': {'type': 'string'},
+                'auto_route': {'type': 'boolean', 'default': False},
+                'task_tag': {'type': 'string'},
+                'model_role': {'type': 'string'},
+                'model': {'type': 'string'},
+                'has_tools': {'type': 'boolean', 'default': False},
+                'execution_surface': {'type': 'string', 'enum': ['sync', 'sse', 'ws'], 'default': 'sync'},
+                'input_modalities': {'type': 'array', 'items': {'type': 'string'}},
+                'required_input_modalities': {'type': 'array', 'items': {'type': 'string'}},
+                'required_output_modalities': {'type': 'array', 'items': {'type': 'string'}},
+                'required_completion_mode': {'type': 'string'},
+                'prompt_chars': {'type': 'integer', 'minimum': 0, 'default': 0},
+                'selection_strategy': {'type': 'string', 'enum': ['priority', 'lowest_cost', 'lowest_latency', 'highest_capacity']},
+                'required_tier': {'type': 'string'},
+                'min_context_window': {'type': 'integer', 'minimum': 1},
+                'max_cost_per_1k_tokens': {'type': 'number', 'minimum': 0.0},
+                'max_latency_ms': {'type': 'integer', 'minimum': 1},
             },
         },
         'CreateModelRoleRequest': {
@@ -5880,6 +6534,20 @@ def dispatch_platform_request(
             )
         if len(parts) == 4 and parts[2] == 'routing-rules':
             return 200, runtime.platform_get_routing_rule(actor_principal_id, parts[3])
+        if len(parts) == 3 and parts[2] == 'routing-decisions':
+            raw_limit = _q1('limit')
+            limit = 100
+            if raw_limit is not None:
+                try:
+                    limit = int(raw_limit)
+                except ValueError as exc:
+                    raise ValueError('control-plane-routing-decision-invalid-limit') from exc
+            return 200, runtime.platform_list_routing_decisions(
+                actor_principal_id,
+                tenant_id=_q1('tenant_id'),
+                outcome=_q1('outcome'),
+                limit=limit,
+            )
         return None
 
     body = payload if payload is not None else {}
@@ -6147,7 +6815,7 @@ def _make_multitenant_handler(
                     else:
                         self._send_json(200, snap)
                     return
-                parts = [p for p in self.path.split('/') if p]
+                parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
                 # /v1/tenants/<tenant_id>/workorders
                 if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
                     self._verify_hmac_if_required('GET', b'')
@@ -6274,6 +6942,48 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_openai_models(c_tenant, c_principal, parts[2]))
                     return
+                # /v1/tenants/<tenant_id>/routing/catalog
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'routing'
+                    and parts[4] == 'catalog'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_tenant_routing_catalog(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/routing/decisions
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'routing'
+                    and parts[4] == 'decisions'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    raw_lim = qs.get('limit', [None])[0]
+                    lim_val = 50
+                    if raw_lim is not None:
+                        try:
+                            lim_val = int(raw_lim)
+                        except ValueError as exc:
+                            raise ValueError('control-plane-routing-decision-invalid-limit') from exc
+                    outcome_f = qs.get('outcome', [None])[0]
+                    self._send_json(
+                        200,
+                        runtime.list_tenant_routing_decisions(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            outcome=outcome_f,
+                            limit=lim_val,
+                        ),
+                    )
+                    return
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/audit
                 if (
                     len(parts) == 6
@@ -6345,7 +7055,7 @@ def _make_multitenant_handler(
                 payload = parsed
 
             try:
-                parts = [p for p in self.path.split('/') if p]
+                parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
                 # /v1/tenants/<tenant_id>/workorders/<wo_id>/run
                 if (
                     len(parts) == 6
@@ -6594,6 +7304,17 @@ def _make_multitenant_handler(
                     )
                     metrics.record_agent_turn()
                     self._send_json(200, res)
+                    return
+                # /v1/tenants/<tenant_id>/routing/explain
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'routing'
+                    and parts[4] == 'explain'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.explain_tenant_routing(c_tenant, c_principal, parts[2], payload))
                     return
                 # /v1/tenants/<tenant_id>/mcp
                 if (

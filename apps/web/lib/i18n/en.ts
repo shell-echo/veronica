@@ -123,6 +123,11 @@ export const enMessages = {
   'workspace.taskTagDefault': 'Tag: default',
   'workspace.taskTagDeepAnalysis': 'Tag: deep_analysis',
   'workspace.taskTagFastTriage': 'Tag: fast_triage',
+  'workspace.routePreviewLabel': 'Pre-flight Route:',
+  'workspace.routePreviewLiveP50': 'live p50={ms}ms',
+  'workspace.routePreviewStaticP50': 'est p50={ms}ms',
+  'workspace.routePreviewFallbacks': '{count} fallback(s)',
+  'workspace.routePreviewBlocked': 'Route blocked ({reason})',
   'workspace.infoAutoRouted': 'Auto-routed via {rule} → {role} ({model} @ {provider})',
   'workspace.infoAutoRoutedFailover': 'Auto-routed via {rule} → {role} ({model} @ {provider}, failover)',
 
@@ -369,6 +374,22 @@ export const enMessages = {
   'admin.offerings.ruleSurfaceSync': 'Surface: sync',
   'admin.offerings.ruleSurfaceSse': 'Surface: sse',
   'admin.offerings.ruleSurfaceWs': 'Surface: ws',
+  'admin.offerings.tabDecisions': 'Decisions ({count})',
+  'admin.offerings.decisionsCard': 'Zero-PII Routing Decision Ledger',
+  'admin.offerings.decisionsDesc':
+    'Persisted ring-buffered audit trail of deterministic rule hits, selected vs. executed models, active failovers, and observed latency (zero prompts or secrets stored).',
+  'admin.offerings.decisionsTenantPlaceholder': 'Filter tenant_id (optional)',
+  'admin.offerings.decisionsOutcomeAll': 'Outcome: all',
+  'admin.offerings.decisionsOutcomeSucceeded': 'Outcome: succeeded',
+  'admin.offerings.decisionsOutcomeFailed': 'Outcome: failed',
+  'admin.offerings.decisionsOutcomeRejected': 'Outcome: rejected',
+  'admin.offerings.decisionsFilterBtn': 'Apply Filter',
+  'admin.offerings.colDecisionContext': 'Tenant / Surface / Time',
+  'admin.offerings.colDecisionRule': 'Mode / Rule / Role',
+  'admin.offerings.colDecisionExecution': 'Executed Model & Provider',
+  'admin.offerings.colDecisionOutcome': 'Outcome / Latency',
+  'admin.offerings.decisionsFailoverBadge': 'FAILOVER',
+  'admin.offerings.decisionsEmpty': 'No routing decisions recorded yet.',
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

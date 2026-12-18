@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GitFork, Layers, Plus, RefreshCw, Route, ShieldAlert, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Activity, GitFork, Layers, Plus, RefreshCw, Route, ShieldAlert, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -91,6 +91,28 @@ interface RuleEvaluationResult {
   evaluated_rules: Array<{ rule_id: string; matched: boolean }>;
 }
 
+interface RoutingDecisionRecord {
+  seq: number;
+  decision_id: string;
+  tenant_id: string;
+  principal_id: string;
+  execution_surface: string;
+  requested_mode: string;
+  task_tag: string;
+  matched_rule_id: string;
+  model_role: string;
+  selection_strategy: string;
+  selected_offering_id: string;
+  executed_offering_id: string;
+  executed_provider_id: string;
+  executed_model_id: string;
+  failover_used: boolean;
+  executed_latency_ms: number;
+  outcome: 'succeeded' | 'failed' | 'rejected';
+  error_code: string;
+  created_at: string;
+}
+
 interface ProviderOption {
   provider_id: string;
   display_name: string;
@@ -161,7 +183,7 @@ function parseNonNegativeFloat(raw: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
-type SubTab = 'offerings' | 'roles' | 'rules' | 'resolver';
+type SubTab = 'offerings' | 'roles' | 'rules' | 'resolver' | 'decisions';
 
 export function ModelOfferingsPanel({
   providers,
@@ -185,6 +207,11 @@ export function ModelOfferingsPanel({
   const [roles, setRoles] = useState<ModelRoleRecord[]>([]);
   const [offerings, setOfferings] = useState<ModelOfferingRecord[]>([]);
   const [rules, setRules] = useState<RoutingRuleRecord[]>([]);
+  const [decisions, setDecisions] = useState<RoutingDecisionRecord[]>([]);
+  const [decTenantFilter, setDecTenantFilter] = useState('');
+  const [decOutcomeFilter, setDecOutcomeFilter] = useState<'' | 'succeeded' | 'failed' | 'rejected'>('');
+  const decFiltersRef = useRef<{ tenant: string; outcome: string }>({ tenant: '', outcome: '' });
+  const decReqSeqRef = useRef(0);
 
   // Offering creation form
   const [offId, setOffId] = useState('');
@@ -283,6 +310,28 @@ export function ModelOfferingsPanel({
     onErrorRef.current = onError;
   }, [onError]);
 
+  const loadDecisions = useCallback(async (tenantFilter?: string, outcomeFilter?: string) => {
+    const seq = ++decReqSeqRef.current;
+    const params = new URLSearchParams({ limit: '100' });
+    const cleanTenant = (tenantFilter ?? '').trim();
+    const cleanOutcome = (outcomeFilter ?? '').trim();
+    if (cleanTenant) params.set('tenant_id', cleanTenant);
+    if (cleanOutcome) params.set('outcome', cleanOutcome);
+    const decRes = await apiJson<{ items?: RoutingDecisionRecord[] }>(
+      `/api/platform/routing-decisions?${params.toString()}`,
+    );
+    if (seq !== decReqSeqRef.current) return;
+    if (decRes.ok) {
+      setDecisions(decRes.data.items ?? []);
+    } else if (decRes.status !== 403) {
+      onErrorRef.current(decRes.error ?? `load-routing-decisions-failed (${decRes.status})`);
+    }
+  }, []);
+
+  useEffect(() => {
+    decFiltersRef.current = { tenant: decTenantFilter, outcome: decOutcomeFilter };
+  }, [decTenantFilter, decOutcomeFilter]);
+
   const loadAll = useCallback(async () => {
     const [rolesRes, offRes, rulesRes] = await Promise.all([
       apiJson<{ items?: ModelRoleRecord[] }>('/api/platform/model-roles'),
@@ -310,7 +359,8 @@ export function ModelOfferingsPanel({
     } else {
       onErrorRef.current(rulesRes.error ?? `load-routing-rules-failed (${rulesRes.status})`);
     }
-  }, []);
+    await loadDecisions(decFiltersRef.current.tenant, decFiltersRef.current.outcome);
+  }, [loadDecisions]);
 
   useEffect(() => {
     void loadAll();
@@ -724,6 +774,15 @@ export function ModelOfferingsPanel({
         >
           <Route className="size-3.5" />
           {t('admin.offerings.tabResolver')}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={subTab === 'decisions' ? 'default' : 'ghost'}
+          onClick={() => setSubTab('decisions')}
+        >
+          <Activity className="size-3.5" />
+          {t('admin.offerings.tabDecisions', { count: decisions.length })}
         </Button>
       </div>
 
@@ -1888,6 +1947,147 @@ export function ModelOfferingsPanel({
             )}
           </CardContent>
         </Card>
+      )}
+
+      {/* SUB-TAB 5: ZERO-PII ROUTING DECISIONS AUDIT TRAIL */}
+      {subTab === 'decisions' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">{t('admin.offerings.decisionsCard')}</CardTitle>
+              <CardDescription className="text-xs">{t('admin.offerings.decisionsDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void loadDecisions(decTenantFilter, decOutcomeFilter);
+                }}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <Input
+                  value={decTenantFilter}
+                  onChange={(e) => setDecTenantFilter(e.target.value)}
+                  placeholder={t('admin.offerings.decisionsTenantPlaceholder')}
+                  className="w-48 font-mono text-xs"
+                />
+                <NativeSelect
+                  value={decOutcomeFilter}
+                  onChange={(e) =>
+                    setDecOutcomeFilter(e.target.value as '' | 'succeeded' | 'failed' | 'rejected')
+                  }
+                  className="w-44 font-mono text-xs"
+                >
+                  <option value="">{t('admin.offerings.decisionsOutcomeAll')}</option>
+                  <option value="succeeded">{t('admin.offerings.decisionsOutcomeSucceeded')}</option>
+                  <option value="failed">{t('admin.offerings.decisionsOutcomeFailed')}</option>
+                  <option value="rejected">{t('admin.offerings.decisionsOutcomeRejected')}</option>
+                </NativeSelect>
+                <Button type="submit" size="sm" variant="outline">
+                  <RefreshCw className="size-3.5" /> {t('admin.offerings.decisionsFilterBtn')}
+                </Button>
+              </form>
+
+              <div className="overflow-x-auto rounded-md border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('admin.offerings.colDecisionContext')}</TableHead>
+                      <TableHead>{t('admin.offerings.colDecisionRule')}</TableHead>
+                      <TableHead>{t('admin.offerings.colDecisionExecution')}</TableHead>
+                      <TableHead className="text-right">{t('admin.offerings.colDecisionOutcome')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {decisions.map((d) => (
+                      <TableRow key={d.decision_id}>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {d.tenant_id}
+                            </Badge>
+                            <Badge variant="secondary" className="font-mono text-[10px]">
+                              {d.execution_surface}
+                            </Badge>
+                            <span className="font-mono text-[11px] text-muted-foreground">{d.principal_id}</span>
+                          </div>
+                          <div className="mt-1 font-mono text-[10px] text-muted-foreground">
+                            {d.created_at} · #{d.seq}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {d.requested_mode}
+                            </Badge>
+                            {d.task_tag && (
+                              <Badge variant="secondary" className="font-mono text-[10px]">
+                                tag={d.task_tag}
+                              </Badge>
+                            )}
+                            {d.matched_rule_id && (
+                              <Badge variant="default" className="font-mono text-[10px]">
+                                {d.matched_rule_id}
+                              </Badge>
+                            )}
+                          </div>
+                          {d.model_role && (
+                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                              role={d.model_role} · {d.selection_strategy}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-mono text-xs font-medium">
+                            {d.executed_model_id || '--'}
+                            {d.executed_provider_id ? ` @ ${d.executed_provider_id}` : ''}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1 font-mono text-[10px] text-muted-foreground">
+                            {d.executed_offering_id && <span>{d.executed_offering_id}</span>}
+                            {d.failover_used && (
+                              <Badge variant="warning" className="font-mono text-[10px]">
+                                {t('admin.offerings.decisionsFailoverBadge')}
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex flex-col items-end gap-1">
+                            <Badge
+                              variant={
+                                d.outcome === 'succeeded'
+                                  ? 'success'
+                                  : d.outcome === 'failed'
+                                    ? 'destructive'
+                                    : 'warning'
+                              }
+                              className="font-mono text-[10px]"
+                            >
+                              {d.outcome}
+                              {d.executed_latency_ms > 0 ? ` · ${d.executed_latency_ms}ms` : ''}
+                            </Badge>
+                            {d.error_code && (
+                              <span className="max-w-[220px] truncate font-mono text-[10px] text-destructive">
+                                {d.error_code}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {decisions.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                          {t('admin.offerings.decisionsEmpty')}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

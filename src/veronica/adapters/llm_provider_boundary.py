@@ -1351,6 +1351,7 @@ class PinnedModelRoute:
 
     primary: PinnedRouteTarget
     fallbacks: Tuple[PinnedRouteTarget, ...] = ()
+    decision_context: Tuple[Tuple[str, str], ...] = ()
 
     def all_targets(self) -> Tuple[PinnedRouteTarget, ...]:
         return (self.primary,) + self.fallbacks

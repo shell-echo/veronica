@@ -10,6 +10,7 @@ import {
   type StudioPlugin,
 } from '../plugins/registry.ts';
 import { extractFollowUpsFromContent } from '../lib/workspace/followups.ts';
+import { DEFAULT_HITL_APPROVAL_TOOLS, findGatedToolsInPayload } from '../studio.policy.ts';
 
 const BASE_BRANDING = {
   productName: 'Test Studio',
@@ -321,5 +322,16 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
     const parsedBad = extractFollowUpsFromContent(malformed);
     assert.equal(parsedBad.followUps.length, 0);
     assert.equal(parsedBad.cleanedContent, malformed);
+  });
+
+  it('detects server-side HITL gated tools by default when enable_sandbox_tools or enable_planner is set', () => {
+    const defaultGated = findGatedToolsInPayload({ enable_sandbox_tools: true }, DEFAULT_HITL_APPROVAL_TOOLS);
+    assert.deepEqual(defaultGated.sort(), ['sandbox_exec', 'sandbox_python', 'sandbox_write_file']);
+
+    const customGated = findGatedToolsInPayload(
+      { enable_sandbox_tools: true, enable_planner: true },
+      ['sandbox_exec', 'sandbox_write_file', 'update_plan'],
+    );
+    assert.deepEqual(customGated.sort(), ['sandbox_exec', 'sandbox_write_file', 'update_plan']);
   });
 });

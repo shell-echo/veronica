@@ -124,3 +124,18 @@ Veronica integrates `shell-echo/sandbox` through the zero-dependency adapter `sr
 - `POST /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox/grants` — Issue a short-lived one-time Web Gateway grant for a web-accessible capability slot.
 - `DELETE /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox/grants/{grant_id}` — Immediately revoke a session-owned Web Gateway grant.
 - `DELETE /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox` — Tear down the session's sandbox workspace and revoke its active grants.
+- `GET /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox/files?path=...` — List files under `/mnt/user-data/{workspace,uploads,outputs}`.
+- `GET /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox/files/content?path=...` — Download or preview bounded file content (`<= 256 KiB`).
+- `POST /v1/tenants/{tenant_id}/agent/sessions/{session_id}/sandbox/files` — Upload or write a bounded file (`<= 44 KiB`, staying safely under the 64 KiB HTTP body limit) into the session's sandbox.
+- `GET /v1/tenants/{tenant_id}/agent/sessions/{session_id}/plan` — Read the session's active structured task execution plan.
+
+---
+
+## 3. Autonomous Execution Loop (Sandbox Tools, Planner & Context Compaction)
+
+Passing `enable_sandbox_tools: true` and `enable_planner: true` (with `max_steps` up to `24`) on `/turns` or `/turns/stream` injects Veronica's built-in governed tools directly into `GovernedAgentLlmRunner`:
+
+- **Sandbox Tools**: `sandbox_exec`, `sandbox_python` (persistent stateful code interpreter), `sandbox_list_files`, `sandbox_read_file`, `sandbox_write_file`, and `sandbox_ensure_capability`.
+- **Live Planner Tool**: `update_plan` updates the session's structured task checklist and streams `plan_update` SSE events to `/workspace`.
+- **Automatic Context Compaction**: Long multi-step loops automatically summarize older middle turns while preserving the system prompt, initial user goal, and trailing tool-call pairs, emitting transparent `context_compacted` SSE events.
+- **Governance Unchanged**: Every tool call remains bounded by BP03 atomic budget reservations, active grant checks, session CAS fencing, single-flight tool-call claims, optional HITL approval, and BP03R2 erasure cleanup.

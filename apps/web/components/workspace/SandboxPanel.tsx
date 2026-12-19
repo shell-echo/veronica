@@ -13,6 +13,16 @@ import {
   Plug,
   Ban,
   AlertCircle,
+  Monitor,
+  FolderOpen,
+  FileText,
+  Folder,
+  Upload,
+  Download,
+  ArrowUp,
+  Eye,
+  Hand,
+  X,
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -27,7 +37,6 @@ interface SandboxHealth {
   provider?: string;
   configured?: boolean;
   reachable?: boolean;
-  base_url?: string;
   capability_count?: number;
   hint?: string;
   error?: string;
@@ -72,6 +81,22 @@ interface SandboxExecOutput {
   stderr: string;
 }
 
+interface SandboxFileEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size: number;
+}
+
+interface SandboxFilePreview {
+  path: string;
+  size: number;
+  truncated: boolean;
+  is_text: boolean;
+  content: string | null;
+  content_base64: string;
+}
+
 export interface SandboxPanelProps {
   sessionId: string;
   csrfToken: string;
@@ -81,6 +106,12 @@ export interface SandboxPanelProps {
 }
 
 const DEFAULT_CAPABILITY_HINTS = ['coding', 'browser', 'desktop', 'vscode'];
+const SANDBOX_ROOTS = [
+  { id: 'workspace', path: '/mnt/user-data/workspace', label: '/workspace' },
+  { id: 'uploads', path: '/mnt/user-data/uploads', label: '/uploads' },
+  { id: 'outputs', path: '/mnt/user-data/outputs', label: '/outputs' },
+];
+const MAX_UPLOAD_BYTES = 44 * 1024;
 
 function isSafeExternalGrantUrl(raw: string | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -100,6 +131,31 @@ function isSafeExternalGrantUrl(raw: string | undefined): string | null {
   }
 }
 
+/**
+ * Only permit embedding inside `<iframe sandbox="allow-scripts allow-same-origin ...">`
+ * when the gateway origin is strictly cross-origin from Veronica Studio so untrusted
+ * sandbox content can never access parent Studio cookies/DOM.
+ */
+function isSafeEmbeddableGrantUrl(raw: string | undefined): string | null {
+  const safe = isSafeExternalGrantUrl(raw);
+  if (!safe) return null;
+  try {
+    const parsed = new URL(safe);
+    if (typeof window === 'undefined' || parsed.origin === window.location.origin) {
+      return null;
+    }
+    return safe;
+  } catch {
+    return null;
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function SandboxPanel({
   sessionId,
   csrfToken,
@@ -108,6 +164,7 @@ export function SandboxPanel({
   activeSkill,
 }: SandboxPanelProps) {
   const { t } = useI18n();
+  const [subTab, setSubTab] = useState<'computer' | 'files'>('computer');
   const [loading, setLoading] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [health, setHealth] = useState<SandboxHealth | null>(null);
@@ -116,9 +173,19 @@ export function SandboxPanel({
   const [workspaceId, setWorkspaceId] = useState<string>('');
   const [workspace, setWorkspace] = useState<SandboxWorkspace | null>(null);
   const [grants, setGrants] = useState<SandboxGrant[]>([]);
+  const [embeddedGrantId, setEmbeddedGrantId] = useState<string | null>(null);
+  const [grantAccessMode, setGrantAccessMode] = useState<'view' | 'control'>('view');
   const [execCmd, setExecCmd] = useState('');
   const [execOutput, setExecOutput] = useState<SandboxExecOutput | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Sandbox file explorer state
+  const [currentDir, setCurrentDir] = useState('/mnt/user-data/workspace');
+  const [fileEntries, setFileEntries] = useState<SandboxFileEntry[]>([]);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filePreview, setFilePreview] = useState<SandboxFilePreview | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+
   const loadSeqRef = useRef(0);
 
   const loadSandboxState = useCallback(async () => {
@@ -140,6 +207,7 @@ export function SandboxPanel({
         setWorkspace(null);
         setWorkspaceId('');
         setGrants([]);
+        setEmbeddedGrantId(null);
         return;
       }
 
@@ -180,11 +248,46 @@ export function SandboxPanel({
     }
   }, [sessionId, isErased]);
 
+  const loadFiles = useCallback(
+    async (targetDir: string) => {
+      if (!sessionId || isErased) {
+        setFileEntries([]);
+        return;
+      }
+      setFilesLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await apiJson<{
+          attached?: boolean;
+          listing?: { path?: string; entries?: SandboxFileEntry[] };
+        }>(
+          `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files?path=${encodeURIComponent(targetDir)}`,
+        );
+        if (res.ok) {
+          setFileEntries(Array.isArray(res.data.listing?.entries) ? res.data.listing.entries : []);
+        } else {
+          setErrorMsg(res.error ?? `list-files-${res.status}`);
+        }
+      } finally {
+        setFilesLoading(false);
+      }
+    },
+    [sessionId, isErased],
+  );
+
   useEffect(() => {
     setGrants([]);
+    setEmbeddedGrantId(null);
     setExecOutput(null);
+    setFilePreview(null);
     void loadSandboxState();
   }, [loadSandboxState]);
+
+  useEffect(() => {
+    if (subTab === 'files') {
+      void loadFiles(currentDir);
+    }
+  }, [subTab, currentDir, loadFiles]);
 
   const attachedCapMap = useMemo(() => {
     const map = new Map<string, SandboxSlot>();
@@ -208,6 +311,11 @@ export function SandboxPanel({
   }, [capabilities]);
 
   const isConnected = Boolean(health?.configured && health?.reachable);
+  const embeddedGrant = useMemo(
+    () => grants.find((g) => g.grant_id === embeddedGrantId) ?? null,
+    [grants, embeddedGrantId],
+  );
+  const embeddedSafeUrl = isSafeEmbeddableGrantUrl(embeddedGrant?.redeem_url);
 
   const handleProvision = async () => {
     if (!sessionId || !canExecute || isErased) return;
@@ -250,18 +358,18 @@ export function SandboxPanel({
     await loadSandboxState();
   };
 
-  const handleIssueGrant = async (capId: string) => {
+  const handleIssueGrant = async (capId: string, modeOverride?: 'view' | 'control') => {
     if (!sessionId || !canExecute || isErased) return;
+    const mode = modeOverride ?? grantAccessMode;
     setBusyAction(`grant:${capId}`);
     setErrorMsg(null);
-    const res = await apiJson<{ grant?: { grant_id?: string; redeem_url?: string; expires_at?: string; access_mode?: string } }>(
-      `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/grants`,
-      {
-        method: 'POST',
-        csrfToken,
-        body: { capability: capId, access_mode: 'view', auto_attach: true },
-      },
-    );
+    const res = await apiJson<{
+      grant?: { grant_id?: string; redeem_url?: string; expires_at?: string; access_mode?: string };
+    }>(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/grants`, {
+      method: 'POST',
+      csrfToken,
+      body: { capability: capId, access_mode: mode, auto_attach: true },
+    });
     setBusyAction(null);
     if (!res.ok || !res.data.grant?.grant_id) {
       setErrorMsg(res.error ?? `grant-${capId}-failed-${res.status}`);
@@ -274,10 +382,11 @@ export function SandboxPanel({
         capability: capId,
         redeem_url: g.redeem_url,
         expires_at: g.expires_at,
-        access_mode: g.access_mode,
+        access_mode: g.access_mode ?? mode,
       },
       ...prev.filter((item) => item.grant_id !== g.grant_id),
     ]);
+    setEmbeddedGrantId(g.grant_id!);
     await loadSandboxState();
   };
 
@@ -297,6 +406,7 @@ export function SandboxPanel({
       setErrorMsg(res.error ?? `revoke-failed-${res.status}`);
       return;
     }
+    if (embeddedGrantId === grantId) setEmbeddedGrantId(null);
     setGrants((prev) => prev.filter((item) => item.grant_id !== grantId));
   };
 
@@ -314,7 +424,10 @@ export function SandboxPanel({
       return;
     }
     setGrants([]);
+    setEmbeddedGrantId(null);
     setExecOutput(null);
+    setFilePreview(null);
+    setFileEntries([]);
     await loadSandboxState();
   };
 
@@ -351,93 +464,110 @@ export function SandboxPanel({
     await loadSandboxState();
   };
 
+  const handleOpenFile = async (entry: SandboxFileEntry) => {
+    if (entry.is_dir) {
+      setCurrentDir(entry.path);
+      setFilePreview(null);
+      return;
+    }
+    if (!sessionId) return;
+    setBusyAction(`read:${entry.path}`);
+    setErrorMsg(null);
+    const res = await apiJson<{ file?: SandboxFilePreview }>(
+      `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files/content?path=${encodeURIComponent(entry.path)}`,
+    );
+    setBusyAction(null);
+    if (!res.ok || !res.data.file) {
+      setErrorMsg(res.error ?? `read-file-${res.status}`);
+      return;
+    }
+    setFilePreview(res.data.file);
+  };
+
+  const handleDownloadPreview = () => {
+    if (!filePreview) return;
+    try {
+      const raw = atob(filePreview.content_base64 || '');
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filePreview.path.split('/').pop() || 'sandbox-file';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg('sandbox-download-invalid-base64');
+    }
+  };
+
+  const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !sessionId || !canExecute || isErased) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setErrorMsg(t('workspace.sandbox.uploadTooLarge'));
+      return;
+    }
+    setBusyAction('upload');
+    setErrorMsg(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_') || 'upload.bin';
+      const targetDir = currentDir.startsWith('/mnt/user-data/') ? currentDir : '/mnt/user-data/uploads';
+      const targetPath = `${targetDir.replace(/\/+$/, '')}/${safeName}`;
+      const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files`, {
+        method: 'POST',
+        csrfToken,
+        body: { path: targetPath, content_base64: btoa(bin) },
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error ?? `upload-failed-${res.status}`);
+        return;
+      }
+      await loadFiles(targetDir);
+      await loadSandboxState();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const canGoUp = SANDBOX_ROOTS.every((r) => r.path !== currentDir) && currentDir.startsWith('/mnt/user-data/');
+
   return (
     <div className="space-y-3 text-xs">
-      {/* Sandbox Provider Status Header */}
-      <div className="rounded-lg border bg-muted/40 p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Box className="size-3.5 shrink-0 text-foreground" />
-            <span className="truncate font-mono text-[11px] font-semibold">
-              {health?.provider ?? 'shell-echo/sandbox'}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Badge
-              variant={isConnected ? 'success' : health?.configured ? 'warning' : 'secondary'}
-              className="font-mono text-[10px]"
-            >
-              {isConnected
-                ? t('workspace.sandbox.statusConnected')
-                : health?.configured
-                  ? t('workspace.sandbox.statusOffline')
-                  : t('workspace.sandbox.statusUnconfigured')}
-            </Badge>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-6"
-              disabled={loading}
-              onClick={() => void loadSandboxState()}
-              title={t('workspace.sandbox.refresh')}
-            >
-              <RefreshCw className={cn('size-3', loading && 'animate-spin')} />
-            </Button>
-          </div>
-        </div>
-
-        {!health?.configured ? (
-          <div className="mt-2 rounded-md border border-dashed bg-background/70 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
-            <div className="flex items-center gap-1 font-sans text-[11px] font-medium text-foreground">
-              <ShieldAlert className="size-3.5 text-amber-500" />
-              {t('workspace.sandbox.unconfiguredTitle')}
-            </div>
-            <p className="mt-1 font-sans text-[11px]">{t('workspace.sandbox.unconfiguredDesc')}</p>
-            <code className="mt-1.5 block break-all rounded bg-muted px-2 py-1 text-[10px] text-foreground">
-              VERONICA_SANDBOX_BASE_URL=http://127.0.0.1:8081
-            </code>
-          </div>
-        ) : (
-          <div className="mt-2 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-muted-foreground">
-              <span className="truncate">{workspaceId || '--'}</span>
-              <span>
-                {attached
-                  ? `gen=${workspace?.generation ?? 1} · ${workspace?.state ?? 'ready'}`
-                  : t('workspace.sandbox.notAttached')}
-              </span>
-            </div>
-            {sessionId && !isErased && canExecute && (
-              <div className="flex gap-1.5">
-                {!attached ? (
-                  <Button
-                    type="button"
-                    size="xs"
-                    className="h-7 flex-1 text-[11px]"
-                    disabled={!isConnected || busyAction !== null}
-                    onClick={() => void handleProvision()}
-                  >
-                    <Play className="size-3" />
-                    {t('workspace.sandbox.provision')}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-7 flex-1 text-[11px] text-destructive hover:text-destructive"
-                    disabled={busyAction !== null}
-                    onClick={() => void handleDestroy()}
-                  >
-                    <Trash2 className="size-3" />
-                    {t('workspace.sandbox.destroy')}
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+      {/* Sub-tab Switcher: AI Computer vs Sandbox Files */}
+      <div className="grid grid-cols-2 rounded-lg border bg-muted/50 p-0.5">
+        <button
+          type="button"
+          onClick={() => setSubTab('computer')}
+          className={cn(
+            'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+            subTab === 'computer'
+              ? 'bg-background text-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Monitor className="size-3" />
+          {t('workspace.sandbox.subtabComputer')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('files')}
+          className={cn(
+            'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+            subTab === 'files'
+              ? 'bg-background text-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <FolderOpen className="size-3" />
+          {t('workspace.sandbox.subtabFiles')}
+        </button>
       </div>
 
       {errorMsg && (
@@ -447,159 +577,479 @@ export function SandboxPanel({
         </Alert>
       )}
 
-      {/* Composable Capability Slots */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('workspace.sandbox.capabilitiesTitle')}
-          </span>
-          {activeSkill?.requiredSandboxCapabilities && activeSkill.requiredSandboxCapabilities.length > 0 && (
-            <span className="font-mono text-[10px] text-muted-foreground">
-              skill: {activeSkill.requiredSandboxCapabilities.join(', ')}
-            </span>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          {displayCapabilities.map((cap) => {
-            const slot = attachedCapMap.get(cap.id);
-            const needed = requiredCaps.has(cap.id);
-            return (
-              <div
-                key={cap.id}
-                className={cn(
-                  'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2',
-                  slot
-                    ? 'border-emerald-500/30 bg-emerald-500/5'
-                    : needed
-                      ? 'border-primary/35 bg-primary/5'
-                      : 'border-border/80 bg-card/60',
-                )}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-medium text-foreground">{cap.id}</span>
-                    {needed && (
-                      <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
-                        {t('workspace.sandbox.skillRequired')}
-                      </Badge>
-                    )}
-                    {slot && (
-                      <Badge variant="success" className="h-4 gap-0.5 px-1 font-mono text-[9px]">
-                        <CheckCircle2 className="size-2.5" />
-                        {slot.state}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {!slot && isConnected && sessionId && !isErased && canExecute && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="h-6 px-2 text-[10px]"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleEnsureCapability(cap.id)}
-                    >
-                      <Plug className="size-2.5" />
-                      {t('workspace.sandbox.attach')}
-                    </Button>
-                  )}
-                  {cap.web_accessible && isConnected && sessionId && !isErased && canExecute && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="xs"
-                      className="h-6 px-2 text-[10px]"
-                      disabled={busyAction !== null}
-                      onClick={() => void handleIssueGrant(cap.id)}
-                    >
-                      <ExternalLink className="size-2.5" />
-                      {t('workspace.sandbox.grant')}
-                    </Button>
-                  )}
-                </div>
+      {/* Keep Computer view mounted via CSS hidden when switching to Files so one-time live iframes never re-redeem */}
+      <div className={cn('space-y-3', subTab !== 'computer' && 'hidden')}>
+          {/* Sandbox Provider Status Header */}
+          <div className="rounded-lg border bg-muted/40 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Box className="size-3.5 shrink-0 text-foreground" />
+                <span className="truncate font-mono text-[11px] font-semibold">
+                  {health?.provider ?? 'shell-echo/sandbox'}
+                </span>
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Active One-Time Web Gateway Grants */}
-      {grants.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('workspace.sandbox.activeGrantsTitle')}
-          </div>
-          {grants.map((g) => (
-            <div key={g.grant_id} className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5 font-mono text-[10px]">
-              <div className="min-w-0 truncate">
-                <span className="font-semibold text-foreground">{g.capability}</span> · {g.grant_id}
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                {(() => {
-                  const safeUrl = isSafeExternalGrantUrl(g.redeem_url);
-                  return safeUrl ? (
-                    <a
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-6 items-center gap-1 rounded border bg-background px-2 text-[10px] text-foreground hover:bg-accent"
-                    >
-                      <ExternalLink className="size-2.5" />
-                      {t('workspace.sandbox.openView')}
-                    </a>
-                  ) : null;
-                })()}
+              <div className="flex items-center gap-1">
+                <Badge
+                  variant={isConnected ? 'success' : health?.configured ? 'warning' : 'secondary'}
+                  className="font-mono text-[10px]"
+                >
+                  {isConnected
+                    ? t('workspace.sandbox.statusConnected')
+                    : health?.configured
+                      ? t('workspace.sandbox.statusOffline')
+                      : t('workspace.sandbox.statusUnconfigured')}
+                </Badge>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="xs"
-                  className="h-6 px-1.5 text-[10px] text-destructive"
-                  disabled={busyAction !== null}
-                  onClick={() => void handleRevokeGrant(g.grant_id)}
+                  size="icon-sm"
+                  className="size-6"
+                  disabled={loading}
+                  onClick={() => void loadSandboxState()}
+                  title={t('workspace.sandbox.refresh')}
                 >
-                  <Ban className="size-2.5" />
-                  {t('workspace.sandbox.revoke')}
+                  <RefreshCw className={cn('size-3', loading && 'animate-spin')} />
                 </Button>
               </div>
             </div>
-          ))}
-        </div>
-      )}
 
-      {/* Bounded Container Exec Console */}
-      {isConnected && sessionId && !isErased && canExecute && (
-        <div className="space-y-2 border-t pt-2.5">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <Terminal className="size-3" />
-            {t('workspace.sandbox.execTitle')}
-          </div>
-          <form onSubmit={handleExec} className="flex gap-1.5">
-            <Input
-              value={execCmd}
-              onChange={(e) => setExecCmd(e.target.value)}
-              placeholder={t('workspace.sandbox.execPlaceholder')}
-              className="h-7 flex-1 font-mono text-[11px]"
-              disabled={busyAction !== null}
-            />
-            <Button type="submit" size="xs" className="h-7 px-2.5 text-[11px]" disabled={!execCmd.trim() || busyAction !== null}>
-              {t('workspace.sandbox.execRun')}
-            </Button>
-          </form>
-          {execOutput && (
-            <div className="rounded-lg border bg-muted/60 p-2 font-mono text-[10px]">
-              <div className="mb-1 flex items-center justify-between text-muted-foreground">
-                <span className="truncate">$ {execOutput.command}</span>
-                <Badge variant={execOutput.exitCode === 0 ? 'success' : 'destructive'} className="h-4 px-1 text-[9px]">
-                  exit={execOutput.exitCode}
-                </Badge>
+            {!health?.configured ? (
+              <div className="mt-2 rounded-md border border-dashed bg-background/70 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
+                <div className="flex items-center gap-1 font-sans text-[11px] font-medium text-foreground">
+                  <ShieldAlert className="size-3.5 text-amber-500" />
+                  {t('workspace.sandbox.unconfiguredTitle')}
+                </div>
+                <p className="mt-1 font-sans text-[11px]">{t('workspace.sandbox.unconfiguredDesc')}</p>
+                <code className="mt-1.5 block break-all rounded bg-muted px-2 py-1 text-[10px] text-foreground">
+                  VERONICA_SANDBOX_BASE_URL=http://127.0.0.1:8081
+                </code>
               </div>
-              {execOutput.stdout && (
-                <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-foreground">{execOutput.stdout}</pre>
+            ) : (
+              <div className="mt-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] text-muted-foreground">
+                  <span className="truncate">{workspaceId || '--'}</span>
+                  <span>
+                    {attached
+                      ? `gen=${workspace?.generation ?? 1} · ${workspace?.state ?? 'ready'}`
+                      : t('workspace.sandbox.notAttached')}
+                  </span>
+                </div>
+                {sessionId && !isErased && canExecute && (
+                  <div className="flex gap-1.5">
+                    {!attached ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        className="h-7 flex-1 text-[11px]"
+                        disabled={!isConnected || busyAction !== null}
+                        onClick={() => void handleProvision()}
+                      >
+                        <Play className="size-3" />
+                        {t('workspace.sandbox.provision')}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        className="h-7 flex-1 text-[11px] text-destructive hover:text-destructive"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleDestroy()}
+                      >
+                        <Trash2 className="size-3" />
+                        {t('workspace.sandbox.destroy')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Embedded Live Computer View (Manus-style Watch / Take Over + Instant Revoke) */}
+          {embeddedGrant && embeddedSafeUrl && (
+            <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
+              <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
+                <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10px]">
+                  <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="truncate font-semibold text-foreground">{embeddedGrant.capability}</span>
+                  <Badge variant="outline" className="h-4 px-1 text-[9px]">
+                    {embeddedGrant.access_mode === 'control'
+                      ? t('workspace.sandbox.modeControl')
+                      : t('workspace.sandbox.modeView')}
+                  </Badge>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <a
+                    href={embeddedSafeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-6 items-center gap-1 rounded border bg-background px-1.5 text-[10px] text-foreground hover:bg-accent"
+                  >
+                    <ExternalLink className="size-2.5" />
+                  </a>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    className="h-6 px-1.5 text-[10px]"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleRevokeGrant(embeddedGrant.grant_id)}
+                  >
+                    <Ban className="size-2.5" />
+                    {t('workspace.sandbox.revoke')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-6"
+                    onClick={() => setEmbeddedGrantId(null)}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                </div>
+              </div>
+              <iframe
+                title={`sandbox-${embeddedGrant.capability}`}
+                src={embeddedSafeUrl}
+                sandbox="allow-scripts allow-same-origin allow-forms"
+                referrerPolicy="no-referrer"
+                className="h-64 w-full bg-black"
+              />
+            </div>
+          )}
+
+          {/* Composable Capability Slots */}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('workspace.sandbox.capabilitiesTitle')}
+              </span>
+              {isConnected && (
+                <div className="inline-flex rounded border bg-muted/40 p-0.5 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setGrantAccessMode('view')}
+                    className={cn(
+                      'inline-flex items-center gap-0.5 rounded px-1.5 py-0.5',
+                      grantAccessMode === 'view' ? 'bg-background font-medium text-foreground' : 'text-muted-foreground',
+                    )}
+                  >
+                    <Eye className="size-2.5" />
+                    {t('workspace.sandbox.modeView')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGrantAccessMode('control')}
+                    className={cn(
+                      'inline-flex items-center gap-0.5 rounded px-1.5 py-0.5',
+                      grantAccessMode === 'control' ? 'bg-background font-medium text-foreground' : 'text-muted-foreground',
+                    )}
+                  >
+                    <Hand className="size-2.5" />
+                    {t('workspace.sandbox.modeControl')}
+                  </button>
+                </div>
               )}
-              {execOutput.stderr && (
-                <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-destructive">{execOutput.stderr}</pre>
+            </div>
+            <div className="space-y-1.5">
+              {displayCapabilities.map((cap) => {
+                const slot = attachedCapMap.get(cap.id);
+                const needed = requiredCaps.has(cap.id);
+                return (
+                  <div
+                    key={cap.id}
+                    className={cn(
+                      'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2',
+                      slot
+                        ? 'border-emerald-500/30 bg-emerald-500/5'
+                        : needed
+                          ? 'border-primary/35 bg-primary/5'
+                          : 'border-border/80 bg-card/60',
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-medium text-foreground">{cap.id}</span>
+                        {needed && (
+                          <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                            {t('workspace.sandbox.skillRequired')}
+                          </Badge>
+                        )}
+                        {slot && (
+                          <Badge variant="success" className="h-4 gap-0.5 px-1 font-mono text-[9px]">
+                            <CheckCircle2 className="size-2.5" />
+                            {slot.state}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {!slot && isConnected && sessionId && !isErased && canExecute && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={busyAction !== null}
+                          onClick={() => void handleEnsureCapability(cap.id)}
+                        >
+                          <Plug className="size-2.5" />
+                          {t('workspace.sandbox.attach')}
+                        </Button>
+                      )}
+                      {cap.web_accessible && isConnected && sessionId && !isErased && canExecute && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={busyAction !== null}
+                          onClick={() => void handleIssueGrant(cap.id)}
+                        >
+                          <Monitor className="size-2.5" />
+                          {t('workspace.sandbox.grant')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Active One-Time Web Gateway Grants */}
+          {grants.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {t('workspace.sandbox.activeGrantsTitle')}
+              </div>
+              {grants.map((g) => {
+                const safeUrl = isSafeExternalGrantUrl(g.redeem_url);
+                return (
+                  <div
+                    key={g.grant_id}
+                    className="flex items-center justify-between gap-2 rounded-lg border bg-card px-2.5 py-1.5 font-mono text-[10px]"
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-foreground">{g.capability}</span> · {g.grant_id}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {isSafeEmbeddableGrantUrl(g.redeem_url) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          className="h-6 px-1.5 text-[10px]"
+                          onClick={() => setEmbeddedGrantId(g.grant_id)}
+                        >
+                          <Monitor className="size-2.5" />
+                          {t('workspace.sandbox.embedView')}
+                        </Button>
+                      )}
+                      {safeUrl && !isSafeEmbeddableGrantUrl(g.redeem_url) && (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-6 items-center gap-1 rounded border bg-background px-1.5 text-[10px] text-foreground hover:bg-accent"
+                        >
+                          <ExternalLink className="size-2.5" />
+                          {t('workspace.sandbox.openView')}
+                        </a>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-6 px-1.5 text-[10px] text-destructive"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleRevokeGrant(g.grant_id)}
+                      >
+                        <Ban className="size-2.5" />
+                        {t('workspace.sandbox.revoke')}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Bounded Container Exec Console */}
+          {isConnected && sessionId && !isErased && canExecute && (
+            <div className="space-y-2 border-t pt-2.5">
+              <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <Terminal className="size-3" />
+                {t('workspace.sandbox.execTitle')}
+              </div>
+              <form onSubmit={handleExec} className="flex gap-1.5">
+                <Input
+                  value={execCmd}
+                  onChange={(e) => setExecCmd(e.target.value)}
+                  placeholder={t('workspace.sandbox.execPlaceholder')}
+                  className="h-7 flex-1 font-mono text-[11px]"
+                  disabled={busyAction !== null}
+                />
+                <Button type="submit" size="xs" className="h-7 px-2.5 text-[11px]" disabled={!execCmd.trim() || busyAction !== null}>
+                  {t('workspace.sandbox.execRun')}
+                </Button>
+              </form>
+              {execOutput && (
+                <div className="rounded-lg border bg-muted/60 p-2 font-mono text-[10px]">
+                  <div className="mb-1 flex items-center justify-between text-muted-foreground">
+                    <span className="truncate">$ {execOutput.command}</span>
+                    <Badge variant={execOutput.exitCode === 0 ? 'success' : 'destructive'} className="h-4 px-1 text-[9px]">
+                      exit={execOutput.exitCode}
+                    </Badge>
+                  </div>
+                  {execOutput.stdout && (
+                    <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-foreground">{execOutput.stdout}</pre>
+                  )}
+                  {execOutput.stderr && (
+                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-destructive">{execOutput.stderr}</pre>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+      </div>
+
+      {subTab === 'files' && (
+        /* Sandbox File Workspace Tab */
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap gap-1">
+              {SANDBOX_ROOTS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setCurrentDir(r.path);
+                    setFilePreview(null);
+                  }}
+                  className={cn(
+                    'rounded border px-2 py-0.5 font-mono text-[10px] transition-colors',
+                    currentDir.startsWith(r.path)
+                      ? 'border-foreground/40 bg-primary text-primary-foreground'
+                      : 'border-border bg-background text-muted-foreground hover:bg-accent',
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              {isConnected && sessionId && !isErased && canExecute && (
+                <>
+                  <input
+                    ref={uploadInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => void handleUploadFile(e)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 gap-1 px-2 text-[10px]"
+                    disabled={busyAction !== null}
+                    onClick={() => uploadInputRef.current?.click()}
+                  >
+                    <Upload className="size-2.5" />
+                    {t('workspace.sandbox.uploadFile')}
+                  </Button>
+                </>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6"
+                disabled={filesLoading}
+                onClick={() => void loadFiles(currentDir)}
+              >
+                <RefreshCw className={cn('size-3', filesLoading && 'animate-spin')} />
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
+            {canGoUp && (
+              <button
+                type="button"
+                onClick={() => {
+                  const parent = currentDir.split('/').slice(0, -1).join('/') || '/mnt/user-data/workspace';
+                  setCurrentDir(parent);
+                }}
+                className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+              >
+                <ArrowUp className="size-3" />
+              </button>
+            )}
+            <span className="truncate">{currentDir}</span>
+          </div>
+
+          {!isConnected ? (
+            <div className="rounded-lg border border-dashed p-4 text-center text-[11px] text-muted-foreground">
+              {t('workspace.sandbox.filesNeedSandbox')}
+            </div>
+          ) : fileEntries.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-4 text-center text-[11px] text-muted-foreground">
+              {t('workspace.sandbox.filesEmpty')}
+            </div>
+          ) : (
+            <div className="max-h-56 space-y-1 overflow-y-auto">
+              {fileEntries.map((entry) => (
+                <button
+                  key={entry.path}
+                  type="button"
+                  onClick={() => void handleOpenFile(entry)}
+                  className="flex w-full items-center justify-between gap-2 rounded-md border border-transparent bg-card/70 px-2.5 py-1.5 text-left hover:border-border hover:bg-accent/50"
+                >
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {entry.is_dir ? (
+                      <Folder className="size-3.5 shrink-0 text-amber-500" />
+                    ) : (
+                      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="truncate font-mono text-[11px] text-foreground">{entry.name}</span>
+                  </div>
+                  {!entry.is_dir && (
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                      {formatBytes(entry.size)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {filePreview && (
+            <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5 font-mono text-[10px]">
+                <span className="truncate font-medium text-foreground">
+                  {filePreview.path.split('/').pop()} ({formatBytes(filePreview.size)})
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button type="button" variant="outline" size="xs" className="h-6 px-1.5 text-[10px]" onClick={handleDownloadPreview}>
+                    <Download className="size-2.5" />
+                    {t('common.save')}
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon-sm" className="size-6" onClick={() => setFilePreview(null)}>
+                    <X className="size-3" />
+                  </Button>
+                </div>
+              </div>
+              {filePreview.is_text && filePreview.content !== null ? (
+                <pre className="max-h-56 overflow-auto p-2.5 font-mono text-[10px] leading-relaxed text-foreground">
+                  {filePreview.content}
+                </pre>
+              ) : (
+                <div className="p-3 text-center text-[11px] text-muted-foreground">
+                  {t('workspace.sandbox.binaryPreviewHint')}
+                </div>
               )}
             </div>
           )}

@@ -1,0 +1,468 @@
+"""Integration tests for M1 (Sandbox-as-Governed-Tools), M2 (Planner Todo SSE & Context Compaction),
+and M3 (Sandbox File Workspace APIs).
+"""
+
+from __future__ import annotations
+
+import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from typing import Any, Dict, Iterator, List
+
+from veronica.adapters.http_boundary import HttpAdapterRequest, MultiTenantAsgiAdapter
+from veronica.adapters.llm_provider_boundary import (
+    LlmCompletionRequest,
+    LlmCompletionResponse,
+    LlmMessage,
+    LlmStreamEvent,
+    LlmToolCall,
+    LlmUsageRecord,
+)
+from veronica.adapters.sandbox_boundary import ShellEchoSandboxAdapter
+from veronica.adapters.signature_boundary import HmacSignatureAdapter, InMemoryNonceStore
+from veronica.governed_agent_runner import compact_agent_history
+from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
+from veronica.tenant_runtime import MultiTenantPlatformRuntime
+
+
+class _ScriptedAutonomousLlm:
+    """Deterministic streaming LLM stub that invokes update_plan -> sandbox_write_file -> sandbox_python -> final reply."""
+
+    def __init__(self) -> None:
+        self.calls: List[LlmCompletionRequest] = []
+
+    def provider_name(self) -> str:
+        return 'scripted-autonomous-llm'
+
+    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+        self.calls.append(request)
+        step = len(self.calls)
+        if step == 1:
+            return LlmCompletionResponse(
+                model=request.model,
+                content='',
+                finish_reason='tool_calls',
+                usage=LlmUsageRecord(provider_id='scripted-autonomous-llm', model=request.model, prompt_tokens=20, completion_tokens=15, total_tokens=35),
+                provider_id='scripted-autonomous-llm',
+                response_digest=f'sha256:{step:064x}',
+                tool_calls=(
+                    LlmToolCall(
+                        call_id='tc-plan-1',
+                        name='update_plan',
+                        arguments_json=json.dumps({
+                            'goal': 'Create greeting script and verify in sandbox',
+                            'steps': [
+                                {'id': 's1', 'title': 'Write script to workspace', 'status': 'in_progress'},
+                                {'id': 's2', 'title': 'Run Python verification', 'status': 'pending'},
+                            ],
+                        }),
+                    ),
+                ),
+            )
+        if step == 2:
+            return LlmCompletionResponse(
+                model=request.model,
+                content='',
+                finish_reason='tool_calls',
+                usage=LlmUsageRecord(provider_id='scripted-autonomous-llm', model=request.model, prompt_tokens=30, completion_tokens=20, total_tokens=50),
+                provider_id='scripted-autonomous-llm',
+                response_digest=f'sha256:{step:064x}',
+                tool_calls=(
+                    LlmToolCall(
+                        call_id='tc-write-1',
+                        name='sandbox_write_file',
+                        arguments_json=json.dumps({
+                            'path': '/mnt/user-data/workspace/hello.py',
+                            'content': 'print("hello from veronica sandbox")\n',
+                        }),
+                    ),
+                ),
+            )
+        if step == 3:
+            return LlmCompletionResponse(
+                model=request.model,
+                content='',
+                finish_reason='tool_calls',
+                usage=LlmUsageRecord(provider_id='scripted-autonomous-llm', model=request.model, prompt_tokens=35, completion_tokens=20, total_tokens=55),
+                provider_id='scripted-autonomous-llm',
+                response_digest=f'sha256:{step:064x}',
+                tool_calls=(
+                    LlmToolCall(
+                        call_id='tc-py-1',
+                        name='sandbox_python',
+                        arguments_json=json.dumps({'code': 'print(21 * 2)'}),
+                    ),
+                    LlmToolCall(
+                        call_id='tc-plan-2',
+                        name='update_plan',
+                        arguments_json=json.dumps({
+                            'goal': 'Create greeting script and verify in sandbox',
+                            'steps': [
+                                {'id': 's1', 'title': 'Write script to workspace', 'status': 'done'},
+                                {'id': 's2', 'title': 'Run Python verification', 'status': 'done'},
+                            ],
+                        }),
+                    ),
+                ),
+            )
+        return LlmCompletionResponse(
+            model=request.model,
+            content='All steps completed! Created `/mnt/user-data/workspace/hello.py` and verified `42`.',
+            finish_reason='stop',
+            usage=LlmUsageRecord(provider_id='scripted-autonomous-llm', model=request.model, prompt_tokens=40, completion_tokens=25, total_tokens=65),
+            provider_id='scripted-autonomous-llm',
+            response_digest=f'sha256:{step:064x}',
+        )
+
+    def stream_complete(self, request: LlmCompletionRequest) -> Iterator[LlmStreamEvent]:
+        resp = self.complete(request)
+        if resp.tool_calls:
+            for idx, tc in enumerate(resp.tool_calls):
+                yield LlmStreamEvent(
+                    event_type='tool_call_delta',
+                    tool_call_index=idx,
+                    tool_call_id=tc.call_id,
+                    tool_call_name=tc.name,
+                    tool_call_arguments_delta=tc.arguments_json,
+                )
+            yield LlmStreamEvent(event_type='done', finish_reason='tool_calls', usage=resp.usage)
+        else:
+            yield LlmStreamEvent(event_type='text_delta', text_delta=resp.content)
+            yield LlmStreamEvent(event_type='done', finish_reason='stop', usage=resp.usage)
+
+
+class _MockAutonomousSandboxServer:
+    """In-memory mock supporting /composable/workspaces, /exec (file ops), and /code/contexts."""
+
+    def __init__(self) -> None:
+        self.workspaces: Dict[str, Dict[str, Any]] = {}
+        self.files: Dict[str, Dict[str, bytes]] = {}
+        self.contexts: Dict[str, List[Dict[str, Any]]] = {}
+        self._lock = threading.Lock()
+        parent = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: Any) -> None:
+                return
+
+            def _send(self, code: int, payload: Any) -> None:
+                raw = json.dumps(payload).encode('utf-8')
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def _read_json(self) -> Dict[str, Any]:
+                length = int(self.headers.get('Content-Length', '0') or '0')
+                return json.loads(self.rfile.read(length).decode('utf-8')) if length > 0 else {}
+
+            def do_GET(self) -> None:
+                parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
+                if parts == ['composable', 'capabilities']:
+                    self._send(200, {'success': True, 'data': [{'id': 'coding', 'web_accessible': False}]})
+                    return
+                if len(parts) == 5 and parts[:2] == ['composable', 'workspaces'] and parts[3:] == ['code', 'contexts']:
+                    ws_id = parts[2]
+                    with parent._lock:
+                        if ws_id not in parent.workspaces:
+                            self._send(404, {'success': False, 'message': 'workspace not found'})
+                            return
+                        ctxs = list(parent.contexts.get(ws_id, []))
+                    self._send(200, {'success': True, 'data': ctxs})
+                    return
+                self._send(404, {'success': False, 'message': 'not found'})
+
+            def do_POST(self) -> None:
+                parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
+                body = self._read_json()
+                if parts == ['composable', 'workspaces']:
+                    ws_id = str(body.get('id', ''))
+                    with parent._lock:
+                        ws = {'id': ws_id, 'generation': 1, 'state': 'ready', 'slots': []}
+                        parent.workspaces[ws_id] = ws
+                        parent.files.setdefault(ws_id, {})
+                    self._send(201, {'success': True, 'data': ws})
+                    return
+                if len(parts) == 5 and parts[:2] == ['composable', 'workspaces'] and parts[3:] == ['code', 'contexts']:
+                    ws_id = parts[2]
+                    with parent._lock:
+                        if ws_id not in parent.workspaces:
+                            self._send(404, {'success': False, 'message': 'workspace not found'})
+                            return
+                        ctx = {'context_id': 'ctx-py-1', 'language': 'python', 'workspace_id': ws_id}
+                        parent.contexts.setdefault(ws_id, []).append(ctx)
+                    self._send(200, {'success': True, 'data': ctx})
+                    return
+                if len(parts) == 7 and parts[:2] == ['composable', 'workspaces'] and parts[3:5] == ['code', 'contexts'] and parts[6] == 'execute':
+                    ws_id = parts[2]
+                    code = str(body.get('code', ''))
+                    self._send(
+                        200,
+                        {
+                            'success': True,
+                            'data': {
+                                'context_id': parts[5],
+                                'workspace_id': ws_id,
+                                'stdout': '42\n' if '21 * 2' in code else f'py:{code}\n',
+                                'stderr': '',
+                                'result': '42',
+                                'error': None,
+                                'timed_out': False,
+                                'truncated': False,
+                            },
+                        },
+                    )
+                    return
+                if len(parts) == 4 and parts[:2] == ['composable', 'workspaces'] and parts[3] == 'exec':
+                    ws_id = parts[2]
+                    cmd = str(body.get('command', ''))
+                    with parent._lock:
+                        if ws_id not in parent.workspaces:
+                            self._send(404, {'success': False, 'message': 'workspace not found'})
+                            return
+                        ws_files = parent.files.setdefault(ws_id, {})
+                        # Handle our sandbox_boundary python3 file-op commands cleanly in memory
+                        import shlex
+
+                        tokens = shlex.split(cmd)
+                        if len(tokens) >= 8 and 'os.replace(tmp_name, base_name' in tokens[2]:
+                            target_p, _tmp_p, mode, b64_data, _commit = tokens[3], tokens[4], tokens[5], tokens[6], tokens[7]
+                            raw_chunk = base64.b64decode(b64_data.encode('ascii'))
+                            ws_files[target_p] = raw_chunk if mode == 'wb' else ws_files.get(target_p, b'') + raw_chunk
+                            stdout = ''
+                        elif len(tokens) >= 5 and 'content_base64' in tokens[2]:
+                            target_p = tokens[3]
+                            lim = int(tokens[4])
+                            exists = target_p in ws_files
+                            raw_b = ws_files.get(target_p, b'')
+                            stdout = json.dumps({
+                                'path': target_p,
+                                'exists': exists,
+                                'size': len(raw_b),
+                                'truncated': len(raw_b) > lim,
+                                'content_base64': base64.b64encode(raw_b[:lim]).decode('ascii'),
+                            })
+                        elif len(tokens) >= 4 and 'os.listdir' in tokens[2]:
+                            dir_p = tokens[3].rstrip('/')
+                            entries = []
+                            for fp, raw_b in sorted(ws_files.items()):
+                                if fp.startswith(dir_p + '/'):
+                                    rel = fp[len(dir_p) + 1 :]
+                                    if '/' not in rel:
+                                        entries.append({'name': rel, 'path': fp, 'is_dir': False, 'size': len(raw_b)})
+                            stdout = json.dumps({'path': dir_p, 'exists': True, 'is_dir': True, 'entries': entries})
+                        else:
+                            stdout = f'exec:{cmd}\n'
+                    self._send(
+                        200,
+                        {
+                            'success': True,
+                            'data': {
+                                'workspace_id': ws_id,
+                                'workspace_generation': 1,
+                                'capability': 'coding',
+                                'result': {'stdout': stdout, 'stderr': '', 'exit_code': 0},
+                            },
+                        },
+                    )
+                    return
+                self._send(404, {'success': False, 'message': 'not found'})
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.port = self.server.server_address[1]
+        self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    @property
+    def base_url(self) -> str:
+        return f'http://127.0.0.1:{self.port}'
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class AutonomousSandboxLoopTest(unittest.TestCase):
+    def test_context_compaction_preserves_system_anchor_and_tool_pairs(self) -> None:
+        msgs: List[LlmMessage] = [
+            LlmMessage(role='system', content='You are Veronica.'),
+            LlmMessage(role='user', content='Build a report.'),
+        ]
+        for i in range(18):
+            msgs.append(
+                LlmMessage(
+                    role='assistant',
+                    content='',
+                    tool_calls=(LlmToolCall(call_id=f'c{i}', name='sandbox_exec', arguments_json='{}'),),
+                )
+            )
+            msgs.append(LlmMessage(role='tool', content=f'ok-{i}', tool_call_id=f'c{i}'))
+
+        compacted, removed = compact_agent_history(msgs, max_messages=20, keep_recent=8)
+        self.assertGreater(removed, 0)
+        self.assertEqual(compacted[0].role, 'system')
+        self.assertEqual(compacted[1].role, 'user')
+        self.assertEqual(compacted[2].role, 'user')
+        self.assertIn('Compacted Context Summary', compacted[2].content)
+        # First message after summary must never be an orphaned tool message
+        self.assertNotEqual(compacted[3].role, 'tool')
+
+    def test_end_to_end_autonomous_sandbox_planner_and_files_over_sig_v2(self) -> None:
+        mock_sb = _MockAutonomousSandboxServer()
+        mock_sb.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                secret = 'veronica-autonomous-test-secret-0123456789'
+                llm = _ScriptedAutonomousLlm()
+                sb = ShellEchoSandboxAdapter(mock_sb.base_url)
+                runtime = MultiTenantPlatformRuntime(Path(tmp), llm_provider=llm, sandbox_provider=sb)
+                try:
+                    verifier = HmacSignatureAdapter(
+                        InterserviceAuthVerifier(secret, nonce_store=InMemoryNonceStore())
+                    )
+                    asgi = MultiTenantAsgiAdapter(runtime, signature_verifier=verifier)
+
+                    def call_v2(method: str, path: str, body: dict | None = None):
+                        raw = json.dumps(body, separators=(',', ':')).encode('utf-8') if body is not None else b''
+                        caller = {'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice'}
+                        if raw:
+                            caller['Content-Type'] = 'application/json; charset=utf-8'
+                        sig = sign_interservice_headers(secret, method, path, raw, extra_headers=caller, sig_version=2)
+                        req = HttpAdapterRequest(
+                            method=method,
+                            path=path,
+                            headers=tuple((k.lower(), v) for k, v in {**caller, **sig}.items()),
+                            body=raw,
+                        )
+                        return asgi.handle_request(req)
+
+                    # Setup grant & session
+                    r = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/grants',
+                        {'grant_id': 'g-auto', 'principal_id': 'alice', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 20000},
+                    )
+                    self.assertEqual(r.status_code, 200)
+                    r = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions',
+                        {'session_id': 'sess-auto', 'grant_id': 'g-auto'},
+                    )
+                    self.assertEqual(r.status_code, 200)
+
+                    # Run streaming autonomous turn with sandbox tools + planner + max_steps=12!
+                    stream_resp = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/turns/stream',
+                        {
+                            'model': 'gpt-4o-mini',
+                            'message': 'Write hello.py and verify 21*2 in sandbox',
+                            'work_order_id': 'wo-auto',
+                            'enable_sandbox_tools': True,
+                            'enable_planner': True,
+                            'max_steps': 12,
+                            'max_tokens': 256,
+                        },
+                    )
+                    self.assertEqual(stream_resp.status_code, 200)
+                    sse_text = stream_resp.body.decode('utf-8')
+                    self.assertIn('event: plan_update', sse_text)
+                    self.assertIn('event: tool_result', sse_text)
+                    self.assertIn('hello.py', sse_text)
+                    self.assertIn('event: agent_end', sse_text)
+                    self.assertEqual(len(llm.calls), 4)
+
+                    # Inspect persisted plan via GET /plan
+                    plan_resp = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-auto/plan')
+                    self.assertEqual(plan_resp.status_code, 200)
+                    plan_doc = json.loads(plan_resp.body.decode('utf-8'))['plan']
+                    self.assertEqual(plan_doc['goal'], 'Create greeting script and verify in sandbox')
+                    self.assertEqual([s['status'] for s in plan_doc['steps']], ['done', 'done'])
+
+                    # Inspect written file via GET /sandbox/files and /sandbox/files/content
+                    list_resp = call_v2(
+                        'GET',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/files?path=/mnt/user-data/workspace',
+                    )
+                    self.assertEqual(list_resp.status_code, 200)
+                    entries = json.loads(list_resp.body.decode('utf-8'))['listing']['entries']
+                    self.assertTrue(any(e['name'] == 'hello.py' for e in entries))
+
+                    read_resp = call_v2(
+                        'GET',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/files/content?path=/mnt/user-data/workspace/hello.py',
+                    )
+                    self.assertEqual(read_resp.status_code, 200)
+                    file_doc = json.loads(read_resp.body.decode('utf-8'))['file']
+                    self.assertIn('hello from veronica sandbox', file_doc['content'])
+
+                    # Upload user file into /mnt/user-data/uploads via POST /sandbox/files
+                    up_resp = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/files',
+                        {'path': '/mnt/user-data/uploads/brief.txt', 'content': 'Q4 Launch Brief'},
+                    )
+                    self.assertEqual(up_resp.status_code, 200)
+
+                    # Path traversal outside /mnt/user-data/* must fail closed (HTTP 400)!
+                    bad_resp = call_v2(
+                        'GET',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/files/content?path=/etc/passwd',
+                    )
+                    self.assertEqual(bad_resp.status_code, 400)
+
+                    # Sandbox exec cwd outside /mnt/user-data/* must fail closed (HTTP 400)!
+                    bad_cwd = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/exec',
+                        {'command': 'pwd', 'cwd': '/etc'},
+                    )
+                    self.assertEqual(bad_cwd.status_code, 400)
+
+                    # Invalid max_steps type must return 400 (never 500)!
+                    bad_steps = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/turns',
+                        {'model': 'gpt-4o-mini', 'message': 'hi', 'work_order_id': 'wo-bad', 'max_steps': '12'},
+                    )
+                    self.assertEqual(bad_steps.status_code, 400)
+
+                    # Sync /turns with enable_sandbox_tools=True must require Sig v2 (reject Sig v1 with 401)!
+                    raw_v1 = json.dumps({
+                        'model': 'gpt-4o-mini',
+                        'message': 'hi',
+                        'work_order_id': 'wo-v1',
+                        'enable_sandbox_tools': True,
+                    }, separators=(',', ':')).encode('utf-8')
+                    caller_v1 = {
+                        'X-Veronica-Tenant-Id': 'acme',
+                        'X-Veronica-Principal-Id': 'alice',
+                        'Content-Type': 'application/json; charset=utf-8',
+                    }
+                    sig_v1 = sign_interservice_headers(
+                        secret, 'POST', '/v1/tenants/acme/agent/sessions/sess-auto/turns', raw_v1, sig_version=1
+                    )
+                    resp_v1 = asgi.handle_request(
+                        HttpAdapterRequest(
+                            method='POST',
+                            path='/v1/tenants/acme/agent/sessions/sess-auto/turns',
+                            headers=tuple((k.lower(), v) for k, v in {**caller_v1, **sig_v1}.items()),
+                            body=raw_v1,
+                        )
+                    )
+                    self.assertEqual(resp_v1.status_code, 401)
+                finally:
+                    runtime.close()
+        finally:
+            mock_sb.close()
+
+
+if __name__ == '__main__':
+    unittest.main()

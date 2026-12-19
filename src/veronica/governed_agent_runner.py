@@ -209,6 +209,68 @@ class _LeaseHeartbeat:
             self._thread.join(timeout=1.5)
 
 
+MAX_TOOL_LOOP_STEPS = 24
+CONTEXT_COMPACT_MAX_MESSAGES = 32
+CONTEXT_COMPACT_KEEP_RECENT = 10
+
+
+def compact_agent_history(
+    history: List[LlmMessage],
+    *,
+    max_messages: int = CONTEXT_COMPACT_MAX_MESSAGES,
+    keep_recent: int = CONTEXT_COMPACT_KEEP_RECENT,
+) -> Tuple[List[LlmMessage], int]:
+    """Deterministically compact long multi-step history while preserving system prompt, initial goal, and tool pairs."""
+    if len(history) <= max_messages or keep_recent < 2:
+        return history, 0
+
+    # Keep leading system messages + the first user message (anchor goal)
+    prefix_end = 0
+    while prefix_end < len(history) and history[prefix_end].role == 'system':
+        prefix_end += 1
+    if prefix_end < len(history) and history[prefix_end].role == 'user':
+        prefix_end += 1
+
+    # Find safe tail start that never orphans trailing `tool` messages from their preceding assistant tool_calls
+    tail_start = max(prefix_end, len(history) - keep_recent)
+    while tail_start > prefix_end and history[tail_start].role == 'tool':
+        tail_start -= 1
+
+    middle = history[prefix_end:tail_start]
+    if len(middle) < 4:
+        return history, 0
+
+    tool_count = sum(1 for m in middle if m.role == 'tool')
+    snippets: List[str] = []
+    for m in middle:
+        if m.role == 'assistant' and m.tool_calls:
+            names = ', '.join(tc.name for tc in m.tool_calls[:4])
+            snippets.append(f'assistant called [{names}]')
+        elif m.content.strip():
+            if m.content.startswith('[Compacted Context Summary:'):
+                snippets.append(m.content.strip()[:160])
+            elif m.role in ('user', 'assistant'):
+                snippets.append(f'{m.role}: {m.content.strip()[:120]}')
+        if len(snippets) >= 6:
+            break
+    summary_text = (
+        f'[Compacted Context Summary: {len(middle)} earlier messages ({tool_count} tool results) compacted. '
+        + '; '.join(snippets)
+        + ']'
+    )
+    # Keep summary as a `user` context note rather than a mid-conversation `system` message
+    # so strict OpenAI-compatible/Anthropic/vLLM gateways never reject non-leading system roles.
+    compacted = list(history[:prefix_end]) + [LlmMessage(role='user', content=summary_text)] + list(history[tail_start:])
+    return compacted, len(middle)
+
+
+def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:
+    raw = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    if len(raw) <= max_chars:
+        return tool_res
+    return {'preview': raw[:max_chars] + '...[truncated]', 'truncated': True}
+
+
 class GovernedAgentLlmRunner:
     """Per-tenant governed LLM execution runner over an injected or SQLite `AgentStorePort`."""
 
@@ -1575,7 +1637,7 @@ class GovernedAgentLlmRunner:
             'agent-tool-loop-invalid-tools',
         )
         _require(callable(tool_executor), 'agent-tool-loop-invalid-executor')
-        _require(type(max_steps) is int and 1 <= max_steps <= 8, 'agent-tool-loop-invalid-max-steps')
+        _require(type(max_steps) is int and 1 <= max_steps <= MAX_TOOL_LOOP_STEPS, 'agent-tool-loop-invalid-max-steps')
         declared_names = {t.name for t in tools}
         allowed_set = declared_names
         if allowed_tools is not None:
@@ -1586,11 +1648,13 @@ class GovernedAgentLlmRunner:
             allowed_set = {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
 
         history = list(messages)
+        generated_messages: List[LlmMessage] = []
         steps_out = []
         tool_invocations = []
         total_tokens_in_loop = 0
 
         for step_idx in range(1, max_steps + 1):
+            history, _compacted = compact_agent_history(history)
             req = LlmCompletionRequest(
                 model=model,
                 messages=tuple(history),
@@ -1619,7 +1683,7 @@ class GovernedAgentLlmRunner:
             raw_tcs = turn['response'].get('tool_calls') or []
             if not raw_tcs:
                 if _appended_messages_out is not None:
-                    for msg in history[len(messages):]:
+                    for msg in generated_messages:
                         _appended_messages_out.append({
                             'role': msg.role,
                             'content': msg.content,
@@ -1672,13 +1736,13 @@ class GovernedAgentLlmRunner:
                 args_obj = strict_parse_json_object(tc.arguments_json)
                 validated_calls.append((tc, args_obj, _canonical_digest(args_obj)))
 
-            history.append(
-                LlmMessage(
-                    role='assistant',
-                    content=turn['response']['content'],
-                    tool_calls=parsed_tcs,
-                )
+            assistant_tc_msg = LlmMessage(
+                role='assistant',
+                content=turn['response']['content'],
+                tool_calls=parsed_tcs,
             )
+            history.append(assistant_tc_msg)
+            generated_messages.append(assistant_tc_msg)
 
             has_claim_port = isinstance(self._store, AgentToolCallClaimPort)
             turn_id_for_claims = turn['turn_id']
@@ -1709,6 +1773,8 @@ class GovernedAgentLlmRunner:
                     tool_res = tool_executor(tc.name, args_obj)
                     if not isinstance(tool_res, dict):
                         raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                    if tc.name == 'update_plan':
+                        tool_res.pop('_veronica_plan', None)
                     res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
                     res_digest = _canonical_digest(tool_res)
                 except BaseException as exc:
@@ -1743,13 +1809,13 @@ class GovernedAgentLlmRunner:
                     'result_digest': res_digest,
                     'result': tool_res,
                 })
-                history.append(
-                    LlmMessage(
-                        role='tool',
-                        content=res_json,
-                        tool_call_id=tc.call_id,
-                    )
+                tool_msg = LlmMessage(
+                    role='tool',
+                    content=res_json,
+                    tool_call_id=tc.call_id,
                 )
+                history.append(tool_msg)
+                generated_messages.append(tool_msg)
 
         raise ValueError('agent-tool-loop-max-steps-exceeded')
 
@@ -1975,6 +2041,7 @@ class GovernedAgentLlmRunner:
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-session-tenant-mismatch')
         _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
+        _require(type(max_steps) is int and 1 <= max_steps <= MAX_TOOL_LOOP_STEPS, 'agent-tool-loop-invalid-max-steps')
         s_store = self._require_session_store()
 
         is_tree = isinstance(s_store, AgentSessionTreePort)
@@ -2159,9 +2226,9 @@ class GovernedAgentLlmRunner:
         if c_tenant != self._tenant_id:
             raise PermissionError('agent-session-tenant-mismatch')
         _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
+        _require(type(max_steps) is int and 1 <= max_steps <= MAX_TOOL_LOOP_STEPS, 'agent-tool-loop-invalid-max-steps')
         if tools:
             _require(callable(tool_executor), 'agent-tool-executor-required')
-            _require(type(max_steps) is int and 1 <= max_steps <= 8, 'agent-tool-loop-invalid-max-steps')
         s_store = self._require_session_store()
         is_tree = isinstance(s_store, AgentSessionTreePort)
         compat = self.resolve_compat(model)
@@ -2305,6 +2372,19 @@ class GovernedAgentLlmRunner:
                     yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
                     aborted = True
                     return
+
+                history, compacted_n = compact_agent_history(history)
+                if compacted_n > 0:
+                    yield AgentEvent(
+                        event_type='context_compacted',
+                        seq=seq,
+                        payload={
+                            'run_id': eff_run_id,
+                            'compacted_messages': compacted_n,
+                            'retained_messages': len(history),
+                        },
+                    )
+                    seq += 1
 
                 req = LlmCompletionRequest(
                     model=model,
@@ -2498,6 +2578,11 @@ class GovernedAgentLlmRunner:
                         tool_res = tool_executor(tc.name, args_obj)  # type: ignore[misc]
                         if not isinstance(tool_res, dict):
                             raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                        plan_update_doc = (
+                            tool_res.pop('_veronica_plan', None)
+                            if tc.name == 'update_plan' and isinstance(tool_res.get('_veronica_plan'), dict)
+                            else None
+                        )
                         res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
                         res_digest = _canonical_digest(tool_res)
                     except BaseException as exc:
@@ -2530,9 +2615,23 @@ class GovernedAgentLlmRunner:
                         turn_id=turn_id_claims,
                         execution_id=exec_id_claims,
                         seq=seq,
-                        payload={'call_id': tc.call_id, 'tool_name': tc.name, 'result_digest': res_digest},
+                        payload={
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'result_digest': res_digest,
+                            'output': _bound_tool_result_preview(tool_res),
+                        },
                     )
                     seq += 1
+                    if plan_update_doc is not None:
+                        yield AgentEvent(
+                            event_type='plan_update',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload=plan_update_doc,
+                        )
+                        seq += 1
                     history.append(LlmMessage(role='tool', content=res_json, tool_call_id=tc.call_id))
                     new_entries.append({
                         'role': 'tool',

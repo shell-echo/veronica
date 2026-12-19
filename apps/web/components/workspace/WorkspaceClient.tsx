@@ -27,8 +27,10 @@ import {
   MessageSquare,
   Box,
   X,
+  Cpu,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
+import { BUILTIN_PLANNER_TOOL_NAMES, BUILTIN_SANDBOX_TOOL_NAMES } from '@/studio.policy';
 import {
   buildSkillTurnPrompt,
   detectIntentSkills,
@@ -66,6 +68,7 @@ import {
 } from './MarkdownMessage';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { BranchTreeGraph, type BranchTreeEntry } from './BranchTreeGraph';
+import { PlanProgressCard, type SessionPlanState } from './PlanProgressCard';
 import { SandboxPanel } from './SandboxPanel';
 import { SkillHubSidebar, SkillLaunchpad } from './SkillHubPanel';
 import {
@@ -192,8 +195,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [catalogTaskTags, setCatalogTaskTags] = useState<string[]>([]);
   const [routePreview, setRoutePreview] = useState<TenantRoutingExplain | null>(null);
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
+  const [autonomousMode, setAutonomousMode] = useState(false);
   const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
+  const [sessionPlan, setSessionPlan] = useState<SessionPlanState | null>(null);
+  const [compactedMessages, setCompactedMessages] = useState(0);
 
   // Plugin Skill & Intake & Slash Command state
   const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
@@ -303,9 +309,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setActiveLeafId(null);
       return;
     }
-    const [detRes, treeRes] = await Promise.all([
+    const [detRes, treeRes, planRes] = await Promise.all([
       apiJson<Record<string, unknown>>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}`),
       apiJson<Record<string, unknown>>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}/tree`),
+      apiJson<{ plan?: SessionPlanState | null }>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}/plan`),
     ]);
     if (detRes.ok) {
       setSessionDetail({
@@ -328,6 +335,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setTreeEntries([]);
       setActiveLeafId(null);
     }
+    if (planRes.ok && planRes.data?.plan && Array.isArray(planRes.data.plan.steps)) {
+      setSessionPlan(planRes.data.plan);
+    } else {
+      setSessionPlan(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -341,6 +353,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     setExecutionStage('idle');
     setLastRouteSummary(null);
     setTurnToolCount(0);
+    setSessionPlan(null);
+    setCompactedMessages(0);
     if (selectedSessionId && preserveSkillForSessionRef.current === selectedSessionId) {
       preserveSkillForSessionRef.current = null;
     } else if (selectedSessionId) {
@@ -626,7 +640,17 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               work_order_id: `wo-${targetSessionId}`,
               max_tokens: effectiveMaxTokens,
               run_id: runId,
-              ...(toolDefs.length > 0 ? { tools: toolDefs, allowed_tools: toolsList } : {}),
+              ...(autonomousMode
+                ? { enable_sandbox_tools: true, enable_planner: true, max_steps: 12 }
+                : {}),
+              ...(toolDefs.length > 0
+                ? {
+                    tools: toolDefs,
+                    allowed_tools: autonomousMode
+                      ? [...toolsList, ...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES]
+                      : toolsList,
+                  }
+                : {}),
             }),
             signal: ac.signal,
           },
@@ -660,12 +684,28 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               { id: `${Date.now()}-${name}`, toolName: name, status: 'calling', payload },
               ...prev.slice(0, 15),
             ]);
-          } else if (ev.event === 'tool_call_end' || ev.json.event_type === 'tool_call_end') {
+          } else if (
+            ev.event === 'tool_call_end' ||
+            ev.json.event_type === 'tool_call_end' ||
+            ev.event === 'tool_result' ||
+            ev.json.event_type === 'tool_result'
+          ) {
             const name = String(payload.tool_name ?? payload.name ?? 'tool');
             setToolCards((prev) => [
               { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
               ...prev.slice(0, 15),
             ]);
+          } else if (ev.event === 'plan_update' || ev.json.event_type === 'plan_update') {
+            if (Array.isArray(payload.steps)) {
+              setSessionPlan({
+                goal: typeof payload.goal === 'string' ? payload.goal : undefined,
+                steps: payload.steps as SessionPlanState['steps'],
+                updated_at: typeof payload.updated_at === 'number' ? payload.updated_at : undefined,
+              });
+            }
+          } else if (ev.event === 'context_compacted' || ev.json.event_type === 'context_compacted') {
+            const count = typeof payload.compacted_messages === 'number' ? payload.compacted_messages : 0;
+            if (count > 0) setCompactedMessages((prev) => prev + count);
           } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
             setExecutionStage('done');
             const mr = payload.model_resolution as Record<string, unknown> | undefined;
@@ -711,7 +751,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60);
       }
     },
-    [csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
+    [autonomousMode, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
   );
 
   const dispatchTurn = useCallback(
@@ -756,9 +796,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             ? resolvedSkill.routingHint.taskTag
             : selectedTaskTag) || '';
 
+        const candidateTools = [
+          ...enabledTools,
+          ...(autonomousMode ? [...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES] : []),
+        ];
         const gatedTools = requireHitlAllTools
-          ? enabledTools
-          : enabledTools.filter((toolName) => hitlToolSet.has(toolName));
+          ? candidateTools
+          : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
 
         if (gatedTools.length > 0) {
           setPendingHitl({
@@ -795,6 +839,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       catalogTaskTags,
       selectedTaskTag,
       requireHitlAllTools,
+      autonomousMode,
       enabledTools,
       hitlToolSet,
       executeStreamingTurn,
@@ -1184,12 +1229,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           )}
         </div>
 
-        {/* Live Turn Execution Timeline */}
+        {/* Live Turn Execution Timeline & Autonomous Plan Progress */}
         <ExecutionTimelineBar
           stage={executionStage}
           routeSummary={lastRouteSummary}
           toolCallCount={turnToolCount}
         />
+        <PlanProgressCard plan={sessionPlan} compactedMessages={compactedMessages} />
 
         {(bannerError || bannerInfo) && (
           <div className="space-y-2 px-6 pt-3">
@@ -1371,12 +1417,28 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </div>
             )}
 
-            {admittedModules.length > 0 && canExecute && (
+            {canExecute && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                    <Wrench className="size-3" /> {t('workspace.b08Tools')}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutonomousMode((v) => !v)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors',
+                      autonomousMode
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    )}
+                    title={t('workspace.autonomousModeHint')}
+                  >
+                    <Cpu className="size-3" />
+                    {t('workspace.autonomousModeLabel')}
+                  </button>
+                  {admittedModules.length > 0 && (
+                    <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-medium text-muted-foreground">
+                      <Wrench className="size-3" /> {t('workspace.b08Tools')}
+                    </span>
+                  )}
                   {admittedModules.map((mod) => {
                     const toolKey = mod.module_dir || mod.module_id;
                     const checked = enabledTools.includes(toolKey);

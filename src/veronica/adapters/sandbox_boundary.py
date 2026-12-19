@@ -9,11 +9,15 @@ Architecture boundary:
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import ipaddress
 import json
 import os
+import posixpath
 import re
+import secrets
+import shlex
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,8 +27,18 @@ SANDBOX_BASE_URL_ENV_VAR = 'VERONICA_SANDBOX_BASE_URL'
 SANDBOX_TOKEN_ENV_VAR = 'VERONICA_SANDBOX_TOKEN'
 SANDBOX_TIMEOUT_ENV_VAR = 'VERONICA_SANDBOX_TIMEOUT_SECONDS'
 
+WORKSPACE_ALLOWED_ROOTS = (
+    '/mnt/user-data/workspace',
+    '/mnt/user-data/uploads',
+    '/mnt/user-data/outputs',
+)
 MAX_EXEC_COMMAND_BYTES = 32 * 1024
 MAX_EXEC_TIMEOUT_SECONDS = 300
+MAX_FILE_READ_BYTES = 256 * 1024
+# Bounded to 44 KiB raw (~59 KiB base64 JSON) so every upload stays safely under HTTP MAX_BODY_BYTES (64 KiB).
+MAX_FILE_WRITE_BYTES = 44 * 1024
+MAX_LIST_FILES_ENTRIES = 200
+_WRITE_CHUNK_RAW_BYTES = 12 * 1024
 DEFAULT_HTTP_TIMEOUT_SECONDS = 30.0
 MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
 
@@ -72,6 +86,23 @@ def validate_sandbox_segment(value: str, error_code: str = 'sandbox-invalid-segm
     if not isinstance(value, str) or not value or value in ('.', '..') or not _SAFE_SEGMENT_RE.fullmatch(value):
         raise ValueError(error_code)
     return value
+
+
+def normalize_sandbox_workspace_path(
+    path: str,
+    *,
+    allowed_roots: Tuple[str, ...] = WORKSPACE_ALLOWED_ROOTS,
+) -> str:
+    """Resolve and strictly confine a sandbox path under allowed workspace roots."""
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError('sandbox-invalid-workspace-path')
+    raw = path.strip()
+    if '\x00' in raw or '\r' in raw or '\n' in raw or len(raw) > 512:
+        raise ValueError('sandbox-invalid-workspace-path')
+    normalized = posixpath.normpath(raw)
+    if not any(normalized == root or normalized.startswith(root + '/') for root in allowed_roots):
+        raise ValueError('sandbox-workspace-path-outside-roots')
+    return normalized
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -208,6 +239,32 @@ class SandboxProviderPort(Protocol):
         *,
         if_match: Optional[str | int] = None,
     ) -> Dict[str, Any]: ...
+    def execute_workspace_python(
+        self,
+        workspace_id: str,
+        code: str,
+        *,
+        timeout_seconds: Optional[int] = None,
+    ) -> Dict[str, Any]: ...
+    def list_workspace_files(
+        self,
+        workspace_id: str,
+        *,
+        path: str = '/mnt/user-data/workspace',
+    ) -> Dict[str, Any]: ...
+    def read_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        max_bytes: int = MAX_FILE_READ_BYTES,
+    ) -> Dict[str, Any]: ...
+    def write_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        content_bytes: bytes,
+    ) -> Dict[str, Any]: ...
 
 
 class UnconfiguredSandboxAdapter:
@@ -283,6 +340,40 @@ class UnconfiguredSandboxAdapter:
         workspace_id: str,
         *,
         if_match: Optional[str | int] = None,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def execute_workspace_python(
+        self,
+        workspace_id: str,
+        code: str,
+        *,
+        timeout_seconds: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def list_workspace_files(
+        self,
+        workspace_id: str,
+        *,
+        path: str = '/mnt/user-data/workspace',
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def read_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        max_bytes: int = MAX_FILE_READ_BYTES,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def write_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        content_bytes: bytes,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -490,7 +581,7 @@ class ShellEchoSandboxAdapter:
         if capability is not None:
             body['capability'] = validate_sandbox_capability(capability)
         if cwd is not None and str(cwd).strip():
-            body['cwd'] = str(cwd).strip()
+            body['cwd'] = normalize_sandbox_workspace_path(str(cwd).strip())
         eff_timeout = max(self._timeout, 45.0)
         if timeout_seconds is not None:
             if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
@@ -576,6 +667,251 @@ class ShellEchoSandboxAdapter:
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-destroy-payload')
         return dict(data)
+
+    def execute_workspace_python(
+        self,
+        workspace_id: str,
+        code: str,
+        *,
+        timeout_seconds: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Run Python code in the workspace's persistent stateful code interpreter context."""
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError('sandbox-python-empty-code')
+        if len(code.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
+            raise ValueError('sandbox-python-code-too-large')
+        clamped = 30
+        if timeout_seconds is not None:
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
+                raise ValueError('sandbox-exec-invalid-timeout')
+            clamped = max(1, min(timeout_seconds, MAX_EXEC_TIMEOUT_SECONDS))
+
+        # Reuse an existing python context if present, otherwise create one on demand
+        ctx_id: Optional[str] = None
+        try:
+            existing, _ = self._request(
+                'GET',
+                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
+            )
+            if isinstance(existing, list):
+                for item in existing:
+                    if isinstance(item, dict) and item.get('language') == 'python' and item.get('context_id'):
+                        ctx_id = str(item['context_id'])
+                        break
+        except SandboxBoundaryError:
+            ctx_id = None
+
+        if not ctx_id:
+            created, _ = self._request(
+                'POST',
+                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
+                body={'language': 'python', 'capability': 'coding'},
+            )
+            if not isinstance(created, dict) or not created.get('context_id'):
+                raise SandboxBoundaryError(502, 'sandbox-invalid-code-context-payload')
+            ctx_id = str(created['context_id'])
+
+        eff_timeout = max(self._timeout, float(clamped) + 15.0)
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
+            body={'code': code, 'timeout_seconds': clamped},
+            timeout=eff_timeout,
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+        return dict(data)
+
+    def list_workspace_files(
+        self,
+        workspace_id: str,
+        *,
+        path: str = '/mnt/user-data/workspace',
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        py_script = '\n'.join([
+            'import json, os, stat, sys',
+            'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
+            'p = sys.argv[1]',
+            'if p in ROOTS:',
+            '    os.makedirs(p, exist_ok=True)',
+            'rp = os.path.realpath(p)',
+            'if not any(rp == r or rp.startswith(r + "/") for r in ROOTS):',
+            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
+            'entries = []',
+            'if os.path.isdir(rp) and not os.path.islink(p):',
+            '    for n in sorted(os.listdir(rp))[:200]:',
+            '        fp = os.path.join(rp, n)',
+            '        st = os.lstat(fp)',
+            '        if stat.S_ISLNK(st.st_mode):',
+            '            continue',
+            '        entries.append({"name": n, "path": os.path.join(p, n), "is_dir": stat.S_ISDIR(st.st_mode), "size": int(st.st_size)})',
+            'print(json.dumps({"path": p, "exists": os.path.exists(rp), "is_dir": os.path.isdir(rp), "entries": entries}))',
+        ])
+        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)}'
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
+            raise SandboxBoundaryError(502, 'sandbox-list-files-failed', str(raw_res.get('stderr') or 'list files failed'))
+        try:
+            parsed = json.loads(stdout)
+        except json.JSONDecodeError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-list-files-invalid-json') from exc
+        if not isinstance(parsed, dict):
+            raise SandboxBoundaryError(502, 'sandbox-list-files-invalid-json')
+        return parsed
+
+    def read_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        max_bytes: int = MAX_FILE_READ_BYTES,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        limit = max(1, min(int(max_bytes), MAX_FILE_READ_BYTES))
+        py_script = '\n'.join([
+            'import base64, json, os, stat, sys',
+            'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
+            'p, lim = sys.argv[1], int(sys.argv[2])',
+            'if os.path.islink(p):',
+            '    sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
+            'rp = os.path.realpath(p)',
+            'if not any(rp == r or rp.startswith(r + "/") for r in ROOTS):',
+            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
+            'exists = os.path.exists(p)',
+            'if not exists:',
+            '    print(json.dumps({"path": p, "exists": False, "size": 0, "truncated": False, "content_base64": ""}))',
+            '    sys.exit(0)',
+            'st = os.lstat(p)',
+            'if not stat.S_ISREG(st.st_mode):',
+            '    sys.stderr.write("sandbox-not-regular-file\\n"); sys.exit(2)',
+            'flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)',
+            'fd = os.open(p, flags)',
+            'try:',
+            '    with os.fdopen(fd, "rb") as fh:',
+            '        raw = fh.read(lim + 1)',
+            'except Exception:',
+            '    raise',
+            'trunc = len(raw) > lim',
+            'raw = raw[:lim]',
+            'print(json.dumps({"path": p, "exists": True, "size": int(st.st_size), "truncated": trunc, "content_base64": base64.b64encode(raw).decode("ascii")}))',
+        ])
+        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {limit}'
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
+            raise SandboxBoundaryError(502, 'sandbox-read-file-failed', str(raw_res.get('stderr') or 'read file failed'))
+        try:
+            parsed = json.loads(stdout)
+        except json.JSONDecodeError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json') from exc
+        if not isinstance(parsed, dict):
+            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json')
+        if not parsed.get('exists'):
+            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+        b64 = str(parsed.get('content_base64') or '')
+        max_b64_len = ((limit + 2) // 3) * 4 + 8
+        if len(b64) > max_b64_len:
+            raise SandboxBoundaryError(502, 'sandbox-read-file-response-too-large')
+        try:
+            raw_bytes = base64.b64decode(b64.encode('ascii'), validate=True) if b64 else b''
+        except Exception as exc:
+            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-base64') from exc
+        try:
+            text_val: Optional[str] = raw_bytes.decode('utf-8')
+            is_text = True
+        except UnicodeDecodeError:
+            text_val = None
+            is_text = False
+        return {
+            'path': norm_path,
+            'size': int(parsed.get('size', len(raw_bytes))),
+            'truncated': bool(parsed.get('truncated', False)),
+            'is_text': is_text,
+            'content': text_val,
+            'content_base64': b64,
+        }
+
+    def write_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        content_bytes: bytes,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        if norm_path in WORKSPACE_ALLOWED_ROOTS:
+            raise ValueError('sandbox-cannot-write-root-directory')
+        if not isinstance(content_bytes, (bytes, bytearray)):
+            raise ValueError('sandbox-write-file-invalid-bytes')
+        raw = bytes(content_bytes)
+        if len(raw) > MAX_FILE_WRITE_BYTES:
+            raise ValueError('sandbox-write-file-too-large')
+        chunks = [raw[i : i + _WRITE_CHUNK_RAW_BYTES] for i in range(0, len(raw), _WRITE_CHUNK_RAW_BYTES)] or [b'']
+        tmp_suffix = secrets.token_hex(8)
+        tmp_path = f'{norm_path}.vrn-tmp-{tmp_suffix}'
+        py_script = '\n'.join([
+            'import base64, errno, os, stat, sys',
+            'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
+            'p, tmp_p, mode, b64, commit = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]',
+            'parent = os.path.dirname(p)',
+            'base_name = os.path.basename(p)',
+            'tmp_name = os.path.basename(tmp_p)',
+            'rp_pre = os.path.realpath(parent)',
+            'if not any(rp_pre == r or rp_pre.startswith(r + "/") for r in ROOTS):',
+            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
+            'os.makedirs(parent, exist_ok=True)',
+            'rp_parent = os.path.realpath(parent)',
+            'if not any(rp_parent == r or rp_parent.startswith(r + "/") for r in ROOTS):',
+            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
+            'dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
+            'dir_fd = os.open(rp_parent, dir_flags)',
+            'try:',
+            '    nofollow = getattr(os, "O_NOFOLLOW", 0)',
+            '    if mode == "wb":',
+            '        fd = os.open(tmp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow, 0o600, dir_fd=dir_fd)',
+            '    else:',
+            '        fd = os.open(tmp_name, os.O_WRONLY | os.O_APPEND | nofollow, dir_fd=dir_fd)',
+            '    with os.fdopen(fd, "wb") as fh:',
+            '        fh.write(base64.b64decode(b64))',
+            '    if commit == "1":',
+            '        try:',
+            '            st = os.lstat(base_name, dir_fd=dir_fd)',
+            '            if stat.S_ISLNK(st.st_mode) or stat.S_ISDIR(st.st_mode):',
+            '                sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
+            '        except FileNotFoundError:',
+            '            pass',
+            '        os.replace(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
+            'finally:',
+            '    os.close(dir_fd)',
+        ])
+        last_idx = len(chunks) - 1
+        for idx, chunk in enumerate(chunks):
+            mode = 'wb' if idx == 0 else 'ab'
+            commit_flag = '1' if idx == last_idx else '0'
+            b64 = base64.b64encode(chunk).decode('ascii')
+            cmd = (
+                f'python3 -c {shlex.quote(py_script)} '
+                f'{shlex.quote(norm_path)} {shlex.quote(tmp_path)} {mode} {shlex.quote(b64)} {commit_flag}'
+            )
+            exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+            raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+            if int(raw_res.get('exit_code', 1)) != 0:
+                raise SandboxBoundaryError(
+                    502, 'sandbox-write-file-failed', str(raw_res.get('stderr') or 'write file failed')
+                )
+        return {
+            'path': norm_path,
+            'bytes_written': len(raw),
+            'sha256': hashlib.sha256(raw).hexdigest(),
+        }
 
 
 def build_default_sandbox_provider_from_env() -> SandboxProviderPort:

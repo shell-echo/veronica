@@ -15,6 +15,7 @@ or ProductionApproval.
 
 from __future__ import annotations
 
+import base64
 from collections import OrderedDict
 import contextlib
 import hashlib
@@ -74,13 +75,21 @@ from veronica.adapters.openai_gateway_boundary import (
     parse_openai_responses_request,
 )
 from veronica.adapters.sandbox_boundary import (
+    MAX_FILE_READ_BYTES,
+    MAX_FILE_WRITE_BYTES,
     SandboxBoundaryError,
     SandboxProviderPort,
     build_default_sandbox_provider_from_env,
     derive_sandbox_workspace_id,
+    normalize_sandbox_workspace_path,
     validate_sandbox_access_mode,
     validate_sandbox_capability,
     validate_sandbox_segment,
+)
+from veronica.adapters.sandbox_tools import (
+    build_autonomous_tool_dispatcher,
+    builtin_planner_tool_definitions,
+    builtin_sandbox_tool_definitions,
 )
 from veronica.adapters.store_boundary import AgentBudgetReservationPort
 from veronica.adapters.platform_state_boundary import (
@@ -220,7 +229,7 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if len(parts) >= 5 and parts[3] == 'sandbox':
         return True
-    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'sandbox':
+    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan'):
         return True
     if m == 'POST' and body and (
         (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])
@@ -228,7 +237,11 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
     ):
         try:
             doc = json.loads(body.decode('utf-8'))
-            if isinstance(doc, dict) and doc.get('stream') is True:
+            if isinstance(doc, dict) and (
+                doc.get('stream') is True
+                or doc.get('enable_sandbox_tools') is True
+                or doc.get('enable_planner') is True
+            ):
                 return True
         except Exception:
             pass
@@ -372,6 +385,8 @@ class MultiTenantPlatformRuntime:
         )
         self._sandbox_grants_lock = threading.Lock()
         self._sandbox_session_grants: Dict[Tuple[str, str], set[str]] = {}
+        self._session_plans_lock = threading.Lock()
+        self._session_plans: 'OrderedDict[Tuple[str, str], Dict[str, Any]]' = OrderedDict()
         if agent_postgres_dsn is not None:
             self._agent_postgres_dsn: Optional[str] = _validate_postgres_dsn(agent_postgres_dsn)
         else:
@@ -3319,6 +3334,8 @@ class MultiTenantPlatformRuntime:
 
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
+        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+            raise ValueError('agent-tool-loop-invalid-max-steps')
         temperature = payload.get('temperature', 0.0)
         if type(temperature) is bool or not isinstance(temperature, (int, float)):
             raise ValueError('agent-turn-temperature-invalid')
@@ -3481,6 +3498,8 @@ class MultiTenantPlatformRuntime:
                 allow_tenant_admin_override=admin_override,
             )
         sandbox_teardown = self._teardown_session_sandbox_best_effort(t_tenant, session_id)
+        with self._session_plans_lock:
+            self._session_plans.pop((t_tenant, session_id), None)
         return {**res, 'sandbox_teardown': sandbox_teardown, 'maturity': _honest_maturity()}
 
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
@@ -3751,7 +3770,8 @@ class MultiTenantPlatformRuntime:
         if raw_cwd is not None:
             if not isinstance(raw_cwd, str) or len(raw_cwd) > 512 or any(c in raw_cwd for c in ('\x00', '\r', '\n')):
                 raise ValueError('sandbox-exec-invalid-cwd')
-            cwd = raw_cwd.strip() or None
+            if raw_cwd.strip():
+                cwd = normalize_sandbox_workspace_path(raw_cwd.strip())
         timeout_seconds = payload.get('timeout_seconds')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
@@ -3913,7 +3933,130 @@ class MultiTenantPlatformRuntime:
             'maturity': _honest_maturity(),
         }
 
-    def execute_agent_session_turn(
+    def get_agent_session_plan(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        with self._session_plans_lock:
+            plan = self._session_plans.get((t_tenant, sid))
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'plan': dict(plan) if plan is not None else None,
+            'maturity': _honest_maturity(),
+        }
+
+    def exec_session_sandbox_python(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        code: str,
+        timeout_seconds: Optional[int] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        try:
+            res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
+            else:
+                raise
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'python': res,
+            'maturity': _honest_maturity(),
+        }
+
+    def list_session_sandbox_files(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        path: str = '/mnt/user-data/workspace',
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        norm_path = normalize_sandbox_workspace_path(path or '/mnt/user-data/workspace')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        if not self._sandbox_provider.is_configured():
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'attached': False,
+                'listing': {'path': norm_path, 'exists': False, 'is_dir': False, 'entries': []},
+                'maturity': _honest_maturity(),
+            }
+        try:
+            listing = self._sandbox_provider.list_workspace_files(ws_id, path=norm_path)
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'attached': True,
+                'listing': listing,
+                'maturity': _honest_maturity(),
+            }
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                return {
+                    'tenant_id': t_tenant,
+                    'session_id': sid,
+                    'workspace_id': ws_id,
+                    'attached': False,
+                    'listing': {'path': norm_path, 'exists': False, 'is_dir': False, 'entries': []},
+                    'maturity': _honest_maturity(),
+                }
+            raise
+
+    def read_session_sandbox_file(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        path: str,
+        max_bytes: int = MAX_FILE_READ_BYTES,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        norm_path = normalize_sandbox_workspace_path(path)
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        file_doc = self._sandbox_provider.read_workspace_file(ws_id, norm_path, max_bytes=max_bytes)
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'file': file_doc,
+            'maturity': _honest_maturity(),
+        }
+
+    def write_session_sandbox_file(
         self,
         caller_tenant_id: str,
         caller_principal_id: str,
@@ -3921,16 +4064,70 @@ class MultiTenantPlatformRuntime:
         session_id: str,
         payload: dict,
     ) -> dict:
-        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
         if not isinstance(payload, dict):
-            raise ValueError('agent-session-turn-payload-must-be-object')
-        max_tokens = payload.get('max_tokens', 256)
-        max_steps = payload.get('max_steps', 4)
-        temperature = payload.get('temperature', 0.0)
-        if type(temperature) is bool or not isinstance(temperature, (int, float)):
-            raise ValueError('agent-turn-temperature-invalid')
+            raise ValueError('sandbox-file-payload-must-be-object')
+        raw_path = payload.get('path')
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            raise ValueError('sandbox-invalid-workspace-path')
+        norm_path = normalize_sandbox_workspace_path(raw_path)
+        if 'content_base64' in payload and payload['content_base64'] is not None:
+            raw_b64 = payload['content_base64']
+            if not isinstance(raw_b64, str):
+                raise ValueError('sandbox-write-file-invalid-base64')
+            max_b64_chars = ((MAX_FILE_WRITE_BYTES + 2) // 3) * 4 + 8
+            if len(raw_b64) > max_b64_chars:
+                raise ValueError('sandbox-write-file-too-large')
+            try:
+                content_bytes = base64.b64decode(raw_b64.encode('ascii'), validate=True)
+            except Exception as exc:
+                raise ValueError('sandbox-write-file-invalid-base64') from exc
+        elif 'content' in payload and payload['content'] is not None:
+            raw_text = payload['content']
+            if not isinstance(raw_text, str):
+                raise ValueError('sandbox-write-file-content-must-be-string')
+            if len(raw_text) > MAX_FILE_WRITE_BYTES:
+                raise ValueError('sandbox-write-file-too-large')
+            content_bytes = raw_text.encode('utf-8')
+        else:
+            raise ValueError('sandbox-write-file-content-required')
+        if len(content_bytes) > MAX_FILE_WRITE_BYTES:
+            raise ValueError('sandbox-write-file-too-large')
 
-        tool_defs = []
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        try:
+            written = self._sandbox_provider.write_workspace_file(ws_id, norm_path, content_bytes)
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                written = self._sandbox_provider.write_workspace_file(ws_id, norm_path, content_bytes)
+            else:
+                raise
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'file': written,
+            'maturity': _honest_maturity(),
+        }
+
+    def _resolve_session_tools_and_executor(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> Tuple[Tuple[LlmToolDefinition, ...], Optional[List[str]], Optional[Any]]:
+        tool_defs: List[LlmToolDefinition] = []
+        seen_names: set[str] = set()
         raw_tools = payload.get('tools')
         if raw_tools is not None:
             if not isinstance(raw_tools, list):
@@ -3945,14 +4142,145 @@ class MultiTenantPlatformRuntime:
                     params_json = params
                 else:
                     raise ValueError('llm-tool-parameters-must-be-object')
-                tool_defs.append(
-                    LlmToolDefinition(
-                        name=t_item.get('name'),  # type: ignore[arg-type]
-                        description=t_item.get('description'),  # type: ignore[arg-type]
-                        parameters_json=params_json,
-                    )
+                td = LlmToolDefinition(
+                    name=t_item.get('name'),  # type: ignore[arg-type]
+                    description=t_item.get('description'),  # type: ignore[arg-type]
+                    parameters_json=params_json,
                 )
+                if td.name not in seen_names:
+                    seen_names.add(td.name)
+                    tool_defs.append(td)
+
+        enable_sandbox = payload.get('enable_sandbox_tools', False)
+        enable_planner = payload.get('enable_planner', False)
+        if type(enable_sandbox) is not bool:
+            raise ValueError('agent-invalid-enable-sandbox-tools')
+        if type(enable_planner) is not bool:
+            raise ValueError('agent-invalid-enable-planner')
+
         allowed_tools = payload.get('allowed_tools')
+        explicit_allow_set = (
+            {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
+            if isinstance(allowed_tools, list)
+            else None
+        )
+
+        eff_sandbox_enabled = enable_sandbox and self._sandbox_provider.is_configured()
+        if eff_sandbox_enabled:
+            for td in builtin_sandbox_tool_definitions():
+                if explicit_allow_set is not None and td.name not in explicit_allow_set:
+                    continue
+                if td.name not in seen_names:
+                    seen_names.add(td.name)
+                    tool_defs.append(td)
+
+        if enable_planner:
+            for td in builtin_planner_tool_definitions():
+                if explicit_allow_set is not None and td.name not in explicit_allow_set:
+                    continue
+                if td.name not in seen_names:
+                    seen_names.add(td.name)
+                    tool_defs.append(td)
+
+        if not tool_defs:
+            return (), allowed_tools, None
+
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        sid = _validate_identifier(session_id, 'session_id')
+
+        def _store_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
+            key = (t_tenant, sid)
+            with self._session_plans_lock:
+                self._session_plans[key] = dict(plan)
+                self._session_plans.move_to_end(key)
+                while len(self._session_plans) > 1024:
+                    self._session_plans.popitem(last=False)
+            return dict(plan)
+
+        sandbox_ops = {
+            'exec': lambda **kw: self.exec_session_sandbox(
+                caller_tenant_id, caller_principal_id, target_tenant_id, session_id, kw
+            ),
+            'python': lambda **kw: self.exec_session_sandbox_python(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                code=kw['code'],
+                timeout_seconds=kw.get('timeout_seconds'),
+            ),
+            'list_files': lambda **kw: self.list_session_sandbox_files(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                path=kw.get('path', '/mnt/user-data/workspace'),
+            ),
+            'read_file': lambda **kw: self.read_session_sandbox_file(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                path=kw['path'],
+                max_bytes=kw.get('max_bytes', MAX_FILE_READ_BYTES),
+            ),
+            'write_file': lambda **kw: self.write_session_sandbox_file(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                {
+                    'path': kw['path'],
+                    'content_base64': base64.b64encode(kw['content_bytes']).decode('ascii'),
+                },
+            ),
+            'ensure_capability': lambda **kw: self.ensure_session_sandbox_capability(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                kw['capability'],
+                {'access_mode': kw.get('access_mode')} if kw.get('access_mode') else {},
+            ),
+        }
+
+        dispatcher = build_autonomous_tool_dispatcher(
+            sandbox_ops=sandbox_ops,
+            on_plan_update=_store_plan,
+            fallback_executor=lambda name, args: self.invoke_module(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                name,
+                args,
+            ),
+            enable_sandbox=eff_sandbox_enabled,
+            enable_planner=enable_planner,
+        )
+        return tuple(tool_defs), allowed_tools, dispatcher
+
+    def execute_agent_session_turn(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+        if not isinstance(payload, dict):
+            raise ValueError('agent-session-turn-payload-must-be-object')
+        max_tokens = payload.get('max_tokens', 256)
+        max_steps = payload.get('max_steps', 4)
+        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+            raise ValueError('agent-tool-loop-invalid-max-steps')
+        temperature = payload.get('temperature', 0.0)
+        if type(temperature) is bool or not isinstance(temperature, (int, float)):
+            raise ValueError('agent-turn-temperature-invalid')
+
+        tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
+        )
 
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
@@ -3987,19 +4315,9 @@ class MultiTenantPlatformRuntime:
                     user_message=payload.get('message'),  # type: ignore[arg-type]
                     max_tokens=max_tokens,
                     temperature=float(temperature),
-                    tools=tuple(tool_defs),
+                    tools=tool_defs,
                     allowed_tools=allowed_tools,
-                    tool_executor=(
-                        (lambda name, args: self.invoke_module(
-                            caller_tenant_id,
-                            caller_principal_id,
-                            target_tenant_id,
-                            name,
-                            args,
-                        ))
-                        if tool_defs
-                        else None
-                    ),
+                    tool_executor=tool_executor,
                     max_steps=max_steps,
                 )
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
@@ -4117,6 +4435,8 @@ class MultiTenantPlatformRuntime:
             raise ValueError('agent-session-turn-payload-must-be-object')
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
+        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+            raise ValueError('agent-tool-loop-invalid-max-steps')
         temperature = payload.get('temperature', 0.0)
         if type(temperature) is bool or not isinstance(temperature, (int, float)):
             raise ValueError('agent-turn-temperature-invalid')
@@ -4124,29 +4444,9 @@ class MultiTenantPlatformRuntime:
         if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
             raise ValueError('invalid-identifier:run_id')
 
-        tool_defs = []
-        raw_tools = payload.get('tools')
-        if raw_tools is not None:
-            if not isinstance(raw_tools, list):
-                raise ValueError('agent-tool-loop-invalid-tools')
-            for t_item in raw_tools:
-                if not isinstance(t_item, dict):
-                    raise ValueError('agent-tool-loop-invalid-tools')
-                params = t_item.get('parameters', {'type': 'object', 'properties': {}})
-                if isinstance(params, dict):
-                    params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                elif isinstance(params, str):
-                    params_json = params
-                else:
-                    raise ValueError('llm-tool-parameters-must-be-object')
-                tool_defs.append(
-                    LlmToolDefinition(
-                        name=t_item.get('name'),  # type: ignore[arg-type]
-                        description=t_item.get('description'),  # type: ignore[arg-type]
-                        parameters_json=params_json,
-                    )
-                )
-        allowed_tools = payload.get('allowed_tools')
+        tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
+        )
 
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
@@ -4193,19 +4493,9 @@ class MultiTenantPlatformRuntime:
                     user_message=payload.get('message'),  # type: ignore[arg-type]
                     max_tokens=max_tokens,
                     temperature=float(temperature),
-                    tools=tuple(tool_defs),
+                    tools=tool_defs,
                     allowed_tools=allowed_tools,
-                    tool_executor=(
-                        (lambda name, args: self.invoke_module(
-                            caller_tenant_id,
-                            caller_principal_id,
-                            target_tenant_id,
-                            name,
-                            args,
-                        ))
-                        if tool_defs
-                        else None
-                    ),
+                    tool_executor=tool_executor,
                     max_steps=max_steps,
                     cancel_event=cancel_event,
                     run_id=run_id,
@@ -5110,6 +5400,9 @@ class MultiTenantPlatformRuntime:
                     reason=reason,
                     allow_tenant_admin_override=True,
                 )
+            sandbox_teardown = self._teardown_session_sandbox_best_effort(t_id, session_id)
+            with self._session_plans_lock:
+                self._session_plans.pop((t_id, session_id), None)
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
             audit_ev = cp.append_audit_event(
@@ -5117,9 +5410,14 @@ class MultiTenantPlatformRuntime:
                 actor_principal_id=actor,
                 action='session.compliance_erase',
                 request_digest=_cp_canonical_digest({'tenant_id': t_id, 'session_id': session_id, 'reason': reason}),
-                payload={'session_id': session_id, 'reason': reason, 'tombstone_digest': res.get('tombstone_digest')},
+                payload={
+                    'session_id': session_id,
+                    'reason': reason,
+                    'tombstone_digest': res.get('tombstone_digest'),
+                    'sandbox_teardown': sandbox_teardown,
+                },
             )
-        return {**res, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
+        return {**res, 'sandbox_teardown': sandbox_teardown, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
 
     def _decorate_provider_record(
         self,
@@ -7470,6 +7768,58 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_tenant_sandbox_capabilities(c_tenant, c_principal, parts[2]))
                     return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/plan
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'plan'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_agent_session_plan(c_tenant, c_principal, parts[2], parts[5]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/files/content
+                if (
+                    len(parts) == 9
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'files'
+                    and parts[8] == 'content'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    fpath = qs.get('path', [''])[0]
+                    self._send_json(
+                        200,
+                        runtime.read_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/files
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'files'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    fpath = qs.get('path', ['/mnt/user-data/workspace'])[0]
+                    self._send_json(
+                        200,
+                        runtime.list_session_sandbox_files(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                    )
+                    return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox
                 if (
                     len(parts) == 7
@@ -7845,6 +8195,22 @@ def _make_multitenant_handler(
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.exec_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/files
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'files'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(
+                        200,
+                        runtime.write_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], payload),
+                    )
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/grants
                 if (

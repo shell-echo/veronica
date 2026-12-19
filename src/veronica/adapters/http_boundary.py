@@ -536,6 +536,55 @@ class MultiTenantAsgiAdapter:
                 and parts[1] == 'tenants'
                 and parts[3] == 'agent'
                 and parts[4] == 'sessions'
+                and parts[6] == 'plan'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_agent_session_plan(c_tenant, c_principal, parts[2], parts[5]),
+                )
+            if (
+                len(parts) == 9
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'files'
+                and parts[8] == 'content'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
+                fpath = qs.get('path', [''])[0]
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.read_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'files'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
+                fpath = qs.get('path', ['/mnt/user-data/workspace'])[0]
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_session_sandbox_files(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
                 and parts[6] == 'sandbox'
             ):
                 self._verify_signature(req, headers, b'')
@@ -1013,6 +1062,20 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.exec_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'files'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.write_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], payload),
                 )
             if (
                 len(parts) == 8

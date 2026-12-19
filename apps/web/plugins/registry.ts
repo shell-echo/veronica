@@ -41,7 +41,7 @@ export interface ToolResultRenderer {
   render: (ctx: ToolResultContext) => ReactNode;
 }
 
-export type SkillCategory = 'content' | 'education' | 'video' | 'engineering' | 'governance' | 'custom';
+export type SkillCategory = 'document' | 'research' | 'engineering' | 'data' | 'governance' | 'custom';
 
 export interface SkillIntakeOption {
   value: string;
@@ -67,7 +67,7 @@ export interface WorkspaceSkill {
   name: LocalizedText;
   description: LocalizedText;
   category: SkillCategory;
-  /** Slash command trigger starting with `/`, e.g. `/xhs`, `/wechat`, `/courseware`, `/drama`. */
+  /** Slash command trigger starting with `/`, e.g. `/brief`, `/research`, `/deck`, `/workflow`. */
   slashCommand: string;
   /** Case-insensitive intent keywords used for deterministic local skill discovery. */
   intentKeywords: string[];

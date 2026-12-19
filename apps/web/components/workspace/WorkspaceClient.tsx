@@ -760,7 +760,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       if (!trimmed || streaming || submittingRef.current || pendingHitl || !canExecute) return;
       submittingRef.current = true;
       try {
-        // Resolve slash command inline if user typed `/xhs ...` directly
+        // Resolve slash command inline if user typed `/brief ...` directly
         let resolvedSkill = overrideSkill !== undefined ? overrideSkill : activeSkill;
         let effectiveIntake = intakeAnswers;
         let userBody = trimmed;

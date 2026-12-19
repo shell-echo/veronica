@@ -1,6 +1,5 @@
 import { builtinGovernancePlugin } from './plugins/builtins';
-import { contentCreatorPlugin } from './plugins/contentCreator';
-import { mediaCoursewarePlugin } from './plugins/mediaCourseware';
+import { starterTemplatesPlugin } from './plugins/starterTemplates';
 import { defineStudioConfig } from './plugins/registry';
 import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
 
@@ -35,7 +34,7 @@ const studioConfig = defineStudioConfig({
       scope: 'platform',
     },
   ],
-  plugins: [builtinGovernancePlugin, contentCreatorPlugin, mediaCoursewarePlugin],
+  plugins: [builtinGovernancePlugin, starterTemplatesPlugin],
   hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
 });
 

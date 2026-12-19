@@ -34,10 +34,10 @@ const EXT_MAP: Record<string, string> = {
   yml: 'yaml',
   bash: 'sh',
   sh: 'sh',
-  'xhs-post': 'json',
-  'wechat-article': 'json',
-  'courseware-deck': 'json',
-  'drama-storyboard': 'json',
+  'structured-doc': 'json',
+  'research-report': 'json',
+  'slide-deck': 'json',
+  'workflow-spec': 'json',
 };
 
 class ArtifactRenderErrorBoundary extends React.Component<

@@ -9,8 +9,8 @@ import {
   Check,
   Terminal,
   BookOpen,
-  Film,
-  PenTool,
+  FileText,
+  BarChart3,
   ShieldCheck,
   Layers,
 } from 'lucide-react';
@@ -27,12 +27,12 @@ import { Button } from '@/components/ui/button';
 
 function categoryIcon(category: SkillCategory) {
   switch (category) {
-    case 'content':
-      return <PenTool className="size-3.5" />;
-    case 'education':
+    case 'document':
+      return <FileText className="size-3.5" />;
+    case 'research':
       return <BookOpen className="size-3.5" />;
-    case 'video':
-      return <Film className="size-3.5" />;
+    case 'data':
+      return <BarChart3 className="size-3.5" />;
     case 'governance':
       return <ShieldCheck className="size-3.5" />;
     case 'engineering':
@@ -44,12 +44,14 @@ function categoryIcon(category: SkillCategory) {
 
 function categoryBadgeStyle(category: SkillCategory): string {
   switch (category) {
-    case 'content':
-      return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
-    case 'education':
+    case 'document':
+      return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+    case 'research':
       return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
-    case 'video':
+    case 'engineering':
       return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+    case 'data':
+      return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
     case 'governance':
       return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
     default:
@@ -90,12 +92,12 @@ export function SkillHubSidebar({
     switch (cat) {
       case 'all':
         return t('workspace.skillCategory.all');
-      case 'content':
-        return t('workspace.skillCategory.content');
-      case 'education':
-        return t('workspace.skillCategory.education');
-      case 'video':
-        return t('workspace.skillCategory.video');
+      case 'document':
+        return t('workspace.skillCategory.document');
+      case 'research':
+        return t('workspace.skillCategory.research');
+      case 'data':
+        return t('workspace.skillCategory.data');
       case 'governance':
         return t('workspace.skillCategory.governance');
       case 'engineering':

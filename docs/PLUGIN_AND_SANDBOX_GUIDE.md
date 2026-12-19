@@ -1,6 +1,6 @@
 # Extensible Workspace Plugins & Security Sandbox Guide
 
-Veronica provides a governed enterprise agent harness where domain capabilities (content creation, interactive courseware, short-drama storyboarding, video workflows, compliance auditing, and custom enterprise skills) plug into `/workspace` through a declarative **Plugin / Skill Protocol**, while isolated execution runs inside **`shell-echo/sandbox`** as the default security sandbox.
+Veronica provides a governed enterprise agent harness where domain capabilities and custom workflows plug into `/workspace` through a declarative **Plugin / Skill Protocol**, while isolated execution runs inside **`shell-echo/sandbox`** as the default security sandbox.
 
 ---
 
@@ -86,11 +86,10 @@ Assistant responses may include an optional fenced JSON block:
 
 `/workspace` parses this block safely (capped at 6 options, fail-safe on invalid JSON), strips it from the rendered markdown body, excludes it from code artifacts, and renders one-click follow-up chips beneath the reply.
 
-### Built-in Reference Vertical Plugins
+### Built-in Reference Starter Plugins
 
 - `apps/web/plugins/builtins.tsx` (`plugin.builtin-governance`): `/audit` compliance check skill + structured B08 tool result cards.
-- `apps/web/plugins/contentCreator.tsx` (`plugin.content-creator`): `/xhs` (Xiaohongshu carousel studio with `xhs-post` card previewer) and `/wechat` (WeChat long-form editorial studio with `wechat-article` previewer).
-- `apps/web/plugins/mediaCourseware.tsx` (`plugin.media-courseware`): `/courseware` (interactive slide deck studio with `courseware-deck` previewer) and `/drama` (short-drama storyboard & video planning studio with `drama-storyboard` shot table previewer).
+- `apps/web/plugins/starterTemplates.tsx` (`plugin.starter-templates`): domain-neutral reference templates demonstrating all `StudioPlugin` v2 extension points — `/brief` (`structured-doc`), `/research` (`research-report`, `coding+browser`), `/deck` (`slide-deck`), and `/workflow` (`workflow-spec`, `coding+desktop`). Copy this file as a blueprint when authoring your own downstream business plugins.
 
 ---
 

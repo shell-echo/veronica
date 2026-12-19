@@ -22,84 +22,76 @@ const BASE_BRANDING = {
 
 const TEST_PLUGINS: StudioPlugin[] = [
   {
-    id: 'plugin.content-creator',
-    name: 'Content Creator',
+    id: 'plugin.starter-templates',
+    name: 'Starter Workspace Templates',
     skills: [
       {
-        id: 'skill.content.xhs',
-        name: { en: 'Xiaohongshu Post Studio', 'zh-CN': '小红书爆款图文' },
-        description: { en: 'Carousel post studio', 'zh-CN': '小红书图文创作' },
-        category: 'content',
-        slashCommand: '/xhs',
-        intentKeywords: ['小红书', 'xhs', '种草', '爆款图文'],
-        routingHint: { taskTag: 'creative_writing', preferAutoRoute: true },
+        id: 'skill.template.brief',
+        name: { en: 'Structured Document', 'zh-CN': '结构化方案与文档' },
+        description: { en: 'Structured document brief', 'zh-CN': '通用文档与方案模板' },
+        category: 'document',
+        slashCommand: '/brief',
+        intentKeywords: ['brief', 'document', 'proposal', '方案', '文档', '报告'],
+        routingHint: { taskTag: 'fast_triage', preferAutoRoute: true },
         requiredSandboxCapabilities: ['coding'],
         intakeQuestions: [
           {
-            id: 'tone',
-            label: { en: 'Tone', 'zh-CN': '风格基调' },
-            options: [{ value: 'dry_goods', label: { en: 'Practical', 'zh-CN': '干货' } }],
+            id: 'style',
+            label: { en: 'Style', 'zh-CN': '行文风格' },
+            options: [{ value: 'technical', label: { en: 'Technical RFC', 'zh-CN': '技术规格' } }],
           },
           {
-            id: 'slides',
-            label: { en: 'Slides', 'zh-CN': '图文页数' },
-            options: [{ value: '6', label: '6' }],
+            id: 'length',
+            label: { en: 'Length', 'zh-CN': '篇幅深度' },
+            options: [{ value: 'one-pager', label: { en: '1-Page Brief', 'zh-CN': '一页摘要' } }],
           },
         ],
-        outputHint: 'Output a fenced ```xhs-post JSON block.',
+        outputHint: 'Output a fenced ```structured-doc JSON block.',
       },
       {
-        id: 'skill.content.wechat',
-        name: { en: 'WeChat Long-Form', 'zh-CN': '公众号深度长文' },
-        description: { en: 'Editorial long-form', 'zh-CN': '微信公众号长文' },
-        category: 'content',
-        slashCommand: '/wechat',
-        intentKeywords: ['公众号', 'wechat', '深度长文'],
-        requiredSandboxCapabilities: ['coding'],
+        id: 'skill.template.research',
+        name: { en: 'Deep Research & Analysis', 'zh-CN': '深度调研与对比分析' },
+        description: { en: 'Comparison synthesis', 'zh-CN': '通用调研分析模板' },
+        category: 'research',
+        slashCommand: '/research',
+        intentKeywords: ['research', 'compare', 'benchmark', '调研', '对比', '分析'],
+        requiredSandboxCapabilities: ['coding', 'browser'],
       },
-    ],
-    artifactRenderers: [
       {
-        id: 'renderer.xhs-post',
-        languages: ['xhs-post'],
-        validate: (artifact) => {
-          const parsed = JSON.parse(artifact.content) as Record<string, unknown>;
-          return typeof parsed.title === 'string' && Array.isArray(parsed.slides);
-        },
-        render: () => null,
-      },
-    ],
-  },
-  {
-    id: 'plugin.media-courseware',
-    name: 'Media & Courseware',
-    skills: [
-      {
-        id: 'skill.edu.courseware',
-        name: { en: 'Courseware Studio', 'zh-CN': '交互式课件工坊' },
-        description: { en: 'Interactive slides', 'zh-CN': '交互课件设计' },
-        category: 'education',
-        slashCommand: '/courseware',
-        intentKeywords: ['课件', 'courseware', '教案'],
+        id: 'skill.template.deck',
+        name: { en: 'Presentation Outline', 'zh-CN': '演示大纲与页卡' },
+        description: { en: 'Presentation deck', 'zh-CN': '通用演示文稿模板' },
+        category: 'document',
+        slashCommand: '/deck',
+        intentKeywords: ['deck', 'slides', 'presentation', '演示', '幻灯片', '大纲'],
         requiredSandboxCapabilities: ['coding'],
       },
       {
-        id: 'skill.video.drama',
-        name: { en: 'Short-Drama Storyboard', 'zh-CN': '短剧分镜脚本' },
-        description: { en: 'Shot-by-shot script', 'zh-CN': '短剧分镜与视频编辑' },
-        category: 'video',
-        slashCommand: '/drama',
-        intentKeywords: ['短剧', '分镜', 'drama', 'storyboard'],
+        id: 'skill.template.workflow',
+        name: { en: 'Automation & Engineering', 'zh-CN': '工程脚本与自动化流' },
+        description: { en: 'Automation workflow', 'zh-CN': '通用工程自动化模板' },
+        category: 'engineering',
+        slashCommand: '/workflow',
+        intentKeywords: ['workflow', 'script', 'pipeline', '自动化', '脚本', '工作流'],
         requiredSandboxCapabilities: ['coding', 'desktop'],
       },
     ],
     artifactRenderers: [
       {
-        id: 'renderer.drama-storyboard',
-        languages: ['drama-storyboard'],
+        id: 'template.structured-doc-renderer',
+        languages: ['structured-doc'],
         validate: (artifact) => {
           const parsed = JSON.parse(artifact.content) as Record<string, unknown>;
-          return typeof parsed.title === 'string' && Array.isArray(parsed.shots);
+          return typeof parsed.title === 'string' && parsed.title.trim().length > 0;
+        },
+        render: () => null,
+      },
+      {
+        id: 'template.workflow-spec-renderer',
+        languages: ['workflow-spec'],
+        validate: (artifact) => {
+          const parsed = JSON.parse(artifact.content) as Record<string, unknown>;
+          return typeof parsed.name === 'string' && parsed.name.trim().length > 0;
         },
         render: () => null,
       },
@@ -114,7 +106,7 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
     plugins: TEST_PLUGINS,
   });
 
-  it('rejects duplicate slash commands, invalid slash syntax, and unpermissioned panels (fail-closed)', () => {
+  it('rejects duplicate slash commands, invalid slash syntax, duplicate renderers, and unpermissioned panels (fail-closed)', () => {
     assert.throws(
       () =>
         defineStudioConfig({
@@ -229,72 +221,72 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
   });
 
   it('matches slash commands and detects Chinese & English user intents accurately', () => {
-    const slashHit = matchSkillBySlashCommand(cfg, '/xhs 写一篇多租户安全测评');
+    const slashHit = matchSkillBySlashCommand(cfg, '/brief 起草一份架构评审方案');
     assert.ok(slashHit);
-    assert.equal(slashHit.skill.id, 'skill.content.xhs');
-    assert.equal(slashHit.remainder, '写一篇多租户安全测评');
+    assert.equal(slashHit.skill.id, 'skill.template.brief');
+    assert.equal(slashHit.remainder, '起草一份架构评审方案');
 
-    const xhsIntent = detectIntentSkills(cfg, '帮我写一篇小红书种草图文笔记');
-    assert.equal(xhsIntent[0]?.id, 'skill.content.xhs');
+    const briefIntent = detectIntentSkills(cfg, '帮我写一份结构化技术方案文档');
+    assert.equal(briefIntent[0]?.id, 'skill.template.brief');
 
-    const dramaIntent = detectIntentSkills(cfg, '做一个 60 秒悬疑短剧分镜脚本');
-    assert.equal(dramaIntent[0]?.id, 'skill.video.drama');
+    const researchIntent = detectIntentSkills(cfg, '对比调研一下容器沙箱与轻量虚拟机');
+    assert.equal(researchIntent[0]?.id, 'skill.template.research');
 
-    const courseIntent = detectIntentSkills(cfg, 'Prepare an interactive courseware deck for physics');
-    assert.equal(courseIntent[0]?.id, 'skill.edu.courseware');
+    const deckIntent = detectIntentSkills(cfg, 'Prepare a presentation deck for quarterly review');
+    assert.equal(deckIntent[0]?.id, 'skill.template.deck');
 
-    const wechatIntent = detectIntentSkills(cfg, '写一篇公众号深度长文剖析架构演进');
-    assert.equal(wechatIntent[0]?.id, 'skill.content.wechat');
+    const workflowIntent = detectIntentSkills(cfg, '设计一个自动化数据处理脚本工作流');
+    assert.equal(workflowIntent[0]?.id, 'skill.template.workflow');
   });
 
   it('builds structured skill turn prompts with localized intake parameters', () => {
-    const xhs = cfg.skills.find((s) => s.id === 'skill.content.xhs');
-    assert.ok(xhs);
+    const brief = cfg.skills.find((s) => s.id === 'skill.template.brief');
+    assert.ok(brief);
     const promptZh = buildSkillTurnPrompt(
-      xhs,
-      'Veronica 安全沙箱测评',
-      { tone: ['dry_goods'], slides: ['6'] },
+      brief,
+      'Veronica 插件扩展架构方案',
+      { style: ['technical'], length: ['one-pager'] },
       'zh-CN',
     );
-    assert.ok(promptZh.includes('[Skill: 小红书爆款图文 (/xhs)]'));
+    assert.ok(promptZh.includes('[Skill: 结构化方案与文档 (/brief)]'));
     assert.ok(promptZh.includes('已确认需求参数：'));
-    assert.ok(promptZh.includes('dry_goods'));
-    assert.ok(promptZh.includes('xhs-post'));
-    assert.ok(promptZh.includes('Veronica 安全沙箱测评'));
+    assert.ok(promptZh.includes('technical'));
+    assert.ok(promptZh.includes('structured-doc'));
+    assert.ok(promptZh.includes('Veronica 插件扩展架构方案'));
 
-    assert.equal(resolveLocalizedText(xhs.name, 'en'), 'Xiaohongshu Post Studio');
+    assert.equal(resolveLocalizedText(brief.name, 'en'), 'Structured Document');
   });
 
-  it('resolves domain artifact renderers and rejects malformed JSON payloads fail-closed', () => {
-    const xhsRenderer = resolveArtifactRenderer(cfg, {
+  it('resolves template artifact renderers and rejects malformed JSON payloads fail-closed', () => {
+    const docRenderer = resolveArtifactRenderer(cfg, {
       id: 'a1',
-      title: 'xhs',
-      language: 'xhs-post',
+      title: 'doc',
+      language: 'structured-doc',
       content: JSON.stringify({
-        title: 'AI Agent 落地必看',
-        slides: [{ heading: '痛点', body: '传统 Agent 缺少沙箱' }],
+        title: 'Enterprise Harness RFC',
+        sections: [{ heading: 'Overview', body: 'Governed execution.' }],
       }),
     });
-    assert.equal(xhsRenderer?.id, 'renderer.xhs-post');
+    assert.equal(docRenderer?.id, 'template.structured-doc-renderer');
 
-    const invalidXhs = resolveArtifactRenderer(cfg, {
+    const invalidDoc = resolveArtifactRenderer(cfg, {
       id: 'a2',
       title: 'bad',
-      language: 'xhs-post',
+      language: 'structured-doc',
       content: '{not-valid-json',
     });
-    assert.equal(invalidXhs, null);
+    assert.equal(invalidDoc, null);
 
-    const dramaRenderer = resolveArtifactRenderer(cfg, {
-      id: 'a5',
-      title: 'dr',
-      language: 'drama-storyboard',
+    const wfRenderer = resolveArtifactRenderer(cfg, {
+      id: 'a3',
+      title: 'wf',
+      language: 'workflow-spec',
       content: JSON.stringify({
-        title: '第 1 集',
-        shots: [{ shotNo: 1, durationSec: 3, visual: 'Close-up' }],
+        name: 'Nightly Verification',
+        steps: [{ title: 'Run tests', tool: 'sandbox_exec' }],
       }),
     });
-    assert.equal(dramaRenderer?.id, 'renderer.drama-storyboard');
+    assert.equal(wfRenderer?.id, 'template.workflow-spec-renderer');
   });
 
   it('extracts veronica-followup blocks safely, caps options at 6, and handles malformed JSON fail-safe', () => {
@@ -306,8 +298,8 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
         options: ['1', '2', '3', '4', '5', '6', '7-overflow'],
       }),
       '```',
-      '```xhs-post',
-      JSON.stringify({ title: 'Demo', slides: [{ heading: 'H1', body: 'B1' }] }),
+      '```structured-doc',
+      JSON.stringify({ title: 'Demo', sections: [{ heading: 'H1', body: 'B1' }] }),
       '```',
     ].join('\n');
 
@@ -316,7 +308,7 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
     assert.equal(parsed.followUps[0].question, '接下来你想先优化哪一块？');
     assert.equal(parsed.followUps[0].options.length, 6);
     assert.ok(!parsed.cleanedContent.includes('veronica-followup'));
-    assert.ok(parsed.cleanedContent.includes('xhs-post'));
+    assert.ok(parsed.cleanedContent.includes('structured-doc'));
 
     const malformed = 'Intro\n```veronica-followup\n{broken\n```';
     const parsedBad = extractFollowUpsFromContent(malformed);

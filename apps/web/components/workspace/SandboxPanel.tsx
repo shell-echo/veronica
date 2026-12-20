@@ -188,6 +188,16 @@ export function SandboxPanel({
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadSeqRef = useRef(0);
+  const filesSeqRef = useRef(0);
+  const activeSessionRef = useRef<string | null>(sessionId);
+  activeSessionRef.current = sessionId;
+
+  useEffect(() => {
+    activeSessionRef.current = sessionId;
+    return () => {
+      activeSessionRef.current = null;
+    };
+  }, [sessionId]);
 
   const loadSandboxState = useCallback(async () => {
     const reqSeq = ++loadSeqRef.current;
@@ -251,7 +261,9 @@ export function SandboxPanel({
 
   const loadFiles = useCallback(
     async (targetDir: string) => {
-      if (!sessionId || isErased) {
+      const targetSession = sessionId;
+      const reqSeq = ++filesSeqRef.current;
+      if (!targetSession || isErased) {
         setFileEntries([]);
         return;
       }
@@ -262,15 +274,18 @@ export function SandboxPanel({
           attached?: boolean;
           listing?: { path?: string; entries?: SandboxFileEntry[] };
         }>(
-          `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files?path=${encodeURIComponent(targetDir)}`,
+          `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files?path=${encodeURIComponent(targetDir)}`,
         );
+        if (reqSeq !== filesSeqRef.current || activeSessionRef.current !== targetSession) return;
         if (res.ok) {
           setFileEntries(Array.isArray(res.data.listing?.entries) ? res.data.listing.entries : []);
         } else {
           setErrorMsg(res.error ?? `list-files-${res.status}`);
         }
       } finally {
-        setFilesLoading(false);
+        if (reqSeq === filesSeqRef.current && activeSessionRef.current === targetSession) {
+          setFilesLoading(false);
+        }
       }
     },
     [sessionId, isErased],
@@ -360,17 +375,19 @@ export function SandboxPanel({
   };
 
   const handleIssueGrant = async (capId: string, modeOverride?: 'view' | 'control') => {
-    if (!sessionId || !canExecute || isErased) return;
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute || isErased) return;
     const mode = modeOverride ?? grantAccessMode;
     setBusyAction(`grant:${capId}`);
     setErrorMsg(null);
     const res = await apiJson<{
       grant?: { grant_id?: string; redeem_url?: string; expires_at?: string; access_mode?: string };
-    }>(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/grants`, {
+    }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/grants`, {
       method: 'POST',
       csrfToken,
       body: { capability: capId, access_mode: mode, auto_attach: true },
     });
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok || !res.data.grant?.grant_id) {
       setErrorMsg(res.error ?? `grant-${capId}-failed-${res.status}`);
@@ -392,16 +409,18 @@ export function SandboxPanel({
   };
 
   const handleRevokeGrant = async (grantId: string) => {
-    if (!sessionId || !canExecute) return;
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute) return;
     setBusyAction(`revoke:${grantId}`);
     setErrorMsg(null);
     const res = await apiJson(
-      `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/grants/${encodeURIComponent(grantId)}`,
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/grants/${encodeURIComponent(grantId)}`,
       {
         method: 'DELETE',
         csrfToken,
       },
     );
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok) {
       setErrorMsg(res.error ?? `revoke-failed-${res.status}`);
@@ -412,13 +431,15 @@ export function SandboxPanel({
   };
 
   const handleDestroy = async () => {
-    if (!sessionId || !canExecute) return;
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute) return;
     setBusyAction('destroy');
     setErrorMsg(null);
-    const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox`, {
+    const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox`, {
       method: 'DELETE',
       csrfToken,
     });
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok) {
       setErrorMsg(res.error ?? `destroy-failed-${res.status}`);
@@ -434,7 +455,8 @@ export function SandboxPanel({
 
   const handleExec = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!sessionId || !canExecute || !execCmd.trim() || isErased) return;
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute || !execCmd.trim() || isErased) return;
     setBusyAction('exec');
     setErrorMsg(null);
     const cmd = execCmd.trim();
@@ -443,12 +465,13 @@ export function SandboxPanel({
         capability?: string;
         result?: { stdout?: string; stderr?: string; exit_code?: number };
       };
-    }>(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/exec`, {
+    }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/exec`, {
       method: 'POST',
       csrfToken,
       headers: { [HITL_APPROVED_HEADER]: '1' },
       body: { command: cmd, capability: 'coding', timeout_seconds: 30 },
     });
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok) {
       setErrorMsg(res.error ?? `exec-failed-${res.status}`);
@@ -472,12 +495,14 @@ export function SandboxPanel({
       setFilePreview(null);
       return;
     }
-    if (!sessionId) return;
+    const targetSession = sessionId;
+    if (!targetSession) return;
     setBusyAction(`read:${entry.path}`);
     setErrorMsg(null);
     const res = await apiJson<{ file?: SandboxFilePreview }>(
-      `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files/content?path=${encodeURIComponent(entry.path)}`,
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files/content?path=${encodeURIComponent(entry.path)}`,
     );
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok || !res.data.file) {
       setErrorMsg(res.error ?? `read-file-${res.status}`);
@@ -507,7 +532,8 @@ export function SandboxPanel({
   const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !sessionId || !canExecute || isErased) return;
+    const targetSession = sessionId;
+    if (!file || !targetSession || !canExecute || isErased) return;
     if (file.size > MAX_UPLOAD_BYTES) {
       setErrorMsg(t('workspace.sandbox.uploadTooLarge'));
       return;
@@ -516,18 +542,20 @@ export function SandboxPanel({
     setErrorMsg(null);
     try {
       const buf = await file.arrayBuffer();
+      if (activeSessionRef.current !== targetSession) return;
       const bytes = new Uint8Array(buf);
       let bin = '';
       for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
       const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_') || 'upload.bin';
       const targetDir = currentDir.startsWith('/mnt/user-data/') ? currentDir : '/mnt/user-data/uploads';
       const targetPath = `${targetDir.replace(/\/+$/, '')}/${safeName}`;
-      const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files`, {
+      const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files`, {
         method: 'POST',
         csrfToken,
         headers: { [HITL_APPROVED_HEADER]: '1' },
         body: { path: targetPath, content_base64: btoa(bin) },
       });
+      if (activeSessionRef.current !== targetSession) return;
       if (!res.ok) {
         setErrorMsg(res.error ?? `upload-failed-${res.status}`);
         return;
@@ -535,7 +563,9 @@ export function SandboxPanel({
       await loadFiles(targetDir);
       await loadSandboxState();
     } finally {
-      setBusyAction(null);
+      if (activeSessionRef.current === targetSession) {
+        setBusyAction(null);
+      }
     }
   };
 

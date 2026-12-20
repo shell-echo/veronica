@@ -335,7 +335,7 @@ jobs:
           ]
           suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
           res = unittest.TextTestRunner(verbosity=2).run(suite)
-          if not res.wasSuccessful() or len(res.skipped) != 0 or res.testsRun < 36:
+          if not res.wasSuccessful() or len(res.skipped) != 0 or res.testsRun < 60:
               sys.stderr.write(f'FAIL: testsRun={res.testsRun} skipped={len(res.skipped)} failures={len(res.failures)} errors={len(res.errors)}\n')
               sys.exit(1)
           "

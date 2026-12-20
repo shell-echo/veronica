@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 from collections import OrderedDict
 import contextlib
+from datetime import datetime, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
@@ -400,7 +401,7 @@ class MultiTenantPlatformRuntime:
             sandbox_provider if sandbox_provider is not None else build_default_sandbox_provider_from_env()
         )
         self._sandbox_grants_lock = threading.Lock()
-        self._sandbox_session_grants: Dict[Tuple[str, str], set[str]] = {}
+        self._sandbox_session_grants: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {}
         self._session_plans_lock = threading.Lock()
         self._session_plans: 'OrderedDict[Tuple[str, str], Dict[str, Any]]' = OrderedDict()
         if agent_postgres_dsn is not None:
@@ -3526,11 +3527,41 @@ class MultiTenantPlatformRuntime:
             self._session_plans.pop((t_tenant, session_id), None)
         return {**res, 'sandbox_teardown': sandbox_teardown, 'maturity': _honest_maturity()}
 
+    def _parse_sandbox_grant_expiry(self, grant: dict) -> Optional[float]:
+        raw = grant.get('expires_at')
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            return float(raw)
+        if isinstance(raw, str) and raw.strip():
+            s = raw.strip()
+            if s.endswith('Z'):
+                s = s[:-1] + '+00:00'
+            try:
+                dt = datetime.fromisoformat(s)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt.timestamp()
+            except ValueError:
+                return None
+        return None
+
+    def _prune_expired_sandbox_grants_locked(self, key: Tuple[str, str], now_ts: Optional[float] = None) -> Dict[str, Optional[float]]:
+        owned = self._sandbox_session_grants.get(key)
+        if not owned:
+            return {}
+        now_val = time.time() if now_ts is None else now_ts
+        expired = [gid for gid, exp in owned.items() if exp is not None and exp <= now_val]
+        for gid in expired:
+            owned.pop(gid, None)
+        if not owned:
+            self._sandbox_session_grants.pop(key, None)
+            return {}
+        return owned
+
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
         """Best-effort cleanup of any attached shell-echo/sandbox workspace upon BP03R2 session erasure."""
         key = (tenant_id, session_id)
         with self._sandbox_grants_lock:
-            tracked_grants = list(self._sandbox_session_grants.pop(key, set()))
+            tracked_grants = list(self._sandbox_session_grants.pop(key, {}).keys())
         if not self._sandbox_provider.is_configured():
             return 'not_configured'
         for gid in tracked_grants:
@@ -3639,7 +3670,8 @@ class MultiTenantPlatformRuntime:
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         health = self._sandbox_provider.health()
         with self._sandbox_grants_lock:
-            tracked_grants = sorted(self._sandbox_session_grants.get((t_tenant, sid), set()))
+            owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
+            tracked_grants = sorted(owned.keys())
         if not self._sandbox_provider.is_configured():
             return {
                 'tenant_id': t_tenant,
@@ -3856,7 +3888,8 @@ class MultiTenantPlatformRuntime:
             raise ValueError('sandbox-grant-invalid-auto-attach')
         auto_attach = raw_auto
         with self._sandbox_grants_lock:
-            if len(self._sandbox_session_grants.get((t_tenant, sid), set())) >= 32:
+            owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
+            if len(owned) >= 32:
                 raise ValueError('sandbox-too-many-active-grants')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
@@ -3873,8 +3906,9 @@ class MultiTenantPlatformRuntime:
                 raise
         gid = str(grant.get('grant_id') or '').strip()
         if gid:
+            exp_ts = self._parse_sandbox_grant_expiry(grant)
             with self._sandbox_grants_lock:
-                self._sandbox_session_grants.setdefault((t_tenant, sid), set()).add(gid)
+                self._sandbox_session_grants.setdefault((t_tenant, sid), {})[gid] = exp_ts
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -3898,14 +3932,16 @@ class MultiTenantPlatformRuntime:
         gid = validate_sandbox_segment(grant_id, 'sandbox-invalid-grant-id')
         key = (t_tenant, sid)
         with self._sandbox_grants_lock:
-            owned = self._sandbox_session_grants.get(key, set())
+            owned = self._sandbox_session_grants.get(key, {})
             if gid not in owned:
                 raise PermissionError('sandbox-grant-not-owned-by-session')
         revoked = self._sandbox_provider.revoke_grant(gid)
         with self._sandbox_grants_lock:
             owned = self._sandbox_session_grants.get(key)
             if owned is not None:
-                owned.discard(gid)
+                owned.pop(gid, None)
+                if not owned:
+                    self._sandbox_session_grants.pop(key, None)
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -3932,7 +3968,7 @@ class MultiTenantPlatformRuntime:
         )
         key = (t_tenant, sid)
         with self._sandbox_grants_lock:
-            tracked_grants = list(self._sandbox_session_grants.get(key, set()))
+            tracked_grants = list(self._sandbox_session_grants.get(key, {}).keys())
         revoked_ids: List[str] = []
         for gid in tracked_grants:
             try:
@@ -3945,7 +3981,7 @@ class MultiTenantPlatformRuntime:
                 owned = self._sandbox_session_grants.get(key)
                 if owned is not None:
                     for gid in revoked_ids:
-                        owned.discard(gid)
+                        owned.pop(gid, None)
                     if not owned:
                         self._sandbox_session_grants.pop(key, None)
         return {

@@ -1620,6 +1620,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
                 <TabsContent value="sandbox" className="mt-3 flex-1">
                   <SandboxPanel
+                    key={selectedSessionId ?? 'no-session'}
                     sessionId={selectedSessionId}
                     csrfToken={csrf}
                     canExecute={canExecute}

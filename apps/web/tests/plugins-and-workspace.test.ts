@@ -397,6 +397,36 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
       ),
       ['sandbox_write_file'],
     );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['mcp'],
+        { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'custom_write_module', arguments: {} } },
+        effectiveTools,
+      ),
+      ['custom_write_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['mcp'],
+        [
+          { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+          { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'workspace_search_module', arguments: {} } },
+        ],
+        effectiveTools,
+      ),
+      ['workspace_search_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['mcp'],
+        { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'echo_governed_module', arguments: {} } },
+        effectiveTools,
+      ),
+      [],
+    );
 
     assert.ok(Array.isArray(EXTENSION_HITL_APPROVAL_TOOLS));
     // Only upstream CI asserts empty extension stubs; downstream forks may use JSX/path aliases

@@ -100,6 +100,23 @@ export function findGatedToolsForTenantRoute(
     return gatedSet.has(segments[1]) ? [segments[1]] : [];
   }
 
+  // Tenant MCP JSON-RPC endpoint: /mcp (single request or JSON-RPC batch array)
+  if (segments.length === 1 && segments[0] === 'mcp') {
+    const items = Array.isArray(body) ? body : body && typeof body === 'object' ? [body] : [];
+    const requested = new Set<string>();
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      if (rec.method !== 'tools/call') continue;
+      const params = rec.params && typeof rec.params === 'object' ? (rec.params as Record<string, unknown>) : null;
+      const toolName = params && typeof params.name === 'string' ? params.name.trim() : '';
+      if (toolName && gatedSet.has(toolName)) {
+        requested.add(toolName);
+      }
+    }
+    return Array.from(requested);
+  }
+
   // Direct sandbox exec: /agent/sessions/{sid}/sandbox/exec
   if (
     segments.length === 5 &&

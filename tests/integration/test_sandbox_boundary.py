@@ -553,6 +553,42 @@ class SandboxBoundaryIntegrationTest(unittest.TestCase):
                     )
                     self.assertEqual(st, 200)
                     self.assertTrue(tear_b['destroyed'])
+
+                    # 10. Expired short-lived sandbox grants are pruned and do not permanently exhaust the 32-grant cap
+                    st, _ = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/grants',
+                        'acme',
+                        'alice',
+                        {'grant_id': 'g-alice-exp', 'principal_id': 'alice', 'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 10000},
+                    )
+                    self.assertEqual(st, 200)
+                    st, _ = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions',
+                        'acme',
+                        'alice',
+                        {'session_id': 'sess-exp', 'grant_id': 'g-alice-exp'},
+                    )
+                    self.assertEqual(st, 200)
+                    with runtime._sandbox_grants_lock:
+                        runtime._sandbox_session_grants[('acme', 'sess-exp')] = {
+                            f'grant-old-{i}': 1.0 for i in range(32)
+                        }
+                    st, fresh_grant = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-exp/sandbox/grants',
+                        'acme',
+                        'alice',
+                        {'capability': 'browser', 'access_mode': 'view', 'auto_attach': True},
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertTrue(bool(fresh_grant['grant']['grant_id']))
+                    with runtime._sandbox_grants_lock:
+                        self.assertEqual(
+                            set(runtime._sandbox_session_grants[('acme', 'sess-exp')].keys()),
+                            {fresh_grant['grant']['grant_id']},
+                        )
                 finally:
                     runtime.close()
         finally:

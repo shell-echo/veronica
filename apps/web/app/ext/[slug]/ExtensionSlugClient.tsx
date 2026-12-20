@@ -3,10 +3,26 @@
 import React from 'react';
 import { AlertCircle, ShieldAlert } from 'lucide-react';
 import studioConfig from '@/studio.config';
-import { resolveLocalizedText } from '@/plugins/registry';
+import {
+  resolveLocalizedText,
+  type ExtensionPageDefinition,
+  type StudioLocale,
+} from '@/plugins/registry';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { StudioShell } from '@/components/navigation/StudioShell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
+function ExtensionPageBody({
+  page,
+  sessionInfo,
+  locale,
+}: {
+  page: ExtensionPageDefinition;
+  sessionInfo: unknown;
+  locale: StudioLocale;
+}) {
+  return <>{page.render({ sessionInfo, locale })}</>;
+}
 
 class ExtensionPageErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -90,7 +106,7 @@ export function ExtensionSlugClient({ slug }: { slug: string }) {
               )}
             </div>
             <ExtensionPageErrorBoundary key={page.slug}>
-              {page.render({ sessionInfo, locale })}
+              <ExtensionPageBody page={page} sessionInfo={sessionInfo} locale={locale} />
             </ExtensionPageErrorBoundary>
           </div>
         );

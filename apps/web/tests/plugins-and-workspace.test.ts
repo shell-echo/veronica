@@ -15,11 +15,11 @@ import { translate } from '../lib/i18n/index.ts';
 import { extractFollowUpsFromContent } from '../lib/workspace/followups.ts';
 import {
   DEFAULT_HITL_APPROVAL_TOOLS,
+  findGatedToolsForTenantRoute,
   findGatedToolsInPayload,
   resolveHitlApprovalTools,
 } from '../studio.policy.ts';
 import { EXTENSION_HITL_APPROVAL_TOOLS } from '../extensions/policy.ts';
-import { studioExtension } from '../extensions/index.ts';
 
 const BASE_BRANDING = {
   productName: 'Test Studio',
@@ -325,7 +325,7 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     assert.equal(parsedBad.cleanedContent, malformed);
   });
 
-  it('detects server-side HITL gated tools by default when enable_sandbox_tools or enable_planner is set', () => {
+  it('detects server-side HITL gated tools by default when enable_sandbox_tools or enable_planner is set', async () => {
     const defaultGated = findGatedToolsInPayload({ enable_sandbox_tools: true }, DEFAULT_HITL_APPROVAL_TOOLS);
     assert.deepEqual(defaultGated.sort(), ['sandbox_exec', 'sandbox_python', 'sandbox_write_file']);
 
@@ -342,12 +342,72 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     }
     assert.ok(mergedEnvHitl.includes('custom_write_module'));
 
-    // Extension stubs always satisfy the extension contract (for both upstream and downstream forks).
-    assert.ok(studioExtension && typeof studioExtension === 'object');
+    // Non-streaming tenant BFF routes also enforce HITL symmetrically with stream proxy.
+    const effectiveTools = resolveHitlApprovalTools('custom_write_module');
+    assert.deepEqual(
+      findGatedToolsForTenantRoute('POST', ['modules', 'custom_write_module', 'invoke'], {}, effectiveTools),
+      ['custom_write_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute('POST', ['modules', 'echo_governed_module', 'invoke'], {}, effectiveTools),
+      [],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'sessions', 'sess-1', 'turns'],
+        { allowed_tools: ['custom_write_module'] },
+        effectiveTools,
+      ),
+      ['custom_write_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'sessions', 'sess-1', 'turns', 'stream'],
+        { allowed_tools: ['custom_write_module'] },
+        effectiveTools,
+      ),
+      ['custom_write_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'tool-turns'],
+        { allowed_tools: ['custom_write_module'] },
+        effectiveTools,
+      ),
+      ['custom_write_module'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'sessions', 'sess-1', 'sandbox', 'exec'],
+        { command: 'ls' },
+        effectiveTools,
+      ),
+      ['sandbox_exec'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'sessions', 'sess-1', 'sandbox', 'files'],
+        { path: '/mnt/user-data/workspace/a.txt', content_base64: '' },
+        effectiveTools,
+      ),
+      ['sandbox_write_file'],
+    );
+
     assert.ok(Array.isArray(EXTENSION_HITL_APPROVAL_TOOLS));
+    // Only upstream CI asserts empty extension stubs; downstream forks may use JSX/path aliases
+    // in `apps/web/extensions/index.ts` and populate plugins, pages, branding, and HITL tools.
     if (process.env.VERONICA_ASSERT_EMPTY_EXTENSION_STUBS === '1') {
-      assert.deepEqual(studioExtension.plugins ?? [], []);
-      assert.deepEqual(studioExtension.pages ?? [], []);
+      const { studioExtension } = await import('../extensions/index.ts');
+      assert.deepEqual(studioExtension, {
+        includeStarterTemplates: true,
+        plugins: [],
+        pages: [],
+      });
       assert.deepEqual(EXTENSION_HITL_APPROVAL_TOOLS, []);
     }
   });

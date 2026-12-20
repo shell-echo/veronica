@@ -80,3 +80,61 @@ export function findGatedToolsInPayload(
   }
   return Array.from(requested);
 }
+
+/**
+ * Evaluates server-side HITL approval requirements for non-streaming tenant BFF POST routes
+ * so callers cannot bypass HITL by switching from `/api/stream/...` to `/api/tenant/...`.
+ */
+export function findGatedToolsForTenantRoute(
+  method: string,
+  segments: readonly string[],
+  body: unknown,
+  gatedTools: readonly string[] = DEFAULT_HITL_APPROVAL_TOOLS,
+): string[] {
+  if (method.toUpperCase() !== 'POST') return [];
+  const gatedSet = new Set(gatedTools);
+  if (gatedSet.size === 0) return [];
+
+  // Direct B08 module invocation: /modules/{module_dir}/invoke
+  if (segments.length === 3 && segments[0] === 'modules' && segments[2] === 'invoke') {
+    return gatedSet.has(segments[1]) ? [segments[1]] : [];
+  }
+
+  // Direct sandbox exec: /agent/sessions/{sid}/sandbox/exec
+  if (
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'sandbox' &&
+    segments[4] === 'exec'
+  ) {
+    return gatedSet.has('sandbox_exec') ? ['sandbox_exec'] : [];
+  }
+
+  // Direct sandbox file write: /agent/sessions/{sid}/sandbox/files
+  if (
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'sandbox' &&
+    segments[4] === 'files'
+  ) {
+    return gatedSet.has('sandbox_write_file') ? ['sandbox_write_file'] : [];
+  }
+
+  // Agent turns (sync, stream, and legacy tool-turns) & OpenAI proxy routes
+  const isTurnOrOpenAi =
+    (segments.length === 2 && segments[0] === 'agent' && (segments[1] === 'tool-turns' || segments[1] === 'turns')) ||
+    (segments.length === 4 && segments[0] === 'agent' && segments[1] === 'sessions' && segments[3] === 'turns') ||
+    (segments.length === 5 &&
+      segments[0] === 'agent' &&
+      segments[1] === 'sessions' &&
+      segments[3] === 'turns' &&
+      segments[4] === 'stream') ||
+    (segments.length === 4 && segments[0] === 'openai' && segments[1] === 'v1' && segments[2] === 'chat' && segments[3] === 'completions') ||
+    (segments.length === 3 && segments[0] === 'openai' && segments[1] === 'v1' && segments[2] === 'responses');
+  if (isTurnOrOpenAi && body && typeof body === 'object' && !Array.isArray(body)) {
+    return findGatedToolsInPayload(body as Record<string, unknown>, gatedTools);
+  }
+  return [];
+}

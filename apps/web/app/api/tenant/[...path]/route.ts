@@ -1,6 +1,11 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
 import { veronicaTenantRequest } from '@/server/veronica/client';
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
+import {
+  findGatedToolsForTenantRoute,
+  HITL_APPROVED_HEADER,
+  resolveHitlApprovalTools,
+} from '@/studio.policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +44,22 @@ async function handle(request: Request, context: RouteContext) {
         return Response.json({ error: 'invalid-json-body' }, { status: 400 });
       }
     }
+  }
+
+  const gatedTools = findGatedToolsForTenantRoute(
+    method,
+    segments,
+    body,
+    resolveHitlApprovalTools(process.env.STUDIO_HITL_APPROVAL_TOOLS),
+  );
+  if (gatedTools.length > 0 && request.headers.get(HITL_APPROVED_HEADER) !== '1') {
+    return Response.json(
+      {
+        error: 'hitl-approval-required',
+        gated_tools: gatedTools,
+      },
+      { status: 403 },
+    );
   }
 
   const extraHeaders: Record<string, string> = {};

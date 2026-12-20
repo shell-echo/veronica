@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
+import { HITL_APPROVED_HEADER } from '@/studio.policy';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import type { WorkspaceSkill } from '@/plugins/registry';
@@ -445,6 +446,7 @@ export function SandboxPanel({
     }>(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/exec`, {
       method: 'POST',
       csrfToken,
+      headers: { [HITL_APPROVED_HEADER]: '1' },
       body: { command: cmd, capability: 'coding', timeout_seconds: 30 },
     });
     setBusyAction(null);
@@ -523,6 +525,7 @@ export function SandboxPanel({
       const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/files`, {
         method: 'POST',
         csrfToken,
+        headers: { [HITL_APPROVED_HEADER]: '1' },
         body: { path: targetPath, content_base64: btoa(bin) },
       });
       if (!res.ok) {

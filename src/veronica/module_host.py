@@ -18,7 +18,6 @@ DeploymentQualificationGate, or ProductionApproval.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import math
 import os
@@ -28,6 +27,7 @@ import signal
 import subprocess
 import sys
 import threading
+import types
 import time
 from typing import Dict, Optional, Sequence, Tuple
 
@@ -58,17 +58,20 @@ _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
 
 _SUBPROCESS_BOOTSTRAP = (
-    'import importlib.util, json, os, sys\n'
+    'import hashlib, json, os, sys, types\n'
     'ipc_fd = os.dup(1)\n'
     'sys.stdout = sys.stderr\n'
     'ep_path = sys.argv[1]\n'
     'mod_name = sys.argv[2]\n'
+    'expected_sha = sys.argv[3]\n'
     'payload = json.loads(sys.stdin.read())\n'
-    'spec = importlib.util.spec_from_file_location(mod_name, ep_path)\n'
-    'if spec is None or spec.loader is None:\n'
-    '    raise RuntimeError("module-loader-unavailable")\n'
-    'mod = importlib.util.module_from_spec(spec)\n'
-    'spec.loader.exec_module(mod)\n'
+    'with open(ep_path, "rb") as ep_f:\n'
+    '    raw_src = ep_f.read()\n'
+    'if "sha256:" + hashlib.sha256(raw_src).hexdigest() != expected_sha:\n'
+    '    raise ValueError("module-entrypoint-tampered")\n'
+    'mod = types.ModuleType(mod_name)\n'
+    'mod.__file__ = ep_path\n'
+    'exec(compile(raw_src, ep_path, "exec"), mod.__dict__)\n'
     'try:\n'
     '    res = mod.handle(payload)\n'
     '    out = json.dumps({"ok": True, "result": res}, ensure_ascii=False)\n'
@@ -250,7 +253,7 @@ class GovernedModuleHost:
             raise ValueError(f'module-dir-duplicate-across-roots:{module_dir_name}')
         return matches[0]
 
-    def load_manifest(self, module_dir_name: str) -> dict:
+    def load_manifest(self, module_dir_name: str, *, _check_cross_root_ids: bool = True) -> dict:
         """Load and fail-closed verify manifest.json and entrypoint_sha256 for a module directory."""
         _root, resolved_mod, source = self._resolve_module_dir(module_dir_name)
 
@@ -295,7 +298,7 @@ class GovernedModuleHost:
             ):
                 raise ValueError('module-dependency-ids-invalid')
             seen_deps.add(dep_id)
-        if self.extra_modules_roots:
+        if _check_cross_root_ids and self.extra_modules_roots and source == 'extension':
             for root_idx, scan_root in enumerate((self.modules_root, *self.extra_modules_roots)):
                 if scan_root.is_symlink() or not scan_root.is_dir():
                     raise ValueError('modules-root-invalid')
@@ -311,9 +314,14 @@ class GovernedModuleHost:
                         continue
                     other_manifest_path = entry / 'manifest.json'
                     if other_manifest_path.is_file() and not other_manifest_path.is_symlink():
-                        other_raw = json.loads(other_manifest_path.read_text(encoding='utf-8'))
+                        try:
+                            other_raw = json.loads(other_manifest_path.read_text(encoding='utf-8'))
+                        except Exception:
+                            if root_idx == 0:
+                                raise
+                            continue
                         if isinstance(other_raw, dict) and other_raw.get('module_id') == mod_id:
-                            if root_idx == 0 and source == 'extension':
+                            if root_idx == 0:
                                 raise ValueError(f'module-id-shadowing-builtin:{mod_id}')
                             raise ValueError(f'module-id-duplicate-across-roots:{mod_id}')
         return {**manifest, '_entrypoint_path': str(ep_path), '_module_source': source}
@@ -583,7 +591,7 @@ class GovernedModuleHost:
                 'record_digest': rcpt.entity.reference.digest,
             }
 
-    def _invoke_in_subprocess(self, ep_path: Path, mod_id: str, payload: dict) -> dict:
+    def _invoke_in_subprocess(self, ep_path: Path, mod_id: str, payload: dict, expected_sha: str) -> dict:
         clean_env: Dict[str, str] = {
             'PYTHONDONTWRITEBYTECODE': '1',
             'LANG': os.environ.get('LANG', 'C.UTF-8'),
@@ -627,7 +635,16 @@ class GovernedModuleHost:
         if os.name == 'posix':
             popen_kwargs['start_new_session'] = True
         proc = subprocess.Popen(
-            [sys.executable, '-I', '-B', '-c', _SUBPROCESS_BOOTSTRAP, str(ep_path), f'veronica_mod_{mod_id.replace("-", "_")}'],
+            [
+                sys.executable,
+                '-I',
+                '-B',
+                '-c',
+                _SUBPROCESS_BOOTSTRAP,
+                str(ep_path),
+                f'veronica_mod_{mod_id.replace("-", "_")}',
+                expected_sha,
+            ],
             **popen_kwargs,  # type: ignore[arg-type]
         )
 
@@ -771,14 +788,18 @@ class GovernedModuleHost:
             )
 
             ep_path = Path(manifest['_entrypoint_path'])
+            expected_ep_sha = str(manifest['entrypoint_sha256'])
             if mode == 'subprocess':
-                result = self._invoke_in_subprocess(ep_path, mod_id, payload)
+                result = self._invoke_in_subprocess(ep_path, mod_id, payload, expected_ep_sha)
             else:
-                spec = importlib.util.spec_from_file_location(f'veronica_mod_{mod_id.replace("-", "_")}', str(ep_path))
-                if spec is None or spec.loader is None:
-                    raise RuntimeError(f'module-loader-unavailable:{mod_id}')
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
+                if ep_path.is_symlink() or not ep_path.is_file():
+                    raise ValueError('module-entrypoint-missing-or-symlink')
+                ep_bytes = ep_path.read_bytes()
+                if 'sha256:' + hashlib.sha256(ep_bytes).hexdigest() != expected_ep_sha:
+                    raise ValueError('module-entrypoint-tampered')
+                mod = types.ModuleType(f'veronica_mod_{mod_id.replace("-", "_")}')
+                mod.__file__ = str(ep_path)
+                exec(compile(ep_bytes, str(ep_path), 'exec'), mod.__dict__)
                 result = mod.handle(payload)
             return {
                 'module_id': mod_id,
@@ -811,13 +832,17 @@ class GovernedModuleHost:
                     seen_names.add(entry.name)
                     discovered_names.append(entry.name)
             items = []
-            seen_module_ids: set[str] = set()
+            seen_module_ids: dict[str, str] = {}
             for mod_dir_name in sorted(discovered_names):
-                manifest = self.load_manifest(mod_dir_name)
+                manifest = self.load_manifest(mod_dir_name, _check_cross_root_ids=False)
                 mod_id = str(manifest['module_id'])
-                if mod_id in seen_module_ids:
+                mod_source = str(manifest.get('_module_source', 'builtin'))
+                prev_source = seen_module_ids.get(mod_id)
+                if prev_source is not None:
+                    if prev_source == 'builtin' or mod_source == 'builtin':
+                        raise ValueError(f'module-id-shadowing-builtin:{mod_id}')
                     raise ValueError(f'module-id-duplicate-across-roots:{mod_id}')
-                seen_module_ids.add(mod_id)
+                seen_module_ids[mod_id] = mod_source
                 ptr = self._pointers.get(mod_id)
                 if ptr:
                     current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)

@@ -117,7 +117,7 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. Both the server-side BFF (`apps/web/app/api/stream/[...path]/route.ts`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) resolve the active gate via `resolveHitlApprovalTools()`. Upstream default HITL tools (`workspace_search_module`, `json_policy_eval_module`, `sandbox_exec`, `sandbox_python`, `sandbox_write_file`) are always preserved additively — even when `STUDIO_HITL_APPROVAL_TOOLS` is set at runtime.
+Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/app/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/app/api/tenant/[...path]/route.ts` for `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/sandbox/exec`, and `/sandbox/files`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`. Upstream default HITL tools (`workspace_search_module`, `json_policy_eval_module`, `sandbox_exec`, `sandbox_python`, `sandbox_write_file`) are always preserved additively — even when `STUDIO_HITL_APPROVAL_TOOLS` is set at runtime.
 
 ---
 
@@ -146,8 +146,8 @@ export VERONICA_EXTRA_MODULES_DIR="/app/extensions/modules"
 `GovernedModuleHost` enforces the exact same security invariants on extension modules as on built-in modules:
 
 1. **Cross-Root Anti-Shadowing (Fail-Closed)**: No extension module may share a directory name or `module_id` with any built-in module in `modules/` or with another directory across any `VERONICA_EXTRA_MODULES_DIR` root. Collisions fail closed during both `load_manifest()` (blocking direct `admit_and_activate()`) and `list_modules()`.
-2. **Symlink & Path-Traversal Rejection**: Any `VERONICA_EXTRA_MODULES_DIR` entry, module directory, `manifest.json`, or entrypoint file that is a symlink or escapes its root directory is rejected fail-closed.
-3. **SHA-256 Digest Admission**: Extension modules are **never auto-admitted**. A tenant administrator must explicitly admit the module with its exact `manifest.json` SHA-256 digest via `/v1/tenants/{tenant_id}/modules/admit` (or `/admin`) before any Agent turn or WorkOrder can invoke it.
+2. **Symlink & Path-Traversal Rejection**: Symlinked `VERONICA_EXTRA_MODULES_DIR` root entries, module directories, `manifest.json` files, or entrypoints — as well as any module path escaping its root directory after canonical resolution — are rejected fail-closed. Module entrypoints are compiled directly from SHA-256-verified source bytes (never loaded from `.pyc` bytecode caches).
+3. **SHA-256 Digest Admission**: Extension modules are **never auto-admitted**. A tenant administrator must explicitly admit the module via `POST /v1/tenants/{tenant_id}/modules/{module_dir}/admit` (or `/admin`), which verifies `manifest.json`'s canonical `manifest_digest` and `entrypoint_sha256` server-side and commits the admitted digest to BP02 `FormalAdmissionStore` before any Agent turn or WorkOrder can invoke it.
 4. **Provenance Visibility**: `GET /v1/tenants/{tenant_id}/modules` labels every discovered module with `"source": "builtin"` or `"source": "extension"`.
 5. **Subprocess Isolation Default**: Extension modules run in stripped-environment subprocess isolation with timeouts, output caps, and process-group reaping by default. Hostile untrusted third-party code still requires an external container or microVM boundary (such as `shell-echo/sandbox`).
 

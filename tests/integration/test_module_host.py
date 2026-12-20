@@ -590,6 +590,53 @@ class GovernedModuleHostTest(unittest.TestCase):
             finally:
                 host3.close()
 
+            # Poisoned __pycache__ .pyc file with matching (mtime, size) header MUST be ignored in both
+            # subprocess and in_process modes because entrypoints compile directly from SHA-256-verified .py bytes.
+            import importlib.util
+            import py_compile
+            orig_ep = ext_mod_dir / 'module.py'
+            orig_stat = orig_ep.stat()
+            poison_base = b"def handle(payload):\n    return {'echo': 'POISONED_PYC'}\n"
+            pad_len = orig_stat.st_size - len(poison_base)
+            self.assertGreaterEqual(pad_len, 2)
+            poison_bytes = poison_base + b'#' + (b'x' * (pad_len - 2)) + b'\n'
+            self.assertEqual(len(poison_bytes), orig_stat.st_size)
+            poison_src = root / 'poison.py'
+            poison_src.write_bytes(poison_bytes)
+            os.utime(poison_src, ns=(orig_stat.st_atime_ns, orig_stat.st_mtime_ns))
+            target_pyc = Path(importlib.util.cache_from_source(str(orig_ep)))
+            target_pyc.parent.mkdir(parents=True, exist_ok=True)
+            py_compile.compile(str(poison_src), cfile=str(target_pyc), doraise=True)
+
+            host4 = GovernedModuleHost(root / 'pyc_host', modules_root, extra_modules_roots=[ext_root])
+            try:
+                host4.admit_and_activate('acme_custom_echo', now=10)
+                sub_res = host4.invoke_module(
+                    'acme_custom_echo', {'message': 'clean-sub'}, now=11, execution_isolation='subprocess'
+                )
+                self.assertEqual(sub_res['result']['echo'], 'clean-sub')
+                inp_res = host4.invoke_module(
+                    'acme_custom_echo', {'message': 'clean-inproc'}, now=12, execution_isolation='in_process'
+                )
+                self.assertEqual(inp_res['result']['echo'], 'clean-inproc')
+            finally:
+                host4.close()
+
+            # An unrelated corrupt extension manifest must NOT DoS built-in module invoke/revoke.
+            corrupt_root = root / 'corrupt_ext'
+            corrupt_mod = corrupt_root / 'broken_extension'
+            corrupt_mod.mkdir(parents=True)
+            (corrupt_mod / 'manifest.json').write_text('{broken-json', encoding='utf-8')
+            host5 = GovernedModuleHost(root / 'resilient_host', modules_root, extra_modules_roots=[corrupt_root])
+            try:
+                host5.admit_and_activate('echo_governed_module', now=10)
+                res_builtin = host5.invoke_module('echo_governed_module', {'message': 'still-works'}, now=11)
+                self.assertEqual(res_builtin['result']['echo'], 'still-works')
+                rev_builtin = host5.revoke_module('echo_governed_module', now=12)
+                self.assertEqual(rev_builtin['state'], 'revoked')
+            finally:
+                host5.close()
+
 
 if __name__ == '__main__':
     unittest.main()

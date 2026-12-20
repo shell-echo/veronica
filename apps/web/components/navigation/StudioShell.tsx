@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, RefreshCw, ShieldAlert, Terminal, Layers, Moon, Sun, Monitor, Languages } from 'lucide-react';
 import studioConfig from '@/studio.config';
+import { resolveLocalizedText, type StudioNavItem } from '@/plugins/registry';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -65,10 +66,10 @@ export function StudioShell({ children }: StudioShellProps) {
   const themeLabel =
     theme === 'system' ? t('shell.theme.system') : theme === 'dark' ? t('shell.theme.dark') : t('shell.theme.light');
 
-  const navLabel = (id: string, fallback: string) => {
-    if (id === 'workspace') return t('shell.nav.workspace');
-    if (id === 'admin') return t('shell.nav.admin');
-    return fallback;
+  const navLabel = (item: StudioNavItem) => {
+    if (item.id === 'workspace') return t('shell.nav.workspace');
+    if (item.id === 'admin') return t('shell.nav.admin');
+    return resolveLocalizedText(item.localizedLabel ?? item.label, locale);
   };
 
   return (
@@ -94,7 +95,7 @@ export function StudioShell({ children }: StudioShellProps) {
                 <Separator orientation="vertical" className="hidden h-5 sm:block" />
                 <nav className="flex items-center gap-1">
                   {studioConfig.navigation.map((item) => {
-                    const active = pathname?.startsWith(item.href);
+                    const active = pathname === item.href || Boolean(pathname?.startsWith(`${item.href}/`));
                     const allPerms = new Set([
                       ...(sessionInfo.tenantPermissions ?? []),
                       ...(sessionInfo.platformPermissions ?? []),
@@ -115,7 +116,7 @@ export function StudioShell({ children }: StudioShellProps) {
                         )}
                       >
                         <Icon className="size-3.5" />
-                        {navLabel(item.id, item.label)}
+                        {navLabel(item)}
                       </Link>
                     );
                   })}

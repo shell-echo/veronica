@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider>
-          <I18nProvider>{children}</I18nProvider>
+          <I18nProvider overrides={studioConfig.i18nOverrides}>{children}</I18nProvider>
         </ThemeProvider>
       </body>
     </html>

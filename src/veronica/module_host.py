@@ -29,7 +29,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Dict, Optional
+from typing import Dict, Optional, Sequence, Tuple
 
 from data_handling_r36 import common as dhc
 from evidence_trust_r36.model import Ref
@@ -50,6 +50,7 @@ POINTER_INDEX_FILENAME = 'module_admission_pointers.json'
 DEFAULT_ADMISSION_TTL_TICKS = 10_000_000
 ALLOWED_EXECUTION_ISOLATION_MODES = frozenset(('in_process', 'subprocess'))
 MODULE_ISOLATION_ENV_VAR = 'VERONICA_MODULE_EXECUTION_ISOLATION'
+EXTRA_MODULES_DIR_ENV_VAR = 'VERONICA_EXTRA_MODULES_DIR'
 DEFAULT_SUBPROCESS_TIMEOUT_SECONDS = 10.0
 MAX_SUBPROCESS_OUTPUT_BYTES = 1024 * 1024
 MAX_SUBPROCESS_STDERR_BYTES = 64 * 1024
@@ -117,6 +118,27 @@ def _decode_ref(raw: dict) -> Ref:
     return Ref(str(raw['owner']), str(raw['identity']), str(raw['revision']), str(raw['digest']))
 
 
+def parse_extra_modules_roots_from_env(env_value: Optional[str] = None) -> Tuple[Path, ...]:
+    """Parse pathsep-separated VERONICA_EXTRA_MODULES_DIR entries fail-closed (rejecting symlinks)."""
+    raw = os.environ.get(EXTRA_MODULES_DIR_ENV_VAR, '') if env_value is None else env_value
+    if not raw or not raw.strip():
+        return ()
+    roots: list[Path] = []
+    seen: set[Path] = set()
+    for part in raw.split(os.pathsep):
+        cleaned = part.strip()
+        if not cleaned:
+            continue
+        p = Path(cleaned)
+        if p.is_symlink() or not p.is_dir():
+            raise ValueError(f'extra-modules-root-invalid:{cleaned}')
+        resolved = p.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            roots.append(resolved)
+    return tuple(roots)
+
+
 class GovernedModuleHost:
     """Hosts governed prototype modules backed by BP02 FormalAdmissionStore."""
 
@@ -125,6 +147,7 @@ class GovernedModuleHost:
         data_dir: Path,
         modules_root: Path,
         *,
+        extra_modules_roots: Optional[Sequence[Path]] = None,
         tenant_identity: str = 'tenant-mod-1',
         principal_identity: str = 'principal-mod-1',
         execution_isolation: Optional[str] = None,
@@ -133,6 +156,18 @@ class GovernedModuleHost:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.modules_root = Path(modules_root).resolve()
+        resolved_extras: list[Path] = []
+        seen_roots: set[Path] = {self.modules_root}
+        if extra_modules_roots is not None:
+            for item in extra_modules_roots:
+                p = Path(item)
+                if p.is_symlink() or not p.is_dir():
+                    raise ValueError(f'extra-modules-root-invalid:{item}')
+                rp = p.resolve()
+                if rp not in seen_roots:
+                    seen_roots.add(rp)
+                    resolved_extras.append(rp)
+        self.extra_modules_roots: Tuple[Path, ...] = tuple(resolved_extras)
         raw_mode = (
             execution_isolation
             if execution_isolation is not None
@@ -190,18 +225,34 @@ class GovernedModuleHost:
         tmp.write_text(json.dumps(self._pointers, indent=2, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
         os.replace(tmp, self._pointer_path)
 
-    def load_manifest(self, module_dir_name: str) -> dict:
-        """Load and fail-closed verify manifest.json and entrypoint_sha256 for a module directory."""
+    def _resolve_module_dir(self, module_dir_name: str) -> Tuple[Path, Path, str]:
+        """Resolve a module directory across primary and extra roots fail-closed (no symlinks, no shadowing)."""
         if not isinstance(module_dir_name, str) or not _SAFE_NAME_RE.match(module_dir_name) or '..' in module_dir_name:
             raise ValueError('module-dir-name-invalid')
-        mod_dir = self.modules_root / module_dir_name
-        if mod_dir.is_symlink() or not mod_dir.is_dir():
+        matches: list[Tuple[Path, Path, str]] = []
+        roots_with_source = [(self.modules_root, 'builtin')] + [(r, 'extension') for r in self.extra_modules_roots]
+        for root, source in roots_with_source:
+            candidate = root / module_dir_name
+            if candidate.is_symlink():
+                raise ValueError('module-dir-missing-or-symlink')
+            if candidate.exists():
+                if not candidate.is_dir():
+                    raise ValueError('module-dir-missing-or-symlink')
+                resolved_mod = candidate.resolve()
+                try:
+                    resolved_mod.relative_to(root)
+                except ValueError as exc:
+                    raise ValueError('module-dir-escapes-root') from exc
+                matches.append((root, resolved_mod, source))
+        if not matches:
             raise ValueError('module-dir-missing-or-symlink')
-        resolved_mod = mod_dir.resolve()
-        try:
-            resolved_mod.relative_to(self.modules_root)
-        except ValueError as exc:
-            raise ValueError('module-dir-escapes-root') from exc
+        if len(matches) > 1:
+            raise ValueError(f'module-dir-duplicate-across-roots:{module_dir_name}')
+        return matches[0]
+
+    def load_manifest(self, module_dir_name: str) -> dict:
+        """Load and fail-closed verify manifest.json and entrypoint_sha256 for a module directory."""
+        _root, resolved_mod, source = self._resolve_module_dir(module_dir_name)
 
         manifest_path = resolved_mod / 'manifest.json'
         if manifest_path.is_symlink() or not manifest_path.is_file():
@@ -244,7 +295,28 @@ class GovernedModuleHost:
             ):
                 raise ValueError('module-dependency-ids-invalid')
             seen_deps.add(dep_id)
-        return {**manifest, '_entrypoint_path': str(ep_path)}
+        if self.extra_modules_roots:
+            for root_idx, scan_root in enumerate((self.modules_root, *self.extra_modules_roots)):
+                if scan_root.is_symlink() or not scan_root.is_dir():
+                    raise ValueError('modules-root-invalid')
+                for entry in sorted(scan_root.iterdir(), key=lambda p: p.name):
+                    if (
+                        entry.is_symlink()
+                        or not entry.is_dir()
+                        or entry.name == '__pycache__'
+                        or entry.name.startswith('.')
+                    ):
+                        continue
+                    if entry.resolve() == resolved_mod:
+                        continue
+                    other_manifest_path = entry / 'manifest.json'
+                    if other_manifest_path.is_file() and not other_manifest_path.is_symlink():
+                        other_raw = json.loads(other_manifest_path.read_text(encoding='utf-8'))
+                        if isinstance(other_raw, dict) and other_raw.get('module_id') == mod_id:
+                            if root_idx == 0 and source == 'extension':
+                                raise ValueError(f'module-id-shadowing-builtin:{mod_id}')
+                            raise ValueError(f'module-id-duplicate-across-roots:{mod_id}')
+        return {**manifest, '_entrypoint_path': str(ep_path), '_module_source': source}
 
     def _module_ref(self, manifest: dict) -> Ref:
         return Ref(
@@ -720,18 +792,32 @@ class GovernedModuleHost:
     def list_modules(self, *, now: int = 25) -> list:
         """Read-only inventory of discovered governed modules and their authoritative BP02 lifecycle state."""
         with self._lock, self.trust.frame_scope():
-            if not self.modules_root.is_dir() or self.modules_root.is_symlink():
-                raise ValueError('modules-root-invalid')
+            all_roots = [self.modules_root, *self.extra_modules_roots]
+            for root in all_roots:
+                if not root.is_dir() or root.is_symlink():
+                    raise ValueError('modules-root-invalid')
+            discovered_names: list[str] = []
+            seen_names: set[str] = set()
+            for root in all_roots:
+                for entry in sorted(root.iterdir(), key=lambda p: p.name):
+                    if entry.is_symlink():
+                        raise ValueError('module-dir-missing-or-symlink')
+                    if not entry.is_dir():
+                        continue
+                    if entry.name == '__pycache__' or entry.name.startswith('.'):
+                        continue
+                    if entry.name in seen_names:
+                        raise ValueError(f'module-dir-duplicate-across-roots:{entry.name}')
+                    seen_names.add(entry.name)
+                    discovered_names.append(entry.name)
             items = []
-            for entry in sorted(self.modules_root.iterdir(), key=lambda p: p.name):
-                if entry.is_symlink():
-                    raise ValueError('module-dir-missing-or-symlink')
-                if not entry.is_dir():
-                    continue
-                if entry.name == '__pycache__':
-                    continue
-                manifest = self.load_manifest(entry.name)
+            seen_module_ids: set[str] = set()
+            for mod_dir_name in sorted(discovered_names):
+                manifest = self.load_manifest(mod_dir_name)
                 mod_id = str(manifest['module_id'])
+                if mod_id in seen_module_ids:
+                    raise ValueError(f'module-id-duplicate-across-roots:{mod_id}')
+                seen_module_ids.add(mod_id)
                 ptr = self._pointers.get(mod_id)
                 if ptr:
                     current = self._read_current_record(_decode_ref(ptr['record_ref']), now=now)
@@ -743,9 +829,10 @@ class GovernedModuleHost:
                     state = 'unadmitted'
                     record_digest = None
                 items.append({
-                    'module_dir': entry.name,
+                    'module_dir': mod_dir_name,
                     'module_id': mod_id,
                     'version': str(manifest.get('version', '')),
+                    'source': manifest.get('_module_source', 'builtin'),
                     'dependency_ids': list(manifest['dependency_ids']),
                     'state': state,
                     'record_digest': record_digest,

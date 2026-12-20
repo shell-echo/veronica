@@ -22,6 +22,8 @@ export interface StudioNavItem {
   id: string;
   href: string;
   label: string;
+  /** Optional bilingual label rendered dynamically according to the active UI locale. */
+  localizedLabel?: LocalizedText;
   description?: string;
   /** Optional permission key required in either tenant or platform permissions to highlight/show this tab. */
   permission?: string;
@@ -129,6 +131,40 @@ export interface StudioPlugin {
   themeTokens?: Record<string, string>;
 }
 
+export interface ExtensionPageDefinition {
+  /** Safe URL slug automatically mounted at `/ext/<slug>` without editing `apps/web/app/`. */
+  slug: string;
+  title: LocalizedText;
+  description?: LocalizedText;
+  /** Required tenant or platform permission key (fail-closed RBAC). */
+  permission: string;
+  /** Automatically register `/ext/<slug>` in the top Studio navigation bar (default: true). */
+  showInNav?: boolean;
+  render: (ctx: { sessionInfo: unknown; locale: StudioLocale }) => ReactNode;
+}
+
+export interface StudioExtension {
+  /** Partial branding overrides merged onto upstream defaults. */
+  branding?: Partial<StudioBranding>;
+  /** Include upstream's domain-neutral starter templates plugin (default: true). */
+  includeStarterTemplates?: boolean;
+  /** Downstream business plugins (skills, artifact renderers, tool renderers, inspector panels, nav). */
+  plugins?: StudioPlugin[];
+  /** Downstream custom full pages automatically routed at `/ext/<slug>`. */
+  pages?: ExtensionPageDefinition[];
+  /** Optional CSS variable overrides merged onto theme tokens. */
+  themeTokens?: Record<string, string>;
+  /** Optional per-locale UI copy overrides passed to `I18nProvider`. */
+  i18nOverrides?: Partial<Record<StudioLocale, Record<string, string>>>;
+}
+
+export function defineStudioExtension(ext: StudioExtension): StudioExtension {
+  if (!ext || typeof ext !== 'object' || Array.isArray(ext)) {
+    throw new Error('studio-extension-invalid-object');
+  }
+  return ext;
+}
+
 export interface StudioConfig {
   branding: StudioBranding;
   navigation: StudioNavItem[];
@@ -137,6 +173,8 @@ export interface StudioConfig {
   skills: WorkspaceSkill[];
   artifactRenderers: ArtifactRenderer[];
   workspacePanels: WorkspaceInspectorPanel[];
+  extensionPages: ExtensionPageDefinition[];
+  i18nOverrides: Partial<Record<StudioLocale, Record<string, string>>>;
   themeTokens: Record<string, string>;
   /** B08 module / tool names requiring explicit Human-in-the-Loop approval before execution. */
   hitlApprovalTools: string[];
@@ -144,12 +182,15 @@ export interface StudioConfig {
 
 const SAFE_PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SAFE_SLASH_CMD_RE = /^\/[a-z0-9][a-z0-9_-]{0,31}$/;
+const SAFE_PAGE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 
 export function defineStudioConfig(input: {
   branding: StudioBranding;
   navigation: StudioNavItem[];
   plugins?: StudioPlugin[];
   toolResultRenderers?: Record<string, ToolResultRenderer>;
+  extensionPages?: ExtensionPageDefinition[];
+  i18nOverrides?: Partial<Record<StudioLocale, Record<string, string>>>;
   themeTokens?: Record<string, string>;
   hitlApprovalTools?: string[];
 }): StudioConfig {
@@ -161,6 +202,7 @@ export function defineStudioConfig(input: {
   const mergedSkills: WorkspaceSkill[] = [];
   const mergedArtifactRenderers: ArtifactRenderer[] = [];
   const mergedPanels: WorkspaceInspectorPanel[] = [];
+  const mergedPages: ExtensionPageDefinition[] = [];
   const mergedTokens: Record<string, string> = {
     '--studio-accent': input.branding.accentColor,
     '--studio-accent-muted': input.branding.accentMuted,
@@ -177,6 +219,37 @@ export function defineStudioConfig(input: {
       .map((r) => [r.id, r]),
   );
   const seenPanelIds = new Set<string>();
+  const seenPageSlugs = new Set<string>();
+
+  for (const page of input.extensionPages ?? []) {
+    const slug = (page.slug || '').trim().toLowerCase();
+    if (!SAFE_PAGE_SLUG_RE.test(slug)) {
+      throw new Error(`studio-extension-page-invalid-slug:${page.slug}`);
+    }
+    if (!page.permission || !page.permission.trim()) {
+      throw new Error(`studio-extension-page-requires-permission:${slug}`);
+    }
+    if (seenPageSlugs.has(slug)) {
+      throw new Error(`studio-extension-page-duplicate-slug:${slug}`);
+    }
+    seenPageSlugs.add(slug);
+    const normalizedPage: ExtensionPageDefinition = { ...page, slug };
+    mergedPages.push(normalizedPage);
+    if (page.showInNav !== false) {
+      mergedNav.push({
+        id: `ext-${slug}`,
+        href: `/ext/${slug}`,
+        label: typeof page.title === 'string' ? page.title : page.title.en,
+        localizedLabel: page.title,
+        description:
+          typeof page.description === 'string'
+            ? page.description
+            : page.description?.en,
+        permission: page.permission,
+        scope: 'plugin',
+      });
+    }
+  }
 
   for (const plugin of plugins) {
     if (!plugin.id || !SAFE_PLUGIN_ID_RE.test(plugin.id)) {
@@ -277,9 +350,53 @@ export function defineStudioConfig(input: {
     skills: mergedSkills,
     artifactRenderers: mergedArtifactRenderers,
     workspacePanels: mergedPanels,
+    extensionPages: mergedPages,
+    i18nOverrides: input.i18nOverrides ?? {},
     themeTokens: mergedTokens,
     hitlApprovalTools: input.hitlApprovalTools ?? [],
   };
+}
+
+/**
+ * Composes upstream defaults with a downstream `StudioExtension` overlay cleanly without
+ * weakening core governance defaults (e.g., upstream HITL tools are always preserved).
+ */
+export function applyStudioExtension(
+  base: {
+    branding: StudioBranding;
+    navigation: StudioNavItem[];
+    corePlugins: StudioPlugin[];
+    starterPlugin?: StudioPlugin;
+    themeTokens?: Record<string, string>;
+    hitlApprovalTools: readonly string[];
+  },
+  extension?: StudioExtension,
+): StudioConfig {
+  if (extension !== undefined) {
+    defineStudioExtension(extension);
+  }
+  const includeStarter = extension?.includeStarterTemplates !== false;
+  const plugins: StudioPlugin[] = [
+    ...base.corePlugins,
+    ...(includeStarter && base.starterPlugin ? [base.starterPlugin] : []),
+    ...(extension?.plugins ?? []),
+  ];
+  const mergedBranding: StudioBranding = {
+    ...base.branding,
+    ...(extension?.branding ?? {}),
+  };
+  return defineStudioConfig({
+    branding: mergedBranding,
+    navigation: base.navigation,
+    plugins,
+    extensionPages: extension?.pages ?? [],
+    i18nOverrides: extension?.i18nOverrides ?? {},
+    themeTokens: {
+      ...(base.themeTokens ?? {}),
+      ...(extension?.themeTokens ?? {}),
+    },
+    hitlApprovalTools: Array.from(new Set(base.hitlApprovalTools)),
+  });
 }
 
 export function resolveToolResultRenderer(

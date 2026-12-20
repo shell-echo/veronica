@@ -1,16 +1,25 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyStudioExtension,
   buildSkillTurnPrompt,
   defineStudioConfig,
+  defineStudioExtension,
   detectIntentSkills,
   matchSkillBySlashCommand,
   resolveArtifactRenderer,
   resolveLocalizedText,
   type StudioPlugin,
 } from '../plugins/registry.ts';
+import { translate } from '../lib/i18n/index.ts';
 import { extractFollowUpsFromContent } from '../lib/workspace/followups.ts';
-import { DEFAULT_HITL_APPROVAL_TOOLS, findGatedToolsInPayload } from '../studio.policy.ts';
+import {
+  DEFAULT_HITL_APPROVAL_TOOLS,
+  findGatedToolsInPayload,
+  resolveHitlApprovalTools,
+} from '../studio.policy.ts';
+import { EXTENSION_HITL_APPROVAL_TOOLS } from '../extensions/policy.ts';
+import { studioExtension } from '../extensions/index.ts';
 
 const BASE_BRANDING = {
   productName: 'Test Studio',
@@ -99,7 +108,7 @@ const TEST_PLUGINS: StudioPlugin[] = [
   },
 ];
 
-describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => {
+describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
   const cfg = defineStudioConfig({
     branding: BASE_BRANDING,
     navigation: [],
@@ -325,5 +334,144 @@ describe('StudioPlugin v2 Registry, Intent Detection & Follow-Up Parser', () => 
       ['sandbox_exec', 'sandbox_write_file', 'update_plan'],
     );
     assert.deepEqual(customGated.sort(), ['sandbox_exec', 'sandbox_write_file', 'update_plan']);
+
+    // Environment HITL overrides are strictly additive and never weaken core defaults.
+    const mergedEnvHitl = resolveHitlApprovalTools('custom_write_module, sandbox_exec');
+    for (const coreTool of DEFAULT_HITL_APPROVAL_TOOLS) {
+      assert.ok(mergedEnvHitl.includes(coreTool));
+    }
+    assert.ok(mergedEnvHitl.includes('custom_write_module'));
+
+    // Extension stubs always satisfy the extension contract (for both upstream and downstream forks).
+    assert.ok(studioExtension && typeof studioExtension === 'object');
+    assert.ok(Array.isArray(EXTENSION_HITL_APPROVAL_TOOLS));
+    if (process.env.VERONICA_ASSERT_EMPTY_EXTENSION_STUBS === '1') {
+      assert.deepEqual(studioExtension.plugins ?? [], []);
+      assert.deepEqual(studioExtension.pages ?? [], []);
+      assert.deepEqual(EXTENSION_HITL_APPROVAL_TOOLS, []);
+    }
+  });
+
+  it('composes downstream StudioExtension cleanly, preserves HITL defaults, and gates /ext/<slug> pages fail-closed', () => {
+    assert.throws(
+      () => defineStudioExtension(null as unknown as Parameters<typeof defineStudioExtension>[0]),
+      /studio-extension-invalid-object/,
+    );
+
+    const customPlugin: StudioPlugin = {
+      id: 'plugin.acme-ops',
+      name: 'Acme Ops',
+      skills: [
+        {
+          id: 'skill.acme.triage',
+          name: { en: 'Incident Triage', 'zh-CN': '故障分诊' },
+          description: { en: 'Structured triage workflow', 'zh-CN': '结构化故障分诊流程' },
+          category: 'engineering',
+          slashCommand: '/triage',
+          intentKeywords: ['triage', 'incident'],
+        },
+      ],
+    };
+
+    const composed = applyStudioExtension(
+      {
+        branding: BASE_BRANDING,
+        navigation: [{ id: 'workspace', href: '/workspace', label: 'Workspace' }],
+        corePlugins: [],
+        starterPlugin: TEST_PLUGINS[0],
+        hitlApprovalTools: resolveHitlApprovalTools(),
+      },
+      defineStudioExtension({
+        branding: { productName: 'Acme Governed Studio', accentColor: '#2563eb' },
+        includeStarterTemplates: false,
+        plugins: [customPlugin],
+        pages: [
+          {
+            slug: 'ops-board',
+            title: { en: 'Ops Board', 'zh-CN': '运维看板' },
+            description: { en: 'Tenant operational metrics', 'zh-CN': '租户运维指标' },
+            permission: 'agent:grant:read',
+            showInNav: true,
+            render: () => null,
+          },
+        ],
+        i18nOverrides: {
+          en: { 'shell.subtitle': 'Acme Harness' },
+          'zh-CN': { 'shell.subtitle': 'Acme 业务工作台' },
+        },
+      }),
+    );
+
+    assert.equal(composed.branding.productName, 'Acme Governed Studio');
+    assert.equal(composed.branding.logoText, 'TS');
+    assert.deepEqual(
+      composed.skills.map((s) => s.slashCommand),
+      ['/triage'],
+    );
+    for (const coreTool of DEFAULT_HITL_APPROVAL_TOOLS) {
+      assert.ok(composed.hitlApprovalTools.includes(coreTool));
+    }
+
+    assert.equal(composed.extensionPages.length, 1);
+    assert.equal(composed.extensionPages[0].slug, 'ops-board');
+    const extNav = composed.navigation.find((n) => n.id === 'ext-ops-board');
+    assert.ok(extNav);
+    assert.equal(extNav.href, '/ext/ops-board');
+    assert.equal(extNav.permission, 'agent:grant:read');
+    assert.equal(resolveLocalizedText(extNav.localizedLabel, 'zh-CN'), '运维看板');
+
+    assert.equal(translate('en', 'shell.subtitle', undefined, composed.i18nOverrides), 'Acme Harness');
+    assert.equal(translate('zh-CN', 'shell.subtitle', undefined, composed.i18nOverrides), 'Acme 业务工作台');
+
+    assert.throws(
+      () =>
+        applyStudioExtension(
+          {
+            branding: BASE_BRANDING,
+            navigation: [],
+            corePlugins: [],
+            hitlApprovalTools: DEFAULT_HITL_APPROVAL_TOOLS,
+          },
+          defineStudioExtension({
+            pages: [{ slug: '../escape', title: 'Bad', permission: 'agent:grant:read', render: () => null }],
+          }),
+        ),
+      /studio-extension-page-invalid-slug/,
+    );
+
+    assert.throws(
+      () =>
+        applyStudioExtension(
+          {
+            branding: BASE_BRANDING,
+            navigation: [],
+            corePlugins: [],
+            hitlApprovalTools: DEFAULT_HITL_APPROVAL_TOOLS,
+          },
+          defineStudioExtension({
+            pages: [{ slug: 'no-perm', title: 'No Perm', permission: '', render: () => null }],
+          }),
+        ),
+      /studio-extension-page-requires-permission:no-perm/,
+    );
+
+    assert.throws(
+      () =>
+        applyStudioExtension(
+          {
+            branding: BASE_BRANDING,
+            navigation: [],
+            corePlugins: [],
+            hitlApprovalTools: DEFAULT_HITL_APPROVAL_TOOLS,
+          },
+          defineStudioExtension({
+            pages: [
+              { slug: 'dup-page', title: 'A', permission: 'agent:grant:read', render: () => null },
+              { slug: 'dup-page', title: 'B', permission: 'agent:grant:read', render: () => null },
+            ],
+          }),
+        ),
+      /studio-extension-page-duplicate-slug:dup-page/,
+    );
   });
 });

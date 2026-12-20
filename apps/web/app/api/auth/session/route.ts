@@ -2,6 +2,7 @@ import { resolveAuthProvider } from '@/server/auth/resolveAuthProvider';
 import { buildClearSessionCookieHeader, deriveCsrfToken, readSessionFromRequest } from '@/server/auth/session';
 import { veronicaPlatformRequest, veronicaPublicFetch, veronicaTenantRequest } from '@/server/veronica/client';
 import { bindTenantIdentityFromSession } from '@/server/veronica/identityBinding';
+import { resolveHitlApprovalTools } from '@/studio.policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,6 +142,7 @@ export async function GET(request: Request) {
       platformRoles: Array.isArray(platformWhoami?.roles) ? platformWhoami.roles : [],
       platformRbacConfigured: Boolean(platformWhoami?.platform_rbac_configured),
       policyVersion: livePolicyVersion,
+      hitlApprovalTools: resolveHitlApprovalTools(process.env.STUDIO_HITL_APPROVAL_TOOLS),
       authProvider: {
         id: provider.id,
         displayName: provider.displayName,

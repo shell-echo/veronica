@@ -1,3 +1,5 @@
+import { EXTENSION_HITL_APPROVAL_TOOLS } from './extensions/policy.ts';
+
 /**
  * Server-safe HITL tool approval policy shared between client UI (`studio.config.ts`)
  * and server-side BFF stream proxy (`app/api/stream/[...path]/route.ts`).
@@ -16,13 +18,14 @@ export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
 export const HITL_APPROVED_HEADER = 'x-studio-hitl-approved';
 
 export function resolveHitlApprovalTools(envOverride?: string): string[] {
-  if (typeof envOverride === 'string' && envOverride.trim()) {
-    return envOverride
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  return [...DEFAULT_HITL_APPROVAL_TOOLS];
+  const extraFromEnv =
+    typeof envOverride === 'string' && envOverride.trim()
+      ? envOverride
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+  return Array.from(new Set([...DEFAULT_HITL_APPROVAL_TOOLS, ...EXTENSION_HITL_APPROVAL_TOOLS, ...extraFromEnv]));
 }
 
 export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [

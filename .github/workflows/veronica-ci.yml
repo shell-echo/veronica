@@ -385,6 +385,8 @@ jobs:
 
       - name: Install dependencies, run BFF security tests, typecheck, and build standalone bundle
         working-directory: apps/web
+        env:
+          VERONICA_ASSERT_EMPTY_EXTENSION_STUBS: ${{ github.repository == 'shell-echo/veronica' && '1' || '0' }}
         run: |
           pnpm install --frozen-lockfile
           pnpm test

@@ -232,7 +232,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
   const activeGrants = useMemo(() => grants.filter((g) => !g.revoked), [grants]);
   const admittedModules = useMemo(() => modules.filter((m) => m.state === 'active'), [modules]);
-  const hitlToolSet = useMemo(() => new Set(studioConfig.hitlApprovalTools), []);
+  const hitlToolSet = useMemo(
+    () => new Set([...studioConfig.hitlApprovalTools, ...(sessionInfo.hitlApprovalTools ?? [])]),
+    [sessionInfo.hitlApprovalTools],
+  );
 
   const authorizedPluginPanels = useMemo(
     () =>

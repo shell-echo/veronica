@@ -33,7 +33,7 @@ export function translate(
   locale: Locale,
   key: MessageKey,
   params?: Record<string, string | number>,
-  overrides?: Partial<Record<Locale, Partial<MessageCatalog>>>,
+  overrides?: Partial<Record<Locale, Partial<Record<string, string>>>>,
 ): string {
   const custom = overrides?.[locale]?.[key];
   let template = custom ?? MESSAGE_CATALOGS[locale]?.[key] ?? enMessages[key] ?? key;

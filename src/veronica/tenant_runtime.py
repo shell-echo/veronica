@@ -149,7 +149,12 @@ from veronica.adapters.rbac_boundary import (
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
-from veronica.module_host import POINTER_INDEX_FILENAME, GovernedModuleHost
+from veronica.module_host import (
+    EXTRA_MODULES_DIR_ENV_VAR,
+    POINTER_INDEX_FILENAME,
+    GovernedModuleHost,
+    parse_extra_modules_roots_from_env,
+)
 from veronica.workbench_ui import (
     WORKBENCH_CONTENT_TYPE,
     WORKBENCH_SECURITY_HEADERS,
@@ -350,6 +355,7 @@ class MultiTenantPlatformRuntime:
         data_dir: Path,
         *,
         modules_root: Optional[Path] = None,
+        extra_modules_roots: Optional[Iterable[Path]] = None,
         llm_provider: Optional[LlmProviderPort] = None,
         sandbox_provider: Optional[SandboxProviderPort] = None,
         agent_postgres_dsn: Optional[str] = None,
@@ -373,6 +379,16 @@ class MultiTenantPlatformRuntime:
             if modules_root is not None
             else Path(__file__).resolve().parents[2] / 'modules'
         ).resolve()
+        if extra_modules_roots is not None:
+            extras: list[Path] = []
+            for p_item in extra_modules_roots:
+                p = Path(p_item)
+                if p.is_symlink() or not p.is_dir():
+                    raise ValueError(f'extra-modules-root-invalid:{p_item}')
+                extras.append(p.resolve())
+            self._extra_modules_roots: Tuple[Path, ...] = tuple(extras)
+        else:
+            self._extra_modules_roots = parse_extra_modules_roots_from_env()
         if llm_provider is not None and not isinstance(llm_provider, LlmProviderPort):
             raise ValueError('multitenant-invalid-llm-provider')
         self._llm_provider: LlmProviderPort = (
@@ -2114,7 +2130,12 @@ class MultiTenantPlatformRuntime:
                 if (mod_dir / POINTER_INDEX_FILENAME).is_symlink():
                     raise WorkOrderMetadataCorruptedError('module-audit-pointers-invalid')
                 if host is None:
-                    host = GovernedModuleHost(mod_dir, self._modules_root, tenant_identity=t_tenant)
+                    host = GovernedModuleHost(
+                        mod_dir,
+                        self._modules_root,
+                        extra_modules_roots=self._extra_modules_roots,
+                        tenant_identity=t_tenant,
+                    )
                     self._module_hosts[t_tenant] = host
                 if op_lock is None:
                     op_lock = threading.Lock()
@@ -2122,9 +2143,12 @@ class MultiTenantPlatformRuntime:
             return host, op_lock
 
     def _ensure_module_exists(self, mod_name: str) -> None:
-        mod_path = self._modules_root / mod_name
-        if not mod_path.is_symlink() and not mod_path.exists():
-            raise FileNotFoundError(f'module-not-found:{mod_name}')
+        all_roots = (self._modules_root, *self._extra_modules_roots)
+        for root in all_roots:
+            mod_path = root / mod_name
+            if mod_path.is_symlink() or mod_path.exists():
+                return
+        raise FileNotFoundError(f'module-not-found:{mod_name}')
 
     def _module_now(self, tenant_id: str, *, advance: bool) -> int:
         with self._registry_lock:

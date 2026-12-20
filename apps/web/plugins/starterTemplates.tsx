@@ -450,7 +450,7 @@ export const starterTemplatesPlugin: StudioPlugin = {
   id: 'plugin.starter-templates',
   name: 'Starter Workspace Templates',
   description:
-    'Domain-neutral reference plugin demonstrating StudioPlugin v2 skills, slash commands, intake clarification, sandbox capability hints, and custom artifact renderers.',
+    'Domain-neutral reference plugin demonstrating StudioPlugin skills, slash commands, intake clarification, sandbox capability hints, and custom artifact renderers.',
   skills: [briefSkill, researchSkill, deckSkill, workflowSkill],
   artifactRenderers: [structuredDocRenderer, researchReportRenderer, slideDeckRenderer, workflowSpecRenderer],
 };

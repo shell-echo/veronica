@@ -4,9 +4,9 @@ Veronica provides a governed enterprise agent harness where domain capabilities 
 
 ---
 
-## 1. Authoring a `StudioPlugin` v2 Vertical Plugin
+## 1. Authoring a `StudioPlugin` Vertical Plugin
 
-All Web Studio plugins are registered in `apps/web/studio.config.ts` via `defineStudioConfig(...)` (defined in `apps/web/plugins/registry.ts`). Every plugin is validated fail-closed at startup:
+All downstream Web Studio plugins should be placed under `apps/web/extensions/` and registered in `apps/web/extensions/index.ts` via `defineStudioExtension(...)` (composed automatically by `apps/web/studio.config.ts` using `applyStudioExtension(...)` from `apps/web/plugins/registry.ts`). See the [Business Secondary Development & Upstream Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md) for zero-conflict upstream upgrade rules, `/ext/<slug>` custom pages, server-enforced HITL policy extensions, and `VERONICA_EXTRA_MODULES_DIR`. Every plugin is validated fail-closed at startup:
 
 - Plugin IDs, skill IDs, renderer IDs, and panel IDs must match `^[a-z0-9][a-z0-9._-]{0,63}$` and be globally unique.
 - Slash commands must match `^/[a-z0-9][a-z0-9_-]{0,31}$` and be globally unique.
@@ -89,7 +89,7 @@ Assistant responses may include an optional fenced JSON block:
 ### Built-in Reference Starter Plugins
 
 - `apps/web/plugins/builtins.tsx` (`plugin.builtin-governance`): `/audit` compliance check skill + structured B08 tool result cards.
-- `apps/web/plugins/starterTemplates.tsx` (`plugin.starter-templates`): domain-neutral reference templates demonstrating all `StudioPlugin` v2 extension points — `/brief` (`structured-doc`), `/research` (`research-report`, `coding+browser`), `/deck` (`slide-deck`), and `/workflow` (`workflow-spec`, `coding+desktop`). Copy this file as a blueprint when authoring your own downstream business plugins.
+- `apps/web/plugins/starterTemplates.tsx` (`plugin.starter-templates`): domain-neutral reference templates demonstrating all `StudioPlugin` extension points — `/brief` (`structured-doc`), `/research` (`research-report`, `coding+browser`), `/deck` (`slide-deck`), and `/workflow` (`workflow-spec`, `coding+desktop`). Copy this file as a blueprint when authoring your own downstream business plugins.
 
 ---
 

@@ -29,7 +29,7 @@ export function I18nProvider({
 }: {
   children: React.ReactNode;
   defaultLocale?: Locale;
-  overrides?: Partial<Record<Locale, Partial<MessageCatalog>>>;
+  overrides?: Partial<Record<Locale, Partial<Record<string, string>>>>;
 }) {
   const [locale, setLocaleState] = useState<Locale>(defaultLocale);
 

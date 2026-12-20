@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -10,10 +11,13 @@ import unittest
 
 from veronica.cli import main as cli_main
 from veronica.module_host import (
+    EXTRA_MODULES_DIR_ENV_VAR,
     MODULE_LIFECYCLE_REPORT_FORMAT,
     GovernedModuleHost,
+    parse_extra_modules_roots_from_env,
     verify_module_lifecycle_prototype,
 )
+from veronica.tenant_runtime import MultiTenantPlatformRuntime
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -486,6 +490,105 @@ class GovernedModuleHostTest(unittest.TestCase):
                     host.invoke_module('json_policy_eval_module', {'action': 'invalid-op'}, now=24)
             finally:
                 host.close()
+
+    def test_extra_modules_roots_isolation_and_anti_shadowing(self) -> None:
+        """Downstream modules loaded via VERONICA_EXTRA_MODULES_DIR run isolated and cannot shadow built-ins."""
+        modules_root = REPO_ROOT / 'modules'
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            ext_root = root / 'ext_modules'
+            ext_mod_dir = ext_root / 'acme_custom_echo'
+            ext_mod_dir.mkdir(parents=True)
+
+            # Copy echo module as a distinct downstream business module ID with valid manifest_digest.
+            from veronica.module_host import _canonical_digest
+            src_manifest = json.loads((modules_root / 'echo_governed_module' / 'manifest.json').read_text(encoding='utf-8'))
+            src_manifest['module_id'] = 'acme-custom-echo'
+            src_manifest['description'] = 'Isolated downstream business extension module.'
+            body = {k: v for k, v in src_manifest.items() if k != 'manifest_digest'}
+            src_manifest['manifest_digest'] = _canonical_digest(body)
+            (ext_mod_dir / 'manifest.json').write_text(json.dumps(src_manifest, indent=2), encoding='utf-8')
+            shutil.copy2(modules_root / 'echo_governed_module' / 'module.py', ext_mod_dir / 'module.py')
+
+            # Env parser accepts valid directory and fails closed on missing or symlinked directories.
+            parsed = parse_extra_modules_roots_from_env(str(ext_root))
+            self.assertEqual(parsed, (ext_root.resolve(),))
+            self.assertEqual(parse_extra_modules_roots_from_env(''), ())
+            with self.assertRaisesRegex(ValueError, 'extra-modules-root-invalid'):
+                parse_extra_modules_roots_from_env(str(root / 'does_not_exist'))
+            symlink_root = root / 'symlink_ext'
+            os.symlink(ext_root, symlink_root)
+            with self.assertRaisesRegex(ValueError, 'extra-modules-root-invalid'):
+                parse_extra_modules_roots_from_env(str(symlink_root))
+
+            # Load, admit, invoke (subprocess), and revoke via MultiTenantPlatformRuntime.
+            rt = MultiTenantPlatformRuntime(
+                root / 'rt_data',
+                modules_root=modules_root,
+                extra_modules_roots=[ext_root],
+            )
+            try:
+                listed = rt.list_modules('tenant-ext', 'principal-ext', 'tenant-ext')
+                by_dir = {item['module_dir']: item for item in listed['modules']}
+                self.assertEqual(by_dir['echo_governed_module']['source'], 'builtin')
+                self.assertEqual(by_dir['acme_custom_echo']['source'], 'extension')
+                self.assertEqual(by_dir['acme_custom_echo']['module_id'], 'acme-custom-echo')
+
+                admitted = rt.admit_module('tenant-ext', 'principal-ext', 'tenant-ext', 'acme_custom_echo')
+                self.assertEqual(admitted['state'], 'active')
+                invoked = rt.invoke_module(
+                    'tenant-ext',
+                    'principal-ext',
+                    'tenant-ext',
+                    'acme_custom_echo',
+                    {'message': 'downstream-ok'},
+                )
+                self.assertEqual(invoked['result']['echo'], 'downstream-ok')
+                revoked = rt.revoke_module('tenant-ext', 'principal-ext', 'tenant-ext', 'acme_custom_echo')
+                self.assertEqual(revoked['state'], 'revoked')
+            finally:
+                rt.close()
+
+            # Fail-closed anti-shadowing (1): extension directory with same name as built-in is rejected.
+            shadow_root = root / 'shadow_ext'
+            shutil.copytree(modules_root / 'echo_governed_module', shadow_root / 'echo_governed_module')
+            host = GovernedModuleHost(root / 'shadow_host', modules_root, extra_modules_roots=[shadow_root])
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-dir-duplicate-across-roots:echo_governed_module'):
+                    host.list_modules()
+                with self.assertRaisesRegex(ValueError, 'module-dir-duplicate-across-roots:echo_governed_module'):
+                    host.load_manifest('echo_governed_module')
+            finally:
+                host.close()
+
+            # Fail-closed anti-shadowing (2): distinct dir name reusing a built-in module_id is rejected.
+            id_shadow_root = root / 'id_shadow_ext'
+            shutil.copytree(modules_root / 'echo_governed_module', id_shadow_root / 'acme_renamed_echo')
+            host2 = GovernedModuleHost(root / 'id_shadow_host', modules_root, extra_modules_roots=[id_shadow_root])
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-id-shadowing-builtin:echo-governed-module'):
+                    host2.load_manifest('acme_renamed_echo')
+                with self.assertRaisesRegex(ValueError, 'module-id-shadowing-builtin:echo-governed-module'):
+                    host2.list_modules()
+            finally:
+                host2.close()
+
+            # Fail-closed anti-shadowing (3): two distinct extra roots sharing the same module_id fail closed
+            # even when admit_and_activate() is called directly without list_modules().
+            ext_root_2 = root / 'ext_modules_2'
+            shutil.copytree(ext_mod_dir, ext_root_2 / 'other_dir_same_id')
+            host3 = GovernedModuleHost(
+                root / 'multi_ext_host',
+                modules_root,
+                extra_modules_roots=[ext_root, ext_root_2],
+            )
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-id-duplicate-across-roots:acme-custom-echo'):
+                    host3.load_manifest('other_dir_same_id')
+                with self.assertRaisesRegex(ValueError, 'module-id-duplicate-across-roots:acme-custom-echo'):
+                    host3.admit_and_activate('other_dir_same_id', now=10)
+            finally:
+                host3.close()
 
 
 if __name__ == '__main__':

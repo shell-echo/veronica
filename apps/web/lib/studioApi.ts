@@ -18,6 +18,7 @@ export interface SessionInfoResponse {
   platformPermissions?: string[];
   platformRoles?: string[];
   platformRbacConfigured?: boolean;
+  hitlApprovalTools?: string[];
   authProvider: {
     id: 'local-dev' | 'oidc';
     displayName: string;

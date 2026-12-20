@@ -7,6 +7,8 @@ This directory maintains long-lived human documentation for developers, architec
 | Document | Description | Chinese |
 | :--- | :--- | :--- |
 | [Live Demos & Examples](EXAMPLES.md) | Real Web Studio screenshots, zero-dependency runnable Python demos, `studio.config.ts` customization recipes, and offline audit examples | [实机演示与示例](EXAMPLES.zh-CN.md) |
+| [Business Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) | Zero-conflict downstream business extension architecture (`apps/web/extensions/`, `VERONICA_EXTRA_MODULES_DIR`), `/ext/<slug>` pages, server-enforced HITL policy hooks, and upstream upgrade SOP | — |
+| [Workspace Plugins & Security Sandbox](PLUGIN_AND_SANDBOX_GUIDE.md) | `StudioPlugin` skill & artifact renderer protocol, `shell-echo/sandbox` integration, and autonomous sandbox execution loop | — |
 | [Architecture](ARCHITECTURE.md) | System layers, architecture diagrams, execution & reconciliation lifecycle, RBAC matrix, and storage invariants | [架构设计](ARCHITECTURE.zh-CN.md) |
 | [Quickstart](QUICKSTART.md) | Local zero-dependency Workbench (`/ui`), HTTP/ASGI server CLI, HTTP APIs, OpenAI proxy, MCP `stdio`, and test suites | [快速入门](QUICKSTART.zh-CN.md) |
 | [Deployment & Operations](DEPLOYMENT.md) | Docker Compose A3, PostgreSQL 18 persistence & Nonce durability, Kubernetes manifests, 3-phase Ed25519 rotation, backup & erasure semantics, probes | [部署与运维指南](DEPLOYMENT.zh-CN.md) |

@@ -109,6 +109,9 @@ jobs:
           tests.integration.test_production_readiness_verifier
           tests.integration.test_shared_state_and_distributed_nonces
           tests.integration.test_control_plane
+          tests.integration.test_realtime_streaming_and_protocols
+          tests.integration.test_sandbox_boundary
+          tests.integration.test_autonomous_sandbox_loop
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -326,10 +329,13 @@ jobs:
               'tests.integration.test_shared_state_and_distributed_nonces',
               'tests.integration.test_control_plane',
               'tests.integration.test_go_witness_cross_language',
+              'tests.integration.test_realtime_streaming_and_protocols',
+              'tests.integration.test_sandbox_boundary',
+              'tests.integration.test_autonomous_sandbox_loop',
           ]
           suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
           res = unittest.TextTestRunner(verbosity=2).run(suite)
-          if not res.wasSuccessful() or len(res.skipped) != 0 or res.testsRun < 20:
+          if not res.wasSuccessful() or len(res.skipped) != 0 or res.testsRun < 36:
               sys.stderr.write(f'FAIL: testsRun={res.testsRun} skipped={len(res.skipped)} failures={len(res.failures)} errors={len(res.errors)}\n')
               sys.exit(1)
           "

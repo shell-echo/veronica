@@ -749,6 +749,69 @@ class SandboxBoundaryIntegrationTest(unittest.TestCase):
         self.assertIsInstance(res['content'], str)
         self.assertTrue(res['content'].startswith('你好世界'))
 
+    def test_read_workspace_file_preview_cap_reads_large_binary_up_to_1mib(self) -> None:
+        """Preview reads with max_bytes up to 1 MiB stream intact across 160 KiB chunks and clamp safely."""
+        import base64
+        import shlex
+        from veronica.adapters.sandbox_boundary import (
+            MAX_PREVIEW_FILE_READ_BYTES,
+            ShellEchoSandboxAdapter,
+            _READ_CHUNK_RAW_BYTES,
+        )
+
+        # 400 KiB synthetic PNG-like binary payload (>256 KiB default tool cap, <1 MiB preview cap)
+        payload = b'\x89PNG\r\n\x1a\n' + (bytes(range(256)) * 1600)
+        self.assertGreater(len(payload), 256 * 1024)
+        self.assertLess(len(payload), MAX_PREVIEW_FILE_READ_BYTES)
+        calls: list[tuple[int, int]] = []
+
+        provider = ShellEchoSandboxAdapter(
+            base_url='http://127.0.0.1:1',
+            bearer_token='tok-test',
+        )
+
+        def fake_exec(ws_id: str, command: str, **kwargs: Any) -> dict:
+            tokens = shlex.split(command)
+            off = int(tokens[-2])
+            lim = int(tokens[-1])
+            calls.append((off, lim))
+            self.assertLessEqual(lim, _READ_CHUNK_RAW_BYTES)
+            chunk = payload[off : off + lim]
+            more = (off + lim) < len(payload)
+            stdout = json.dumps({
+                'path': tokens[-3],
+                'exists': True,
+                'size': len(payload),
+                'more': more,
+                'content_base64': base64.b64encode(chunk).decode('ascii'),
+            })
+            self.assertLess(len(stdout.encode('utf-8')), 256 * 1024)
+            return {'result': {'exit_code': 0, 'stdout': stdout, 'stderr': ''}}
+
+        provider.exec_in_workspace = fake_exec  # type: ignore[method-assign]
+        res = provider.read_workspace_file(
+            'ws-preview-bin',
+            '/mnt/user-data/workspace/chart.png',
+            max_bytes=MAX_PREVIEW_FILE_READ_BYTES,
+        )
+        self.assertEqual(len(calls), 3)
+        self.assertFalse(res['truncated'])
+        self.assertFalse(res['is_text'])
+        self.assertIsNone(res['content'])
+        self.assertEqual(base64.b64decode(res['content_base64']), payload)
+
+        # Oversized requests clamp to MAX_PREVIEW_FILE_READ_BYTES (1 MiB)
+        giant = b'\xff' * (MAX_PREVIEW_FILE_READ_BYTES + 1024)
+        payload = giant
+        calls.clear()
+        clamped = provider.read_workspace_file(
+            'ws-preview-bin',
+            '/mnt/user-data/workspace/giant.bin',
+            max_bytes=MAX_PREVIEW_FILE_READ_BYTES * 5,
+        )
+        self.assertTrue(clamped['truncated'])
+        self.assertEqual(len(base64.b64decode(clamped['content_base64'])), MAX_PREVIEW_FILE_READ_BYTES)
+
 
 if __name__ == '__main__':
     unittest.main()

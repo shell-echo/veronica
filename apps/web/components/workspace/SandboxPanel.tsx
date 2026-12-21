@@ -58,6 +58,13 @@ import {
   type FrameSnapshotInfo,
   type LiveConnectionGrant,
 } from '@/components/workspace/ComputerLiveViewer';
+import { FilePreviewPane } from '@/components/workspace/FilePreviewPane';
+import {
+  MAX_BINARY_PREVIEW_BYTES,
+  shouldRequestLargePreview,
+  utf8ByteLength,
+  utf8ToBase64,
+} from '@/lib/workspace/filePreview';
 
 interface SandboxHealth {
   provider?: string;
@@ -1518,8 +1525,9 @@ export function SandboxPanel({
     if (!targetSession) return;
     setBusyAction(`read:${entry.path}`);
     setErrorMsg(null);
+    const maxBytesParam = shouldRequestLargePreview(entry.path) ? `&max_bytes=${MAX_BINARY_PREVIEW_BYTES}` : '';
     const res = await apiJson<{ file?: SandboxFilePreview }>(
-      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files/content?path=${encodeURIComponent(entry.path)}`,
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files/content?path=${encodeURIComponent(entry.path)}${maxBytesParam}`,
     );
     if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
@@ -1528,6 +1536,42 @@ export function SandboxPanel({
       return;
     }
     setFilePreview(res.data.file);
+  };
+
+  const handleSaveFilePreview = async (
+    filePath: string,
+    nextContent: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute || isErased) {
+      return { ok: false, error: 'sandbox-session-readonly' };
+    }
+    const nextB64 = utf8ToBase64(nextContent);
+    const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files`, {
+      method: 'POST',
+      csrfToken,
+      headers: { [HITL_APPROVED_HEADER]: '1' },
+      body: { path: filePath, content_base64: nextB64 },
+    });
+    if (activeSessionRef.current !== targetSession) {
+      return { ok: false, error: 'session-changed' };
+    }
+    if (!res.ok) {
+      const err = res.error ?? `save-file-${res.status}`;
+      setErrorMsg(err);
+      return { ok: false, error: err };
+    }
+    setErrorMsg(null);
+    setFilePreview({
+      path: filePath,
+      size: utf8ByteLength(nextContent),
+      truncated: false,
+      is_text: true,
+      content: nextContent,
+      content_base64: nextB64,
+    });
+    await loadFiles(currentDir);
+    return { ok: true };
   };
 
   const handleDownloadPreview = () => {
@@ -2738,43 +2782,14 @@ export function SandboxPanel({
             )}
 
             {filePreview && (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-zinc-950 text-zinc-100">
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/90 px-3 py-1.5 font-mono text-[10.5px]">
-                  <span className="truncate font-medium text-zinc-100">
-                    {filePreview.path.split('/').pop()} ({formatBytes(filePreview.size)})
-                  </span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      className="h-6 border-zinc-700 bg-zinc-900 px-2 text-[10px] text-zinc-200 hover:bg-zinc-800"
-                      onClick={handleDownloadPreview}
-                    >
-                      <Download className="size-2.5" />
-                      {t('common.save')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-6 text-zinc-300 hover:bg-zinc-800"
-                      onClick={() => setFilePreview(null)}
-                    >
-                      <X className="size-3" />
-                    </Button>
-                  </div>
-                </div>
-                {filePreview.is_text && filePreview.content !== null ? (
-                  <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
-                    {filePreview.content}
-                  </pre>
-                ) : (
-                  <div className="flex min-h-0 flex-1 items-center justify-center p-4 text-center text-[11px] text-zinc-400">
-                    {t('workspace.sandbox.binaryPreviewHint')}
-                  </div>
-                )}
-              </div>
+              <FilePreviewPane
+                file={filePreview}
+                canEdit={Boolean(isConnected && sessionId && !isErased && canExecute)}
+                onSaveContent={handleSaveFilePreview}
+                onDownload={handleDownloadPreview}
+                onClose={() => setFilePreview(null)}
+                formatBytes={formatBytes}
+              />
             )}
           </div>
         </div>

@@ -37,6 +37,7 @@ WORKSPACE_ALLOWED_ROOTS = (
 MAX_EXEC_COMMAND_BYTES = 32 * 1024
 MAX_EXEC_TIMEOUT_SECONDS = 300
 MAX_FILE_READ_BYTES = 256 * 1024
+MAX_PREVIEW_FILE_READ_BYTES = 1024 * 1024
 # Bounded to 160 KiB raw (~218 KiB base64 JSON) per exec call so stdout stays
 # safely below shell-echo/sandbox's 256 KiB MaxExecOutputBytes ceiling.
 _READ_CHUNK_RAW_BYTES = 160 * 1024
@@ -1051,7 +1052,7 @@ class ShellEchoSandboxAdapter:
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         norm_path = normalize_sandbox_workspace_path(path)
-        limit = max(1, min(int(max_bytes), MAX_FILE_READ_BYTES))
+        limit = max(1, min(int(max_bytes), MAX_PREVIEW_FILE_READ_BYTES))
         py_script = '\n'.join([
             'import base64, json, os, stat, sys',
             'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',

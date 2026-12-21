@@ -79,6 +79,7 @@ from veronica.adapters.openai_gateway_boundary import (
 from veronica.adapters.sandbox_boundary import (
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
+    MAX_PREVIEW_FILE_READ_BYTES,
     SandboxBoundaryError,
     SandboxObservationPort,
     SandboxProviderPort,
@@ -9363,9 +9364,21 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
                     fpath = qs.get('path', [''])[0]
+                    raw_max_bytes = qs.get('max_bytes', [''])[0].strip()
+                    max_bytes = MAX_FILE_READ_BYTES
+                    if raw_max_bytes:
+                        try:
+                            parsed_max = int(raw_max_bytes)
+                        except ValueError as exc:
+                            raise ValueError('sandbox-invalid-max-bytes') from exc
+                        if parsed_max <= 0:
+                            raise ValueError('sandbox-invalid-max-bytes')
+                        max_bytes = min(parsed_max, MAX_PREVIEW_FILE_READ_BYTES)
                     self._send_json(
                         200,
-                        runtime.read_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                        runtime.read_session_sandbox_file(
+                            c_tenant, c_principal, parts[2], parts[5], path=fpath, max_bytes=max_bytes
+                        ),
                     )
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/files

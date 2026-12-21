@@ -26,6 +26,8 @@ from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple, runtime
 SANDBOX_BASE_URL_ENV_VAR = 'VERONICA_SANDBOX_BASE_URL'
 SANDBOX_TOKEN_ENV_VAR = 'VERONICA_SANDBOX_TOKEN'
 SANDBOX_TIMEOUT_ENV_VAR = 'VERONICA_SANDBOX_TIMEOUT_SECONDS'
+SANDBOX_NETWORK_POLICY_REF_ENV_VAR = 'VERONICA_SANDBOX_NETWORK_POLICY_REF'
+SANDBOX_LIVE_ALLOWED_HOSTS_ENV_VAR = 'VERONICA_SANDBOX_LIVE_ALLOWED_HOSTS'
 
 WORKSPACE_ALLOWED_ROOTS = (
     '/mnt/user-data/workspace',
@@ -45,6 +47,8 @@ MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
 _CAPABILITY_ID_RE = re.compile(r'^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$')
 _SAFE_SEGMENT_RE = re.compile(r'^[A-Za-z0-9._-]{1,128}$')
 _VALID_ACCESS_MODES = ('view', 'control')
+VALID_LIVE_PROTOCOL_PROFILES = ('product-terminal.v1', 'product-browser-live.v1', 'product-desktop.v1')
+MAX_FRAME_BYTES = 2 * 1024 * 1024
 
 
 class SandboxBoundaryError(RuntimeError):
@@ -157,6 +161,74 @@ def validate_sandbox_grant_url(url: str) -> str:
     return _validate_http_or_https_url(url, allow_query=True, error_prefix='sandbox-grant-url')
 
 
+def validate_live_protocol_profile(profile: str) -> str:
+    if not isinstance(profile, str) or profile.strip() not in VALID_LIVE_PROTOCOL_PROFILES:
+        raise ValueError('sandbox-invalid-protocol-profile')
+    return profile.strip()
+
+
+def validate_live_gateway_uri(
+    url: str,
+    protocol_profile: str,
+    *,
+    allowed_hosts: Optional[Sequence[str]] = None,
+) -> str:
+    """Validate upstream live connection gateway_uri (ws/wss for terminal, http/https for WebRTC).
+
+    Prevents connection ticket exfiltration by rejecting embedded creds, queries/fragments,
+    non-loopback plaintext schemes, disallowed IP ranges, and hosts outside `allowed_hosts`.
+    """
+    proto = validate_live_protocol_profile(protocol_profile)
+    raw = str(url or '').strip()
+    if not raw or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        raise ValueError('sandbox-live-gateway-invalid-url')
+    parsed = urllib.parse.urlparse(raw)
+    scheme = (parsed.scheme or '').lower()
+    host = (parsed.hostname or '').strip().lower()
+    allowed_schemes = ('ws', 'wss') if proto == 'product-terminal.v1' else ('http', 'https')
+    if scheme not in allowed_schemes or not host:
+        raise ValueError('sandbox-live-gateway-invalid-scheme')
+    if parsed.username or parsed.password:
+        raise ValueError('sandbox-live-gateway-must-not-embed-credentials')
+    if parsed.fragment or parsed.query:
+        raise ValueError('sandbox-live-gateway-query-or-fragment-disallowed')
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError('sandbox-live-gateway-invalid-port') from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise ValueError('sandbox-live-gateway-invalid-port')
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        ip_obj = None
+    if ip_obj is not None and (ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast):
+        raise ValueError('sandbox-live-gateway-disallowed-ip-range')
+    strict_loopback = host in ('127.0.0.1', 'localhost', '::1')
+    if scheme in ('http', 'ws') and not strict_loopback:
+        raise ValueError('sandbox-live-gateway-plaintext-requires-loopback-host')
+
+    if allowed_hosts is not None:
+        norm_entries = [h.strip().lower() for h in allowed_hosts if isinstance(h, str) and h.strip()]
+        host_permitted = False
+        for entry in norm_entries:
+            if ':' in entry and not entry.startswith('['):
+                exp_host, _, exp_port_s = entry.rpartition(':')
+                if exp_port_s.isdigit() and host == exp_host and port == int(exp_port_s):
+                    host_permitted = True
+                    break
+            elif host == entry:
+                host_permitted = True
+                break
+        if not host_permitted:
+            raise ValueError('sandbox-live-gateway-host-not-allowed')
+    elif ip_obj is not None and ip_obj.is_loopback and not strict_loopback:
+        raise ValueError('sandbox-live-gateway-disallowed-loopback-host')
+    elif ip_obj is not None and ip_obj.is_private and not ip_obj.is_loopback:
+        raise ValueError('sandbox-live-gateway-disallowed-private-ip')
+    return raw
+
+
 def _format_if_match(value: Optional[str | int]) -> Optional[str]:
     if value is None:
         return None
@@ -265,6 +337,59 @@ class SandboxProviderPort(Protocol):
         path: str,
         content_bytes: bytes,
     ) -> Dict[str, Any]: ...
+
+
+@runtime_checkable
+class SandboxObservationPort(Protocol):
+    """Optional observation & human-takeover extension port for same-surface frame capture, live PTY/WebRTC, and ControlLease."""
+
+    def capture_slot_frame(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        max_width: int = 1280,
+        fmt: str = 'png',
+        surface: str = 'auto',
+        target_id: Optional[str] = None,
+        if_none_match: Optional[str] = None,
+    ) -> Dict[str, Any]: ...
+
+    def issue_live_connection(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        protocol_profile: str,
+        access_mode: str = 'view',
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        expires_in_seconds: Optional[int] = None,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+    ) -> Dict[str, Any]: ...
+
+    def revoke_live_connection(self, connection_id: str) -> Dict[str, Any]: ...
+
+    def acquire_control_lease(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        ttl_seconds: int = 30,
+        force: bool = False,
+    ) -> Dict[str, Any]: ...
+
+    def renew_control_lease(self, control_lease_id: str, *, ttl_seconds: int = 30) -> Dict[str, Any]: ...
+
+    def release_control_lease(self, control_lease_id: str) -> Dict[str, Any]: ...
+
+    def list_network_policies(self) -> List[Dict[str, Any]]: ...
 
 
 class UnconfiguredSandboxAdapter:
@@ -377,6 +502,61 @@ class UnconfiguredSandboxAdapter:
     ) -> Dict[str, Any]:
         return self._fail()
 
+    def capture_slot_frame(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        max_width: int = 1280,
+        fmt: str = 'png',
+        surface: str = 'auto',
+        target_id: Optional[str] = None,
+        if_none_match: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def issue_live_connection(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        protocol_profile: str,
+        access_mode: str = 'view',
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        expires_in_seconds: Optional[int] = None,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def revoke_live_connection(self, connection_id: str) -> Dict[str, Any]:
+        return self._fail()
+
+    def acquire_control_lease(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        ttl_seconds: int = 30,
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def renew_control_lease(self, control_lease_id: str, *, ttl_seconds: int = 30) -> Dict[str, Any]:
+        return self._fail()
+
+    def release_control_lease(self, control_lease_id: str) -> Dict[str, Any]:
+        return self._fail()
+
+    def list_network_policies(self) -> List[Dict[str, Any]]:
+        return []
+
 
 class ShellEchoSandboxAdapter:
     """Pure-stdlib HTTP client for shell-echo/sandbox Composable Workspaces API."""
@@ -387,10 +567,20 @@ class ShellEchoSandboxAdapter:
         *,
         bearer_token: Optional[str] = None,
         timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
+        network_policy_ref: Optional[str] = None,
+        live_allowed_hosts: Optional[Sequence[str]] = None,
     ) -> None:
         self._base_url = validate_sandbox_base_url(base_url)
         self._bearer_token = (bearer_token or '').strip() or None
         self._timeout = max(5.0, min(float(timeout_seconds), float(MAX_EXEC_TIMEOUT_SECONDS) + 15.0))
+        cleaned_np = (network_policy_ref or '').strip()
+        self._network_policy_ref: Optional[str] = validate_sandbox_capability(cleaned_np) if cleaned_np else None
+        base_host = (urllib.parse.urlparse(self._base_url).hostname or '').strip().lower()
+        hosts = [base_host] if base_host else []
+        for extra_h in live_allowed_hosts or ():
+            if isinstance(extra_h, str) and extra_h.strip():
+                hosts.append(extra_h.strip().lower())
+        self._live_allowed_hosts: Tuple[str, ...] = tuple(dict.fromkeys(hosts))
 
     @property
     def base_url(self) -> str:
@@ -470,9 +660,17 @@ class ShellEchoSandboxAdapter:
             code = (
                 'sandbox-not-found'
                 if exc.code == 404
-                else ('sandbox-conflict' if exc.code in (409, 412) else 'sandbox-upstream-error')
+                else (
+                    'sandbox-conflict'
+                    if exc.code in (409, 412)
+                    else (
+                        'sandbox-slot-not-observable'
+                        if exc.code == 422
+                        else ('sandbox-rate-limited' if exc.code == 429 else 'sandbox-upstream-error')
+                    )
+                )
             )
-            status_out = exc.code if exc.code in (400, 404, 409, 412, 429) else 502
+            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429) else 502
             raise SandboxBoundaryError(status_out, code, detail) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SandboxBoundaryError(502, 'sandbox-unreachable', 'sandbox upstream unreachable') from exc
@@ -507,10 +705,13 @@ class ShellEchoSandboxAdapter:
         cap_list = [validate_sandbox_capability(c) for c in capabilities]
         if not cap_list:
             cap_list = ['coding']
+        body: Dict[str, Any] = {'id': ws_id, 'capabilities': cap_list}
+        if self._network_policy_ref:
+            body['network_policy_ref'] = self._network_policy_ref
         data, resp_headers = self._request(
             'POST',
             '/composable/workspaces',
-            body={'id': ws_id, 'capabilities': cap_list},
+            body=body,
         )
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-workspace-payload')
@@ -913,6 +1114,263 @@ class ShellEchoSandboxAdapter:
             'sha256': hashlib.sha256(raw).hexdigest(),
         }
 
+    def capture_slot_frame(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        max_width: int = 1280,
+        fmt: str = 'png',
+        surface: str = 'auto',
+        target_id: Optional[str] = None,
+        if_none_match: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        slot_cap = validate_sandbox_capability(slot)
+        if isinstance(max_width, bool) or not isinstance(max_width, int) or not (64 <= max_width <= 1920):
+            raise ValueError('sandbox-frame-invalid-max-width')
+        fmt_norm = str(fmt or 'png').strip().lower()
+        if fmt_norm not in ('png', 'webp'):
+            raise ValueError('sandbox-frame-invalid-format')
+        surf_norm = str(surface or 'auto').strip().lower()
+        if surf_norm not in ('auto', 'desktop_display', 'browser_page'):
+            raise ValueError('sandbox-frame-invalid-surface')
+        params: List[Tuple[str, str]] = [
+            ('max_width', str(max_width)),
+            ('format', fmt_norm),
+            ('surface', surf_norm),
+        ]
+        if expected_generation is not None:
+            if isinstance(expected_generation, bool) or not isinstance(expected_generation, int) or expected_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-generation')
+            params.append(('expected_generation', str(expected_generation)))
+        if expected_slot_generation is not None:
+            if isinstance(expected_slot_generation, bool) or not isinstance(expected_slot_generation, int) or expected_slot_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-slot-generation')
+            params.append(('expected_slot_generation', str(expected_slot_generation)))
+        if target_id is not None and str(target_id).strip():
+            params.append(('target_id', validate_sandbox_segment(str(target_id).strip(), 'sandbox-invalid-target-id')))
+
+        path = (
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(slot_cap, safe="")}/frame?{urllib.parse.urlencode(params)}'
+        )
+        req_headers: Dict[str, str] = {
+            'Accept': 'image/webp' if fmt_norm == 'webp' else 'image/png',
+            'User-Agent': 'veronica-sandbox-boundary/1',
+        }
+        if self._bearer_token:
+            req_headers['Authorization'] = f'Bearer {self._bearer_token}'
+        if if_none_match is not None and str(if_none_match).strip():
+            req_headers['If-None-Match'] = str(if_none_match).strip()
+
+        req = urllib.request.Request(f'{self._base_url}{path}', headers=req_headers, method='GET')
+        eff_timeout = min(self._timeout, 20.0)
+
+        def _build_frame(status_code: int, raw_bytes: bytes, hdrs: Dict[str, str]) -> Dict[str, Any]:
+            ct = hdrs.get('content-type', '').split(';', 1)[0].strip().lower()
+            resolved_fmt = 'webp' if ct == 'image/webp' else ('png' if ct == 'image/png' else fmt_norm)
+            return {
+                'data_bytes': raw_bytes,
+                'content_type': ct or f'image/{resolved_fmt}',
+                'format': resolved_fmt,
+                'generation': int(hdrs.get('x-sandbox-generation') or 0),
+                'slot_generation': int(hdrs.get('x-sandbox-slot-generation') or 0),
+                'frame_seq': int(hdrs.get('x-sandbox-frame-seq') or 0),
+                'captured_at': hdrs.get('x-sandbox-captured-at', ''),
+                'etag': hdrs.get('etag') or '',
+                'not_modified': status_code == 304,
+                'surface': hdrs.get('x-sandbox-frame-surface', ''),
+                'width': int(hdrs.get('x-sandbox-frame-width') or 0),
+                'height': int(hdrs.get('x-sandbox-frame-height') or 0),
+                'target_id': hdrs.get('x-sandbox-target-id') or None,
+            }
+
+        try:
+            with _NO_REDIRECT_OPENER.open(req, timeout=eff_timeout) as resp:
+                resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                raw = resp.read(MAX_FRAME_BYTES + 1)
+                if len(raw) > MAX_FRAME_BYTES:
+                    raise SandboxBoundaryError(502, 'sandbox-frame-too-large', 'captured frame exceeds 2 MiB ceiling')
+                return _build_frame(resp.status, raw, resp_headers)
+        except SandboxBoundaryError:
+            raise
+        except urllib.error.HTTPError as exc:
+            resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
+            if exc.code == 304:
+                try:
+                    exc.close()
+                except Exception:
+                    pass
+                return _build_frame(304, b'', resp_headers)
+            err_body = b''
+            try:
+                err_body = exc.read(65536)
+            except Exception:
+                pass
+            finally:
+                try:
+                    exc.close()
+                except Exception:
+                    pass
+            detail = f'sandbox-http-{exc.code}'
+            if err_body:
+                try:
+                    parsed_err = json.loads(err_body.decode('utf-8', errors='replace'))
+                    if isinstance(parsed_err, dict):
+                        detail = str(parsed_err.get('message') or parsed_err.get('error') or parsed_err.get('code') or detail)
+                except Exception:
+                    pass
+            if exc.code in (301, 302, 303, 307, 308):
+                raise SandboxBoundaryError(502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected') from exc
+            if exc.code in (401, 403):
+                raise SandboxBoundaryError(502, 'sandbox-upstream-auth-failed', 'sandbox upstream authentication rejected') from exc
+            code = (
+                'sandbox-not-found'
+                if exc.code == 404
+                else (
+                    'sandbox-conflict'
+                    if exc.code in (409, 412)
+                    else (
+                        'sandbox-slot-not-observable'
+                        if exc.code == 422
+                        else ('sandbox-rate-limited' if exc.code == 429 else 'sandbox-upstream-error')
+                    )
+                )
+            )
+            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429) else 502
+            raise SandboxBoundaryError(status_out, code, detail) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SandboxBoundaryError(502, 'sandbox-unreachable', 'sandbox upstream unreachable') from exc
+
+    def issue_live_connection(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        protocol_profile: str,
+        access_mode: str = 'view',
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        expires_in_seconds: Optional[int] = None,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        slot_cap = validate_sandbox_capability(slot)
+        proto = validate_live_protocol_profile(protocol_profile)
+        mode = validate_sandbox_access_mode(access_mode) or 'view'
+        body: Dict[str, Any] = {'protocol_profile': proto, 'access_mode': mode}
+        if expected_generation is not None:
+            if isinstance(expected_generation, bool) or not isinstance(expected_generation, int) or expected_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-generation')
+            body['expected_generation'] = expected_generation
+        if expected_slot_generation is not None:
+            if isinstance(expected_slot_generation, bool) or not isinstance(expected_slot_generation, int) or expected_slot_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-slot-generation')
+            body['expected_slot_generation'] = expected_slot_generation
+        if expires_in_seconds is not None:
+            if isinstance(expires_in_seconds, bool) or not isinstance(expires_in_seconds, int) or not (10 <= expires_in_seconds <= 300):
+                raise ValueError('sandbox-invalid-expires-in-seconds')
+            body['expires_in_seconds'] = expires_in_seconds
+        if control_lease_id is not None and str(control_lease_id).strip():
+            body['control_lease_id'] = validate_sandbox_segment(str(control_lease_id).strip(), 'sandbox-invalid-control-lease-id')
+        if control_lease_ttl_seconds is not None:
+            if isinstance(control_lease_ttl_seconds, bool) or not isinstance(control_lease_ttl_seconds, int) or not (5 <= control_lease_ttl_seconds <= 120):
+                raise ValueError('sandbox-invalid-control-lease-ttl')
+            body['control_lease_ttl_seconds'] = control_lease_ttl_seconds
+        if takeover:
+            body['takeover'] = True
+
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(slot_cap, safe="")}/connections',
+            body=body,
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-connection-payload')
+        out = dict(data)
+        raw_gw = out.get('gateway_uri')
+        if not isinstance(raw_gw, str) or not raw_gw.strip():
+            raise SandboxBoundaryError(502, 'sandbox-invalid-connection-gateway-uri')
+        try:
+            out['gateway_uri'] = validate_live_gateway_uri(raw_gw, proto, allowed_hosts=self._live_allowed_hosts)
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-unsafe-connection-gateway-uri', str(exc)) from exc
+        return out
+
+    def revoke_live_connection(self, connection_id: str) -> Dict[str, Any]:
+        cid = validate_sandbox_segment(connection_id, 'sandbox-invalid-connection-id')
+        data, _ = self._request('DELETE', f'/composable/connections/{urllib.parse.quote(cid, safe="")}')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-connection-revoke-payload')
+        return dict(data)
+
+    def acquire_control_lease(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        ttl_seconds: int = 30,
+        force: bool = False,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        slot_cap = validate_sandbox_capability(slot)
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not (5 <= ttl_seconds <= 120):
+            raise ValueError('sandbox-invalid-control-lease-ttl')
+        body: Dict[str, Any] = {'ttl_seconds': ttl_seconds}
+        if expected_generation is not None:
+            if isinstance(expected_generation, bool) or not isinstance(expected_generation, int) or expected_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-generation')
+            body['expected_generation'] = expected_generation
+        if expected_slot_generation is not None:
+            if isinstance(expected_slot_generation, bool) or not isinstance(expected_slot_generation, int) or expected_slot_generation <= 0:
+                raise ValueError('sandbox-invalid-expected-slot-generation')
+            body['expected_slot_generation'] = expected_slot_generation
+        if force:
+            body['force'] = True
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(slot_cap, safe="")}/control-leases',
+            body=body,
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-control-lease-payload')
+        return dict(data)
+
+    def renew_control_lease(self, control_lease_id: str, *, ttl_seconds: int = 30) -> Dict[str, Any]:
+        lid = validate_sandbox_segment(control_lease_id, 'sandbox-invalid-control-lease-id')
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not (5 <= ttl_seconds <= 120):
+            raise ValueError('sandbox-invalid-control-lease-ttl')
+        data, _ = self._request(
+            'POST',
+            f'/composable/control-leases/{urllib.parse.quote(lid, safe="")}/renew',
+            body={'ttl_seconds': ttl_seconds},
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-control-lease-renew-payload')
+        return dict(data)
+
+    def release_control_lease(self, control_lease_id: str) -> Dict[str, Any]:
+        lid = validate_sandbox_segment(control_lease_id, 'sandbox-invalid-control-lease-id')
+        data, _ = self._request('DELETE', f'/composable/control-leases/{urllib.parse.quote(lid, safe="")}')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-control-lease-release-payload')
+        return dict(data)
+
+    def list_network_policies(self) -> List[Dict[str, Any]]:
+        data, _ = self._request('GET', '/composable/network-policies')
+        if not isinstance(data, list):
+            return []
+        return [dict(item) for item in data if isinstance(item, dict)]
+
 
 def build_default_sandbox_provider_from_env() -> SandboxProviderPort:
     """Build ShellEchoSandboxAdapter from env vars, or fail-closed UnconfiguredSandboxAdapter."""
@@ -927,4 +1385,13 @@ def build_default_sandbox_provider_from_env() -> SandboxProviderPort:
             timeout_sec = float(raw_timeout)
         except ValueError:
             timeout_sec = DEFAULT_HTTP_TIMEOUT_SECONDS
-    return ShellEchoSandboxAdapter(base_url, bearer_token=token, timeout_seconds=timeout_sec)
+    network_policy_ref = os.environ.get(SANDBOX_NETWORK_POLICY_REF_ENV_VAR, '').strip() or None
+    raw_live_hosts = os.environ.get(SANDBOX_LIVE_ALLOWED_HOSTS_ENV_VAR, '').strip()
+    live_allowed_hosts = [h.strip() for h in raw_live_hosts.split(',') if h.strip()] if raw_live_hosts else None
+    return ShellEchoSandboxAdapter(
+        base_url,
+        bearer_token=token,
+        timeout_seconds=timeout_sec,
+        network_policy_ref=network_policy_ref,
+        live_allowed_hosts=live_allowed_hosts,
+    )

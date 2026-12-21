@@ -1,5 +1,5 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
-import { veronicaTenantRequest } from '@/server/veronica/client';
+import { veronicaTenantRawRequest, veronicaTenantRequest } from '@/server/veronica/client';
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
 import {
   findGatedToolsForTenantRoute,
@@ -78,7 +78,43 @@ async function handle(request: Request, context: RouteContext) {
     extraHeaders['X-Veronica-Work-Order-Id'] = woHeader;
   }
 
+  const isBinaryComputerAsset =
+    method === 'GET' &&
+    segments.length === 6 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'computer' &&
+    segments[4] === 'assets';
+
   try {
+    if (isBinaryComputerAsset) {
+      const rawUpstream = await veronicaTenantRawRequest(identity, method, subPathWithQuery, {
+        signal: request.signal,
+        extraHeaders,
+      });
+      if (rawUpstream.ok && (rawUpstream.contentType === 'image/png' || rawUpstream.contentType === 'image/webp')) {
+        return new Response(rawUpstream.body, {
+          status: rawUpstream.status,
+          headers: {
+            'Content-Type': rawUpstream.contentType,
+            'Cache-Control': 'no-store, private',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+      const errText = new TextDecoder('utf-8', { fatal: false }).decode(rawUpstream.body);
+      let errJson: unknown = { error: `asset-upstream-${rawUpstream.status}` };
+      try {
+        if (errText.trim()) errJson = JSON.parse(errText);
+      } catch {
+        // fallback error object
+      }
+      return Response.json(errJson, {
+        status: rawUpstream.ok ? 502 : rawUpstream.status,
+        headers: { 'Cache-Control': 'no-store, private' },
+      });
+    }
+
     const upstream = await veronicaTenantRequest(identity, method, subPathWithQuery, body, {
       signal: request.signal,
       extraHeaders,

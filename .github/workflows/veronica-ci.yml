@@ -112,6 +112,7 @@ jobs:
           tests.integration.test_realtime_streaming_and_protocols
           tests.integration.test_sandbox_boundary
           tests.integration.test_autonomous_sandbox_loop
+          tests.integration.test_computer_replay_and_guard
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -332,6 +333,7 @@ jobs:
               'tests.integration.test_realtime_streaming_and_protocols',
               'tests.integration.test_sandbox_boundary',
               'tests.integration.test_autonomous_sandbox_loop',
+              'tests.integration.test_computer_replay_and_guard',
           ]
           suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
           res = unittest.TextTestRunner(verbosity=2).run(suite)

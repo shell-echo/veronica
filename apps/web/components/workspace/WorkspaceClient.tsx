@@ -727,6 +727,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           } else if (ev.event === 'context_compacted' || ev.json.event_type === 'context_compacted') {
             const count = typeof payload.compacted_messages === 'number' ? payload.compacted_messages : 0;
             if (count > 0) setCompactedMessages((prev) => prev + count);
+          } else if (ev.event === 'loop_warning' || ev.json.event_type === 'loop_warning') {
+            const guidance = typeof payload.guidance === 'string' ? payload.guidance : '';
+            if (guidance) setBannerInfo(guidance);
+          } else if (ev.event === 'loop_blocked' || ev.json.event_type === 'loop_blocked') {
+            const guidance = typeof payload.guidance === 'string' ? payload.guidance : 'Repeated tool failure loop blocked.';
+            setBannerError(guidance);
+            setExecutionStage('idle');
           } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
             setExecutionStage('done');
             const mr = payload.model_resolution as Record<string, unknown> | undefined;

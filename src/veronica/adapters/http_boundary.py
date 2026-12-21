@@ -195,6 +195,24 @@ class HttpAdapterResponse:
         )
 
     @classmethod
+    def bytes_response(
+        cls,
+        status_code: int,
+        raw: bytes,
+        content_type: str,
+        *,
+        extra_headers: Tuple[Tuple[str, str], ...] = (),
+    ) -> 'HttpAdapterResponse':
+        return cls(
+            status_code=status_code,
+            headers=(
+                ('content-type', content_type),
+                ('content-length', str(len(raw))),
+            ) + tuple(extra_headers),
+            body=raw,
+        )
+
+    @classmethod
     def empty_response(
         cls,
         status_code: int,
@@ -578,6 +596,74 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.list_session_sandbox_files(c_tenant, c_principal, parts[2], parts[5], path=fpath),
+                )
+            if (
+                len(parts) == 9
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'assets'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                raw_img, ct, meta = self._runtime.read_session_computer_asset(
+                    c_tenant, c_principal, parts[2], parts[5], parts[8]
+                )
+                return HttpAdapterResponse.bytes_response(
+                    200,
+                    raw_img,
+                    ct,
+                    extra_headers=(
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('x-veronica-asset-sha256', str(meta.get('sha256') or '')),
+                    ),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'timeline'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
+                try:
+                    after_seq = int(qs.get('after_seq', ['0'])[0])
+                    limit_val = int(qs.get('limit', ['200'])[0])
+                except ValueError:
+                    return HttpAdapterResponse.json_response(400, {'error': 'computer-timeline-invalid-query-params'})
+                q_text = qs.get('q', [''])[0] or None
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_session_computer_timeline(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        parts[5],
+                        after_seq=after_seq,
+                        limit=limit_val,
+                        query=q_text,
+                    ),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_session_computer(c_tenant, c_principal, parts[2], parts[5]),
                 )
             if (
                 len(parts) == 7
@@ -1083,6 +1169,63 @@ class MultiTenantAsgiAdapter:
                 and parts[1] == 'tenants'
                 and parts[3] == 'agent'
                 and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'frame'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.capture_session_computer_frame(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'connections'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.issue_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'control'
+                and parts[9] == 'renew'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.renew_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8], payload),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'control'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
                 and parts[6] == 'sandbox'
                 and parts[7] == 'grants'
             ):
@@ -1161,7 +1304,31 @@ class MultiTenantAsgiAdapter:
             and parts[6] == 'sandbox'
             and parts[7] == 'grants'
         )
-        if not (is_session_delete or is_sandbox_delete or is_sandbox_grant_delete):
+        is_computer_connection_delete = (
+            len(parts) == 9
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'sessions'
+            and parts[6] == 'computer'
+            and parts[7] == 'connections'
+        )
+        is_computer_control_delete = (
+            len(parts) == 9
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'agent'
+            and parts[4] == 'sessions'
+            and parts[6] == 'computer'
+            and parts[7] == 'control'
+        )
+        if not (
+            is_session_delete
+            or is_sandbox_delete
+            or is_sandbox_grant_delete
+            or is_computer_connection_delete
+            or is_computer_control_delete
+        ):
             return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
@@ -1185,6 +1352,10 @@ class MultiTenantAsgiAdapter:
                 res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
             elif is_sandbox_delete:
                 res = self._runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
+            elif is_computer_connection_delete:
+                res = self._runtime.revoke_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], parts[8])
+            elif is_computer_control_delete:
+                res = self._runtime.release_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8])
             else:
                 res = self._runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
             return HttpAdapterResponse.json_response(200, res)

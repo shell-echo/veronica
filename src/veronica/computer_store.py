@@ -1,0 +1,826 @@
+"""Persistent per-tenant AI Computer Timeline, Frame Asset Store, Leases, and BP03R2 Erasure Jobs.
+
+Zero external dependencies (Python stdlib sqlite3 + pathlib).
+Design invariants:
+  - Single authoritative event timeline (`computer_events`) with monotonic `seq` per session.
+  - Bounded frame asset store (`computer_assets`) with strict tenant/session/principal ownership
+    verification, path confinement, and automatic FIFO retention eviction.
+  - Durable lease registry (`computer_leases`) tracking active live connections, exclusive
+    `control_lease` human takeover locks, and web slot grants across runtime restarts.
+  - Fail-closed secret redaction before persisting any event payload.
+  - BP03R2 full-tree session erasure with `PRAGMA secure_delete = ON`, disk asset shredding,
+    epoch bump fencing, and recoverable `computer_erasure_jobs` if sandbox cleanup is deferred.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import sqlite3
+import threading
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+
+MAX_ASSETS_PER_SESSION = 120
+MAX_ASSET_BYTES_PER_SESSION = 32 * 1024 * 1024
+MAX_SINGLE_ASSET_BYTES = 2 * 1024 * 1024
+MAX_TIMELINE_PAGE_LIMIT = 500
+MAX_SUMMARY_CHARS = 320
+MAX_PAYLOAD_STRING_CHARS = 4096
+
+_SECRET_KEY_RE = re.compile(
+    r'(?i)(token|secret|password|passwd|authorization|api[_-]?key|ticket|cookie|private[_-]?key|credential|bearer)'
+)
+_SECRET_VALUE_PATTERNS = (
+    re.compile(r'(?i)\b(bearer|ticket|basic)\s+[A-Za-z0-9._~+/=-]{8,}'),
+    re.compile(r'(?i)\b(authorization|cookie|set-cookie)\s*:\s*[^\r\n;,]{4,}'),
+    re.compile(r'(?i)\b(api[_-]?key|token|secret|password|passwd|access[_-]?token|connection[_-]?ticket)\s*[=:]\s*["\']?[^\s"\'&;]{4,}'),
+    re.compile(r'\b(?:sk|sbx|ghp|gho|glpat|xoxb|xoxp)-[A-Za-z0-9._-]{12,}'),
+    re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'),
+)
+_SAFE_ASSET_ID_RE = re.compile(r'^[A-Za-z0-9._-]{4,96}$')
+
+
+def _redact_text(text: str) -> str:
+    out = text
+    for pat in _SECRET_VALUE_PATTERNS:
+        out = pat.sub('[REDACTED]', out)
+    return out
+
+
+def _redact_payload(value: Any, *, depth: int = 0) -> Any:
+    if depth > 6:
+        return '[truncated]'
+    if isinstance(value, dict):
+        out: Dict[str, Any] = {}
+        for k, v in list(value.items())[:64]:
+            ks = str(k)
+            if _SECRET_KEY_RE.search(ks):
+                out[ks] = '[REDACTED]'
+            else:
+                out[ks] = _redact_payload(v, depth=depth + 1)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_redact_payload(item, depth=depth + 1) for item in value[:64]]
+    if isinstance(value, str):
+        cleaned = _redact_text(value)
+        if len(cleaned) > MAX_PAYLOAD_STRING_CHARS:
+            return cleaned[:MAX_PAYLOAD_STRING_CHARS] + '...[truncated]'
+        return cleaned
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return _redact_text(str(value))[:512]
+
+
+def _session_dir_slug(session_id: str) -> str:
+    return hashlib.sha256(session_id.encode('utf-8')).hexdigest()[:24]
+
+
+class ComputerTimelineStore:
+    """Thread-safe per-tenant SQLite store for AI Computer timelines, keyframes, and takeover leases."""
+
+    def __init__(self, tenant_dir: Path, tenant_id: str) -> None:
+        self._tenant_dir = Path(tenant_dir)
+        self._tenant_id = str(tenant_id)
+        self._db_path = self._tenant_dir / 'computer_timeline.sqlite'
+        self._assets_dir = (self._tenant_dir / 'computer_assets').resolve()
+        self._lock = threading.RLock()
+        self._closed = False
+        self._tenant_dir.mkdir(parents=True, exist_ok=True)
+        self._assets_dir.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._init_schema()
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            self._conn.execute('PRAGMA journal_mode = WAL')
+            self._conn.execute('PRAGMA synchronous = NORMAL')
+            self._conn.execute('PRAGMA foreign_keys = ON')
+            self._conn.execute('PRAGMA secure_delete = ON')
+            self._conn.execute('PRAGMA busy_timeout = 5000')
+            self._conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS computer_sessions (
+                    session_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL,
+                    epoch INTEGER NOT NULL DEFAULT 1,
+                    next_seq INTEGER NOT NULL DEFAULT 0,
+                    erased INTEGER NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS computer_events (
+                    event_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    seq INTEGER NOT NULL,
+                    epoch INTEGER NOT NULL,
+                    branch_leaf_id TEXT NOT NULL DEFAULT '',
+                    turn_id TEXT NOT NULL DEFAULT '',
+                    run_id TEXT NOT NULL DEFAULT '',
+                    kind TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    summary TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    asset_id TEXT NOT NULL DEFAULT '',
+                    created_at REAL NOT NULL,
+                    UNIQUE(session_id, seq)
+                );
+                CREATE INDEX IF NOT EXISTS idx_computer_events_sess_seq
+                    ON computer_events(session_id, seq);
+
+                CREATE TABLE IF NOT EXISTS computer_assets (
+                    asset_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    content_type TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    byte_size INTEGER NOT NULL,
+                    width INTEGER NOT NULL DEFAULT 0,
+                    height INTEGER NOT NULL DEFAULT 0,
+                    surface TEXT NOT NULL DEFAULT '',
+                    slot TEXT NOT NULL DEFAULT '',
+                    frame_seq INTEGER NOT NULL DEFAULT 0,
+                    rel_path TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_computer_assets_sess_created
+                    ON computer_assets(session_id, created_at);
+
+                CREATE TABLE IF NOT EXISTS computer_leases (
+                    lease_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    lease_kind TEXT NOT NULL,
+                    slot TEXT NOT NULL,
+                    access_mode TEXT NOT NULL,
+                    control_fence INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    expires_at REAL NOT NULL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_computer_leases_sess_kind
+                    ON computer_leases(session_id, lease_kind, status);
+
+                CREATE TABLE IF NOT EXISTS computer_erasure_jobs (
+                    job_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    pending_refs_json TEXT NOT NULL,
+                    last_error TEXT NOT NULL DEFAULT '',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """
+            )
+            self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            if not self._closed:
+                self._closed = True
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+
+    def _ensure_session_row_locked(
+        self,
+        session_id: str,
+        *,
+        principal_id: str,
+        workspace_id: str,
+    ) -> sqlite3.Row:
+        row = self._conn.execute(
+            'SELECT * FROM computer_sessions WHERE session_id = ?',
+            (session_id,),
+        ).fetchone()
+        if row is not None:
+            if int(row['erased']) != 0:
+                raise PermissionError('computer-session-erased')
+            return row
+        now = time.time()
+        self._conn.execute(
+            """
+            INSERT INTO computer_sessions (session_id, tenant_id, principal_id, workspace_id, epoch, next_seq, erased, updated_at)
+            VALUES (?, ?, ?, ?, 1, 0, 0, ?)
+            """,
+            (session_id, self._tenant_id, principal_id, workspace_id, now),
+        )
+        return self._conn.execute(
+            'SELECT * FROM computer_sessions WHERE session_id = ?',
+            (session_id,),
+        ).fetchone()
+
+    def append_event(
+        self,
+        *,
+        session_id: str,
+        principal_id: str,
+        workspace_id: str,
+        kind: str,
+        actor: str,
+        summary: str,
+        payload: Optional[Dict[str, Any]] = None,
+        branch_leaf_id: str = '',
+        turn_id: str = '',
+        run_id: str = '',
+        asset_id: str = '',
+    ) -> Dict[str, Any]:
+        with self._lock:
+            sess = self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            next_seq = int(sess['next_seq']) + 1
+            epoch = int(sess['epoch'])
+            now = time.time()
+            ev_id = f'cev-{secrets.token_hex(12)}'
+            clean_summary = _redact_text(str(summary or kind).strip())[:MAX_SUMMARY_CHARS]
+            safe_payload = _redact_payload(payload or {})
+            payload_json = json.dumps(safe_payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            self._conn.execute(
+                'UPDATE computer_sessions SET next_seq = ?, updated_at = ? WHERE session_id = ?',
+                (next_seq, now, session_id),
+            )
+            self._conn.execute(
+                """
+                INSERT INTO computer_events (
+                    event_id, session_id, tenant_id, seq, epoch, branch_leaf_id,
+                    turn_id, run_id, kind, actor, summary, payload_json, asset_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ev_id,
+                    session_id,
+                    self._tenant_id,
+                    next_seq,
+                    epoch,
+                    str(branch_leaf_id or '')[:128],
+                    str(turn_id or '')[:128],
+                    str(run_id or '')[:128],
+                    str(kind)[:64],
+                    str(actor)[:64],
+                    clean_summary,
+                    payload_json,
+                    str(asset_id or '')[:96],
+                    now,
+                ),
+            )
+            self._conn.commit()
+            return {
+                'event_id': ev_id,
+                'session_id': session_id,
+                'tenant_id': self._tenant_id,
+                'seq': next_seq,
+                'epoch': epoch,
+                'branch_leaf_id': str(branch_leaf_id or '')[:128],
+                'turn_id': str(turn_id or '')[:128],
+                'run_id': str(run_id or '')[:128],
+                'kind': str(kind)[:64],
+                'actor': str(actor)[:64],
+                'summary': clean_summary,
+                'payload': safe_payload,
+                'asset_id': str(asset_id or '')[:96],
+                'created_at': now,
+            }
+
+    def list_timeline(
+        self,
+        *,
+        session_id: str,
+        after_seq: int = 0,
+        limit: int = 200,
+        query: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        lim = max(1, min(int(limit), MAX_TIMELINE_PAGE_LIMIT))
+        after = max(0, int(after_seq))
+        q = (query or '').strip().lower()
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT epoch, next_seq, erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) != 0:
+                raise PermissionError('computer-session-erased')
+            if q:
+                like = f'%{q}%'
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM computer_events
+                    WHERE session_id = ? AND seq > ?
+                      AND (LOWER(kind) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(payload_json) LIKE ?)
+                    ORDER BY seq ASC
+                    LIMIT ?
+                    """,
+                    (session_id, after, like, like, like, lim + 1),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM computer_events
+                    WHERE session_id = ? AND seq > ?
+                    ORDER BY seq ASC
+                    LIMIT ?
+                    """,
+                    (session_id, after, lim + 1),
+                ).fetchall()
+            has_more = len(rows) > lim
+            rows = rows[:lim]
+            events: List[Dict[str, Any]] = []
+            for r in rows:
+                try:
+                    parsed_payload = json.loads(r['payload_json'])
+                except Exception:
+                    parsed_payload = {}
+                events.append({
+                    'event_id': r['event_id'],
+                    'session_id': r['session_id'],
+                    'seq': int(r['seq']),
+                    'epoch': int(r['epoch']),
+                    'branch_leaf_id': r['branch_leaf_id'],
+                    'turn_id': r['turn_id'],
+                    'run_id': r['run_id'],
+                    'kind': r['kind'],
+                    'actor': r['actor'],
+                    'summary': r['summary'],
+                    'payload': parsed_payload,
+                    'asset_id': r['asset_id'] or None,
+                    'created_at': float(r['created_at']),
+                })
+            return {
+                'session_id': session_id,
+                'epoch': int(sess['epoch']) if sess is not None else 1,
+                'latest_seq': int(sess['next_seq']) if sess is not None else 0,
+                'has_more': has_more,
+                'events': events,
+            }
+
+    def save_frame_asset(
+        self,
+        *,
+        session_id: str,
+        principal_id: str,
+        workspace_id: str,
+        data_bytes: bytes,
+        content_type: str,
+        slot: str,
+        surface: str = '',
+        width: int = 0,
+        height: int = 0,
+        frame_seq: int = 0,
+    ) -> Dict[str, Any]:
+        if not isinstance(data_bytes, (bytes, bytearray)) or len(data_bytes) == 0:
+            raise ValueError('computer-asset-empty')
+        raw = bytes(data_bytes)
+        if len(raw) > MAX_SINGLE_ASSET_BYTES:
+            raise ValueError('computer-asset-too-large')
+        ct = str(content_type or 'image/png').split(';', 1)[0].strip().lower()
+        if ct not in ('image/png', 'image/webp'):
+            raise ValueError('computer-asset-unsupported-content-type')
+        ext = 'webp' if ct == 'image/webp' else 'png'
+        sha = hashlib.sha256(raw).hexdigest()
+        asset_id = f'frm-{secrets.token_hex(12)}'
+        slug = _session_dir_slug(session_id)
+        rel_path = f'{slug}/{asset_id}.{ext}'
+
+        with self._lock:
+            self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            target_dir = (self._assets_dir / slug).resolve()
+            if not str(target_dir).startswith(str(self._assets_dir) + os.sep) and target_dir != self._assets_dir:
+                raise ValueError('computer-asset-path-escape')
+            target_dir.mkdir(parents=True, exist_ok=True)
+            filename = f'{asset_id}.{ext}'
+            dir_flags = os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+            nofollow = getattr(os, 'O_NOFOLLOW', 0)
+            dir_fd = os.open(str(target_dir), dir_flags)
+            try:
+                fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow, 0o600, dir_fd=dir_fd)
+                try:
+                    with os.fdopen(fd, 'wb') as fh:
+                        fh.write(raw)
+                        fh.flush()
+                except BaseException:
+                    try:
+                        os.unlink(filename, dir_fd=dir_fd)
+                    except Exception:
+                        pass
+                    raise
+            finally:
+                os.close(dir_fd)
+
+            now = time.time()
+            self._conn.execute(
+                """
+                INSERT INTO computer_assets (
+                    asset_id, session_id, tenant_id, principal_id, kind, content_type,
+                    sha256, byte_size, width, height, surface, slot, frame_seq, rel_path, created_at
+                ) VALUES (?, ?, ?, ?, 'frame', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    asset_id,
+                    session_id,
+                    self._tenant_id,
+                    principal_id,
+                    ct,
+                    sha,
+                    len(raw),
+                    int(width or 0),
+                    int(height or 0),
+                    str(surface or '')[:64],
+                    str(slot or '')[:64],
+                    int(frame_seq or 0),
+                    rel_path,
+                    now,
+                ),
+            )
+            self._evict_excess_assets_locked(session_id)
+            self._conn.commit()
+            return {
+                'asset_id': asset_id,
+                'session_id': session_id,
+                'content_type': ct,
+                'sha256': sha,
+                'byte_size': len(raw),
+                'width': int(width or 0),
+                'height': int(height or 0),
+                'surface': str(surface or '')[:64],
+                'slot': str(slot or '')[:64],
+                'frame_seq': int(frame_seq or 0),
+                'created_at': now,
+            }
+
+    def _evict_excess_assets_locked(self, session_id: str) -> None:
+        rows = self._conn.execute(
+            'SELECT asset_id, byte_size, rel_path FROM computer_assets WHERE session_id = ? ORDER BY created_at ASC',
+            (session_id,),
+        ).fetchall()
+        total_bytes = sum(int(r['byte_size']) for r in rows)
+        count = len(rows)
+        evict_ids: List[Tuple[str, str]] = []
+        for r in rows:
+            if count <= MAX_ASSETS_PER_SESSION and total_bytes <= MAX_ASSET_BYTES_PER_SESSION:
+                break
+            evict_ids.append((r['asset_id'], r['rel_path']))
+            count -= 1
+            total_bytes -= int(r['byte_size'])
+        for aid, rel in evict_ids:
+            self._conn.execute('DELETE FROM computer_assets WHERE asset_id = ?', (aid,))
+            self._unlink_rel_path_safe(rel)
+
+    def _unlink_rel_path_safe(self, rel_path: str) -> None:
+        try:
+            candidate = (self._assets_dir / rel_path).resolve()
+            if str(candidate).startswith(str(self._assets_dir) + os.sep):
+                candidate.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    def read_asset(
+        self,
+        *,
+        session_id: str,
+        asset_id: str,
+        principal_id: str,
+    ) -> Tuple[bytes, str, Dict[str, Any]]:
+        aid = str(asset_id or '').strip()
+        if not _SAFE_ASSET_ID_RE.fullmatch(aid):
+            raise ValueError('computer-invalid-asset-id')
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) != 0:
+                raise PermissionError('computer-session-erased')
+            row = self._conn.execute(
+                'SELECT * FROM computer_assets WHERE asset_id = ?',
+                (aid,),
+            ).fetchone()
+            if row is None:
+                raise FileNotFoundError(f'computer-asset-not-found:{aid}')
+            if row['tenant_id'] != self._tenant_id or row['session_id'] != session_id:
+                raise PermissionError('computer-asset-session-mismatch')
+            if row['principal_id'] != principal_id:
+                raise PermissionError('computer-asset-principal-mismatch')
+            rel = str(row['rel_path'])
+            parts = rel.split('/')
+            if len(parts) != 2 or not parts[0] or not parts[1] or parts[0] in ('.', '..') or parts[1] in ('.', '..'):
+                raise PermissionError('computer-asset-path-escape')
+            subdir_path = (self._assets_dir / parts[0]).resolve()
+            if not str(subdir_path).startswith(str(self._assets_dir) + os.sep):
+                raise PermissionError('computer-asset-path-escape')
+            dir_flags = os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0)
+            nofollow = getattr(os, 'O_NOFOLLOW', 0)
+            try:
+                dir_fd = os.open(str(subdir_path), dir_flags)
+            except FileNotFoundError as exc:
+                raise FileNotFoundError(f'computer-asset-missing-on-disk:{aid}') from exc
+            try:
+                try:
+                    fd = os.open(parts[1], os.O_RDONLY | nofollow, dir_fd=dir_fd)
+                except FileNotFoundError as exc:
+                    raise FileNotFoundError(f'computer-asset-missing-on-disk:{aid}') from exc
+                with os.fdopen(fd, 'rb') as fh:
+                    raw = fh.read(MAX_SINGLE_ASSET_BYTES + 1)
+                if len(raw) > MAX_SINGLE_ASSET_BYTES:
+                    raise PermissionError('computer-asset-too-large')
+            finally:
+                os.close(dir_fd)
+            meta = {
+                'asset_id': aid,
+                'content_type': row['content_type'],
+                'sha256': row['sha256'],
+                'byte_size': len(raw),
+                'width': int(row['width']),
+                'height': int(row['height']),
+                'surface': row['surface'],
+                'slot': row['slot'],
+                'frame_seq': int(row['frame_seq']),
+                'created_at': float(row['created_at']),
+            }
+            return raw, str(row['content_type']), meta
+
+    def upsert_lease(
+        self,
+        *,
+        lease_id: str,
+        session_id: str,
+        principal_id: str,
+        workspace_id: str,
+        lease_kind: str,
+        slot: str,
+        access_mode: str,
+        expires_at: float,
+        control_fence: int = 0,
+    ) -> Dict[str, Any]:
+        now = time.time()
+        with self._lock:
+            self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            if lease_kind == 'control_lease':
+                # Exclusive control lease per session: mark older active control leases superseded
+                self._conn.execute(
+                    """
+                    UPDATE computer_leases
+                    SET status = 'superseded', updated_at = ?
+                    WHERE session_id = ? AND lease_kind = 'control_lease' AND status = 'active' AND lease_id != ?
+                    """,
+                    (now, session_id, lease_id),
+                )
+            self._conn.execute(
+                """
+                INSERT INTO computer_leases (
+                    lease_id, session_id, tenant_id, principal_id, lease_kind,
+                    slot, access_mode, control_fence, status, expires_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+                ON CONFLICT(lease_id) DO UPDATE SET
+                    slot = excluded.slot,
+                    access_mode = excluded.access_mode,
+                    control_fence = excluded.control_fence,
+                    status = 'active',
+                    expires_at = excluded.expires_at,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    lease_id,
+                    session_id,
+                    self._tenant_id,
+                    principal_id,
+                    lease_kind,
+                    slot,
+                    access_mode,
+                    int(control_fence or 0),
+                    float(expires_at),
+                    now,
+                    now,
+                ),
+            )
+            self._conn.commit()
+            return {
+                'lease_id': lease_id,
+                'session_id': session_id,
+                'principal_id': principal_id,
+                'lease_kind': lease_kind,
+                'slot': slot,
+                'access_mode': access_mode,
+                'control_fence': int(control_fence or 0),
+                'status': 'active',
+                'expires_at': float(expires_at),
+            }
+
+    def get_lease(self, lease_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute('SELECT * FROM computer_leases WHERE lease_id = ?', (lease_id,)).fetchone()
+            return dict(row) if row is not None else None
+
+    def mark_lease_status(self, lease_id: str, status: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                'UPDATE computer_leases SET status = ?, updated_at = ? WHERE lease_id = ?',
+                (status, time.time(), lease_id),
+            )
+            self._conn.commit()
+
+    def list_active_leases(self, session_id: str, *, lease_kind: Optional[str] = None) -> List[Dict[str, Any]]:
+        now = time.time()
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE computer_leases
+                SET status = 'expired', updated_at = ?
+                WHERE session_id = ? AND status = 'active' AND expires_at > 0 AND expires_at <= ?
+                """,
+                (now, session_id, now),
+            )
+            self._conn.commit()
+            if lease_kind:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM computer_leases
+                    WHERE session_id = ? AND lease_kind = ? AND status = 'active'
+                    ORDER BY updated_at DESC
+                    """,
+                    (session_id, lease_kind),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM computer_leases
+                    WHERE session_id = ? AND status = 'active'
+                    ORDER BY updated_at DESC
+                    """,
+                    (session_id,),
+                ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_active_control_lease(self, session_id: str) -> Optional[Dict[str, Any]]:
+        leases = self.list_active_leases(session_id, lease_kind='control_lease')
+        return leases[0] if leases else None
+
+    def get_session_summary(self, session_id: str) -> Dict[str, Any]:
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT epoch, next_seq, erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            latest_asset = self._conn.execute(
+                """
+                SELECT asset_id, content_type, width, height, surface, slot, frame_seq, created_at
+                FROM computer_assets
+                WHERE session_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (session_id,),
+            ).fetchone()
+            active_control = self.get_active_control_lease(session_id)
+            active_conns = self.list_active_leases(session_id, lease_kind='connection')
+            return {
+                'epoch': int(sess['epoch']) if sess is not None else 1,
+                'event_count': int(sess['next_seq']) if sess is not None else 0,
+                'erased': bool(int(sess['erased'])) if sess is not None else False,
+                'latest_frame': dict(latest_asset) if latest_asset is not None else None,
+                'active_control_lease': active_control,
+                'active_connections': active_conns,
+            }
+
+    def erase_session(self, session_id: str, *, workspace_id: str) -> Dict[str, Any]:
+        """BP03R2 full-tree session erasure: fence epoch, collect active leases, purge events & assets."""
+        now = time.time()
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT epoch FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            new_epoch = (int(sess['epoch']) + 1) if sess is not None else 2
+            if sess is not None:
+                self._conn.execute(
+                    'UPDATE computer_sessions SET erased = 1, epoch = ?, updated_at = ? WHERE session_id = ?',
+                    (new_epoch, now, session_id),
+                )
+            else:
+                self._conn.execute(
+                    """
+                    INSERT INTO computer_sessions (session_id, tenant_id, principal_id, workspace_id, epoch, next_seq, erased, updated_at)
+                    VALUES (?, ?, '', ?, ?, 0, 1, ?)
+                    """,
+                    (session_id, self._tenant_id, workspace_id, new_epoch, now),
+                )
+            tracked_leases = [
+                dict(r)
+                for r in self._conn.execute(
+                    "SELECT lease_id, lease_kind, slot FROM computer_leases WHERE session_id = ? AND status = 'active'",
+                    (session_id,),
+                ).fetchall()
+            ]
+            ev_cnt = self._conn.execute(
+                'DELETE FROM computer_events WHERE session_id = ?',
+                (session_id,),
+            ).rowcount
+            asset_rows = self._conn.execute(
+                'SELECT rel_path FROM computer_assets WHERE session_id = ?',
+                (session_id,),
+            ).fetchall()
+            asset_cnt = self._conn.execute(
+                'DELETE FROM computer_assets WHERE session_id = ?',
+                (session_id,),
+            ).rowcount
+            self._conn.execute('DELETE FROM computer_leases WHERE session_id = ?', (session_id,))
+            self._conn.commit()
+            failed_disk_paths: List[str] = []
+            # Force WAL truncation so secure_delete-cleared pages are flushed out of -wal immediately;
+            # never silently swallow BUSY or checkpoint errors.
+            try:
+                chk = self._conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+                if chk is not None and int(chk[0]) != 0:
+                    failed_disk_paths.append('sqlite:wal_checkpoint_busy')
+            except Exception:
+                failed_disk_paths.append('sqlite:wal_checkpoint_error')
+
+            for r in asset_rows:
+                rel = str(r['rel_path'])
+                try:
+                    candidate = (self._assets_dir / rel).resolve()
+                    if str(candidate).startswith(str(self._assets_dir) + os.sep) and candidate.exists():
+                        candidate.unlink()
+                except Exception:
+                    failed_disk_paths.append(rel)
+            sess_dir = (self._assets_dir / _session_dir_slug(session_id)).resolve()
+            if str(sess_dir).startswith(str(self._assets_dir) + os.sep) and sess_dir.exists():
+                try:
+                    shutil.rmtree(sess_dir)
+                except Exception:
+                    failed_disk_paths.append(str(sess_dir.name))
+            return {
+                'epoch': new_epoch,
+                'erased_events': int(ev_cnt or 0),
+                'erased_assets': int(asset_cnt or 0),
+                'tracked_leases': tracked_leases,
+                'failed_disk_paths': failed_disk_paths,
+            }
+
+    def record_erasure_job(
+        self,
+        *,
+        session_id: str,
+        workspace_id: str,
+        pending_refs: List[Dict[str, Any]],
+        last_error: str,
+    ) -> str:
+        now = time.time()
+        job_id = f'cej-{secrets.token_hex(10)}'
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO computer_erasure_jobs (
+                    job_id, session_id, tenant_id, workspace_id, status,
+                    pending_refs_json, last_error, attempts, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, 'pending', ?, ?, 1, ?, ?)
+                """,
+                (
+                    job_id,
+                    session_id,
+                    self._tenant_id,
+                    workspace_id,
+                    json.dumps(pending_refs, sort_keys=True, separators=(',', ':')),
+                    str(last_error or '')[:256],
+                    now,
+                    now,
+                ),
+            )
+            self._conn.commit()
+        return job_id
+
+    def list_erasure_jobs(self, *, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        with self._lock:
+            if status:
+                rows = self._conn.execute(
+                    'SELECT * FROM computer_erasure_jobs WHERE status = ? ORDER BY created_at ASC',
+                    (status,),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    'SELECT * FROM computer_erasure_jobs ORDER BY created_at ASC'
+                ).fetchall()
+            out: List[Dict[str, Any]] = []
+            for r in rows:
+                d = dict(r)
+                try:
+                    d['pending_refs'] = json.loads(d.pop('pending_refs_json', '[]'))
+                except Exception:
+                    d['pending_refs'] = []
+                out.append(d)
+            return out

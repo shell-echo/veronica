@@ -8,6 +8,14 @@ export interface VeronicaUpstreamResult<T = unknown> {
   headers: Headers;
 }
 
+export interface VeronicaRawUpstreamResult {
+  status: number;
+  ok: boolean;
+  contentType: string;
+  body: ArrayBuffer;
+  headers: Headers;
+}
+
 export function getVeronicaBaseUrl(): string {
   const raw = process.env.VERONICA_API_BASE_URL?.trim() || 'http://127.0.0.1:8080';
   return raw.replace(/\/+$/, '');
@@ -95,6 +103,55 @@ export async function veronicaTenantRequest<T = unknown>(
     status: res.status,
     ok: res.ok,
     data: (await parseJsonSafe(res)) as T,
+    headers: res.headers,
+  };
+}
+
+export async function veronicaTenantRawRequest(
+  identity: BoundTenantIdentity,
+  method: string,
+  subPathWithQuery: string,
+  options?: { signal?: AbortSignal; accept?: string; extraHeaders?: Record<string, string> },
+): Promise<VeronicaRawUpstreamResult> {
+  const normalizedSub = subPathWithQuery.startsWith('/') ? subPathWithQuery : `/${subPathWithQuery}`;
+  const upstreamPath = `/v1/tenants/${encodeURIComponent(identity.tenantId)}${normalizedSub}`;
+  const bodyBuf = Buffer.alloc(0);
+
+  const safeExtra: Record<string, string> = {};
+  for (const [k, v] of Object.entries(options?.extraHeaders ?? {})) {
+    const lk = k.trim().toLowerCase();
+    if (lk === 'x-veronica-tenant-id' || lk === 'x-veronica-principal-id') continue;
+    safeExtra[k] = String(v).trim();
+  }
+  const boundHeaders: Record<string, string> = {
+    ...safeExtra,
+    'X-Veronica-Tenant-Id': identity.tenantId,
+    'X-Veronica-Principal-Id': identity.principalId,
+  };
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: options?.accept || 'image/png, image/webp, application/json',
+  };
+
+  const res = await fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method: method.toUpperCase(),
+    headers,
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+
+  return {
+    status: res.status,
+    ok: res.ok,
+    contentType: (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim().toLowerCase(),
+    body: await res.arrayBuffer(),
     headers: res.headers,
   };
 }

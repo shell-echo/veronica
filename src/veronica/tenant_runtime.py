@@ -79,14 +79,17 @@ from veronica.adapters.sandbox_boundary import (
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
     SandboxBoundaryError,
+    SandboxObservationPort,
     SandboxProviderPort,
     build_default_sandbox_provider_from_env,
     derive_sandbox_workspace_id,
     normalize_sandbox_workspace_path,
+    validate_live_protocol_profile,
     validate_sandbox_access_mode,
     validate_sandbox_capability,
     validate_sandbox_segment,
 )
+from veronica.computer_store import ComputerTimelineStore
 from veronica.adapters.sandbox_tools import (
     build_autonomous_tool_dispatcher,
     builtin_planner_tool_definitions,
@@ -235,7 +238,7 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if len(parts) >= 5 and parts[3] == 'sandbox':
         return True
-    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan'):
+    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan', 'computer'):
         return True
     if m == 'POST' and body and (
         (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])
@@ -404,6 +407,11 @@ class MultiTenantPlatformRuntime:
         self._sandbox_session_grants: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {}
         self._session_plans_lock = threading.Lock()
         self._session_plans: 'OrderedDict[Tuple[str, str], Dict[str, Any]]' = OrderedDict()
+        self._computer_stores_lock = threading.RLock()
+        self._computer_stores: Dict[str, ComputerTimelineStore] = {}
+        self._computer_auto_frame_ts: Dict[Tuple[str, str], float] = {}
+        self._computer_control_locks_guard = threading.Lock()
+        self._computer_control_locks: Dict[Tuple[str, str], threading.RLock] = {}
         if agent_postgres_dsn is not None:
             self._agent_postgres_dsn: Optional[str] = _validate_postgres_dsn(agent_postgres_dsn)
         else:
@@ -3558,27 +3566,269 @@ class MultiTenantPlatformRuntime:
         return owned
 
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
-        """Best-effort cleanup of any attached shell-echo/sandbox workspace upon BP03R2 session erasure."""
+        """BP03R2 cleanup: purge Computer timeline/assets, revoke persisted leases & grants, destroy workspace."""
         key = (tenant_id, session_id)
+        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
         with self._sandbox_grants_lock:
             tracked_grants = list(self._sandbox_session_grants.pop(key, {}).keys())
+            self._computer_auto_frame_ts.pop(key, None)
+
+        store = self._get_computer_store(tenant_id)
+        erase_res = store.erase_session(session_id, workspace_id=ws_id)
+        tracked_leases = erase_res.get('tracked_leases', [])
+        failed_disk_paths = erase_res.get('failed_disk_paths', [])
+
+        pending_refs: List[Dict[str, Any]] = [{'kind': 'local_asset', 'id': p} for p in failed_disk_paths]
+        last_err = 'local-asset-unlink-failed' if failed_disk_paths else ''
+
         if not self._sandbox_provider.is_configured():
+            if pending_refs:
+                try:
+                    store.record_erasure_job(
+                        session_id=session_id,
+                        workspace_id=ws_id,
+                        pending_refs=pending_refs,
+                        last_error=last_err,
+                    )
+                except Exception:
+                    pass
+                return 'deferred_erasure_job'
             return 'not_configured'
+
+        has_obs = isinstance(self._sandbox_provider, SandboxObservationPort)
+
+        for lease in tracked_leases:
+            lid = str(lease.get('lease_id') or '').strip()
+            lkind = str(lease.get('lease_kind') or '')
+            if not lid:
+                continue
+            try:
+                if lkind == 'connection' and has_obs:
+                    self._sandbox_provider.revoke_live_connection(lid)  # type: ignore[union-attr]
+                elif lkind == 'control_lease' and has_obs:
+                    self._sandbox_provider.release_control_lease(lid)  # type: ignore[union-attr]
+                elif lkind == 'slot_grant':
+                    self._sandbox_provider.revoke_grant(lid)
+            except SandboxBoundaryError as exc:
+                if exc.status_code != 404:
+                    pending_refs.append({'kind': lkind, 'id': lid})
+                    last_err = exc.error_code
+            except Exception as exc:
+                pending_refs.append({'kind': lkind, 'id': lid})
+                last_err = str(exc) or type(exc).__name__
+
         for gid in tracked_grants:
             try:
                 self._sandbox_provider.revoke_grant(gid)
-            except Exception:
-                pass
-        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
+            except SandboxBoundaryError as exc:
+                if exc.status_code != 404:
+                    pending_refs.append({'kind': 'slot_grant', 'id': gid})
+                    last_err = exc.error_code
+            except Exception as exc:
+                pending_refs.append({'kind': 'slot_grant', 'id': gid})
+                last_err = str(exc) or type(exc).__name__
+
+        status = 'destroyed'
         try:
             self._sandbox_provider.destroy_workspace(ws_id)
-            return 'destroyed'
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
-                return 'not_found'
-            return 'skipped_error'
-        except Exception:
-            return 'skipped_error'
+                status = 'not_found'
+            else:
+                pending_refs.append({'kind': 'workspace', 'id': ws_id})
+                last_err = exc.error_code
+                status = 'deferred_erasure_job'
+        except Exception as exc:
+            pending_refs.append({'kind': 'workspace', 'id': ws_id})
+            last_err = str(exc) or type(exc).__name__
+            status = 'deferred_erasure_job'
+
+        if pending_refs:
+            try:
+                store.record_erasure_job(
+                    session_id=session_id,
+                    workspace_id=ws_id,
+                    pending_refs=pending_refs,
+                    last_error=last_err or 'sandbox-teardown-deferred',
+                )
+            except Exception:
+                pass
+            if status in ('destroyed', 'not_found'):
+                status = 'deferred_erasure_job'
+        return status
+
+    def _get_computer_store(self, tenant_id: str) -> ComputerTimelineStore:
+        tid = _validate_identifier(tenant_id, 'tenant_id')
+        with self._computer_stores_lock:
+            existing = self._computer_stores.get(tid)
+            if existing is not None:
+                return existing
+            comp_dir = self._tenants_root / tid / 'computer'
+            created = ComputerTimelineStore(comp_dir, tid)
+            self._computer_stores[tid] = created
+            return created
+
+    def _session_control_lock(self, tenant_id: str, session_id: str) -> threading.RLock:
+        key = (tenant_id, session_id)
+        with self._computer_control_locks_guard:
+            lock = self._computer_control_locks.get(key)
+            if lock is None:
+                lock = threading.RLock()
+                self._computer_control_locks[key] = lock
+            return lock
+
+    def _assert_no_human_control_takeover(self, tenant_id: str, session_id: str) -> None:
+        store = self._get_computer_store(tenant_id)
+        active = store.get_active_control_lease(session_id)
+        if active is not None:
+            raise PermissionError('computer-human-control-active')
+
+    def _make_computer_event_observer(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> Callable[[Dict[str, Any]], None]:
+        t_tenant = _validate_identifier(tenant_id, 'tenant_id')
+        sid = _validate_identifier(session_id, 'session_id')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        store = self._get_computer_store(t_tenant)
+
+        def _observer(ev: Dict[str, Any]) -> None:
+            kind = str(ev.get('kind') or 'event')
+            tool_name = str(ev.get('tool_name') or '')
+            args = ev.get('args') if isinstance(ev.get('args'), dict) else {}
+            turn_id = str(ev.get('turn_id') or '')
+            run_id = str(ev.get('run_id') or '')
+            actor = 'agent'
+            if kind == 'tool.started':
+                if tool_name == 'sandbox_exec':
+                    summary = f"Run command: {str(args.get('command') or '')[:140]}"
+                elif tool_name == 'sandbox_python':
+                    first_line = str(args.get('code') or '').strip().splitlines()[0] if str(args.get('code') or '').strip() else ''
+                    summary = f"Run Python: {first_line[:140]}"
+                elif tool_name == 'sandbox_write_file':
+                    summary = f"Write file: {str(args.get('path') or '')}"
+                elif tool_name == 'sandbox_read_file':
+                    summary = f"Read file: {str(args.get('path') or '')}"
+                elif tool_name == 'sandbox_list_files':
+                    summary = f"List files: {str(args.get('path') or '/mnt/user-data/workspace')}"
+                elif tool_name == 'sandbox_ensure_capability':
+                    summary = f"Attach capability: {str(args.get('capability') or '')}"
+                else:
+                    summary = f'Start tool: {tool_name}'
+            elif kind == 'tool.completed':
+                summary = f'Completed: {tool_name}'
+            elif kind == 'tool.failed':
+                summary = f"Failed: {tool_name} ({str(ev.get('error') or '')[:120]})"
+            elif kind == 'loop.warning':
+                actor = 'system'
+                summary = f"Loop warning ({ev.get('reason', '')}): {tool_name}"
+            elif kind == 'loop.blocked':
+                actor = 'system'
+                summary = f"Loop blocked ({ev.get('reason', '')}): {tool_name}"
+            elif kind == 'context.compacted':
+                actor = 'system'
+                summary = f"Compacted {ev.get('compacted_messages', 0)} messages"
+            elif kind == 'plan.updated':
+                summary = 'Updated execution plan'
+            else:
+                summary = str(ev.get('summary') or kind)
+
+            payload = {k: v for k, v in ev.items() if k not in ('kind',)}
+            store.append_event(
+                session_id=sid,
+                principal_id=principal_id,
+                workspace_id=ws_id,
+                kind=kind,
+                actor=actor,
+                summary=summary,
+                payload=payload,
+                turn_id=turn_id,
+                run_id=run_id,
+            )
+
+            if kind == 'tool.completed' and tool_name == 'sandbox_write_file' and args.get('path'):
+                store.append_event(
+                    session_id=sid,
+                    principal_id=principal_id,
+                    workspace_id=ws_id,
+                    kind='file.changed',
+                    actor='agent',
+                    summary=f"Saved {args.get('path')}",
+                    payload={'path': args.get('path'), 'tool_name': tool_name},
+                    turn_id=turn_id,
+                    run_id=run_id,
+                )
+
+            # Best-effort bounded keyframe capture on graphical slots when no human takeover is active
+            if (
+                kind == 'tool.completed'
+                and tool_name in ('sandbox_exec', 'sandbox_python', 'sandbox_write_file', 'sandbox_ensure_capability')
+                and self._sandbox_provider.is_configured()
+                and isinstance(self._sandbox_provider, SandboxObservationPort)
+                and store.get_active_control_lease(sid) is None
+            ):
+                now_ts = time.time()
+                key = (t_tenant, sid)
+                with self._sandbox_grants_lock:
+                    last_ts = self._computer_auto_frame_ts.get(key, 0.0)
+                    if now_ts - last_ts < 1.5:
+                        return
+                    self._computer_auto_frame_ts[key] = now_ts
+                try:
+                    ws = self._sandbox_provider.inspect_workspace(ws_id)
+                    slots = ws.get('slots') if isinstance(ws, dict) else None
+                    slot_names: List[str] = []
+                    if isinstance(slots, dict):
+                        slot_names = list(slots.keys())
+                    elif isinstance(slots, list):
+                        for s_item in slots:
+                            if isinstance(s_item, dict) and s_item.get('capability'):
+                                slot_names.append(str(s_item['capability']))
+                    graphical_slot = next((s for s in ('browser', 'desktop', 'full') if s in slot_names), None)
+                    if graphical_slot:
+                        frame = self._sandbox_provider.capture_slot_frame(
+                            ws_id,
+                            graphical_slot,
+                            max_width=1280,
+                            fmt='png',
+                        )
+                        if not frame.get('not_modified') and frame.get('data_bytes'):
+                            asset = store.save_frame_asset(
+                                session_id=sid,
+                                principal_id=principal_id,
+                                workspace_id=ws_id,
+                                data_bytes=frame['data_bytes'],
+                                content_type=frame['content_type'],
+                                slot=graphical_slot,
+                                surface=str(frame.get('surface') or ''),
+                                width=int(frame.get('width') or 0),
+                                height=int(frame.get('height') or 0),
+                                frame_seq=int(frame.get('frame_seq') or 0),
+                            )
+                            store.append_event(
+                                session_id=sid,
+                                principal_id=principal_id,
+                                workspace_id=ws_id,
+                                kind='frame.captured',
+                                actor='system',
+                                summary=f'Keyframe ({graphical_slot})',
+                                payload={
+                                    'slot': graphical_slot,
+                                    'surface': asset['surface'],
+                                    'width': asset['width'],
+                                    'height': asset['height'],
+                                    'frame_seq': asset['frame_seq'],
+                                },
+                                turn_id=turn_id,
+                                run_id=run_id,
+                                asset_id=asset['asset_id'],
+                            )
+                except Exception:
+                    pass
+
+        return _observer
 
     def _require_session_for_sandbox(
         self,
@@ -3909,6 +4159,19 @@ class MultiTenantPlatformRuntime:
             exp_ts = self._parse_sandbox_grant_expiry(grant)
             with self._sandbox_grants_lock:
                 self._sandbox_session_grants.setdefault((t_tenant, sid), {})[gid] = exp_ts
+            try:
+                self._get_computer_store(t_tenant).upsert_lease(
+                    lease_id=gid,
+                    session_id=sid,
+                    principal_id=caller_principal_id,
+                    workspace_id=ws_id,
+                    lease_kind='slot_grant',
+                    slot=cap,
+                    access_mode=str(access_mode or 'view'),
+                    expires_at=exp_ts or (time.time() + 300.0),
+                )
+            except Exception:
+                pass
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -3942,6 +4205,10 @@ class MultiTenantPlatformRuntime:
                 owned.pop(gid, None)
                 if not owned:
                     self._sandbox_session_grants.pop(key, None)
+        try:
+            self._get_computer_store(t_tenant).mark_lease_status(gid, 'revoked')
+        except Exception:
+            pass
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -3990,6 +4257,575 @@ class MultiTenantPlatformRuntime:
             'workspace_id': ws_id,
             'destroyed': True,
             'result': res,
+            'maturity': _honest_maturity(),
+        }
+
+    def get_session_computer(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        store = self._get_computer_store(t_tenant)
+        summary = store.get_session_summary(sid)
+        caps: List[Dict[str, Any]] = []
+        ws: Optional[Dict[str, Any]] = None
+        attached = False
+        if not self._sandbox_provider.is_configured():
+            health = self._sandbox_provider.health()
+        else:
+            try:
+                caps = self._sandbox_provider.list_capabilities()
+                health = {
+                    'provider': self._sandbox_provider.provider_name(),
+                    'configured': True,
+                    'reachable': True,
+                    'capability_count': len(caps),
+                }
+            except SandboxBoundaryError as exc:
+                health = {
+                    'provider': self._sandbox_provider.provider_name(),
+                    'configured': True,
+                    'reachable': False,
+                    'error': exc.error_code,
+                }
+            if health.get('reachable'):
+                try:
+                    ws = self._sandbox_provider.inspect_workspace(ws_id)
+                    attached = True
+                except SandboxBoundaryError as exc:
+                    if exc.status_code != 404:
+                        raise
+
+        obs_by_slot: Dict[str, Dict[str, Any]] = {}
+        for item in caps:
+            cid = str(item.get('id') or item.get('capability') or '').strip()
+            feats = item.get('observation_features')
+            if cid and isinstance(feats, dict):
+                obs_by_slot[cid] = dict(feats)
+
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'attached': attached,
+            'workspace': ws,
+            'capabilities': caps,
+            'observation_features_by_slot': obs_by_slot,
+            'computer': summary,
+            'sandbox': health,
+            'maturity': _honest_maturity(),
+        }
+
+    def list_session_computer_timeline(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        after_seq: int = 0,
+        limit: int = 200,
+        query: Optional[str] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        store = self._get_computer_store(t_tenant)
+        page = store.list_timeline(session_id=sid, after_seq=after_seq, limit=limit, query=query)
+        return {
+            'tenant_id': t_tenant,
+            **page,
+            'maturity': _honest_maturity(),
+        }
+
+    def read_session_computer_asset(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        asset_id: str,
+    ) -> Tuple[bytes, str, Dict[str, Any]]:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        store = self._get_computer_store(t_tenant)
+        return store.read_asset(session_id=sid, asset_id=asset_id, principal_id=caller_principal_id)
+
+    def capture_session_computer_frame(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support frame capture')
+        body = payload if isinstance(payload, dict) else {}
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        store = self._get_computer_store(t_tenant)
+
+        allow_during_takeover = body.get('allow_during_takeover', False)
+        if type(allow_during_takeover) is not bool:
+            raise ValueError('computer-frame-invalid-allow-during-takeover')
+        if store.get_active_control_lease(sid) is not None and not allow_during_takeover:
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'captured': False,
+                'paused_for_human_control': True,
+                'maturity': _honest_maturity(),
+            }
+
+        raw_slot = body.get('slot')
+        if isinstance(raw_slot, str) and raw_slot.strip():
+            slot = validate_sandbox_capability(raw_slot)
+        else:
+            ws = self._sandbox_provider.inspect_workspace(ws_id)
+            slots = ws.get('slots') if isinstance(ws, dict) else None
+            slot_names: List[str] = []
+            if isinstance(slots, dict):
+                slot_names = list(slots.keys())
+            elif isinstance(slots, list):
+                for s_item in slots:
+                    if isinstance(s_item, dict) and s_item.get('capability'):
+                        slot_names.append(str(s_item['capability']))
+            slot = next((s for s in ('browser', 'desktop', 'full') if s in slot_names), '')
+            if not slot:
+                raise SandboxBoundaryError(422, 'sandbox-no-graphical-slot', 'no graphical slot attached for frame capture')
+
+        max_width = body.get('max_width', 1280)
+        fmt = str(body.get('format') or 'png')
+        surface = str(body.get('surface') or 'auto')
+        target_id = body.get('target_id') if isinstance(body.get('target_id'), str) else None
+        if_none_match = body.get('if_none_match') if isinstance(body.get('if_none_match'), str) else None
+        record = body.get('record', True)
+        if type(record) is not bool:
+            raise ValueError('computer-frame-invalid-record-flag')
+
+        frame = self._sandbox_provider.capture_slot_frame(
+            ws_id,
+            slot,
+            expected_generation=body.get('expected_generation'),
+            expected_slot_generation=body.get('expected_slot_generation'),
+            max_width=max_width,
+            fmt=fmt,
+            surface=surface,
+            target_id=target_id,
+            if_none_match=if_none_match,
+        )
+        if frame.get('not_modified'):
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'workspace_id': ws_id,
+                'slot': slot,
+                'captured': False,
+                'not_modified': True,
+                'etag': frame.get('etag', ''),
+                'maturity': _honest_maturity(),
+            }
+
+        asset = store.save_frame_asset(
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=ws_id,
+            data_bytes=frame['data_bytes'],
+            content_type=frame['content_type'],
+            slot=slot,
+            surface=str(frame.get('surface') or ''),
+            width=int(frame.get('width') or 0),
+            height=int(frame.get('height') or 0),
+            frame_seq=int(frame.get('frame_seq') or 0),
+        )
+        ev = None
+        if record:
+            ev = store.append_event(
+                session_id=sid,
+                principal_id=caller_principal_id,
+                workspace_id=ws_id,
+                kind='frame.captured',
+                actor='human',
+                summary=f'Captured frame ({slot})',
+                payload={
+                    'slot': slot,
+                    'surface': asset['surface'],
+                    'width': asset['width'],
+                    'height': asset['height'],
+                    'frame_seq': asset['frame_seq'],
+                },
+                asset_id=asset['asset_id'],
+            )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'slot': slot,
+            'captured': True,
+            'not_modified': False,
+            'etag': frame.get('etag', ''),
+            'asset': asset,
+            'event': ev,
+            'maturity': _honest_maturity(),
+        }
+
+    def issue_session_computer_connection(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support live connections')
+        if not isinstance(payload, dict):
+            raise ValueError('computer-connection-payload-must-be-object')
+        slot = validate_sandbox_capability(str(payload.get('slot') or 'coding'))
+        protocol_profile = validate_live_protocol_profile(str(payload.get('protocol_profile') or 'product-terminal.v1'))
+        access_mode = validate_sandbox_access_mode(payload.get('access_mode')) or 'view'
+        raw_takeover = payload.get('takeover', False)
+        if type(raw_takeover) is not bool:
+            raise ValueError('computer-connection-invalid-takeover')
+        takeover = raw_takeover
+        auto_attach = payload.get('auto_attach', True)
+        if type(auto_attach) is not bool:
+            raise ValueError('computer-connection-invalid-auto-attach')
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        store = self._get_computer_store(t_tenant)
+
+        req_cl_id_raw = payload.get('control_lease_id')
+        req_cl_id: Optional[str] = None
+        if req_cl_id_raw is not None:
+            if not isinstance(req_cl_id_raw, str) or not req_cl_id_raw.strip():
+                raise ValueError('sandbox-invalid-control-lease-id')
+            req_cl_id = validate_sandbox_segment(req_cl_id_raw.strip(), 'sandbox-invalid-control-lease-id')
+            existing_cl = store.get_lease(req_cl_id)
+            if (
+                existing_cl is None
+                or existing_cl.get('tenant_id') != t_tenant
+                or existing_cl.get('session_id') != sid
+                or existing_cl.get('principal_id') != caller_principal_id
+                or existing_cl.get('lease_kind') != 'control_lease'
+                or existing_cl.get('status') != 'active'
+                or existing_cl.get('slot') != slot
+                or (float(existing_cl.get('expires_at') or 0.0) > 0 and float(existing_cl.get('expires_at') or 0.0) <= time.time())
+            ):
+                raise PermissionError('computer-control-lease-not-owned-by-session')
+
+        with self._session_control_lock(t_tenant, sid):
+            if access_mode == 'control' and req_cl_id is None and not takeover:
+                active_cl = store.get_active_control_lease(sid)
+                if active_cl is not None and active_cl.get('principal_id') != caller_principal_id:
+                    raise PermissionError('computer-control-lease-held-by-another-principal')
+            try:
+                conn = self._sandbox_provider.issue_live_connection(
+                    ws_id,
+                    slot,
+                    protocol_profile=protocol_profile,
+                    access_mode=access_mode,
+                    expected_generation=payload.get('expected_generation'),
+                    expected_slot_generation=payload.get('expected_slot_generation'),
+                    expires_in_seconds=payload.get('expires_in_seconds'),
+                    control_lease_id=req_cl_id,
+                    control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
+                    takeover=takeover,
+                )
+            except SandboxBoundaryError as exc:
+                if exc.status_code == 404 and auto_attach:
+                    try:
+                        self._sandbox_provider.create_workspace(ws_id, [slot])
+                    except SandboxBoundaryError as create_exc:
+                        if create_exc.status_code == 409:
+                            self._sandbox_provider.ensure_capability(ws_id, slot)
+                        else:
+                            raise
+                    conn = self._sandbox_provider.issue_live_connection(
+                        ws_id,
+                        slot,
+                        protocol_profile=protocol_profile,
+                        access_mode=access_mode,
+                        expires_in_seconds=payload.get('expires_in_seconds'),
+                        control_lease_id=req_cl_id,
+                        control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
+                        takeover=takeover,
+                    )
+                else:
+                    raise
+
+            conn_id = str(conn.get('connection_id') or '').strip()
+            exp_ts = self._parse_sandbox_grant_expiry(conn) or (time.time() + 60.0)
+            if conn_id:
+                store.upsert_lease(
+                    lease_id=conn_id,
+                    session_id=sid,
+                    principal_id=caller_principal_id,
+                    workspace_id=ws_id,
+                    lease_kind='connection',
+                    slot=slot,
+                    access_mode=access_mode,
+                    expires_at=exp_ts,
+                    control_fence=int(conn.get('control_fence') or 0),
+                )
+            cl_id = str(conn.get('control_lease_id') or '').strip()
+            if cl_id and access_mode == 'control':
+                cl_exp = self._parse_sandbox_grant_expiry({'expires_at': conn.get('control_lease_expires_at')}) or (time.time() + 30.0)
+                store.upsert_lease(
+                    lease_id=cl_id,
+                    session_id=sid,
+                    principal_id=caller_principal_id,
+                    workspace_id=ws_id,
+                    lease_kind='control_lease',
+                    slot=slot,
+                    access_mode='control',
+                    expires_at=cl_exp,
+                    control_fence=int(conn.get('control_fence') or 0),
+                )
+        store.append_event(
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=ws_id,
+            kind='connection.opened',
+            actor='human',
+            summary=f'Opened live {protocol_profile} ({access_mode}) on {slot}',
+            payload={
+                'connection_id': conn_id,
+                'slot': slot,
+                'protocol_profile': protocol_profile,
+                'access_mode': access_mode,
+                'control_lease_id': cl_id or None,
+            },
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'slot': slot,
+            'connection': conn,
+            'maturity': _honest_maturity(),
+        }
+
+    def revoke_session_computer_connection(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        connection_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support live connections')
+        cid = validate_sandbox_segment(connection_id, 'sandbox-invalid-connection-id')
+        store = self._get_computer_store(t_tenant)
+        lease = store.get_lease(cid)
+        if (
+            lease is None
+            or lease.get('session_id') != sid
+            or lease.get('lease_kind') != 'connection'
+            or lease.get('principal_id') != caller_principal_id
+        ):
+            raise PermissionError('computer-connection-not-owned-by-session')
+        revoked = self._sandbox_provider.revoke_live_connection(cid)
+        store.mark_lease_status(cid, 'revoked')
+        store.append_event(
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
+            kind='connection.revoked',
+            actor='human',
+            summary=f'Disconnected live viewer {cid}',
+            payload={'connection_id': cid},
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'connection_id': cid,
+            'revoke': revoked,
+            'maturity': _honest_maturity(),
+        }
+
+    def acquire_session_computer_control(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
+        body = payload if isinstance(payload, dict) else {}
+        slot = validate_sandbox_capability(str(body.get('slot') or 'coding'))
+        ttl_seconds = body.get('ttl_seconds', 30)
+        raw_force = body.get('force', False)
+        if type(raw_force) is not bool:
+            raise ValueError('computer-control-invalid-force')
+        force = raw_force
+        ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        with self._session_control_lock(t_tenant, sid):
+            lease = self._sandbox_provider.acquire_control_lease(
+                ws_id,
+                slot,
+                expected_generation=body.get('expected_generation'),
+                expected_slot_generation=body.get('expected_slot_generation'),
+                ttl_seconds=ttl_seconds,
+                force=force,
+            )
+            lid = str(lease.get('control_lease_id') or '').strip()
+            exp_ts = self._parse_sandbox_grant_expiry(lease) or (time.time() + float(ttl_seconds))
+            store = self._get_computer_store(t_tenant)
+            if lid:
+                store.upsert_lease(
+                    lease_id=lid,
+                    session_id=sid,
+                    principal_id=caller_principal_id,
+                    workspace_id=ws_id,
+                    lease_kind='control_lease',
+                    slot=slot,
+                    access_mode='control',
+                    expires_at=exp_ts,
+                    control_fence=int(lease.get('control_fence') or 0),
+                )
+        store.append_event(
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=ws_id,
+            kind='control.acquired',
+            actor='human',
+            summary=f'Human took control of {slot}',
+            payload={'control_lease_id': lid, 'slot': slot, 'control_fence': int(lease.get('control_fence') or 0)},
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'workspace_id': ws_id,
+            'slot': slot,
+            'control_lease': lease,
+            'maturity': _honest_maturity(),
+        }
+
+    def renew_session_computer_control(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        lease_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
+        lid = validate_sandbox_segment(lease_id, 'sandbox-invalid-control-lease-id')
+        store = self._get_computer_store(t_tenant)
+        existing = store.get_lease(lid)
+        if (
+            existing is None
+            or existing.get('session_id') != sid
+            or existing.get('lease_kind') != 'control_lease'
+            or existing.get('principal_id') != caller_principal_id
+        ):
+            raise PermissionError('computer-control-lease-not-owned-by-session')
+        body = payload if isinstance(payload, dict) else {}
+        ttl_seconds = body.get('ttl_seconds', 30)
+        renewed = self._sandbox_provider.renew_control_lease(lid, ttl_seconds=ttl_seconds)
+        exp_ts = self._parse_sandbox_grant_expiry(renewed) or (time.time() + float(ttl_seconds))
+        store.upsert_lease(
+            lease_id=lid,
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
+            lease_kind='control_lease',
+            slot=str(existing.get('slot') or 'coding'),
+            access_mode='control',
+            expires_at=exp_ts,
+            control_fence=int(renewed.get('control_fence') or existing.get('control_fence') or 0),
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'control_lease_id': lid,
+            'control_lease': renewed,
+            'maturity': _honest_maturity(),
+        }
+
+    def release_session_computer_control(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        lease_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+        )
+        if not isinstance(self._sandbox_provider, SandboxObservationPort):
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
+        lid = validate_sandbox_segment(lease_id, 'sandbox-invalid-control-lease-id')
+        store = self._get_computer_store(t_tenant)
+        existing = store.get_lease(lid)
+        if (
+            existing is None
+            or existing.get('session_id') != sid
+            or existing.get('lease_kind') != 'control_lease'
+            or existing.get('principal_id') != caller_principal_id
+        ):
+            raise PermissionError('computer-control-lease-not-owned-by-session')
+        with self._session_control_lock(t_tenant, sid):
+            released = self._sandbox_provider.release_control_lease(lid)
+            store.mark_lease_status(lid, 'released')
+        store.append_event(
+            session_id=sid,
+            principal_id=caller_principal_id,
+            workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
+            kind='control.released',
+            actor='human',
+            summary=f"Released human control of {existing.get('slot') or 'slot'}",
+            payload={'control_lease_id': lid, 'slot': existing.get('slot')},
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'control_lease_id': lid,
+            'release': released,
             'maturity': _honest_maturity(),
         }
 
@@ -4257,18 +5093,62 @@ class MultiTenantPlatformRuntime:
                     self._session_plans.popitem(last=False)
             return dict(plan)
 
+        def _fenced_exec(**kw: Any) -> dict:
+            with self._session_control_lock(t_tenant, sid):
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                res = self.exec_session_sandbox(
+                    caller_tenant_id, caller_principal_id, target_tenant_id, session_id, kw
+                )
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                return res
+
+        def _fenced_python(**kw: Any) -> dict:
+            with self._session_control_lock(t_tenant, sid):
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                res = self.exec_session_sandbox_python(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    code=kw['code'],
+                    timeout_seconds=kw.get('timeout_seconds'),
+                )
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                return res
+
+        def _fenced_write(**kw: Any) -> dict:
+            with self._session_control_lock(t_tenant, sid):
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                res = self.write_session_sandbox_file(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    {
+                        'path': kw['path'],
+                        'content_base64': base64.b64encode(kw['content_bytes']).decode('ascii'),
+                    },
+                )
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                return res
+
+        def _fenced_ensure_cap(**kw: Any) -> dict:
+            with self._session_control_lock(t_tenant, sid):
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                res = self.ensure_session_sandbox_capability(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    kw['capability'],
+                    {'access_mode': kw.get('access_mode')} if kw.get('access_mode') else {},
+                )
+                self._assert_no_human_control_takeover(t_tenant, sid)
+                return res
+
         sandbox_ops = {
-            'exec': lambda **kw: self.exec_session_sandbox(
-                caller_tenant_id, caller_principal_id, target_tenant_id, session_id, kw
-            ),
-            'python': lambda **kw: self.exec_session_sandbox_python(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-                session_id,
-                code=kw['code'],
-                timeout_seconds=kw.get('timeout_seconds'),
-            ),
+            'exec': _fenced_exec,
+            'python': _fenced_python,
             'list_files': lambda **kw: self.list_session_sandbox_files(
                 caller_tenant_id,
                 caller_principal_id,
@@ -4284,24 +5164,8 @@ class MultiTenantPlatformRuntime:
                 path=kw['path'],
                 max_bytes=kw.get('max_bytes', MAX_FILE_READ_BYTES),
             ),
-            'write_file': lambda **kw: self.write_session_sandbox_file(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-                session_id,
-                {
-                    'path': kw['path'],
-                    'content_base64': base64.b64encode(kw['content_bytes']).decode('ascii'),
-                },
-            ),
-            'ensure_capability': lambda **kw: self.ensure_session_sandbox_capability(
-                caller_tenant_id,
-                caller_principal_id,
-                target_tenant_id,
-                session_id,
-                kw['capability'],
-                {'access_mode': kw.get('access_mode')} if kw.get('access_mode') else {},
-            ),
+            'write_file': _fenced_write,
+            'ensure_capability': _fenced_ensure_cap,
         }
 
         dispatcher = build_autonomous_tool_dispatcher(
@@ -4366,6 +5230,11 @@ class MultiTenantPlatformRuntime:
                 max_latency_ms=payload.get('max_latency_ms'),
             )
             with self._pin_route_for_runner(runner, pinned_route):
+                comp_observer = (
+                    self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
+                    if tool_defs
+                    else None
+                )
                 res = runner.execute_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -4379,6 +5248,7 @@ class MultiTenantPlatformRuntime:
                     allowed_tools=allowed_tools,
                     tool_executor=tool_executor,
                     max_steps=max_steps,
+                    event_observer=comp_observer,
                 )
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = {**res, 'maturity': _honest_maturity()}
@@ -4544,6 +5414,11 @@ class MultiTenantPlatformRuntime:
                 )
                 route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
                 stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
+                comp_observer = (
+                    self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
+                    if tool_defs
+                    else None
+                )
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -4559,6 +5434,7 @@ class MultiTenantPlatformRuntime:
                     max_steps=max_steps,
                     cancel_event=cancel_event,
                     run_id=run_id,
+                    event_observer=comp_observer,
                 )
                 try:
                     for ev in ev_gen:
@@ -6371,6 +7247,14 @@ class MultiTenantPlatformRuntime:
         elif need_wait:
             # Never force-close active Store/Runner instances or report CLOSED if workers remain active past timeout.
             self._drain_done_event.wait(timeout=float(drain_timeout_seconds))
+        with self._computer_stores_lock:
+            comp_stores = list(self._computer_stores.values())
+            self._computer_stores.clear()
+        for cs in comp_stores:
+            try:
+                cs.close()
+            except Exception:
+                pass
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -7577,6 +8461,22 @@ def _make_multitenant_handler(
             self.end_headers()
             self.wfile.write(raw)
 
+        def _send_bytes(
+            self,
+            status: int,
+            raw: bytes,
+            content_type: str,
+            extra_headers: Tuple[Tuple[str, str], ...] = (),
+        ) -> None:
+            metrics.record_response(status)
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(raw)))
+            for hk, hv in extra_headers:
+                self.send_header(hk, hv)
+            self.end_headers()
+            self.wfile.write(raw)
+
         def _send_empty(self, status: int, *, extra_headers: Tuple[Tuple[str, str], ...] = ()) -> None:
             metrics.record_response(status)
             self.send_response(status)
@@ -7879,6 +8779,78 @@ def _make_multitenant_handler(
                         200,
                         runtime.list_session_sandbox_files(c_tenant, c_principal, parts[2], parts[5], path=fpath),
                     )
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/assets/<asset_id>
+                if (
+                    len(parts) == 9
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'assets'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    raw_img, ct, meta = runtime.read_session_computer_asset(
+                        c_tenant, c_principal, parts[2], parts[5], parts[8]
+                    )
+                    self._send_bytes(
+                        200,
+                        raw_img,
+                        ct,
+                        extra_headers=(
+                            ('Cache-Control', 'no-store, private'),
+                            ('X-Content-Type-Options', 'nosniff'),
+                            ('X-Veronica-Asset-Sha256', str(meta.get('sha256') or '')),
+                        ),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/timeline
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'timeline'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+                    try:
+                        after_seq = int(qs.get('after_seq', ['0'])[0])
+                        limit_val = int(qs.get('limit', ['200'])[0])
+                    except ValueError:
+                        self._send_json(400, {'error': 'computer-timeline-invalid-query-params'})
+                        return
+                    q_text = qs.get('q', [''])[0] or None
+                    self._send_json(
+                        200,
+                        runtime.list_session_computer_timeline(
+                            c_tenant,
+                            c_principal,
+                            parts[2],
+                            parts[5],
+                            after_seq=after_seq,
+                            limit=limit_val,
+                            query=q_text,
+                        ),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_session_computer(c_tenant, c_principal, parts[2], parts[5]))
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox
                 if (
@@ -8272,6 +9244,59 @@ def _make_multitenant_handler(
                         runtime.write_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], payload),
                     )
                     return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/frame
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'frame'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.capture_session_computer_frame(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/connections
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'connections'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.issue_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/control/<lease_id>/renew
+                if (
+                    len(parts) == 10
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'control'
+                    and parts[9] == 'renew'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.renew_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/control
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'computer'
+                    and parts[7] == 'control'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/grants
                 if (
                     len(parts) == 8
@@ -8523,7 +9548,31 @@ def _make_multitenant_handler(
                 and parts[6] == 'sandbox'
                 and parts[7] == 'grants'
             )
-            if not (is_session_delete or is_sandbox_delete or is_sandbox_grant_delete):
+            is_computer_connection_delete = (
+                len(parts) == 9
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'connections'
+            )
+            is_computer_control_delete = (
+                len(parts) == 9
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'control'
+            )
+            if not (
+                is_session_delete
+                or is_sandbox_delete
+                or is_sandbox_grant_delete
+                or is_computer_connection_delete
+                or is_computer_control_delete
+            ):
                 self._send_json(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
                 return
             raw_len = self.headers.get('Content-Length', '0')
@@ -8561,6 +9610,10 @@ def _make_multitenant_handler(
                     res = runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
                 elif is_sandbox_delete:
                     res = runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
+                elif is_computer_connection_delete:
+                    res = runtime.revoke_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], parts[8])
+                elif is_computer_control_delete:
+                    res = runtime.release_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8])
                 else:
                     res = runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
                 self._send_json(200, res)

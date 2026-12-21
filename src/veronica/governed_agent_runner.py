@@ -21,7 +21,7 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Callable, Dict, Iterable, Iterator, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 import uuid
 
 from veronica import (
@@ -60,6 +60,13 @@ from veronica.adapters.store_boundary import (
     AgentToolCallClaimPort,
     AgentTurnExecutionFencePort,
     SqliteAgentStoreBundle,
+)
+from veronica.tool_execution_guard import (
+    DEFAULT_HISTORY_MAX_CHARS,
+    DEFAULT_HISTORY_TARGET_CHARS,
+    DEFAULT_TOOL_RESULT_MAX_CHARS,
+    ToolExecutionGuard,
+    project_tool_result_for_model,
 )
 
 
@@ -214,14 +221,42 @@ CONTEXT_COMPACT_MAX_MESSAGES = 32
 CONTEXT_COMPACT_KEEP_RECENT = 10
 
 
+def _estimate_history_chars(history: Sequence[LlmMessage]) -> int:
+    total = 0
+    for m in history:
+        total += len(m.content or '')
+        total += len(getattr(m, 'reasoning_content', '') or '')
+        for tc in m.tool_calls:
+            total += len(tc.name) + len(tc.arguments_json)
+    return total
+
+
+def _emit_observer(observer: Optional[Callable[[Dict[str, Any]], None]], event: Dict[str, Any]) -> None:
+    if not callable(observer):
+        return
+    try:
+        observer(event)
+    except Exception:
+        pass
+
+
 def compact_agent_history(
     history: List[LlmMessage],
     *,
     max_messages: int = CONTEXT_COMPACT_MAX_MESSAGES,
     keep_recent: int = CONTEXT_COMPACT_KEEP_RECENT,
+    max_chars: int = DEFAULT_HISTORY_MAX_CHARS,
+    target_chars: int = DEFAULT_HISTORY_TARGET_CHARS,
 ) -> Tuple[List[LlmMessage], int]:
-    """Deterministically compact long multi-step history while preserving system prompt, initial goal, and tool pairs."""
-    if len(history) <= max_messages or keep_recent < 2:
+    """Deterministically compact long multi-step history by message count OR character budget.
+
+    Preserves leading system prompt, initial user goal, and atomic assistant.tool_calls + tool groups.
+    """
+    if keep_recent < 2:
+        return history, 0
+    over_messages = len(history) > max_messages
+    over_chars = max_chars > 0 and _estimate_history_chars(history) > max_chars
+    if not over_messages and not over_chars:
         return history, 0
 
     # Keep leading system messages + the first user message (anchor goal)
@@ -236,8 +271,24 @@ def compact_agent_history(
     while tail_start > prefix_end and history[tail_start].role == 'tool':
         tail_start -= 1
 
+    # If still over character budget, shrink the retained tail along atomic group boundaries
+    # while keeping at least the most recent atomic group.
+    if over_chars and target_chars > 0:
+        prefix_chars = _estimate_history_chars(history[:prefix_end])
+        while tail_start < len(history) - 1:
+            tail_chars = _estimate_history_chars(history[tail_start:])
+            if prefix_chars + tail_chars <= target_chars:
+                break
+            next_start = tail_start + 1
+            while next_start < len(history) and history[next_start].role == 'tool':
+                next_start += 1
+            if next_start >= len(history):
+                break
+            tail_start = next_start
+
     middle = history[prefix_end:tail_start]
-    if len(middle) < 4:
+    min_middle = 2 if over_chars else 4
+    if len(middle) < min_middle:
         return history, 0
 
     tool_count = sum(1 for m in middle if m.role == 'tool')
@@ -1628,6 +1679,7 @@ class GovernedAgentLlmRunner:
         _appended_messages_out: Optional[list] = None,
         _session_id: str = '',
         _session_verify_fn: Optional[Callable[[], bool]] = None,
+        event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -1652,9 +1704,17 @@ class GovernedAgentLlmRunner:
         steps_out = []
         tool_invocations = []
         total_tokens_in_loop = 0
+        guard = ToolExecutionGuard()
 
         for step_idx in range(1, max_steps + 1):
-            history, _compacted = compact_agent_history(history)
+            history, compacted_n = compact_agent_history(history)
+            if compacted_n > 0:
+                _emit_observer(event_observer, {
+                    'kind': 'context.compacted',
+                    'step': step_idx,
+                    'compacted_messages': compacted_n,
+                    'retained_messages': len(history),
+                })
             req = LlmCompletionRequest(
                 model=model,
                 messages=tuple(history),
@@ -1747,6 +1807,7 @@ class GovernedAgentLlmRunner:
             has_claim_port = isinstance(self._store, AgentToolCallClaimPort)
             turn_id_for_claims = turn['turn_id']
             exec_id_for_claims = turn.get('execution_id') or turn_id_for_claims
+            step_guard_warnings: List[str] = []
             for tc, args_obj, args_digest in validated_calls:
                 current_grant = self._store.get_grant(grant_id)
                 if current_grant is None or current_grant['state'] != 'active':
@@ -1755,6 +1816,19 @@ class GovernedAgentLlmRunner:
                     raise PermissionError('agent-grant-budget-frozen-pending-reconciliation')
                 if callable(_session_verify_fn) and not _session_verify_fn():
                     raise ValueError('agent-session-cas-conflict')
+                pre_dec = guard.before_dispatch(tc.name, args_obj)
+                if pre_dec.action == 'blocked':
+                    _emit_observer(event_observer, {
+                        'kind': 'loop.blocked',
+                        'step': step_idx,
+                        'turn_id': turn_id_for_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'reason': pre_dec.reason,
+                        'attempts': pre_dec.attempts,
+                        'guidance': pre_dec.guidance,
+                    })
+                    raise ValueError(f'agent-tool-loop-blocked:{pre_dec.reason}')
                 if has_claim_port:
                     claim = self._store.claim_tool_call_execution(
                         tenant_id=self._tenant_id,
@@ -1767,6 +1841,14 @@ class GovernedAgentLlmRunner:
                     )
                     if not claim['claimed']:
                         raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                _emit_observer(event_observer, {
+                    'kind': 'tool.started',
+                    'step': step_idx,
+                    'turn_id': turn_id_for_claims,
+                    'call_id': tc.call_id,
+                    'tool_name': tc.name,
+                    'args': args_obj,
+                })
                 try:
                     if callable(_session_verify_fn) and not _session_verify_fn():
                         raise ValueError('agent-session-cas-conflict')
@@ -1778,6 +1860,14 @@ class GovernedAgentLlmRunner:
                     res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
                     res_digest = _canonical_digest(tool_res)
                 except BaseException as exc:
+                    _emit_observer(event_observer, {
+                        'kind': 'tool.failed',
+                        'step': step_idx,
+                        'turn_id': turn_id_for_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'error': str(exc) or type(exc).__name__,
+                    })
                     if has_claim_port:
                         try:
                             self._store.complete_tool_call_execution(
@@ -1801,6 +1891,16 @@ class GovernedAgentLlmRunner:
                         status='completed',
                         result_json=res_json,
                     )
+                _emit_observer(event_observer, {
+                    'kind': 'tool.completed',
+                    'step': step_idx,
+                    'turn_id': turn_id_for_claims,
+                    'call_id': tc.call_id,
+                    'tool_name': tc.name,
+                    'args': args_obj,
+                    'output': _bound_tool_result_preview(tool_res),
+                    'result_digest': res_digest,
+                })
                 tool_invocations.append({
                     'step': step_idx,
                     'call_id': tc.call_id,
@@ -1809,13 +1909,41 @@ class GovernedAgentLlmRunner:
                     'result_digest': res_digest,
                     'result': tool_res,
                 })
+                model_res_json = project_tool_result_for_model(res_json, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
                 tool_msg = LlmMessage(
                     role='tool',
-                    content=res_json,
+                    content=model_res_json,
                     tool_call_id=tc.call_id,
                 )
                 history.append(tool_msg)
                 generated_messages.append(tool_msg)
+                post_dec = guard.after_result(tc.name, args_obj, tool_res)
+                if post_dec.action == 'warning':
+                    step_guard_warnings.append(post_dec.guidance)
+                    _emit_observer(event_observer, {
+                        'kind': 'loop.warning',
+                        'step': step_idx,
+                        'turn_id': turn_id_for_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'reason': post_dec.reason,
+                        'attempts': post_dec.attempts,
+                        'guidance': post_dec.guidance,
+                    })
+                elif post_dec.action == 'blocked':
+                    _emit_observer(event_observer, {
+                        'kind': 'loop.blocked',
+                        'step': step_idx,
+                        'turn_id': turn_id_for_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'reason': post_dec.reason,
+                        'attempts': post_dec.attempts,
+                        'guidance': post_dec.guidance,
+                    })
+                    raise ValueError(f'agent-tool-loop-blocked:{post_dec.reason}')
+            if step_guard_warnings:
+                history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
 
         raise ValueError('agent-tool-loop-max-steps-exceeded')
 
@@ -2033,6 +2161,7 @@ class GovernedAgentLlmRunner:
         allowed_tools: Optional[Iterable[str]] = None,
         tool_executor: Optional[Callable[[str, dict], dict]] = None,
         max_steps: int = 4,
+        event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -2128,6 +2257,7 @@ class GovernedAgentLlmRunner:
                     _appended_messages_out=loop_appended,
                     _session_id=sid,
                     _session_verify_fn=_verify_sync_slot if slot_acquired else None,
+                    event_observer=event_observer,
                 )
                 new_msgs.extend(loop_appended)
             else:
@@ -2217,6 +2347,7 @@ class GovernedAgentLlmRunner:
         max_steps: int = 4,
         cancel_event: Optional[threading.Event] = None,
         run_id: Optional[str] = None,
+        event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Iterator[AgentEvent]:
         """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
@@ -2360,6 +2491,7 @@ class GovernedAgentLlmRunner:
 
         try:
             invalid_tc_recoveries = 0
+            guard = ToolExecutionGuard()
             yield AgentEvent(
                 event_type='agent_start',
                 seq=seq,
@@ -2376,6 +2508,13 @@ class GovernedAgentLlmRunner:
 
                 history, compacted_n = compact_agent_history(history)
                 if compacted_n > 0:
+                    _emit_observer(event_observer, {
+                        'kind': 'context.compacted',
+                        'run_id': eff_run_id,
+                        'step': step_idx,
+                        'compacted_messages': compacted_n,
+                        'retained_messages': len(history),
+                    })
                     yield AgentEvent(
                         event_type='context_compacted',
                         seq=seq,
@@ -2541,6 +2680,7 @@ class GovernedAgentLlmRunner:
                 has_claim = isinstance(self._store, AgentToolCallClaimPort)
                 turn_id_claims = step_turn_res['turn_id']
                 exec_id_claims = step_turn_res.get('execution_id') or turn_id_claims
+                step_guard_warnings: List[str] = []
                 for tc, args_obj, args_dig in validated:
                     if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
                         yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
@@ -2564,6 +2704,47 @@ class GovernedAgentLlmRunner:
                         yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
                         aborted = True
                         return
+                    pre_dec = guard.before_dispatch(tc.name, args_obj)
+                    if pre_dec.action == 'blocked':
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.blocked',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': pre_dec.reason,
+                            'attempts': pre_dec.attempts,
+                            'guidance': pre_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_blocked',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': pre_dec.reason,
+                                'attempts': pre_dec.attempts,
+                                'guidance': pre_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                        yield AgentEvent(
+                            event_type='error',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'error': f'agent-tool-loop-blocked:{pre_dec.reason}',
+                                'guidance': pre_dec.guidance,
+                            },
+                        )
+                        aborted = True
+                        return
                     if has_claim:
                         claim = self._store.claim_tool_call_execution(
                             tenant_id=self._tenant_id,
@@ -2577,6 +2758,15 @@ class GovernedAgentLlmRunner:
                         if not claim['claimed']:
                             raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
                     try:
+                        _emit_observer(event_observer, {
+                            'kind': 'tool.started',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'args': args_obj,
+                        })
                         yield AgentEvent(
                             event_type='tool_call_start',
                             turn_id=turn_id_claims,
@@ -2637,6 +2827,15 @@ class GovernedAgentLlmRunner:
                         res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
                         res_digest = _canonical_digest(tool_res)
                     except BaseException as exc:
+                        _emit_observer(event_observer, {
+                            'kind': 'tool.failed',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'error': str(exc) or type(exc).__name__,
+                        })
                         if has_claim:
                             is_gen_exit = isinstance(exc, GeneratorExit)
                             try:
@@ -2661,6 +2860,18 @@ class GovernedAgentLlmRunner:
                             status='completed',
                             result_json=res_json,
                         )
+                    bounded_preview = _bound_tool_result_preview(tool_res)
+                    _emit_observer(event_observer, {
+                        'kind': 'tool.completed',
+                        'run_id': eff_run_id,
+                        'step': step_idx,
+                        'turn_id': turn_id_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'args': args_obj,
+                        'output': bounded_preview,
+                        'result_digest': res_digest,
+                    })
                     yield AgentEvent(
                         event_type='tool_result',
                         turn_id=turn_id_claims,
@@ -2670,11 +2881,18 @@ class GovernedAgentLlmRunner:
                             'call_id': tc.call_id,
                             'tool_name': tc.name,
                             'result_digest': res_digest,
-                            'output': _bound_tool_result_preview(tool_res),
+                            'output': bounded_preview,
                         },
                     )
                     seq += 1
                     if plan_update_doc is not None:
+                        _emit_observer(event_observer, {
+                            'kind': 'plan.updated',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'plan': plan_update_doc,
+                        })
                         yield AgentEvent(
                             event_type='plan_update',
                             turn_id=turn_id_claims,
@@ -2683,14 +2901,86 @@ class GovernedAgentLlmRunner:
                             payload=plan_update_doc,
                         )
                         seq += 1
-                    history.append(LlmMessage(role='tool', content=res_json, tool_call_id=tc.call_id))
+                    model_res_json = project_tool_result_for_model(res_json, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+                    history.append(LlmMessage(role='tool', content=model_res_json, tool_call_id=tc.call_id))
                     new_entries.append({
                         'role': 'tool',
-                        'content': res_json,
+                        'content': model_res_json,
                         'tool_call_id': tc.call_id,
                         'tool_calls': [],
                         'turn_id': turn_id_claims,
                     })
+                    post_dec = guard.after_result(tc.name, args_obj, tool_res)
+                    if post_dec.action == 'warning':
+                        step_guard_warnings.append(post_dec.guidance)
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.warning',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': post_dec.reason,
+                            'attempts': post_dec.attempts,
+                            'guidance': post_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_warning',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                    elif post_dec.action == 'blocked':
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.blocked',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': post_dec.reason,
+                            'attempts': post_dec.attempts,
+                            'guidance': post_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_blocked',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                        yield AgentEvent(
+                            event_type='error',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'error': f'agent-tool-loop-blocked:{post_dec.reason}',
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        aborted = True
+                        return
+                if step_guard_warnings:
+                    history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
 
             if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
                 yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})

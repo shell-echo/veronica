@@ -123,7 +123,8 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
             name='sandbox_write_file',
             description=(
                 'Create or overwrite a UTF-8 file under /mnt/user-data/workspace or /mnt/user-data/outputs '
-                '(<= 44 KiB).'
+                '(<= 44 KiB). For large generated files (> 4 KiB such as full HTML/SVG reports), prefer writing '
+                'them via a concise sandbox_python script to avoid JSON truncation.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',

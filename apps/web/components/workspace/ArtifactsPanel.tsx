@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import studioConfig from '@/studio.config';
 import { resolveArtifactRenderer, resolveLocalizedText } from '@/plugins/registry';
-import type { WorkspaceArtifact } from './MarkdownMessage';
+import { MarkdownMessage, type WorkspaceArtifact } from './MarkdownMessage';
 
 const SANDBOX_CSP_META =
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">';
@@ -74,14 +74,17 @@ export function ArtifactsPanel({
   const active = artifacts.find((a) => a.id === selectedId) ?? artifacts[0] ?? null;
   const pluginRenderer = active ? resolveArtifactRenderer(studioConfig, active) : null;
   const canSandboxedHtmlPreview = active ? active.language === 'html' || active.language === 'svg' : false;
-  const canVisualPreview = Boolean(pluginRenderer) || canSandboxedHtmlPreview;
+  const canMarkdownPreview = active ? active.language === 'markdown' || active.language === 'md' : false;
+  const canVisualPreview = Boolean(pluginRenderer) || canSandboxedHtmlPreview || canMarkdownPreview;
 
-  const [previewMode, setPreviewMode] = useState<'code' | 'preview'>(pluginRenderer ? 'preview' : 'code');
+  const [previewMode, setPreviewMode] = useState<'code' | 'preview'>(
+    pluginRenderer || canMarkdownPreview ? 'preview' : 'code',
+  );
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    setPreviewMode(pluginRenderer ? 'preview' : 'code');
-  }, [active?.id, pluginRenderer]);
+    setPreviewMode(pluginRenderer || canMarkdownPreview ? 'preview' : 'code');
+  }, [active?.id, pluginRenderer, canMarkdownPreview]);
 
   if (!active) {
     return (
@@ -173,6 +176,10 @@ export function ArtifactsPanel({
               {pluginRenderer.render({ artifact: active, locale })}
             </div>
           </ArtifactRenderErrorBoundary>
+        ) : canMarkdownPreview && previewMode === 'preview' ? (
+          <div className="max-h-[420px] overflow-auto bg-background p-4">
+            <MarkdownMessage content={active.content} />
+          </div>
         ) : canSandboxedHtmlPreview && previewMode === 'preview' ? (
           <iframe
             title={active.title}

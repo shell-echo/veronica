@@ -196,7 +196,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [routePreview, setRoutePreview] = useState<TenantRoutingExplain | null>(null);
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
   const [autonomousMode, setAutonomousMode] = useState(false);
-  const [requireHitlAllTools, setRequireHitlAllTools] = useState(false);
+  const sandboxAutoEnabledRef = useRef(false);
+  const [approvalPolicy, setApprovalPolicy] = useState<'readonly' | 'policy' | 'always'>('policy');
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
   const [sessionPlan, setSessionPlan] = useState<SessionPlanState | null>(null);
   const [compactedMessages, setCompactedMessages] = useState(0);
@@ -223,6 +224,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [lastRouteSummary, setLastRouteSummary] = useState<string | null>(null);
   const [turnToolCount, setTurnToolCount] = useState(0);
   const [toolCards, setToolCards] = useState<ToolEventCard[]>([]);
+  const toolCardSeqRef = useRef(0);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -268,15 +270,29 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   }, [allArtifacts]);
 
   const loadSidebar = useCallback(async () => {
-    const [gRes, sRes, mRes, cRes] = await Promise.all([
+    const [gRes, sRes, mRes, cRes, sbRes] = await Promise.all([
       apiJson<{ grants?: GrantItem[] }>('/api/tenant/agent/grants'),
       apiJson<{ sessions?: SessionSummary[] }>('/api/tenant/agent/sessions'),
       apiJson<{ modules?: ModuleItem[] }>('/api/tenant/modules'),
       apiJson<{ task_tags?: string[] }>('/api/tenant/routing/catalog'),
+      apiJson<{ sandbox?: { configured?: boolean; reachable?: boolean } }>('/api/tenant/sandbox/capabilities'),
     ]);
+    if (
+      !sandboxAutoEnabledRef.current &&
+      sbRes.ok &&
+      sbRes.data.sandbox?.configured &&
+      sbRes.data.sandbox?.reachable
+    ) {
+      sandboxAutoEnabledRef.current = true;
+      setAutonomousMode(true);
+    }
     if (gRes.ok && Array.isArray(gRes.data.grants)) {
       setGrants(gRes.data.grants);
-      const firstActive = gRes.data.grants.find((g) => !g.revoked);
+      const activeList = gRes.data.grants.filter((g) => !g.revoked);
+      activeList.sort(
+        (a, b) => (b.budget_token_limit - (b.used_tokens ?? 0)) - (a.budget_token_limit - (a.used_tokens ?? 0)),
+      );
+      const firstActive = activeList[0];
       if (firstActive) {
         setNewSessionGrant((prev) => prev || firstActive.grant_id);
         setSelectedModel((prev) => prev || firstActive.allowed_models[0] || '');
@@ -515,7 +531,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           session_id: sid,
           grant_id: grantId,
           system_prompt:
-            'You are a versatile enterprise workspace agent governed by Veronica. Follow active plugin skill instructions and output structured fenced artifacts when requested.',
+            'You are a versatile enterprise workspace agent governed by Veronica. When sandbox or planner tools (such as update_plan, sandbox_exec, sandbox_python, sandbox_list_files, sandbox_read_file, sandbox_write_file, sandbox_ensure_capability) are provided, proactively use them to plan, run code, inspect files, and verify results rather than refusing execution. Follow active plugin skill instructions and output structured fenced artifacts when requested.',
         },
       });
       if (!res.ok) {
@@ -643,10 +659,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               work_order_id: `wo-${targetSessionId}`,
               max_tokens: effectiveMaxTokens,
               run_id: runId,
-              ...(autonomousMode
-                ? { enable_sandbox_tools: true, enable_planner: true, max_steps: 12 }
+              ...(autonomousMode && approvalPolicy !== 'readonly'
+                ? { enable_sandbox_tools: true, enable_planner: true, max_steps: 20 }
                 : {}),
-              ...(toolDefs.length > 0
+              ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
                 ? {
                     tools: toolDefs,
                     allowed_tools: autonomousMode
@@ -683,8 +699,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             setExecutionStage('tools');
             setTurnToolCount((n) => n + 1);
             const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            const seq = ++toolCardSeqRef.current;
             setToolCards((prev) => [
-              { id: `${Date.now()}-${name}`, toolName: name, status: 'calling', payload },
+              { id: `tc-${seq}-call-${name}`, toolName: name, status: 'calling', payload },
               ...prev.slice(0, 15),
             ]);
           } else if (
@@ -694,8 +711,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             ev.json.event_type === 'tool_result'
           ) {
             const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            const seq = ++toolCardSeqRef.current;
             setToolCards((prev) => [
-              { id: `${Date.now()}-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
+              { id: `tc-${seq}-done-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
               ...prev.slice(0, 15),
             ]);
           } else if (ev.event === 'plan_update' || ev.json.event_type === 'plan_update') {
@@ -754,7 +772,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60);
       }
     },
-    [autonomousMode, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
+    [approvalPolicy, autonomousMode, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
   );
 
   const dispatchTurn = useCallback(
@@ -799,13 +817,16 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             ? resolvedSkill.routingHint.taskTag
             : selectedTaskTag) || '';
 
+        const effectiveTools = approvalPolicy === 'readonly' ? [] : enabledTools;
+        const effectiveAutonomous = approvalPolicy !== 'readonly' && autonomousMode;
         const candidateTools = [
-          ...enabledTools,
-          ...(autonomousMode ? [...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES] : []),
+          ...effectiveTools,
+          ...(effectiveAutonomous ? [...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES] : []),
         ];
-        const gatedTools = requireHitlAllTools
-          ? candidateTools
-          : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
+        const gatedTools =
+          approvalPolicy === 'always'
+            ? candidateTools
+            : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
 
         if (gatedTools.length > 0) {
           setPendingHitl({
@@ -813,14 +834,14 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             prompt: finalPrompt,
             model,
             taskTag,
-            tools: [...enabledTools],
+            tools: [...effectiveTools],
             gatedTools,
             grantId: currentGrant?.grant_id ?? '--',
           });
           return;
         }
 
-        await executeStreamingTurn(targetSessionId, finalPrompt, model, enabledTools, false, taskTag);
+        await executeStreamingTurn(targetSessionId, finalPrompt, model, effectiveTools, false, taskTag);
       } finally {
         submittingRef.current = false;
       }
@@ -841,7 +862,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       currentGrant?.grant_id,
       catalogTaskTags,
       selectedTaskTag,
-      requireHitlAllTools,
+      approvalPolicy,
       autonomousMode,
       enabledTools,
       hitlToolSet,
@@ -909,7 +930,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     }
     setToolCards((prev) => [
       {
-        id: `hitl-ok-${Date.now()}`,
+        id: `hitl-ok-${++toolCardSeqRef.current}`,
         toolName: req.gatedTools.join(', '),
         status: 'approved',
         payload: { decision: 'approved', session_id: req.sessionId, model: req.model, grant_id: req.grantId },
@@ -925,7 +946,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     setPendingHitl(null);
     setToolCards((prev) => [
       {
-        id: `hitl-no-${Date.now()}`,
+        id: `hitl-no-${++toolCardSeqRef.current}`,
         toolName: req.gatedTools.join(', '),
         status: 'rejected',
         payload: { decision: 'rejected', model: req.model, grant_id: req.grantId },
@@ -1425,73 +1446,128 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={autonomousMode && approvalPolicy !== 'readonly'}
+                    disabled={approvalPolicy === 'readonly'}
                     onClick={() => setAutonomousMode((v) => !v)}
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors',
-                      autonomousMode
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                      autonomousMode && approvalPolicy !== 'readonly'
                         ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                         : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                     )}
                     title={t('workspace.autonomousModeHint')}
                   >
+                    <span
+                      className={cn(
+                        'relative inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors',
+                        autonomousMode && approvalPolicy !== 'readonly' ? 'bg-emerald-500' : 'bg-muted-foreground/30',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-block size-2.5 rounded-full bg-white shadow-xs transition-transform',
+                          autonomousMode && approvalPolicy !== 'readonly' ? 'translate-x-3' : 'translate-x-0.5',
+                        )}
+                      />
+                    </span>
                     <Cpu className="size-3" />
                     {t('workspace.autonomousModeLabel')}
                   </button>
-                  {admittedModules.length > 0 && (
+                  {admittedModules.length > 0 && approvalPolicy !== 'readonly' && (
                     <span className="inline-flex items-center gap-1 pl-1 text-[11px] font-medium text-muted-foreground">
                       <Wrench className="size-3" /> {t('workspace.b08Tools')}
                     </span>
                   )}
-                  {admittedModules.map((mod) => {
-                    const toolKey = mod.module_dir || mod.module_id;
-                    const checked = enabledTools.includes(toolKey);
-                    const isHitlGated = requireHitlAllTools || hitlToolSet.has(toolKey);
+                  {approvalPolicy !== 'readonly' &&
+                    admittedModules.map((mod) => {
+                      const toolKey = mod.module_dir || mod.module_id;
+                      const checked = enabledTools.includes(toolKey);
+                      const isHitlGated = approvalPolicy === 'always' || hitlToolSet.has(toolKey);
+                      return (
+                        <label
+                          key={toolKey}
+                          className={cn(
+                            'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                            checked
+                              ? 'border-foreground/40 bg-primary text-primary-foreground'
+                              : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            className="sr-only"
+                            checked={checked}
+                            onChange={() =>
+                              setEnabledTools((prev) =>
+                                checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
+                              )
+                            }
+                          />
+                          {toolKey}
+                          {isHitlGated && (
+                            <span
+                              className={cn(
+                                'rounded px-1 text-[9px] font-semibold',
+                                checked
+                                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                              )}
+                            >
+                              HITL
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label={t('workspace.approvalPolicyLabel')}
+                  className="inline-flex items-center rounded-full border bg-muted/50 p-0.5 text-[11px]"
+                >
+                  {(
+                    [
+                      {
+                        id: 'readonly',
+                        label: t('workspace.approvalPolicy.readonly'),
+                        hint: t('workspace.approvalPolicy.readonlyHint'),
+                      },
+                      {
+                        id: 'policy',
+                        label: t('workspace.approvalPolicy.policy'),
+                        hint: t('workspace.approvalPolicy.policyHint'),
+                      },
+                      {
+                        id: 'always',
+                        label: t('workspace.approvalPolicy.always'),
+                        hint: t('workspace.approvalPolicy.alwaysHint'),
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = approvalPolicy === opt.id;
                     return (
-                      <label
-                        key={toolKey}
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        title={opt.hint}
+                        onClick={() => setApprovalPolicy(opt.id)}
                         className={cn(
-                          'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
-                          checked
-                            ? 'border-foreground/40 bg-primary text-primary-foreground'
-                            : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                          'cursor-pointer rounded-full px-2.5 py-0.5 font-medium transition-colors',
+                          active
+                            ? opt.id === 'always'
+                              ? 'bg-amber-500/20 text-amber-700 shadow-2xs dark:text-amber-300'
+                              : 'bg-background text-foreground shadow-2xs'
+                            : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        <input
-                          type="checkbox"
-                          className="sr-only"
-                          checked={checked}
-                          onChange={() =>
-                            setEnabledTools((prev) =>
-                              checked ? prev.filter((x) => x !== toolKey) : [...prev, toolKey],
-                            )
-                          }
-                        />
-                        {toolKey}
-                        {isHitlGated && (
-                          <span
-                            className={cn(
-                              'rounded px-1 text-[9px] font-semibold',
-                              checked
-                                ? 'bg-primary-foreground/20 text-primary-foreground'
-                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                            )}
-                          >
-                            HITL
-                          </span>
-                        )}
-                      </label>
+                        {opt.label}
+                      </button>
                     );
                   })}
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={requireHitlAllTools}
-                    onChange={(e) => setRequireHitlAllTools(e.target.checked)}
-                    className="rounded border-input accent-primary"
-                  />
-                  {t('workspace.approveAllTools')}
-                </label>
               </div>
             )}
 

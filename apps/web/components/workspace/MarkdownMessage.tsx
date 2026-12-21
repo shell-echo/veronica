@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Copy, FileCode2 } from 'lucide-react';
+import { Check, Code2, Copy, Eye, FileCode2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 
@@ -13,7 +13,16 @@ export interface WorkspaceArtifact {
   sourceIndex: number;
 }
 
-const FENCE_RE = /```([A-Za-z0-9._+-]*)\n([\s\S]*?)```/g;
+const FENCE_RE = /```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+
+function isSafeExternalHref(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 export function extractArtifactsFromMessages(
   messages: Array<{ role: string; content: string }>,
@@ -27,7 +36,7 @@ export function extractArtifactsFromMessages(
     while ((match = FENCE_RE.exec(msg.content)) !== null) {
       const lang = (match[1] || 'text').toLowerCase();
       if (lang === 'veronica-followup') continue;
-      const code = match[2].replace(/\n$/, '');
+      const code = match[2].replace(/\r?\n$/, '');
       if (code.trim().length === 0) continue;
       artifacts.push({
         id: `art-${idx}-${seq}`,
@@ -44,7 +53,7 @@ export function extractArtifactsFromMessages(
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const pattern = /(`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let k = 0;
@@ -62,11 +71,36 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
           {seg.slice(1, -1)}
         </code>,
       );
+    } else if (seg.startsWith('[') && seg.includes('](') && seg.endsWith(')')) {
+      const splitIdx = seg.indexOf('](');
+      const label = seg.slice(1, splitIdx);
+      const href = seg.slice(splitIdx + 2, -1);
+      if (isSafeExternalHref(href)) {
+        tokens.push(
+          <a
+            key={k++}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          >
+            {label}
+          </a>,
+        );
+      } else {
+        tokens.push(seg);
+      }
     } else if (seg.startsWith('**') && seg.endsWith('**')) {
       tokens.push(
         <strong key={k++} className="font-semibold text-foreground">
           {seg.slice(2, -2)}
         </strong>,
+      );
+    } else if (seg.startsWith('~~') && seg.endsWith('~~')) {
+      tokens.push(
+        <del key={k++} className="text-muted-foreground line-through">
+          {seg.slice(2, -2)}
+        </del>,
       );
     } else if (seg.startsWith('*') && seg.endsWith('*')) {
       tokens.push(
@@ -119,6 +153,9 @@ function CodeBlock({
   onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
 }) {
   const { t } = useI18n();
+  const normalizedLang = (language || 'text').trim().toLowerCase();
+  const isMarkdownFence = normalizedLang === 'markdown' || normalizedLang === 'md';
+  const [viewMode, setViewMode] = useState<'preview' | 'source'>(isMarkdownFence ? 'preview' : 'source');
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -138,6 +175,17 @@ function CodeBlock({
           {language || 'text'}
         </span>
         <div className="flex items-center gap-1">
+          {isMarkdownFence && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => setViewMode((m) => (m === 'preview' ? 'source' : 'preview'))}
+            >
+              {viewMode === 'preview' ? <Code2 className="size-3" /> : <Eye className="size-3" />}
+              {viewMode === 'preview' ? t('artifacts.source') : t('artifacts.preview')}
+            </Button>
+          )}
           {onOpenArtifact && (
             <Button
               type="button"
@@ -147,7 +195,7 @@ function CodeBlock({
                 onOpenArtifact({
                   id: `inline-${Date.now()}`,
                   title: `Code Snippet (${language || 'text'})`,
-                  language: language || 'text',
+                  language: normalizedLang,
                   content: code,
                   sourceIndex: -1,
                 })
@@ -163,23 +211,41 @@ function CodeBlock({
           </Button>
         </div>
       </div>
-      <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-foreground">
-        {code.split('\n').map((line, i) => (
-          <div key={i}>{highlightLine(line)}</div>
-        ))}
-      </pre>
+      {isMarkdownFence && viewMode === 'preview' ? (
+        <div className="bg-background px-4 py-3">{renderProseBlock(code, 0)}</div>
+      ) : (
+        <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-relaxed text-foreground">
+          {code.split('\n').map((line, i) => (
+            <div key={i}>{highlightLine(line)}</div>
+          ))}
+        </pre>
+      )}
     </div>
   );
 }
 
 function renderProseBlock(text: string, blockKey: number): React.ReactNode {
-  const lines = text.split('\n');
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
   const elements: React.ReactNode[] = [];
   let i = 0;
 
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+      elements.push(<hr key={`${blockKey}-hr-${i}`} className="my-3 border-border" />);
+      i += 1;
+      continue;
+    }
+    if (line.startsWith('#### ')) {
+      elements.push(
+        <h5 key={`${blockKey}-${i}`} className="mt-2.5 mb-1 text-xs font-semibold uppercase tracking-wide text-foreground">
+          {renderInlineMarkdown(line.slice(5))}
+        </h5>,
+      );
       i += 1;
       continue;
     }
@@ -211,15 +277,21 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       continue;
     }
     if (line.startsWith('> ')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].startsWith('> ')) {
+        quoteLines.push(lines[i].slice(2));
+        i += 1;
+      }
       elements.push(
         <blockquote
-          key={`${blockKey}-${i}`}
-          className="my-2 border-l-2 border-border pl-3.5 text-sm italic text-muted-foreground"
+          key={`${blockKey}-bq-${i}`}
+          className="my-2 space-y-1 border-l-2 border-border pl-3.5 text-sm italic text-muted-foreground"
         >
-          {renderInlineMarkdown(line.slice(2))}
+          {quoteLines.map((ql, qi) => (
+            <div key={qi}>{renderInlineMarkdown(ql)}</div>
+          ))}
         </blockquote>,
       );
-      i += 1;
       continue;
     }
     if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
@@ -265,10 +337,10 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       );
       continue;
     }
-    if (/^\s*[-*]\s+/.test(line)) {
+    if (/^\s*[-*•]\s+/.test(line)) {
       const items: string[] = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+      while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*•]\s+/, ''));
         i += 1;
       }
       elements.push(
@@ -325,14 +397,30 @@ export function MarkdownMessage({
       <CodeBlock
         key={key++}
         language={match[1] || 'text'}
-        code={match[2].replace(/\n$/, '')}
+        code={match[2].replace(/\r?\n$/, '')}
         onOpenArtifact={onOpenArtifact}
       />,
     );
     lastIdx = match.index + match[0].length;
   }
   if (lastIdx < content.length) {
-    blocks.push(renderProseBlock(content.slice(lastIdx), key++));
+    const tail = content.slice(lastIdx);
+    const openFence = tail.match(/^([\s\S]*?)```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*)$/);
+    if (openFence) {
+      if (openFence[1]) {
+        blocks.push(renderProseBlock(openFence[1], key++));
+      }
+      blocks.push(
+        <CodeBlock
+          key={key++}
+          language={openFence[2] || 'text'}
+          code={openFence[3]}
+          onOpenArtifact={onOpenArtifact}
+        />,
+      );
+    } else {
+      blocks.push(renderProseBlock(tail, key++));
+    }
   }
   return <div className="space-y-1">{blocks}</div>;
 }

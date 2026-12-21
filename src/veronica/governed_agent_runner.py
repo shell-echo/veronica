@@ -2359,6 +2359,7 @@ class GovernedAgentLlmRunner:
         sess_committed = False
 
         try:
+            invalid_tc_recoveries = 0
             yield AgentEvent(
                 event_type='agent_start',
                 seq=seq,
@@ -2386,6 +2387,18 @@ class GovernedAgentLlmRunner:
                     )
                     seq += 1
 
+                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == steps_limit and step_idx > 1
+                step_tools = () if is_final_wrapup else tools
+                if is_final_wrapup:
+                    wrapup_note = (
+                        '[System] You have reached the final execution step for this turn. '
+                        'Do not call any more tools. Provide a clear, complete final response summarizing '
+                        'all verified results, findings, and output files created under /mnt/user-data/.'
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{wrapup_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=wrapup_note))
                 req = LlmCompletionRequest(
                     model=model,
                     messages=tuple(history),
@@ -2393,10 +2406,11 @@ class GovernedAgentLlmRunner:
                     temperature=temperature,
                     tenant_id=c_tenant,
                     work_order_id=wid,
-                    tools=tools,
+                    tools=step_tools,
                 )
                 step_turn_res: Optional[dict] = None
                 step_err: Optional[str] = None
+                recovered_invalid_tc = False
                 for tev in self.stream_turn(
                     caller_tenant_id=c_tenant,
                     caller_principal_id=c_principal,
@@ -2421,11 +2435,48 @@ class GovernedAgentLlmRunner:
                         )
                     elif tev.event_type in ('error', 'cancelled'):
                         step_err = str((tev.payload or {}).get('error') or tev.event_type)
+                        can_recover_tc = (
+                            tev.event_type == 'error'
+                            and step_err.startswith('llm-provider-invalid-tool-calls')
+                            and bool(step_tools)
+                            and step_idx < steps_limit
+                            and invalid_tc_recoveries < 2
+                        )
+                        if can_recover_tc:
+                            invalid_tc_recoveries += 1
+                            recovered_invalid_tc = True
+                            recovery_note = (
+                                '[System] Your previous tool call arguments were truncated or invalid JSON '
+                                '(likely exceeded max_tokens). Keep each tool call compact: for large files '
+                                'such as HTML/SVG reports, write a concise Python generator script using '
+                                'sandbox_python rather than passing a huge inline file string, then continue.'
+                            )
+                            if history and history[-1].role == 'user':
+                                history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
+                            else:
+                                history.append(LlmMessage(role='user', content=recovery_note))
+                            yield AgentEvent(
+                                event_type='tool_call_recovered',
+                                turn_id=tev.turn_id,
+                                execution_id=tev.execution_id,
+                                seq=seq,
+                                payload={
+                                    'run_id': eff_run_id,
+                                    'step': step_idx,
+                                    'recovery_attempt': invalid_tc_recoveries,
+                                    'reason': 'invalid-or-truncated-tool-call-json',
+                                },
+                            )
+                            seq += 1
+                            break
                         yield tev
                         aborted = True
                         return
                     else:
                         yield tev
+
+                if recovered_invalid_tc:
+                    continue
 
                 if step_turn_res is None:
                     if step_err is None:

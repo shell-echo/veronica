@@ -6,7 +6,7 @@ import { WorkspaceClient } from '@/components/workspace/WorkspaceClient';
 
 export default function WorkspacePage() {
   return (
-    <StudioShell>
+    <StudioShell viewportLock>
       {({ sessionInfo }) => <WorkspaceClient sessionInfo={sessionInfo} />}
     </StudioShell>
   );

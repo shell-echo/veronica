@@ -16,13 +16,15 @@ import { Separator } from '@/components/ui/separator';
 import { LoginGate } from './LoginGate';
 
 interface StudioShellProps {
+  /** Lock desktop shell to a single 100dvh viewport with internal pane scrolling (ideal for /workspace). */
+  viewportLock?: boolean;
   children: (ctx: {
     sessionInfo: SessionInfoResponse;
     refreshSession: () => Promise<void>;
   }) => React.ReactNode;
 }
 
-export function StudioShell({ children }: StudioShellProps) {
+export function StudioShell({ viewportLock = false, children }: StudioShellProps) {
   const pathname = usePathname();
   const { locale, toggleLocale, t } = useI18n();
   const { theme, cycleTheme } = useTheme();
@@ -72,11 +74,23 @@ export function StudioShell({ children }: StudioShellProps) {
     return resolveLocalizedText(item.localizedLabel ?? item.label, locale);
   };
 
+  const lockViewport = viewportLock && sessionInfo.authenticated;
+
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div
+      className={cn(
+        'flex min-h-screen flex-col bg-background text-foreground',
+        lockViewport && 'lg:h-dvh lg:min-h-0 lg:overflow-hidden',
+      )}
+    >
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-4 px-4 lg:px-6">
+      <header className="sticky top-0 z-30 shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div
+          className={cn(
+            'mx-auto flex max-w-[1760px] items-center justify-between gap-4 px-4 lg:px-5',
+            lockViewport ? 'h-12' : 'h-14',
+          )}
+        >
           <div className="flex items-center gap-5">
             <Link href="/workspace" className="flex items-center gap-2.5">
               <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
@@ -197,10 +211,10 @@ export function StudioShell({ children }: StudioShellProps) {
         </div>
 
         {/* Honest Maturity Disclosure Strip */}
-        <div className="border-t bg-muted/40 px-4 py-1 text-[11px] text-muted-foreground lg:px-6">
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+        <div className="border-t bg-muted/40 px-4 py-0.5 text-[10.5px] text-muted-foreground lg:px-5">
+          <div className="mx-auto flex max-w-[1760px] flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldAlert className="size-3.5 text-amber-600 dark:text-amber-400" />
+              <ShieldAlert className="size-3 text-amber-600 dark:text-amber-400" />
               <span className="font-medium text-foreground">{t('shell.maturityLabel')}</span>
               <code className="font-mono">
                 formal_contract_gate_passed={String(maturity.formal_contract_gate_passed ?? false)}
@@ -218,7 +232,7 @@ export function StudioShell({ children }: StudioShellProps) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">
+      <main className={cn('flex-1', lockViewport && 'flex min-h-0 flex-col lg:overflow-hidden')}>
         {!sessionInfo.authenticated ? (
           <LoginGate sessionInfo={sessionInfo} onAuthenticated={loadSession} />
         ) : (

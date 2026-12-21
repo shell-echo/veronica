@@ -236,34 +236,36 @@ export function SkillLaunchpad({
   const { t } = useI18n();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-4">
-      <div className="space-y-2 text-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
-          <Blocks className="size-3.5 text-foreground" />
+    <div className="mx-auto max-w-3xl space-y-3 py-1">
+      <div className="space-y-1 text-center">
+        <div className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+          <Blocks className="size-3 text-foreground" />
           {t('workspace.launchpadBadge', { plugins: pluginCount, skills: skills.length })}
         </div>
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">{t('workspace.launchpadTitle')}</h2>
-        <p className="mx-auto max-w-xl text-xs leading-relaxed text-muted-foreground">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">{t('workspace.launchpadTitle')}</h2>
+        <p className="mx-auto max-w-xl text-[11.5px] leading-snug text-muted-foreground">
           {hasSession ? t('workspace.launchpadDesc') : t('workspace.launchpadDescAutoSession')}
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 @[600px]:grid-cols-2">
-        {skills.map((skill) => {
+      <div className="grid grid-cols-1 gap-2 @[460px]:grid-cols-2">
+        {skills.map((skill, skillIdx) => {
           const active = skill.id === activeSkillId;
           const starters = skill.starterPrompts ?? [];
+          const isOddLast = skills.length % 2 === 1 && skillIdx === skills.length - 1;
           return (
             <div
               key={skill.id}
               className={cn(
-                'flex min-w-0 flex-col justify-between rounded-xl border bg-card p-4 transition-all',
+                'flex min-w-0 flex-col justify-between rounded-xl border bg-card p-2.5 transition-all',
+                isOddLast && '@[460px]:col-span-2',
                 active
                   ? 'border-foreground/40 shadow-sm ring-1 ring-foreground/15'
                   : 'border-border hover:border-foreground/25 hover:shadow-2xs',
               )}
             >
               <div>
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <button
                     type="button"
                     onClick={() => onSelectSkill(skill)}
@@ -271,23 +273,18 @@ export function SkillLaunchpad({
                   >
                     <span
                       className={cn(
-                        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg border',
+                        'inline-flex size-6 shrink-0 items-center justify-center rounded-md border',
                         categoryBadgeStyle(skill.category),
                       )}
                     >
                       {categoryIcon(skill.category)}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold text-foreground">
-                        {resolveLocalizedText(skill.name, locale)}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-                        <span>{skill.slashCommand}</span>
-                        {skill.requiredSandboxCapabilities && skill.requiredSandboxCapabilities.length > 0 && (
-                          <span className="rounded border border-border/80 bg-muted/60 px-1 py-0 text-[9px]">
-                            sandbox:{skill.requiredSandboxCapabilities.join('+')}
-                          </span>
-                        )}
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-semibold text-foreground">
+                          {resolveLocalizedText(skill.name, locale)}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{skill.slashCommand}</span>
                       </div>
                     </div>
                   </button>
@@ -295,34 +292,31 @@ export function SkillLaunchpad({
                     type="button"
                     variant={active ? 'default' : 'outline'}
                     size="xs"
-                    className="h-6 shrink-0 px-2 text-[10px]"
+                    className="h-5 shrink-0 px-1.5 text-[10px]"
                     onClick={() => onSelectSkill(skill)}
                   >
                     {active ? (
                       <>
-                        <Check className="size-3" />
+                        <Check className="size-2.5" />
                         {t('workspace.skillActiveBadge')}
                       </>
                     ) : (
                       <>
-                        <Sparkles className="size-3" />
+                        <Sparkles className="size-2.5" />
                         {t('workspace.useSkill')}
                       </>
                     )}
                   </Button>
                 </div>
 
-                <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
                   {resolveLocalizedText(skill.description, locale)}
                 </p>
               </div>
 
               {starters.length > 0 && (
-                <div className="mt-3 space-y-1.5 border-t pt-2.5">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                    {t('workspace.starterPromptsLabel')}
-                  </div>
-                  {starters.slice(0, 2).map((sp, i) => {
+                <div className="mt-1.5 border-t pt-1.5">
+                  {starters.slice(0, 1).map((sp, i) => {
                     const text = resolveLocalizedText(sp, locale);
                     return (
                       <button
@@ -330,7 +324,7 @@ export function SkillLaunchpad({
                         type="button"
                         disabled={!canExecute}
                         onClick={() => onRunStarterPrompt(skill, text)}
-                        className="flex w-full items-center justify-between gap-2 rounded-md border border-transparent bg-muted/50 px-2.5 py-1.5 text-left text-[11px] text-foreground/90 transition-colors hover:border-border hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex w-full items-center justify-between gap-1.5 rounded-md border border-transparent bg-muted/50 px-2 py-1 text-left text-[10.5px] text-foreground/90 transition-colors hover:border-border hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <span className="line-clamp-1">{text}</span>
                         <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />

@@ -990,10 +990,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     (Boolean(selectedSessionId && !sessionDetail?.tombstone_digest) || activeGrants.length > 0);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-5.75rem)] max-w-[1760px] flex-col lg:flex-row">
+    <div className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden">
       {/* Collapsible Left Rail: Sessions + Plugin Skills Hub */}
       {leftRailOpen && (
-        <aside className="flex w-full shrink-0 flex-col gap-3 border-b bg-sidebar p-3.5 lg:w-[264px] lg:border-r lg:border-b-0 xl:w-[288px]">
+        <aside className="flex w-full shrink-0 flex-col gap-2.5 border-b bg-sidebar p-3 lg:h-full lg:min-h-0 lg:w-[256px] lg:overflow-hidden lg:border-r lg:border-b-0 xl:w-[276px]">
           <div className="flex items-center justify-between gap-2">
             <div className="grid flex-1 grid-cols-2 rounded-lg border bg-muted/60 p-0.5">
               <button
@@ -1061,11 +1061,15 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                       className="h-8 min-w-0 flex-1 font-mono text-[11px]"
                     >
                       <option value="">{t('workspace.selectGrant')}</option>
-                      {activeGrants.map((g) => (
-                        <option key={g.grant_id} value={g.grant_id}>
-                          {g.grant_id} ({g.remaining_tokens ?? g.budget_token_limit} tok)
-                        </option>
-                      ))}
+                      {activeGrants.map((g) => {
+                        const rem = g.remaining_tokens ?? g.budget_token_limit;
+                        const compactRem = rem >= 1000 ? `${Math.round(rem / 1000)}k` : String(rem);
+                        return (
+                          <option key={g.grant_id} value={g.grant_id}>
+                            {g.grant_id} ({compactRem})
+                          </option>
+                        );
+                      })}
                     </NativeSelect>
                     <Button type="submit" size="sm" className="h-8 px-2.5">
                       <Plus className="size-3.5" />
@@ -1077,7 +1081,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
               <Separator />
 
-              <div className="max-h-[540px] flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
                 {filteredSessions.length === 0 ? (
                   <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
                     {t('workspace.noSessions')}
@@ -1128,21 +1132,23 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </div>
             </>
           ) : (
-            <SkillHubSidebar
-              skills={studioConfig.skills}
-              activeSkillId={activeSkillId}
-              locale={locale}
-              onSelectSkill={activateSkill}
-              onClearSkill={clearSkill}
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+              <SkillHubSidebar
+                skills={studioConfig.skills}
+                activeSkillId={activeSkillId}
+                locale={locale}
+                onSelectSkill={activateSkill}
+                onClearSkill={clearSkill}
+              />
+            </div>
           )}
         </aside>
       )}
 
       {/* Center Pane: Extensible Editorial Workspace Surface */}
-      <section className="flex min-w-0 flex-1 flex-col bg-background">
+      <section className="flex min-w-0 flex-1 flex-col bg-background lg:h-full lg:min-h-0 lg:overflow-hidden">
         {/* Top Workspace Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-3 lg:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 lg:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <Button
               type="button"
@@ -1287,8 +1293,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         )}
 
         {/* Messages Stream / Plugin Skill Launchpad */}
-        <div className="@container flex-1 overflow-y-auto px-4 py-5 lg:px-6">
-          <div className="mx-auto max-w-3xl space-y-5">
+        <div className="@container min-h-0 flex-1 overflow-y-auto px-4 py-3 lg:px-5">
+          <div className="mx-auto max-w-3xl space-y-4">
             {sessionDetail?.tombstone_digest ? (
               <Alert variant="destructive">
                 <ShieldCheck className="size-4" />
@@ -1399,7 +1405,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </div>
 
         {/* Bottom Rich Composer with Skill Intake, Intent Detection & Slash Command Palette */}
-        <div className="border-t bg-muted/20 px-4 py-3.5 lg:px-6">
+        <div className="shrink-0 border-t bg-muted/20 px-4 py-2.5 lg:px-5">
           <div className="mx-auto max-w-3xl space-y-2">
             {detectedIntentSkills.length > 0 && (
               <IntentDetectionBar
@@ -1595,7 +1601,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   onChange={(e) => setPrompt(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   disabled={!canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
-                  rows={2}
+                  rows={1}
                   placeholder={
                     !canExecute
                       ? t('workspace.placeholderReadOnly')
@@ -1605,7 +1611,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                           })
                         : t('workspace.placeholderSlash')
                   }
-                  className="max-h-40 min-h-[44px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
+                  className="max-h-36 min-h-[38px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
                 />
                 {streaming ? (
                   <Button type="button" variant="destructive" className="h-9 shrink-0" onClick={() => void handleStopStream()}>
@@ -1626,22 +1632,22 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
       {/* Collapsible Right Workspace Canvas: Budget + Artifacts / Tools / Branch Tree / Plugin Panels */}
       {rightCanvasOpen && (
-        <aside className="flex w-full shrink-0 flex-col gap-3.5 border-t bg-sidebar p-3.5 lg:w-[332px] lg:border-t-0 lg:border-l xl:w-[392px]">
-          <Card>
-            <CardHeader className="pb-2">
+        <aside className="flex w-full shrink-0 flex-col gap-2.5 border-t bg-sidebar p-3 lg:h-full lg:min-h-0 lg:w-[332px] lg:overflow-hidden lg:border-t-0 lg:border-l xl:w-[384px]">
+          <Card className="shrink-0">
+            <CardHeader className="px-3 pt-2.5 pb-1.5">
               <div className="flex items-center justify-between">
-                <CardTitle className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <CardTitle className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <Gauge className="size-3.5 text-foreground" />
                   {t('workspace.budgetMeter')}
                 </CardTitle>
                 {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
               </div>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-1.5 px-3 pb-2.5">
               {currentGrant ? (
                 <>
-                  <div className="flex items-baseline justify-between font-mono text-xs">
-                    <span className="font-medium text-foreground">{currentGrant.grant_id}</span>
+                  <div className="flex items-baseline justify-between font-mono text-[11px]">
+                    <span className="truncate font-medium text-foreground">{currentGrant.grant_id}</span>
                     <span className="text-muted-foreground">{usedPct}%</span>
                   </div>
                   <Progress
@@ -1650,7 +1656,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                       usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
                     }
                   />
-                  <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                  <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
                     <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
                     <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
                   </div>
@@ -1661,12 +1667,12 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             </CardContent>
           </Card>
 
-          <Card className="flex flex-1 flex-col">
-            <CardContent className="flex flex-1 flex-col pt-4">
-              <Tabs value={inspectorTab} onValueChange={setInspectorTab} className="flex flex-1 flex-col">
+          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+              <Tabs value={inspectorTab} onValueChange={setInspectorTab} className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <TabsList
                   className={cn(
-                    'w-full gap-0.5',
+                    'w-full shrink-0 gap-0.5',
                     authorizedPluginPanels.length === 0 ? 'grid grid-cols-4' : 'flex flex-wrap',
                   )}
                 >
@@ -1693,7 +1699,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   ))}
                 </TabsList>
 
-                <TabsContent value="artifacts" className="mt-3 flex-1">
+                <TabsContent value="artifacts" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
                   <ArtifactsPanel
                     artifacts={allArtifacts}
                     selectedId={selectedArtifactId}
@@ -1701,7 +1707,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   />
                 </TabsContent>
 
-                <TabsContent value="sandbox" className="mt-3 flex-1">
+                <TabsContent value="sandbox" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
                   <SandboxPanel
                     key={selectedSessionId ?? 'no-session'}
                     sessionId={selectedSessionId}
@@ -1712,8 +1718,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   />
                 </TabsContent>
 
-                <TabsContent value="tools" className="mt-3 flex-1">
-                  <div className="max-h-96 space-y-2 overflow-y-auto">
+                <TabsContent value="tools" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
+                  <div className="space-y-2">
                     {toolCards.length === 0 ? (
                       <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
                         {t('workspace.noTools')}
@@ -1745,7 +1751,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="tree" className="mt-3 flex-1 space-y-2.5">
+                <TabsContent value="tree" className="mt-2.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
@@ -1771,7 +1777,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 </TabsContent>
 
                 {authorizedPluginPanels.map((panel) => (
-                  <TabsContent key={panel.id} value={`panel:${panel.id}`} className="mt-3 flex-1">
+                  <TabsContent key={panel.id} value={`panel:${panel.id}`} className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
                     {panel.render({
                       sessionId: selectedSessionId,
                       activeSkill,

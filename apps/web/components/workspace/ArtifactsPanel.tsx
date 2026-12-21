@@ -88,7 +88,7 @@ export function ArtifactsPanel({
 
   if (!active) {
     return (
-      <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+      <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
         {t('artifacts.empty')}
       </div>
     );
@@ -116,8 +116,8 @@ export function ArtifactsPanel({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap gap-1.5">
         {artifacts.map((art) => (
           <button
             key={art.id}
@@ -135,8 +135,8 @@ export function ArtifactsPanel({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card">
-        <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground">
             {pluginRenderer && <Sparkles className="size-3 text-primary" />}
             {pluginRenderer?.label ? resolveLocalizedText(pluginRenderer.label, locale) : active.language.toUpperCase()}
@@ -167,17 +167,17 @@ export function ArtifactsPanel({
           <ArtifactRenderErrorBoundary
             key={active.id}
             fallback={
-              <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
+              <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
                 {active.content}
               </pre>
             }
           >
-            <div className="max-h-[420px] overflow-auto bg-background">
+            <div className="min-h-0 flex-1 overflow-auto bg-background">
               {pluginRenderer.render({ artifact: active, locale })}
             </div>
           </ArtifactRenderErrorBoundary>
         ) : canMarkdownPreview && previewMode === 'preview' ? (
-          <div className="max-h-[420px] overflow-auto bg-background p-4">
+          <div className="min-h-0 flex-1 overflow-auto bg-background p-4">
             <MarkdownMessage content={active.content} />
           </div>
         ) : canSandboxedHtmlPreview && previewMode === 'preview' ? (
@@ -186,10 +186,10 @@ export function ArtifactsPanel({
             sandbox=""
             referrerPolicy="no-referrer"
             srcDoc={buildSandboxedPreviewDoc(active.content)}
-            className="h-56 w-full bg-white"
+            className="min-h-0 flex-1 w-full bg-white"
           />
         ) : (
-          <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
+          <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
             {active.content}
           </pre>
         )}

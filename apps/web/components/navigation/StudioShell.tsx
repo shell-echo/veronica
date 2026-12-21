@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, RefreshCw, ShieldAlert, Terminal, Layers, Moon, Sun, Monitor, Languages } from 'lucide-react';
+import { LogOut, RefreshCw, ShieldAlert, ShieldCheck, Terminal, Layers, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText, type StudioNavItem } from '@/plugins/registry';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
@@ -30,6 +30,26 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
   const { theme, cycleTheme } = useTheme();
   const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [envPopoverOpen, setEnvPopoverOpen] = useState(false);
+  const envPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!envPopoverOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (envPopoverRef.current && !envPopoverRef.current.contains(ev.target as Node)) {
+        setEnvPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setEnvPopoverOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [envPopoverOpen]);
 
   const loadSession = useCallback(async () => {
     const res = await apiJson<SessionInfoResponse>('/api/auth/session');
@@ -63,6 +83,9 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
   const maturity = (sessionInfo.health?.maturity as Record<string, unknown> | undefined) ?? {};
   const healthOk = sessionInfo.health?.status === 'ok';
   const readyOk = sessionInfo.ready?.status === 'ready';
+  const productionApproved = maturity.production_approved === true;
+  const formalContractPassed = maturity.formal_contract_gate_passed === true;
+  const formalStatusRaw = String(maturity.r36_49_formal_status ?? 'not_executed');
 
   const ThemeIcon = theme === 'system' ? Monitor : theme === 'dark' ? Moon : Sun;
   const themeLabel =
@@ -141,6 +164,64 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
 
           <div className="flex items-center gap-1.5">
             <div className="hidden items-center gap-1.5 md:flex">
+              <div ref={envPopoverRef} className="relative">
+                <button
+                  type="button"
+                  aria-expanded={envPopoverOpen}
+                  onClick={() => setEnvPopoverOpen((v) => !v)}
+                  className={cn(
+                    'inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors',
+                    productionApproved
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-amber-500/35 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300',
+                  )}
+                  title={t('shell.envBadgeHint')}
+                >
+                  {productionApproved ? <ShieldCheck className="size-3" /> : <ShieldAlert className="size-3" />}
+                  <span>{productionApproved ? t('shell.envProdBadge') : t('shell.envPreviewBadge')}</span>
+                  <ChevronDown className={cn('size-2.5 opacity-70 transition-transform', envPopoverOpen && 'rotate-180')} />
+                </button>
+
+                {envPopoverOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-xl border bg-popover p-3 text-xs text-popover-foreground shadow-xl">
+                    <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                      {productionApproved ? (
+                        <ShieldCheck className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <ShieldAlert className="size-3.5 text-amber-500" />
+                      )}
+                      <span>{t('shell.envPopoverTitle')}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                      {productionApproved ? t('shell.envPopoverDescProd') : t('shell.envPopoverDescPreview')}
+                    </p>
+                    <div className="mt-2.5 space-y-1.5 rounded-lg border bg-muted/40 p-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{t('shell.gateProduction')}</span>
+                        <span className={cn('font-medium', productionApproved ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')}>
+                          {productionApproved ? t('shell.gatePassed') : t('shell.gateNotApproved')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{t('shell.gateContract')}</span>
+                        <span className="font-medium text-foreground">
+                          {formalContractPassed ? t('shell.gatePassed') : t('shell.gatePending')}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{t('shell.gateFormalVerify')}</span>
+                        <span className="font-medium text-foreground">
+                          {formalStatusRaw === 'not_executed' ? t('shell.gateNotExecuted') : formalStatusRaw}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="mt-2 border-t pt-2 font-mono text-[10px] text-muted-foreground">
+                      {t('shell.zeroCdnHint')}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <Badge variant={healthOk ? 'success' : 'destructive'} className="gap-1.5 font-mono text-[11px]">
                 <span className={cn('size-1.5 rounded-full', healthOk ? 'bg-emerald-500' : 'bg-destructive')} />
                 {healthOk ? t('shell.health.ok') : t('shell.health.offline')}
@@ -207,26 +288,6 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
                 <span className="hidden sm:inline">{t('shell.signOut')}</span>
               </Button>
             )}
-          </div>
-        </div>
-
-        {/* Honest Maturity Disclosure Strip */}
-        <div className="border-t bg-muted/40 px-4 py-0.5 text-[10.5px] text-muted-foreground lg:px-5">
-          <div className="mx-auto flex max-w-[1760px] flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldAlert className="size-3 text-amber-600 dark:text-amber-400" />
-              <span className="font-medium text-foreground">{t('shell.maturityLabel')}</span>
-              <code className="font-mono">
-                formal_contract_gate_passed={String(maturity.formal_contract_gate_passed ?? false)}
-              </code>
-              <span>·</span>
-              <code className="font-mono">production_approved={String(maturity.production_approved ?? false)}</code>
-              <span>·</span>
-              <code className="font-mono">
-                r36_49_formal_status={String(maturity.r36_49_formal_status ?? 'not_executed')}
-              </code>
-            </span>
-            <span className="hidden font-mono text-[10px] sm:inline">{t('shell.zeroCdnHint')}</span>
           </div>
         </div>
       </header>

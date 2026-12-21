@@ -37,6 +37,9 @@ WORKSPACE_ALLOWED_ROOTS = (
 MAX_EXEC_COMMAND_BYTES = 32 * 1024
 MAX_EXEC_TIMEOUT_SECONDS = 300
 MAX_FILE_READ_BYTES = 256 * 1024
+# Bounded to 160 KiB raw (~218 KiB base64 JSON) per exec call so stdout stays
+# safely below shell-echo/sandbox's 256 KiB MaxExecOutputBytes ceiling.
+_READ_CHUNK_RAW_BYTES = 160 * 1024
 # Bounded to 44 KiB raw (~59 KiB base64 JSON) so every upload stays safely under HTTP MAX_BODY_BYTES (64 KiB).
 MAX_FILE_WRITE_BYTES = 44 * 1024
 MAX_LIST_FILES_ENTRIES = 200
@@ -276,7 +279,13 @@ class SandboxProviderPort(Protocol):
     def is_configured(self) -> bool: ...
     def health(self) -> Dict[str, Any]: ...
     def list_capabilities(self) -> List[Dict[str, Any]]: ...
-    def create_workspace(self, workspace_id: str, capabilities: Sequence[str]) -> Dict[str, Any]: ...
+    def create_workspace(
+        self,
+        workspace_id: str,
+        capabilities: Sequence[str],
+        *,
+        network_policy_ref: Optional[str] = None,
+    ) -> Dict[str, Any]: ...
     def inspect_workspace(self, workspace_id: str) -> Dict[str, Any]: ...
     def ensure_capability(
         self,
@@ -284,6 +293,13 @@ class SandboxProviderPort(Protocol):
         capability: str,
         *,
         access_mode: Optional[str] = None,
+        if_match: Optional[str | int] = None,
+    ) -> Dict[str, Any]: ...
+    def detach_capability(
+        self,
+        workspace_id: str,
+        capability: str,
+        *,
         if_match: Optional[str | int] = None,
     ) -> Dict[str, Any]: ...
     def exec_in_workspace(
@@ -419,7 +435,13 @@ class UnconfiguredSandboxAdapter:
             f'No default security sandbox configured. Set {SANDBOX_BASE_URL_ENV_VAR} to connect shell-echo/sandbox.',
         )
 
-    def create_workspace(self, workspace_id: str, capabilities: Sequence[str]) -> Dict[str, Any]:
+    def create_workspace(
+        self,
+        workspace_id: str,
+        capabilities: Sequence[str],
+        *,
+        network_policy_ref: Optional[str] = None,
+    ) -> Dict[str, Any]:
         return self._fail()
 
     def inspect_workspace(self, workspace_id: str) -> Dict[str, Any]:
@@ -431,6 +453,15 @@ class UnconfiguredSandboxAdapter:
         capability: str,
         *,
         access_mode: Optional[str] = None,
+        if_match: Optional[str | int] = None,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def detach_capability(
+        self,
+        workspace_id: str,
+        capability: str,
+        *,
         if_match: Optional[str | int] = None,
     ) -> Dict[str, Any]:
         return self._fail()
@@ -666,11 +697,19 @@ class ShellEchoSandboxAdapter:
                     else (
                         'sandbox-slot-not-observable'
                         if exc.code == 422
-                        else ('sandbox-rate-limited' if exc.code == 429 else 'sandbox-upstream-error')
+                        else (
+                            'sandbox-rate-limited'
+                            if exc.code == 429
+                            else (
+                                'sandbox-surface-unavailable'
+                                if exc.code == 503
+                                else 'sandbox-upstream-error'
+                            )
+                        )
                     )
                 )
             )
-            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429) else 502
+            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429, 503) else 502
             raise SandboxBoundaryError(status_out, code, detail) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SandboxBoundaryError(502, 'sandbox-unreachable', 'sandbox upstream unreachable') from exc
@@ -700,14 +739,29 @@ class ShellEchoSandboxAdapter:
             raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
         return [dict(item) for item in data if isinstance(item, dict)]
 
-    def create_workspace(self, workspace_id: str, capabilities: Sequence[str]) -> Dict[str, Any]:
+    @property
+    def default_network_policy_ref(self) -> Optional[str]:
+        return self._network_policy_ref
+
+    def create_workspace(
+        self,
+        workspace_id: str,
+        capabilities: Sequence[str],
+        *,
+        network_policy_ref: Optional[str] = None,
+    ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         cap_list = [validate_sandbox_capability(c) for c in capabilities]
         if not cap_list:
             cap_list = ['coding']
         body: Dict[str, Any] = {'id': ws_id, 'capabilities': cap_list}
-        if self._network_policy_ref:
-            body['network_policy_ref'] = self._network_policy_ref
+        if network_policy_ref is None:
+            effective_np = self._network_policy_ref
+        else:
+            cleaned_np = network_policy_ref.strip()
+            effective_np = validate_sandbox_capability(cleaned_np) if cleaned_np else None
+        if effective_np:
+            body['network_policy_ref'] = effective_np
         data, resp_headers = self._request(
             'POST',
             '/composable/workspaces',
@@ -759,6 +813,28 @@ class ShellEchoSandboxAdapter:
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-ensure-payload')
         out = dict(data)
+        if resp_headers.get('etag'):
+            out['etag'] = resp_headers['etag']
+        return out
+
+    def detach_capability(
+        self,
+        workspace_id: str,
+        capability: str,
+        *,
+        if_match: Optional[str | int] = None,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        cap = validate_sandbox_capability(capability)
+        if_match_hdr = _format_if_match(if_match)
+        headers = {'If-Match': if_match_hdr} if if_match_hdr else None
+        data, resp_headers = self._request(
+            'DELETE',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(cap, safe="")}',
+            headers=headers,
+        )
+        out = dict(data) if isinstance(data, dict) else {'workspace_id': ws_id, 'capability': cap}
         if resp_headers.get('etag'):
             out['etag'] = resp_headers['etag']
         return out
@@ -979,7 +1055,7 @@ class ShellEchoSandboxAdapter:
         py_script = '\n'.join([
             'import base64, json, os, stat, sys',
             'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
-            'p, lim = sys.argv[1], int(sys.argv[2])',
+            'p, off, lim = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])',
             'if os.path.islink(p):',
             '    sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
             'rp = os.path.realpath(p)',
@@ -987,54 +1063,83 @@ class ShellEchoSandboxAdapter:
             '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
             'exists = os.path.exists(p)',
             'if not exists:',
-            '    print(json.dumps({"path": p, "exists": False, "size": 0, "truncated": False, "content_base64": ""}))',
+            '    print(json.dumps({"path": p, "exists": False, "size": 0, "more": False, "content_base64": ""}))',
             '    sys.exit(0)',
             'st = os.lstat(p)',
             'if not stat.S_ISREG(st.st_mode):',
             '    sys.stderr.write("sandbox-not-regular-file\\n"); sys.exit(2)',
             'flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)',
             'fd = os.open(p, flags)',
-            'try:',
-            '    with os.fdopen(fd, "rb") as fh:',
-            '        raw = fh.read(lim + 1)',
-            'except Exception:',
-            '    raise',
-            'trunc = len(raw) > lim',
+            'with os.fdopen(fd, "rb") as fh:',
+            '    if off > 0:',
+            '        fh.seek(off)',
+            '    raw = fh.read(lim + 1)',
+            'more = len(raw) > lim',
             'raw = raw[:lim]',
-            'print(json.dumps({"path": p, "exists": True, "size": int(st.st_size), "truncated": trunc, "content_base64": base64.b64encode(raw).decode("ascii")}))',
+            'print(json.dumps({"path": p, "exists": True, "size": int(st.st_size), "more": more, "content_base64": base64.b64encode(raw).decode("ascii")}))',
         ])
-        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {limit}'
-        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
-        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
-        stdout = str(raw_res.get('stdout') or '').strip()
-        if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
-            raise SandboxBoundaryError(502, 'sandbox-read-file-failed', str(raw_res.get('stderr') or 'read file failed'))
+
+        collected = bytearray()
+        total_size = 0
+        more = False
+        offset = 0
+        while len(collected) < limit:
+            chunk_lim = min(_READ_CHUNK_RAW_BYTES, limit - len(collected))
+            cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {offset} {chunk_lim}'
+            exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+            raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+            stdout = str(raw_res.get('stdout') or '').strip()
+            if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-read-file-failed',
+                    str(raw_res.get('stderr') or 'read file failed'),
+                )
+            try:
+                parsed = json.loads(stdout)
+            except json.JSONDecodeError as exc:
+                raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json') from exc
+            if not isinstance(parsed, dict):
+                raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json')
+            if not parsed.get('exists'):
+                raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+            chunk_b64 = str(parsed.get('content_base64') or '')
+            max_b64_len = ((chunk_lim + 2) // 3) * 4 + 8
+            if len(chunk_b64) > max_b64_len:
+                raise SandboxBoundaryError(502, 'sandbox-read-file-response-too-large')
+            try:
+                chunk_bytes = base64.b64decode(chunk_b64.encode('ascii'), validate=True) if chunk_b64 else b''
+            except Exception as exc:
+                raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-base64') from exc
+            total_size = int(parsed.get('size', len(collected) + len(chunk_bytes)))
+            more = bool(parsed.get('more', parsed.get('truncated', False)))
+            collected.extend(chunk_bytes)
+            offset = len(collected)
+            if not more or not chunk_bytes:
+                break
+
+        raw_bytes = bytes(collected)
+        truncated = bool(more or total_size > len(raw_bytes))
+        b64 = base64.b64encode(raw_bytes).decode('ascii') if raw_bytes else ''
+        text_val: Optional[str] = None
+        is_text = False
         try:
-            parsed = json.loads(stdout)
-        except json.JSONDecodeError as exc:
-            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json') from exc
-        if not isinstance(parsed, dict):
-            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-json')
-        if not parsed.get('exists'):
-            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
-        b64 = str(parsed.get('content_base64') or '')
-        max_b64_len = ((limit + 2) // 3) * 4 + 8
-        if len(b64) > max_b64_len:
-            raise SandboxBoundaryError(502, 'sandbox-read-file-response-too-large')
-        try:
-            raw_bytes = base64.b64decode(b64.encode('ascii'), validate=True) if b64 else b''
-        except Exception as exc:
-            raise SandboxBoundaryError(502, 'sandbox-read-file-invalid-base64') from exc
-        try:
-            text_val: Optional[str] = raw_bytes.decode('utf-8')
+            text_val = raw_bytes.decode('utf-8')
             is_text = True
-        except UnicodeDecodeError:
-            text_val = None
-            is_text = False
+        except UnicodeDecodeError as exc:
+            # If truncated mid-UTF-8 multibyte character (last 1..3 bytes), trim the incomplete
+            # trailing sequence so large Chinese/UTF-8 text files still preview cleanly as text.
+            if truncated and exc.start >= max(0, len(raw_bytes) - 3) and exc.reason == 'unexpected end of data':
+                try:
+                    text_val = raw_bytes[:exc.start].decode('utf-8')
+                    is_text = True
+                except UnicodeDecodeError:
+                    text_val = None
+                    is_text = False
         return {
             'path': norm_path,
-            'size': int(parsed.get('size', len(raw_bytes))),
-            'truncated': bool(parsed.get('truncated', False)),
+            'size': total_size,
+            'truncated': truncated,
             'is_text': is_text,
             'content': text_val,
             'content_base64': b64,
@@ -1236,11 +1341,19 @@ class ShellEchoSandboxAdapter:
                     else (
                         'sandbox-slot-not-observable'
                         if exc.code == 422
-                        else ('sandbox-rate-limited' if exc.code == 429 else 'sandbox-upstream-error')
+                        else (
+                            'sandbox-rate-limited'
+                            if exc.code == 429
+                            else (
+                                'sandbox-surface-unavailable'
+                                if exc.code == 503
+                                else 'sandbox-upstream-error'
+                            )
+                        )
                     )
                 )
             )
-            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429) else 502
+            status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429, 503) else 502
             raise SandboxBoundaryError(status_out, code, detail) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SandboxBoundaryError(502, 'sandbox-unreachable', 'sandbox upstream unreachable') from exc

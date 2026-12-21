@@ -337,24 +337,24 @@ export function ExecutionTimelineBar({
     );
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-6 pt-2 text-[10px]">
-      <span className={pillClass(stepState('routing'))}>
+    <div className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-border/60 bg-muted/15 px-3 py-1.5 text-[10px] @[540px]:px-5">
+      <span className={cn(pillClass(stepState('routing')), 'shrink-0')}>
         <Route className="size-2.5" />
         {t('workspace.timeline.route')}
         {routeSummary ? `: ${routeSummary}` : ''}
       </span>
-      <span className="text-muted-foreground/50">→</span>
-      <span className={pillClass(stepState('tools'))}>
+      <span className="shrink-0 text-muted-foreground/50">→</span>
+      <span className={cn(pillClass(stepState('tools')), 'shrink-0')}>
         <Wrench className="size-2.5" />
         {t('workspace.timeline.tools', { count: toolCallCount })}
       </span>
-      <span className="text-muted-foreground/50">→</span>
-      <span className={pillClass(stepState('streaming'))}>
+      <span className="shrink-0 text-muted-foreground/50">→</span>
+      <span className={cn(pillClass(stepState('streaming')), 'shrink-0')}>
         <Activity className={cn('size-2.5', stage === 'streaming' && 'animate-pulse')} />
         {t('workspace.timeline.stream')}
       </span>
-      <span className="text-muted-foreground/50">→</span>
-      <span className={pillClass(stepState('done'))}>
+      <span className="shrink-0 text-muted-foreground/50">→</span>
+      <span className={cn(pillClass(stepState('done')), 'shrink-0')}>
         <CheckCircle2 className="size-2.5" />
         {t('workspace.timeline.done')}
       </span>

@@ -204,7 +204,7 @@ class ToolExecutionGuard:
                     guidance=(
                         f'[System] Notice: `{tool_name}` just failed identically {eq_fail_streak} times '
                         f'({error_code or "non-zero exit"}). Do NOT repeat the exact same call — inspect the root '
-                        'cause and fix your inputs or change approach.'
+                        'cause, revise your plan via `update_plan` (with `revision_reason`) if needed, and switch to an alternative approach.'
                     ),
                 )
 
@@ -233,7 +233,7 @@ class ToolExecutionGuard:
                         attempts=err_streak,
                         guidance=(
                             f'[System] Notice: `{tool_name}` failed {err_streak} times with `{error_code}`. '
-                            'Re-check your calculation or logic before retrying.'
+                            'Re-evaluate your plan via `update_plan` (with `revision_reason`) and pivot to a different strategy before retrying.'
                         ),
                     )
 

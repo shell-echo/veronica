@@ -1,0 +1,659 @@
+import type { Locale } from '@/lib/i18n';
+
+export interface WorkspaceToolCallRef {
+  call_id?: string;
+  name?: string;
+  arguments_json?: string;
+}
+
+export interface WorkspaceSessionMessage {
+  role: string;
+  content: string;
+  tool_call_id?: string;
+  tool_name?: string;
+  tool_calls?: WorkspaceToolCallRef[];
+}
+
+export type ExecutionStepStatus = 'running' | 'success' | 'error';
+
+export interface ExecutionStepItem {
+  id: string;
+  callId?: string;
+  toolName: string;
+  status: ExecutionStepStatus;
+  argsPreview: string;
+  summary: string;
+  detailText?: string;
+  narration?: string;
+  rawPayload?: unknown;
+}
+
+export interface TurnPlanStep {
+  id: string;
+  title: string;
+  status: 'pending' | 'in_progress' | 'done' | 'blocked' | 'skipped';
+  note?: string;
+}
+
+export interface TurnPlanRevision {
+  revision: number;
+  reason: string;
+  updated_at?: number;
+}
+
+export interface TurnPlanState {
+  goal?: string;
+  steps: TurnPlanStep[];
+  revision?: number;
+  revision_reason?: string;
+  revisions?: TurnPlanRevision[];
+  updated_at?: number;
+}
+
+export type GroupedConversationItem =
+  | {
+      kind: 'user';
+      idx: number;
+      message: WorkspaceSessionMessage;
+    }
+  | {
+      kind: 'assistant_turn';
+      idx: number;
+      lastIdx: number;
+      steps: ExecutionStepItem[];
+      plan: TurnPlanState | null;
+      finalMessage: WorkspaceSessionMessage | null;
+    };
+
+function safeJsonParse(raw: string | undefined): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function clipText(text: string, max = 110): string {
+  const single = text.replace(/\s+/g, ' ').trim();
+  if (single.length <= max) return single;
+  return `${single.slice(0, max - 1)}…`;
+}
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function getToolDisplayName(toolName: string, locale: Locale): string {
+  const isZh = locale === 'zh-CN';
+  switch (toolName) {
+    case 'sandbox_exec':
+      return isZh ? '沙箱命令' : 'Sandbox Command';
+    case 'sandbox_python':
+      return isZh ? '运行 Python' : 'Run Python';
+    case 'sandbox_write_file':
+      return isZh ? '写入文件' : 'Write File';
+    case 'sandbox_read_file':
+      return isZh ? '读取文件' : 'Read File';
+    case 'sandbox_list_files':
+      return isZh ? '查看目录' : 'List Directory';
+    case 'sandbox_ensure_capability':
+      return isZh ? '挂载沙箱能力' : 'Attach Sandbox Capability';
+    case 'sandbox_browser_open':
+      return isZh ? '打开沙箱浏览器' : 'Open Sandbox Browser';
+    case 'update_plan':
+      return isZh ? '更新执行计划' : 'Update Plan';
+    default:
+      return toolName.replace(/^sandbox_/, '').replace(/_/g, ' ');
+  }
+}
+
+export function getCapabilityDisplayName(cap: string, locale: Locale): string {
+  const isZh = locale === 'zh-CN';
+  switch (cap) {
+    case 'browser':
+      return isZh ? '浏览器 (browser)' : 'Browser';
+    case 'desktop':
+      return isZh ? '桌面 (desktop)' : 'Desktop';
+    case 'coding':
+      return isZh ? '编程容器 (coding)' : 'Coding';
+    case 'jupyter':
+      return 'Jupyter';
+    case 'vscode':
+      return 'VS Code';
+    default:
+      return cap;
+  }
+}
+
+export function summarizeToolArgsFromJson(toolName: string, argumentsJson: string | undefined, locale: Locale): string {
+  const obj = safeJsonParse(argumentsJson);
+  if (!obj) return '';
+  if (toolName === 'sandbox_exec') {
+    const cmd = typeof obj.command === 'string' ? obj.command.trim() : '';
+    const first = cmd.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
+    return clipText(first, 90);
+  }
+  if (toolName === 'sandbox_python') {
+    const code = typeof obj.code === 'string' ? obj.code.trim() : '';
+    const lines = code.split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+    const head = lines[0] ?? code.split('\n')[0]?.trim() ?? '';
+    const lineCount = code ? code.split('\n').length : 0;
+    const suffix = lineCount > 1 ? (locale === 'zh-CN' ? `（${lineCount} 行）` : ` (${lineCount} lines)`) : '';
+    return head ? `${clipText(head, 68)}${suffix}` : suffix.trim();
+  }
+  if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file') {
+    return typeof obj.path === 'string' ? clipText(obj.path, 90) : '/mnt/user-data/workspace';
+  }
+  if (toolName === 'sandbox_ensure_capability') {
+    const cap = typeof obj.capability === 'string' ? obj.capability.trim() : '';
+    return cap ? getCapabilityDisplayName(cap, locale) : '';
+  }
+  if (toolName === 'sandbox_browser_open') {
+    return typeof obj.url === 'string' ? clipText(obj.url, 90) : '';
+  }
+  if (toolName === 'update_plan') {
+    const goal = typeof obj.goal === 'string' ? obj.goal.trim() : '';
+    const steps = Array.isArray(obj.steps) ? obj.steps : [];
+    if (goal) return clipText(goal, 80);
+    if (steps.length > 0) return locale === 'zh-CN' ? `${steps.length} 个步骤` : `${steps.length} steps`;
+    return '';
+  }
+  const pairs: string[] = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (/secret|token|password|key|auth|cookie/i.test(k)) continue;
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      pairs.push(`${k}: ${clipText(String(v), 36)}`);
+    }
+    if (pairs.length >= 2) break;
+  }
+  return pairs.join(' · ');
+}
+
+function looksLikeOfflineNetworkError(text: string): boolean {
+  return /could not resolve host|could not contact dns|temporary failure in name resolution|errno -3|could not connect to server|network is unreachable|failed to establish a new connection/i.test(
+    text,
+  );
+}
+
+export function formatToolResultHuman(
+  toolName: string,
+  payload: unknown,
+  locale: Locale,
+): { status: 'success' | 'error'; summary: string; detailText?: string } {
+  const isZh = locale === 'zh-CN';
+  const obj =
+    payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : typeof payload === 'string'
+        ? safeJsonParse(payload)
+        : null;
+
+  if (!obj) {
+    const text = typeof payload === 'string' ? payload.trim() : '';
+    return {
+      status: 'success',
+      summary: text ? clipText(text, 96) : isZh ? '执行完成' : 'Completed',
+      detailText: text && text.length > 96 ? text : undefined,
+    };
+  }
+
+  const ok = obj.ok !== false && !obj.error && obj.timed_out !== true;
+  const status: 'success' | 'error' = ok ? 'success' : 'error';
+
+  if (toolName === 'sandbox_exec') {
+    const stdout = typeof obj.stdout === 'string' ? obj.stdout.trim() : '';
+    const stderr = typeof obj.stderr === 'string' ? obj.stderr.trim() : '';
+    const exitCode = typeof obj.exit_code === 'number' ? obj.exit_code : ok ? 0 : 1;
+    const combined = [stdout, stderr].filter(Boolean).join('\n');
+    const detailText = combined || undefined;
+
+    if (!ok || looksLikeOfflineNetworkError(combined)) {
+      if (looksLikeOfflineNetworkError(combined)) {
+        return {
+          status: 'error',
+          summary: isZh ? '沙箱为离线隔离环境，无法直连外网' : 'Sandbox is air-gapped; outbound network unavailable',
+          detailText,
+        };
+      }
+      const errLine = (stderr || stdout || (typeof obj.error === 'string' ? obj.error : '')).split('\n').find(Boolean);
+      return {
+        status: 'error',
+        summary: errLine
+          ? clipText(errLine, 92)
+          : isZh
+            ? `命令退出（退出码 ${exitCode}）`
+            : `Command exited with code ${exitCode}`,
+        detailText,
+      };
+    }
+
+    const lines = stdout ? stdout.split('\n').filter((l) => l.trim()) : [];
+    if (lines.length === 0) {
+      return {
+        status: 'success',
+        summary: isZh ? '执行成功（无标准输出）' : 'Succeeded (no output)',
+        detailText,
+      };
+    }
+    const preview = clipText(lines[0], 78);
+    const more = lines.length > 1 ? (isZh ? `（共 ${lines.length} 行）` : ` (${lines.length} lines)`) : '';
+    return {
+      status: 'success',
+      summary: `${preview}${more}`,
+      detailText,
+    };
+  }
+
+  if (toolName === 'sandbox_python') {
+    const stdout = typeof obj.stdout === 'string' ? obj.stdout.trim() : '';
+    const stderr = typeof obj.stderr === 'string' ? obj.stderr.trim() : '';
+    const result = typeof obj.result === 'string' ? obj.result.trim() : '';
+    const err = typeof obj.error === 'string' ? obj.error.trim() : '';
+    const detailParts = [
+      stdout,
+      result && result !== stdout ? result : '',
+      stderr ? `[stderr]\n${stderr}` : '',
+      err ? `[error]\n${err}` : '',
+    ].filter(Boolean);
+    const detailText = detailParts.join('\n\n') || undefined;
+
+    if (!ok) {
+      if (obj.timed_out === true) {
+        return {
+          status: 'error',
+          summary: isZh ? 'Python 执行超时' : 'Python execution timed out',
+          detailText,
+        };
+      }
+      const firstErr = (err || stderr || stdout).split('\n').filter(Boolean).pop();
+      return {
+        status: 'error',
+        summary: firstErr ? clipText(firstErr, 92) : isZh ? 'Python 执行失败' : 'Python execution failed',
+        detailText,
+      };
+    }
+
+    const firstOut = (result || stdout).split('\n').find((l) => l.trim());
+    return {
+      status: 'success',
+      summary: firstOut
+        ? clipText(firstOut, 92)
+        : isZh
+          ? 'Python 代码执行完成'
+          : 'Python script completed',
+      detailText,
+    };
+  }
+
+  if (toolName === 'sandbox_write_file') {
+    const path = typeof obj.path === 'string' ? obj.path : '';
+    const size = typeof obj.size === 'number' ? obj.size : typeof obj.bytes_written === 'number' ? obj.bytes_written : null;
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '文件写入失败' : 'Failed to write file',
+      };
+    }
+    const sizeLabel = size !== null ? `（${formatBytes(size)}）` : '';
+    return {
+      status: 'success',
+      summary: isZh ? `已保存文件${sizeLabel}` : `Saved file${size !== null ? ` (${formatBytes(size)})` : ''}`,
+      detailText: path || undefined,
+    };
+  }
+
+  if (toolName === 'sandbox_read_file') {
+    const size = typeof obj.size === 'number' ? obj.size : null;
+    const content = typeof obj.content === 'string' ? obj.content : '';
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '文件读取失败' : 'Failed to read file',
+      };
+    }
+    return {
+      status: 'success',
+      summary: isZh
+        ? `已读取文件${size !== null ? `（${formatBytes(size)}）` : ''}`
+        : `Read file${size !== null ? ` (${formatBytes(size)})` : ''}`,
+      detailText: content ? content.slice(0, 4000) : undefined,
+    };
+  }
+
+  if (toolName === 'sandbox_list_files') {
+    const entries = Array.isArray(obj.entries) ? obj.entries : [];
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '目录查看失败' : 'Failed to list directory',
+      };
+    }
+    if (entries.length === 0) {
+      return {
+        status: 'success',
+        summary: isZh ? '目录为空' : 'Directory is empty',
+      };
+    }
+    const names = entries
+      .map((e) => (e && typeof e === 'object' ? String((e as Record<string, unknown>).name ?? '') : String(e)))
+      .filter(Boolean);
+    const preview = names.slice(0, 4).join(', ') + (names.length > 4 ? ` …` : '');
+    return {
+      status: 'success',
+      summary: isZh ? `共 ${entries.length} 项：${clipText(preview, 72)}` : `${entries.length} items: ${clipText(preview, 72)}`,
+      detailText: names.join('\n') || undefined,
+    };
+  }
+
+  if (toolName === 'sandbox_browser_open') {
+    const title = typeof obj.title === 'string' ? obj.title.trim() : '';
+    const url = typeof obj.url === 'string' ? obj.url.trim() : '';
+    const excerpt = typeof obj.text_excerpt === 'string' ? obj.text_excerpt.trim() : '';
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '浏览器打开失败' : 'Browser open failed',
+      };
+    }
+    return {
+      status: 'success',
+      summary: title ? `${clipText(title, 56)}${url ? ` · ${clipText(url, 36)}` : ''}` : clipText(url || (isZh ? '已打开页面' : 'Page loaded'), 80),
+      detailText: excerpt || undefined,
+    };
+  }
+
+  if (toolName === 'sandbox_ensure_capability') {
+    const cap = typeof obj.capability === 'string' ? obj.capability : '';
+    const ensured = obj.ensured && typeof obj.ensured === 'object' ? (obj.ensured as Record<string, unknown>) : null;
+    const reused = ensured?.reused === true;
+    const capLabel = cap ? getCapabilityDisplayName(cap, locale) : isZh ? '沙箱能力' : 'Sandbox capability';
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? `${capLabel} 挂载失败` : `Failed to attach ${capLabel}`,
+      };
+    }
+    return {
+      status: 'success',
+      summary: isZh
+        ? `${capLabel} ${reused ? '已就绪（复用现有槽位）' : '已挂载就绪'}`
+        : `${capLabel} ${reused ? 'ready (reused)' : 'attached & ready'}`,
+    };
+  }
+
+  if (toolName === 'update_plan') {
+    const plan = obj.plan && typeof obj.plan === 'object' ? (obj.plan as Record<string, unknown>) : null;
+    const steps = Array.isArray(plan?.steps) ? plan.steps : [];
+    const done = steps.filter((s) => s && typeof s === 'object' && (s as Record<string, unknown>).status === 'done').length;
+    const skipped = steps.filter((s) => s && typeof s === 'object' && (s as Record<string, unknown>).status === 'skipped').length;
+    const rev = typeof plan?.revision === 'number' ? plan.revision : 1;
+    const revReason = typeof plan?.revision_reason === 'string' ? plan.revision_reason.trim() : '';
+    if (!ok) {
+      return {
+        status: 'error',
+        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '计划更新失败' : 'Plan update failed',
+      };
+    }
+    const activeTotal = Math.max(0, steps.length - skipped);
+    const reasonSuffix = rev > 1 && revReason ? (isZh ? ` · 调整原因：${clipText(revReason, 64)}` : ` · Adapted: ${clipText(revReason, 64)}`) : '';
+    return {
+      status: 'success',
+      summary: isZh
+        ? `${rev > 1 ? `已动态调整计划 v${rev}` : '已更新执行计划'}（已完成 ${done}/${activeTotal || steps.length} 步）${reasonSuffix}`
+        : `${rev > 1 ? `Adapted plan v${rev}` : 'Plan updated'} (${done}/${activeTotal || steps.length} done)${reasonSuffix}`,
+      detailText: steps
+        .map((s, i) => {
+          const rec = s as Record<string, unknown>;
+          return `${i + 1}. [${String(rec.status ?? 'pending')}] ${String(rec.title ?? '')}`;
+        })
+        .join('\n'),
+    };
+  }
+
+  if (!ok) {
+    const errText = typeof obj.error === 'string' ? obj.error : isZh ? '工具调用失败' : 'Tool call failed';
+    return {
+      status: 'error',
+      summary: clipText(errText, 96),
+      detailText: JSON.stringify(obj, null, 2),
+    };
+  }
+
+  const conciseFields: string[] = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'ok' || k === 'truncated') continue;
+    if (typeof v === 'string' && v.trim()) {
+      conciseFields.push(clipText(v, 70));
+    } else if (typeof v === 'number' || typeof v === 'boolean') {
+      conciseFields.push(`${k}: ${String(v)}`);
+    }
+    if (conciseFields.length >= 2) break;
+  }
+  return {
+    status: 'success',
+    summary: conciseFields.length > 0 ? conciseFields.join(' · ') : isZh ? '执行完成' : 'Completed',
+    detailText: JSON.stringify(obj, null, 2),
+  };
+}
+
+export function extractPlanFromSteps(steps: ExecutionStepItem[]): TurnPlanState | null {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const step = steps[i];
+    if (step.toolName !== 'update_plan' || step.status === 'error') continue;
+    const raw = step.rawPayload;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const planObj =
+      rec.plan && typeof rec.plan === 'object' && !Array.isArray(rec.plan)
+        ? (rec.plan as Record<string, unknown>)
+        : Array.isArray(rec.steps)
+          ? rec
+          : null;
+    if (!planObj || !Array.isArray(planObj.steps) || planObj.steps.length === 0) continue;
+    const normalizedSteps: TurnPlanStep[] = [];
+    for (let sIdx = 0; sIdx < planObj.steps.length; sIdx += 1) {
+      const item = planObj.steps[sIdx];
+      if (!item || typeof item !== 'object') continue;
+      const sRec = item as Record<string, unknown>;
+      const title = typeof sRec.title === 'string' ? sRec.title.trim() : '';
+      if (!title) continue;
+      const st = String(sRec.status ?? 'pending').toLowerCase();
+      const status: TurnPlanStep['status'] =
+        st === 'done' || st === 'in_progress' || st === 'blocked' || st === 'skipped' ? st : 'pending';
+      normalizedSteps.push({
+        id: typeof sRec.id === 'string' && sRec.id ? sRec.id : `s${sIdx + 1}`,
+        title,
+        status,
+        note: typeof sRec.note === 'string' && sRec.note ? sRec.note : undefined,
+      });
+    }
+    if (normalizedSteps.length > 0) {
+      const revisions = Array.isArray(planObj.revisions)
+        ? planObj.revisions
+            .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+            .map((r) => ({
+              revision: typeof r.revision === 'number' ? r.revision : 1,
+              reason: typeof r.reason === 'string' ? r.reason : '',
+              updated_at: typeof r.updated_at === 'number' ? r.updated_at : undefined,
+            }))
+            .filter((r) => r.reason)
+        : undefined;
+      return {
+        goal: typeof planObj.goal === 'string' && planObj.goal ? planObj.goal : undefined,
+        steps: normalizedSteps,
+        revision: typeof planObj.revision === 'number' ? planObj.revision : undefined,
+        revision_reason:
+          typeof planObj.revision_reason === 'string' && planObj.revision_reason
+            ? planObj.revision_reason
+            : undefined,
+        revisions: revisions && revisions.length > 0 ? revisions : undefined,
+        updated_at: typeof planObj.updated_at === 'number' ? planObj.updated_at : undefined,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Group persisted session messages so intermediate assistant tool calls and their
+ * corresponding `role: "tool"` outputs are folded into a single structured execution
+ * trace attached to the assistant's response — never dumped as raw JSON chat bubbles.
+ */
+export function groupConversationMessages(
+  messages: WorkspaceSessionMessage[],
+  locale: Locale,
+): GroupedConversationItem[] {
+  const toolResultByCallId = new Map<string, WorkspaceSessionMessage>();
+  for (const m of messages) {
+    if (m.role === 'tool' && m.tool_call_id) {
+      toolResultByCallId.set(m.tool_call_id, m);
+    }
+  }
+
+  const consumedToolIndices = new Set<number>();
+  const items: GroupedConversationItem[] = [];
+
+  let i = 0;
+  while (i < messages.length) {
+    const m = messages[i];
+    if (m.role === 'user') {
+      items.push({ kind: 'user', idx: i, message: m });
+      i += 1;
+      continue;
+    }
+
+    if (m.role === 'tool') {
+      if (consumedToolIndices.has(i)) {
+        i += 1;
+        continue;
+      }
+      // Orphan tool message (rare): still render cleanly as a collapsed step, never raw JSON bubble
+      const toolName = m.tool_name || 'tool';
+      const formatted = formatToolResultHuman(toolName, m.content, locale);
+      const step: ExecutionStepItem = {
+        id: `orphan-tool-${i}`,
+        callId: m.tool_call_id,
+        toolName,
+        status: formatted.status,
+        argsPreview: '',
+        summary: formatted.summary,
+        detailText: formatted.detailText,
+        rawPayload: safeJsonParse(m.content) ?? m.content,
+      };
+      const prev = items[items.length - 1];
+      if (prev && prev.kind === 'assistant_turn' && !prev.finalMessage) {
+        prev.steps.push(step);
+        prev.plan = extractPlanFromSteps(prev.steps);
+        prev.lastIdx = i;
+      } else {
+        items.push({
+          kind: 'assistant_turn',
+          idx: i,
+          lastIdx: i,
+          steps: [step],
+          plan: extractPlanFromSteps([step]),
+          finalMessage: null,
+        });
+      }
+      i += 1;
+      continue;
+    }
+
+    // Assistant sequence (0+ intermediate tool-calling steps + optional final answer)
+    const startIdx = i;
+    let lastIdx = i;
+    const steps: ExecutionStepItem[] = [];
+    let finalMessage: WorkspaceSessionMessage | null = null;
+
+    while (i < messages.length && messages[i].role !== 'user') {
+      const cur = messages[i];
+      if (cur.role === 'tool') {
+        consumedToolIndices.add(i);
+        lastIdx = i;
+        i += 1;
+        continue;
+      }
+      if (cur.role === 'assistant') {
+        const calls = Array.isArray(cur.tool_calls) ? cur.tool_calls : [];
+        if (calls.length > 0) {
+          const narration = cur.content?.trim() || undefined;
+          calls.forEach((tc, tcIdx) => {
+            const toolName = tc.name || 'tool';
+            const callId = tc.call_id;
+            const resMsg = callId ? toolResultByCallId.get(callId) : undefined;
+            const formatted = resMsg
+              ? formatToolResultHuman(toolName, resMsg.content, locale)
+              : {
+                  status: 'success' as const,
+                  summary: locale === 'zh-CN' ? '已执行' : 'Executed',
+                };
+            steps.push({
+              id: callId || `step-${i}-${tcIdx}`,
+              callId,
+              toolName,
+              status: formatted.status,
+              argsPreview: summarizeToolArgsFromJson(toolName, tc.arguments_json, locale),
+              summary: formatted.summary,
+              detailText: formatted.detailText,
+              narration: tcIdx === 0 ? narration : undefined,
+              rawPayload: resMsg ? safeJsonParse(resMsg.content) ?? resMsg.content : undefined,
+            });
+          });
+          lastIdx = i;
+          i += 1;
+          // Consume immediately following tool result messages for these calls
+          while (i < messages.length && messages[i].role === 'tool') {
+            consumedToolIndices.add(i);
+            lastIdx = i;
+            i += 1;
+          }
+          continue;
+        }
+        // Final assistant message (no tool calls)
+        if ((cur.content || '').trim()) {
+          finalMessage = cur;
+          lastIdx = i;
+        }
+        i += 1;
+        break;
+      }
+      i += 1;
+    }
+
+    if (steps.length > 0 || finalMessage) {
+      items.push({
+        kind: 'assistant_turn',
+        idx: startIdx,
+        lastIdx,
+        steps,
+        plan: extractPlanFromSteps(steps),
+        finalMessage,
+      });
+    }
+  }
+
+  return items;
+}
+
+export function extractPersistedExecutionSteps(
+  messages: WorkspaceSessionMessage[],
+  locale: Locale,
+): ExecutionStepItem[] {
+  const grouped = groupConversationMessages(messages, locale);
+  const all: ExecutionStepItem[] = [];
+  for (const item of grouped) {
+    if (item.kind === 'assistant_turn' && item.steps.length > 0) {
+      all.push(...item.steps);
+    }
+  }
+  return all;
+}

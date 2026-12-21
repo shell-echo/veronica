@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   GitBranch,
   Plus,
@@ -28,6 +28,18 @@ import {
   Box,
   X,
   Cpu,
+  Check,
+  ChevronDown,
+  Zap,
+  Monitor,
+  FolderOpen,
+  Maximize2,
+  Minimize2,
+  MoreHorizontal,
+  Settings2,
+  ArrowLeft,
+  Layers,
+  Minimize,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { BUILTIN_PLANNER_TOOL_NAMES, BUILTIN_SANDBOX_TOOL_NAMES } from '@/studio.policy';
@@ -40,6 +52,26 @@ import {
   type WorkspaceSkill,
 } from '@/plugins/registry';
 import { extractFollowUpsFromContent } from '@/lib/workspace/followups';
+import {
+  DEFAULT_LEFT_RAIL_WIDTH,
+  DEFAULT_RIGHT_CANVAS_WIDTH,
+  MAX_LEFT_RAIL_WIDTH,
+  MIN_CENTER_PANE_WIDTH,
+  MIN_LEFT_RAIL_WIDTH,
+  MIN_RIGHT_CANVAS_WIDTH,
+  clampWorkspacePaneWidths,
+  loadWorkspaceLayoutPrefs,
+  parseWorkspaceLayoutPrefs,
+  saveWorkspaceLayoutPrefs,
+} from '@/lib/workspace/layoutStorage';
+import {
+  extractPersistedExecutionSteps,
+  formatToolResultHuman,
+  getToolDisplayName,
+  groupConversationMessages,
+  type ExecutionStepItem,
+} from '@/lib/workspace/toolPresentation';
+import { ToolExecutionTrace } from './ToolExecutionTrace';
 import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -94,6 +126,7 @@ interface GrantItem {
 
 interface SessionSummary {
   session_id: string;
+  principal_id?: string;
   grant_id?: string;
   state?: string;
   status?: string;
@@ -107,6 +140,7 @@ interface SessionMessage {
   content: string;
   tool_call_id?: string;
   tool_name?: string;
+  tool_calls?: Array<{ call_id?: string; name?: string; arguments_json?: string }>;
 }
 
 interface ModuleItem {
@@ -118,6 +152,7 @@ interface ModuleItem {
 
 interface ToolEventCard {
   id: string;
+  callId?: string;
   toolName: string;
   status: 'calling' | 'done' | 'error' | 'approved' | 'rejected';
   payload: unknown;
@@ -149,7 +184,40 @@ interface TenantRoutingExplain {
   fallback_count?: number;
 }
 
+interface ContextBudgetInfo {
+  context_window: number;
+  reserved_output_tokens: number;
+  tool_schema_tokens: number;
+  available_input_tokens: number;
+  estimated_tokens: number;
+  actual_prompt_tokens?: number | null;
+  utilization_pct: number;
+  l1_threshold_tokens: number;
+  l2_threshold_tokens: number;
+  target_tokens: number;
+  message_count: number;
+  tool_result_count: number;
+  checkpoint_active?: boolean;
+  checkpoint_revision?: number;
+}
+
+interface ContextCheckpointInfo {
+  checkpoint_id: string;
+  revision: number;
+  anchor_entry_id: string;
+  summary_text: string;
+  compacted_message_count: number;
+  pruned_tool_outputs?: number;
+  tokens_before: number;
+  tokens_after: number;
+  mode: string;
+  tier: string;
+  focus?: string;
+  created_at?: string;
+}
+
 const AUTO_ROUTE_MODEL = '__auto__';
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 type LeftRailTab = 'sessions' | 'skills';
 type ExecutionStage = 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
@@ -161,13 +229,34 @@ interface WorkspaceClientProps {
 export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const { t, locale } = useI18n();
   const csrf = sessionInfo.csrfToken ?? '';
+  const currentPrincipalId = sessionInfo.session?.principalId ?? '';
+  const storageIdentity = `${sessionInfo.session?.tenantId ?? 'anon'}:${currentPrincipalId || 'anon'}`;
+  const draftStorageKey = `veronica_ws_drafts:${storageIdentity}`;
+  const selectedSessionStorageKey = `veronica_ws_session:${storageIdentity}`;
+  const layoutStorageKey = `veronica_ws_layout:${storageIdentity}`;
   const perms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
   const platformPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
   const canExecute = !sessionInfo.rbacEnabled || perms.has('agent:turn:execute');
 
-  // Shell layout state (collapsible rails)
+  // Shell layout state (collapsible + manually resizable 3-pane splitters)
   const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [rightCanvasOpen, setRightCanvasOpen] = useState(true);
+  const [rightCanvasExpanded, setRightCanvasExpanded] = useState(false);
+  const [leftRailWidth, setLeftRailWidth] = useState<number>(DEFAULT_LEFT_RAIL_WIDTH);
+  const [rightCanvasWidth, setRightCanvasWidth] = useState<number>(DEFAULT_RIGHT_CANVAS_WIDTH);
+  const [hydratedLayoutKey, setHydratedLayoutKey] = useState<string | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+  const [draggingSplitter, setDraggingSplitter] = useState<'left' | 'right' | null>(null);
+  const [splitterShieldActive, setSplitterShieldActive] = useState(false);
+  const [isDesktopLayout, setIsDesktopLayout] = useState(false);
+  const workspaceContainerRef = useRef<HTMLDivElement | null>(null);
+  const dragOriginRef = useRef<{
+    side: 'left' | 'right';
+    startX: number;
+    startLeft: number;
+    startRight: number;
+    containerWidth: number;
+  } | null>(null);
   const [leftRailTab, setLeftRailTab] = useState<LeftRailTab>('sessions');
 
   // Core data state
@@ -175,6 +264,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [modules, setModules] = useState<ModuleItem[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
+  const blankDraftModeRef = useRef<boolean>(false);
   const [sessionDetail, setSessionDetail] = useState<{
     status?: string;
     grant_id?: string;
@@ -197,7 +287,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
   const [autonomousMode, setAutonomousMode] = useState(false);
   const sandboxAutoEnabledRef = useRef(false);
-  const [approvalPolicy, setApprovalPolicy] = useState<'readonly' | 'policy' | 'always'>('policy');
+  const [approvalPolicy, setApprovalPolicy] = useState<'readonly' | 'policy' | 'always' | 'auto'>('policy');
+  const [approvalMenuOpen, setApprovalMenuOpen] = useState(false);
+  const approvalMenuRef = useRef<HTMLDivElement | null>(null);
   const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
   const [sessionPlan, setSessionPlan] = useState<SessionPlanState | null>(null);
   const [compactedMessages, setCompactedMessages] = useState(0);
@@ -209,16 +301,106 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
   const preserveSkillForSessionRef = useRef<string | null>(null);
 
-  // Right Canvas state
-  const [inspectorTab, setInspectorTab] = useState<string>('artifacts');
+  // Right AI Computer Window state
+  const [inspectorTab, setInspectorTab] = useState<string>('screen');
+  const [computerEnvDrawerOpen, setComputerEnvDrawerOpen] = useState(false);
+  const [computerMoreOpen, setComputerMoreOpen] = useState(false);
+  const computerMoreRef = useRef<HTMLDivElement | null>(null);
+  const [budgetPopoverOpen, setBudgetPopoverOpen] = useState(false);
+  const budgetPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [contextPopoverOpen, setContextPopoverOpen] = useState(false);
+  const contextPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [contextBudget, setContextBudget] = useState<ContextBudgetInfo | null>(null);
+  const [contextCheckpoint, setContextCheckpoint] = useState<ContextCheckpointInfo | null>(null);
+  const [contextFocusInput, setContextFocusInput] = useState('');
+  const [compactingContext, setCompactingContext] = useState(false);
+  const [computerFocusStep, setComputerFocusStep] = useState<{
+    callId?: string;
+    toolName?: string;
+    seq: number;
+  } | null>(null);
+  const focusStepSeqRef = useRef(0);
+  const [computerStatus, setComputerStatus] = useState<{
+    attached: boolean;
+    connected: boolean;
+    humanControl: boolean;
+    networkPolicyRef?: string;
+    networkPolicyMode?: string;
+  }>({ attached: false, connected: false, humanControl: false });
   const [pinnedArtifacts, setPinnedArtifacts] = useState<WorkspaceArtifact[]>([]);
   const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
   const prevArtifactCountRef = useRef(0);
 
   // Composer & Streaming state
   const [prompt, setPrompt] = useState('');
+  const readDraftsMap = useCallback((): Record<string, string> => {
+    try {
+      const raw = window.sessionStorage.getItem(draftStorageKey);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, string>)
+        : {};
+    } catch {
+      return {};
+    }
+  }, [draftStorageKey]);
+
+  const persistDraftForKey = useCallback(
+    (key: string, value: string) => {
+      try {
+        const map = readDraftsMap();
+        if (value) {
+          map[key] = value.slice(0, 16_384);
+          const keys = Object.keys(map);
+          if (keys.length > 32) {
+            delete map[keys[0]];
+          }
+        } else {
+          delete map[key];
+        }
+        window.sessionStorage.setItem(draftStorageKey, JSON.stringify(map));
+      } catch {
+        // ignore storage quota errors
+      }
+    },
+    [draftStorageKey, readDraftsMap],
+  );
+
+  const clearDraftKeys = useCallback(
+    (keys: string[]) => {
+      try {
+        const map = readDraftsMap();
+        let changed = false;
+        for (const k of keys) {
+          if (k && k in map) {
+            delete map[k];
+            changed = true;
+          }
+        }
+        if (changed) {
+          window.sessionStorage.setItem(draftStorageKey, JSON.stringify(map));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [draftStorageKey, readDraftsMap],
+  );
+
+  const updatePrompt = useCallback(
+    (nextValue: string) => {
+      setPrompt(nextValue);
+      persistDraftForKey(selectedSessionId || '__new__', nextValue);
+    },
+    [persistDraftForKey, selectedSessionId],
+  );
+
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
+  const streamingTextRef = useRef('');
+  const [liveExecutionSteps, setLiveExecutionSteps] = useState<ExecutionStepItem[]>([]);
+  const [liveTurnPlan, setLiveTurnPlan] = useState<SessionPlanState | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [executionStage, setExecutionStage] = useState<ExecutionStage>('idle');
   const [lastRouteSummary, setLastRouteSummary] = useState<string | null>(null);
@@ -227,6 +409,9 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
   const toolCardSeqRef = useRef(0);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
+  const [humanControlBlocked, setHumanControlBlocked] = useState(false);
+  const [releasingControl, setReleasingControl] = useState(false);
+  const [sandboxRefreshKey, setSandboxRefreshKey] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -269,11 +454,15 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     prevArtifactCountRef.current = allArtifacts.length;
   }, [allArtifacts]);
 
+  const canReadModules = !sessionInfo.rbacEnabled || perms.has('module:read') || platformPerms.has('module:read');
+
   const loadSidebar = useCallback(async () => {
     const [gRes, sRes, mRes, cRes, sbRes] = await Promise.all([
       apiJson<{ grants?: GrantItem[] }>('/api/tenant/agent/grants'),
       apiJson<{ sessions?: SessionSummary[] }>('/api/tenant/agent/sessions'),
-      apiJson<{ modules?: ModuleItem[] }>('/api/tenant/modules'),
+      canReadModules
+        ? apiJson<{ modules?: ModuleItem[] }>('/api/tenant/modules')
+        : Promise.resolve({ ok: false, status: 403, data: {} as { modules?: ModuleItem[] }, error: undefined }),
       apiJson<{ task_tags?: string[] }>('/api/tenant/routing/catalog'),
       apiJson<{ sandbox?: { configured?: boolean; reachable?: boolean } }>('/api/tenant/sandbox/capabilities'),
     ]);
@@ -287,28 +476,44 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setAutonomousMode(true);
     }
     if (gRes.ok && Array.isArray(gRes.data.grants)) {
-      setGrants(gRes.data.grants);
-      const activeList = gRes.data.grants.filter((g) => !g.revoked);
+      const ownGrants = currentPrincipalId
+        ? gRes.data.grants.filter((g) => !g.principal_id || g.principal_id === currentPrincipalId)
+        : gRes.data.grants;
+      setGrants(ownGrants);
+      const activeList = ownGrants.filter((g) => !g.revoked);
       activeList.sort(
         (a, b) => (b.budget_token_limit - (b.used_tokens ?? 0)) - (a.budget_token_limit - (a.used_tokens ?? 0)),
       );
       const firstActive = activeList[0];
       if (firstActive) {
-        setNewSessionGrant((prev) => prev || firstActive.grant_id);
+        setNewSessionGrant((prev) =>
+          prev && activeList.some((g) => g.grant_id === prev) ? prev : firstActive.grant_id,
+        );
         setSelectedModel((prev) => prev || firstActive.allowed_models[0] || '');
+      } else {
+        setNewSessionGrant('');
       }
     }
     if (sRes.ok && Array.isArray(sRes.data.sessions)) {
-      setSessions(sRes.data.sessions);
+      const ownSessions = currentPrincipalId
+        ? sRes.data.sessions.filter((s) => !s.principal_id || s.principal_id === currentPrincipalId)
+        : sRes.data.sessions;
+      const isSessionErased = (s: SessionSummary) =>
+        s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
+      setSessions(ownSessions);
       setSelectedSessionId((prev) => {
-        if (prev && sRes.data.sessions?.some((s) => s.session_id === prev)) return prev;
-        return (
-          sRes.data.sessions?.find(
-            (s) => s.state !== 'deleted' && s.status !== 'erased' && !s.tombstone_digest,
-          )?.session_id ??
-          sRes.data.sessions?.[0]?.session_id ??
-          ''
-        );
+        if (prev && ownSessions.some((s) => s.session_id === prev)) return prev;
+        if (blankDraftModeRef.current) return '';
+        try {
+          const savedSid = window.sessionStorage.getItem(selectedSessionStorageKey);
+          const savedItem = savedSid ? ownSessions.find((s) => s.session_id === savedSid) : undefined;
+          if (savedItem && !isSessionErased(savedItem)) {
+            return savedItem.session_id;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return ownSessions.find((s) => !isSessionErased(s))?.session_id ?? '';
       });
     }
     if (mRes.ok && Array.isArray(mRes.data.modules)) {
@@ -319,19 +524,29 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       setCatalogTaskTags(nextTags);
       setSelectedTaskTag((cur) => (cur && !nextTags.includes(cur) ? '' : cur));
     }
-  }, []);
+  }, [canReadModules, currentPrincipalId, selectedSessionStorageKey]);
 
   const loadSelectedSession = useCallback(async (sid: string) => {
+    setCompactedMessages(0);
     if (!sid) {
       setSessionDetail(null);
       setTreeEntries([]);
       setActiveLeafId(null);
+      setContextBudget(null);
+      setContextCheckpoint(null);
       return;
     }
-    const [detRes, treeRes, planRes] = await Promise.all([
+    const modelQuery =
+      selectedModel && selectedModel !== AUTO_ROUTE_MODEL
+        ? `?model=${encodeURIComponent(selectedModel)}`
+        : '';
+    const [detRes, treeRes, planRes, ctxRes] = await Promise.all([
       apiJson<Record<string, unknown>>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}`),
       apiJson<Record<string, unknown>>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}/tree`),
       apiJson<{ plan?: SessionPlanState | null }>(`/api/tenant/agent/sessions/${encodeURIComponent(sid)}/plan`),
+      apiJson<{ context_budget?: ContextBudgetInfo | null; checkpoint?: ContextCheckpointInfo | null }>(
+        `/api/tenant/agent/sessions/${encodeURIComponent(sid)}/context${modelQuery}`,
+      ),
     ]);
     if (detRes.ok) {
       setSessionDetail({
@@ -359,31 +574,291 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     } else {
       setSessionPlan(null);
     }
-  }, []);
+    if (ctxRes.ok && ctxRes.data?.context_budget) {
+      setContextBudget(ctxRes.data.context_budget);
+      setContextCheckpoint(ctxRes.data.checkpoint ?? null);
+    } else {
+      setContextBudget(null);
+      setContextCheckpoint(null);
+    }
+  }, [selectedModel]);
 
   useEffect(() => {
     void loadSidebar();
   }, [loadSidebar]);
 
   useEffect(() => {
-    setPendingHitl(null);
+    try {
+      const saved = window.sessionStorage.getItem('veronica_studio_approval_policy');
+      if (saved === 'readonly' || saved === 'policy' || saved === 'always' || saved === 'auto') {
+        setApprovalPolicy(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const updateApprovalPolicy = useCallback((next: 'readonly' | 'policy' | 'always' | 'auto') => {
+    setApprovalPolicy(next);
+    setApprovalMenuOpen(false);
+    try {
+      window.sessionStorage.setItem('veronica_studio_approval_policy', next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!approvalMenuOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      if (approvalMenuRef.current && !approvalMenuRef.current.contains(ev.target as Node)) {
+        setApprovalMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setApprovalMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [approvalMenuOpen]);
+
+  useEffect(() => {
+    if (!computerMoreOpen && !budgetPopoverOpen && !contextPopoverOpen) return;
+    const onPointerDown = (ev: MouseEvent) => {
+      const target = ev.target as Node;
+      if (computerMoreOpen && computerMoreRef.current && !computerMoreRef.current.contains(target)) {
+        setComputerMoreOpen(false);
+      }
+      if (budgetPopoverOpen && budgetPopoverRef.current && !budgetPopoverRef.current.contains(target)) {
+        setBudgetPopoverOpen(false);
+      }
+      if (contextPopoverOpen && contextPopoverRef.current && !contextPopoverRef.current.contains(target)) {
+        setContextPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setComputerMoreOpen(false);
+        setBudgetPopoverOpen(false);
+        setContextPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [computerMoreOpen, budgetPopoverOpen, contextPopoverOpen]);
+
+  // Track lg breakpoint, container width, and restore persisted split layout synchronously before paint
+  // (hydratedLayoutKey prevents Strict Mode double-mount from overwriting saved layout with defaults).
+  useIsomorphicLayoutEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const syncBreakpoint = () => setIsDesktopLayout(mq.matches);
+    syncBreakpoint();
+    mq.addEventListener('change', syncBreakpoint);
+
+    const saved = loadWorkspaceLayoutPrefs(layoutStorageKey);
+    if (saved) {
+      setLeftRailWidth(saved.left);
+      setRightCanvasWidth(saved.right);
+      setLeftRailOpen(saved.leftOpen);
+      setRightCanvasOpen(saved.rightOpen);
+      setRightCanvasExpanded(saved.rightExpanded);
+    }
+    setHydratedLayoutKey(layoutStorageKey);
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== layoutStorageKey) return;
+      const next = parseWorkspaceLayoutPrefs(ev.newValue);
+      if (!next) return;
+      setLeftRailWidth(next.left);
+      setRightCanvasWidth(next.right);
+      setLeftRailOpen(next.leftOpen);
+      setRightCanvasOpen(next.rightOpen);
+      setRightCanvasExpanded(next.rightExpanded);
+    };
+    window.addEventListener('storage', onStorage);
+
+    const node = workspaceContainerRef.current;
+    const syncContainerWidth = () => {
+      const nextWidth = workspaceContainerRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+      if (Number.isFinite(nextWidth) && nextWidth > 0) {
+        setContainerWidth(Math.round(nextWidth));
+      }
+    };
+    syncContainerWidth();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && node) {
+      observer = new ResizeObserver(() => syncContainerWidth());
+      observer.observe(node);
+    }
+    window.addEventListener('resize', syncContainerWidth);
+
+    return () => {
+      mq.removeEventListener('change', syncBreakpoint);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('resize', syncContainerWidth);
+      observer?.disconnect();
+    };
+  }, [layoutStorageKey]);
+
+  const effectivePaneWidths = useMemo(
+    () =>
+      clampWorkspacePaneWidths({
+        left: leftRailWidth,
+        right: rightCanvasWidth,
+        leftOpen: leftRailOpen,
+        rightOpen: rightCanvasOpen,
+        rightExpanded: rightCanvasExpanded,
+        containerWidth,
+      }),
+    [containerWidth, leftRailOpen, leftRailWidth, rightCanvasExpanded, rightCanvasOpen, rightCanvasWidth],
+  );
+
+  const startResizeSplitter = useCallback(
+    (side: 'left' | 'right', e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDesktopLayout) return;
+      e.preventDefault();
+      const measuredWidth = workspaceContainerRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+      const effectiveRight = rightCanvasExpanded
+        ? Math.max(MIN_RIGHT_CANVAS_WIDTH, Math.round(measuredWidth * 0.54))
+        : effectivePaneWidths.right;
+      if (side === 'right' && rightCanvasExpanded) {
+        setRightCanvasExpanded(false);
+        setRightCanvasWidth(effectiveRight);
+      }
+      dragOriginRef.current = {
+        side,
+        startX: e.clientX,
+        startLeft: effectivePaneWidths.left,
+        startRight: effectiveRight,
+        containerWidth: measuredWidth,
+      };
+      setSplitterShieldActive(false);
+      setDraggingSplitter(side);
+    },
+    [effectivePaneWidths.left, effectivePaneWidths.right, isDesktopLayout, rightCanvasExpanded],
+  );
+
+  useEffect(() => {
+    if (!draggingSplitter) return;
+    const onPointerMove = (ev: PointerEvent) => {
+      const origin = dragOriginRef.current;
+      if (!origin) return;
+      const dx = ev.clientX - origin.startX;
+      if (Math.abs(dx) >= 3) {
+        setSplitterShieldActive(true);
+      }
+      if (origin.side === 'left') {
+        const activeRight = rightCanvasOpen
+          ? rightCanvasExpanded
+            ? Math.round(origin.containerWidth * 0.54)
+            : origin.startRight
+          : 0;
+        const maxLeft = Math.min(
+          MAX_LEFT_RAIL_WIDTH,
+          Math.max(MIN_LEFT_RAIL_WIDTH, origin.containerWidth - activeRight - MIN_CENTER_PANE_WIDTH),
+        );
+        const nextLeft = Math.round(Math.max(MIN_LEFT_RAIL_WIDTH, Math.min(maxLeft, origin.startLeft + dx)));
+        setLeftRailWidth(nextLeft);
+      } else {
+        const activeLeft = leftRailOpen ? origin.startLeft : 0;
+        const maxRight = Math.max(
+          MIN_RIGHT_CANVAS_WIDTH,
+          Math.min(Math.round(origin.containerWidth * 0.72), origin.containerWidth - activeLeft - MIN_CENTER_PANE_WIDTH),
+        );
+        const nextRight = Math.round(Math.max(MIN_RIGHT_CANVAS_WIDTH, Math.min(maxRight, origin.startRight - dx)));
+        setRightCanvasWidth(nextRight);
+      }
+    };
+    const onPointerUp = () => {
+      setDraggingSplitter(null);
+      setSplitterShieldActive(false);
+      dragOriginRef.current = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, [draggingSplitter, leftRailOpen, rightCanvasExpanded, rightCanvasOpen]);
+
+  useEffect(() => {
+    if (hydratedLayoutKey !== layoutStorageKey || draggingSplitter !== null) return;
+    saveWorkspaceLayoutPrefs(layoutStorageKey, {
+      left: leftRailWidth,
+      right: rightCanvasWidth,
+      leftOpen: leftRailOpen,
+      rightOpen: rightCanvasOpen,
+      rightExpanded: rightCanvasExpanded,
+    });
+  }, [
+    draggingSplitter,
+    hydratedLayoutKey,
+    layoutStorageKey,
+    leftRailOpen,
+    leftRailWidth,
+    rightCanvasExpanded,
+    rightCanvasOpen,
+    rightCanvasWidth,
+  ]);
+
+  useEffect(() => {
+    const isAutoCreatedForActiveTurn = Boolean(
+      selectedSessionId && preserveSkillForSessionRef.current === selectedSessionId,
+    );
+    setPendingHitl((cur) => (cur && cur.sessionId === selectedSessionId ? cur : null));
     setPinnedArtifacts([]);
     setSelectedArtifactId(null);
-    setExecutionStage('idle');
-    setLastRouteSummary(null);
-    setTurnToolCount(0);
-    setSessionPlan(null);
-    setCompactedMessages(0);
-    if (selectedSessionId && preserveSkillForSessionRef.current === selectedSessionId) {
+    if (!isAutoCreatedForActiveTurn) {
+      setExecutionStage('idle');
+      setLastRouteSummary(null);
+      setTurnToolCount(0);
+      setToolCards([]);
+      setHumanControlBlocked(false);
+      setSessionPlan(null);
+      setCompactedMessages(0);
+      const savedDrafts = readDraftsMap();
+      setPrompt(savedDrafts[selectedSessionId || '__new__'] ?? '');
+    }
+    if (selectedSessionId) {
+      try {
+        window.sessionStorage.setItem(selectedSessionStorageKey, selectedSessionId);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    if (isAutoCreatedForActiveTurn) {
       preserveSkillForSessionRef.current = null;
     } else if (selectedSessionId) {
       setActiveSkillId(null);
       setIntakeAnswers({});
     }
-    if (selectedSessionId) {
-      void loadSelectedSession(selectedSessionId);
+    if (!isAutoCreatedForActiveTurn) {
+      if (selectedSessionId) {
+        void loadSelectedSession(selectedSessionId);
+      } else {
+        setSessionDetail(null);
+        setTreeEntries([]);
+        setActiveLeafId(null);
+      }
     }
-  }, [selectedSessionId, loadSelectedSession]);
+  }, [selectedSessionId, loadSelectedSession, readDraftsMap, selectedSessionStorageKey]);
 
   const currentGrant = useMemo(() => {
     const gid = sessionDetail?.grant_id || newSessionGrant;
@@ -516,6 +991,78 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     setRightCanvasOpen(true);
   };
 
+  const handleInspectStepInComputer = useCallback((step: ExecutionStepItem) => {
+    setRightCanvasOpen(true);
+    setInspectorTab('screen');
+    setComputerFocusStep({
+      callId: step.callId,
+      toolName: step.toolName,
+      seq: ++focusStepSeqRef.current,
+    });
+  }, []);
+
+  const handleManualCompactContext = useCallback(async () => {
+    if (!selectedSessionId || !canExecute || compactingContext || streaming) return;
+    setCompactingContext(true);
+    setBannerError(null);
+    try {
+      const res = await apiJson<{
+        compacted?: boolean;
+        tier?: string;
+        tokens_before?: number;
+        tokens_after?: number;
+        context_budget?: ContextBudgetInfo | null;
+        checkpoint?: ContextCheckpointInfo | null;
+      }>(`/api/tenant/agent/sessions/${encodeURIComponent(selectedSessionId)}/context/compact`, {
+        method: 'POST',
+        csrfToken: csrf,
+        body: {
+          focus: contextFocusInput.trim() || undefined,
+          use_llm: true,
+          model: selectedModel && selectedModel !== AUTO_ROUTE_MODEL ? selectedModel : undefined,
+        },
+      });
+      if (!res.ok) {
+        setBannerError(res.error ?? `compact-failed-${res.status}`);
+        return;
+      }
+      if (res.data.context_budget) setContextBudget(res.data.context_budget);
+      if (res.data.checkpoint !== undefined) setContextCheckpoint(res.data.checkpoint ?? null);
+      if (res.data.compacted) {
+        setContextFocusInput('');
+        setBannerInfo(
+          t('workspace.contextCompactedToast', {
+            tier: res.data.tier ?? 'L2',
+            before: res.data.tokens_before ?? 0,
+            after: res.data.tokens_after ?? 0,
+          }),
+        );
+        setSandboxRefreshKey((k) => k + 1);
+      } else {
+        setBannerInfo(t('workspace.contextNothingToCompact'));
+      }
+    } finally {
+      setCompactingContext(false);
+    }
+  }, [canExecute, compactingContext, contextFocusInput, csrf, selectedModel, selectedSessionId, streaming, t]);
+
+  const handleClearContextCheckpoint = useCallback(async () => {
+    if (!selectedSessionId || !canExecute || compactingContext || streaming) return;
+    setCompactingContext(true);
+    try {
+      const res = await apiJson<{ context_budget?: ContextBudgetInfo | null }>(
+        `/api/tenant/agent/sessions/${encodeURIComponent(selectedSessionId)}/context/checkpoint`,
+        { method: 'DELETE', csrfToken: csrf },
+      );
+      if (res.ok) {
+        setContextCheckpoint(null);
+        if (res.data.context_budget) setContextBudget(res.data.context_budget);
+      }
+    } finally {
+      setCompactingContext(false);
+    }
+  }, [canExecute, compactingContext, csrf, selectedSessionId, streaming]);
+
   const createSessionOnDemand = useCallback(
     async (customId?: string): Promise<string | null> => {
       const grantId = newSessionGrant || activeGrants[0]?.grant_id || '';
@@ -531,15 +1078,24 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           session_id: sid,
           grant_id: grantId,
           system_prompt:
-            'You are a versatile enterprise workspace agent governed by Veronica. When sandbox or planner tools (such as update_plan, sandbox_exec, sandbox_python, sandbox_list_files, sandbox_read_file, sandbox_write_file, sandbox_ensure_capability) are provided, proactively use them to plan, run code, inspect files, and verify results rather than refusing execution. Follow active plugin skill instructions and output structured fenced artifacts when requested.',
+            'You are a versatile enterprise workspace agent governed by Veronica. When sandbox or planner tools (such as update_plan, sandbox_exec, sandbox_python, sandbox_list_files, sandbox_read_file, sandbox_write_file, sandbox_ensure_capability) are provided, proactively use them to plan, run code, inspect files, and verify results rather than refusing execution. Treat update_plan as a living, adaptive roadmap—NOT a rigid fixed script: after every meaningful observation or whenever a tool fails, a library/resource is missing, or environment constraints (such as offline networking) appear, immediately re-evaluate and call update_plan with a concise revision_reason to add recovery/fallback steps, reorder remaining work, or mark obsolete steps as skipped instead of stubbornly repeating broken steps. Present final answers in clear, human-readable Markdown (never dump raw JSON tool outputs at the user). Follow active plugin skill instructions and output structured fenced artifacts when requested.',
         },
       });
       if (!res.ok) {
         setBannerError(`Create session failed (${res.status}): ${res.error}`);
         return null;
       }
+      blankDraftModeRef.current = false;
       setNewSessionId('');
-      setBannerInfo(t('workspace.infoCreatedSession', { sessionId: sid }));
+      setSessionDetail({ status: 'active', grant_id: grantId, version: 1, messages: [] });
+      setTreeEntries([]);
+      setActiveLeafId(null);
+      setTreeVersion(1);
+      setSessionPlan(null);
+      setToolCards([]);
+      setExecutionStage('idle');
+      setTurnToolCount(0);
+      setLastRouteSummary(null);
       preserveSkillForSessionRef.current = sid;
       await loadSidebar();
       setSelectedSessionId(sid);
@@ -548,12 +1104,34 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     [newSessionGrant, activeGrants, csrf, loadSidebar, t],
   );
 
-  const handleCreateSession = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleStartNewChat = useCallback(() => {
+    if (streaming) return;
+    blankDraftModeRef.current = true;
     setBannerError(null);
     setBannerInfo(null);
-    await createSessionOnDemand(newSessionId);
-  };
+    setHumanControlBlocked(false);
+    setPendingHitl(null);
+    setActiveSkillId(null);
+    setIntakeAnswers({});
+    setSessionDetail(null);
+    setTreeEntries([]);
+    setActiveLeafId(null);
+    setSessionPlan(null);
+    setLiveTurnPlan(null);
+    setToolCards([]);
+    setExecutionStage('idle');
+    setTurnToolCount(0);
+    setLastRouteSummary(null);
+    try {
+      window.sessionStorage.removeItem(selectedSessionStorageKey);
+    } catch {
+      // ignore storage errors
+    }
+    const savedDrafts = readDraftsMap();
+    setPrompt(savedDrafts.__new__ ?? '');
+    setSelectedSessionId('');
+    setTimeout(() => composerRef.current?.focus(), 20);
+  }, [readDraftsMap, selectedSessionStorageKey, streaming]);
 
   const handleEraseSession = async (sid: string) => {
     setBannerError(null);
@@ -567,6 +1145,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       return;
     }
     setBannerInfo(t('workspace.infoErasedSession', { sessionId: sid }));
+    clearDraftKeys([sid]);
+    if (sid === selectedSessionId) {
+      setPrompt('');
+    }
     await loadSidebar();
     if (sid === selectedSessionId) {
       await loadSelectedSession(sid);
@@ -615,12 +1197,20 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
       if (!targetSessionId || streaming) return;
       setBannerError(null);
       setBannerInfo(null);
+      setHumanControlBlocked(false);
       setStreaming(true);
       setStreamingText('');
+      streamingTextRef.current = '';
+      setLiveExecutionSteps([]);
+      setLiveTurnPlan(null);
       setExecutionStage('routing');
       setLastRouteSummary(model === AUTO_ROUTE_MODEL ? `auto${taskTag ? `(${taskTag})` : ''}` : model);
       setTurnToolCount(0);
       setActiveRunId(null);
+      setSessionDetail((prev) => ({
+        ...(prev ?? { status: 'active', version: 1, messages: [] }),
+        messages: [...(prev?.messages ?? []), { role: 'user', content: userPrompt }],
+      }));
 
       const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
       setActiveRunId(runId);
@@ -635,8 +1225,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
       const effectiveMaxTokens = Math.max(
         1,
-        Math.min(1024, currentGrant?.max_tokens_per_call ?? 512),
+        Math.min(4096, currentGrant?.max_tokens_per_call ?? 512),
       );
+      let completedCleanly = false;
+      let abortedByError = false;
       try {
         const headers: Record<string, string> = {
           'Content-Type': 'application/json; charset=utf-8',
@@ -676,6 +1268,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         );
 
         if (!res.ok) {
+          abortedByError = true;
           const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
           setBannerError(`Turn rejected (${res.status}): ${errBody.error ?? 'unknown-error'}`);
           setExecutionStage('idle');
@@ -683,6 +1276,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         }
 
         setPrompt('');
+        clearDraftKeys([targetSessionId, '__new__']);
         await consumeSseStream(res, (ev) => {
           if (!ev.json) return;
           const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
@@ -694,15 +1288,38 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 : typeof payload.text === 'string'
                   ? payload.text
                   : '';
-            if (delta) setStreamingText((prev) => prev + delta);
+            if (delta) {
+              streamingTextRef.current += delta;
+              setStreamingText(streamingTextRef.current);
+            }
           } else if (ev.event === 'tool_call_start' || ev.json.event_type === 'tool_call_start') {
             setExecutionStage('tools');
             setTurnToolCount((n) => n + 1);
             const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            const callId = typeof payload.call_id === 'string' ? payload.call_id : '';
+            const argsPreview = typeof payload.args_preview === 'string' ? payload.args_preview : '';
+            const narration = streamingTextRef.current.trim() || undefined;
+            if (narration) {
+              streamingTextRef.current = '';
+              setStreamingText('');
+            }
             const seq = ++toolCardSeqRef.current;
+            const stepId = callId || `tc-${seq}-call-${name}`;
+            setLiveExecutionSteps((prev) => [
+              ...prev,
+              {
+                id: stepId,
+                callId: callId || undefined,
+                toolName: name,
+                status: 'running',
+                argsPreview,
+                summary: '',
+                narration,
+              },
+            ]);
             setToolCards((prev) => [
-              { id: `tc-${seq}-call-${name}`, toolName: name, status: 'calling', payload },
-              ...prev.slice(0, 15),
+              { id: stepId, callId: callId || undefined, toolName: name, status: 'calling', payload },
+              ...prev.slice(0, 29),
             ]);
           } else if (
             ev.event === 'tool_call_end' ||
@@ -711,31 +1328,111 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
             ev.json.event_type === 'tool_result'
           ) {
             const name = String(payload.tool_name ?? payload.name ?? 'tool');
+            const callId = typeof payload.call_id === 'string' ? payload.call_id : '';
+            const outPayload = payload.output ?? payload;
+            const formatted = formatToolResultHuman(name, outPayload, locale);
+            setLiveExecutionSteps((prev) => {
+              const next = [...prev];
+              let idx = callId ? next.findIndex((s) => s.callId === callId) : -1;
+              if (idx < 0) {
+                for (let j = next.length - 1; j >= 0; j -= 1) {
+                  if (next[j].toolName === name && next[j].status === 'running') {
+                    idx = j;
+                    break;
+                  }
+                }
+              }
+              if (idx >= 0) {
+                next[idx] = {
+                  ...next[idx],
+                  status: formatted.status,
+                  summary: formatted.summary,
+                  detailText: formatted.detailText,
+                  rawPayload: outPayload,
+                };
+                return next;
+              }
+              return [
+                ...next,
+                {
+                  id: callId || `live-res-${next.length + 1}`,
+                  callId: callId || undefined,
+                  toolName: name,
+                  status: formatted.status,
+                  argsPreview: '',
+                  summary: formatted.summary,
+                  detailText: formatted.detailText,
+                  rawPayload: outPayload,
+                },
+              ];
+            });
             const seq = ++toolCardSeqRef.current;
-            setToolCards((prev) => [
-              { id: `tc-${seq}-done-${name}`, toolName: name, status: 'done', payload: payload.output ?? payload },
-              ...prev.slice(0, 15),
-            ]);
+            const nextStatus: ToolEventCard['status'] = formatted.status === 'error' ? 'error' : 'done';
+            setToolCards((prev) => {
+              const next = [...prev];
+              let matchIdx = callId ? next.findIndex((c) => c.callId === callId) : -1;
+              if (matchIdx < 0) {
+                matchIdx = next.findIndex((c) => c.toolName === name && c.status === 'calling');
+              }
+              if (matchIdx >= 0) {
+                next[matchIdx] = {
+                  ...next[matchIdx],
+                  status: nextStatus,
+                  payload: outPayload,
+                };
+                return next;
+              }
+              return [
+                {
+                  id: callId || `tc-${seq}-done-${name}`,
+                  callId: callId || undefined,
+                  toolName: name,
+                  status: nextStatus,
+                  payload: outPayload,
+                },
+                ...prev.slice(0, 29),
+              ];
+            });
+            setSandboxRefreshKey((k) => k + 1);
           } else if (ev.event === 'plan_update' || ev.json.event_type === 'plan_update') {
             if (Array.isArray(payload.steps)) {
-              setSessionPlan({
+              const nextPlan: SessionPlanState = {
                 goal: typeof payload.goal === 'string' ? payload.goal : undefined,
                 steps: payload.steps as SessionPlanState['steps'],
+                revision: typeof payload.revision === 'number' ? payload.revision : undefined,
+                revision_reason:
+                  typeof payload.revision_reason === 'string' ? payload.revision_reason : undefined,
+                revisions: Array.isArray(payload.revisions)
+                  ? (payload.revisions as SessionPlanState['revisions'])
+                  : undefined,
                 updated_at: typeof payload.updated_at === 'number' ? payload.updated_at : undefined,
-              });
+              };
+              setSessionPlan(nextPlan);
+              setLiveTurnPlan(nextPlan);
             }
           } else if (ev.event === 'context_compacted' || ev.json.event_type === 'context_compacted') {
             const count = typeof payload.compacted_messages === 'number' ? payload.compacted_messages : 0;
+            const pruned = typeof payload.pruned_tool_outputs === 'number' ? payload.pruned_tool_outputs : 0;
             if (count > 0) setCompactedMessages((prev) => prev + count);
+            else if (pruned > 0) setCompactedMessages((prev) => prev + pruned);
+            if (payload.context_budget && typeof payload.context_budget === 'object') {
+              setContextBudget(payload.context_budget as ContextBudgetInfo);
+            }
           } else if (ev.event === 'loop_warning' || ev.json.event_type === 'loop_warning') {
             const guidance = typeof payload.guidance === 'string' ? payload.guidance : '';
             if (guidance) setBannerInfo(guidance);
           } else if (ev.event === 'loop_blocked' || ev.json.event_type === 'loop_blocked') {
+            abortedByError = true;
             const guidance = typeof payload.guidance === 'string' ? payload.guidance : 'Repeated tool failure loop blocked.';
             setBannerError(guidance);
             setExecutionStage('idle');
           } else if (ev.event === 'agent_end' || ev.json.event_type === 'agent_end') {
+            completedCleanly = true;
+            setHumanControlBlocked(false);
             setExecutionStage('done');
+            if (payload.context_budget && typeof payload.context_budget === 'object') {
+              setContextBudget(payload.context_budget as ContextBudgetInfo);
+            }
             const mr = payload.model_resolution as Record<string, unknown> | undefined;
             if (mr && typeof mr === 'object') {
               const ruleName = String(mr.matched_rule_id ?? mr.model_role ?? 'auto');
@@ -758,7 +1455,18 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               }
             }
           } else if (ev.event === 'error' || ev.json.event_type === 'error') {
-            setBannerError(`Stream error: ${String(payload.error ?? 'unknown-stream-error')}`);
+            abortedByError = true;
+            const rawErr = String(payload.error ?? 'unknown-stream-error');
+            if (rawErr.includes('computer-human-control-active')) {
+              setHumanControlBlocked(true);
+              setBannerError(t('workspace.errHumanControlActive'));
+            } else if (rawErr.includes('agent-budget-exceeded') || rawErr.includes('budget-exceeded')) {
+              setBannerError(t('workspace.errBudgetExceeded'));
+            } else if (rawErr.includes('agent-tool-loop-max-steps-exceeded')) {
+              setBannerError(t('workspace.errMaxStepsExceeded'));
+            } else {
+              setBannerError(t('workspace.errStreamGeneric', { error: rawErr }));
+            }
             setExecutionStage('idle');
           } else if (ev.event === 'cancelled' || ev.json.event_type === 'cancelled') {
             setBannerInfo(t('workspace.infoCancelled'));
@@ -767,6 +1475,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         });
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
+          abortedByError = true;
           setBannerError(err instanceof Error ? err.message : 'Streaming failed');
           setExecutionStage('idle');
         }
@@ -774,12 +1483,20 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         abortRef.current = null;
         setStreaming(false);
         setStreamingText('');
+        streamingTextRef.current = '';
+        setLiveExecutionSteps([]);
+        setLiveTurnPlan(null);
         setActiveRunId(null);
+        setToolCards((prev) => prev.filter((c) => c.status === 'approved' || c.status === 'rejected'));
+        if (!completedCleanly && abortedByError) {
+          updatePrompt(userPrompt);
+        }
         await Promise.all([loadSidebar(), loadSelectedSession(targetSessionId)]);
+        setSandboxRefreshKey((k) => k + 1);
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60);
       }
     },
-    [approvalPolicy, autonomousMode, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, streaming, t],
+    [approvalPolicy, autonomousMode, clearDraftKeys, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, locale, streaming, t, updatePrompt],
   );
 
   const dispatchTurn = useCallback(
@@ -831,9 +1548,11 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           ...(effectiveAutonomous ? [...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES] : []),
         ];
         const gatedTools =
-          approvalPolicy === 'always'
-            ? candidateTools
-            : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
+          approvalPolicy === 'auto'
+            ? []
+            : approvalPolicy === 'always'
+              ? candidateTools
+              : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
 
         if (gatedTools.length > 0) {
           setPendingHitl({
@@ -848,7 +1567,8 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           return;
         }
 
-        await executeStreamingTurn(targetSessionId, finalPrompt, model, effectiveTools, false, taskTag);
+        const autoApproved = approvalPolicy === 'auto' && candidateTools.length > 0;
+        await executeStreamingTurn(targetSessionId, finalPrompt, model, effectiveTools, autoApproved, taskTag);
       } finally {
         submittingRef.current = false;
       }
@@ -884,7 +1604,7 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
 
   const handleRunStarterPrompt = (skill: WorkspaceSkill, starterPrompt: string) => {
     activateSkill(skill);
-    setPrompt(starterPrompt);
+    updatePrompt(starterPrompt);
     composerRef.current?.focus();
   };
 
@@ -976,12 +1696,35 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     : 0;
 
   const messages = sessionDetail?.messages ?? [];
-  const lastAssistantIdx = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if (messages[i].role === 'assistant') return i;
+  const groupedConversation = useMemo(
+    () => groupConversationMessages(messages, locale),
+    [messages, locale],
+  );
+  const persistedToolSteps = useMemo(
+    () => extractPersistedExecutionSteps(messages, locale),
+    [messages, locale],
+  );
+  const displayToolCards = useMemo(() => {
+    const persistedCards: ToolEventCard[] = [...persistedToolSteps].reverse().map((step) => ({
+      id: `persisted-${step.id}`,
+      callId: step.callId,
+      toolName: step.toolName,
+      status: (step.status === 'error' ? 'error' : 'done') as ToolEventCard['status'],
+      payload: step.rawPayload ?? { summary: step.summary },
+    }));
+    if (toolCards.length === 0) return persistedCards;
+    const liveCallIds = new Set(toolCards.map((c) => c.callId).filter(Boolean));
+    return [
+      ...toolCards,
+      ...persistedCards.filter((c) => !c.callId || !liveCallIds.has(c.callId)),
+    ];
+  }, [persistedToolSteps, toolCards]);
+  const lastAssistantTurnIdx = useMemo(() => {
+    for (let i = groupedConversation.length - 1; i >= 0; i -= 1) {
+      if (groupedConversation[i].kind === 'assistant_turn') return i;
     }
     return -1;
-  }, [messages]);
+  }, [groupedConversation]);
 
   const canSendNow =
     canExecute &&
@@ -990,75 +1733,77 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
     (Boolean(selectedSessionId && !sessionDetail?.tombstone_digest) || activeGrants.length > 0);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden">
+    <div
+      ref={workspaceContainerRef}
+      className={cn(
+        'relative mx-auto flex w-full max-w-[1760px] flex-1 flex-col lg:h-full lg:min-h-0 lg:flex-row lg:overflow-hidden',
+        draggingSplitter && 'select-none',
+      )}
+    >
+      {/* Pointer shield while actively dragging (>=3px) so iframes/xterm never swallow pointerup, without blocking double-click reset */}
+      {splitterShieldActive && <div className="fixed inset-0 z-50 cursor-col-resize" aria-hidden="true" />}
+
       {/* Collapsible Left Rail: Sessions + Plugin Skills Hub */}
       {leftRailOpen && (
-        <aside className="flex w-full shrink-0 flex-col gap-2.5 border-b bg-sidebar p-3 lg:h-full lg:min-h-0 lg:w-[256px] lg:overflow-hidden lg:border-r lg:border-b-0 xl:w-[276px]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="grid flex-1 grid-cols-2 rounded-lg border bg-muted/60 p-0.5">
-              <button
-                type="button"
-                onClick={() => setLeftRailTab('sessions')}
-                className={cn(
-                  'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
-                  leftRailTab === 'sessions'
-                    ? 'bg-background text-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <MessageSquare className="size-3" />
-                {t('workspace.sessions')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeftRailTab('skills')}
-                className={cn(
-                  'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
-                  leftRailTab === 'skills'
-                    ? 'bg-background text-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Blocks className="size-3" />
-                {t('workspace.skillsHubTab', { count: studioConfig.skills.length })}
-              </button>
-            </div>
-            <Button
+        <aside
+          style={
+            isDesktopLayout && hydratedLayoutKey === layoutStorageKey
+              ? { width: `${effectivePaneWidths.left}px` }
+              : undefined
+          }
+          className={cn(
+            'flex w-full shrink-0 flex-col gap-2.5 border-b bg-sidebar p-3 lg:h-full lg:min-h-0 lg:w-[var(--ws-left-w,264px)] lg:overflow-hidden lg:border-r lg:border-b-0',
+            draggingSplitter === null && hydratedLayoutKey === layoutStorageKey && 'transition-[width] duration-150',
+          )}
+        >
+          <div className="grid w-full grid-cols-2 rounded-lg border bg-muted/60 p-0.5">
+            <button
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => void loadSidebar()}
-              title={t('workspace.refreshSessions')}
+              onClick={() => setLeftRailTab('sessions')}
+              className={cn(
+                'inline-flex cursor-pointer items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                leftRailTab === 'sessions'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
             >
-              <RefreshCw className="size-3.5" />
-            </Button>
+              <MessageSquare className="size-3" />
+              {t('workspace.sessions')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftRailTab('skills')}
+              className={cn(
+                'inline-flex cursor-pointer items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                leftRailTab === 'skills'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Blocks className="size-3" />
+              {t('workspace.skillsHubTab', { count: studioConfig.skills.length })}
+            </button>
           </div>
 
           {leftRailTab === 'sessions' ? (
             <>
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('workspace.filterSessions')}
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-
               {canExecute && (
-                <form onSubmit={handleCreateSession} className="space-y-2 rounded-lg border bg-card p-2.5 shadow-2xs">
-                  <Input
-                    value={newSessionId}
-                    onChange={(e) => setNewSessionId(e.target.value)}
-                    placeholder={t('workspace.newSessionPlaceholder')}
-                    className="h-8 font-mono text-xs"
-                  />
-                  <div className="flex gap-1.5">
+                <div className="space-y-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={streaming}
+                    onClick={handleStartNewChat}
+                    className="h-8 w-full justify-center gap-1.5 text-xs font-medium"
+                  >
+                    <Plus className="size-3.5" />
+                    {t('workspace.newChatButton')}
+                  </Button>
+                  {activeGrants.length > 1 && (
                     <NativeSelect
                       value={newSessionGrant}
                       onChange={(e) => setNewSessionGrant(e.target.value)}
-                      className="h-8 min-w-0 flex-1 font-mono text-[11px]"
+                      className="h-7 w-full font-mono text-[11px]"
                     >
                       <option value="">{t('workspace.selectGrant')}</option>
                       {activeGrants.map((g) => {
@@ -1071,13 +1816,32 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                         );
                       })}
                     </NativeSelect>
-                    <Button type="submit" size="sm" className="h-8 px-2.5">
-                      <Plus className="size-3.5" />
-                      {t('workspace.newButton')}
-                    </Button>
-                  </div>
-                </form>
+                  )}
+                </div>
               )}
+
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('workspace.filterSessions')}
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                  onClick={() => void loadSidebar()}
+                  title={t('workspace.refreshSessions')}
+                  aria-label={t('workspace.refreshSessions')}
+                >
+                  <RefreshCw className="size-3.5" />
+                </Button>
+              </div>
 
               <Separator />
 
@@ -1093,7 +1857,10 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                     return (
                       <div
                         key={s.session_id}
-                        onClick={() => setSelectedSessionId(s.session_id)}
+                        onClick={() => {
+                          blankDraftModeRef.current = false;
+                          setSelectedSessionId(s.session_id);
+                        }}
                         className={cn(
                           'group cursor-pointer rounded-lg border px-3 py-2 transition-colors',
                           selected
@@ -1145,40 +1912,261 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </aside>
       )}
 
+      {/* Draggable Splitter 1: Left Rail <-> Center Chat */}
+      {leftRailOpen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('workspace.resizePaneHint')}
+          title={t('workspace.resizePaneHint')}
+          onPointerDown={(e) => startResizeSplitter('left', e)}
+          onDoubleClick={() => setLeftRailWidth(DEFAULT_LEFT_RAIL_WIDTH)}
+          className="group relative z-20 -mx-[3px] hidden w-[6px] shrink-0 cursor-col-resize items-center justify-center lg:flex"
+        >
+          <span
+            className={cn(
+              'h-full w-[2px] transition-colors',
+              draggingSplitter === 'left'
+                ? 'bg-primary'
+                : 'bg-transparent group-hover:bg-primary/60',
+            )}
+          />
+        </div>
+      )}
+
       {/* Center Pane: Extensible Editorial Workspace Surface */}
-      <section className="flex min-w-0 flex-1 flex-col bg-background lg:h-full lg:min-h-0 lg:overflow-hidden">
-        {/* Top Workspace Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2 lg:px-5">
-          <div className="flex min-w-0 items-center gap-2">
+      <section className="@container flex min-w-0 flex-1 flex-col bg-background lg:h-full lg:min-h-0 lg:min-w-[380px] lg:overflow-hidden">
+        {/* Top Workspace Bar (compact & clean even at 380px narrow width) */}
+        <div className="shrink-0 space-y-1.5 border-b px-3 py-2 @[540px]:px-5 @[540px]:py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0"
+                onClick={() => setLeftRailOpen((v) => !v)}
+                title={t('workspace.toggleLeftRail')}
+                aria-label={t('workspace.toggleLeftRail')}
+              >
+                {leftRailOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+              </Button>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h1 className="truncate text-sm font-semibold tracking-tight">
+                    {selectedSessionId ? selectedSessionId : t('workspace.titleFallback')}
+                  </h1>
+                  {activeSkill && (
+                    <Badge variant="default" className="hidden gap-1 font-mono text-[10px] @[480px]:inline-flex">
+                      <Sparkles className="size-2.5" />
+                      {resolveLocalizedText(activeSkill.name, locale)} ({activeSkill.slashCommand})
+                    </Badge>
+                  )}
+                </div>
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {t('workspace.headerMeta', {
+                    tenant: sessionInfo.session?.tenantId ?? '--',
+                    state:
+                      sessionInfo.tenantState === 'suspended'
+                        ? t('workspace.state.suspended')
+                        : t('workspace.state.active'),
+                  })}
+                </p>
+              </div>
+            </div>
+
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              onClick={() => setLeftRailOpen((v) => !v)}
-              title={t('workspace.toggleLeftRail')}
-              aria-label={t('workspace.toggleLeftRail')}
+              className="shrink-0"
+              onClick={() => setRightCanvasOpen((v) => !v)}
+              title={t('workspace.toggleRightCanvas')}
+              aria-label={t('workspace.toggleRightCanvas')}
             >
-              {leftRailOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
+              {rightCanvasOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
             </Button>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-sm font-semibold tracking-tight">
-                  {selectedSessionId ? selectedSessionId : t('workspace.titleFallback')}
-                </h1>
-                {activeSkill && (
-                  <Badge variant="default" className="gap-1 font-mono text-[10px]">
-                    <Sparkles className="size-2.5" />
-                    {resolveLocalizedText(activeSkill.name, locale)} ({activeSkill.slashCommand})
-                  </Badge>
-                )}
-              </div>
-              <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                tenant={sessionInfo.session?.tenantId} · state={sessionInfo.tenantState} · Sig v2 SSE
-              </p>
-            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Compact Context Window Meter + Manual Compaction Popover */}
+            {selectedSessionId && !sessionDetail?.tombstone_digest && (
+              <div ref={contextPopoverRef} className="relative">
+                {(() => {
+                  const ctxPct = Math.min(100, Math.round(contextBudget?.utilization_pct ?? 0));
+                  const usedToks = contextBudget?.actual_prompt_tokens ?? contextBudget?.estimated_tokens ?? 0;
+                  const totalToks = contextBudget?.available_input_tokens ?? contextBudget?.context_window ?? 64000;
+                  const fmtTok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setContextPopoverOpen((v) => !v)}
+                        className={cn(
+                          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors hover:bg-accent',
+                          ctxPct >= 84
+                            ? 'border-destructive/45 bg-destructive/10 text-destructive'
+                            : ctxPct >= 68
+                              ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                              : contextCheckpoint
+                                ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                        )}
+                        title={t('workspace.contextMeterTitle')}
+                      >
+                        <Layers className="size-3.5 shrink-0" />
+                        <span className="font-mono">
+                          {t('workspace.contextCompactLabel', { pct: ctxPct })}
+                        </span>
+                      </button>
+                      {contextPopoverOpen && (
+                        <div className="absolute left-0 top-full z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                              <Layers className="size-3.5" />
+                              {t('workspace.contextMeterTitle')}
+                            </span>
+                            {contextCheckpoint && (
+                              <Badge variant="secondary" className="font-mono text-[9.5px]">
+                                v{contextCheckpoint.revision} · {contextCheckpoint.mode}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="space-y-2">
+                            <div className="flex items-baseline justify-between font-mono text-[10.5px] text-muted-foreground">
+                              <span>
+                                {t('workspace.contextWindowUsage', {
+                                  used: fmtTok(usedToks),
+                                  total: fmtTok(totalToks),
+                                  pct: ctxPct,
+                                })}
+                              </span>
+                              <span>{contextBudget?.message_count ?? 0} msgs</span>
+                            </div>
+                            <Progress
+                              value={ctxPct}
+                              indicatorClassName={
+                                ctxPct >= 84 ? 'bg-destructive' : ctxPct >= 68 ? 'bg-amber-500' : 'bg-sky-500'
+                              }
+                            />
+                            {contextCheckpoint && (
+                              <div className="space-y-1 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2 text-[10.5px]">
+                                <div className="font-medium text-sky-700 dark:text-sky-300">
+                                  {t('workspace.contextCheckpointActive', {
+                                    rev: contextCheckpoint.revision,
+                                    count: contextCheckpoint.compacted_message_count,
+                                  })}
+                                </div>
+                                <details>
+                                  <summary className="cursor-pointer select-none text-[10px] text-muted-foreground hover:text-foreground">
+                                    {t('workspace.contextSummaryPreview')}
+                                  </summary>
+                                  <pre className="mt-1.5 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded border bg-background/85 p-2 font-mono text-[10px] text-foreground">
+                                    {contextCheckpoint.summary_text}
+                                  </pre>
+                                </details>
+                              </div>
+                            )}
+                            {canExecute && (
+                              <div className="space-y-1.5 border-t pt-2">
+                                <Input
+                                  value={contextFocusInput}
+                                  onChange={(e) => setContextFocusInput(e.target.value)}
+                                  placeholder={t('workspace.contextFocusPlaceholder')}
+                                  className="h-7 text-[11px]"
+                                  disabled={compactingContext || streaming}
+                                />
+                                <div className="flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    className="h-7 flex-1 gap-1 text-[11px]"
+                                    disabled={compactingContext || streaming}
+                                    onClick={() => void handleManualCompactContext()}
+                                  >
+                                    <Minimize className="size-3" />
+                                    {compactingContext
+                                      ? t('workspace.contextCompactingBtn')
+                                      : t('workspace.contextCompactBtn')}
+                                  </Button>
+                                  {contextCheckpoint && (
+                                    <Button
+                                      type="button"
+                                      size="xs"
+                                      variant="outline"
+                                      className="h-7 px-2 text-[10.5px]"
+                                      disabled={compactingContext || streaming}
+                                      onClick={() => void handleClearContextCheckpoint()}
+                                    >
+                                      {t('workspace.contextClearBtn')}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Compact BP03 Budget Meter Pill with Popover */}
+            <div ref={budgetPopoverRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setBudgetPopoverOpen((v) => !v)}
+                className={cn(
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors hover:bg-accent',
+                  currentGrant?.budget_frozen
+                    ? 'border-destructive/50 bg-destructive/10 text-destructive'
+                    : usedPct >= 90
+                      ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                      : usedPct >= 70
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                )}
+                title={t('workspace.budgetMeter')}
+              >
+                <Gauge className="size-3.5 shrink-0" />
+                <span className="font-mono">
+                  {currentGrant ? t('workspace.budgetCompactLabel', { pct: usedPct }) : '--'}
+                </span>
+              </button>
+              {budgetPopoverOpen && (
+                <div className="absolute left-0 top-full z-40 mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                      <Gauge className="size-3.5" />
+                      {t('workspace.budgetMeter')}
+                    </span>
+                    {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
+                  </div>
+                  {currentGrant ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between font-mono text-[11px]">
+                        <span className="truncate font-medium text-foreground">{currentGrant.grant_id}</span>
+                        <span className="text-muted-foreground">{usedPct}%</span>
+                      </div>
+                      <Progress
+                        value={usedPct}
+                        indicatorClassName={
+                          usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
+                        }
+                      />
+                      <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
+                        <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
+                        <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
+                  )}
+                </div>
+              )}
+            </div>
             <NativeSelect
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
@@ -1213,21 +2201,13 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 })}
               </NativeSelect>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setRightCanvasOpen((v) => !v)}
-              title={t('workspace.toggleRightCanvas')}
-              aria-label={t('workspace.toggleRightCanvas')}
-            >
-              {rightCanvasOpen ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />}
-            </Button>
           </div>
 
           {routePreview && (
-            <div className="flex w-full flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-              <span className="font-mono text-muted-foreground">{t('workspace.routePreviewLabel')}</span>
+            <div className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px]">
+              <span className="hidden shrink-0 text-muted-foreground @[520px]:inline">
+                {t('workspace.routePreviewLabel')}
+              </span>
               {routePreview.matched ? (
                 <>
                   {routePreview.matched_rule_id && (
@@ -1235,30 +2215,49 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                       {routePreview.matched_rule_id}
                     </Badge>
                   )}
-                  <Badge variant="secondary" className="font-mono text-[10px]">
-                    {routePreview.resolved_model}
-                    {routePreview.model_role ? ` · ${routePreview.model_role}` : ''}
+                  <Badge variant="secondary" className="gap-1 text-[10.5px]">
+                    <span className="font-mono">{routePreview.resolved_model}</span>
+                    {routePreview.model_role ? (
+                      <span className="text-muted-foreground">
+                        ·{' '}
+                        {routePreview.model_role === 'text_chat'
+                          ? t('workspace.roleLabel.text_chat')
+                          : routePreview.model_role === 'vision_understand'
+                            ? t('workspace.roleLabel.vision_understand')
+                            : routePreview.model_role === 'judge_arbiter'
+                              ? t('workspace.roleLabel.judge_arbiter')
+                              : routePreview.model_role === 'image_generation'
+                                ? t('workspace.roleLabel.image_generation')
+                                : routePreview.model_role}
+                      </span>
+                    ) : null}
                   </Badge>
                   {routePreview.tier && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      tier={routePreview.tier}
+                    <Badge variant="outline" className="text-[10px]">
+                      {routePreview.tier === 'economy'
+                        ? t('workspace.tierLabel.economy')
+                        : routePreview.tier === 'balanced'
+                          ? t('workspace.tierLabel.balanced')
+                          : routePreview.tier === 'frontier'
+                            ? t('workspace.tierLabel.frontier')
+                            : routePreview.tier}
                     </Badge>
                   )}
                   {(routePreview.observed_latency_ms_p50 != null || (routePreview.static_latency_ms_p50 ?? 0) > 0) && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
                       {routePreview.observed_latency_ms_p50 != null
                         ? t('workspace.routePreviewLiveP50', { ms: routePreview.observed_latency_ms_p50 })
                         : t('workspace.routePreviewStaticP50', { ms: routePreview.static_latency_ms_p50 ?? 0 })}
                     </Badge>
                   )}
                   {(routePreview.fallback_count ?? 0) > 0 && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
                       {t('workspace.routePreviewFallbacks', { count: routePreview.fallback_count ?? 0 })}
                     </Badge>
                   )}
                 </>
               ) : (
-                <Badge variant="destructive" className="font-mono text-[10px]">
+                <Badge variant="destructive" className="text-[10px]">
                   {t('workspace.routePreviewBlocked', { reason: routePreview.reason })}
                 </Badge>
               )}
@@ -1266,35 +2265,73 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
           )}
         </div>
 
-        {/* Live Turn Execution Timeline & Autonomous Plan Progress */}
+        {/* Live Turn Execution Timeline & Context Compaction Notice (Plans render inline per task turn) */}
         <ExecutionTimelineBar
           stage={executionStage}
           routeSummary={lastRouteSummary}
           toolCallCount={turnToolCount}
         />
-        <PlanProgressCard plan={sessionPlan} compactedMessages={compactedMessages} />
+        {compactedMessages > 0 && <PlanProgressCard plan={null} compactedMessages={compactedMessages} />}
 
         {(bannerError || bannerInfo) && (
-          <div className="space-y-2 px-6 pt-3">
+          <div className="shrink-0 space-y-2 border-b border-border/50 px-4 py-2.5 lg:px-6">
             {bannerError && (
               <Alert variant="destructive">
                 <AlertCircle className="size-4" />
                 <AlertTitle>{t('workspace.actionBlocked')}</AlertTitle>
-                <AlertDescription className="font-mono">{bannerError}</AlertDescription>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed">
+                  <span>{bannerError}</span>
+                  {humanControlBlocked && selectedSessionId && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      className="h-6 shrink-0 px-2.5 text-[11px]"
+                      disabled={releasingControl || streaming}
+                      onClick={async () => {
+                        setReleasingControl(true);
+                        try {
+                          const compRes = await apiJson<{
+                            computer?: { active_control_lease?: { lease_id?: string } | null };
+                          }>(`/api/tenant/agent/sessions/${encodeURIComponent(selectedSessionId)}/computer`);
+                          const lid = compRes.ok ? compRes.data.computer?.active_control_lease?.lease_id : undefined;
+                          if (lid) {
+                            await apiJson(
+                              `/api/tenant/agent/sessions/${encodeURIComponent(selectedSessionId)}/computer/control/${encodeURIComponent(lid)}`,
+                              { method: 'DELETE', csrfToken: csrf },
+                            );
+                          }
+                          setHumanControlBlocked(false);
+                          setBannerError(null);
+                          setSandboxRefreshKey((k) => k + 1);
+                          if (prompt.trim()) {
+                            void dispatchTurn(prompt);
+                          } else {
+                            setBannerInfo(t('workspace.infoControlReleased'));
+                          }
+                        } finally {
+                          setReleasingControl(false);
+                        }
+                      }}
+                    >
+                      {t('workspace.releaseControlAndRetry')}
+                    </Button>
+                  )}
+                </AlertDescription>
               </Alert>
             )}
             {bannerInfo && (
               <Alert variant="success">
                 <CheckCircle2 className="size-4" />
-                <AlertDescription className="font-mono">{bannerInfo}</AlertDescription>
+                <AlertDescription className="text-xs leading-relaxed">{bannerInfo}</AlertDescription>
               </Alert>
             )}
           </div>
         )}
 
         {/* Messages Stream / Plugin Skill Launchpad */}
-        <div className="@container min-h-0 flex-1 overflow-y-auto px-4 py-3 lg:px-5">
-          <div className="mx-auto max-w-3xl space-y-4">
+        <div className="@container min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6">
+          <div className="mx-auto max-w-3xl space-y-6">
             {sessionDetail?.tombstone_digest ? (
               <Alert variant="destructive">
                 <ShieldCheck className="size-4" />
@@ -1306,82 +2343,93 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
               </Alert>
             ) : (
               <>
-                {messages.map((m, idx) => {
-                  const isAssistant = m.role === 'assistant';
-                  const parsedAssistant = isAssistant
-                    ? extractFollowUpsFromContent(m.content)
-                    : { cleanedContent: m.content, followUps: [] };
-                  const showFollowUps = isAssistant && idx === lastAssistantIdx && !streaming;
+                {groupedConversation.map((item, gIdx) => {
+                  if (item.kind === 'user') {
+                    return (
+                      <div key={`u-${item.idx}`} className="flex justify-end">
+                        <div className="min-w-0 max-w-[80%] rounded-2xl bg-secondary px-4 py-2.5 text-[13.5px] leading-relaxed text-foreground">
+                          <div className="whitespace-pre-wrap break-words">{item.message.content}</div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const finalMsg = item.finalMessage;
+                  const parsedAssistant = finalMsg
+                    ? extractFollowUpsFromContent(finalMsg.content)
+                    : { cleanedContent: '', followUps: [] };
+                  const assistantText = (parsedAssistant.cleanedContent || finalMsg?.content || '').trim();
+                  const showFollowUps = gIdx === lastAssistantTurnIdx && !streaming && Boolean(finalMsg);
 
                   return (
-                    <div key={idx} className="space-y-2">
-                      <div className={cn('flex gap-3', m.role === 'user' ? 'justify-end' : 'justify-start')}>
-                        {m.role !== 'user' && (
-                          <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
-                            <Bot className="size-3.5 text-foreground" />
-                          </div>
-                        )}
-                        <div
-                          className={cn(
-                            'min-w-0 max-w-[90%] rounded-xl px-4 py-3 text-sm leading-relaxed',
-                            m.role === 'user'
-                              ? 'bg-primary text-primary-foreground shadow-2xs'
-                              : isAssistant
-                                ? 'w-full border bg-card text-card-foreground shadow-2xs'
-                                : 'w-full border bg-muted/50 font-mono text-xs',
-                          )}
-                        >
-                          <div
-                            className={cn(
-                              'mb-1.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider',
-                              m.role === 'user' ? 'text-primary-foreground/75' : 'text-muted-foreground',
-                            )}
-                          >
-                            {m.role}
-                            {m.tool_name ? ` · ${m.tool_name}` : ''}
-                          </div>
-                          {isAssistant ? (
-                            parsedAssistant.cleanedContent || parsedAssistant.followUps.length === 0 ? (
-                              <MarkdownMessage
-                                content={parsedAssistant.cleanedContent || m.content}
-                                onOpenArtifact={handleOpenArtifact}
-                              />
-                            ) : null
-                          ) : (
-                            <div className="whitespace-pre-wrap break-words">{m.content}</div>
-                          )}
+                    <div key={`a-${item.idx}`} className="space-y-2.5">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted/60">
+                          <Bot className="size-3.5 text-foreground/85" />
                         </div>
-                        {m.role === 'user' && (
-                          <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-secondary">
-                            <User className="size-3.5 text-foreground" />
-                          </div>
-                        )}
+                        <div className="min-w-0 flex-1 space-y-3 text-[13.5px] leading-relaxed text-foreground">
+                          {item.plan && (
+                            <PlanProgressCard
+                              plan={item.plan}
+                              inline
+                              defaultCollapsed={
+                                item.plan.steps.length > 0 &&
+                                item.plan.steps.every((s) => s.status === 'done' || s.status === 'skipped')
+                              }
+                            />
+                          )}
+                          {item.steps.length > 0 && (
+                            <ToolExecutionTrace steps={item.steps} onInspectStep={handleInspectStepInComputer} />
+                          )}
+                          {assistantText ? (
+                            <MarkdownMessage
+                              content={parsedAssistant.cleanedContent || finalMsg?.content || ''}
+                              onOpenArtifact={handleOpenArtifact}
+                            />
+                          ) : item.steps.length > 0 ? (
+                            <p className="text-xs text-muted-foreground">{t('workspace.toolTrace.noFinalReply')}</p>
+                          ) : null}
+                        </div>
                       </div>
 
                       {showFollowUps && (
-                        <FollowUpBar
-                          parsedFollowUps={parsedAssistant.followUps}
-                          activeSkill={activeSkill}
-                          locale={locale}
-                          disabled={!canExecute || streaming}
-                          onSelectFollowUp={handleSelectFollowUp}
-                        />
+                        <div className="pl-9">
+                          <FollowUpBar
+                            parsedFollowUps={parsedAssistant.followUps}
+                            activeSkill={activeSkill}
+                            locale={locale}
+                            disabled={!canExecute || streaming}
+                            onSelectFollowUp={handleSelectFollowUp}
+                          />
+                        </div>
                       )}
                     </div>
                   );
                 })}
 
                 {streaming && (
-                  <div className="flex gap-3">
-                    <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted">
-                      <Bot className="size-3.5 text-foreground" />
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted/60">
+                      <Bot className="size-3.5 text-foreground/85" />
                     </div>
-                    <div className="w-full rounded-xl border bg-card px-4 py-3 shadow-2xs">
-                      <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase text-muted-foreground">
+                    <div className="min-w-0 flex-1 space-y-3 text-[13.5px] leading-relaxed text-foreground">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
                         <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                        {t('workspace.streamingLabel', { runId: activeRunId ?? '' })}
+                        <span>{t('workspace.streamingLabel')}</span>
                       </div>
-                      <MarkdownMessage content={streamingText || '...'} onOpenArtifact={handleOpenArtifact} />
+                      {liveTurnPlan && <PlanProgressCard plan={liveTurnPlan} inline defaultCollapsed={false} />}
+                      {liveExecutionSteps.length > 0 && (
+                        <ToolExecutionTrace
+                          steps={liveExecutionSteps}
+                          live
+                          onInspectStep={handleInspectStepInComputer}
+                        />
+                      )}
+                      {streamingText ? (
+                        <MarkdownMessage content={streamingText} onOpenArtifact={handleOpenArtifact} />
+                      ) : liveExecutionSteps.length === 0 && !liveTurnPlan ? (
+                        <div className="text-xs text-muted-foreground">{t('workspace.streamingThinking')}</div>
+                      ) : null}
                     </div>
                   </div>
                 )}
@@ -1534,52 +2582,127 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                       );
                     })}
                 </div>
-                <div
-                  role="radiogroup"
-                  aria-label={t('workspace.approvalPolicyLabel')}
-                  className="inline-flex items-center rounded-full border bg-muted/50 p-0.5 text-[11px]"
-                >
-                  {(
-                    [
-                      {
-                        id: 'readonly',
-                        label: t('workspace.approvalPolicy.readonly'),
-                        hint: t('workspace.approvalPolicy.readonlyHint'),
-                      },
-                      {
-                        id: 'policy',
-                        label: t('workspace.approvalPolicy.policy'),
-                        hint: t('workspace.approvalPolicy.policyHint'),
-                      },
-                      {
-                        id: 'always',
-                        label: t('workspace.approvalPolicy.always'),
-                        hint: t('workspace.approvalPolicy.alwaysHint'),
-                      },
-                    ] as const
-                  ).map((opt) => {
-                    const active = approvalPolicy === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        title={opt.hint}
-                        onClick={() => setApprovalPolicy(opt.id)}
-                        className={cn(
-                          'cursor-pointer rounded-full px-2.5 py-0.5 font-medium transition-colors',
-                          active
-                            ? opt.id === 'always'
-                              ? 'bg-amber-500/20 text-amber-700 shadow-2xs dark:text-amber-300'
-                              : 'bg-background text-foreground shadow-2xs'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                <div ref={approvalMenuRef} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={approvalMenuOpen}
+                    onClick={() => setApprovalMenuOpen((v) => !v)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                      approvalPolicy === 'auto'
+                        ? 'border-orange-500/45 bg-orange-500/15 text-orange-600 hover:bg-orange-500/20 dark:text-orange-400'
+                        : approvalPolicy === 'always'
+                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                          : 'border-border bg-background text-foreground hover:bg-accent',
+                    )}
+                  >
+                    {approvalPolicy === 'auto' ? (
+                      <Zap className="size-3" />
+                    ) : (
+                      <ShieldCheck className="size-3" />
+                    )}
+                    <span>
+                      {approvalPolicy === 'auto'
+                        ? t('workspace.approvalPolicy.auto')
+                        : approvalPolicy === 'always'
+                          ? t('workspace.approvalPolicy.always')
+                          : approvalPolicy === 'readonly'
+                            ? t('workspace.approvalPolicy.readonly')
+                            : t('workspace.approvalPolicy.policy')}
+                    </span>
+                    <ChevronDown className={cn('size-3 opacity-70 transition-transform', approvalMenuOpen && 'rotate-180')} />
+                  </button>
+
+                  {approvalMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label={t('workspace.approvalPolicyMenuTitle')}
+                      className="absolute right-0 bottom-full z-40 mb-2 w-72 rounded-xl border bg-popover p-2 text-popover-foreground shadow-xl"
+                    >
+                      <div className="px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground">
+                        {t('workspace.approvalPolicyMenuTitle')}
+                      </div>
+                      <div className="space-y-0.5">
+                        {(
+                          [
+                            {
+                              id: 'always',
+                              label: t('workspace.approvalPolicy.always'),
+                              hint: t('workspace.approvalPolicy.alwaysHint'),
+                              accent: 'default',
+                            },
+                            {
+                              id: 'policy',
+                              label: t('workspace.approvalPolicy.policy'),
+                              hint: t('workspace.approvalPolicy.policyHint'),
+                              accent: 'default',
+                            },
+                            {
+                              id: 'auto',
+                              label: t('workspace.approvalPolicy.auto'),
+                              hint: t('workspace.approvalPolicy.autoHint'),
+                              accent: 'orange',
+                            },
+                            {
+                              id: 'readonly',
+                              label: t('workspace.approvalPolicy.readonly'),
+                              hint: t('workspace.approvalPolicy.readonlyHint'),
+                              accent: 'muted',
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const active = approvalPolicy === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={active}
+                              onClick={() => updateApprovalPolicy(opt.id)}
+                              className={cn(
+                                'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent/70',
+                                active && 'bg-accent/50',
+                              )}
+                            >
+                              <div className="min-w-0">
+                                <div
+                                  className={cn(
+                                    'text-xs font-medium',
+                                    opt.accent === 'orange'
+                                      ? 'text-orange-600 dark:text-orange-400'
+                                      : 'text-foreground',
+                                  )}
+                                >
+                                  {opt.label}
+                                </div>
+                                <div
+                                  className={cn(
+                                    'mt-0.5 text-[11px] leading-snug',
+                                    opt.accent === 'orange'
+                                      ? 'text-orange-600/85 dark:text-orange-400/85'
+                                      : 'text-muted-foreground',
+                                  )}
+                                >
+                                  {opt.hint}
+                                </div>
+                              </div>
+                              {active && (
+                                <Check
+                                  className={cn(
+                                    'size-4 shrink-0',
+                                    opt.accent === 'orange'
+                                      ? 'text-orange-600 dark:text-orange-400'
+                                      : 'text-foreground',
+                                  )}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1591,17 +2714,17 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                 locale={locale}
                 onSelectSkill={(skill) => {
                   activateSkill(skill);
-                  setPrompt('');
+                  updatePrompt('');
                 }}
               />
-              <div className="flex items-end gap-2 rounded-xl border bg-background p-2 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
+              <div className="flex items-end gap-2 rounded-xl border border-border/85 bg-background p-1.5 shadow-2xs transition-colors focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-ring/20">
                 <Textarea
                   ref={composerRef}
                   value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
+                  onChange={(e) => updatePrompt(e.target.value)}
                   onKeyDown={handleComposerKeyDown}
                   disabled={!canExecute || streaming || Boolean(sessionDetail?.tombstone_digest)}
-                  rows={1}
+                  rows={2}
                   placeholder={
                     !canExecute
                       ? t('workspace.placeholderReadOnly')
@@ -1611,16 +2734,16 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
                           })
                         : t('workspace.placeholderSlash')
                   }
-                  className="max-h-36 min-h-[38px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm shadow-none focus-visible:ring-0"
+                  className="max-h-36 min-h-[54px] flex-1 resize-none border-0 bg-transparent px-2.5 py-2 text-[12.5px] leading-relaxed placeholder:text-xs placeholder:text-muted-foreground/70 shadow-none focus-visible:ring-0"
                 />
                 {streaming ? (
-                  <Button type="button" variant="destructive" className="h-9 shrink-0" onClick={() => void handleStopStream()}>
-                    <Square className="size-3.5" />
+                  <Button type="button" variant="destructive" size="sm" className="h-8 shrink-0 px-3 text-xs" onClick={() => void handleStopStream()}>
+                    <Square className="size-3" />
                     {t('workspace.stop')}
                   </Button>
                 ) : (
-                  <Button type="submit" className="h-9 shrink-0" disabled={!canSendNow}>
-                    <Send className="size-3.5" />
+                  <Button type="submit" size="sm" className="h-8 shrink-0 px-3 text-xs" disabled={!canSendNow}>
+                    <Send className="size-3" />
                     {t('workspace.send')}
                   </Button>
                 )}
@@ -1630,164 +2753,380 @@ export function WorkspaceClient({ sessionInfo }: WorkspaceClientProps) {
         </div>
       </section>
 
-      {/* Collapsible Right Workspace Canvas: Budget + Artifacts / Tools / Branch Tree / Plugin Panels */}
+      {/* Draggable Splitter 2: Center Chat <-> Right AI Computer */}
       {rightCanvasOpen && (
-        <aside className="flex w-full shrink-0 flex-col gap-2.5 border-t bg-sidebar p-3 lg:h-full lg:min-h-0 lg:w-[332px] lg:overflow-hidden lg:border-t-0 lg:border-l xl:w-[384px]">
-          <Card className="shrink-0">
-            <CardHeader className="px-3 pt-2.5 pb-1.5">
-              <div className="flex items-center justify-between">
-                <CardTitle className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  <Gauge className="size-3.5 text-foreground" />
-                  {t('workspace.budgetMeter')}
-                </CardTitle>
-                {currentGrant?.budget_frozen && <Badge variant="destructive">{t('common.frozen')}</Badge>}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-1.5 px-3 pb-2.5">
-              {currentGrant ? (
-                <>
-                  <div className="flex items-baseline justify-between font-mono text-[11px]">
-                    <span className="truncate font-medium text-foreground">{currentGrant.grant_id}</span>
-                    <span className="text-muted-foreground">{usedPct}%</span>
-                  </div>
-                  <Progress
-                    value={usedPct}
-                    indicatorClassName={
-                      usedPct >= 90 ? 'bg-destructive' : usedPct >= 70 ? 'bg-amber-500' : 'bg-emerald-600'
-                    }
-                  />
-                  <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
-                    <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
-                    <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
-                  </div>
-                </>
-              ) : (
-                <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
-              )}
-            </CardContent>
-          </Card>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('workspace.resizePaneHint')}
+          title={t('workspace.resizePaneHint')}
+          onPointerDown={(e) => startResizeSplitter('right', e)}
+          onDoubleClick={() => {
+            setRightCanvasExpanded(false);
+            setRightCanvasWidth(DEFAULT_RIGHT_CANVAS_WIDTH);
+          }}
+          className="group relative z-20 -mx-[3px] hidden w-[6px] shrink-0 cursor-col-resize items-center justify-center lg:flex"
+        >
+          <span
+            className={cn(
+              'h-full w-[2px] transition-colors',
+              draggingSplitter === 'right'
+                ? 'bg-primary'
+                : 'bg-transparent group-hover:bg-primary/60',
+            )}
+          />
+        </div>
+      )}
 
-          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
-              <Tabs value={inspectorTab} onValueChange={setInspectorTab} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                <TabsList
+      {/* Collapsible Full-Height Right Sandbox Pane */}
+      {rightCanvasOpen && (
+        <aside
+          style={
+            isDesktopLayout && hydratedLayoutKey === layoutStorageKey && !rightCanvasExpanded
+              ? { width: `${effectivePaneWidths.right}px` }
+              : undefined
+          }
+          className={cn(
+            '@container flex w-full shrink-0 flex-col border-t bg-card/30 lg:h-full lg:min-h-0 lg:w-[var(--ws-right-w,468px)] lg:overflow-hidden lg:border-t-0 lg:border-l',
+            draggingSplitter === null && hydratedLayoutKey === layoutStorageKey && 'transition-[width] duration-150',
+            rightCanvasExpanded && 'lg:w-[54%] xl:w-[56%]',
+          )}
+        >
+          {/* Single Unified Window Header (left-aligned calm segmented Tabs + narrow-width safe) */}
+          <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b bg-muted/20 px-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5" title={t('workspace.computer.windowTitle')}>
+                <span
                   className={cn(
-                    'w-full shrink-0 gap-0.5',
-                    authorizedPluginPanels.length === 0 ? 'grid grid-cols-4' : 'flex flex-wrap',
+                    'size-2 shrink-0 rounded-full',
+                    computerStatus.humanControl
+                      ? 'animate-pulse bg-amber-500'
+                      : computerStatus.attached
+                        ? 'bg-emerald-500'
+                        : computerStatus.connected
+                          ? 'bg-sky-500/80'
+                          : 'bg-zinc-500',
                   )}
+                />
+                <span className="hidden whitespace-nowrap text-xs font-semibold tracking-tight text-foreground @[395px]:inline">
+                  {t('workspace.computer.windowTitle')}
+                </span>
+              </div>
+
+              {/* Left-Aligned Segmented Tabs (matches left sidebar style, narrow-width scroll-safe) */}
+              <div
+                role="tablist"
+                aria-label={t('workspace.computer.windowTitle')}
+                className="inline-flex min-w-0 items-center overflow-x-auto rounded-lg border bg-muted/60 p-0.5 text-[11px]"
+              >
+                {(
+                  [
+                    { id: 'screen', icon: Monitor, label: t('workspace.computer.tabScreen'), count: 0 },
+                    { id: 'files', icon: FolderOpen, label: t('workspace.computer.tabFiles'), count: 0 },
+                    { id: 'artifacts', icon: FileCode2, label: t('workspace.computer.tabArtifacts'), count: allArtifacts.length },
+                  ] as const
+                ).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = inspectorTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setInspectorTab(tab.id)}
+                      className={cn(
+                        'inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 font-medium transition-colors',
+                        active
+                          ? 'bg-background text-foreground shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Icon className="hidden size-3 shrink-0 @[445px]:inline-block" />
+                      <span>{tab.label}</span>
+                      {tab.count > 0 && (
+                        <span className="font-mono text-[10px] opacity-75">({tab.count})</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right Window Controls: Environment, Expand, More (Tools / Tree / Plugins) */}
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Button
+                type="button"
+                data-sandbox-env-trigger="true"
+                variant={computerEnvDrawerOpen ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                className="size-7"
+                title={t('workspace.sandbox.envSettings')}
+                aria-label={t('workspace.sandbox.envSettings')}
+                onClick={() => {
+                  if (inspectorTab !== 'screen' && inspectorTab !== 'files') {
+                    setInspectorTab('screen');
+                    setComputerEnvDrawerOpen(true);
+                  } else {
+                    setComputerEnvDrawerOpen((v) => !v);
+                  }
+                }}
+              >
+                <Settings2 className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-7"
+                title={rightCanvasExpanded ? t('workspace.computer.collapsePane') : t('workspace.computer.expandPane')}
+                aria-label={rightCanvasExpanded ? t('workspace.computer.collapsePane') : t('workspace.computer.expandPane')}
+                onClick={() => setRightCanvasExpanded((v) => !v)}
+              >
+                {rightCanvasExpanded ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+              </Button>
+              <div ref={computerMoreRef} className="relative">
+                <Button
+                  type="button"
+                  variant={
+                    inspectorTab === 'tools' || inspectorTab === 'tree' || inspectorTab.startsWith('panel:')
+                      ? 'secondary'
+                      : 'ghost'
+                  }
+                  size="icon-sm"
+                  className="size-7"
+                  title={t('workspace.computer.moreMenu')}
+                  aria-label={t('workspace.computer.moreMenu')}
+                  onClick={() => setComputerMoreOpen((v) => !v)}
                 >
-                  <TabsTrigger value="artifacts" className="min-w-0 px-1.5 text-[11px]">
-                    <FileCode2 className="size-3 shrink-0" />
-                    <span className="truncate">{t('workspace.tab.artifacts', { count: allArtifacts.length })}</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="sandbox" className="min-w-0 px-1.5 text-[11px]">
-                    <Box className="size-3 shrink-0" />
-                    <span className="truncate">{t('workspace.tab.sandbox')}</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="tools" className="min-w-0 px-1.5 text-[11px]">
-                    <Wrench className="size-3 shrink-0" />
-                    <span className="truncate">{t('workspace.tab.tools', { count: toolCards.length })}</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="tree" className="min-w-0 px-1.5 text-[11px]">
-                    <GitBranch className="size-3 shrink-0" />
-                    <span className="truncate">{t('workspace.tab.tree')}</span>
-                  </TabsTrigger>
-                  {authorizedPluginPanels.map((panel) => (
-                    <TabsTrigger key={panel.id} value={`panel:${panel.id}`} className="min-w-0 flex-1 px-1.5 text-[11px]">
-                      <span className="truncate">{resolveLocalizedText(panel.label, locale)}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
+                  <MoreHorizontal className="size-3.5" />
+                </Button>
+                {computerMoreOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full z-40 mt-1.5 w-48 rounded-xl border bg-popover p-1.5 text-xs text-popover-foreground shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setInspectorTab('tools');
+                        setComputerMoreOpen(false);
+                      }}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent',
+                        inspectorTab === 'tools' && 'bg-accent/60 font-medium',
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Wrench className="size-3.5 text-muted-foreground" />
+                        {t('workspace.tab.tools', { count: displayToolCards.length })}
+                      </span>
+                      {inspectorTab === 'tools' && <Check className="size-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setInspectorTab('tree');
+                        setComputerMoreOpen(false);
+                      }}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent',
+                        inspectorTab === 'tree' && 'bg-accent/60 font-medium',
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <GitBranch className="size-3.5 text-muted-foreground" />
+                        {t('workspace.tab.tree')}
+                      </span>
+                      {inspectorTab === 'tree' && <Check className="size-3.5" />}
+                    </button>
+                    {authorizedPluginPanels.length > 0 && <Separator className="my-1" />}
+                    {authorizedPluginPanels.map((panel) => {
+                      const val = `panel:${panel.id}`;
+                      return (
+                        <button
+                          key={panel.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setInspectorTab(val);
+                            setComputerMoreOpen(false);
+                          }}
+                          className={cn(
+                            'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-accent',
+                            inspectorTab === val && 'bg-accent/60 font-medium',
+                          )}
+                        >
+                          <span className="truncate">{resolveLocalizedText(panel.label, locale)}</span>
+                          {inspectorTab === val && <Check className="size-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
-                <TabsContent value="artifacts" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
-                  <ArtifactsPanel
-                    artifacts={allArtifacts}
-                    selectedId={selectedArtifactId}
-                    onSelect={setSelectedArtifactId}
-                  />
-                </TabsContent>
+          {/* Secondary View Sub-bar (when viewing Tools / Branch Tree / Plugin Panel from More menu) */}
+          {(inspectorTab === 'tools' || inspectorTab === 'tree' || inspectorTab.startsWith('panel:')) && (
+            <div className="flex shrink-0 items-center justify-between border-b bg-muted/15 px-3 py-1.5 text-[11px]">
+              <span className="font-medium text-foreground">
+                {inspectorTab === 'tools'
+                  ? t('workspace.tab.tools', { count: displayToolCards.length })
+                  : inspectorTab === 'tree'
+                    ? t('workspace.tab.tree')
+                    : resolveLocalizedText(
+                        authorizedPluginPanels.find((p) => `panel:${p.id}` === inspectorTab)?.label ?? '',
+                        locale,
+                      )}
+              </span>
+              <button
+                type="button"
+                onClick={() => setInspectorTab('screen')}
+                className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <ArrowLeft className="size-3" />
+                {t('workspace.computer.backToComputer')}
+              </button>
+            </div>
+          )}
 
-                <TabsContent value="sandbox" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
-                  <SandboxPanel
-                    key={selectedSessionId ?? 'no-session'}
-                    sessionId={selectedSessionId}
-                    csrfToken={csrf}
-                    canExecute={canExecute}
-                    isErased={Boolean(sessionDetail?.tombstone_digest)}
-                    activeSkill={activeSkill}
-                  />
-                </TabsContent>
+          {/* Keep SandboxPanel mounted across surface switches so live PTY/WebRTC sessions never disconnect */}
+          <div
+            className={cn(
+              'flex min-h-0 flex-1 flex-col overflow-hidden',
+              inspectorTab !== 'screen' && inspectorTab !== 'files' && 'hidden',
+            )}
+          >
+            <SandboxPanel
+              key={selectedSessionId ?? 'no-session'}
+              sessionId={selectedSessionId}
+              csrfToken={csrf}
+              canExecute={canExecute}
+              isErased={Boolean(sessionDetail?.tombstone_digest)}
+              activeSkill={activeSkill}
+              refreshTrigger={sandboxRefreshKey}
+              activeSurface={inspectorTab === 'files' ? 'files' : 'screen'}
+              onRequestSurfaceChange={(surface) => setInspectorTab(surface)}
+              showEnvDrawer={computerEnvDrawerOpen}
+              onToggleEnvDrawer={setComputerEnvDrawerOpen}
+              focusStep={computerFocusStep}
+              onStatusSummary={setComputerStatus}
+            />
+          </div>
 
-                <TabsContent value="tools" className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
-                  <div className="space-y-2">
-                    {toolCards.length === 0 ? (
-                      <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-                        {t('workspace.noTools')}
-                      </div>
-                    ) : (
-                      toolCards.map((card) => {
-                        const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
-                        return (
-                          <div key={card.id}>
-                            {customRenderer ? (
-                              customRenderer.render({ toolName: card.toolName, payload: card.payload })
-                            ) : (
-                              <div className="rounded-lg border bg-muted/40 p-2.5 font-mono text-[11px]">
-                                <div className="mb-1 flex items-center justify-between">
-                                  <span className="font-medium text-foreground">{card.toolName}</span>
-                                  <Badge variant={card.status === 'rejected' ? 'destructive' : 'secondary'}>
-                                    {card.status}
-                                  </Badge>
-                                </div>
-                                <pre className="max-h-28 overflow-auto text-[10px] text-muted-foreground">
-                                  {JSON.stringify(card.payload, null, 2)}
+          {inspectorTab === 'artifacts' && (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+              <ArtifactsPanel
+                artifacts={allArtifacts}
+                selectedId={selectedArtifactId}
+                onSelect={setSelectedArtifactId}
+              />
+            </div>
+          )}
+
+          {inspectorTab === 'tools' && (
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <div className="space-y-2">
+                {displayToolCards.length === 0 ? (
+                  <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                    {t('workspace.noTools')}
+                  </div>
+                ) : (
+                  displayToolCards.map((card) => {
+                    const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
+                    const human = formatToolResultHuman(card.toolName, card.payload, locale);
+                    const badgeText =
+                      card.status === 'calling'
+                        ? t('workspace.toolTrace.statusCalling')
+                        : card.status === 'rejected' || card.status === 'error'
+                          ? t('workspace.toolTrace.statusError')
+                          : t('workspace.toolTrace.statusSuccess');
+                    return (
+                      <div key={card.id}>
+                        {customRenderer ? (
+                          customRenderer.render({ toolName: card.toolName, payload: card.payload })
+                        ) : (
+                          <div className="rounded-lg border bg-muted/35 p-2.5 text-xs">
+                            <div className="mb-1 flex items-center justify-between gap-2">
+                              <span className="truncate font-medium text-foreground">
+                                {getToolDisplayName(card.toolName, locale)}
+                              </span>
+                              <Badge
+                                variant={
+                                  card.status === 'rejected' || card.status === 'error'
+                                    ? 'warning'
+                                    : card.status === 'calling'
+                                      ? 'default'
+                                      : 'secondary'
+                                }
+                                className="shrink-0 text-[10px]"
+                              >
+                                {badgeText}
+                              </Badge>
+                            </div>
+                            <p className="text-[11px] leading-snug text-muted-foreground">{human.summary}</p>
+                            {human.detailText && (
+                              <details className="mt-1.5">
+                                <summary className="cursor-pointer select-none text-[10px] text-muted-foreground hover:text-foreground">
+                                  {t('workspace.toolTrace.viewOutput')}
+                                </summary>
+                                <pre className="mt-1 max-h-28 overflow-auto rounded border bg-background/80 p-1.5 font-mono text-[10px] text-muted-foreground whitespace-pre-wrap break-words">
+                                  {human.detailText}
                                 </pre>
-                              </div>
+                              </details>
                             )}
                           </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </TabsContent>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
 
-                <TabsContent value="tree" className="mt-2.5 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
-                    </span>
-                    {canExecute && selectedSessionId && treeEntries.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        className="h-6 text-[10px]"
-                        onClick={() => void handleSwitchBranch(null)}
-                      >
-                        {t('workspace.resetRoot')}
-                      </Button>
-                    )}
-                  </div>
-                  <BranchTreeGraph
-                    entries={treeEntries}
-                    activeLeafId={activeLeafId}
-                    canSwitch={canExecute}
-                    onSwitchBranch={(id) => void handleSwitchBranch(id)}
-                  />
-                </TabsContent>
+          {inspectorTab === 'tree' && (
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
+              <div className="flex shrink-0 items-center justify-between">
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
+                </span>
+                {canExecute && selectedSessionId && treeEntries.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 text-[10px]"
+                    onClick={() => void handleSwitchBranch(null)}
+                  >
+                    {t('workspace.resetRoot')}
+                  </Button>
+                )}
+              </div>
+              <BranchTreeGraph
+                entries={treeEntries}
+                activeLeafId={activeLeafId}
+                canSwitch={canExecute}
+                onSwitchBranch={(id) => void handleSwitchBranch(id)}
+              />
+            </div>
+          )}
 
-                {authorizedPluginPanels.map((panel) => (
-                  <TabsContent key={panel.id} value={`panel:${panel.id}`} className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
-                    {panel.render({
-                      sessionId: selectedSessionId,
-                      activeSkill,
-                      locale,
-                    })}
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </CardContent>
-          </Card>
+          {authorizedPluginPanels.map((panel) =>
+            inspectorTab === `panel:${panel.id}` ? (
+              <div key={panel.id} className="min-h-0 flex-1 overflow-y-auto p-3">
+                {panel.render({
+                  sessionId: selectedSessionId,
+                  activeSkill,
+                  locale,
+                })}
+              </div>
+            ) : null,
+          )}
         </aside>
       )}
 

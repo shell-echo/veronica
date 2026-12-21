@@ -70,6 +70,32 @@ class _MockShellEchoSandboxServer:
                 if not self._check_auth():
                     return
                 parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
+                if parts == ['composable', 'network-policies']:
+                    self._send(
+                        200,
+                        {
+                            'success': True,
+                            'data': [
+                                {
+                                    'ref': 'public-research',
+                                    'mode': 'public_web',
+                                    'allowed_hosts': [],
+                                    'denied_hosts': ['internal.example.com'],
+                                    'allowed_ports': [80, 443],
+                                    'allow_redirects': True,
+                                },
+                                {
+                                    'ref': 'dev-approved-web',
+                                    'mode': 'allowlist',
+                                    'allowed_hosts': ['docs.python.org'],
+                                    'denied_hosts': [],
+                                    'allowed_ports': [443],
+                                    'allow_redirects': False,
+                                },
+                            ],
+                        },
+                    )
+                    return
                 if parts == ['composable', 'capabilities']:
                     self._send(
                         200,
@@ -103,6 +129,7 @@ class _MockShellEchoSandboxServer:
                 if parts == ['composable', 'workspaces']:
                     ws_id = str(body.get('id', ''))
                     caps = list(body.get('capabilities') or ['coding'])
+                    np_ref = str(body.get('network_policy_ref') or '').strip()
                     with parent._lock:
                         if ws_id in parent.workspaces:
                             self._send(409, {'success': False, 'message': 'already exists'})
@@ -125,6 +152,8 @@ class _MockShellEchoSandboxServer:
                             'created_at': '2026-12-19T00:00:00Z',
                             'updated_at': '2026-12-19T00:00:00Z',
                         }
+                        if np_ref:
+                            ws['network_policy_ref'] = np_ref
                         parent.workspaces[ws_id] = ws
                     self._send(201, {'success': True, 'data': ws}, etag='"1"')
                     return
@@ -228,6 +257,23 @@ class _MockShellEchoSandboxServer:
                 if not self._check_auth():
                     return
                 parts = [p for p in self.path.split('?', 1)[0].split('/') if p]
+                if len(parts) == 5 and parts[:2] == ['composable', 'workspaces'] and parts[3] == 'slots':
+                    ws_id, cap = parts[2], parts[4]
+                    with parent._lock:
+                        ws = parent.workspaces.get(ws_id)
+                        if ws is None:
+                            self._send(404, {'success': False, 'message': 'workspace not found'})
+                            return
+                        ws['slots'] = [s for s in ws['slots'] if s.get('capability') != cap]
+                        ws['generation'] += 1
+                        gen = ws['generation']
+                    self._send(
+                        200,
+                        {'success': True, 'data': {'workspace_id': ws_id, 'capability': cap}},
+                        etag=f'"{gen}"',
+                    )
+                    return
+
                 if len(parts) == 3 and parts[:2] == ['composable', 'grants']:
                     gid = parts[2]
                     with parent._lock:
@@ -495,6 +541,31 @@ class SandboxBoundaryIntegrationTest(unittest.TestCase):
                     self.assertEqual(st, 403)
                     self.assertEqual(err_idor['error'], 'sandbox-grant-not-owned-by-session')
 
+                    # 6b. Detach hot-attached desktop slot cleanly (and reject cross-principal detach)
+                    st, _ = call_v2(
+                        'DELETE',
+                        '/v1/tenants/acme/agent/sessions/sess-a1/sandbox/capabilities/desktop',
+                        'acme',
+                        'bob',
+                    )
+                    self.assertEqual(st, 403)
+                    st, det_res = call_v2(
+                        'DELETE',
+                        '/v1/tenants/acme/agent/sessions/sess-a1/sandbox/capabilities/desktop',
+                        'acme',
+                        'alice',
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertEqual(det_res['capability'], 'desktop')
+                    st, sb_after_detach = call_v2(
+                        'GET',
+                        '/v1/tenants/acme/agent/sessions/sess-a1/sandbox',
+                        'acme',
+                        'alice',
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertNotIn('desktop', [s['capability'] for s in sb_after_detach['workspace']['slots']])
+
                     # 7. BP03R2 session erasure automatically revokes active grants & destroys sandbox workspace!
                     st, del_res = call_v2(
                         'DELETE',
@@ -589,10 +660,94 @@ class SandboxBoundaryIntegrationTest(unittest.TestCase):
                             set(runtime._sandbox_session_grants[('acme', 'sess-exp')].keys()),
                             {fresh_grant['grant']['grant_id']},
                         )
+
+                    # 11. Network policy discovery (`mode`, `denied_hosts`), explicit selection, and fail-closed unknown ref
+                    st, cap_info = call_v2('GET', '/v1/tenants/acme/sandbox/capabilities', 'acme', 'alice')
+                    self.assertEqual(st, 200)
+                    policies = cap_info.get('network_policies', [])
+                    self.assertEqual([p['ref'] for p in policies], ['public-research', 'dev-approved-web'])
+                    self.assertEqual(policies[0]['mode'], 'public_web')
+                    self.assertEqual(policies[0]['denied_hosts'], ['internal.example.com'])
+
+                    st, _ = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions',
+                        'acme',
+                        'alice',
+                        {'session_id': 'sess-np', 'grant_id': 'g-alice-exp'},
+                    )
+                    self.assertEqual(st, 200)
+                    st, bad_np = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-np/sandbox',
+                        'acme',
+                        'alice',
+                        {'capabilities': ['coding'], 'network_policy_ref': 'nonexistent-policy'},
+                    )
+                    self.assertEqual(st, 400)
+                    self.assertIn('sandbox-unknown-network-policy-ref', bad_np['error'])
+
+                    st, ok_np = call_v2(
+                        'POST',
+                        '/v1/tenants/acme/agent/sessions/sess-np/sandbox',
+                        'acme',
+                        'alice',
+                        {'capabilities': ['coding'], 'network_policy_ref': 'public-research'},
+                    )
+                    self.assertEqual(st, 200)
+                    self.assertEqual(ok_np['workspace'].get('network_policy_ref'), 'public-research')
                 finally:
                     runtime.close()
         finally:
             mock.close()
+
+    def test_read_workspace_file_chunks_large_utf8_within_exec_stdout_cap(self) -> None:
+        """Reading >160 KiB files chunks safely under 256 KiB exec stdout cap and preserves truncated UTF-8."""
+        import base64
+        import shlex
+        from veronica.adapters.sandbox_boundary import (
+            MAX_FILE_READ_BYTES,
+            ShellEchoSandboxAdapter,
+            _READ_CHUNK_RAW_BYTES,
+        )
+
+        # Build a 300 KiB Chinese UTF-8 payload (3 bytes/char) so truncation at 256 KiB lands mid-codepoint.
+        payload = ('你好世界\n' * 25_000).encode('utf-8')
+        self.assertGreater(len(payload), MAX_FILE_READ_BYTES)
+        calls: list[tuple[int, int]] = []
+
+        provider = ShellEchoSandboxAdapter(
+            base_url='http://127.0.0.1:1',
+            bearer_token='tok-test',
+        )
+
+        def fake_exec(ws_id: str, command: str, **kwargs: Any) -> dict:
+            tokens = shlex.split(command)
+            off = int(tokens[-2])
+            lim = int(tokens[-1])
+            calls.append((off, lim))
+            self.assertLessEqual(lim, _READ_CHUNK_RAW_BYTES)
+            chunk = payload[off : off + lim]
+            more = (off + lim) < len(payload)
+            stdout = json.dumps({
+                'path': tokens[-3],
+                'exists': True,
+                'size': len(payload),
+                'more': more,
+                'content_base64': base64.b64encode(chunk).decode('ascii'),
+            })
+            # Guarantee every chunk's JSON stdout fits strictly below sandbox's 256 KiB exec output ceiling.
+            self.assertLess(len(stdout.encode('utf-8')), 256 * 1024)
+            return {'result': {'exit_code': 0, 'stdout': stdout, 'stderr': ''}}
+
+        provider.exec_in_workspace = fake_exec  # type: ignore[method-assign]
+        res = provider.read_workspace_file('ws-large', '/mnt/user-data/workspace/big.html')
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(res['truncated'])
+        self.assertEqual(res['size'], len(payload))
+        self.assertTrue(res['is_text'])
+        self.assertIsInstance(res['content'], str)
+        self.assertTrue(res['content'].startswith('你好世界'))
 
 
 if __name__ == '__main__':

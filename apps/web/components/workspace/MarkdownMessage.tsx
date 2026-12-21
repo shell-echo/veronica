@@ -53,7 +53,8 @@ export function extractArtifactsFromMessages(
 
 function renderInlineMarkdown(text: string): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const pattern = /(`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*)/g;
+  const pattern =
+    /(`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*\*[^*\n]+\*\*\*|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let k = 0;
@@ -66,7 +67,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={k++}
-          className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground"
+          className="break-all rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground"
         >
           {seg.slice(1, -1)}
         </code>,
@@ -90,6 +91,31 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       } else {
         tokens.push(seg);
       }
+    } else if (/^https?:\/\//.test(seg)) {
+      const cleaned = seg.replace(/[.,;:!?。，；：！？）\]]+$/, '');
+      const trailing = seg.slice(cleaned.length);
+      if (isSafeExternalHref(cleaned)) {
+        tokens.push(
+          <a
+            key={k++}
+            href={cleaned}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all font-medium text-primary underline underline-offset-2 hover:opacity-80"
+          >
+            {cleaned}
+          </a>,
+        );
+        if (trailing) tokens.push(trailing);
+      } else {
+        tokens.push(seg);
+      }
+    } else if (seg.startsWith('***') && seg.endsWith('***')) {
+      tokens.push(
+        <strong key={k++} className="font-semibold italic text-foreground">
+          {seg.slice(3, -3)}
+        </strong>,
+      );
     } else if (seg.startsWith('**') && seg.endsWith('**')) {
       tokens.push(
         <strong key={k++} className="font-semibold text-foreground">
@@ -295,13 +321,33 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       continue;
     }
     if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
-      const parseCells = (row: string) =>
-        row
-          .trim()
-          .replace(/^\|/, '')
-          .replace(/\|$/, '')
-          .split('|')
-          .map((c) => c.trim());
+      const parseCells = (row: string) => {
+        const trimmed = row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+        const cells: string[] = [];
+        let current = '';
+        let inCode = false;
+        for (let idx = 0; idx < trimmed.length; idx += 1) {
+          const ch = trimmed[idx];
+          if (ch === '\\' && idx + 1 < trimmed.length && trimmed[idx + 1] === '|') {
+            current += '|';
+            idx += 1;
+            continue;
+          }
+          if (ch === '`') {
+            inCode = !inCode;
+            current += ch;
+            continue;
+          }
+          if (ch === '|' && !inCode) {
+            cells.push(current.trim());
+            current = '';
+            continue;
+          }
+          current += ch;
+        }
+        cells.push(current.trim());
+        return cells;
+      };
       const headers = parseCells(line);
       const rows: string[][] = [];
       i += 2;
@@ -310,12 +356,12 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
         i += 1;
       }
       elements.push(
-        <div key={`${blockKey}-tbl-${i}`} className="my-3 overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full border-collapse text-left text-xs">
+        <div key={`${blockKey}-tbl-${i}`} className="my-3 max-w-full overflow-x-auto rounded-lg border bg-card">
+          <table className="w-max min-w-full border-collapse text-left text-xs">
             <thead className="border-b bg-muted/50 text-muted-foreground">
               <tr>
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-3 py-2 font-medium">
+                  <th key={hi} className="whitespace-nowrap px-3 py-2 align-top font-medium">
                     {renderInlineMarkdown(h)}
                   </th>
                 ))}
@@ -325,7 +371,7 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
               {rows.map((r, ri) => (
                 <tr key={ri} className="hover:bg-muted/30">
                   {r.map((c, ci) => (
-                    <td key={ci} className="px-3 py-2 text-foreground">
+                    <td key={ci} className="max-w-[260px] break-words px-3 py-2 align-top leading-relaxed text-foreground">
                       {renderInlineMarkdown(c)}
                     </td>
                   ))}

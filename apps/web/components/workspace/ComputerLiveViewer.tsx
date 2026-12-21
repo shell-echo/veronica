@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Ban, Camera, Radio, RefreshCw, Send, Terminal as TerminalIcon, Video } from 'lucide-react';
+import '@xterm/xterm/css/xterm.css';
+import { Ban, Camera, Radio, RefreshCw, Terminal as TerminalIcon, Video } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 
 export interface LiveConnectionGrant {
   connection_id: string;
@@ -29,6 +29,15 @@ export interface FrameSnapshotInfo {
   created_at?: number;
 }
 
+export interface FrameInputAction {
+  kind: 'click' | 'contextmenu' | 'wheel' | 'key';
+  x?: number;
+  y?: number;
+  deltaY?: number;
+  key?: string;
+  text?: string;
+}
+
 export interface ComputerLiveViewerProps {
   sessionId: string;
   activeConnection: LiveConnectionGrant | null;
@@ -36,9 +45,15 @@ export interface ComputerLiveViewerProps {
   autoRefreshFrame: boolean;
   humanControlActive: boolean;
   capturingFrame: boolean;
+  hasFrameSlot?: boolean;
+  surfaceLabel?: string;
+  busy?: boolean;
+  onOpenTerminal?: () => void;
+  onOpenVideo?: () => void;
   onCaptureFrame: () => void;
   onToggleAutoFrame: () => void;
   onDisconnectConnection: () => void;
+  onFrameInput?: (action: FrameInputAction) => void;
   onConnectionStateChange?: (state: 'idle' | 'connecting' | 'connected' | 'disconnected' | 'revoked' | 'failed', detail?: string) => void;
 }
 
@@ -46,7 +61,6 @@ const PROTOCOL_TERMINAL = 'product-terminal.v1';
 const TERMINAL_TICKET_PREFIX = 'product-ticket.';
 const DESKTOP_CONTROL_CHANNEL = 'product-desktop-control.v1';
 const BROWSER_CONTROL_CHANNEL = 'product-browser-control.v1';
-const MAX_TERMINAL_CHARS = 48_000;
 
 function isLoopbackHostname(hostname: string): boolean {
   const h = hostname.toLowerCase();
@@ -96,19 +110,27 @@ export function ComputerLiveViewer({
   autoRefreshFrame,
   humanControlActive,
   capturingFrame,
+  hasFrameSlot = false,
+  surfaceLabel,
+  busy = false,
+  onOpenTerminal,
+  onOpenVideo,
   onCaptureFrame,
   onToggleAutoFrame,
   onDisconnectConnection,
+  onFrameInput,
   onConnectionStateChange,
 }: ComputerLiveViewerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'revoked' | 'failed'>('idle');
   const [connDetail, setConnDetail] = useState<string>('');
-  const [terminalText, setTerminalText] = useState<string>('');
-  const [terminalInput, setTerminalInput] = useState<string>('');
+  const [clickRipple, setClickRipple] = useState<{ left: number; top: number; seq: number } | null>(null);
+  const frameImgRef = useRef<HTMLImageElement | null>(null);
+  const lastWheelAtRef = useRef<number>(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const terminalPreRef = useRef<HTMLPreElement | null>(null);
+  const terminalHostRef = useRef<HTMLDivElement | null>(null);
+  const xtermFocusRef = useRef<(() => void) | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
@@ -138,73 +160,179 @@ export function ComputerLiveViewer({
     updateState('connecting');
 
     if (isTerminal) {
-      setTerminalText('');
-      const decoder = new TextDecoder('utf-8', { fatal: false });
-      let ws: WebSocket;
-      try {
-        ws = new WebSocket(activeConnection.gateway_uri, [
-          PROTOCOL_TERMINAL,
-          `${TERMINAL_TICKET_PREFIX}${activeConnection.connection_ticket}`,
-        ]);
-        ws.binaryType = 'arraybuffer';
-        wsRef.current = ws;
-      } catch (err) {
-        updateState('failed', err instanceof Error ? err.message : 'ws-init-failed');
-        return;
-      }
+      let ws: WebSocket | null = null;
+      let disposeTerminal: (() => void) | null = null;
+      let resizeObserver: ResizeObserver | null = null;
+      const encoder = new TextEncoder();
 
-      ws.onopen = () => {
-        if (cancelled) {
+      (async () => {
+        try {
+          const [{ Terminal }, { FitAddon }] = await Promise.all([
+            import('@xterm/xterm'),
+            import('@xterm/addon-fit'),
+          ]);
+          if (cancelled || !terminalHostRef.current) return;
+
+          const term = new Terminal({
+            cursorBlink: isControl,
+            cursorStyle: isControl ? 'bar' : 'underline',
+            disableStdin: !isControl,
+            convertEol: false,
+            scrollback: 3000,
+            fontSize: 12,
+            lineHeight: 1.32,
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+            theme: {
+              background: '#09090b',
+              foreground: '#e4e4e7',
+              cursor: '#34d399',
+              cursorAccent: '#09090b',
+              selectionBackground: 'rgba(52, 211, 153, 0.28)',
+              black: '#27272a',
+              red: '#f87171',
+              green: '#4ade80',
+              yellow: '#facc15',
+              blue: '#60a5fa',
+              magenta: '#c084fc',
+              cyan: '#22d3ee',
+              white: '#e4e4e7',
+              brightBlack: '#71717a',
+              brightRed: '#fca5a5',
+              brightGreen: '#86efac',
+              brightYellow: '#fde047',
+              brightBlue: '#93c5fd',
+              brightMagenta: '#d8b4fe',
+              brightCyan: '#67e8f9',
+              brightWhite: '#fafafa',
+            },
+          });
+          const fitAddon = new FitAddon();
+          term.loadAddon(fitAddon);
+          term.open(terminalHostRef.current);
           try {
-            ws.close(1000, 'unmounted');
+            fitAddon.fit();
           } catch {
-            // ignore
+            // ignore initial layout measurement errors
           }
-          return;
-        }
-        updateState('connected');
-      };
 
-      ws.onmessage = (event) => {
-        if (cancelled) return;
-        let chunk = '';
-        if (event.data instanceof ArrayBuffer) {
-          chunk = decoder.decode(new Uint8Array(event.data), { stream: true });
-        } else {
-          chunk = String(event.data ?? '');
-        }
-        setTerminalText((prev) => {
-          const merged = prev + chunk;
-          return merged.length > MAX_TERMINAL_CHARS ? merged.slice(-MAX_TERMINAL_CHARS) : merged;
-        });
-      };
+          xtermFocusRef.current = () => term.focus();
 
-      ws.onclose = (ev) => {
-        if (cancelled) return;
-        wsRef.current = null;
-        const code = ev?.code ?? 1000;
-        const isRevoked = code === 1008 || code === 4401 || code === 4403;
-        if (isRevoked) {
-          updateState('revoked', ev?.reason || `ws-${code}`);
-        } else {
-          updateState('disconnected', ev?.reason || `ws-${code}`);
-        }
-      };
+          const sendResize = () => {
+            if (!isControl || !ws || ws.readyState !== WebSocket.OPEN) return;
+            const cols = Math.max(20, term.cols || 80);
+            const rows = Math.max(6, term.rows || 24);
+            try {
+              ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+            } catch {
+              // ignore transient send errors
+            }
+          };
 
-      ws.onerror = () => {
-        if (cancelled) return;
-        updateState('failed', 'terminal-websocket-error');
-      };
+          const dataSub = term.onData((data) => {
+            if (!isControl || !ws || ws.readyState !== WebSocket.OPEN) return;
+            try {
+              ws.send(encoder.encode(data));
+            } catch {
+              // ignore transient send errors
+            }
+          });
+
+          const resizeSub = term.onResize(() => {
+            sendResize();
+          });
+
+          if (typeof ResizeObserver !== 'undefined' && terminalHostRef.current) {
+            resizeObserver = new ResizeObserver(() => {
+              if (cancelled) return;
+              try {
+                fitAddon.fit();
+              } catch {
+                // ignore resize errors during hidden tab
+              }
+            });
+            resizeObserver.observe(terminalHostRef.current);
+          }
+
+          disposeTerminal = () => {
+            xtermFocusRef.current = null;
+            dataSub.dispose();
+            resizeSub.dispose();
+            resizeObserver?.disconnect();
+            resizeObserver = null;
+            term.dispose();
+          };
+
+          ws = new WebSocket(activeConnection.gateway_uri, [
+            PROTOCOL_TERMINAL,
+            `${TERMINAL_TICKET_PREFIX}${activeConnection.connection_ticket}`,
+          ]);
+          ws.binaryType = 'arraybuffer';
+          wsRef.current = ws;
+
+          ws.onopen = () => {
+            if (cancelled) {
+              try {
+                ws?.close(1000, 'unmounted');
+              } catch {
+                // ignore
+              }
+              return;
+            }
+            updateState('connected');
+            try {
+              fitAddon.fit();
+            } catch {
+              // ignore
+            }
+            sendResize();
+            if (isControl) {
+              term.focus();
+            }
+          };
+
+          ws.onmessage = (event) => {
+            if (cancelled) return;
+            if (event.data instanceof ArrayBuffer) {
+              term.write(new Uint8Array(event.data));
+            } else if (typeof event.data === 'string') {
+              term.write(event.data);
+            }
+          };
+
+          ws.onclose = (ev) => {
+            if (cancelled) return;
+            if (wsRef.current === ws) wsRef.current = null;
+            const code = ev?.code ?? 1000;
+            const isRevoked = code === 1008 || code === 4401 || code === 4403;
+            if (isRevoked) {
+              updateState('revoked', ev?.reason || `ws-${code}`);
+            } else {
+              updateState('disconnected', ev?.reason || `ws-${code}`);
+            }
+          };
+
+          ws.onerror = () => {
+            if (cancelled) return;
+            updateState('failed', 'terminal-websocket-error');
+          };
+        } catch (err) {
+          if (!cancelled) {
+            updateState('failed', err instanceof Error ? err.message : 'ws-init-failed');
+          }
+        }
+      })();
 
       return () => {
         cancelled = true;
         abort.abort();
         try {
-          ws.close(1000, 'cleanup');
+          ws?.close(1000, 'cleanup');
         } catch {
           // ignore
         }
-        if (wsRef.current === ws) wsRef.current = null;
+        if (ws && wsRef.current === ws) wsRef.current = null;
+        disposeTerminal?.();
+        disposeTerminal = null;
       };
     }
 
@@ -319,22 +447,6 @@ export function ComputerLiveViewer({
     };
   }, [activeConnection]);
 
-  useEffect(() => {
-    if (terminalPreRef.current) {
-      terminalPreRef.current.scrollTop = terminalPreRef.current.scrollHeight;
-    }
-  }, [terminalText]);
-
-  const handleSendTerminal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeConnection || activeConnection.access_mode !== 'control') return;
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    const line = terminalInput + '\n';
-    ws.send(new TextEncoder().encode(line));
-    setTerminalInput('');
-  };
-
   const handleVideoClick = (e: React.MouseEvent<HTMLVideoElement>) => {
     if (!activeConnection || activeConnection.access_mode !== 'control') return;
     const dc = dcRef.current;
@@ -357,27 +469,37 @@ export function ComputerLiveViewer({
   if (activeConnection) {
     const isTerminal = activeConnection.protocol_profile === PROTOCOL_TERMINAL;
     const isControl = activeConnection.access_mode === 'control';
+    const connStateLabel =
+      connState === 'connected'
+        ? t('workspace.computer.stateConnected')
+        : connState === 'connecting'
+          ? t('workspace.computer.stateConnecting')
+          : connState === 'revoked'
+            ? t('workspace.computer.stateRevoked')
+            : connState === 'failed'
+              ? t('workspace.computer.stateFailed')
+              : t('workspace.computer.stateDisconnected');
     return (
-      <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
-        <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
-          <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10px]">
-            {isTerminal ? <TerminalIcon className="size-3 text-emerald-500" /> : <Video className="size-3 text-emerald-500" />}
-            <span className="truncate font-semibold text-foreground">{activeConnection.slot}</span>
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/80 px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px]">
+            {isTerminal ? <TerminalIcon className="size-3 text-emerald-400" /> : <Video className="size-3 text-emerald-400" />}
+            <span className="truncate font-semibold text-zinc-100">{activeConnection.slot}</span>
             <Badge
               variant={connState === 'connected' ? 'success' : connState === 'revoked' || connState === 'failed' ? 'destructive' : 'secondary'}
-              className="h-4 px-1 text-[9px]"
+              className="h-4 px-1.5 text-[9.5px]"
             >
-              {connState}
+              {connStateLabel}
             </Badge>
-            <Badge variant={isControl ? 'warning' : 'outline'} className="h-4 px-1 text-[9px]">
+            <Badge variant={isControl ? 'warning' : 'outline'} className="h-4 px-1.5 text-[9.5px]">
               {isControl ? t('workspace.sandbox.modeControl') : t('workspace.sandbox.modeView')}
             </Badge>
           </div>
           <Button
             type="button"
-            variant="destructive"
+            variant="ghost"
             size="xs"
-            className="h-6 px-1.5 text-[10px]"
+            className="h-6 px-2 text-[10px] text-zinc-300 hover:bg-zinc-800 hover:text-white"
             onClick={onDisconnectConnection}
           >
             <Ban className="size-2.5" />
@@ -386,41 +508,65 @@ export function ComputerLiveViewer({
         </div>
 
         {isTerminal ? (
-          <div className="bg-zinc-950 text-zinc-100">
-            <pre
-              ref={terminalPreRef}
-              className="h-56 overflow-auto whitespace-pre-wrap break-all p-2.5 font-mono text-[10px] leading-relaxed"
-            >
-              {terminalText || (connState === 'connecting' ? t('workspace.computer.connecting') : t('workspace.computer.terminalReady'))}
-            </pre>
-            {isControl && (
-              <form onSubmit={handleSendTerminal} className="flex gap-1 border-t border-zinc-800 bg-zinc-900 p-1.5">
-                <Input
-                  value={terminalInput}
-                  onChange={(e) => setTerminalInput(e.target.value)}
-                  placeholder={t('workspace.computer.terminalInputPlaceholder')}
-                  className="h-6 flex-1 border-zinc-700 bg-zinc-950 font-mono text-[10px] text-zinc-100"
-                  disabled={connState !== 'connected'}
-                />
-                <Button type="submit" size="xs" className="h-6 px-2 text-[10px]" disabled={connState !== 'connected'}>
-                  <Send className="size-2.5" />
-                </Button>
-              </form>
+          <div
+            className={cn('relative flex min-h-0 flex-1 flex-col bg-zinc-950 text-zinc-100', isControl && 'cursor-text')}
+            onMouseDown={() => {
+              if (isControl) {
+                requestAnimationFrame(() => xtermFocusRef.current?.());
+              }
+            }}
+            onClick={() => {
+              if (isControl) xtermFocusRef.current?.();
+            }}
+          >
+            <div ref={terminalHostRef} className="min-h-0 flex-1 w-full px-2.5 py-2" />
+            {connState !== 'connected' && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-zinc-950/75 font-mono text-[11px] text-zinc-300">
+                {connState === 'connecting'
+                  ? t('workspace.computer.connecting')
+                  : `${connStateLabel}${connDetail ? ` (${connDetail})` : ''}`}
+              </div>
             )}
+            <div className="flex shrink-0 items-center justify-between border-t border-zinc-800/80 bg-zinc-900/70 px-3 py-1 text-[10px] text-zinc-400">
+              <span>
+                {isControl
+                  ? t('workspace.computer.terminalInteractiveHint')
+                  : t('workspace.computer.terminalReadOnlyHint')}
+              </span>
+            </div>
           </div>
         ) : (
-          <div className="relative bg-black">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center bg-black">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
               onClick={handleVideoClick}
-              className={cn('h-56 w-full object-contain', isControl && 'cursor-crosshair')}
+              className={cn('h-full w-full object-contain', isControl && 'cursor-pointer')}
             />
             {connState !== 'connected' && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/60 font-mono text-[11px] text-zinc-200">
-                {connState === 'connecting' ? t('workspace.computer.connecting') : `${connState}${connDetail ? `: ${connDetail}` : ''}`}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-black/70 px-4 text-center font-mono text-[11px] text-zinc-200">
+                <span>
+                  {connState === 'connecting'
+                    ? t('workspace.computer.connecting')
+                    : `${connStateLabel}${connDetail ? `: ${connDetail}` : ''}`}
+                </span>
+                {hasFrameSlot && (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="secondary"
+                    className="h-6 px-2.5 text-[10px]"
+                    onClick={() => {
+                      onDisconnectConnection();
+                      onCaptureFrame();
+                    }}
+                  >
+                    <Camera className="size-3" />
+                    {t('workspace.computer.captureFrame')}
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -436,53 +582,206 @@ export function ComputerLiveViewer({
       : null;
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-2.5 py-1.5">
-        <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10px]">
-          <Radio className={cn('size-3', autoRefreshFrame && !humanControlActive ? 'animate-pulse text-emerald-500' : 'text-muted-foreground')} />
-          <span className="truncate font-medium text-foreground">{t('workspace.computer.frameStageTitle')}</span>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/70 px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
+          <Radio className={cn('size-3', autoRefreshFrame && !humanControlActive ? 'animate-pulse text-emerald-400' : 'text-emerald-500/80')} />
+          <span className="truncate font-medium text-zinc-200">
+            {surfaceLabel || t('workspace.computer.liveScreenTitle')}
+          </span>
           {latestFrame?.width && latestFrame?.height ? (
-            <span className="text-muted-foreground">
+            <span className="font-mono text-[10px] text-zinc-400">
               {latestFrame.width}×{latestFrame.height}
             </span>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button
-            type="button"
-            variant={autoRefreshFrame ? 'secondary' : 'outline'}
-            size="xs"
-            className="h-6 px-1.5 text-[10px]"
-            onClick={onToggleAutoFrame}
-          >
-            {autoRefreshFrame ? t('workspace.computer.autoFrameOn') : t('workspace.computer.autoFrameOff')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-6 px-1.5 text-[10px]"
-            disabled={capturingFrame}
-            onClick={onCaptureFrame}
-          >
-            {capturingFrame ? <RefreshCw className="size-2.5 animate-spin" /> : <Camera className="size-2.5" />}
-            {t('workspace.computer.captureFrame')}
-          </Button>
-        </div>
+        {hasFrameSlot && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant={autoRefreshFrame ? 'secondary' : 'outline'}
+              size="xs"
+              className="h-6 border-zinc-700 bg-zinc-900 px-1.5 text-[10px] text-zinc-200 hover:bg-zinc-800"
+              onClick={onToggleAutoFrame}
+            >
+              {autoRefreshFrame ? t('workspace.computer.autoFrameOn') : t('workspace.computer.autoFrameOff')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 border-zinc-700 bg-zinc-900 px-1.5 text-[10px] text-zinc-200 hover:bg-zinc-800"
+              disabled={capturingFrame}
+              onClick={onCaptureFrame}
+            >
+              {capturingFrame ? <RefreshCw className="size-2.5 animate-spin" /> : <Camera className="size-2.5" />}
+              {t('workspace.computer.captureFrame')}
+            </Button>
+          </div>
+        )}
       </div>
 
       {frameUrl ? (
-        <div className="bg-black">
-          <img
-            src={frameUrl}
-            alt={`frame-${latestFrame?.slot ?? 'computer'}`}
-            className="max-h-56 w-full object-contain"
-          />
+        <div
+          tabIndex={humanControlActive && onFrameInput ? 0 : -1}
+          onKeyDown={(e) => {
+            if (!humanControlActive || !onFrameInput) return;
+            if (e.metaKey || e.ctrlKey) return;
+            if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Tab' || e.key === 'Escape' || e.key.startsWith('Arrow')) {
+              e.preventDefault();
+              onFrameInput({ kind: 'key', key: e.key });
+            } else if (e.key.length === 1) {
+              e.preventDefault();
+              onFrameInput({ kind: 'key', text: e.key });
+            }
+          }}
+          className="relative flex min-h-0 flex-1 flex-col bg-black focus:outline-none"
+        >
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            <img
+              ref={frameImgRef}
+              src={frameUrl}
+              alt={`frame-${latestFrame?.slot ?? 'computer'}`}
+              draggable={false}
+              onClick={(e) => {
+                if (!humanControlActive || !onFrameInput) return;
+                const el = frameImgRef.current;
+                if (!el) return;
+                const rect = el.getBoundingClientRect();
+                const natW = latestFrame?.width || el.naturalWidth || rect.width;
+                const natH = latestFrame?.height || el.naturalHeight || rect.height;
+                if (!natW || !natH || !rect.width || !rect.height) return;
+                const scale = Math.min(rect.width / natW, rect.height / natH);
+                const renderedW = natW * scale;
+                const renderedH = natH * scale;
+                const offsetX = (rect.width - renderedW) / 2;
+                const offsetY = (rect.height - renderedH) / 2;
+                const relX = e.clientX - rect.left - offsetX;
+                const relY = e.clientY - rect.top - offsetY;
+                if (relX < 0 || relY < 0 || relX > renderedW || relY > renderedH) return;
+                const x = Math.max(0, Math.min(Math.round(natW) - 1, Math.round(relX / scale)));
+                const y = Math.max(0, Math.min(Math.round(natH) - 1, Math.round(relY / scale)));
+                setClickRipple({ left: e.clientX - rect.left, top: e.clientY - rect.top, seq: Date.now() });
+                onFrameInput({ kind: 'click', x, y });
+              }}
+              onContextMenu={(e) => {
+                if (!humanControlActive || !onFrameInput) return;
+                e.preventDefault();
+                const el = frameImgRef.current;
+                if (!el) return;
+                const rect = el.getBoundingClientRect();
+                const natW = latestFrame?.width || el.naturalWidth || rect.width;
+                const natH = latestFrame?.height || el.naturalHeight || rect.height;
+                if (!natW || !natH || !rect.width || !rect.height) return;
+                const scale = Math.min(rect.width / natW, rect.height / natH);
+                const renderedW = natW * scale;
+                const renderedH = natH * scale;
+                const offsetX = (rect.width - renderedW) / 2;
+                const offsetY = (rect.height - renderedH) / 2;
+                const relX = e.clientX - rect.left - offsetX;
+                const relY = e.clientY - rect.top - offsetY;
+                if (relX < 0 || relY < 0 || relX > renderedW || relY > renderedH) return;
+                const x = Math.max(0, Math.min(Math.round(natW) - 1, Math.round(relX / scale)));
+                const y = Math.max(0, Math.min(Math.round(natH) - 1, Math.round(relY / scale)));
+                setClickRipple({ left: e.clientX - rect.left, top: e.clientY - rect.top, seq: Date.now() });
+                onFrameInput({ kind: 'contextmenu', x, y });
+              }}
+              onWheel={(e) => {
+                if (!humanControlActive || !onFrameInput) return;
+                const now = Date.now();
+                if (now - lastWheelAtRef.current < 260) return;
+                lastWheelAtRef.current = now;
+                const el = frameImgRef.current;
+                if (!el) return;
+                const rect = el.getBoundingClientRect();
+                const natW = latestFrame?.width || el.naturalWidth || rect.width;
+                const natH = latestFrame?.height || el.naturalHeight || rect.height;
+                const scale = Math.min(rect.width / natW, rect.height / natH);
+                const offsetX = (rect.width - natW * scale) / 2;
+                const offsetY = (rect.height - natH * scale) / 2;
+                const x = Math.max(0, Math.min(Math.round(natW) - 1, Math.round((e.clientX - rect.left - offsetX) / scale)));
+                const y = Math.max(0, Math.min(Math.round(natH) - 1, Math.round((e.clientY - rect.top - offsetY) / scale)));
+                onFrameInput({ kind: 'wheel', x, y, deltaY: Math.round(e.deltaY) });
+              }}
+              className={cn(
+                'h-full w-full select-none object-contain',
+                humanControlActive && onFrameInput && 'cursor-pointer',
+              )}
+            />
+            {clickRipple && (
+              <span
+                key={clickRipple.seq}
+                style={{ left: `${clickRipple.left}px`, top: `${clickRipple.top}px` }}
+                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 size-5 animate-ping rounded-full border-2 border-amber-400/90"
+              />
+            )}
+          </div>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-800/80 bg-zinc-900/85 px-3 py-1.5 text-[10px]">
+            <span className={cn('truncate', humanControlActive && onFrameInput ? 'text-amber-300' : 'text-zinc-400')}>
+              {humanControlActive && onFrameInput
+                ? locale === 'zh-CN'
+                  ? '人工接管中 · 可直接点击、右键、滚轮或键盘操作画面'
+                  : 'Human control active · Click, right-click, scroll, or type directly on screen'
+                : locale === 'zh-CN'
+                  ? '只读画面 · 点击上方「接管控制」即可直接用鼠标和键盘操作'
+                  : 'Read-only view · Click Take Over above for mouse & keyboard control'}
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpenVideo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="h-6 border-zinc-700 bg-zinc-900 px-2 text-[10px] text-zinc-200 hover:bg-zinc-800"
+                  disabled={busy}
+                  onClick={onOpenVideo}
+                >
+                  <Video className="size-3" />
+                  {t('workspace.computer.liveVideo')}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="flex h-36 flex-col items-center justify-center gap-1.5 px-4 text-center text-[11px] text-muted-foreground">
-          <Camera className="size-5 opacity-40" />
-          <span>{t('workspace.computer.noFrameYet')}</span>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <div className="flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400">
+            <TerminalIcon className="size-5" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-zinc-200">{t('workspace.computer.readyTitle')}</div>
+            <p className="max-w-[260px] text-[11px] leading-relaxed text-zinc-400">{t('workspace.computer.noFrameYet')}</p>
+          </div>
+          {(onOpenTerminal || onOpenVideo) && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+              {onOpenTerminal && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  className="h-7 gap-1.5 px-3 text-[11px]"
+                  disabled={busy}
+                  onClick={onOpenTerminal}
+                >
+                  <TerminalIcon className="size-3.5" />
+                  {t('workspace.computer.liveTerminal')}
+                </Button>
+              )}
+              {onOpenVideo && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="h-7 gap-1.5 border-zinc-700 bg-zinc-900 px-3 text-[11px] text-zinc-200 hover:bg-zinc-800"
+                  disabled={busy}
+                  onClick={onOpenVideo}
+                >
+                  <Video className="size-3.5" />
+                  {t('workspace.computer.liveVideo')}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

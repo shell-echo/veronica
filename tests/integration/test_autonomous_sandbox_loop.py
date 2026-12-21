@@ -235,17 +235,19 @@ class _MockAutonomousSandboxServer:
                             raw_chunk = base64.b64decode(b64_data.encode('ascii'))
                             ws_files[target_p] = raw_chunk if mode == 'wb' else ws_files.get(target_p, b'') + raw_chunk
                             stdout = ''
-                        elif len(tokens) >= 5 and 'content_base64' in tokens[2]:
+                        elif len(tokens) >= 6 and 'content_base64' in tokens[2]:
                             target_p = tokens[3]
-                            lim = int(tokens[4])
+                            off = int(tokens[4])
+                            lim = int(tokens[5])
                             exists = target_p in ws_files
                             raw_b = ws_files.get(target_p, b'')
+                            chunk = raw_b[off : off + lim]
                             stdout = json.dumps({
                                 'path': target_p,
                                 'exists': exists,
                                 'size': len(raw_b),
-                                'truncated': len(raw_b) > lim,
-                                'content_base64': base64.b64encode(raw_b[:lim]).decode('ascii'),
+                                'more': (off + lim) < len(raw_b),
+                                'content_base64': base64.b64encode(chunk).decode('ascii'),
                             })
                         elif len(tokens) >= 4 and 'os.listdir' in tokens[2]:
                             dir_p = tokens[3].rstrip('/')
@@ -462,6 +464,63 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                     runtime.close()
         finally:
             mock_sb.close()
+
+    def test_adaptive_replanning_revision_tracking_skipped_status_and_failure_hint(self) -> None:
+        from veronica.adapters.sandbox_tools import build_autonomous_tool_dispatcher
+
+        stored_plans: List[Dict[str, Any]] = []
+
+        def _store(p: Dict[str, Any]) -> Dict[str, Any]:
+            stored_plans.append(dict(p))
+            return dict(p)
+
+        dispatcher = build_autonomous_tool_dispatcher(
+            sandbox_ops={
+                'exec': lambda **kw: {'exec': {'capability': 'coding', 'result': {'exit_code': 1, 'stdout': '', 'stderr': 'ModuleNotFoundError: pandas'}}},
+                'python': lambda **kw: {'python': {'stdout': '', 'stderr': 'ImportError', 'error': 'ImportError'}},
+                'list_files': lambda **kw: {'entries': []},
+                'read_file': lambda **kw: {'file': {'content': '', 'size': 0}},
+                'write_file': lambda **kw: {'file': {'path': kw['path'], 'size': len(kw['content_bytes'])}},
+                'ensure_capability': lambda **kw: {'ensured': {'reused': False}},
+            },
+            on_plan_update=_store,
+            fallback_executor=lambda name, args: {'ok': False, 'error': 'unknown'},
+            enable_sandbox=True,
+            enable_planner=True,
+        )
+
+        # 1. Initial plan starts at revision 1
+        r1 = dispatcher('update_plan', {
+            'goal': 'Analyze CSV data',
+            'steps': [
+                {'id': 's1', 'title': 'Run pandas script', 'status': 'in_progress'},
+                {'id': 's2', 'title': 'Export summary', 'status': 'pending'},
+            ],
+        })
+        self.assertTrue(r1['ok'])
+        self.assertEqual(r1['plan']['revision'], 1)
+
+        # 2. Failed sandbox tool attaches adaptive replan_hint automatically
+        fail_res = dispatcher('sandbox_exec', {'command': 'python3 -c "import pandas"'})
+        self.assertFalse(fail_res['ok'])
+        self.assertIn('replan_hint', fail_res)
+        self.assertIn('update_plan', fail_res['replan_hint'])
+
+        # 3. Agent pivots: marks obsolete step skipped, adds fallback step, records revision_reason
+        r2 = dispatcher('update_plan', {
+            'goal': 'Analyze CSV data',
+            'revision_reason': 'pandas missing in sandbox; switched to stdlib csv/statistics',
+            'steps': [
+                {'id': 's1', 'title': 'Run pandas script', 'status': 'cancelled'},
+                {'id': 's1b', 'title': 'Run stdlib csv/statistics fallback', 'status': 'done'},
+                {'id': 's2', 'title': 'Export summary', 'status': 'done'},
+            ],
+        })
+        self.assertTrue(r2['ok'])
+        self.assertEqual(r2['plan']['revision'], 2)
+        self.assertEqual(r2['plan']['steps'][0]['status'], 'skipped')
+        self.assertIn('stdlib', r2['plan']['revision_reason'])
+        self.assertEqual(len(r2['plan']['revisions']), 1)
 
 
 if __name__ == '__main__':

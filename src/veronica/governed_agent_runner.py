@@ -50,6 +50,16 @@ from veronica.adapters.llm_provider_boundary import (
     strict_parse_json_object,
 )
 from veronica.adapters.openai_gateway_boundary import AgentEvent
+from veronica.context_compaction import (
+    CompactionOutcome,
+    apply_branch_checkpoint_to_rows,
+    compact_history_tiered,
+    compute_context_budget,
+    estimate_history_tokens,
+    estimate_tool_schema_tokens,
+    is_context_length_error,
+    is_verified_pre_inference_overflow_error,
+)
 from veronica.adapters.store_boundary import (
     AGENT_STORE_FILENAMES,
     AgentBudgetReservationPort,
@@ -319,7 +329,62 @@ def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:
     raw = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     if len(raw) <= max_chars:
         return tool_res
-    return {'preview': raw[:max_chars] + '...[truncated]', 'truncated': True}
+    out: Dict[str, Any] = {'preview': raw[:max_chars] + '...[truncated]', 'truncated': True}
+    if 'ok' in tool_res:
+        out['ok'] = bool(tool_res.get('ok'))
+    if 'exit_code' in tool_res and isinstance(tool_res.get('exit_code'), int):
+        out['exit_code'] = tool_res['exit_code']
+    if isinstance(tool_res.get('path'), str):
+        out['path'] = tool_res['path']
+    return out
+
+
+_SENSITIVE_ARG_TOKENS = ('secret', 'token', 'password', 'passwd', 'api_key', 'apikey', 'credential', 'auth', 'cookie')
+
+
+def _summarize_tool_call_args(tool_name: str, args_obj: Any, max_chars: int = 120) -> str:
+    """Return a concise, secret-safe preview of a tool invocation for live execution status UI."""
+    if not isinstance(args_obj, dict) or not args_obj:
+        return ''
+    if tool_name == 'sandbox_exec':
+        cmd = str(args_obj.get('command') or '').strip()
+        first_line = next((ln.strip() for ln in cmd.splitlines() if ln.strip()), '')
+        return (first_line[:max_chars] + '…') if len(first_line) > max_chars else first_line
+    if tool_name == 'sandbox_python':
+        code = str(args_obj.get('code') or '').strip()
+        lines = [ln.strip() for ln in code.splitlines() if ln.strip() and not ln.strip().startswith('#')]
+        head = lines[0] if lines else (code.splitlines()[0].strip() if code else '')
+        suffix = f' ({len(code.splitlines())} lines)' if len(code.splitlines()) > 1 else ''
+        budget = max(24, max_chars - len(suffix))
+        clipped = (head[:budget] + '…') if len(head) > budget else head
+        return f'{clipped}{suffix}'.strip()
+    if tool_name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file'):
+        path = str(args_obj.get('path') or '/mnt/user-data/workspace').strip()
+        return path[:max_chars]
+    if tool_name == 'sandbox_ensure_capability':
+        cap = str(args_obj.get('capability') or '').strip()
+        return cap[:max_chars]
+    if tool_name == 'update_plan':
+        goal = str(args_obj.get('goal') or '').strip()
+        steps = args_obj.get('steps') if isinstance(args_obj.get('steps'), list) else []
+        if goal:
+            clipped = (goal[: max_chars - 12] + '…') if len(goal) > max_chars - 12 else goal
+            return f'{clipped} ({len(steps)})' if steps else clipped
+        return f'{len(steps)} steps' if steps else ''
+    parts: List[str] = []
+    for k, v in args_obj.items():
+        kl = str(k).lower()
+        if any(tok in kl for tok in _SENSITIVE_ARG_TOKENS):
+            continue
+        if isinstance(v, (str, int, float, bool)):
+            sv = str(v).strip().replace('\n', ' ')
+            if len(sv) > 40:
+                sv = sv[:39] + '…'
+            parts.append(f'{k}: {sv}')
+        if len(parts) >= 2:
+            break
+    joined = ' · '.join(parts)
+    return (joined[:max_chars] + '…') if len(joined) > max_chars else joined
 
 
 class GovernedAgentLlmRunner:
@@ -1154,7 +1219,9 @@ class GovernedAgentLlmRunner:
                     hb = None
                 err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
                 try:
-                    if isinstance(exc, LlmProviderCircuitOpenError):
+                    if isinstance(exc, LlmProviderCircuitOpenError) or (
+                        isinstance(exc, LlmProviderError) and is_verified_pre_inference_overflow_error(err_code)
+                    ):
                         with self._lock, self._store_op_lock():
                             self._abort_not_dispatched_locked(
                                 turn_id=ctx['turn_id'],
@@ -1582,7 +1649,14 @@ class GovernedAgentLlmRunner:
                     else (str(exc) if str(exc) else type(exc).__name__)
                 )
                 try:
-                    if not provider_dispatched or isinstance(exc, LlmProviderCircuitOpenError):
+                    if (
+                        not provider_dispatched
+                        or isinstance(exc, LlmProviderCircuitOpenError)
+                        or (
+                            isinstance(exc, LlmProviderError)
+                            and is_verified_pre_inference_overflow_error(err_code)
+                        )
+                    ):
                         with self._lock, self._store_op_lock():
                             self._abort_not_dispatched_locked(
                                 turn_id=turn_id,
@@ -1661,6 +1735,55 @@ class GovernedAgentLlmRunner:
                 except Exception:
                     pass
 
+    def _make_governed_compaction_summarizer(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        grant_id: str,
+        work_order_id: str,
+        model: str,
+    ) -> Callable[[Tuple[LlmMessage, LlmMessage]], str]:
+        """Build a BP03-governed LLM summarizer callback for L2 semantic compaction."""
+        compact_wid = f"woc-{hashlib.sha256(work_order_id.encode('utf-8')).hexdigest()[:16]}"
+        disabled_flag = {'off': False}
+
+        def _summarize(prompt_pair: Tuple[LlmMessage, LlmMessage]) -> str:
+            if disabled_flag['off']:
+                raise RuntimeError('compaction-summarizer-disabled-for-loop')
+            grant_cap = 768
+            try:
+                g = self._store.get_grant(grant_id)
+                if isinstance(g, dict) and isinstance(g.get('max_tokens_per_call'), int) and g['max_tokens_per_call'] > 0:
+                    grant_cap = min(768, int(g['max_tokens_per_call']))
+            except Exception:
+                grant_cap = 768
+            req = LlmCompletionRequest(
+                model=model,
+                messages=prompt_pair,
+                max_tokens=max(64, grant_cap),
+                temperature=0.0,
+                tenant_id=caller_tenant_id,
+                work_order_id=compact_wid,
+                tools=(),
+            )
+            try:
+                res = self.execute_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=compact_wid,
+                    request=req,
+                )
+            except PermissionError as exc:
+                err_s = str(exc)
+                if any(tok in err_s for tok in ('agent-budget-exceeded', 'agent-grant-revoked', 'agent-grant-budget-frozen')):
+                    disabled_flag['off'] = True
+                raise
+            return str((res.get('response') or {}).get('content') or '').strip()
+
+        return _summarize
+
     def execute_tool_loop(
         self,
         *,
@@ -1680,6 +1803,11 @@ class GovernedAgentLlmRunner:
         _session_id: str = '',
         _session_verify_fn: Optional[Callable[[], bool]] = None,
         event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
+        context_window: Optional[int] = None,
+        active_plan_getter: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+        use_llm_compaction: bool = True,
+        initial_compaction_rev: int = 0,
+        _latest_compaction_out: Optional[Dict[str, Any]] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -1705,32 +1833,145 @@ class GovernedAgentLlmRunner:
         tool_invocations = []
         total_tokens_in_loop = 0
         guard = ToolExecutionGuard()
-
-        for step_idx in range(1, max_steps + 1):
-            history, compacted_n = compact_agent_history(history)
-            if compacted_n > 0:
-                _emit_observer(event_observer, {
-                    'kind': 'context.compacted',
-                    'step': step_idx,
-                    'compacted_messages': compacted_n,
-                    'retained_messages': len(history),
-                })
-            req = LlmCompletionRequest(
-                model=model,
-                messages=tuple(history),
-                max_tokens=max_tokens,
-                temperature=temperature,
-                tenant_id=caller_tenant_id,
-                work_order_id=work_order_id,
-                tools=tools,
-            )
-            turn = self.execute_turn(
+        calibration_ratio = 1.0
+        last_prompt_tokens: Optional[int] = None
+        compaction_rev = max(0, int(initial_compaction_rev))
+        summarizer_fn = (
+            self._make_governed_compaction_summarizer(
                 caller_tenant_id=caller_tenant_id,
                 caller_principal_id=caller_principal_id,
                 grant_id=grant_id,
                 work_order_id=work_order_id,
-                request=req,
+                model=model,
             )
+            if use_llm_compaction
+            else None
+        )
+
+        for step_idx in range(1, max_steps + 1):
+            cur_plan = active_plan_getter() if callable(active_plan_getter) else None
+            c_out = compact_history_tiered(
+                history,
+                model=model,
+                context_window=context_window,
+                max_output_tokens=max_tokens,
+                tools=tools,
+                actual_prompt_tokens=last_prompt_tokens,
+                calibration_ratio=calibration_ratio,
+                active_plan=cur_plan,
+                checkpoint_revision=compaction_rev + 1,
+                summarizer_fn=summarizer_fn,
+            )
+            if c_out.compacted:
+                history = c_out.history
+                if c_out.compacted_messages > 0:
+                    compaction_rev += 1
+                    if _latest_compaction_out is not None and c_out.summary_text:
+                        _latest_compaction_out.update({
+                            'revision': compaction_rev,
+                            'summary_text': c_out.summary_text,
+                            'compacted_message_count': c_out.compacted_messages,
+                            'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                            'tokens_before': c_out.tokens_before,
+                            'tokens_after': c_out.tokens_after,
+                            'mode': c_out.mode,
+                            'tier': c_out.tier,
+                            'emergency': False,
+                            'step_idx': step_idx,
+                            'anchor_index': c_out.anchor_index,
+                        })
+                last_prompt_tokens = None
+                _emit_observer(event_observer, {
+                    'kind': 'context.compacted',
+                    'step': step_idx,
+                    'tier': c_out.tier,
+                    'mode': c_out.mode,
+                    'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                    'compacted_messages': c_out.compacted_messages,
+                    'tokens_before': c_out.tokens_before,
+                    'tokens_after': c_out.tokens_after,
+                    'retained_messages': len(history),
+                    'fallback_reason': c_out.fallback_reason,
+                })
+
+            overflow_recoveries = 0
+            while True:
+                est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(tools)
+                req = LlmCompletionRequest(
+                    model=model,
+                    messages=tuple(history),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    tenant_id=caller_tenant_id,
+                    work_order_id=work_order_id,
+                    tools=tools,
+                )
+                try:
+                    turn = self.execute_turn(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        grant_id=grant_id,
+                        work_order_id=work_order_id,
+                        request=req,
+                    )
+                    break
+                except Exception as exc:
+                    if is_context_length_error(str(exc)) and overflow_recoveries < 1:
+                        overflow_recoveries += 1
+                        cur_plan = active_plan_getter() if callable(active_plan_getter) else None
+                        em_out = compact_history_tiered(
+                            history,
+                            model=model,
+                            context_window=context_window,
+                            max_output_tokens=max_tokens,
+                            tools=tools,
+                            calibration_ratio=calibration_ratio,
+                            active_plan=cur_plan,
+                            emergency=True,
+                            checkpoint_revision=compaction_rev + 1,
+                            summarizer_fn=None,
+                        )
+                        if em_out.compacted:
+                            history = em_out.history
+                            if em_out.compacted_messages > 0:
+                                compaction_rev += 1
+                                if _latest_compaction_out is not None and em_out.summary_text:
+                                    _latest_compaction_out.update({
+                                        'revision': compaction_rev,
+                                        'summary_text': em_out.summary_text,
+                                        'compacted_message_count': em_out.compacted_messages,
+                                        'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                        'tokens_before': em_out.tokens_before,
+                                        'tokens_after': em_out.tokens_after,
+                                        'mode': em_out.mode,
+                                        'tier': 'L3_emergency',
+                                        'emergency': True,
+                                        'step_idx': step_idx,
+                                        'anchor_index': em_out.anchor_index,
+                                    })
+                            last_prompt_tokens = None
+                            _emit_observer(event_observer, {
+                                'kind': 'context.compacted',
+                                'step': step_idx,
+                                'tier': 'L3_emergency',
+                                'mode': em_out.mode,
+                                'trigger': 'overflow_recovery',
+                                'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                'compacted_messages': em_out.compacted_messages,
+                                'tokens_before': em_out.tokens_before,
+                                'tokens_after': em_out.tokens_after,
+                                'retained_messages': len(history),
+                            })
+                            continue
+                    raise
+
+            usage_obj = (turn.get('response') or {}).get('usage') or {}
+            pt = usage_obj.get('prompt_tokens')
+            if isinstance(pt, int) and pt > 0 and est_before_call > 0:
+                last_prompt_tokens = pt
+                raw_ratio = pt / float(est_before_call)
+                if 0.3 <= raw_ratio <= 3.5:
+                    calibration_ratio = 0.5 * calibration_ratio + 0.5 * raw_ratio
             steps_out.append({
                 'step': step_idx,
                 'turn_id': turn['turn_id'],
@@ -1760,6 +2001,17 @@ class GovernedAgentLlmRunner:
                             'tool_calls': [],
                             'model': model,
                         })
+                final_budget = compute_context_budget(
+                    history,
+                    model=model,
+                    context_window=context_window,
+                    max_output_tokens=max_tokens,
+                    tools=tools,
+                    actual_prompt_tokens=last_prompt_tokens,
+                    calibration_ratio=calibration_ratio,
+                    checkpoint_active=compaction_rev > 0,
+                    checkpoint_revision=compaction_rev,
+                )
                 loop_body = {
                     'tenant_id': turn['tenant_id'],
                     'grant_id': turn['grant_id'],
@@ -1771,8 +2023,12 @@ class GovernedAgentLlmRunner:
                     'final_response': turn['response'],
                     'total_tokens_used_in_loop': total_tokens_in_loop,
                     'remaining_budget_tokens': turn['remaining_budget_tokens'],
+                    'context_budget': final_budget.to_dict(),
                 }
                 return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
+
+            # Clear stale prompt_tokens as soon as new assistant/tool messages are about to be appended
+            last_prompt_tokens = None
 
             if step_idx >= max_steps:
                 raise ValueError('agent-tool-loop-max-steps-exceeded')
@@ -2162,6 +2418,11 @@ class GovernedAgentLlmRunner:
         tool_executor: Optional[Callable[[str, dict], dict]] = None,
         max_steps: int = 4,
         event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
+        context_window: Optional[int] = None,
+        active_plan_getter: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+        branch_checkpoint: Optional[Dict[str, Any]] = None,
+        checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
+        use_llm_compaction: bool = True,
     ) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -2203,6 +2464,7 @@ class GovernedAgentLlmRunner:
                 )
                 slot_acquired = True
             prior_rows = s_store.list_session_messages(sid)
+            prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
             llm_messages: list[LlmMessage] = []
             if sess['system_prompt']:
                 llm_messages.append(LlmMessage(role='system', content=sess['system_prompt']))
@@ -2236,6 +2498,7 @@ class GovernedAgentLlmRunner:
             )
 
         new_msgs: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+        auto_compaction_rec: Dict[str, Any] = {}
         try:
             if tools:
                 if tool_executor is None:
@@ -2258,21 +2521,144 @@ class GovernedAgentLlmRunner:
                     _session_id=sid,
                     _session_verify_fn=_verify_sync_slot if slot_acquired else None,
                     event_observer=event_observer,
+                    context_window=context_window,
+                    active_plan_getter=active_plan_getter,
+                    use_llm_compaction=use_llm_compaction,
+                    initial_compaction_rev=int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0,
+                    _latest_compaction_out=auto_compaction_rec,
                 )
                 new_msgs.extend(loop_appended)
             else:
+                cur_plan = active_plan_getter() if callable(active_plan_getter) else None
+                sync_summarizer = (
+                    self._make_governed_compaction_summarizer(
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        grant_id=gid,
+                        work_order_id=wid,
+                        model=model,
+                    )
+                    if use_llm_compaction
+                    else None
+                )
+                init_rev = int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0
+                c_out = compact_history_tiered(
+                    llm_messages,
+                    model=model,
+                    context_window=context_window,
+                    max_output_tokens=max_tokens,
+                    active_plan=cur_plan,
+                    checkpoint_revision=init_rev + 1,
+                    summarizer_fn=sync_summarizer,
+                )
+                em_compacted = False
+                if c_out.compacted:
+                    llm_messages = c_out.history
+                    if c_out.compacted_messages > 0 and c_out.summary_text:
+                        auto_compaction_rec.update({
+                            'revision': init_rev + 1,
+                            'summary_text': c_out.summary_text,
+                            'compacted_message_count': c_out.compacted_messages,
+                            'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                            'tokens_before': c_out.tokens_before,
+                            'tokens_after': c_out.tokens_after,
+                            'mode': c_out.mode,
+                            'tier': c_out.tier,
+                            'emergency': False,
+                            'step_idx': 1,
+                            'anchor_index': c_out.anchor_index,
+                        })
+                    _emit_observer(event_observer, {
+                        'kind': 'context.compacted',
+                        'step': 1,
+                        'tier': c_out.tier,
+                        'mode': c_out.mode,
+                        'compacted_messages': c_out.compacted_messages,
+                        'tokens_before': c_out.tokens_before,
+                        'tokens_after': c_out.tokens_after,
+                    })
                 req = LlmCompletionRequest(
                     model=model,
                     messages=tuple(llm_messages),
                     max_tokens=max_tokens,
                     temperature=temperature,
                 )
-                result = self.execute_turn(
-                    caller_tenant_id=c_tenant,
-                    caller_principal_id=c_principal,
-                    grant_id=gid,
-                    work_order_id=wid,
-                    request=req,
+                try:
+                    result = self.execute_turn(
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        grant_id=gid,
+                        work_order_id=wid,
+                        request=req,
+                    )
+                except Exception as exc:
+                    if is_context_length_error(str(exc)):
+                        em_out = compact_history_tiered(
+                            llm_messages,
+                            model=model,
+                            context_window=context_window,
+                            max_output_tokens=max_tokens,
+                            active_plan=cur_plan,
+                            emergency=True,
+                            checkpoint_revision=init_rev + 1,
+                            summarizer_fn=None,
+                        )
+                        if em_out.compacted:
+                            em_compacted = True
+                            llm_messages = em_out.history
+                            if em_out.compacted_messages > 0 and em_out.summary_text:
+                                auto_compaction_rec.update({
+                                    'revision': init_rev + 1,
+                                    'summary_text': em_out.summary_text,
+                                    'compacted_message_count': em_out.compacted_messages,
+                                    'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                    'tokens_before': em_out.tokens_before,
+                                    'tokens_after': em_out.tokens_after,
+                                    'mode': em_out.mode,
+                                    'tier': 'L3_emergency',
+                                    'emergency': True,
+                                    'step_idx': 1,
+                                    'anchor_index': em_out.anchor_index,
+                                })
+                            _emit_observer(event_observer, {
+                                'kind': 'context.compacted',
+                                'step': 1,
+                                'tier': 'L3_emergency',
+                                'trigger': 'overflow_recovery',
+                                'mode': em_out.mode,
+                                'compacted_messages': em_out.compacted_messages,
+                                'tokens_before': em_out.tokens_before,
+                                'tokens_after': em_out.tokens_after,
+                            })
+                            req = LlmCompletionRequest(
+                                model=model,
+                                messages=tuple(llm_messages),
+                                max_tokens=max_tokens,
+                                temperature=temperature,
+                            )
+                            result = self.execute_turn(
+                                caller_tenant_id=c_tenant,
+                                caller_principal_id=c_principal,
+                                grant_id=gid,
+                                work_order_id=wid,
+                                request=req,
+                            )
+                        else:
+                            raise
+                    else:
+                        raise
+                pt = ((result.get('response') or {}).get('usage') or {}).get('prompt_tokens')
+                result = dict(
+                    result,
+                    context_budget=compute_context_budget(
+                        llm_messages,
+                        model=model,
+                        context_window=context_window,
+                        max_output_tokens=max_tokens,
+                        actual_prompt_tokens=pt if isinstance(pt, int) else None,
+                        checkpoint_active=checkpoint_applied or c_out.compacted or em_compacted,
+                        checkpoint_revision=auto_compaction_rec.get('revision', init_rev),
+                    ).to_dict(),
                 )
                 assistant_content = result['response'].get('content', '')
                 if assistant_content:
@@ -2301,6 +2687,26 @@ class GovernedAgentLlmRunner:
                     if _accepts_kwarg(cas_fn, 'execution_id'):
                         cas_kwargs['execution_id'] = session_exec_id
                     cas_res = cas_fn(**cas_kwargs)
+                    if callable(checkpoint_saver) and auto_compaction_rec.get('summary_text'):
+                        try:
+                            sys_off = 1 if sess['system_prompt'] else 0
+                            a_idx = int(auto_compaction_rec.get('anchor_index', -1)) - sys_off
+                            anchor_eid = ''
+                            if 0 <= a_idx < len(prior_rows):
+                                row_cand = prior_rows[a_idx]
+                                if row_cand.get('_is_checkpoint') and branch_checkpoint:
+                                    anchor_eid = str(branch_checkpoint.get('anchor_entry_id') or '')
+                                else:
+                                    anchor_eid = str(row_cand.get('entry_id') or '')
+                            elif prior_rows and not prior_rows[-1].get('_is_checkpoint'):
+                                anchor_eid = str(prior_rows[-1].get('entry_id') or '')
+                            if anchor_eid:
+                                checkpoint_saver({
+                                    **auto_compaction_rec,
+                                    'anchor_entry_id': anchor_eid,
+                                })
+                        except Exception:
+                            pass
                     return dict(
                         result,
                         session_id=sid,
@@ -2348,6 +2754,11 @@ class GovernedAgentLlmRunner:
         cancel_event: Optional[threading.Event] = None,
         run_id: Optional[str] = None,
         event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
+        context_window: Optional[int] = None,
+        active_plan_getter: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+        branch_checkpoint: Optional[Dict[str, Any]] = None,
+        checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
+        use_llm_compaction: bool = True,
     ) -> Iterator[AgentEvent]:
         """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
@@ -2412,6 +2823,7 @@ class GovernedAgentLlmRunner:
                     if is_tree
                     else s_store.list_session_messages(sid)
                 )
+                prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
                 last_user_idx = -1
                 for idx, row in enumerate(prior_rows):
                     if row.get('role') == 'user':
@@ -2491,6 +2903,22 @@ class GovernedAgentLlmRunner:
 
         try:
             invalid_tc_recoveries = 0
+            overflow_recoveries = 0
+            calibration_ratio = 1.0
+            last_prompt_tokens: Optional[int] = None
+            compaction_rev = int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0
+            stream_auto_compaction: Dict[str, Any] = {}
+            stream_summarizer = (
+                self._make_governed_compaction_summarizer(
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    grant_id=gid,
+                    work_order_id=wid,
+                    model=model,
+                )
+                if use_llm_compaction
+                else None
+            )
             guard = ToolExecutionGuard()
             yield AgentEvent(
                 event_type='agent_start',
@@ -2506,23 +2934,60 @@ class GovernedAgentLlmRunner:
                     aborted = True
                     return
 
-                history, compacted_n = compact_agent_history(history)
-                if compacted_n > 0:
+                cur_plan = active_plan_getter() if callable(active_plan_getter) else None
+                c_out = compact_history_tiered(
+                    history,
+                    model=model,
+                    context_window=context_window,
+                    max_output_tokens=max_tokens,
+                    tools=tools,
+                    actual_prompt_tokens=last_prompt_tokens,
+                    calibration_ratio=calibration_ratio,
+                    active_plan=cur_plan,
+                    checkpoint_revision=compaction_rev + 1,
+                    summarizer_fn=stream_summarizer,
+                )
+                if c_out.compacted:
+                    history = c_out.history
+                    if c_out.compacted_messages > 0:
+                        compaction_rev += 1
+                        if c_out.summary_text:
+                            stream_auto_compaction.update({
+                                'revision': compaction_rev,
+                                'summary_text': c_out.summary_text,
+                                'compacted_message_count': c_out.compacted_messages,
+                                'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                                'tokens_before': c_out.tokens_before,
+                                'tokens_after': c_out.tokens_after,
+                                'mode': c_out.mode,
+                                'tier': c_out.tier,
+                                'emergency': False,
+                                'step_idx': step_idx,
+                                'anchor_index': c_out.anchor_index,
+                            })
+                    last_prompt_tokens = None
+                    compact_ev_payload = {
+                        'run_id': eff_run_id,
+                        'tier': c_out.tier,
+                        'mode': c_out.mode,
+                        'checkpoint_revision': compaction_rev,
+                        'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                        'compacted_messages': c_out.compacted_messages,
+                        'tokens_before': c_out.tokens_before,
+                        'tokens_after': c_out.tokens_after,
+                        'retained_messages': len(history),
+                        'fallback_reason': c_out.fallback_reason,
+                        'context_budget': c_out.budget_after.to_dict() if c_out.budget_after else None,
+                    }
                     _emit_observer(event_observer, {
                         'kind': 'context.compacted',
-                        'run_id': eff_run_id,
                         'step': step_idx,
-                        'compacted_messages': compacted_n,
-                        'retained_messages': len(history),
+                        **compact_ev_payload,
                     })
                     yield AgentEvent(
                         event_type='context_compacted',
                         seq=seq,
-                        payload={
-                            'run_id': eff_run_id,
-                            'compacted_messages': compacted_n,
-                            'retained_messages': len(history),
-                        },
+                        payload=compact_ev_payload,
                     )
                     seq += 1
 
@@ -2538,81 +3003,163 @@ class GovernedAgentLlmRunner:
                         history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{wrapup_note}')
                     else:
                         history.append(LlmMessage(role='user', content=wrapup_note))
-                req = LlmCompletionRequest(
-                    model=model,
-                    messages=tuple(history),
-                    max_tokens=max_tokens,
-                    temperature=temperature,
-                    tenant_id=c_tenant,
-                    work_order_id=wid,
-                    tools=step_tools,
-                )
+
                 step_turn_res: Optional[dict] = None
                 step_err: Optional[str] = None
                 recovered_invalid_tc = False
-                for tev in self.stream_turn(
-                    caller_tenant_id=c_tenant,
-                    caller_principal_id=c_principal,
-                    grant_id=gid,
-                    work_order_id=wid,
-                    request=req,
-                    cancel_event=ev_cancel,
-                    run_id=f'{eff_run_id}-s{step_idx}',
-                    parent_run_id=eff_run_id,
-                ):
-                    if tev.event_type == 'turn_end':
-                        step_turn_res = (tev.payload or {}).get('turn_result')
-                        last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
-                        sanitized_payload = dict(tev.payload or {})
-                        sanitized_payload.pop('internal_reasoning_content', None)
-                        yield AgentEvent(
-                            event_type=tev.event_type,
-                            turn_id=tev.turn_id,
-                            execution_id=tev.execution_id,
-                            seq=tev.seq,
-                            payload=sanitized_payload,
-                        )
-                    elif tev.event_type in ('error', 'cancelled'):
-                        step_err = str((tev.payload or {}).get('error') or tev.event_type)
-                        can_recover_tc = (
-                            tev.event_type == 'error'
-                            and step_err.startswith('llm-provider-invalid-tool-calls')
-                            and bool(step_tools)
-                            and step_idx < steps_limit
-                            and invalid_tc_recoveries < 2
-                        )
-                        if can_recover_tc:
-                            invalid_tc_recoveries += 1
-                            recovered_invalid_tc = True
-                            recovery_note = (
-                                '[System] Your previous tool call arguments were truncated or invalid JSON '
-                                '(likely exceeded max_tokens). Keep each tool call compact: for large files '
-                                'such as HTML/SVG reports, write a concise Python generator script using '
-                                'sandbox_python rather than passing a huge inline file string, then continue.'
-                            )
-                            if history and history[-1].role == 'user':
-                                history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
-                            else:
-                                history.append(LlmMessage(role='user', content=recovery_note))
+                for _attempt in range(2):
+                    est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
+                    req = LlmCompletionRequest(
+                        model=model,
+                        messages=tuple(history),
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        tools=step_tools,
+                    )
+                    step_turn_res = None
+                    step_err = None
+                    recovered_invalid_tc = False
+                    recovered_overflow = False
+                    for tev in self.stream_turn(
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        grant_id=gid,
+                        work_order_id=wid,
+                        request=req,
+                        cancel_event=ev_cancel,
+                        run_id=f'{eff_run_id}-s{step_idx}' + (f'-r{_attempt}' if _attempt > 0 else ''),
+                        parent_run_id=eff_run_id,
+                    ):
+                        if tev.event_type == 'turn_end':
+                            step_turn_res = (tev.payload or {}).get('turn_result')
+                            last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                            sanitized_payload = dict(tev.payload or {})
+                            sanitized_payload.pop('internal_reasoning_content', None)
                             yield AgentEvent(
-                                event_type='tool_call_recovered',
+                                event_type=tev.event_type,
                                 turn_id=tev.turn_id,
                                 execution_id=tev.execution_id,
-                                seq=seq,
-                                payload={
-                                    'run_id': eff_run_id,
-                                    'step': step_idx,
-                                    'recovery_attempt': invalid_tc_recoveries,
-                                    'reason': 'invalid-or-truncated-tool-call-json',
-                                },
+                                seq=tev.seq,
+                                payload=sanitized_payload,
                             )
-                            seq += 1
-                            break
-                        yield tev
-                        aborted = True
-                        return
-                    else:
-                        yield tev
+                        elif tev.event_type in ('error', 'cancelled'):
+                            step_err = str((tev.payload or {}).get('error') or tev.event_type)
+                            if (
+                                tev.event_type == 'error'
+                                and is_context_length_error(step_err)
+                                and overflow_recoveries < 1
+                            ):
+                                overflow_recoveries += 1
+                                cur_plan_em = active_plan_getter() if callable(active_plan_getter) else None
+                                em_out = compact_history_tiered(
+                                    history,
+                                    model=model,
+                                    context_window=context_window,
+                                    max_output_tokens=max_tokens,
+                                    tools=step_tools,
+                                    calibration_ratio=calibration_ratio,
+                                    active_plan=cur_plan_em,
+                                    emergency=True,
+                                    checkpoint_revision=compaction_rev + 1,
+                                    summarizer_fn=None,
+                                )
+                                if em_out.compacted:
+                                    history = em_out.history
+                                    if em_out.compacted_messages > 0:
+                                        compaction_rev += 1
+                                        if em_out.summary_text:
+                                            stream_auto_compaction.update({
+                                                'revision': compaction_rev,
+                                                'summary_text': em_out.summary_text,
+                                                'compacted_message_count': em_out.compacted_messages,
+                                                'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                                'tokens_before': em_out.tokens_before,
+                                                'tokens_after': em_out.tokens_after,
+                                                'mode': em_out.mode,
+                                                'tier': 'L3_emergency',
+                                                'emergency': True,
+                                                'step_idx': step_idx,
+                                                'anchor_index': em_out.anchor_index,
+                                            })
+                                    last_prompt_tokens = None
+                                    recovered_overflow = True
+                                    em_payload = {
+                                        'run_id': eff_run_id,
+                                        'tier': 'L3_emergency',
+                                        'mode': em_out.mode,
+                                        'trigger': 'overflow_recovery',
+                                        'checkpoint_revision': compaction_rev,
+                                        'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                        'compacted_messages': em_out.compacted_messages,
+                                        'tokens_before': em_out.tokens_before,
+                                        'tokens_after': em_out.tokens_after,
+                                        'retained_messages': len(history),
+                                        'context_budget': em_out.budget_after.to_dict() if em_out.budget_after else None,
+                                    }
+                                    _emit_observer(event_observer, {
+                                        'kind': 'context.compacted',
+                                        'step': step_idx,
+                                        **em_payload,
+                                    })
+                                    yield AgentEvent(
+                                        event_type='context_compacted',
+                                        seq=seq,
+                                        payload=em_payload,
+                                    )
+                                    seq += 1
+                                    break
+                            can_recover_tc = (
+                                tev.event_type == 'error'
+                                and step_err.startswith('llm-provider-invalid-tool-calls')
+                                and bool(step_tools)
+                                and step_idx < steps_limit
+                                and invalid_tc_recoveries < 2
+                            )
+                            if can_recover_tc:
+                                invalid_tc_recoveries += 1
+                                recovered_invalid_tc = True
+                                recovery_note = (
+                                    '[System] Your previous tool call arguments were truncated or invalid JSON '
+                                    '(likely exceeded max_tokens). Keep each tool call compact: for large files '
+                                    'such as HTML/SVG reports, write a concise Python generator script using '
+                                    'sandbox_python rather than passing a huge inline file string, then continue.'
+                                )
+                                if history and history[-1].role == 'user':
+                                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
+                                else:
+                                    history.append(LlmMessage(role='user', content=recovery_note))
+                                last_prompt_tokens = None
+                                yield AgentEvent(
+                                    event_type='tool_call_recovered',
+                                    turn_id=tev.turn_id,
+                                    execution_id=tev.execution_id,
+                                    seq=seq,
+                                    payload={
+                                        'run_id': eff_run_id,
+                                        'step': step_idx,
+                                        'recovery_attempt': invalid_tc_recoveries,
+                                        'reason': 'invalid-or-truncated-tool-call-json',
+                                    },
+                                )
+                                seq += 1
+                                break
+                            yield tev
+                            aborted = True
+                            return
+                        else:
+                            yield tev
+                    if recovered_overflow:
+                        continue
+                    if step_turn_res is not None:
+                        pt = ((step_turn_res.get('response') or {}).get('usage') or {}).get('prompt_tokens')
+                        if isinstance(pt, int) and pt > 0 and est_before_call > 0:
+                            last_prompt_tokens = pt
+                            raw_ratio = pt / float(est_before_call)
+                            if 0.3 <= raw_ratio <= 3.5:
+                                calibration_ratio = 0.5 * calibration_ratio + 0.5 * raw_ratio
+                    break
 
                 if recovered_invalid_tc:
                     continue
@@ -2659,6 +3206,7 @@ class GovernedAgentLlmRunner:
                     validated.append((tc, args_obj, _canonical_digest(args_obj)))
 
                 keep_reasoning = last_internal_reasoning if compat.reasoning_replay in ('same_turn', 'required_for_tool_continuation') else ''
+                last_prompt_tokens = None
                 history.append(
                     LlmMessage(
                         role='assistant',
@@ -2772,7 +3320,12 @@ class GovernedAgentLlmRunner:
                             turn_id=turn_id_claims,
                             execution_id=exec_id_claims,
                             seq=seq,
-                            payload={'call_id': tc.call_id, 'tool_name': tc.name},
+                            payload={
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'args_preview': _summarize_tool_call_args(tc.name, args_obj),
+                                'step': step_idx,
+                            },
                         )
                         seq += 1
 
@@ -2882,6 +3435,8 @@ class GovernedAgentLlmRunner:
                             'tool_name': tc.name,
                             'result_digest': res_digest,
                             'output': bounded_preview,
+                            'ok': bool(tool_res.get('ok', True)),
+                            'step': step_idx,
                         },
                     )
                     seq += 1
@@ -3005,6 +3560,26 @@ class GovernedAgentLlmRunner:
                         'active_leaf_id': cas_res['active_leaf_id'],
                         'message_count': int(cas_res['active_path_count']),
                     }
+                    if callable(checkpoint_saver) and stream_auto_compaction.get('summary_text'):
+                        try:
+                            sys_off = 1 if sess['system_prompt'] else 0
+                            a_idx = int(stream_auto_compaction.get('anchor_index', -1)) - sys_off
+                            anchor_eid = ''
+                            if 0 <= a_idx < len(prior_rows):
+                                row_cand = prior_rows[a_idx]
+                                if row_cand.get('_is_checkpoint') and branch_checkpoint:
+                                    anchor_eid = str(branch_checkpoint.get('anchor_entry_id') or '')
+                                else:
+                                    anchor_eid = str(row_cand.get('entry_id') or '')
+                            elif prior_rows and not prior_rows[-1].get('_is_checkpoint'):
+                                anchor_eid = str(prior_rows[-1].get('entry_id') or '')
+                            if anchor_eid:
+                                checkpoint_saver({
+                                    **stream_auto_compaction,
+                                    'anchor_entry_id': anchor_eid,
+                                })
+                        except Exception:
+                            pass
                 else:
                     cnt = s_store.append_session_messages(session_id=sid, tenant_id=self._tenant_id, messages=new_entries)
                     sess_meta = {'session_id': sid, 'message_count': cnt}
@@ -3028,6 +3603,17 @@ class GovernedAgentLlmRunner:
                 )
             except Exception:
                 pass
+            final_ctx_budget = compute_context_budget(
+                history,
+                model=model,
+                context_window=context_window,
+                max_output_tokens=max_tokens,
+                tools=tools,
+                actual_prompt_tokens=last_prompt_tokens,
+                calibration_ratio=calibration_ratio,
+                checkpoint_active=checkpoint_applied or compaction_rev > 0,
+                checkpoint_revision=compaction_rev,
+            )
             yield AgentEvent(
                 event_type='agent_end',
                 turn_id=final_turn_res['turn_id'] if final_turn_res else '',
@@ -3037,6 +3623,7 @@ class GovernedAgentLlmRunner:
                     'run_id': eff_run_id,
                     'session': sess_meta,
                     'turn_result': final_turn_res,
+                    'context_budget': final_ctx_budget.to_dict(),
                 },
             )
         except Exception as exc:

@@ -5,6 +5,7 @@ import { GitFork } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { formatToolResultHuman, getToolDisplayName } from '@/lib/workspace/toolPresentation';
 import { cn } from '@/lib/utils';
 
 export interface BranchTreeEntry {
@@ -34,7 +35,7 @@ export function BranchTreeGraph({
   canSwitch: boolean;
   onSwitchBranch: (entryId: string | null) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const orderedNodes = useMemo<TreeNode[]>(() => {
     if (entries.length === 0) return [];
     const byId = new Map<string, BranchTreeEntry>();
@@ -82,17 +83,37 @@ export function BranchTreeGraph({
 
   if (orderedNodes.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+      <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
         {t('tree.empty')}
       </div>
     );
   }
 
   return (
-    <div className="max-h-80 space-y-2 overflow-y-auto pr-0.5">
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
       {orderedNodes.map(({ entry, depth, childCount, onActivePath }) => {
         const isActiveLeaf = entry.entry_id === activeLeafId;
         const isForkPoint = childCount > 1;
+        const roleLabel =
+          entry.role === 'user'
+            ? t('workspace.role.user')
+            : entry.role === 'assistant'
+              ? t('workspace.role.assistant')
+              : entry.role === 'tool'
+                ? entry.tool_name
+                  ? getToolDisplayName(entry.tool_name, locale)
+                  : t('workspace.role.tool')
+                : entry.role;
+        let previewText = (entry.content ?? '').trim();
+        if (entry.role === 'tool' && previewText) {
+          let parsed: unknown = previewText;
+          try {
+            parsed = JSON.parse(previewText);
+          } catch {
+            // keep string
+          }
+          previewText = formatToolResultHuman(entry.tool_name || 'tool', parsed, locale).summary;
+        }
         return (
           <div
             key={entry.entry_id}
@@ -107,7 +128,7 @@ export function BranchTreeGraph({
             )}
           >
             <div className="flex items-center justify-between gap-1.5">
-              <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-foreground">
                 <span
                   className={cn(
                     'size-2 shrink-0 rounded-full',
@@ -118,8 +139,9 @@ export function BranchTreeGraph({
                         : 'bg-muted-foreground/40',
                   )}
                 />
-                <span className="truncate">
-                  {entry.role} · {entry.entry_id.slice(0, 8)}
+                <span className="truncate">{roleLabel}</span>
+                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                  {entry.entry_id.slice(0, 8)}
                 </span>
                 {isForkPoint && (
                   <Badge variant="secondary" className="px-1 py-0 text-[10px]">
@@ -146,8 +168,10 @@ export function BranchTreeGraph({
                 )
               )}
             </div>
-            {entry.content && (
-              <div className="mt-1.5 truncate text-[11px] text-muted-foreground">{entry.content}</div>
+            {previewText && (
+              <div className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                {previewText}
+              </div>
             )}
           </div>
         );

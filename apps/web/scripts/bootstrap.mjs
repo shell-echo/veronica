@@ -246,6 +246,11 @@ async function main() {
     );
   }
 
+  const hasLiveDeepSeek = Boolean(process.env.DEEPSEEK_API_KEY && process.env.DEEPSEEK_API_KEY.trim());
+  const defaultAllowedModels = hasLiveDeepSeek
+    ? ['deepseek-chat', 'deepseek-reasoner', 'gpt-4o-mini', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1']
+    : ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'];
+
   for (const [grantId, principal] of [
     ['grant-plat-admin', 'plat-admin'],
     ['grant-alice', 'alice'],
@@ -257,15 +262,18 @@ async function main() {
       {
         grant_id: grantId,
         principal_id: principal,
-        allowed_models: ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'],
-        budget_token_limit: 20000,
-        max_tokens_per_call: 512,
+        allowed_models: defaultAllowedModels,
+        budget_token_limit: hasLiveDeepSeek ? 5000000 : 20000,
+        max_tokens_per_call: hasLiveDeepSeek ? 4096 : 512,
       },
       { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
     );
   }
 
   console.log('[bootstrap] Seeding demo model providers and role-based model offerings...');
+  const stubModels = hasLiveDeepSeek
+    ? ['gpt-4o-mini', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1']
+    : ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'];
   await signedPost(
     hmacSecret,
     '/v1/platform/providers',
@@ -273,13 +281,72 @@ async function main() {
       provider_id: 'demo-stub-primary',
       display_name: 'Veronica Local Deterministic Stub',
       provider_kind: 'stub',
-      models: ['gpt-4o-mini', 'deepseek-chat', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1'],
+      models: stubModels,
       enabled: true,
     },
     { 'X-Veronica-Principal-Id': 'plat-admin' },
   );
 
-  for (const offering of [
+  if (hasLiveDeepSeek) {
+    console.log('[bootstrap] Detected DEEPSEEK_API_KEY in env -> registering live DeepSeek provider...');
+    await signedPost(
+      hmacSecret,
+      '/v1/platform/providers',
+      {
+        provider_id: 'deepseek-official',
+        display_name: 'DeepSeek Official API',
+        provider_kind: 'openai_compat',
+        base_url: 'https://api.deepseek.com/v1',
+        api_key_env_var: 'DEEPSEEK_API_KEY',
+        models: ['deepseek-chat', 'deepseek-reasoner'],
+        enabled: true,
+      },
+      { 'X-Veronica-Principal-Id': 'plat-admin' },
+    );
+  }
+
+  const seededOfferings = [
+    ...(hasLiveDeepSeek
+      ? [
+          {
+            offering_id: 'off-deepseek-chat-live',
+            provider_id: 'deepseek-official',
+            model_id: 'deepseek-chat',
+            display_name: 'DeepSeek Chat (Live)',
+            model_role: 'text_chat',
+            priority: 1,
+            context_window: 64000,
+            tier: 'balanced',
+            cost_per_1k_tokens: 0.0004,
+            latency_ms_p50: 850,
+          },
+          {
+            offering_id: 'off-deepseek-reasoner-live',
+            provider_id: 'deepseek-official',
+            model_id: 'deepseek-reasoner',
+            display_name: 'DeepSeek Reasoner (Live)',
+            model_role: 'text_chat',
+            priority: 5,
+            context_window: 64000,
+            tier: 'frontier',
+            cost_per_1k_tokens: 0.002,
+            latency_ms_p50: 1800,
+          },
+        ]
+      : [
+          {
+            offering_id: 'off-deepseek-chat-fallback',
+            provider_id: 'demo-stub-primary',
+            model_id: 'deepseek-chat',
+            display_name: 'DeepSeek Chat Economy Fallback',
+            model_role: 'text_chat',
+            priority: 20,
+            context_window: 64000,
+            tier: 'economy',
+            cost_per_1k_tokens: 0.0004,
+            latency_ms_p50: 260,
+          },
+        ]),
     {
       offering_id: 'off-gpt4o-mini-chat',
       provider_id: 'demo-stub-primary',
@@ -291,18 +358,6 @@ async function main() {
       tier: 'balanced',
       cost_per_1k_tokens: 0.0015,
       latency_ms_p50: 380,
-    },
-    {
-      offering_id: 'off-deepseek-chat-fallback',
-      provider_id: 'demo-stub-primary',
-      model_id: 'deepseek-chat',
-      display_name: 'DeepSeek Chat Economy Fallback',
-      model_role: 'text_chat',
-      priority: 20,
-      context_window: 64000,
-      tier: 'economy',
-      cost_per_1k_tokens: 0.0004,
-      latency_ms_p50: 260,
     },
     {
       offering_id: 'off-vision-pro',
@@ -342,7 +397,8 @@ async function main() {
       latency_ms_p50: 2400,
       allow_tool_calls: false,
     },
-  ]) {
+  ];
+  for (const offering of seededOfferings) {
     await signedPost(
       hmacSecret,
       '/v1/platform/model-offerings',

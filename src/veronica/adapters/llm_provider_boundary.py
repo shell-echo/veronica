@@ -695,6 +695,26 @@ def _build_normalized_response(
     )
 
 
+_HTTP_OVERFLOW_HINTS = (
+    'context_length_exceeded',
+    'maximum context length',
+    'prompt is too long',
+    'too many tokens',
+    'context window',
+    'token limit exceeded',
+    'input is too long',
+)
+
+
+def _format_http_provider_error(status_code: int, raw_body: bytes) -> str:
+    """Classify verified 4xx context-overflow rejections without reflecting raw body/secrets."""
+    if status_code in (400, 413, 422) and raw_body:
+        text = raw_body[:4096].decode('utf-8', errors='replace').lower()
+        if any(hint in text for hint in _HTTP_OVERFLOW_HINTS):
+            return f'llm-provider-http-error:{status_code}:context_length_exceeded'
+    return f'llm-provider-http-error:{status_code}'
+
+
 class OpenAICompatibleHttpAdapter:
     """Pure-stdlib OpenAI-compatible `/chat/completions` HTTP adapter."""
 
@@ -775,8 +795,12 @@ class OpenAICompatibleHttpAdapter:
             raise
         except urlerror.HTTPError as exc:
             code = exc.code
+            try:
+                err_body = exc.read(4096) or b''
+            except Exception:
+                err_body = b''
             exc.close()
-            raise LlmProviderError(f'llm-provider-http-error:{code}') from None
+            raise LlmProviderError(_format_http_provider_error(code, err_body)) from None
         except Exception as exc:
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
@@ -878,9 +902,13 @@ class OpenAICompatibleHttpAdapter:
                 raise LlmProviderError(f'llm-provider-redirect-rejected:{code}')
             if resp.status >= 400:
                 code = resp.status
+                try:
+                    err_body = resp.read(4096) or b''
+                except Exception:
+                    err_body = b''
                 resp.close()
                 conn.close()
-                raise LlmProviderError(f'llm-provider-http-error:{code}')
+                raise LlmProviderError(_format_http_provider_error(code, err_body))
             return conn, resp
         except LlmProviderError:
             raise

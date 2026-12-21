@@ -281,18 +281,23 @@ export function SkillLaunchpad({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs font-semibold text-foreground">
+                        <span className="truncate text-[12px] font-semibold tracking-tight text-foreground">
                           {resolveLocalizedText(skill.name, locale)}
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{skill.slashCommand}</span>
+                        <span className="shrink-0 rounded bg-muted/80 px-1 py-0 font-mono text-[9.5px] text-muted-foreground">
+                          {skill.slashCommand}
+                        </span>
                       </div>
                     </div>
                   </button>
                   <Button
                     type="button"
-                    variant={active ? 'default' : 'outline'}
+                    variant={active ? 'default' : 'ghost'}
                     size="xs"
-                    className="h-5 shrink-0 px-1.5 text-[10px]"
+                    className={cn(
+                      'h-5 shrink-0 px-1.5 text-[10px]',
+                      !active && 'border border-border/70 text-muted-foreground hover:text-foreground',
+                    )}
                     onClick={() => onSelectSkill(skill)}
                   >
                     {active ? (

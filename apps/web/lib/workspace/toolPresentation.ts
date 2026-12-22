@@ -9,6 +9,9 @@ export interface WorkspaceToolCallRef {
 export interface WorkspaceSessionMessage {
   role: string;
   content: string;
+  entry_id?: string;
+  parent_entry_id?: string | null;
+  model?: string;
   tool_call_id?: string;
   tool_name?: string;
   tool_calls?: WorkspaceToolCallRef[];
@@ -109,6 +112,10 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
       return isZh ? '挂载沙箱能力' : 'Attach Sandbox Capability';
     case 'sandbox_browser_open':
       return isZh ? '打开沙箱浏览器' : 'Open Sandbox Browser';
+    case 'sandbox_browser_snapshot':
+      return isZh ? '观察浏览器页面' : 'Inspect Browser Page';
+    case 'sandbox_browser_action':
+      return isZh ? '操作沙箱浏览器' : 'Interact with Browser';
     case 'update_plan':
       return isZh ? '更新执行计划' : 'Update Plan';
     default:
@@ -159,6 +166,29 @@ export function summarizeToolArgsFromJson(toolName: string, argumentsJson: strin
   }
   if (toolName === 'sandbox_browser_open') {
     return typeof obj.url === 'string' ? clipText(obj.url, 90) : '';
+  }
+  if (toolName === 'sandbox_browser_snapshot') {
+    const scope = typeof obj.scope === 'string' ? obj.scope : 'viewport';
+    return locale === 'zh-CN' ? `页面快照 (${scope})` : `snapshot (${scope})`;
+  }
+  if (toolName === 'sandbox_browser_action') {
+    const act = obj.action && typeof obj.action === 'object' ? (obj.action as Record<string, unknown>) : obj;
+    const kind = typeof act.kind === 'string' ? act.kind : '';
+    const ref = typeof act.ref === 'number' ? `#${act.ref}` : '';
+    if (kind === 'type') {
+      const len = typeof act.text === 'string' ? act.text.length : typeof act.text_length === 'number' ? act.text_length : 0;
+      return locale === 'zh-CN' ? `输入文本 ${ref}（${len} 字符）` : `type ${ref} (${len} chars)`;
+    }
+    if (kind === 'click') return locale === 'zh-CN' ? `点击元素 ${ref}` : `click ${ref}`;
+    if (kind === 'scroll') {
+      const dir = act.direction === 'up' ? (locale === 'zh-CN' ? '向上' : 'up') : locale === 'zh-CN' ? '向下' : 'down';
+      return locale === 'zh-CN' ? `${dir}滚动` : `scroll ${dir}`;
+    }
+    if (kind === 'press') return locale === 'zh-CN' ? `按键 ${String(act.key ?? '')}` : `press ${String(act.key ?? '')}`;
+    if (kind === 'extract') return locale === 'zh-CN' ? '提取页面内容' : 'extract page text';
+    if (kind === 'back') return locale === 'zh-CN' ? '返回上一页' : 'navigate back';
+    if (kind === 'switch_tab') return locale === 'zh-CN' ? `切换标签 ${String(act.target_tab_id ?? '')}` : `switch tab ${String(act.target_tab_id ?? '')}`;
+    return kind;
   }
   if (toolName === 'update_plan') {
     const goal = typeof obj.goal === 'string' ? obj.goal.trim() : '';
@@ -354,19 +384,37 @@ export function formatToolResultHuman(
     };
   }
 
-  if (toolName === 'sandbox_browser_open') {
+  if (toolName === 'sandbox_browser_open' || toolName === 'sandbox_browser_snapshot' || toolName === 'sandbox_browser_action') {
     const title = typeof obj.title === 'string' ? obj.title.trim() : '';
     const url = typeof obj.url === 'string' ? obj.url.trim() : '';
-    const excerpt = typeof obj.text_excerpt === 'string' ? obj.text_excerpt.trim() : '';
+    const excerpt =
+      typeof obj.extracted_text === 'string' && obj.extracted_text.trim()
+        ? obj.extracted_text.trim()
+        : typeof obj.text_excerpt === 'string'
+          ? obj.text_excerpt.trim()
+          : typeof obj.visible_text === 'string'
+            ? obj.visible_text.trim()
+            : '';
     if (!ok) {
+      const errCode = typeof obj.error === 'string' ? obj.error : '';
+      if (errCode === 'CAPTCHA_REQUIRED' || errCode === 'AUTH_REQUIRED' || obj.human_takeover_required === true) {
+        return {
+          status: 'error',
+          summary: isZh ? '检测到安全验证或登录限制，请点击「接管控制」人工完成' : 'Verification or login required — take over control to continue',
+        };
+      }
       return {
         status: 'error',
-        summary: typeof obj.error === 'string' ? clipText(obj.error, 92) : isZh ? '浏览器打开失败' : 'Browser open failed',
+        summary: errCode ? clipText(errCode, 92) : isZh ? '浏览器操作失败' : 'Browser operation failed',
       };
     }
+    const elemsCount = Array.isArray(obj.elements) ? obj.elements.length : 0;
+    const countSuffix = elemsCount > 0 ? (isZh ? ` · ${elemsCount} 个交互元素` : ` · ${elemsCount} elements`) : '';
     return {
       status: 'success',
-      summary: title ? `${clipText(title, 56)}${url ? ` · ${clipText(url, 36)}` : ''}` : clipText(url || (isZh ? '已打开页面' : 'Page loaded'), 80),
+      summary: title
+        ? `${clipText(title, 52)}${countSuffix}`
+        : clipText(url || (isZh ? '页面已更新' : 'Page updated'), 76) + countSuffix,
       detailText: excerpt || undefined,
     };
   }

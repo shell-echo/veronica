@@ -103,19 +103,19 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
     <div
       className={cn(
         'flex min-h-screen flex-col bg-background text-foreground',
-        lockViewport && 'lg:h-dvh lg:min-h-0 lg:overflow-hidden',
+        lockViewport && 'h-dvh min-h-0 overflow-hidden',
       )}
     >
       {/* Top Bar */}
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div
           className={cn(
-            'mx-auto flex max-w-[1760px] items-center justify-between gap-4 px-4 lg:px-5',
+            'flex w-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4 lg:px-5',
             lockViewport ? 'h-12' : 'h-14',
           )}
         >
-          <div className="flex items-center gap-5">
-            <Link href="/workspace" className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-5">
+            <Link href="/workspace" className="flex shrink-0 items-center gap-2.5">
               {studioConfig.branding.logoImageUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -128,18 +128,18 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
                   {studioConfig.branding.logoText}
                 </div>
               )}
-              <div className="hidden sm:block">
+              <div className="hidden md:block">
                 <div className="text-sm font-semibold leading-none tracking-tight">
                   {studioConfig.branding.productName}
                 </div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">{t('shell.subtitle')}</div>
+                <div className="mt-0.5 hidden text-[11px] text-muted-foreground xl:block">{t('shell.subtitle')}</div>
               </div>
             </Link>
 
             {sessionInfo.authenticated && (
               <>
-                <Separator orientation="vertical" className="hidden h-5 sm:block" />
-                <nav className="flex items-center gap-1">
+                <Separator orientation="vertical" className="hidden h-5 md:block" />
+                <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
                   {studioConfig.navigation.map((item) => {
                     const active = pathname === item.href || Boolean(pathname?.startsWith(`${item.href}/`));
                     const allPerms = new Set([
@@ -155,14 +155,14 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
                         key={item.id}
                         href={item.href}
                         className={cn(
-                          'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
+                          'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors sm:px-3',
                           active
                             ? 'bg-secondary text-foreground shadow-2xs'
                             : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                         )}
                       >
                         <Icon className="size-3.5" />
-                        {navLabel(item)}
+                        <span>{navLabel(item)}</span>
                       </Link>
                     );
                   })}
@@ -171,8 +171,8 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="hidden items-center gap-1.5 md:flex">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="hidden items-center gap-1.5 lg:flex">
               <div ref={envPopoverRef} className="relative">
                 <button
                   type="button"
@@ -235,20 +235,20 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
                 <span className={cn('size-1.5 rounded-full', healthOk ? 'bg-emerald-500' : 'bg-destructive')} />
                 {healthOk ? t('shell.health.ok') : t('shell.health.offline')}
               </Badge>
-              <Badge variant={readyOk ? 'secondary' : 'warning'} className="font-mono text-[11px]">
+              <Badge variant={readyOk ? 'secondary' : 'warning'} className="hidden font-mono text-[11px] xl:inline-flex">
                 {readyOk ? t('shell.ready.ok') : t('shell.ready.degraded')}
               </Badge>
             </div>
 
             {sessionInfo.authenticated && sessionInfo.session && (
               <>
-                <Separator orientation="vertical" className="mx-1 hidden h-5 md:block" />
-                <div className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs">
-                  <span className="font-mono font-medium text-foreground">{sessionInfo.session.tenantId}</span>
+                <Separator orientation="vertical" className="mx-1 hidden h-5 lg:block" />
+                <div className="hidden max-w-[180px] items-center gap-1.5 truncate rounded-md border bg-muted/40 px-2.5 py-1 text-xs sm:flex md:max-w-none">
+                  <span className="truncate font-mono font-medium text-foreground">{sessionInfo.session.tenantId}</span>
                   <span className="text-muted-foreground">/</span>
-                  <span className="font-mono text-muted-foreground">{sessionInfo.session.principalId}</span>
+                  <span className="truncate font-mono text-muted-foreground">{sessionInfo.session.principalId}</span>
                   {(sessionInfo.platformRoles?.length ?? 0) > 0 && (
-                    <Badge variant="outline" className="ml-1 font-mono text-[10px]">
+                    <Badge variant="outline" className="ml-1 hidden font-mono text-[10px] xl:inline-flex">
                       {sessionInfo.platformRoles?.join(', ')}
                     </Badge>
                   )}
@@ -257,6 +257,7 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className="hidden sm:inline-flex"
                   onClick={() => void loadSession()}
                   title={t('shell.refreshSession')}
                 >
@@ -275,7 +276,7 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
               title={t('shell.switchLanguage')}
             >
               <Languages className="size-3.5" />
-              <span>{locale === 'zh-CN' ? '中文' : 'EN'}</span>
+              <span className="hidden sm:inline">{locale === 'zh-CN' ? '中文' : 'EN'}</span>
             </Button>
 
             {/* Theme Mode Switcher (System / Light / Dark) */}
@@ -292,9 +293,9 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
             </Button>
 
             {sessionInfo.authenticated && sessionInfo.session && (
-              <Button type="button" variant="outline" size="sm" onClick={() => void handleLogout()}>
+              <Button type="button" variant="outline" size="sm" className="h-8 px-2 sm:px-3" onClick={() => void handleLogout()}>
                 <LogOut className="size-3.5" />
-                <span className="hidden sm:inline">{t('shell.signOut')}</span>
+                <span className="hidden md:inline">{t('shell.signOut')}</span>
               </Button>
             )}
           </div>
@@ -302,7 +303,7 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
       </header>
 
       {/* Main Content */}
-      <main className={cn('flex-1', lockViewport && 'flex min-h-0 flex-col lg:overflow-hidden')}>
+      <main className={cn('min-w-0 flex-1', lockViewport && 'flex min-h-0 flex-col overflow-hidden')}>
         {!sessionInfo.authenticated ? (
           <LoginGate sessionInfo={sessionInfo} onAuthenticated={loadSession} />
         ) : (

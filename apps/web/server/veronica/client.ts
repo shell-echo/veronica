@@ -156,6 +156,60 @@ export async function veronicaTenantRawRequest(
   };
 }
 
+/**
+ * Zero-buffer streaming proxy for HTTP Range video playback (`200 / 206 / 416`, `GET / HEAD`).
+ * Never reads the entire video file into Node memory.
+ */
+export async function veronicaTenantStreamRequest(
+  identity: BoundTenantIdentity,
+  method: 'GET' | 'HEAD',
+  subPathWithQuery: string,
+  options?: {
+    signal?: AbortSignal;
+    range?: string | null;
+    ifRange?: string | null;
+    extraHeaders?: Record<string, string>;
+  },
+): Promise<Response> {
+  const normalizedSub = subPathWithQuery.startsWith('/') ? subPathWithQuery : `/${subPathWithQuery}`;
+  const upstreamPath = `/v1/tenants/${encodeURIComponent(identity.tenantId)}${normalizedSub}`;
+  const bodyBuf = Buffer.alloc(0);
+
+  const safeExtra: Record<string, string> = {};
+  for (const [k, v] of Object.entries(options?.extraHeaders ?? {})) {
+    const lk = k.trim().toLowerCase();
+    if (lk === 'x-veronica-tenant-id' || lk === 'x-veronica-principal-id') continue;
+    safeExtra[k] = String(v).trim();
+  }
+  const boundHeaders: Record<string, string> = {
+    ...safeExtra,
+    'X-Veronica-Tenant-Id': identity.tenantId,
+    'X-Veronica-Principal-Id': identity.principalId,
+  };
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: 'video/webm, application/octet-stream, application/json',
+    'Accept-Encoding': 'identity',
+  };
+  if (options?.range) headers.Range = options.range;
+  if (options?.ifRange) headers['If-Range'] = options.ifRange;
+
+  return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method,
+    headers,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+}
+
 export async function veronicaPlatformRequest<T = unknown>(
   actorPrincipalId: string,
   method: string,

@@ -158,6 +158,38 @@ class ComputerTimelineStore:
                 CREATE INDEX IF NOT EXISTS idx_computer_assets_sess_created
                     ON computer_assets(session_id, created_at);
 
+                CREATE TABLE IF NOT EXISTS computer_recordings (
+                    recording_id TEXT PRIMARY KEY,
+                    session_id TEXT NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    workspace_id TEXT NOT NULL,
+                    epoch INTEGER NOT NULL DEFAULT 1,
+                    run_id TEXT NOT NULL DEFAULT '',
+                    turn_id TEXT NOT NULL DEFAULT '',
+                    slot TEXT NOT NULL DEFAULT 'full',
+                    surface TEXT NOT NULL DEFAULT 'desktop_display',
+                    state TEXT NOT NULL DEFAULT 'recording',
+                    mime_type TEXT NOT NULL DEFAULT 'video/webm',
+                    codec TEXT NOT NULL DEFAULT 'vp8',
+                    width INTEGER NOT NULL DEFAULT 0,
+                    height INTEGER NOT NULL DEFAULT 0,
+                    duration_ms INTEGER NOT NULL DEFAULT 0,
+                    size_bytes INTEGER NOT NULL DEFAULT 0,
+                    sha256 TEXT NOT NULL DEFAULT '',
+                    etag TEXT NOT NULL DEFAULT '',
+                    complete INTEGER NOT NULL DEFAULT 0,
+                    stop_reason TEXT NOT NULL DEFAULT '',
+                    started_at REAL NOT NULL,
+                    ended_at REAL NOT NULL DEFAULT 0,
+                    media_started_at REAL NOT NULL DEFAULT 0,
+                    rel_path TEXT NOT NULL DEFAULT '',
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_computer_recordings_sess_started
+                    ON computer_recordings(session_id, started_at);
+
                 CREATE TABLE IF NOT EXISTS computer_leases (
                     lease_id TEXT PRIMARY KEY,
                     session_id TEXT NOT NULL,
@@ -738,6 +770,14 @@ class ComputerTimelineStore:
                 'DELETE FROM computer_assets WHERE session_id = ?',
                 (session_id,),
             ).rowcount
+            rec_rows = self._conn.execute(
+                'SELECT recording_id, rel_path, state FROM computer_recordings WHERE session_id = ?',
+                (session_id,),
+            ).fetchall()
+            rec_cnt = self._conn.execute(
+                'DELETE FROM computer_recordings WHERE session_id = ?',
+                (session_id,),
+            ).rowcount
             self._conn.execute('DELETE FROM computer_leases WHERE session_id = ?', (session_id,))
             self._conn.commit()
             failed_disk_paths: List[str] = []
@@ -758,6 +798,16 @@ class ComputerTimelineStore:
                         candidate.unlink()
                 except Exception:
                     failed_disk_paths.append(rel)
+            for rr in rec_rows:
+                rel = str(rr['rel_path'] or '')
+                if not rel:
+                    continue
+                try:
+                    candidate = (self._assets_dir / rel).resolve()
+                    if str(candidate).startswith(str(self._assets_dir) + os.sep) and candidate.exists():
+                        candidate.unlink()
+                except Exception:
+                    failed_disk_paths.append(rel)
             sess_dir = (self._assets_dir / _session_dir_slug(session_id)).resolve()
             if str(sess_dir).startswith(str(self._assets_dir) + os.sep) and sess_dir.exists():
                 try:
@@ -768,9 +818,300 @@ class ComputerTimelineStore:
                 'epoch': new_epoch,
                 'erased_events': int(ev_cnt or 0),
                 'erased_assets': int(asset_cnt or 0),
+                'erased_recordings': int(rec_cnt or 0),
+                'tracked_recording_ids': [str(rr['recording_id']) for rr in rec_rows],
                 'tracked_leases': tracked_leases,
                 'failed_disk_paths': failed_disk_paths,
             }
+
+    # ── Durable Video Recording Archive (Veronica-owned long-term Seekable WebM store) ──
+
+    def upsert_recording(
+        self,
+        *,
+        recording_id: str,
+        session_id: str,
+        principal_id: str,
+        workspace_id: str,
+        run_id: str = '',
+        turn_id: str = '',
+        slot: str = 'full',
+        surface: str = 'desktop_display',
+        state: str = 'recording',
+        started_at: Optional[float] = None,
+        media_started_at: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        now = time.time()
+        st_at = float(started_at if started_at is not None else now)
+        m_st_at = float(media_started_at if media_started_at is not None else st_at)
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT epoch, erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) == 1:
+                raise PermissionError('computer-session-erased')
+            epoch = int(sess['epoch']) if sess is not None else 1
+            self._conn.execute(
+                """
+                INSERT INTO computer_recordings (
+                    recording_id, session_id, tenant_id, principal_id, workspace_id,
+                    epoch, run_id, turn_id, slot, surface, state,
+                    started_at, media_started_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(recording_id) DO UPDATE SET
+                    state = excluded.state,
+                    media_started_at = CASE WHEN excluded.media_started_at > 0 THEN excluded.media_started_at ELSE computer_recordings.media_started_at END,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    recording_id,
+                    session_id,
+                    self._tenant_id,
+                    principal_id,
+                    workspace_id,
+                    epoch,
+                    run_id,
+                    turn_id,
+                    slot,
+                    surface,
+                    state,
+                    st_at,
+                    m_st_at,
+                    now,
+                    now,
+                ),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                'SELECT * FROM computer_recordings WHERE recording_id = ?',
+                (recording_id,),
+            ).fetchone()
+            return dict(row) if row is not None else {}
+
+    def update_recording_clock(
+        self,
+        *,
+        recording_id: str,
+        session_id: str,
+        media_started_at: float,
+    ) -> bool:
+        """Update media_started_at ONLY while the recording is still actively recording (never reverts ready/deleted)."""
+        if not media_started_at or media_started_at <= 0:
+            return False
+        now = time.time()
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET media_started_at = ?, updated_at = ?
+                WHERE recording_id = ? AND session_id = ? AND state = 'recording'
+                """,
+                (float(media_started_at), now, recording_id, session_id),
+            )
+            self._conn.commit()
+            return bool(cur.rowcount and cur.rowcount > 0)
+
+    def allocate_recording_file(self, session_id: str, recording_id: str) -> Tuple[str, str]:
+        """Return (rel_path, abs_path) inside the session's collision-free bounded assets directory."""
+        rid_hash = hashlib.sha256(str(recording_id).encode('utf-8')).hexdigest()[:32]
+        slug = _session_dir_slug(session_id)
+        session_dir = (self._assets_dir / slug).resolve()
+        if not str(session_dir).startswith(str(self._assets_dir) + os.sep):
+            raise ValueError('computer-recording-path-escape')
+        rel_path = f'{slug}/rec_{rid_hash}.webm'
+        abs_path = (self._assets_dir / rel_path).resolve()
+        if not str(abs_path).startswith(str(session_dir) + os.sep):
+            raise ValueError('computer-recording-path-escape')
+        abs_path.parent.mkdir(parents=True, exist_ok=True)
+        return rel_path, str(abs_path)
+
+    def _evict_recordings_over_quota_locked(self, *, keep_recording_id: str) -> None:
+        """Enforce cumulative tenant recording byte budget via FIFO eviction of oldest ready recordings."""
+        raw_cap = os.environ.get('VERONICA_COMPUTER_MAX_RECORDINGS_BYTES', '').strip()
+        try:
+            max_total = int(raw_cap) if raw_cap else 2 * 1024 * 1024 * 1024  # 2 GiB default per tenant
+        except ValueError:
+            max_total = 2 * 1024 * 1024 * 1024
+        if max_total <= 0:
+            return
+        rows = self._conn.execute(
+            """
+            SELECT recording_id, rel_path, size_bytes
+            FROM computer_recordings
+            WHERE state = 'ready' AND size_bytes > 0
+            ORDER BY started_at ASC, created_at ASC
+            """
+        ).fetchall()
+        total = sum(int(r['size_bytes'] or 0) for r in rows)
+        if total <= max_total:
+            return
+        for r in rows:
+            if total <= max_total:
+                break
+            rid = str(r['recording_id'])
+            if rid == keep_recording_id:
+                continue
+            rel = str(r['rel_path'] or '')
+            if rel:
+                try:
+                    cand = (self._assets_dir / rel).resolve()
+                    if str(cand).startswith(str(self._assets_dir) + os.sep) and cand.is_file():
+                        cand.unlink()
+                except OSError:
+                    pass
+            self._conn.execute(
+                "UPDATE computer_recordings SET state = 'evicted', rel_path = '', size_bytes = 0, updated_at = ? WHERE recording_id = ?",
+                (time.time(), rid),
+            )
+            total -= int(r['size_bytes'] or 0)
+
+    def mark_recording_ready(
+        self,
+        *,
+        recording_id: str,
+        session_id: str,
+        rel_path: str,
+        mime_type: str = 'video/webm',
+        codec: str = 'vp8',
+        width: int = 0,
+        height: int = 0,
+        duration_ms: int = 0,
+        size_bytes: int = 0,
+        sha256: str = '',
+        etag: str = '',
+        complete: bool = True,
+        stop_reason: str = '',
+        ended_at: Optional[float] = None,
+        media_started_at: Optional[float] = None,
+    ) -> Optional[Dict[str, Any]]:
+        now = time.time()
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) == 1:
+                # Session erased concurrently: remove newly archived file immediately
+                try:
+                    cand = (self._assets_dir / rel_path).resolve()
+                    if str(cand).startswith(str(self._assets_dir) + os.sep) and cand.exists():
+                        cand.unlink()
+                except OSError:
+                    pass
+                return None
+            safe_sha = str(sha256 or '').strip().lower()
+            local_etag = f'"{safe_sha[:32]}"' if safe_sha else ''
+            self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET state = 'ready',
+                    rel_path = ?,
+                    mime_type = ?,
+                    codec = ?,
+                    width = ?,
+                    height = ?,
+                    duration_ms = ?,
+                    size_bytes = ?,
+                    sha256 = ?,
+                    etag = ?,
+                    complete = ?,
+                    stop_reason = ?,
+                    ended_at = ?,
+                    media_started_at = CASE WHEN ? > 0 THEN ? ELSE media_started_at END,
+                    updated_at = ?
+                WHERE recording_id = ? AND session_id = ?
+                """,
+                (
+                    rel_path,
+                    'video/webm',
+                    codec or 'vp8',
+                    int(width or 0),
+                    int(height or 0),
+                    int(duration_ms or 0),
+                    int(size_bytes or 0),
+                    safe_sha,
+                    local_etag,
+                    1 if complete else 0,
+                    stop_reason or '',
+                    float(ended_at if ended_at is not None else now),
+                    float(media_started_at or 0.0),
+                    float(media_started_at or 0.0),
+                    now,
+                    recording_id,
+                    session_id,
+                ),
+            )
+            self._evict_recordings_over_quota_locked(keep_recording_id=recording_id)
+            self._conn.commit()
+            row = self._conn.execute(
+                'SELECT * FROM computer_recordings WHERE recording_id = ? AND session_id = ?',
+                (recording_id, session_id),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def mark_recording_state(
+        self,
+        *,
+        recording_id: str,
+        session_id: str,
+        state: str,
+        stop_reason: str = '',
+    ) -> None:
+        now = time.time()
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET state = ?, stop_reason = CASE WHEN ? != '' THEN ? ELSE stop_reason END, updated_at = ?
+                WHERE recording_id = ? AND session_id = ?
+                """,
+                (state, stop_reason, stop_reason, now, recording_id, session_id),
+            )
+            self._conn.commit()
+
+    def list_recordings(self, session_id: str) -> List[Dict[str, Any]]:
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) == 1:
+                return []
+            rows = self._conn.execute(
+                'SELECT * FROM computer_recordings WHERE session_id = ? ORDER BY started_at ASC, created_at ASC',
+                (session_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def resolve_recording_file(
+        self,
+        session_id: str,
+        recording_id: str,
+    ) -> Tuple[str, Dict[str, Any]]:
+        """Validate ownership & non-erasure, returning (abs_file_path, recording_meta)."""
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT erased FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if sess is not None and int(sess['erased']) == 1:
+                raise KeyError('computer-recording-not-found')
+            row = self._conn.execute(
+                'SELECT * FROM computer_recordings WHERE recording_id = ? AND session_id = ?',
+                (recording_id, session_id),
+            ).fetchone()
+            if row is None:
+                raise KeyError('computer-recording-not-found')
+            meta = dict(row)
+            if meta.get('state') != 'ready' or not meta.get('rel_path'):
+                raise ValueError('computer-recording-not-ready')
+            slug = _session_dir_slug(session_id)
+            session_dir = (self._assets_dir / slug).resolve()
+            candidate = (self._assets_dir / str(meta['rel_path'])).resolve()
+            if not str(candidate).startswith(str(session_dir) + os.sep) or not candidate.is_file():
+                raise KeyError('computer-recording-not-found')
+            return str(candidate), meta
 
     def record_erasure_job(
         self,

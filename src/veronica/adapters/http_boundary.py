@@ -54,6 +54,7 @@ from veronica.multi_process_topology import (
     extract_v2_signing_context,
     normalize_unique_headers,
 )
+from veronica.computer_replay import parse_http_byte_range, stream_file_range
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
     MAX_BODY_BYTES,
@@ -141,6 +142,7 @@ class HttpAdapterResponse:
     headers: Tuple[Tuple[str, str], ...]
     body: bytes
     _stream_factory: Optional[Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]]] = None
+    _file_range: Optional[Tuple[str, int, int]] = None
 
     @classmethod
     def json_response(
@@ -210,6 +212,24 @@ class HttpAdapterResponse:
                 ('content-length', str(len(raw))),
             ) + tuple(extra_headers),
             body=raw,
+        )
+
+    @classmethod
+    def file_range_response(
+        cls,
+        status_code: int,
+        abs_path: str,
+        start: int,
+        end: int,
+        *,
+        headers: Tuple[Tuple[str, str], ...],
+        head_only: bool = False,
+    ) -> 'HttpAdapterResponse':
+        return cls(
+            status_code=status_code,
+            headers=headers,
+            body=b'',
+            _file_range=None if head_only else (abs_path, start, end),
         )
 
     @classmethod
@@ -405,6 +425,8 @@ class MultiTenantAsgiAdapter:
         method = req.method.upper()
         if method == 'GET':
             return self._handle_get(req)
+        if method == 'HEAD':
+            return self._handle_head(req)
         if method == 'POST':
             return self._handle_post(req, allow_streaming=allow_streaming)
         if method in ('PATCH', 'PUT'):
@@ -437,6 +459,98 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except Exception as exc:
             return self._exception_to_error_response(exc)
+
+    def _serve_computer_recording_video(
+        self,
+        req: HttpAdapterRequest,
+        headers: Mapping[str, str],
+        tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        *,
+        head_only: bool = False,
+    ) -> HttpAdapterResponse:
+        self._verify_signature(req, headers, b'')
+        c_tenant, c_principal = self._require_caller_headers(headers)
+        try:
+            abs_path, meta = self._runtime.resolve_session_computer_recording_video(
+                c_tenant, c_principal, tenant_id, session_id, recording_id
+            )
+            st = os.stat(abs_path)
+            total_size = int(st.st_size)
+        except (KeyError, FileNotFoundError):
+            return (
+                HttpAdapterResponse.empty_response(404)
+                if head_only
+                else HttpAdapterResponse.json_response(404, {'error': 'computer-recording-not-found'})
+            )
+        except ValueError as exc:
+            return (
+                HttpAdapterResponse.empty_response(409)
+                if head_only
+                else HttpAdapterResponse.json_response(409, {'error': str(exc)})
+            )
+        safe_sha = str(meta.get('sha256') or '').strip().lower()
+        etag = f'"{safe_sha[:32]}"' if safe_sha and safe_sha.isalnum() else ''
+        if head_only:
+            kind, r_start, r_end = ('full', 0, max(0, total_size - 1))
+        else:
+            kind, r_start, r_end = parse_http_byte_range(
+                headers.get('Range'),
+                total_size,
+                if_range=headers.get('If-Range'),
+                etag=etag,
+            )
+        if kind == 'unsatisfiable':
+            return HttpAdapterResponse.empty_response(
+                416,
+                extra_headers=(('content-range', f'bytes */{total_size}'),),
+            )
+        length = total_size if head_only else max(0, (r_end - r_start) + 1)
+        resp_headers: List[Tuple[str, str]] = [
+            ('content-type', 'video/webm'),
+            ('accept-ranges', 'bytes'),
+            ('content-length', str(length)),
+            ('cache-control', 'private, no-store'),
+            ('content-disposition', 'inline'),
+            ('x-content-type-options', 'nosniff'),
+        ]
+        if kind == 'partial':
+            resp_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
+        if etag:
+            resp_headers.append(('etag', etag))
+        return HttpAdapterResponse.file_range_response(
+            206 if kind == 'partial' else 200,
+            abs_path,
+            r_start,
+            r_end,
+            headers=tuple(resp_headers),
+            head_only=head_only,
+        )
+
+    def _handle_head(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        headers = req.header_map()
+        path_only = req.path.split('?', 1)[0]
+        parts = [p for p in path_only.split('/') if p]
+        try:
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'recordings'
+                and parts[9] == 'video'
+            ):
+                return self._serve_computer_recording_video(
+                    req, headers, parts[2], parts[5], parts[8], head_only=True
+                )
+            return HttpAdapterResponse.empty_response(405)
+        except Exception as exc:
+            err_resp = self._exception_to_error_response(exc)
+            # RFC 9110 §9.3.2: HEAD responses MUST NOT include a response body
+            return HttpAdapterResponse.empty_response(err_resp.status_code)
 
     def _handle_get(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         headers = req.header_map()
@@ -636,6 +750,34 @@ class MultiTenantAsgiAdapter:
                         ('x-content-type-options', 'nosniff'),
                         ('x-veronica-asset-sha256', str(meta.get('sha256') or '')),
                     ),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'replay'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_session_computer_replay(c_tenant, c_principal, parts[2], parts[5]),
+                )
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'recordings'
+                and parts[9] == 'video'
+            ):
+                return self._serve_computer_recording_video(
+                    req, headers, parts[2], parts[5], parts[8], head_only=False
                 )
             if (
                 len(parts) == 8
@@ -1206,6 +1348,23 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.capture_session_computer_frame(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'computer'
+                and parts[7] == 'connections'
+                and parts[9] == 'mode'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.update_session_computer_connection_mode(
+                        c_tenant, c_principal, parts[2], parts[5], parts[8], payload
+                    ),
                 )
             if (
                 len(parts) == 8
@@ -2204,6 +2363,39 @@ class MultiTenantAsgiAdapter:
                 await self._send_asgi_sse(resp._stream_factory, receive, send)
                 return
             self._metrics.record_response(resp.status_code)
+            if resp._file_range is not None:
+                abs_path, r_start, r_end = resp._file_range
+                try:
+                    fp = await asyncio.to_thread(open, abs_path, 'rb')
+                except FileNotFoundError:
+                    resp = HttpAdapterResponse.json_response(404, {'error': 'computer-recording-not-found'})
+                else:
+                    try:
+                        await asyncio.to_thread(fp.seek, r_start)
+                        await send({
+                            'type': 'http.response.start',
+                            'status': resp.status_code,
+                            'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
+                        })
+                        remaining = max(0, (r_end - r_start) + 1)
+                        while remaining > 0:
+                            chunk = await asyncio.to_thread(fp.read, min(65536, remaining))
+                            if not chunk:
+                                break
+                            remaining -= len(chunk)
+                            await send({
+                                'type': 'http.response.body',
+                                'body': chunk,
+                                'more_body': True,
+                            })
+                        await send({
+                            'type': 'http.response.body',
+                            'body': b'',
+                            'more_body': False,
+                        })
+                    finally:
+                        await asyncio.to_thread(fp.close)
+                    return
 
         await send({
             'type': 'http.response.start',

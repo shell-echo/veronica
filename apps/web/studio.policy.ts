@@ -36,6 +36,8 @@ export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [
   'sandbox_write_file',
   'sandbox_ensure_capability',
   'sandbox_browser_open',
+  'sandbox_browser_snapshot',
+  'sandbox_browser_action',
 ];
 
 export const BUILTIN_PLANNER_TOOL_NAMES: readonly string[] = ['update_plan'];

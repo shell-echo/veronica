@@ -8,6 +8,7 @@ import {
   MIN_LEFT_RAIL_WIDTH,
   MIN_RIGHT_CANVAS_WIDTH,
   clampWorkspacePaneWidths,
+  computeResponsiveWorkspaceWidths,
   loadWorkspaceLayoutPrefs,
   parseWorkspaceLayoutPrefs,
   saveWorkspaceLayoutPrefs,
@@ -26,7 +27,7 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-test('parseWorkspaceLayoutPrefs clamps out-of-range widths and handles corrupt JSON', () => {
+test('parseWorkspaceLayoutPrefs clamps out-of-range widths and infers custom flags', () => {
   assert.equal(parseWorkspaceLayoutPrefs(null), null);
   assert.equal(parseWorkspaceLayoutPrefs('not-json'), null);
   assert.equal(parseWorkspaceLayoutPrefs('[]'), null);
@@ -46,6 +47,21 @@ test('parseWorkspaceLayoutPrefs clamps out-of-range widths and handles corrupt J
     leftOpen: false,
     rightOpen: true,
     rightExpanded: true,
+    leftCustom: true,
+    rightCustom: true,
+  });
+
+  const legacyDefaults = parseWorkspaceLayoutPrefs(
+    JSON.stringify({ left: DEFAULT_LEFT_RAIL_WIDTH, right: DEFAULT_RIGHT_CANVAS_WIDTH }),
+  );
+  assert.deepEqual(legacyDefaults, {
+    left: DEFAULT_LEFT_RAIL_WIDTH,
+    right: DEFAULT_RIGHT_CANVAS_WIDTH,
+    leftOpen: true,
+    rightOpen: true,
+    rightExpanded: false,
+    leftCustom: false,
+    rightCustom: false,
   });
 
   const partial = parseWorkspaceLayoutPrefs(JSON.stringify({ left: 320 }));
@@ -55,10 +71,38 @@ test('parseWorkspaceLayoutPrefs clamps out-of-range widths and handles corrupt J
     leftOpen: true,
     rightOpen: true,
     rightExpanded: false,
+    leftCustom: true,
+    rightCustom: false,
   });
 });
 
-test('clampWorkspacePaneWidths preserves center min width on narrow viewports without losing wide preferences', () => {
+test('computeResponsiveWorkspaceWidths scales cleanly from 1024px laptop to 2560px+ ultrawide', () => {
+  const compact = computeResponsiveWorkspaceWidths(1024);
+  assert.ok(compact.left >= 236 && compact.right >= 380);
+  assert.ok(1024 - compact.left - compact.right >= MIN_CENTER_PANE_WIDTH);
+
+  const fhd = computeResponsiveWorkspaceWidths(1920);
+  assert.ok(fhd.right > 750 && fhd.right < 900);
+  assert.ok(1920 - fhd.left - fhd.right >= 750);
+
+  const ultrawide = computeResponsiveWorkspaceWidths(2560);
+  assert.ok(ultrawide.right >= 1050 && ultrawide.right <= 1300);
+  assert.ok(2560 - ultrawide.left - ultrawide.right >= 1000);
+});
+
+test('clampWorkspacePaneWidths preserves center min width on narrow viewports and adapts non-custom widths on ultrawide', () => {
+  const adaptiveUltrawide = clampWorkspacePaneWidths({
+    left: DEFAULT_LEFT_RAIL_WIDTH,
+    right: DEFAULT_RIGHT_CANVAS_WIDTH,
+    leftOpen: true,
+    rightOpen: true,
+    rightExpanded: false,
+    containerWidth: 2560,
+    leftCustom: false,
+    rightCustom: false,
+  });
+  assert.ok(adaptiveUltrawide.right >= 1050, 'non-custom right pane should scale up on 2560px monitors');
+
   const wide = clampWorkspacePaneWidths({
     left: 360,
     right: 620,
@@ -66,6 +110,8 @@ test('clampWorkspacePaneWidths preserves center min width on narrow viewports wi
     rightOpen: true,
     rightExpanded: false,
     containerWidth: 1600,
+    leftCustom: true,
+    rightCustom: true,
   });
   assert.deepEqual(wide, { left: 360, right: 620 });
 
@@ -76,6 +122,8 @@ test('clampWorkspacePaneWidths preserves center min width on narrow viewports wi
     rightOpen: true,
     rightExpanded: false,
     containerWidth: 1080,
+    leftCustom: true,
+    rightCustom: true,
   });
   assert.ok(narrow.left >= MIN_LEFT_RAIL_WIDTH);
   assert.ok(narrow.right >= MIN_RIGHT_CANVAS_WIDTH);
@@ -96,6 +144,8 @@ test('loadWorkspaceLayoutPrefs prefers localStorage and migrates legacy sessionS
     leftOpen: true,
     rightOpen: true,
     rightExpanded: false,
+    leftCustom: true,
+    rightCustom: true,
   });
 
   saveWorkspaceLayoutPrefs(key, migrated!, local, legacy);

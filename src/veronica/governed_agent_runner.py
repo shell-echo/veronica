@@ -342,16 +342,95 @@ def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:
 _SENSITIVE_ARG_TOKENS = ('secret', 'token', 'password', 'passwd', 'api_key', 'apikey', 'credential', 'auth', 'cookie')
 
 
+def _sanitize_tool_args_for_telemetry(tool_name: str, args_obj: Any) -> Any:
+    """Redact sensitive browser text inputs uniformly across SSE previews, observers, and events."""
+    if not isinstance(args_obj, dict):
+        return args_obj
+    if tool_name != 'sandbox_browser_action':
+        return args_obj
+    clean = dict(args_obj)
+    act_in = clean.get('action') if isinstance(clean.get('action'), dict) else clean
+    if isinstance(act_in, dict):
+        kind = str(act_in.get('kind') or '').strip().lower()
+        if kind == 'type' or 'text' in act_in:
+            raw_txt = act_in.get('text')
+            txt_len = len(str(raw_txt)) if raw_txt is not None else 0
+            if isinstance(clean.get('action'), dict):
+                safe_act = dict(clean['action'])
+                safe_act.pop('text', None)
+                safe_act['kind'] = kind or str(safe_act.get('kind') or '').strip().lower()
+                safe_act['text_length'] = txt_len
+                safe_act['redacted'] = True
+                clean['action'] = safe_act
+            else:
+                clean.pop('text', None)
+                clean['kind'] = kind or str(clean.get('kind') or '').strip().lower()
+                clean['text_length'] = txt_len
+                clean['redacted'] = True
+    return clean
+
+
+_SECRET_VALUE_RE = re.compile(
+    r'(?i)(bearer\s+[A-Za-z0-9._\-]{8,}|(?:sk|pk|sbx|ghp|xox[baprs])-[A-Za-z0-9_\-]{8,}|(?:password|passwd|secret|token|api_key|apikey)\s*[=:]\s*[^\s\'";,&]+)'
+)
+
+
+def _redact_secret_patterns(text: str) -> str:
+    return _SECRET_VALUE_RE.sub('[REDACTED]', text)
+
+
+def _extract_safe_display_meta(tool_name: str, args_obj: Any) -> Dict[str, Any]:
+    """Build a strictly redacted, bounded display metadata dict for live HUD/terminal overlays."""
+    if not isinstance(args_obj, dict):
+        return {}
+    if tool_name == 'sandbox_exec':
+        cmd = _redact_secret_patterns(str(args_obj.get('command') or '').strip())
+        return {'command': cmd[:420]} if cmd else {}
+    if tool_name == 'sandbox_python':
+        code = _redact_secret_patterns(str(args_obj.get('code') or '').strip())
+        return {'code': code[:1200]} if code else {}
+    if tool_name in ('sandbox_write_file', 'sandbox_read_file', 'sandbox_list_files'):
+        path = str(args_obj.get('path') or '').strip()
+        return {'path': path[:260]} if path else {}
+    if tool_name == 'sandbox_browser_open':
+        url = _redact_secret_patterns(str(args_obj.get('url') or '').strip().split('?', 1)[0])
+        return {'url': url[:260]} if url else {}
+    if tool_name == 'sandbox_browser_action':
+        safe = _sanitize_tool_args_for_telemetry(tool_name, args_obj)
+        act = safe.get('action') if isinstance(safe, dict) and isinstance(safe.get('action'), dict) else safe
+        if isinstance(act, dict):
+            meta: Dict[str, Any] = {'kind': str(act.get('kind') or '').strip().lower()}
+            if isinstance(act.get('ref'), int):
+                meta['ref'] = act['ref']
+            if act.get('direction') in ('up', 'down'):
+                meta['direction'] = act['direction']
+            if isinstance(act.get('key'), str):
+                meta['key'] = act['key'][:24]
+            return meta
+    return {}
+
+
 def _summarize_tool_call_args(tool_name: str, args_obj: Any, max_chars: int = 120) -> str:
     """Return a concise, secret-safe preview of a tool invocation for live execution status UI."""
     if not isinstance(args_obj, dict) or not args_obj:
         return ''
+    safe_args = _sanitize_tool_args_for_telemetry(tool_name, args_obj)
+    if tool_name == 'sandbox_browser_action':
+        act = safe_args.get('action') if isinstance(safe_args.get('action'), dict) else safe_args
+        kind = str(act.get('kind') or '').strip().lower() if isinstance(act, dict) else ''
+        if kind == 'type':
+            ref_s = f' #{act.get("ref")}' if isinstance(act, dict) and act.get('ref') is not None else ''
+            n = int(act.get('text_length') or 0) if isinstance(act, dict) else 0
+            return f'type{ref_s} ({n} chars, redacted)'[:max_chars]
+        if kind == 'click' and isinstance(act, dict):
+            return f'click #{act.get("ref", "")}'.strip()[:max_chars]
+        return f'action: {kind}'[:max_chars]
     if tool_name == 'sandbox_exec':
-        cmd = str(args_obj.get('command') or '').strip()
+        cmd = str(safe_args.get('command') or '').strip()
         first_line = next((ln.strip() for ln in cmd.splitlines() if ln.strip()), '')
         return (first_line[:max_chars] + '…') if len(first_line) > max_chars else first_line
     if tool_name == 'sandbox_python':
-        code = str(args_obj.get('code') or '').strip()
+        code = str(safe_args.get('code') or '').strip()
         lines = [ln.strip() for ln in code.splitlines() if ln.strip() and not ln.strip().startswith('#')]
         head = lines[0] if lines else (code.splitlines()[0].strip() if code else '')
         suffix = f' ({len(code.splitlines())} lines)' if len(code.splitlines()) > 1 else ''
@@ -359,20 +438,20 @@ def _summarize_tool_call_args(tool_name: str, args_obj: Any, max_chars: int = 12
         clipped = (head[:budget] + '…') if len(head) > budget else head
         return f'{clipped}{suffix}'.strip()
     if tool_name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file'):
-        path = str(args_obj.get('path') or '/mnt/user-data/workspace').strip()
+        path = str(safe_args.get('path') or '/mnt/user-data/workspace').strip()
         return path[:max_chars]
     if tool_name == 'sandbox_ensure_capability':
-        cap = str(args_obj.get('capability') or '').strip()
+        cap = str(safe_args.get('capability') or '').strip()
         return cap[:max_chars]
     if tool_name == 'update_plan':
-        goal = str(args_obj.get('goal') or '').strip()
-        steps = args_obj.get('steps') if isinstance(args_obj.get('steps'), list) else []
+        goal = str(safe_args.get('goal') or '').strip()
+        steps = safe_args.get('steps') if isinstance(safe_args.get('steps'), list) else []
         if goal:
             clipped = (goal[: max_chars - 12] + '…') if len(goal) > max_chars - 12 else goal
             return f'{clipped} ({len(steps)})' if steps else clipped
         return f'{len(steps)} steps' if steps else ''
     parts: List[str] = []
-    for k, v in args_obj.items():
+    for k, v in safe_args.items():
         kl = str(k).lower()
         if any(tok in kl for tok in _SENSITIVE_ARG_TOKENS):
             continue
@@ -2153,7 +2232,7 @@ class GovernedAgentLlmRunner:
                     'turn_id': turn_id_for_claims,
                     'call_id': tc.call_id,
                     'tool_name': tc.name,
-                    'args': args_obj,
+                    'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                     'output': _bound_tool_result_preview(tool_res),
                     'result_digest': res_digest,
                 })
@@ -3306,6 +3385,7 @@ class GovernedAgentLlmRunner:
                         if not claim['claimed']:
                             raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
                     try:
+                        safe_args_obj = _sanitize_tool_args_for_telemetry(tc.name, args_obj)
                         _emit_observer(event_observer, {
                             'kind': 'tool.started',
                             'run_id': eff_run_id,
@@ -3313,7 +3393,7 @@ class GovernedAgentLlmRunner:
                             'turn_id': turn_id_claims,
                             'call_id': tc.call_id,
                             'tool_name': tc.name,
-                            'args': args_obj,
+                            'args': safe_args_obj,
                         })
                         yield AgentEvent(
                             event_type='tool_call_start',
@@ -3323,7 +3403,8 @@ class GovernedAgentLlmRunner:
                             payload={
                                 'call_id': tc.call_id,
                                 'tool_name': tc.name,
-                                'args_preview': _summarize_tool_call_args(tc.name, args_obj),
+                                'args_preview': _summarize_tool_call_args(tc.name, safe_args_obj),
+                                'display_meta': _extract_safe_display_meta(tc.name, safe_args_obj),
                                 'step': step_idx,
                             },
                         )
@@ -3421,7 +3502,7 @@ class GovernedAgentLlmRunner:
                         'turn_id': turn_id_claims,
                         'call_id': tc.call_id,
                         'tool_name': tc.name,
-                        'args': args_obj,
+                        'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                         'output': bounded_preview,
                         'result_digest': res_digest,
                     })

@@ -23,6 +23,15 @@ from veronica.adapters.sandbox_boundary import (
     validate_sandbox_access_mode,
     validate_sandbox_capability,
 )
+from veronica.adapters.sandbox_browser_cdp import (
+    ALLOWED_ACTION_KINDS,
+    ALLOWED_PRESS_KEYS,
+    ALLOWED_WAIT_CONDITIONS,
+    build_container_browser_command,
+    parse_driver_stdout,
+    validate_browser_action_args,
+    validate_browser_url,
+)
 
 SANDBOX_TOOL_NAMES = frozenset((
     'sandbox_exec',
@@ -32,6 +41,8 @@ SANDBOX_TOOL_NAMES = frozenset((
     'sandbox_write_file',
     'sandbox_ensure_capability',
     'sandbox_browser_open',
+    'sandbox_browser_snapshot',
+    'sandbox_browser_action',
 ))
 
 PLANNER_TOOL_NAMES = frozenset((
@@ -198,12 +209,13 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
         LlmToolDefinition(
             name='sandbox_browser_open',
             description=(
-                'Open a webpage URL in the live sandbox Chromium browser so the user can visually see and '
-                'interact with the rendered webpage in their Sandbox Browser panel. Automatically attaches the '
-                '"full" slot if needed, navigates Chromium over the governed egress proxy, captures a live '
-                'screenshot for the user viewer, and returns the page title, final URL, and visible text '
-                'excerpt. ALWAYS use this tool when the user asks to open or visit a website (e.g. "打开百度", '
-                '"open example.com").'
+                'Open a webpage URL in the visible managed Chromium browser inside the "full" sandbox slot '
+                'so the user can watch live browsing in real time. Automatically attaches the "full" slot if '
+                'needed, navigates Chromium over the governed egress proxy, and returns a numbered semantic '
+                'DOM snapshot (`tab_id`, `snapshot_id`, interactive `elements` with integer `ref`, '
+                '`visible_text`, and `scroll` state). ALWAYS use this tool (followed by `sandbox_browser_action`) '
+                'when the user asks to visit a website, search on Baidu/Google, or inspect live webpages—do '
+                'not silently scrape webpages via curl/urllib when visible browsing is requested.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
@@ -212,12 +224,123 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
                         'type': 'string',
                         'description': 'Target http:// or https:// webpage URL to open in Chromium.',
                     },
+                    'disposition': {
+                        'type': 'string',
+                        'enum': ['current', 'new_tab'],
+                        'description': 'Open in current managed tab (default) or a new tab.',
+                    },
+                    'wait_until': {
+                        'type': 'string',
+                        'enum': ['interactive', 'content'],
+                        'description': 'Readiness target after navigation (default: content).',
+                    },
+                    'timeout_ms': {
+                        'type': 'integer',
+                        'description': 'Navigation timeout in ms (1000..20000, default 12000).',
+                    },
                     'wait_seconds': {
                         'type': 'number',
-                        'description': 'Seconds to wait for page rendering after navigation (default 2.5, max 8).',
+                        'description': 'Legacy compatibility wait seconds (1..8); omit when using timeout_ms.',
                     },
                 },
                 'required': ['url'],
+                'additionalProperties': False,
+            }),
+        ),
+        LlmToolDefinition(
+            name='sandbox_browser_snapshot',
+            description=(
+                'Capture a fresh numbered semantic snapshot of the currently visible Chromium page '
+                '(`tab_id`, `snapshot_id`, interactive `elements` with integer `ref`, `visible_text`, '
+                'and open `tabs`) without mutating page state. Use after human takeover or whenever '
+                'a previous snapshot becomes stale (`STALE_SNAPSHOT`).'
+            ),
+            parameters_json=_schema_json({
+                'type': 'object',
+                'properties': {
+                    'tab_id': {'type': 'string', 'description': 'Optional managed tab ID to inspect.'},
+                    'scope': {
+                        'type': 'string',
+                        'enum': ['viewport', 'document'],
+                        'description': 'Element collection scope (default: viewport).',
+                    },
+                    'max_elements': {
+                        'type': 'integer',
+                        'description': 'Max interactive elements to return (1..120, default 80).',
+                    },
+                    'max_chars': {
+                        'type': 'integer',
+                        'description': 'Max visible text characters to return (256..12000, default 4000).',
+                    },
+                },
+                'additionalProperties': False,
+            }),
+        ),
+        LlmToolDefinition(
+            name='sandbox_browser_action',
+            description=(
+                'Perform a visible, real browser interaction in the managed Chromium window using '
+                'numbered element `ref`s from the latest snapshot (`click`, `type`, `press`, `scroll`, '
+                '`extract`, `back`, `switch_tab`, `wait`). The user watches typing, clicking, and smooth '
+                'scrolling live in real time. Returns the updated page snapshot. If `CAPTCHA_REQUIRED` or '
+                '`AUTH_REQUIRED` is returned, STOP immediately and ask the user to take over control—never '
+                'attempt to bypass anti-bot challenges.'
+            ),
+            parameters_json=_schema_json({
+                'type': 'object',
+                'properties': {
+                    'tab_id': {'type': 'string', 'description': 'Managed tab_id from the latest snapshot.'},
+                    'snapshot_id': {'type': 'string', 'description': 'snapshot_id from the latest snapshot.'},
+                    'kind': {
+                        'type': 'string',
+                        'enum': sorted(ALLOWED_ACTION_KINDS),
+                        'description': 'Action kind: click, type, press, scroll, extract, back, switch_tab, or wait.',
+                    },
+                    'ref': {'type': 'integer', 'description': 'Positive integer element ref from snapshot (for click/type/scroll/extract).'},
+                    'text': {'type': 'string', 'description': 'Text to type visibly (for kind=type, 1..2000 chars).'},
+                    'mode': {
+                        'type': 'string',
+                        'enum': ['replace', 'append'],
+                        'description': 'Typing mode for kind=type (default: replace).',
+                    },
+                    'submit': {
+                        'type': 'string',
+                        'enum': ['none', 'enter'],
+                        'description': 'Press Enter after typing (default: none; use enter for search boxes).',
+                    },
+                    'key': {
+                        'type': 'string',
+                        'enum': sorted(ALLOWED_PRESS_KEYS),
+                        'description': 'Key to press for kind=press.',
+                    },
+                    'direction': {
+                        'type': 'string',
+                        'enum': ['up', 'down'],
+                        'description': 'Scroll direction for kind=scroll (default: down).',
+                    },
+                    'distance': {
+                        'type': 'integer',
+                        'description': 'Scroll distance in CSS px for kind=scroll (100..2400, default 680).',
+                    },
+                    'max_chars': {
+                        'type': 'integer',
+                        'description': 'Max extracted text characters for kind=extract (256..12000, default 4000).',
+                    },
+                    'target_tab_id': {
+                        'type': 'string',
+                        'description': 'Target tab_id for kind=switch_tab.',
+                    },
+                    'condition': {
+                        'type': 'string',
+                        'enum': sorted(ALLOWED_WAIT_CONDITIONS),
+                        'description': 'Wait condition for kind=wait.',
+                    },
+                    'timeout_ms': {
+                        'type': 'integer',
+                        'description': 'Action timeout in ms (1000..18000, default 12000).',
+                    },
+                },
+                'required': ['kind'],
                 'additionalProperties': False,
             }),
         ),
@@ -335,6 +458,146 @@ def build_autonomous_tool_dispatcher(
             res = dict(res)
             res['replan_hint'] = _ADAPTIVE_REPLAN_HINT
         return res
+
+    def _execute_browser_tool(tool_name: str, args: dict, ops: Dict[str, Callable[..., Any]]) -> dict:
+        if tool_name == 'sandbox_browser_open':
+            url = validate_browser_url(str(args.get('url') or ''))
+            disposition = str(args.get('disposition') or 'current').strip().lower()
+            if disposition not in ('current', 'new_tab'):
+                return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-invalid-disposition'})
+            if args.get('timeout_ms') is not None and args.get('wait_seconds') is not None:
+                return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-conflicting-timeout-args'})
+            timeout_ms = 12000
+            if args.get('timeout_ms') is not None:
+                timeout_ms = max(1000, min(int(args['timeout_ms']), 20000))
+            wait_seconds: Optional[float] = None
+            if args.get('wait_seconds') is not None:
+                wait_seconds = max(1.0, min(float(args['wait_seconds']), 8.0))
+            req_payload: Dict[str, Any] = {
+                'op': 'open',
+                'url': url,
+                'disposition': disposition,
+                'timeout_ms': timeout_ms,
+            }
+            if wait_seconds is not None:
+                req_payload['wait_seconds'] = wait_seconds
+            exec_timeout = 20
+        elif tool_name == 'sandbox_browser_snapshot':
+            scope = str(args.get('scope') or 'viewport').strip().lower()
+            if scope not in ('viewport', 'document'):
+                return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-invalid-scope'})
+            max_elements = max(1, min(int(args.get('max_elements', 80)), 120))
+            max_chars = max(256, min(int(args.get('max_chars', 4000)), 12000))
+            req_payload = {
+                'op': 'snapshot',
+                'tab_id': str(args.get('tab_id') or '').strip(),
+                'scope': scope,
+                'max_elements': max_elements,
+                'max_chars': max_chars,
+            }
+            exec_timeout = 15
+        else:
+            validated = validate_browser_action_args(args)
+            req_payload = {'op': 'action', **validated}
+            exec_timeout = max(10, min(20, int(validated['timeout_ms'] / 1000) + 6))
+
+        ops['ensure_capability'](capability='full')
+        cmd = build_container_browser_command(req_payload)
+        exec_res = ops['exec'](command=cmd, capability='full', timeout_seconds=exec_timeout)
+        inner = exec_res.get('exec', {}) if isinstance(exec_res, dict) else {}
+        r = inner.get('result', {}) if isinstance(inner, dict) else {}
+        stdout_raw = str(r.get('stdout') or '').strip()
+        parsed = parse_driver_stdout(stdout_raw) or {}
+
+        # Capture a visual keyframe ONLY on verified successful non-sensitive browser operations
+        err_obj = parsed.get('error') if isinstance(parsed.get('error'), dict) else None
+        err_code = str(err_obj.get('code') or '') if err_obj else ''
+        is_sensitive_gate = err_code in ('CAPTCHA_REQUIRED', 'AUTH_REQUIRED')
+        driver_succeeded = int(r.get('exit_code', 1)) == 0 and bool(parsed) and bool(parsed.get('ok', False))
+        recording_stop_failed = False
+        if is_sensitive_gate:
+            stop_rec_fn = ops.get('stop_recording')
+            if callable(stop_rec_fn):
+                try:
+                    stop_rec_fn(reason=err_code.lower())
+                except Exception:
+                    recording_stop_failed = True
+        frame_asset_id = ''
+        capture_fn = ops.get('capture_frame')
+        if callable(capture_fn) and driver_succeeded and not is_sensitive_gate and tool_name != 'sandbox_browser_snapshot':
+            try:
+                cap_res = capture_fn(slot='full', surface='browser_page')
+                asset = cap_res.get('asset') if isinstance(cap_res, dict) else None
+                if isinstance(asset, dict) and asset.get('asset_id'):
+                    frame_asset_id = str(asset['asset_id'])
+            except Exception:
+                frame_asset_id = ''
+
+        snap = parsed.get('snapshot') if isinstance(parsed.get('snapshot'), dict) else {}
+        raw_snap_text = str(snap.get('visible_text') or '')
+        # P0-3: Defense-in-depth redaction of typed browser input from tool outputs/events/SSE
+        if tool_name == 'sandbox_browser_action' and isinstance(req_payload.get('action'), dict):
+            typed_secret = str(req_payload['action'].get('text') or '').strip()
+            if len(typed_secret) >= 3 and typed_secret in raw_snap_text:
+                raw_snap_text = raw_snap_text.replace(typed_secret, '[REDACTED_INPUT]')
+        snap_text, trunc = _truncate_text(raw_snap_text, limit=4000)
+        if snap:
+            snap = dict(snap)
+            snap['visible_text'] = snap_text
+            snap['truncated'] = bool(snap.get('truncated')) or trunc
+
+        if int(r.get('exit_code', 1)) != 0 or not parsed or not parsed.get('ok', False):
+            err_msg = err_code or str(parsed.get('error') or r.get('stderr') or 'browser-action-failed')[:300]
+            out_fail: Dict[str, Any] = {
+                'ok': False,
+                'status': str(parsed.get('status') or 'failed'),
+                'error': err_msg,
+                'error_detail': err_obj,
+                'slot': 'full',
+                'surface': 'browser_page',
+                'tab_id': str(parsed.get('tab_id') or snap.get('tab_id') or ''),
+                'url': str(snap.get('url') or req_payload.get('url') or ''),
+                'title': str(snap.get('title') or ''),
+                'frame_asset_id': frame_asset_id,
+            }
+            if snap:
+                out_fail['snapshot'] = snap
+            if is_sensitive_gate:
+                out_fail['human_takeover_required'] = True
+                if recording_stop_failed:
+                    out_fail['recording_stop_failed'] = True
+                out_fail['guidance'] = (
+                    'Verification/CAPTCHA or login wall detected. STOP automatic browsing immediately '
+                    'and ask the user to take over control in the live Sandbox panel.'
+                )
+                return out_fail
+            return _attach_replan_hint(out_fail)
+
+        out_ok: Dict[str, Any] = {
+            'ok': True,
+            'status': str(parsed.get('status') or 'succeeded'),
+            'effect': str(parsed.get('effect') or 'observed'),
+            'slot': 'full',
+            'surface': 'browser_page',
+            'tab_id': str(parsed.get('tab_id') or snap.get('tab_id') or ''),
+            'snapshot_id': str(snap.get('snapshot_id') or ''),
+            'url': str(snap.get('url') or req_payload.get('url') or ''),
+            'title': str(snap.get('title') or ''),
+            'elements': snap.get('elements') if isinstance(snap.get('elements'), list) else [],
+            'visible_text': snap_text,
+            'text_excerpt': snap_text[:2400],
+            'scroll': snap.get('scroll') if isinstance(snap.get('scroll'), dict) else {},
+            'truncated': trunc,
+            'frame_asset_id': frame_asset_id,
+        }
+        if isinstance(parsed.get('opened_tabs'), list) and parsed['opened_tabs']:
+            out_ok['opened_tabs'] = parsed['opened_tabs']
+        if isinstance(parsed.get('tabs'), list) and parsed['tabs']:
+            out_ok['tabs'] = parsed['tabs']
+        if isinstance(parsed.get('extracted_text'), str) and parsed['extracted_text']:
+            ex_text, _ = _truncate_text(parsed['extracted_text'], limit=6000)
+            out_ok['extracted_text'] = ex_text
+        return out_ok
 
     def _dispatch(tool_name: str, args: dict) -> dict:
         if enable_planner and tool_name == 'update_plan':
@@ -475,126 +738,8 @@ def build_autonomous_tool_dispatcher(
                     res = sandbox_ops['ensure_capability'](capability=cap, access_mode=mode)
                     return {'ok': True, 'capability': cap, 'ensured': res.get('ensured', res)}
 
-                if tool_name == 'sandbox_browser_open':
-                    raw_url = str(args.get('url') or '').strip()
-                    if not raw_url:
-                        return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-empty-url'})
-                    if not raw_url.lower().startswith(('http://', 'https://')):
-                        raw_url = 'https://' + raw_url
-                    parsed_url = urllib.parse.urlparse(raw_url)
-                    if parsed_url.scheme not in ('http', 'https') or not parsed_url.netloc:
-                        return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-invalid-url'})
-                    if any(ch in raw_url for ch in ('\x00', '\r', '\n')):
-                        return _attach_replan_hint({'ok': False, 'error': 'sandbox-browser-invalid-url'})
-                    wait_raw = args.get('wait_seconds', 2.5)
-                    try:
-                        wait_sec = max(1.0, min(float(wait_raw), 8.0))
-                    except (TypeError, ValueError):
-                        wait_sec = 2.5
-
-                    sandbox_ops['ensure_capability'](capability='full')
-                    url_b64 = base64.b64encode(raw_url.encode('utf-8')).decode('ascii')
-                    py_script = '\n'.join([
-                        'import base64,json,os,socket,time,urllib.request',
-                        f'url=base64.b64decode({url_b64!r}).decode("utf-8")',
-                        'opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))',
-                        'targets=json.loads(opener.open("http://127.0.0.1:9222/json/list",timeout=5).read())',
-                        'page=next(t for t in targets if t.get("type")=="page")',
-                        'path=page["webSocketDebuggerUrl"].split("127.0.0.1:9222",1)[1]',
-                        's=socket.create_connection(("127.0.0.1",9222),timeout=10)',
-                        'key=base64.b64encode(os.urandom(16)).decode()',
-                        's.sendall((f"GET {path} HTTP/1.1\\r\\nHost: 127.0.0.1:9222\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: {key}\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n").encode())',
-                        's.recv(4096)',
-                        'def send_ws(obj):',
-                        '    data=json.dumps(obj).encode()',
-                        '    mask=os.urandom(4)',
-                        '    n=len(data)',
-                        '    hdr=bytearray([0x81,0x80|n]) if n<126 else bytearray([0x81,0x80|126,(n>>8)&255,n&255])',
-                        '    hdr.extend(mask);hdr.extend(bytes(b^mask[i%4] for i,b in enumerate(data)))',
-                        '    s.sendall(hdr)',
-                        'def recv_ws(target_id, timeout=5.0):',
-                        '    s.settimeout(timeout)',
-                        '    buf=bytearray()',
-                        '    deadline=time.time()+timeout',
-                        '    while time.time()<deadline:',
-                        '        try:',
-                        '            chunk=s.recv(8192)',
-                        '            if not chunk: break',
-                        '            buf.extend(chunk)',
-                        '        except Exception:',
-                        '            break',
-                        '        while len(buf)>=2:',
-                        '            ln=buf[1]&0x7f; off=2',
-                        '            if ln==126:',
-                        '                if len(buf)<4: break',
-                        '                ln=(buf[2]<<8)|buf[3]; off=4',
-                        '            elif ln==127:',
-                        '                if len(buf)<10: break',
-                        '                ln=int.from_bytes(buf[2:10],"big"); off=10',
-                        '            if len(buf)<off+ln: break',
-                        '            payload=bytes(buf[off:off+ln]); del buf[:off+ln]',
-                        '            try:',
-                        '                msg=json.loads(payload.decode("utf-8","ignore"))',
-                        '                if msg.get("id")==target_id: return msg',
-                        '            except Exception: pass',
-                        '    return {}',
-                        'send_ws({"id":1,"method":"Page.navigate","params":{"url":url}})',
-                        'nav=recv_ws(1, timeout=6.0)',
-                        f'time.sleep({wait_sec:.2f})',
-                        'send_ws({"id":2,"method":"Runtime.evaluate","params":{"expression":"JSON.stringify({title:document.title||\\"\\",url:location.href||\\"\\",text:(document.body&&document.body.innerText?document.body.innerText:\\"\\").slice(0,2400)})","returnByValue":True}})',
-                        'ev=recv_ws(2, timeout=5.0)',
-                        's.close()',
-                        'val=((ev.get("result") or {}).get("result") or {}).get("value")',
-                        'info=json.loads(val) if isinstance(val,str) else {}',
-                        'err_text=((nav.get("result") or {}).get("errorText")) or ""',
-                        'print(json.dumps({"ok":not bool(err_text),"error":err_text,"title":info.get("title",""),"url":info.get("url",url),"text":info.get("text","")},ensure_ascii=False))',
-                    ])
-                    script_b64 = base64.b64encode(py_script.encode('utf-8')).decode('ascii')
-                    cmd = f"python3 -c \"import base64;exec(base64.b64decode('{script_b64}').decode())\""
-                    exec_res = sandbox_ops['exec'](command=cmd, capability='full', timeout_seconds=25)
-                    inner = exec_res.get('exec', {}) if isinstance(exec_res, dict) else {}
-                    r = inner.get('result', {}) if isinstance(inner, dict) else {}
-                    stdout_raw = str(r.get('stdout') or '').strip()
-                    page_info: Dict[str, Any] = {}
-                    if stdout_raw:
-                        for line in reversed(stdout_raw.splitlines()):
-                            try:
-                                parsed_line = json.loads(line)
-                                if isinstance(parsed_line, dict):
-                                    page_info = parsed_line
-                                    break
-                            except Exception:
-                                continue
-                    frame_asset_id = ''
-                    capture_fn = sandbox_ops.get('capture_frame')
-                    if callable(capture_fn):
-                        try:
-                            cap_res = capture_fn(slot='full', surface='browser_page')
-                            asset = cap_res.get('asset') if isinstance(cap_res, dict) else None
-                            if isinstance(asset, dict) and asset.get('asset_id'):
-                                frame_asset_id = str(asset['asset_id'])
-                        except Exception:
-                            frame_asset_id = ''
-                    if int(r.get('exit_code', 1)) != 0 or (page_info and not page_info.get('ok', True)):
-                        err_msg = str(page_info.get('error') or r.get('stderr') or 'browser-navigation-failed')[:300]
-                        return _attach_replan_hint({
-                            'ok': False,
-                            'error': err_msg,
-                            'url': page_info.get('url', raw_url),
-                            'slot': 'full',
-                            'frame_asset_id': frame_asset_id,
-                        })
-                    excerpt, trunc = _truncate_text(str(page_info.get('text') or ''), limit=2400)
-                    return {
-                        'ok': True,
-                        'slot': 'full',
-                        'surface': 'browser_page',
-                        'url': str(page_info.get('url') or raw_url),
-                        'title': str(page_info.get('title') or ''),
-                        'text_excerpt': excerpt,
-                        'truncated': trunc,
-                        'frame_asset_id': frame_asset_id,
-                    }
+                if tool_name in ('sandbox_browser_open', 'sandbox_browser_snapshot', 'sandbox_browser_action'):
+                    return _execute_browser_tool(tool_name, args, sandbox_ops)
             except (SandboxBoundaryError, ValueError) as exc:
                 err_code = exc.error_code if isinstance(exc, SandboxBoundaryError) else str(exc)
                 return _attach_replan_hint({'ok': False, 'error': err_code})

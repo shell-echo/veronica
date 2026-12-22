@@ -10,8 +10,9 @@ import json
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
-from typing import Any, Dict, Iterator, List
+from typing import Any, Dict, Iterator, List, Optional
 
 from veronica.adapters.http_boundary import HttpAdapterRequest, MultiTenantAsgiAdapter
 from veronica.adapters.llm_provider_boundary import (
@@ -104,6 +105,7 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
         'frame_seq': 0,
         'exec_fail': False,
         'destroy_error': False,
+        'omit_mode_lease_id': False,
         'network_policy_refs_seen': [],
     }
 
@@ -158,6 +160,8 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                                     'frame_capture': True,
                                     'terminal_stream': True,
                                     'webrtc': True,
+                                    'rfb': True,
+                                    'live_protocols': ['product-rfb.v1', 'product-desktop.v1', 'product-terminal.v1'],
                                     'human_control': True,
                                     'recording': False,
                                 },
@@ -272,9 +276,15 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                     return
                 proto = body.get('protocol_profile', 'product-terminal.v1')
                 cid = f'conn-{len(state["connections"]) + 1}'
-                gw = 'ws://127.0.0.1:8086/live/terminal' if proto == 'product-terminal.v1' else 'http://127.0.0.1:8086/live/desktop'
+                gw = (
+                    'ws://127.0.0.1:8086/live/rfb'
+                    if proto == 'product-rfb.v1'
+                    else ('ws://127.0.0.1:8086/live/terminal' if proto == 'product-terminal.v1' else 'http://127.0.0.1:8086/live/desktop')
+                )
                 doc = {
                     'connection_id': cid,
+                    'workspace_id': ws_id,
+                    'slot': slot,
                     'protocol_profile': proto,
                     'access_mode': body.get('access_mode', 'view'),
                     'gateway_uri': gw,
@@ -286,6 +296,44 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                     doc['control_fence'] = 1
                 state['connections'][cid] = doc
                 self._send_json(200, {'success': True, 'data': doc})
+                return
+
+            if len(parts) == 4 and parts[:2] == ['composable', 'connections'] and parts[3] == 'mode':
+                cid = parts[2]
+                conn_doc = state['connections'].get(cid)
+                if conn_doc is None:
+                    self._send_json(404, {'success': False, 'message': 'connection not found'})
+                    return
+                next_mode = body.get('access_mode', 'view')
+                conn_doc['access_mode'] = next_mode
+                status_doc: Dict[str, Any] = {
+                    'connection_id': cid,
+                    'workspace_id': conn_doc.get('workspace_id', ''),
+                    'workspace_generation': 1,
+                    'slot': conn_doc.get('slot', 'desktop'),
+                    'slot_generation': 1,
+                    'protocol_profile': conn_doc.get('protocol_profile', 'product-rfb.v1'),
+                    'access_mode': next_mode,
+                }
+                if next_mode == 'control':
+                    if not state['omit_mode_lease_id']:
+                        lid = body.get('control_lease_id') or f'clease-mode-{len(state["control_leases"]) + 1}'
+                        fence = len(state['control_leases']) + 1
+                        state['control_leases'][lid] = {
+                            'control_lease_id': lid,
+                            'workspace_id': status_doc['workspace_id'],
+                            'slot': status_doc['slot'],
+                            'control_fence': fence,
+                            'expires_at': '2099-01-01T00:00:00Z',
+                        }
+                        status_doc['control_lease_id'] = lid
+                        status_doc['control_fence'] = fence
+                        status_doc['control_lease_expires_at'] = '2099-01-01T00:00:00Z'
+                elif body.get('release_lease'):
+                    for lid in list(state['control_leases'].keys()):
+                        state['released_leases'].append(lid)
+                        state['control_leases'].pop(lid, None)
+                self._send_json(200, {'success': True, 'data': status_doc})
                 return
 
             if len(parts) == 6 and parts[:2] == ['composable', 'workspaces'] and parts[3] == 'slots' and parts[5] == 'control-leases':
@@ -427,6 +475,18 @@ class TestComputerReplayAndGuard(unittest.TestCase):
             'ws://127.0.0.1:8086/live/terminal',
         )
         self.assertEqual(
+            validate_live_gateway_uri('ws://127.0.0.1:8086/live/rfb', 'product-rfb.v1'),
+            'ws://127.0.0.1:8086/live/rfb',
+        )
+        self.assertEqual(
+            validate_live_gateway_uri('wss://gw.example.com/live/rfb', 'product-rfb.v1'),
+            'wss://gw.example.com/live/rfb',
+        )
+        with self.assertRaises(ValueError):
+            validate_live_gateway_uri('http://127.0.0.1:8086/live/rfb', 'product-rfb.v1')
+        with self.assertRaises(ValueError):
+            validate_live_gateway_uri('ws://evil.example.com/live/rfb', 'product-rfb.v1')
+        self.assertEqual(
             validate_live_gateway_uri('https://gw.example.com/live/desktop', 'product-desktop.v1'),
             'https://gw.example.com/live/desktop',
         )
@@ -530,6 +590,8 @@ class TestComputerReplayAndGuard(unittest.TestCase):
                     self.assertTrue(comp_doc['attached'])
                     self.assertTrue(comp_doc['observation_features_by_slot']['browser']['frame_capture'])
                     self.assertTrue(comp_doc['observation_features_by_slot']['coding']['terminal_stream'])
+                    self.assertTrue(comp_doc['observation_features_by_slot']['desktop']['rfb'])
+                    self.assertIn('product-rfb.v1', comp_doc['observation_features_by_slot']['desktop']['live_protocols'])
 
                     # 3. Capture frame on browser slot -> saves asset & timeline event; 304 on matching ETag
                     r_frame = call_api('POST', '/v1/tenants/t1/agent/sessions/sess-comp/computer/frame', body={'slot': 'browser'})
@@ -571,6 +633,103 @@ class TestComputerReplayAndGuard(unittest.TestCase):
                     r_tl = call_api('GET', '/v1/tenants/t1/agent/sessions/sess-comp/computer/timeline')
                     self.assertEqual(r_tl.status_code, 200)
                     self.assertNotIn('secret-ticket-', r_tl.body.decode('utf-8'))
+
+                    # 5b. Live RFB connection supports 0ms view <-> control hot-switching without reconnecting,
+                    #     enforcing cross-principal ownership and AI agent fencing!
+                    r_rfb = call_api(
+                        'POST',
+                        '/v1/tenants/t1/agent/sessions/sess-comp/computer/connections',
+                        body={'slot': 'desktop', 'protocol_profile': 'product-rfb.v1', 'access_mode': 'view'},
+                    )
+                    self.assertEqual(r_rfb.status_code, 200)
+                    rfb_doc = json.loads(r_rfb.body.decode('utf-8'))['connection']
+                    self.assertEqual(rfb_doc['protocol_profile'], 'product-rfb.v1')
+                    self.assertEqual(rfb_doc['gateway_uri'], 'ws://127.0.0.1:8086/live/rfb')
+                    rfb_conn_id = rfb_doc['connection_id']
+
+                    # Cross-principal hot-switch must fail closed with 403
+                    r_rfb_idor = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        principal='bob',
+                        body={'access_mode': 'control', 'takeover': True},
+                    )
+                    self.assertEqual(r_rfb_idor.status_code, 403)
+
+                    # Fail-closed: if upstream returns control mode without control_lease_id, reject with 502,
+                    # compensate upstream back to view, and never leave local or remote connection in untracked control!
+                    sb_state['omit_mode_lease_id'] = True
+                    try:
+                        r_rfb_missing_lease = call_api(
+                            'POST',
+                            f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                            body={'access_mode': 'control', 'control_lease_ttl_seconds': 30, 'takeover': True},
+                        )
+                        self.assertEqual(r_rfb_missing_lease.status_code, 502)
+                        self.assertEqual(rt._get_computer_store('t1').get_lease(rfb_conn_id)['access_mode'], 'view')
+                        self.assertEqual(sb_state['connections'][rfb_conn_id]['access_mode'], 'view')
+                    finally:
+                        sb_state['omit_mode_lease_id'] = False
+
+                    # Hot-switch RFB view -> control (acquires ControlLease atomically and fences AI agent)
+                    r_rfb_ctrl = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        body={'access_mode': 'control', 'control_lease_ttl_seconds': 30, 'takeover': True},
+                    )
+                    self.assertEqual(r_rfb_ctrl.status_code, 200)
+                    rfb_mode_doc = json.loads(r_rfb_ctrl.body.decode('utf-8'))['mode_status']
+                    self.assertEqual(rfb_mode_doc['access_mode'], 'control')
+                    self.assertTrue(rfb_mode_doc.get('control_lease_id'))
+
+                    # Verify AI agent turn is fenced while RFB control is active
+                    with self.assertRaises(PermissionError) as ctx_rfb_fence:
+                        rt.execute_agent_session_turn('t1', 'alice', 't1', 'sess-comp', {
+                            'work_order_id': 'wo-rfb-fenced',
+                            'model': 'demo-model',
+                            'message': 'run command while RFB control is active',
+                            'enable_sandbox_tools': True,
+                            'max_steps': 5,
+                        })
+                    self.assertIn('computer-human-control-active', str(ctx_rfb_fence.exception))
+
+                    # Hot-switch RFB control -> view WITHOUT explicit release_lease still releases sole
+                    # control lease atomically so AI agent fencing is never stranded
+                    r_rfb_view_implicit = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        body={'access_mode': 'view'},
+                    )
+                    self.assertEqual(r_rfb_view_implicit.status_code, 200)
+                    self.assertEqual(json.loads(r_rfb_view_implicit.body.decode('utf-8'))['mode_status']['access_mode'], 'view')
+                    self.assertIsNone(rt._get_computer_store('t1').get_active_control_lease('sess-comp'))
+
+                    # Re-acquire via hot-switch, then downgrade with explicit release_lease=True, then revoke & verify no resurrection
+                    r_rfb_ctrl2 = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        body={'access_mode': 'control', 'control_lease_ttl_seconds': 30, 'takeover': True},
+                    )
+                    self.assertEqual(r_rfb_ctrl2.status_code, 200)
+                    r_rfb_view = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        body={'access_mode': 'view', 'release_lease': True},
+                    )
+                    self.assertEqual(r_rfb_view.status_code, 200)
+                    self.assertIsNone(rt._get_computer_store('t1').get_active_control_lease('sess-comp'))
+
+                    r_rfb_revoke = call_api(
+                        'DELETE',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}',
+                    )
+                    self.assertEqual(r_rfb_revoke.status_code, 200)
+                    r_rfb_after_revoke = call_api(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-comp/computer/connections/{rfb_conn_id}/mode',
+                        body={'access_mode': 'control', 'takeover': True},
+                    )
+                    self.assertEqual(r_rfb_after_revoke.status_code, 403)
 
                     # 6. Acquire Human Control lease -> pauses automated frame capture AND fences AI agent sandbox tools!
                     # String "false" for force/takeover must fail closed with 400 (no loose bool() cast)
@@ -696,6 +855,323 @@ class TestComputerReplayAndGuard(unittest.TestCase):
                     jobs = rt._get_computer_store('t1').list_erasure_jobs(status='pending')
                     self.assertEqual(len(jobs), 1)
                     self.assertEqual(jobs[0]['session_id'], 'sess-comp')
+                finally:
+                    rt.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_recording_lifecycle_takeover_stop_idor_range_head_and_erasure_fencing(self) -> None:
+        """Integration regression for P0-1, P0-4, P0-5, P1-2, P1-4, P1-5, P2-1, P2-8."""
+        webm_payload = b'\x1a\x45\xdf\xa3' + (b'VERONICA_WEBM_FRAME_DATA' * 128)
+        rec_state: Dict[str, Any] = {
+            'counter': 0,
+            'finalized': [],
+            'deleted': [],
+            'fail_finalize': False,
+            'serve_bad_mime': False,
+            'serve_non_webm': False,
+            'serve_truncated': False,
+            'start_gate': None,
+            'start_entered': None,
+        }
+
+        class _RecSandboxHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def _send_json(self, code: int, obj: Any) -> None:
+                raw = json.dumps(obj).encode('utf-8')
+                self.send_response(code)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self) -> None:
+                p = self.path.split('?', 1)[0]
+                if p.endswith('/video') and '/composable/recordings/' in p:
+                    if rec_state['serve_bad_mime']:
+                        raw = b'<html><body>evil</body></html>'
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'text/html')
+                        self.send_header('Content-Length', str(len(raw)))
+                        self.end_headers()
+                        self.wfile.write(raw)
+                        return
+                    if rec_state['serve_non_webm']:
+                        raw = b'NOT_A_WEBM_FILE_12345'
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'video/webm')
+                        self.send_header('Content-Length', str(len(raw)))
+                        self.end_headers()
+                        self.wfile.write(raw)
+                        return
+                    if rec_state['serve_truncated']:
+                        raw = webm_payload[:64]
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'video/webm')
+                        self.send_header('Content-Length', str(len(webm_payload)))
+                        self.end_headers()
+                        self.wfile.write(raw)
+                        return
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'video/webm')
+                    self.send_header('Content-Length', str(len(webm_payload)))
+                    self.end_headers()
+                    self.wfile.write(webm_payload)
+                    return
+                if p.endswith('/clock'):
+                    self._send_json(200, {'state': 'recording', 'media_time_ms': 1200})
+                    return
+                if '/composable/recordings/' in p:
+                    rid = p.rsplit('/', 1)[-1]
+                    self._send_json(200, {
+                        'recording_id': rid,
+                        'state': 'ready',
+                        'playable': True,
+                        'complete': True,
+                        'media': {
+                            'mime_type': 'text/html',  # Upstream malicious MIME MUST be ignored (P0-5)
+                            'codec': 'vp8',
+                            'width': 1280,
+                            'height': 720,
+                            'duration_ms': 4000,
+                            'size_bytes': len(webm_payload),
+                        },
+                    })
+                    return
+                self._send_json(200, {'ok': True})
+
+            def do_POST(self) -> None:
+                n = int(self.headers.get('Content-Length') or 0)
+                body = json.loads(self.rfile.read(n).decode('utf-8')) if n > 0 else {}
+                p = self.path.split('?', 1)[0]
+                if p.endswith('/recordings'):
+                    rec_state['counter'] += 1
+                    rid = f'rec_live_{rec_state["counter"]}'
+                    if rec_state['start_entered'] is not None:
+                        rec_state['start_entered'].set()
+                    if rec_state['start_gate'] is not None:
+                        rec_state['start_gate'].wait(timeout=3.0)
+                    self._send_json(201, {'recording_id': rid, 'state': 'recording'})
+                    return
+                if p.endswith('/finalize'):
+                    rid = p.split('/composable/recordings/')[1].split('/')[0]
+                    if rec_state['fail_finalize']:
+                        self._send_json(500, {'error': 'sandbox-finalize-failed'})
+                        return
+                    rec_state['finalized'].append(rid)
+                    self._send_json(200, {'recording_id': rid, 'state': 'finalizing'})
+                    return
+                if p.endswith('/connections'):
+                    cid = f'conn_{rec_state["counter"]}'
+                    self._send_json(200, {
+                        'connection_id': cid,
+                        'slot': 'full',
+                        'protocol_profile': body.get('protocol_profile', 'product-rfb.v1'),
+                        'access_mode': body.get('access_mode', 'view'),
+                        'gateway_uri': 'ws://127.0.0.1:8086/live/rfb',
+                        'connection_ticket': f'secret-ticket-{cid}',
+                        'expires_at': '2099-01-01T00:00:00Z',
+                        'control_lease_id': 'cl_conn_1' if body.get('access_mode') == 'control' else '',
+                        'control_fence': 1,
+                    })
+                    return
+                if p.endswith('/control'):
+                    self._send_json(200, {'control_lease_id': 'cl_acq_1', 'control_fence': 2, 'ttl_seconds': 30})
+                    return
+                if p.endswith('/mode'):
+                    cid = p.split('/composable/connections/')[1].split('/')[0]
+                    self._send_json(200, {
+                        'connection_id': cid,
+                        'workspace_id': 'ws-rec-test',
+                        'workspace_generation': 1,
+                        'slot': 'full',
+                        'slot_generation': 1,
+                        'protocol_profile': 'product-rfb.v1',
+                        'access_mode': body.get('access_mode', 'view'),
+                        'control_lease_id': 'cl_mode_1' if body.get('access_mode') == 'control' else '',
+                        'control_lease_expires_at': '2099-01-01T00:00:00Z',
+                        'control_fence': 3,
+                    })
+                    return
+                self._send_json(200, {'ok': True})
+
+            def do_DELETE(self) -> None:
+                p = self.path.split('?', 1)[0]
+                if '/composable/recordings/' in p:
+                    rid = p.rsplit('/', 1)[-1]
+                    rec_state['deleted'].append(rid)
+                    self._send_json(200, {'deleted': True})
+                    return
+                self._send_json(200, {'deleted': True})
+
+        srv = ThreadingHTTPServer(('127.0.0.1', 0), _RecSandboxHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            host, port = srv.server_address
+            sb_adapter = ShellEchoSandboxAdapter(f'http://{host}:{port}')
+            with tempfile.TemporaryDirectory() as td:
+                base = Path(td)
+                rt = MultiTenantPlatformRuntime(
+                    base / 'data',
+                    sandbox_provider=sb_adapter,
+                )
+                adapter = MultiTenantAsgiAdapter(rt)
+                try:
+                    rt.issue_agent_grant('t1', 'alice', 't1', {
+                        'grant_id': 'g1',
+                        'principal_id': 'alice',
+                        'allowed_models': ['demo-model'],
+                        'budget_token_limit': 100000,
+                        'max_tokens_per_call': 4096,
+                    })
+                    rt.create_agent_session('t1', 'alice', 't1', {'session_id': 'sess-rec', 'grant_id': 'g1'})
+
+                    def dispatch(method: str, path: str, *, tenant: str = 't1', principal: str = 'alice', hdrs: Optional[Dict[str, str]] = None, body: Any = None):
+                        raw = json.dumps(body).encode('utf-8') if body is not None else b''
+                        h = {'X-Veronica-Tenant-Id': tenant, 'X-Veronica-Principal-Id': principal}
+                        if hdrs:
+                            h.update(hdrs)
+                        return adapter.handle_request(HttpAdapterRequest(method=method, path=path, headers=tuple(h.items()), body=raw))
+
+                    # 1. Start recording + P0-1 fail-closed when finalize fails on takeover
+                    rt._ensure_session_recording_started_best_effort('t1', 'alice', 'sess-rec', slot='full')
+                    rec_state['fail_finalize'] = True
+                    r_ctrl_fail = dispatch('POST', '/v1/tenants/t1/agent/sessions/sess-rec/computer/control', body={'slot': 'full'})
+                    self.assertEqual(r_ctrl_fail.status_code, 403)
+                    self.assertIn('computer-recording-stop-failed', r_ctrl_fail.body.decode('utf-8'))
+
+                    # 2. All 3 control takeover entrypoints synchronously finalize active recording BEFORE granting control
+                    rec_state['fail_finalize'] = False
+                    # 2a. acquire_control
+                    r_ctrl_ok = dispatch('POST', '/v1/tenants/t1/agent/sessions/sess-rec/computer/control', body={'slot': 'full'})
+                    self.assertEqual(r_ctrl_ok.status_code, 200)
+                    self.assertIn('rec_live_1', rec_state['finalized'])
+                    # Wait for archive worker to mark ready and delete remote buffer
+                    deadline = time.monotonic() + 5.0
+                    while time.monotonic() < deadline:
+                        recs = rt._get_computer_store('t1').list_recordings('sess-rec')
+                        if recs and recs[0]['state'] == 'ready':
+                            break
+                        time.sleep(0.05)
+                    recs = rt._get_computer_store('t1').list_recordings('sess-rec')
+                    self.assertEqual(recs[0]['state'], 'ready')
+                    self.assertEqual(recs[0]['mime_type'], 'video/webm')  # Upstream text/html rejected/forced!
+                    self.assertIn('rec_live_1', rec_state['deleted'])
+
+                    # P1-2: Late clock update MUST NOT revert ready -> recording
+                    updated = rt._get_computer_store('t1').update_recording_clock(
+                        recording_id='rec_live_1', session_id='sess-rec', media_started_at=12345.0
+                    )
+                    self.assertFalse(updated)
+                    self.assertEqual(rt._get_computer_store('t1').list_recordings('sess-rec')[0]['state'], 'ready')
+
+                    # Release control lease so we can test entrypoints 2b and 2c
+                    dispatch('DELETE', '/v1/tenants/t1/agent/sessions/sess-rec/computer/control/cl_acq_1')
+
+                    # 2b. open_connection with access_mode='control'
+                    rt._ensure_session_recording_started_best_effort('t1', 'alice', 'sess-rec', slot='full')
+                    r_conn_ctrl = dispatch('POST', '/v1/tenants/t1/agent/sessions/sess-rec/computer/connections', body={
+                        'slot': 'full', 'protocol_profile': 'product-rfb.v1', 'access_mode': 'control'
+                    })
+                    self.assertEqual(r_conn_ctrl.status_code, 200)
+                    self.assertIn('rec_live_2', rec_state['finalized'])
+                    dispatch('DELETE', '/v1/tenants/t1/agent/sessions/sess-rec/computer/control/cl_conn_1')
+
+                    # 2c. hot-switch update_connection_mode -> access_mode='control'
+                    r_conn_view = dispatch('POST', '/v1/tenants/t1/agent/sessions/sess-rec/computer/connections', body={
+                        'slot': 'full', 'protocol_profile': 'product-rfb.v1', 'access_mode': 'view'
+                    })
+                    self.assertEqual(r_conn_view.status_code, 200)
+                    cid_view = json.loads(r_conn_view.body.decode('utf-8'))['connection']['connection_id']
+                    rt._ensure_session_recording_started_best_effort('t1', 'alice', 'sess-rec', slot='full')
+                    r_switch = dispatch(
+                        'POST',
+                        f'/v1/tenants/t1/agent/sessions/sess-rec/computer/connections/{cid_view}/mode',
+                        body={'access_mode': 'control'},
+                    )
+                    self.assertEqual(r_switch.status_code, 200)
+                    self.assertIn('rec_live_3', rec_state['finalized'])
+
+                    # 3. IDOR checks: cross-principal (bob) and cross-tenant (mallory) MUST get 403
+                    video_path = '/v1/tenants/t1/agent/sessions/sess-rec/computer/recordings/rec_live_1/video'
+                    self.assertEqual(dispatch('GET', video_path, tenant='t1', principal='bob').status_code, 403)
+                    self.assertEqual(dispatch('GET', video_path, tenant='t2', principal='mallory').status_code, 403)
+                    self.assertEqual(
+                        dispatch('GET', '/v1/tenants/t1/agent/sessions/sess-rec/computer/replay', tenant='t1', principal='bob').status_code,
+                        403,
+                    )
+
+                    # 4. GET, HEAD (ignores Range, 0 body, including 0 body on 401 auth errors), 206, 416, If-Range
+                    r_head_401 = adapter.handle_request(HttpAdapterRequest(method='HEAD', path=video_path, headers=(), body=b''))
+                    self.assertEqual(r_head_401.status_code, 401)
+                    self.assertEqual(r_head_401.body, b'')
+
+                    r_head = dispatch('HEAD', video_path, hdrs={'Range': 'bytes=0-10'})
+                    self.assertEqual(r_head.status_code, 200)
+                    h_map = dict(r_head.headers)
+                    self.assertEqual(h_map['content-type'], 'video/webm')
+                    self.assertEqual(h_map['content-length'], str(len(webm_payload)))
+                    self.assertEqual(h_map['x-content-type-options'], 'nosniff')
+                    self.assertIsNone(r_head._file_range)
+                    strong_etag = h_map['etag']
+                    self.assertTrue(strong_etag.startswith('"'))
+
+                    r_206 = dispatch('GET', video_path, hdrs={'Range': 'bytes=0-31', 'If-Range': strong_etag})
+                    self.assertEqual(r_206.status_code, 206)
+                    self.assertEqual(dict(r_206.headers)['content-range'], f'bytes 0-31/{len(webm_payload)}')
+
+                    # Weak If-Range falls back to 200 full
+                    r_weak = dispatch('GET', video_path, hdrs={'Range': 'bytes=0-31', 'If-Range': f'W/{strong_etag}'})
+                    self.assertEqual(r_weak.status_code, 200)
+
+                    # Invalid ASCII Range (+2-4) returns 416
+                    r_416 = dispatch('GET', video_path, hdrs={'Range': 'bytes=+2-4'})
+                    self.assertEqual(r_416.status_code, 416)
+
+                    # 5. Download integrity guards: bad MIME, non-WebM, and truncated download rejected
+                    tmp_dl = str(base / 'check_dl.webm')
+                    rec_state['serve_bad_mime'] = True
+                    with self.assertRaises(SandboxBoundaryError) as e_mime:
+                        sb_adapter.download_recording_video_to_file('rec_live_1', tmp_dl)
+                    self.assertEqual(e_mime.exception.error_code, 'sandbox-recording-invalid-mime')
+                    rec_state['serve_bad_mime'] = False
+
+                    rec_state['serve_non_webm'] = True
+                    with self.assertRaises(SandboxBoundaryError) as e_magic:
+                        sb_adapter.download_recording_video_to_file('rec_live_1', tmp_dl)
+                    self.assertEqual(e_magic.exception.error_code, 'sandbox-recording-invalid-webm')
+                    rec_state['serve_non_webm'] = False
+
+                    rec_state['serve_truncated'] = True
+                    with self.assertRaises(SandboxBoundaryError) as e_trunc:
+                        sb_adapter.download_recording_video_to_file('rec_live_1', tmp_dl)
+                    self.assertEqual(e_trunc.exception.error_code, 'sandbox-recording-truncated')
+                    rec_state['serve_truncated'] = False
+
+                    # 6. P0-4: Concurrent erasure during start_slot_recording triggers compensating delete
+                    rt.create_agent_session('t1', 'alice', 't1', {'session_id': 'sess-race', 'grant_id': 'g1'})
+                    entered = threading.Event()
+                    gate = threading.Event()
+                    rec_state['start_entered'] = entered
+                    rec_state['start_gate'] = gate
+                    t_start = threading.Thread(
+                        target=rt._ensure_session_recording_started_best_effort,
+                        args=('t1', 'alice', 'sess-race'),
+                        kwargs={'slot': 'full'},
+                    )
+                    t_start.start()
+                    self.assertTrue(entered.wait(timeout=3.0))
+                    # Erase session while remote start_slot_recording is in flight
+                    rt._teardown_session_sandbox_best_effort('t1', 'sess-race')
+                    gate.set()
+                    t_start.join(timeout=3.0)
+                    # Compensating delete MUST have deleted the newly minted recording ID
+                    expected_rid = f'rec_live_{rec_state["counter"]}'
+                    self.assertIn(expected_rid, rec_state['deleted'])
                 finally:
                     rt.close()
         finally:

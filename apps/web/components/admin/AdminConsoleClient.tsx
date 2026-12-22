@@ -539,14 +539,14 @@ export function AdminConsoleClient({
   );
 
   return (
-    <div className="mx-auto grid min-h-[calc(100vh-5.75rem)] max-w-[1600px] grid-cols-1 lg:grid-cols-12">
+    <div className="grid min-h-[calc(100vh-3.5rem)] w-full grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[272px_minmax(0,1fr)]">
       {/* Sidebar */}
-      <aside className="space-y-6 border-b bg-sidebar p-4 lg:col-span-3 lg:border-r lg:border-b-0">
+      <aside className="space-y-4 border-b bg-sidebar p-3 sm:p-4 lg:space-y-6 lg:border-r lg:border-b-0">
         <div className="space-y-1.5">
           <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('admin.section.platform')}
           </div>
-          <div className="space-y-0.5">
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5">
             {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
             {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
             {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
@@ -566,7 +566,7 @@ export function AdminConsoleClient({
           <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
           </div>
-          <div className="space-y-0.5">
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5">
             {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
             {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
             {navBtn(
@@ -580,7 +580,7 @@ export function AdminConsoleClient({
       </aside>
 
       {/* Main Content */}
-      <section className="space-y-5 bg-background p-6 lg:col-span-9">
+      <section className="min-w-0 space-y-5 bg-background p-4 sm:p-6 xl:px-8">
         {error && (
           <Alert variant="destructive">
             <AlertCircle className="size-4" />

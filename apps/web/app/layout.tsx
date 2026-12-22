@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  * Prevents initial light/dark flash and workspace splitter width jump on load
  * by synchronizing saved preferences before React hydration.
  */
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('veronica_studio_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var lw=localStorage.getItem('veronica_ws_layout_css');if(lw){var p=JSON.parse(lw);if(p&&typeof p.left==='number'&&p.left>=210&&p.left<=400){document.documentElement.style.setProperty('--ws-left-w',Math.round(p.left)+'px');}if(p&&typeof p.right==='number'&&p.right>=340&&p.right<=1400){document.documentElement.style.setProperty('--ws-right-w',Math.round(p.right)+'px');}}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('veronica_studio_theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var lw=localStorage.getItem('veronica_ws_layout_css');if(lw){var p=JSON.parse(lw);if(p&&typeof p.left==='number'&&p.left>=210&&p.left<=420&&p.left!==264){document.documentElement.style.setProperty('--ws-left-w',Math.round(p.left)+'px');}if(p&&typeof p.right==='number'&&p.right>=340&&p.right<=2400&&p.right!==468){document.documentElement.style.setProperty('--ws-right-w',Math.round(p.right)+'px');}}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

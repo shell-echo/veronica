@@ -94,7 +94,7 @@ export function ExtensionSlugClient({ slug }: { slug: string }) {
         }
 
         return (
-          <div className="mx-auto max-w-[1600px] p-6">
+          <div className="w-full px-4 py-6 lg:px-8">
             <div className="mb-4 border-b pb-3">
               <h1 className="text-lg font-semibold tracking-tight text-foreground">
                 {resolveLocalizedText(page.title, locale)}

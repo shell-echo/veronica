@@ -46,6 +46,14 @@ import {
   formatToolResultHuman,
   getToolDisplayName,
 } from '@/lib/workspace/toolPresentation';
+import {
+  buildReplayTimeline,
+  resolveReplayPosition,
+  shouldAutoFollowVisualTool,
+  type FollowPolicy,
+  type LiveHudAction,
+  type ReplaySpeed,
+} from '@/lib/workspace/visualSession';
 import type { WorkspaceSkill } from '@/plugins/registry';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,6 +66,16 @@ import {
   type FrameSnapshotInfo,
   type LiveConnectionGrant,
 } from '@/components/workspace/ComputerLiveViewer';
+import { VideoReplayPlayer, type ComputerReplayManifest } from '@/components/workspace/VideoReplayPlayer';
+import {
+  canHotSwitchConnectionMode,
+  selectBrowserLiveProtocol,
+  selectDesktopLiveProtocol,
+  supportsRfb,
+  supportsWebRtcBrowser,
+  supportsWebRtcDesktop,
+  type LiveProtocolProfile,
+} from '@/lib/workspace/liveControl';
 import { FilePreviewPane } from '@/components/workspace/FilePreviewPane';
 import {
   MAX_BINARY_PREVIEW_BYTES,
@@ -80,6 +98,8 @@ interface ObservationFeatures {
   frame_surfaces?: string[];
   terminal_stream?: boolean;
   webrtc?: boolean;
+  rfb?: boolean;
+  live_protocols?: string[];
   human_control?: boolean;
   recording?: boolean;
 }
@@ -182,6 +202,8 @@ export interface SandboxPanelProps {
   showEnvDrawer?: boolean;
   onToggleEnvDrawer?: (open: boolean) => void;
   focusStep?: { callId?: string; toolName?: string; seq: number } | null;
+  liveAction?: LiveHudAction | null;
+  agentStreaming?: boolean;
   onStatusSummary?: (summary: {
     attached: boolean;
     connected: boolean;
@@ -263,6 +285,8 @@ export function SandboxPanel({
   showEnvDrawer: controlledEnvDrawer,
   onToggleEnvDrawer,
   focusStep,
+  liveAction = null,
+  agentStreaming = false,
   onStatusSummary,
 }: SandboxPanelProps) {
   const { locale, t } = useI18n();
@@ -323,6 +347,7 @@ export function SandboxPanel({
 
   // Live Observation & Human Takeover state
   const [screenMode, setScreenMode] = useState<'timeline' | 'terminal' | 'desktop' | 'browser'>('timeline');
+  const [followPolicy, setFollowPolicy] = useState<FollowPolicy>('auto');
   const [browserUrlInput, setBrowserUrlInput] = useState<string>('https://example.com');
   const [navigatingBrowser, setNavigatingBrowser] = useState<boolean>(false);
   const [activeConnection, setActiveConnection] = useState<LiveConnectionGrant | null>(null);
@@ -331,13 +356,17 @@ export function SandboxPanel({
   const [autoRefreshFrame, setAutoRefreshFrame] = useState<boolean>(false);
   const [capturingFrame, setCapturingFrame] = useState<boolean>(false);
 
-  // Read-Only Replay Scrubber state
+  // Read-Only Replay Scrubber state (real-time paced clock + continuous Seekable WebM manifest)
   const [timelineEvents, setTimelineEvents] = useState<ComputerTimelineEvent[]>([]);
   const [timelineLoading, setTimelineLoading] = useState<boolean>(false);
+  const [replayManifest, setReplayManifest] = useState<ComputerReplayManifest | null>(null);
   const [replayQuery, setReplayQuery] = useState<string>('');
   const [replayIndex, setReplayIndex] = useState<number>(0);
   const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
-  const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
+  const [replaySpeed, setReplaySpeed] = useState<ReplaySpeed>(1);
+  const [, setReplayPositionMs] = useState<number>(0);
+  const lastConsumedFocusSeqRef = useRef<number>(-1);
+  const autoFollowConnectInFlightRef = useRef<boolean>(false);
 
   // Sandbox file explorer state
   const [currentDir, setCurrentDir] = useState('/mnt/user-data/workspace');
@@ -494,12 +523,45 @@ export function SandboxPanel({
     [sessionId, isErased, replayQuery],
   );
 
+  const manifestSeqRef = useRef(0);
+  const activeConnCleanupRef = useRef<{ sessionId: string; connectionId: string; csrf: string } | null>(null);
+  activeConnCleanupRef.current =
+    activeConnection && sessionId && !isErased
+      ? { sessionId, connectionId: activeConnection.connection_id, csrf: csrfToken }
+      : null;
+
+  const loadReplayManifest = useCallback(async () => {
+    const targetSession = sessionId;
+    const reqSeq = ++manifestSeqRef.current;
+    if (!targetSession || isErased) {
+      setReplayManifest(null);
+      return;
+    }
+    const res = await apiJson<ComputerReplayManifest>(
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/replay`,
+    );
+    if (reqSeq !== manifestSeqRef.current || activeSessionRef.current !== targetSession) return;
+    if (res.ok && res.data && typeof res.data.mode === 'string') {
+      setReplayManifest(res.data);
+    }
+  }, [sessionId, isErased]);
+
+  // Gently poll replay manifest while a recording is finalizing in the background
+  useEffect(() => {
+    if (!replayManifest?.has_pending_recording || !sessionId || isErased) return;
+    const tmr = window.setInterval(() => {
+      void loadReplayManifest();
+    }, 2000);
+    return () => window.clearInterval(tmr);
+  }, [replayManifest?.has_pending_recording, sessionId, isErased, loadReplayManifest]);
+
   useEffect(() => {
     if (refreshTrigger > 0) {
       void loadSandboxState();
       void loadTimeline();
+      void loadReplayManifest();
     }
-  }, [refreshTrigger, loadSandboxState, loadTimeline]);
+  }, [refreshTrigger, loadSandboxState, loadTimeline, loadReplayManifest]);
 
   const loadFiles = useCallback(
     async (targetDir: string) => {
@@ -533,8 +595,9 @@ export function SandboxPanel({
     [sessionId, isErased],
   );
 
-  // Reset session-scoped ephemeral viewer state on session change
+  // Reset session-scoped ephemeral viewer state on session change (and revoke leaked live connection on old session)
   useEffect(() => {
+    manifestSeqRef.current += 1;
     setGrants([]);
     setEmbeddedGrantId(null);
     setActiveConnection(null);
@@ -542,6 +605,7 @@ export function SandboxPanel({
     setLatestFrame(null);
     setAutoRefreshFrame(false);
     setTimelineEvents([]);
+    setReplayManifest(null);
     setReplayIndex(0);
     setReplayPlaying(false);
     setViewMode('live');
@@ -551,7 +615,19 @@ export function SandboxPanel({
     setFilePreview(null);
     frameEtagRef.current = '';
     void loadSandboxState();
-  }, [loadSandboxState]);
+    void loadReplayManifest();
+    return () => {
+      const prevConn = activeConnCleanupRef.current;
+      if (prevConn && prevConn.connectionId) {
+        void apiJson(
+          `/api/tenant/agent/sessions/${encodeURIComponent(prevConn.sessionId)}/computer/connections/${encodeURIComponent(prevConn.connectionId)}`,
+          { method: 'DELETE', csrfToken: prevConn.csrf },
+        ).catch(() => {
+          // best-effort connection teardown on session switch / unmount
+        });
+      }
+    };
+  }, [loadSandboxState, loadReplayManifest]);
 
   useEffect(() => {
     if (activeSurface === 'files') {
@@ -600,9 +676,10 @@ export function SandboxPanel({
     return meaningful.length > 0 ? meaningful : timelineEvents;
   }, [timelineEvents]);
 
-  // Jump Computer screen to a specific step when clicked in the center chat trace
+  // Jump Computer screen to a specific step when clicked in the center chat trace (single-consumption by seq)
   useEffect(() => {
     if (!focusStep || displayTimelineEvents.length === 0) return;
+    if (focusStep.seq === lastConsumedFocusSeqRef.current) return;
     let targetIdx = -1;
     if (focusStep.callId) {
       for (let i = displayTimelineEvents.length - 1; i >= 0; i -= 1) {
@@ -621,11 +698,43 @@ export function SandboxPanel({
       }
     }
     if (targetIdx >= 0) {
+      lastConsumedFocusSeqRef.current = focusStep.seq;
+      setFollowPolicy('pinned');
       setReplayPlaying(false);
       setReplayIndex(targetIdx);
       setViewMode('replay');
     }
   }, [focusStep, displayTimelineEvents]);
+
+  // Real-time paced replay timeline (compact idle compression + chapters)
+  const replayTimeline = useMemo(
+    () =>
+      buildReplayTimeline(
+        displayTimelineEvents.map((ev) => ({
+          event_id: ev.event_id,
+          seq: ev.seq,
+          kind: ev.kind,
+          summary: ev.summary,
+          created_at: ev.created_at,
+          payload: ev.asset_id ? { ...(ev.payload ?? {}), asset_id: ev.asset_id } : ev.payload,
+        })),
+      ),
+    [displayTimelineEvents],
+  );
+
+  // Pre-decode upcoming keyframe image during replay so crossfade transitions have zero flicker
+  useEffect(() => {
+    if (viewMode !== 'replay' || !sessionId || displayTimelineEvents.length === 0) return;
+    const nextIds: string[] = [];
+    for (let i = replayIndex + 1; i < Math.min(displayTimelineEvents.length, replayIndex + 4); i += 1) {
+      const aid = displayTimelineEvents[i]?.asset_id;
+      if (aid && !nextIds.includes(aid)) nextIds.push(aid);
+    }
+    for (const aid of nextIds) {
+      const img = new Image();
+      img.src = `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(aid)}`;
+    }
+  }, [viewMode, sessionId, replayIndex, displayTimelineEvents]);
 
   // Automatic 10s lease renewal while Human Control is active
   const activeControlLeaseIdRef = useRef<string | null>(null);
@@ -648,9 +757,23 @@ export function SandboxPanel({
         if (!res.ok && activeSessionRef.current === targetSession && activeControlLeaseIdRef.current === leaseId) {
           setActiveControlLease(null);
           setGrantAccessMode('view');
+          const curConn = activeConnCleanupRef.current;
+          setActiveConnection((cur) => (cur && cur.access_mode === 'control' ? { ...cur, access_mode: 'view' } : cur));
+          if (curConn && curConn.connectionId) {
+            void apiJson(
+              `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/connections/${encodeURIComponent(curConn.connectionId)}/mode`,
+              { method: 'POST', csrfToken, body: { access_mode: 'view', release_lease: true } },
+            ).catch(() => {
+              // best-effort server downgrade sync
+            });
+          }
         }
       }).catch(() => {
-        // ignore transient network errors during dev server restarts
+        if (activeSessionRef.current === targetSession && activeControlLeaseIdRef.current === leaseId) {
+          setActiveControlLease(null);
+          setGrantAccessMode('view');
+          setActiveConnection((cur) => (cur && cur.access_mode === 'control' ? { ...cur, access_mode: 'view' } : cur));
+        }
       });
     }, 10_000);
     return () => clearInterval(timer);
@@ -720,7 +843,10 @@ export function SandboxPanel({
         !obs?.frame_surfaces ||
         obs.frame_surfaces.length === 0 ||
         obs.frame_surfaces.includes('desktop_display');
-      if (attachedCapMap.has(slotName) && (obs?.webrtc || (obs?.frame_capture && hasDesktopSurface))) {
+      if (
+        attachedCapMap.has(slotName) &&
+        (supportsRfb(obs) || supportsWebRtcDesktop(obs) || (obs?.frame_capture && hasDesktopSurface))
+      ) {
         return slotName;
       }
     }
@@ -734,16 +860,20 @@ export function SandboxPanel({
         !obs?.frame_surfaces ||
         obs.frame_surfaces.length === 0 ||
         obs.frame_surfaces.includes('browser_page');
-      if (attachedCapMap.has(slotName) && obs?.frame_capture && hasBrowserSurface) {
+      if (
+        attachedCapMap.has(slotName) &&
+        (supportsWebRtcBrowser(obs) || (obs?.frame_capture && hasBrowserSurface))
+      ) {
         return slotName;
       }
     }
     return null;
   }, [obsBySlot, attachedCapMap]);
 
-  const webrtcSlot = useMemo(() => {
-    for (const slotName of ['desktop', 'full', 'browser']) {
-      if (obsBySlot[slotName]?.webrtc && attachedCapMap.has(slotName)) {
+  const liveVisualSlot = useMemo(() => {
+    for (const slotName of ['full', 'desktop', 'browser']) {
+      const obs = obsBySlot[slotName];
+      if (attachedCapMap.has(slotName) && (supportsRfb(obs) || supportsWebRtcDesktop(obs) || supportsWebRtcBrowser(obs))) {
         return slotName;
       }
     }
@@ -856,29 +986,108 @@ export function SandboxPanel({
     }
   }, [screenMode, desktopSlot, browserSlot]);
 
-  // Read-Only Replay playback interval
+  // Read-Only Real-Time Paced Replay Clock (replaces fixed 1s slideshow interval)
   useEffect(() => {
-    if (!replayPlaying || displayTimelineEvents.length <= 1) return;
-    const timer = setInterval(() => {
-      setReplayIndex((prev) => {
-        if (prev >= displayTimelineEvents.length - 1) {
-          setReplayPlaying(false);
-          return prev;
+    if (!replayPlaying || replayTimeline.entries.length <= 1 || replayTimeline.totalDurationMs <= 0) return;
+    const startOffset = replayTimeline.entries[Math.min(replayIndex, replayTimeline.entries.length - 1)]?.offsetMs ?? 0;
+    const startedAt = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = (now - startedAt) * replaySpeed;
+      const nextPos = startOffset + elapsed;
+      if (nextPos >= replayTimeline.totalDurationMs) {
+        setReplayPositionMs(replayTimeline.totalDurationMs);
+        setReplayIndex(replayTimeline.entries.length - 1);
+        setReplayPlaying(false);
+        return;
+      }
+      setReplayPositionMs(nextPos);
+      const entry = resolveReplayPosition(replayTimeline, nextPos);
+      if (entry) {
+        setReplayIndex((prev) => (prev === entry.index ? prev : entry.index));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [replayPlaying, replaySpeed, replayTimeline]);
+
+  // Auto-follow live visual screen (full -> product-rfb.v1) when agent runs visual/browser tools
+  useEffect(() => {
+    if (!sessionId || !canExecute || isErased || !liveAction) return;
+    if (liveAction.sessionId && liveAction.sessionId !== sessionId) return;
+    const shouldFollow = shouldAutoFollowVisualTool({
+      followPolicy,
+      activeSurface,
+      viewMode,
+      humanControlActive: Boolean(activeControlLease),
+      toolName: liveAction.toolName,
+    });
+    if (!shouldFollow) return;
+    if (liveAction.phase === 'running' && !desktopSlot && !browserSlot) {
+      const tmr = window.setTimeout(() => void loadSandboxState(), 1200);
+      return () => window.clearTimeout(tmr);
+    }
+    const targetSlot = desktopSlot || browserSlot;
+    if (!targetSlot) return;
+    const targetProto = desktopSlot
+      ? selectDesktopLiveProtocol(obsBySlot[desktopSlot])
+      : selectBrowserLiveProtocol(obsBySlot[targetSlot]);
+    if (!targetProto) return;
+
+    const alreadyLiveOnTarget =
+      activeConnection &&
+      activeConnection.slot === targetSlot &&
+      (activeConnection.protocol_profile === targetProto ||
+        activeConnection.protocol_profile === 'product-rfb.v1');
+    if (alreadyLiveOnTarget) {
+      if (desktopSlot && screenMode !== 'desktop') setScreenMode('desktop');
+      return;
+    }
+    if (autoFollowConnectInFlightRef.current || busyAction !== null) return;
+    autoFollowConnectInFlightRef.current = true;
+    const nextVisualMode = desktopSlot ? 'desktop' : 'browser';
+    void (async () => {
+      try {
+        if (activeConnection) await handleDisconnectConnection();
+        const ok = await handleOpenLiveConnection(targetSlot, targetProto, 'view');
+        if (ok) {
+          setScreenMode(nextVisualMode);
         }
-        return prev + 1;
-      });
-    }, replaySpeed === 2 ? 450 : 900);
-    return () => clearInterval(timer);
-  }, [replayPlaying, replaySpeed, displayTimelineEvents.length]);
+      } finally {
+        autoFollowConnectInFlightRef.current = false;
+      }
+    })();
+  }, [
+    sessionId,
+    canExecute,
+    isErased,
+    liveAction,
+    followPolicy,
+    activeSurface,
+    viewMode,
+    activeControlLease,
+    desktopSlot,
+    browserSlot,
+    obsBySlot,
+    activeConnection,
+    screenMode,
+    busyAction,
+    loadSandboxState,
+  ]);
 
   const handleOpenLiveConnection = async (
     slot: string,
-    protocolProfile: 'product-terminal.v1' | 'product-desktop.v1' | 'product-browser-live.v1',
+    protocolProfile: LiveProtocolProfile,
     modeOverride?: 'view' | 'control',
     leaseIdOverride?: string,
-  ) => {
+  ): Promise<boolean> => {
     const targetSession = sessionId;
-    if (!targetSession || !canExecute || isErased) return;
+    if (!targetSession || !canExecute || isErased) return false;
     const sameSlotLease = activeControlLease && activeControlLease.slot === slot ? activeControlLease : null;
     const mode = modeOverride ?? (sameSlotLease ? 'control' : 'view');
     const effectiveLeaseId = leaseIdOverride ?? (mode === 'control' ? sameSlotLease?.lease_id : undefined);
@@ -887,7 +1096,7 @@ export function SandboxPanel({
     const res = await apiJson<{
       connection?: {
         connection_id?: string;
-        protocol_profile?: 'product-terminal.v1' | 'product-desktop.v1' | 'product-browser-live.v1';
+        protocol_profile?: LiveProtocolProfile;
         access_mode?: 'view' | 'control';
         gateway_uri?: string;
         connection_ticket?: string;
@@ -907,11 +1116,21 @@ export function SandboxPanel({
         auto_attach: true,
       },
     });
-    if (activeSessionRef.current !== targetSession) return;
+    if (activeSessionRef.current !== targetSession) {
+      // P1-10: Revoke newly issued connection if user switched sessions while request was in flight
+      const staleCid = res.ok ? res.data.connection?.connection_id : '';
+      if (staleCid) {
+        void apiJson(
+          `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/connections/${encodeURIComponent(staleCid)}`,
+          { method: 'DELETE', csrfToken },
+        ).catch(() => {});
+      }
+      return false;
+    }
     setBusyAction(null);
     if (!res.ok || !res.data.connection?.gateway_uri || !res.data.connection?.connection_ticket) {
       setErrorMsg(res.error ?? `live-connection-${res.status}`);
-      return;
+      return false;
     }
     const c = res.data.connection;
     setActiveConnection({
@@ -931,7 +1150,74 @@ export function SandboxPanel({
         slot,
         control_fence: c.control_fence,
       });
+      setGrantAccessMode('control');
     }
+    return true;
+  };
+
+  const handleHotSwitchConnectionMode = async (
+    conn: LiveConnectionGrant,
+    nextMode: 'view' | 'control',
+    opts?: { controlLeaseId?: string; takeover?: boolean; releaseLease?: boolean },
+  ): Promise<boolean> => {
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute || isErased || !conn.connection_id) return false;
+    setBusyAction(`mode:${nextMode}`);
+    setErrorMsg(null);
+    const res = await apiJson<{
+      mode_status?: {
+        connection_id?: string;
+        slot?: string;
+        access_mode?: 'view' | 'control';
+        control_lease_id?: string;
+        control_fence?: number;
+      };
+    }>(
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/connections/${encodeURIComponent(conn.connection_id)}/mode`,
+      {
+        method: 'POST',
+        csrfToken,
+        body: {
+          access_mode: nextMode,
+          control_lease_id: opts?.controlLeaseId,
+          control_lease_ttl_seconds: nextMode === 'control' ? 30 : undefined,
+          takeover: Boolean(opts?.takeover),
+          release_lease: Boolean(opts?.releaseLease),
+        },
+      },
+    );
+    if (activeSessionRef.current !== targetSession) return false;
+    setBusyAction(null);
+    if (!res.ok) {
+      setErrorMsg(res.error ?? `live-mode-${res.status}`);
+      return false;
+    }
+    const status = res.data.mode_status;
+    const resolvedMode: 'view' | 'control' = status?.access_mode === 'control' ? 'control' : 'view';
+    const resolvedSlot = status?.slot || conn.slot;
+    setActiveConnection((prev) =>
+      prev && prev.connection_id === conn.connection_id
+        ? {
+            ...prev,
+            access_mode: resolvedMode,
+            control_lease_id: resolvedMode === 'control' ? status?.control_lease_id : undefined,
+            control_fence: status?.control_fence,
+          }
+        : prev,
+    );
+    if (resolvedMode === 'control' && status?.control_lease_id) {
+      setActiveControlLease({
+        lease_id: status.control_lease_id,
+        slot: resolvedSlot,
+        control_fence: status.control_fence,
+      });
+      setGrantAccessMode('control');
+    } else if (resolvedMode === 'view' && opts?.releaseLease) {
+      activeControlLeaseIdRef.current = null;
+      setActiveControlLease(null);
+      setGrantAccessMode('view');
+    }
+    return true;
   };
 
   const handleDisconnectConnection = async () => {
@@ -950,6 +1236,18 @@ export function SandboxPanel({
     if (!targetSession || !canExecute || isErased) return;
     setErrorMsg(null);
     if (activeControlLease) {
+      // Zero-disconnect 0ms handback on active RFB stream for the same slot
+      if (
+        activeConnection &&
+        canHotSwitchConnectionMode(activeConnection.protocol_profile) &&
+        activeConnection.slot === activeControlLease.slot
+      ) {
+        const switched = await handleHotSwitchConnectionMode(activeConnection, 'view', {
+          releaseLease: true,
+        });
+        if (switched) return;
+      }
+
       setBusyAction('release-control');
       const lid = activeControlLease.lease_id;
       activeControlLeaseIdRef.current = null;
@@ -968,12 +1266,24 @@ export function SandboxPanel({
       if (activeConnection?.access_mode === 'control') {
         const prevSlot = activeConnection.slot;
         const prevProfile = activeConnection.protocol_profile;
-        setActiveConnection(null);
-        if (screenMode === 'terminal' && prevProfile === 'product-terminal.v1') {
-          void handleOpenLiveConnection(prevSlot, 'product-terminal.v1', 'view');
+        await handleDisconnectConnection();
+        if (
+          (screenMode === 'terminal' && prevProfile === 'product-terminal.v1') ||
+          (screenMode === 'desktop' && (prevProfile === 'product-rfb.v1' || prevProfile === 'product-desktop.v1')) ||
+          (screenMode === 'browser' && (prevProfile === 'product-browser-live.v1' || prevProfile === 'product-rfb.v1'))
+        ) {
+          void handleOpenLiveConnection(prevSlot, prevProfile, 'view');
         }
       }
       return;
+    }
+
+    // Zero-disconnect 0ms takeover on an already-connected RFB stream
+    if (activeConnection && canHotSwitchConnectionMode(activeConnection.protocol_profile)) {
+      const switched = await handleHotSwitchConnectionMode(activeConnection, 'control', {
+        takeover: true,
+      });
+      if (switched) return;
     }
 
     const targetSlot =
@@ -981,7 +1291,7 @@ export function SandboxPanel({
         ? desktopSlot
         : screenMode === 'browser' && browserSlot
           ? browserSlot
-          : activeConnection?.slot || terminalSlot || webrtcSlot || 'coding';
+          : activeConnection?.slot || terminalSlot || liveVisualSlot || 'coding';
     setBusyAction('acquire-control');
     const res = await apiJson<{
       control_lease?: { control_lease_id?: string; control_fence?: number };
@@ -1004,9 +1314,25 @@ export function SandboxPanel({
     });
     setGrantAccessMode('control');
     if (screenMode === 'terminal' && terminalSlot) {
+      if (activeConnection) await handleDisconnectConnection();
       void handleOpenLiveConnection(terminalSlot, 'product-terminal.v1', 'control', newLeaseId);
+    } else if (screenMode === 'desktop' && desktopSlot) {
+      const desktopProto = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
+      if (desktopProto) {
+        if (activeConnection) await handleDisconnectConnection();
+        void handleOpenLiveConnection(desktopSlot, desktopProto, 'control', newLeaseId);
+      }
+    } else if (screenMode === 'browser' && browserSlot) {
+      const browserProto = selectBrowserLiveProtocol(obsBySlot[browserSlot]);
+      if (browserProto) {
+        if (activeConnection) await handleDisconnectConnection();
+        void handleOpenLiveConnection(browserSlot, browserProto, 'control', newLeaseId);
+      }
     } else if (activeConnection && activeConnection.access_mode !== 'control') {
-      void handleOpenLiveConnection(activeConnection.slot, activeConnection.protocol_profile, 'control', newLeaseId);
+      const prevSlot = activeConnection.slot;
+      const prevProfile = activeConnection.protocol_profile;
+      await handleDisconnectConnection();
+      void handleOpenLiveConnection(prevSlot, prevProfile, 'control', newLeaseId);
     }
   };
 
@@ -1131,7 +1457,12 @@ export function SandboxPanel({
         setErrorMsg(res.error ?? `browser-input-${res.status}`);
         return;
       }
-      await handleCaptureFrame({ slot: execSlot, surface: 'browser_page', force: true });
+      if (
+        activeConnection?.protocol_profile !== 'product-browser-live.v1' &&
+        activeConnection?.protocol_profile !== 'product-rfb.v1'
+      ) {
+        await handleCaptureFrame({ slot: execSlot, surface: 'browser_page', force: true });
+      }
       return;
     }
 
@@ -1177,7 +1508,13 @@ export function SandboxPanel({
     }
   };
 
-  const handleSwitchScreenMode = async (nextMode: 'timeline' | 'terminal' | 'desktop' | 'browser') => {
+  const handleSwitchScreenMode = async (
+    nextMode: 'timeline' | 'terminal' | 'desktop' | 'browser',
+    options?: { userInitiated?: boolean },
+  ) => {
+    if (options?.userInitiated !== false) {
+      setFollowPolicy(nextMode === 'timeline' || nextMode === 'terminal' ? 'pinned' : 'auto');
+    }
     setReplayPlaying(false);
     setViewMode('live');
     setErrorMsg(null);
@@ -1211,26 +1548,87 @@ export function SandboxPanel({
     }
     if (nextMode === 'desktop') {
       if (!desktopSlot) return;
-      if (activeConnection && activeConnection.protocol_profile !== 'product-desktop.v1') {
+      setScreenMode('desktop');
+      let modeForDesktop: 'view' | 'control' = 'view';
+      let leaseForDesktop: string | undefined;
+      if (activeControlLease) {
+        const transferred = await transferControlLeaseToSlot(desktopSlot);
+        if (transferred) {
+          modeForDesktop = 'control';
+          leaseForDesktop = transferred;
+        }
+      }
+      const desktopObs = obsBySlot[desktopSlot];
+      const preferredProto = selectDesktopLiveProtocol(desktopObs);
+      if (preferredProto) {
+        const sameStream =
+          activeConnection?.protocol_profile === preferredProto && activeConnection?.slot === desktopSlot;
+        if (sameStream) {
+          if (activeConnection.access_mode !== modeForDesktop && canHotSwitchConnectionMode(preferredProto)) {
+            await handleHotSwitchConnectionMode(activeConnection, modeForDesktop, {
+              controlLeaseId: modeForDesktop === 'control' ? leaseForDesktop : undefined,
+              takeover: modeForDesktop === 'control' && !leaseForDesktop,
+            });
+          }
+          return;
+        }
+        if (activeConnection) await handleDisconnectConnection();
+        const ok = await handleOpenLiveConnection(desktopSlot, preferredProto, modeForDesktop, leaseForDesktop);
+        if (ok) return;
+        // Graceful fallback from RFB to WebRTC desktop if available
+        if (preferredProto === 'product-rfb.v1' && supportsWebRtcDesktop(desktopObs)) {
+          const fallbackOk = await handleOpenLiveConnection(
+            desktopSlot,
+            'product-desktop.v1',
+            modeForDesktop,
+            leaseForDesktop,
+          );
+          if (fallbackOk) return;
+        }
+      } else if (activeConnection) {
         await handleDisconnectConnection();
       }
-      if (activeControlLease && activeControlLease.slot !== desktopSlot) {
-        await transferControlLeaseToSlot(desktopSlot);
-      }
-      setScreenMode('desktop');
       setLatestFrame(null);
       await handleCaptureFrame({ slot: desktopSlot, surface: 'desktop_display', force: true });
       return;
     }
     if (nextMode === 'browser') {
       if (!browserSlot) return;
-      if (activeConnection) {
+      setScreenMode('browser');
+      let modeForBrowser: 'view' | 'control' = 'view';
+      let leaseForBrowser: string | undefined;
+      if (activeControlLease) {
+        const transferred = await transferControlLeaseToSlot(browserSlot);
+        if (transferred) {
+          modeForBrowser = 'control';
+          leaseForBrowser = transferred;
+        }
+      }
+      const browserObs = obsBySlot[browserSlot];
+      const preferredProto = selectBrowserLiveProtocol(browserObs);
+      if (preferredProto) {
+        const sameStream =
+          activeConnection?.protocol_profile === preferredProto && activeConnection?.slot === browserSlot;
+        if (sameStream) {
+          if (activeConnection.access_mode !== modeForBrowser && canHotSwitchConnectionMode(preferredProto)) {
+            await handleHotSwitchConnectionMode(activeConnection, modeForBrowser, {
+              controlLeaseId: modeForBrowser === 'control' ? leaseForBrowser : undefined,
+              takeover: modeForBrowser === 'control' && !leaseForBrowser,
+            });
+          }
+          return;
+        }
+        if (activeConnection) await handleDisconnectConnection();
+        const ok = await handleOpenLiveConnection(
+          browserSlot,
+          preferredProto,
+          modeForBrowser,
+          leaseForBrowser,
+        );
+        if (ok) return;
+      } else if (activeConnection) {
         await handleDisconnectConnection();
       }
-      if (activeControlLease && activeControlLease.slot !== browserSlot) {
-        await transferControlLeaseToSlot(browserSlot);
-      }
-      setScreenMode('browser');
       setLatestFrame(null);
       await handleCaptureFrame({ slot: browserSlot, surface: 'browser_page', force: true });
     }
@@ -1274,12 +1672,16 @@ export function SandboxPanel({
         'key=base64.b64encode(os.urandom(16)).decode()',
         's.sendall((f"GET {path} HTTP/1.1\\r\\nHost: 127.0.0.1:9222\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: {key}\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n").encode())',
         's.recv(4096)',
-        'data=json.dumps({"id":1,"method":"Page.navigate","params":{"url":url}}).encode()',
-        'mask=os.urandom(4)',
-        'n=len(data)',
-        'hdr=bytearray([0x81,0x80|n]) if n<126 else bytearray([0x81,0x80|126,(n>>8)&255,n&255])',
-        'hdr.extend(mask);hdr.extend(bytes(b^mask[i%4] for i,b in enumerate(data)))',
-        's.sendall(hdr);s.settimeout(3)',
+        'def send_ws(sock, payload):',
+        '    data=json.dumps(payload).encode()',
+        '    mask=os.urandom(4)',
+        '    n=len(data)',
+        '    hdr=bytearray([0x81,0x80|n]) if n<126 else bytearray([0x81,0x80|126,(n>>8)&255,n&255])',
+        '    hdr.extend(mask);hdr.extend(bytes(b^mask[i%4] for i,b in enumerate(data)))',
+        '    sock.sendall(hdr)',
+        'send_ws(s,{"id":1,"method":"Page.bringToFront"})',
+        'send_ws(s,{"id":2,"method":"Page.navigate","params":{"url":url}})',
+        's.settimeout(3)',
         'try:',
         '    s.recv(4096)',
         'except Exception:',
@@ -1300,7 +1702,12 @@ export function SandboxPanel({
         setErrorMsg(res.error ?? `browser-nav-${res.status}`);
         return;
       }
-      await handleCaptureFrame({ slot: execSlot, surface: 'browser_page', force: true });
+      if (
+        activeConnection?.protocol_profile !== 'product-browser-live.v1' &&
+        activeConnection?.protocol_profile !== 'product-rfb.v1'
+      ) {
+        await handleCaptureFrame({ slot: execSlot, surface: 'browser_page', force: true });
+      }
     } finally {
       if (activeSessionRef.current === targetSession) {
         setNavigatingBrowser(false);
@@ -2114,14 +2521,14 @@ export function SandboxPanel({
             <>
               {/* Unified Multi-Surface Switcher Bar (switch seamlessly between 执行流 / 终端 / 桌面 / 浏览器 + Takeover) */}
               {attached && (
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/95 px-2.5 py-1.5">
-                  <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                <div className="@container flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-800/90 bg-zinc-900/95 px-2 py-1.5">
+                  <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
                     {displayTimelineEvents.length > 0 && (
                       <button
                         type="button"
                         onClick={() => void handleSwitchScreenMode('timeline')}
                         className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors',
+                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
                           screenMode === 'timeline' && !activeConnection
                             ? 'bg-zinc-100 text-zinc-950'
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
@@ -2138,7 +2545,7 @@ export function SandboxPanel({
                         onClick={() => void handleSwitchScreenMode('terminal')}
                         title={`${locale === 'zh-CN' ? '终端' : 'Terminal'} (${terminalSlot})`}
                         className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
                           screenMode === 'terminal' || activeConnection?.protocol_profile === 'product-terminal.v1'
                             ? 'bg-zinc-100 text-zinc-950'
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
@@ -2155,7 +2562,7 @@ export function SandboxPanel({
                         onClick={() => void handleSwitchScreenMode('desktop')}
                         title={`${locale === 'zh-CN' ? '桌面' : 'Desktop'} (${desktopSlot})`}
                         className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
                           screenMode === 'desktop'
                             ? 'bg-zinc-100 text-zinc-950'
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
@@ -2163,7 +2570,7 @@ export function SandboxPanel({
                       >
                         <Monitor className="size-3" />
                         <span>{locale === 'zh-CN' ? '桌面' : 'Desktop'}</span>
-                        <span className="font-mono text-[9px] opacity-65">·{desktopSlot}</span>
+                        <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{desktopSlot}</span>
                       </button>
                     )}
                     {browserSlot && (
@@ -2173,7 +2580,7 @@ export function SandboxPanel({
                         onClick={() => void handleSwitchScreenMode('browser')}
                         title={`${locale === 'zh-CN' ? '浏览器' : 'Browser'} (${browserSlot})`}
                         className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
                           screenMode === 'browser'
                             ? 'bg-zinc-100 text-zinc-950'
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
@@ -2181,10 +2588,53 @@ export function SandboxPanel({
                       >
                         <Globe className="size-3" />
                         <span>{locale === 'zh-CN' ? '浏览器' : 'Browser'}</span>
-                        <span className="font-mono text-[9px] opacity-65">·{browserSlot}</span>
+                        <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{browserSlot}</span>
                       </button>
                     )}
                   </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFollowPolicy((p) => {
+                          const next: FollowPolicy = p === 'auto' ? 'pinned' : 'auto';
+                          if (next === 'auto') {
+                            setReplayPlaying(false);
+                            setViewMode('live');
+                          }
+                          return next;
+                        });
+                      }}
+                      title={
+                        followPolicy === 'auto'
+                          ? t('workspace.computer.followAutoHint')
+                          : t('workspace.computer.followPinnedHint')
+                      }
+                      data-testid="sandbox-follow-policy-toggle"
+                      className={cn(
+                        'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition-colors',
+                        followPolicy === 'auto'
+                          ? 'border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
+                          : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'size-1.5 rounded-full',
+                          followPolicy === 'auto'
+                            ? agentStreaming
+                              ? 'animate-pulse bg-sky-400'
+                              : 'bg-sky-400'
+                            : 'bg-zinc-500',
+                        )}
+                      />
+                      <span>
+                        {followPolicy === 'auto'
+                          ? t('workspace.computer.followAuto')
+                          : t('workspace.computer.followPinned')}
+                      </span>
+                    </button>
 
                   {canHumanControl && (
                     <Button
@@ -2213,6 +2663,7 @@ export function SandboxPanel({
                       {activeControlLease ? t('workspace.computer.releaseControl') : t('workspace.computer.takeOver')}
                     </Button>
                   )}
+                  </div>
                 </div>
               )}
 
@@ -2273,19 +2724,61 @@ export function SandboxPanel({
                             : undefined
                       }
                       busy={busyAction !== null}
+                      liveAction={liveAction && (!liveAction.sessionId || liveAction.sessionId === sessionId) ? liveAction : null}
+                      onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
                       onOpenTerminal={
                         terminalSlot ? () => void handleSwitchScreenMode('terminal') : undefined
                       }
-                      onOpenVideo={
-                        screenMode === 'desktop' && desktopSlot && obsBySlot[desktopSlot]?.webrtc
-                          ? () => void handleOpenLiveConnection(desktopSlot, 'product-desktop.v1')
-                          : webrtcSlot && screenMode !== 'browser'
-                            ? () => void handleOpenLiveConnection(webrtcSlot, 'product-desktop.v1')
-                            : undefined
-                      }
+                      onOpenVideo={(() => {
+                        if (screenMode === 'desktop' && desktopSlot) {
+                          const p = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
+                          if (p) return () => void handleOpenLiveConnection(desktopSlot, p);
+                        }
+                        if (screenMode === 'browser' && browserSlot) {
+                          const p = selectBrowserLiveProtocol(obsBySlot[browserSlot]);
+                          if (p) return () => void handleOpenLiveConnection(browserSlot, p);
+                        }
+                        if (liveVisualSlot) {
+                          const p =
+                            selectDesktopLiveProtocol(obsBySlot[liveVisualSlot]) ??
+                            selectBrowserLiveProtocol(obsBySlot[liveVisualSlot]);
+                          if (p) return () => void handleOpenLiveConnection(liveVisualSlot, p);
+                        }
+                        return undefined;
+                      })()}
                       onCaptureFrame={() => void handleCaptureFrame({ force: true })}
                       onToggleAutoFrame={() => setAutoRefreshFrame((v) => !v)}
                       onDisconnectConnection={() => void handleDisconnectConnection()}
+                      onConnectionStateChange={(st) => {
+                        if (st === 'revoked') {
+                          void loadSandboxState();
+                          return;
+                        }
+                        if (
+                          st === 'failed' &&
+                          activeConnection &&
+                          activeConnection.protocol_profile !== 'product-terminal.v1' &&
+                          (screenMode === 'desktop' || screenMode === 'browser')
+                        ) {
+                          const failedConn = activeConnection;
+                          const slotObs = obsBySlot[failedConn.slot];
+                          void handleDisconnectConnection().then(async () => {
+                            if (
+                              failedConn.protocol_profile === 'product-rfb.v1' &&
+                              screenMode === 'desktop' &&
+                              supportsWebRtcDesktop(slotObs)
+                            ) {
+                              const ok = await handleOpenLiveConnection(
+                                failedConn.slot,
+                                'product-desktop.v1',
+                                failedConn.access_mode,
+                              );
+                              if (ok) return;
+                            }
+                            await handleCaptureFrame({ force: true });
+                          });
+                        }
+                      }}
                       onFrameInput={
                         screenMode === 'browser' || screenMode === 'desktop'
                           ? (act) => void handleFrameInput(act)
@@ -2295,8 +2788,27 @@ export function SandboxPanel({
                   </div>
                 )}
 
-              {/* Auto-Following Active Step / Replay Stage (renders full-height terminal/code/file preview!) */}
-              {((screenMode === 'timeline' && !activeConnection) || viewMode === 'replay') &&
+              {/* Continuous Seekable Video Replay Stage (Phase B: <video> master clock + chapter markers) */}
+              {viewMode === 'replay' &&
+                replayManifest?.mode === 'video' &&
+                replayManifest.segments.length > 0 && (
+                  <VideoReplayPlayer
+                    manifest={replayManifest}
+                    autoPlay={replayPlaying}
+                    initialSpeed={replaySpeed}
+                    onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
+                    onReturnToLive={() => {
+                      setReplayPlaying(false);
+                      setFollowPolicy('auto');
+                      setViewMode('live');
+                    }}
+                  />
+                )}
+
+              {/* Auto-Following Active Step / Event Replay Stage (fallback when no video recording exists) */}
+              {((screenMode === 'timeline' && !activeConnection && viewMode === 'live') ||
+                (viewMode === 'replay' &&
+                  !(replayManifest?.mode === 'video' && replayManifest.segments.length > 0))) &&
                 displayedEvent &&
                 displayedFormatted && (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
@@ -2304,7 +2816,9 @@ export function SandboxPanel({
                     <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
                       {viewMode === 'replay' ? (
                         <Badge variant="warning" className="h-4 px-1.5 text-[9px]">
-                          {t('workspace.computer.replayBadge')}
+                          {replayTimeline.mode === 'event_timeline'
+                            ? t('workspace.computer.replayModeTimeline')
+                            : t('workspace.computer.replayModeStep')}
                         </Badge>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
@@ -2312,6 +2826,14 @@ export function SandboxPanel({
                           {t('workspace.computer.liveFollowBadge')}
                         </span>
                       )}
+                      {viewMode === 'replay' &&
+                        (replayTimeline.entries[effectiveIdx]?.compressedIdleSeconds ?? 0) > 0 && (
+                          <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[9.5px] text-amber-300">
+                            {t('workspace.computer.replaySkippedWait', {
+                              sec: replayTimeline.entries[effectiveIdx]?.compressedIdleSeconds ?? 0,
+                            })}
+                          </span>
+                        )}
                       <span className="truncate font-medium text-zinc-100">{displayedFormatted.title}</span>
                       <span className="shrink-0 font-mono text-[10px] text-zinc-500">
                         {formatEventTime(displayedEvent.created_at)}
@@ -2338,9 +2860,10 @@ export function SandboxPanel({
                     {displayedKeyframeAssetId && sessionId && (
                       <div className="overflow-hidden rounded-lg border border-zinc-800 bg-black">
                         <img
+                          key={displayedKeyframeAssetId}
                           src={`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(displayedKeyframeAssetId)}`}
                           alt={`computer-frame-${displayedKeyframeAssetId}`}
-                          className="max-h-64 w-full object-contain"
+                          className="max-h-[min(60dvh,640px)] w-full object-contain transition-opacity duration-150 motion-reduce:transition-none"
                         />
                       </div>
                     )}
@@ -2517,8 +3040,9 @@ export function SandboxPanel({
           )}
         </div>
 
-        {/* Docked Bottom Manus-Style Media Scrubber Bar (always pinned at bottom of Computer window!) */}
-        {displayTimelineEvents.length > 0 && (
+        {/* Docked Bottom Manus-Style Media Scrubber Bar (hidden when full VideoReplayPlayer scrubber is active) */}
+        {(displayTimelineEvents.length > 0 || (replayManifest?.mode === 'video' && replayManifest.segments.length > 0)) &&
+          !(viewMode === 'replay' && replayManifest?.mode === 'video' && replayManifest.segments.length > 0) && (
           <div className="relative shrink-0 border-t border-border/80 bg-card/95 px-3 py-2">
             {showTimelineList && (
               <div className="absolute right-2 bottom-full left-2 z-30 mb-1.5 max-h-56 overflow-y-auto rounded-xl border bg-popover p-1.5 shadow-xl">
@@ -2575,6 +3099,7 @@ export function SandboxPanel({
                 className="size-6"
                 disabled={effectiveIdx <= 0}
                 onClick={() => {
+                  setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   setViewMode('replay');
                   setReplayIndex(Math.max(0, effectiveIdx - 1));
@@ -2589,9 +3114,11 @@ export function SandboxPanel({
                 className="size-6"
                 onClick={() => {
                   if (!replayPlaying) {
+                    setFollowPolicy('pinned');
                     setViewMode('replay');
                     if (viewMode === 'live' || effectiveIdx >= displayTimelineEvents.length - 1) {
                       setReplayIndex(0);
+                      setReplayPositionMs(0);
                     }
                     setReplayPlaying(true);
                   } else {
@@ -2608,14 +3135,28 @@ export function SandboxPanel({
                 className="size-6"
                 disabled={effectiveIdx >= displayTimelineEvents.length - 1}
                 onClick={() => {
+                  setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   const next = Math.min(displayTimelineEvents.length - 1, effectiveIdx + 1);
                   setReplayIndex(next);
-                  setViewMode(next === displayTimelineEvents.length - 1 ? 'live' : 'replay');
+                  setViewMode('replay');
                 }}
               >
                 <SkipForward className="size-3" />
               </Button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const speeds: ReplaySpeed[] = [1, 1.5, 2, 4];
+                  setReplaySpeed((cur) => speeds[(speeds.indexOf(cur) + 1) % speeds.length] ?? 1);
+                }}
+                className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded px-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                title={locale === 'zh-CN' ? '切换回放倍速' : 'Toggle replay speed'}
+                data-testid="replay-speed-btn"
+              >
+                {replaySpeed}x
+              </button>
 
               <input
                 type="range"
@@ -2624,9 +3165,10 @@ export function SandboxPanel({
                 value={effectiveIdx}
                 onChange={(e) => {
                   const nextIdx = Number(e.target.value);
+                  setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   setReplayIndex(nextIdx);
-                  setViewMode(nextIdx === displayTimelineEvents.length - 1 ? 'live' : 'replay');
+                  setViewMode('replay');
                 }}
                 className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
               />
@@ -2647,6 +3189,7 @@ export function SandboxPanel({
                 type="button"
                 onClick={() => {
                   setReplayPlaying(false);
+                  setFollowPolicy('auto');
                   setViewMode('live');
                   setReplayIndex(displayTimelineEvents.length - 1);
                 }}
@@ -2658,7 +3201,7 @@ export function SandboxPanel({
                 )}
               >
                 <span className={cn('size-1.5 rounded-full', viewMode === 'live' ? 'bg-emerald-500' : 'bg-muted-foreground')} />
-                {t('workspace.computer.jumpToLive')}
+                {viewMode === 'replay' ? t('workspace.computer.returnToLive') : t('workspace.computer.jumpToLive')}
               </button>
             </div>
           </div>

@@ -1,5 +1,9 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
-import { veronicaTenantRawRequest, veronicaTenantRequest } from '@/server/veronica/client';
+import {
+  veronicaTenantRawRequest,
+  veronicaTenantRequest,
+  veronicaTenantStreamRequest,
+} from '@/server/veronica/client';
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
 import {
   findGatedToolsForTenantRoute,
@@ -86,7 +90,59 @@ async function handle(request: Request, context: RouteContext) {
     segments[3] === 'computer' &&
     segments[4] === 'assets';
 
+  const isStreamingRecordingVideo =
+    (method === 'GET' || method === 'HEAD') &&
+    segments.length === 7 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'computer' &&
+    segments[4] === 'recordings' &&
+    segments[6] === 'video';
+
   try {
+    if (isStreamingRecordingVideo) {
+      const upstreamRes = await veronicaTenantStreamRequest(
+        identity,
+        method as 'GET' | 'HEAD',
+        subPathWithQuery,
+        {
+          signal: request.signal,
+          range: request.headers.get('range'),
+          ifRange: request.headers.get('if-range'),
+          extraHeaders,
+        },
+      );
+      const upstreamCt = (upstreamRes.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+      if ((upstreamRes.status === 200 || upstreamRes.status === 206) && upstreamCt !== 'video/webm') {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore body cancel errors
+        }
+        return Response.json(
+          { error: 'recording-invalid-media-type' },
+          { status: 502, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } },
+        );
+      }
+      const outHeaders = new Headers();
+      if (upstreamRes.status === 200 || upstreamRes.status === 206) {
+        outHeaders.set('Content-Type', 'video/webm');
+        outHeaders.set('Content-Disposition', 'inline');
+      } else if (upstreamCt) {
+        outHeaders.set('Content-Type', upstreamCt);
+      }
+      for (const hName of ['content-length', 'content-range', 'accept-ranges', 'etag']) {
+        const val = upstreamRes.headers.get(hName);
+        if (val && !/[\r\n]/.test(val)) outHeaders.set(hName, val);
+      }
+      outHeaders.set('Cache-Control', 'private, no-store');
+      outHeaders.set('X-Content-Type-Options', 'nosniff');
+      return new Response(method === 'HEAD' ? null : upstreamRes.body, {
+        status: upstreamRes.status,
+        headers: outHeaders,
+      });
+    }
+
     if (isBinaryComputerAsset) {
       const rawUpstream = await veronicaTenantRawRequest(identity, method, subPathWithQuery, {
         signal: request.signal,
@@ -129,5 +185,6 @@ async function handle(request: Request, context: RouteContext) {
 }
 
 export const GET = handle;
+export const HEAD = handle;
 export const POST = handle;
 export const DELETE = handle;

@@ -18,6 +18,7 @@ import posixpath
 import re
 import secrets
 import shlex
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -51,7 +52,7 @@ MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
 _CAPABILITY_ID_RE = re.compile(r'^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$')
 _SAFE_SEGMENT_RE = re.compile(r'^[A-Za-z0-9._-]{1,128}$')
 _VALID_ACCESS_MODES = ('view', 'control')
-VALID_LIVE_PROTOCOL_PROFILES = ('product-terminal.v1', 'product-browser-live.v1', 'product-desktop.v1')
+VALID_LIVE_PROTOCOL_PROFILES = ('product-rfb.v1', 'product-terminal.v1', 'product-browser-live.v1', 'product-desktop.v1')
 MAX_FRAME_BYTES = 2 * 1024 * 1024
 
 
@@ -177,7 +178,7 @@ def validate_live_gateway_uri(
     *,
     allowed_hosts: Optional[Sequence[str]] = None,
 ) -> str:
-    """Validate upstream live connection gateway_uri (ws/wss for terminal, http/https for WebRTC).
+    """Validate upstream live connection gateway_uri (ws/wss for RFB & terminal, http/https for WebRTC).
 
     Prevents connection ticket exfiltration by rejecting embedded creds, queries/fragments,
     non-loopback plaintext schemes, disallowed IP ranges, and hosts outside `allowed_hosts`.
@@ -189,7 +190,7 @@ def validate_live_gateway_uri(
     parsed = urllib.parse.urlparse(raw)
     scheme = (parsed.scheme or '').lower()
     host = (parsed.hostname or '').strip().lower()
-    allowed_schemes = ('ws', 'wss') if proto == 'product-terminal.v1' else ('http', 'https')
+    allowed_schemes = ('ws', 'wss') if proto in ('product-terminal.v1', 'product-rfb.v1') else ('http', 'https')
     if scheme not in allowed_schemes or not host:
         raise ValueError('sandbox-live-gateway-invalid-scheme')
     if parsed.username or parsed.password:
@@ -409,6 +410,66 @@ class SandboxObservationPort(Protocol):
     def list_network_policies(self) -> List[Dict[str, Any]]: ...
 
 
+@runtime_checkable
+class SandboxLiveModeUpdatePort(Protocol):
+    """Optional hot-switch protocol for updating an active live connection between view and control."""
+
+    def update_live_connection_mode(
+        self,
+        connection_id: str,
+        *,
+        access_mode: str,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+        release_lease: bool = False,
+    ) -> Dict[str, Any]: ...
+
+
+@runtime_checkable
+class SandboxRecordingPort(Protocol):
+    """Optional slot-level bypass recording export protocol (Seekable VP8 WebM)."""
+
+    def start_slot_recording(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        surface: str = 'desktop_display',
+        idempotency_key: Optional[str] = None,
+        expected_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+        profile: Optional[str] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
+        fps: Optional[int] = None,
+        bitrate_kbps: Optional[int] = None,
+        keyframe_interval_seconds: Optional[int] = None,
+        max_duration_seconds: Optional[int] = None,
+        max_bytes: Optional[int] = None,
+        retention_seconds: Optional[int] = None,
+    ) -> Dict[str, Any]: ...
+
+    def get_recording(self, recording_id: str) -> Dict[str, Any]: ...
+
+    def sample_recording_clock(self, recording_id: str) -> Dict[str, Any]: ...
+
+    def finalize_recording(self, recording_id: str) -> Dict[str, Any]: ...
+
+    def delete_recording(self, recording_id: str) -> Dict[str, Any]: ...
+
+    def download_recording_video_to_file(
+        self,
+        recording_id: str,
+        dest_path: str,
+        *,
+        max_bytes: int = 512 * 1024 * 1024,
+        timeout_seconds: float = 120.0,
+        expected_size_bytes: Optional[int] = None,
+        expected_sha256: Optional[str] = None,
+    ) -> Dict[str, Any]: ...
+
+
 class UnconfiguredSandboxAdapter:
     """Honest fail-closed adapter used when VERONICA_SANDBOX_BASE_URL is not configured."""
 
@@ -562,6 +623,18 @@ class UnconfiguredSandboxAdapter:
         control_lease_id: Optional[str] = None,
         control_lease_ttl_seconds: Optional[int] = None,
         takeover: bool = False,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def update_live_connection_mode(
+        self,
+        connection_id: str,
+        *,
+        access_mode: str,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+        release_lease: bool = False,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -1417,6 +1490,50 @@ class ShellEchoSandboxAdapter:
             raise SandboxBoundaryError(502, 'sandbox-unsafe-connection-gateway-uri', str(exc)) from exc
         return out
 
+    def update_live_connection_mode(
+        self,
+        connection_id: str,
+        *,
+        access_mode: str,
+        control_lease_id: Optional[str] = None,
+        control_lease_ttl_seconds: Optional[int] = None,
+        takeover: bool = False,
+        release_lease: bool = False,
+    ) -> Dict[str, Any]:
+        cid = validate_sandbox_segment(connection_id, 'sandbox-invalid-connection-id')
+        mode = validate_sandbox_access_mode(access_mode)
+        if mode is None:
+            raise ValueError('sandbox-invalid-access-mode')
+        if type(takeover) is not bool:
+            raise ValueError('sandbox-invalid-takeover-flag')
+        if type(release_lease) is not bool:
+            raise ValueError('sandbox-invalid-release-lease-flag')
+        body: Dict[str, Any] = {'access_mode': mode}
+        if control_lease_id is not None and str(control_lease_id).strip():
+            body['control_lease_id'] = validate_sandbox_segment(
+                str(control_lease_id).strip(), 'sandbox-invalid-control-lease-id'
+            )
+        if control_lease_ttl_seconds is not None:
+            if (
+                isinstance(control_lease_ttl_seconds, bool)
+                or not isinstance(control_lease_ttl_seconds, int)
+                or not (5 <= control_lease_ttl_seconds <= 120)
+            ):
+                raise ValueError('sandbox-invalid-control-lease-ttl')
+            body['control_lease_ttl_seconds'] = control_lease_ttl_seconds
+        if takeover:
+            body['takeover'] = True
+        if release_lease:
+            body['release_lease'] = True
+        data, _ = self._request(
+            'POST',
+            f'/composable/connections/{urllib.parse.quote(cid, safe="")}/mode',
+            body=body,
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-connection-mode-payload')
+        return dict(data)
+
     def revoke_live_connection(self, connection_id: str) -> Dict[str, Any]:
         cid = validate_sandbox_segment(connection_id, 'sandbox-invalid-connection-id')
         data, _ = self._request('DELETE', f'/composable/connections/{urllib.parse.quote(cid, safe="")}')
@@ -1478,6 +1595,193 @@ class ShellEchoSandboxAdapter:
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-control-lease-release-payload')
         return dict(data)
+
+    # ── Composable Slot-Level Bypass Recording (Plan A: short-TTL Seekable WebM buffer) ──
+
+    def start_slot_recording(
+        self,
+        workspace_id: str,
+        slot: str,
+        *,
+        idempotency_key: str,
+        surface: str = 'desktop_display',
+        profile: str = 'webm-vp8',
+        width: int = 1280,
+        height: int = 720,
+        fps: int = 15,
+        bitrate_kbps: int = 1200,
+        keyframe_interval_seconds: int = 2,
+        max_duration_seconds: int = 1800,
+        retention_seconds: int = 3600,
+        expected_workspace_generation: Optional[int] = None,
+        expected_slot_generation: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        slot_cap = validate_sandbox_capability(slot)
+        idem = str(idempotency_key or '').strip()
+        if not idem or len(idem) > 128 or any(ch in idem for ch in ('\r', '\n', '\x00')):
+            raise ValueError('sandbox-invalid-idempotency-key')
+        body: Dict[str, Any] = {
+            'profile': str(profile or 'webm-vp8'),
+            'surface': str(surface or 'desktop_display'),
+            'width': max(320, min(int(width), 1920)),
+            'height': max(240, min(int(height), 1080)),
+            'fps': max(1, min(int(fps), 30)),
+            'bitrate_kbps': max(200, min(int(bitrate_kbps), 2500)),
+            'keyframe_interval_seconds': max(1, min(int(keyframe_interval_seconds), 10)),
+            'max_duration_seconds': max(10, min(int(max_duration_seconds), 1800)),
+            'retention_seconds': max(60, min(int(retention_seconds), 86400)),
+        }
+        if expected_workspace_generation is not None and int(expected_workspace_generation) > 0:
+            body['expected_workspace_generation'] = int(expected_workspace_generation)
+        if expected_slot_generation is not None and int(expected_slot_generation) > 0:
+            body['expected_slot_generation'] = int(expected_slot_generation)
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(slot_cap, safe="")}/recordings',
+            body=body,
+            headers={'Idempotency-Key': idem},
+        )
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-start-payload')
+        return dict(data)
+
+    def get_recording(self, recording_id: str) -> Dict[str, Any]:
+        rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
+        data, _ = self._request('GET', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-payload')
+        return dict(data)
+
+    def list_workspace_recordings(
+        self,
+        workspace_id: str,
+        *,
+        limit: int = 50,
+        cursor: str = '',
+    ) -> Dict[str, Any]:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        params: Dict[str, str] = {'limit': str(max(1, min(int(limit), 100)))}
+        if cursor:
+            params['cursor'] = str(cursor)
+        q = urllib.parse.urlencode(params)
+        data, _ = self._request('GET', f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/recordings?{q}')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-list-payload')
+        return dict(data)
+
+    def sample_recording_clock(self, recording_id: str) -> Dict[str, Any]:
+        rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
+        data, _ = self._request('GET', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}/clock')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-clock-payload')
+        return dict(data)
+
+    def finalize_recording(self, recording_id: str) -> Dict[str, Any]:
+        rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
+        data, _ = self._request('POST', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}/finalize', body={})
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-finalize-payload')
+        return dict(data)
+
+    def delete_recording(self, recording_id: str) -> Dict[str, Any]:
+        rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
+        data, _ = self._request('DELETE', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}')
+        if not isinstance(data, dict):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-delete-payload')
+        return dict(data)
+
+    def download_recording_video_to_file(
+        self,
+        recording_id: str,
+        dest_path: str,
+        *,
+        max_bytes: int = 512 * 1024 * 1024,
+        timeout_seconds: float = 120.0,
+        expected_size_bytes: Optional[int] = None,
+        expected_sha256: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Stream a finalized Seekable WebM recording from Sandbox directly to disk with bounded memory.
+
+        Validates EBML/WebM magic header, non-empty size, Content-Length completeness,
+        and derives a strong local ETag from SHA-256 (never trusting upstream MIME or headers).
+        """
+        rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
+        path = f'/composable/recordings/{urllib.parse.quote(rid, safe="")}/video'
+        req_headers = {
+            'Authorization': f'Bearer {self._bearer_token}',
+            'Accept': 'video/webm, application/octet-stream',
+            'Accept-Encoding': 'identity',
+        }
+        req = urllib.request.Request(f'{self._base_url}{path}', headers=req_headers, method='GET')
+        dest_dir = os.path.dirname(os.path.abspath(dest_path)) or '.'
+        os.makedirs(dest_dir, exist_ok=True)
+        tmp_path: Optional[str] = None
+        hasher = hashlib.sha256()
+        total_bytes = 0
+        header_buf = bytearray()
+        try:
+            with _NO_REDIRECT_OPENER.open(req, timeout=timeout_seconds) as resp:
+                status = int(getattr(resp, 'status', 200))
+                if status != 200:
+                    raise SandboxBoundaryError(status, 'sandbox-recording-download-failed', f'status={status}')
+                raw_ct = str(resp.headers.get('Content-Type') or 'video/webm').split(';', 1)[0].strip().lower()
+                if raw_ct and raw_ct not in ('video/webm', 'application/octet-stream'):
+                    raise SandboxBoundaryError(502, 'sandbox-recording-invalid-mime', f'content_type={raw_ct[:48]}')
+                raw_cl = str(resp.headers.get('Content-Length') or '').strip()
+                header_expected_len: Optional[int] = None
+                if raw_cl:
+                    if not raw_cl.isascii() or not raw_cl.isdigit():
+                        raise SandboxBoundaryError(502, 'sandbox-recording-invalid-content-length')
+                    header_expected_len = int(raw_cl)
+                    if header_expected_len <= 0 or header_expected_len > max_bytes:
+                        raise SandboxBoundaryError(502, 'sandbox-recording-invalid-size')
+                fd, tmp_path = tempfile.mkstemp(prefix='.rec_', suffix='.tmp', dir=dest_dir)
+                with os.fdopen(fd, 'wb') as f:
+                    while True:
+                        chunk = resp.read(65536)
+                        if not chunk:
+                            break
+                        if len(header_buf) < 4:
+                            header_buf.extend(chunk[: 4 - len(header_buf)])
+                        total_bytes += len(chunk)
+                        if total_bytes > max_bytes:
+                            raise SandboxBoundaryError(502, 'sandbox-recording-too-large')
+                        hasher.update(chunk)
+                        f.write(chunk)
+            # Strict EBML / WebM magic check (0x1A 0x45 0xDF 0xA3) and completeness checks
+            if total_bytes < 4 or bytes(header_buf[:4]) != b'\x1a\x45\xdf\xa3':
+                raise SandboxBoundaryError(502, 'sandbox-recording-invalid-webm')
+            if header_expected_len is not None and total_bytes != header_expected_len:
+                raise SandboxBoundaryError(502, 'sandbox-recording-truncated')
+            if expected_size_bytes is not None and expected_size_bytes > 0 and total_bytes != int(expected_size_bytes):
+                raise SandboxBoundaryError(502, 'sandbox-recording-size-mismatch')
+            digest = hasher.hexdigest()
+            if expected_sha256 and str(expected_sha256).strip().lower() != digest:
+                raise SandboxBoundaryError(502, 'sandbox-recording-digest-mismatch')
+            assert tmp_path is not None
+            os.replace(tmp_path, dest_path)
+            tmp_path = None
+            return {
+                'content_type': 'video/webm',
+                'size_bytes': total_bytes,
+                'sha256': digest,
+                'etag': f'"{digest[:32]}"',
+            }
+        except urllib.error.HTTPError as exc:
+            raise SandboxBoundaryError(int(exc.code), f'sandbox-recording-http-{exc.code}') from exc
+        except SandboxBoundaryError:
+            raise
+        except Exception as exc:
+            raise SandboxBoundaryError(502, 'sandbox-recording-download-error', str(exc)[:200]) from exc
+        finally:
+            if tmp_path:
+                try:
+                    if os.path.exists(tmp_path):
+                        os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     def list_network_policies(self) -> List[Dict[str, Any]]:
         data, _ = self._request('GET', '/composable/network-policies')

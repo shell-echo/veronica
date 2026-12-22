@@ -236,7 +236,7 @@ export function SkillLaunchpad({
   const { t } = useI18n();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3 py-1">
+    <div className="mx-auto w-full max-w-3xl space-y-3 py-1 @[920px]:max-w-4xl">
       <div className="space-y-1 text-center">
         <div className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
           <Blocks className="size-3 text-foreground" />

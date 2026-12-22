@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Veronica — 受治理的 AI Agent 执行平台" width="116" />
+</p>
+
 <h1 align="center">Veronica</h1>
 
 <p align="center">

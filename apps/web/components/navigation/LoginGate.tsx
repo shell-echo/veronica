@@ -66,9 +66,18 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
       <div className="w-full max-w-3xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-xs">
-              {studioConfig.branding.logoText}
-            </div>
+            {studioConfig.branding.logoImageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={studioConfig.branding.logoImageUrl}
+                alt={studioConfig.branding.productName}
+                className="size-10 shrink-0 rounded-xl object-contain"
+              />
+            ) : (
+              <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-xs">
+                {studioConfig.branding.logoText}
+              </div>
+            )}
             <div>
               <h1 className="text-xl font-semibold tracking-tight">{studioConfig.branding.productName}</h1>
               <p className="text-sm text-muted-foreground">{studioConfig.branding.tagline}</p>

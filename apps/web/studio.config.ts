@@ -19,6 +19,7 @@ const studioConfig = applyStudioExtension(
       productName: 'Veronica Studio',
       tagline: 'Governed Multi-Tenant Agent Workspace & Enterprise Control Plane',
       logoText: 'V',
+      logoImageUrl: '/logo.png',
       accentColor: '#10b981',
       accentMuted: 'rgba(16, 185, 129, 0.14)',
     },

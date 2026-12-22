@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Veronica — Governed AI Agent Execution Platform" width="116" />
+</p>
+
 <h1 align="center">Veronica</h1>
 
 <p align="center">

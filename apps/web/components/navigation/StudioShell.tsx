@@ -116,9 +116,18 @@ export function StudioShell({ viewportLock = false, children }: StudioShellProps
         >
           <div className="flex items-center gap-5">
             <Link href="/workspace" className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
-                {studioConfig.branding.logoText}
-              </div>
+              {studioConfig.branding.logoImageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={studioConfig.branding.logoImageUrl}
+                  alt={studioConfig.branding.productName}
+                  className="size-8 shrink-0 rounded-lg object-contain"
+                />
+              ) : (
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
+                  {studioConfig.branding.logoText}
+                </div>
+              )}
               <div className="hidden sm:block">
                 <div className="text-sm font-semibold leading-none tracking-tight">
                   {studioConfig.branding.productName}

@@ -14,6 +14,8 @@ export interface StudioBranding {
   productName: string;
   tagline: string;
   logoText: string;
+  /** Optional local logo image path (e.g. '/logo.png'); falls back to logoText when omitted. */
+  logoImageUrl?: string;
   accentColor: string;
   accentMuted: string;
 }

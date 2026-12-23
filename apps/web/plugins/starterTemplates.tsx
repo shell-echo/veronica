@@ -18,11 +18,10 @@ function safeStr(v: unknown): string {
   return '';
 }
 
-function safeObjects(v: unknown, limit: number): Array<Record<string, unknown>> {
+function safeObjects(v: unknown): Array<Record<string, unknown>> {
   if (!Array.isArray(v)) return [];
   return v
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
-    .slice(0, limit);
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item));
 }
 
 const structuredDocRenderer: ArtifactRenderer = {
@@ -39,9 +38,9 @@ const structuredDocRenderer: ArtifactRenderer = {
     const title = safeStr(data.title);
     const subtitle = safeStr(data.subtitle);
     const summary = safeStr(data.summary);
-    const sections = safeObjects(data.sections, 12);
+    const sections = safeObjects(data.sections);
     const actionItems = Array.isArray(data.actionItems)
-      ? data.actionItems.map(safeStr).filter(Boolean).slice(0, 10)
+      ? data.actionItems.map(safeStr).filter(Boolean)
       : [];
     return (
       <article className="space-y-3 p-4 text-xs">
@@ -102,9 +101,9 @@ const researchReportRenderer: ArtifactRenderer = {
     const title = safeStr(data.title);
     const scope = safeStr(data.scope);
     const keyFindings = Array.isArray(data.keyFindings)
-      ? data.keyFindings.map(safeStr).filter(Boolean).slice(0, 8)
+      ? data.keyFindings.map(safeStr).filter(Boolean)
       : [];
-    const rows = safeObjects(data.comparison, 12);
+    const rows = safeObjects(data.comparison);
     const recommendation = safeStr(data.recommendation);
     return (
       <div className="space-y-3 p-3.5 text-xs">
@@ -171,7 +170,7 @@ const slideDeckRenderer: ArtifactRenderer = {
     if (!data) return null;
     const deckTitle = safeStr(data.deckTitle);
     const audience = safeStr(data.audience);
-    const slides = safeObjects(data.slides, 20);
+    const slides = safeObjects(data.slides);
     return (
       <div className="space-y-3 p-3.5 text-xs">
         <div className="rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3">
@@ -187,7 +186,7 @@ const slideDeckRenderer: ArtifactRenderer = {
         <div className="space-y-2">
           {slides.map((sl, idx) => {
             const slTitle = safeStr(sl.title);
-            const bullets = Array.isArray(sl.bullets) ? sl.bullets.map(safeStr).filter(Boolean).slice(0, 6) : [];
+            const bullets = Array.isArray(sl.bullets) ? sl.bullets.map(safeStr).filter(Boolean) : [];
             const note = safeStr(sl.speakerNote);
             return (
               <div key={idx} className="rounded-lg border bg-background p-2.5">
@@ -227,7 +226,7 @@ const workflowSpecRenderer: ArtifactRenderer = {
     if (!data) return null;
     const name = safeStr(data.name);
     const trigger = safeStr(data.trigger);
-    const steps = safeObjects(data.steps, 20);
+    const steps = safeObjects(data.steps);
     return (
       <div className="space-y-3 p-3.5 text-xs">
         <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">

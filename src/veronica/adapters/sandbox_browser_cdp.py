@@ -615,10 +615,10 @@ SNAPSHOT_JS_TEMPLATE = r"""
   const nodes = Array.from(document.querySelectorAll(selector));
   const elements = [];
   const bindings = Object.create(null);
-  let refNum = 0;
+  let refNum = 0, elementsCut = false;
 
   for (const el of nodes) {
-    if (refNum >= MAX_ELEMENTS) break;
+
     if (!isVisible(el)) continue;
     const role = getRole(el);
     const name = getName(el);
@@ -626,6 +626,7 @@ SNAPSHOT_JS_TEMPLATE = r"""
     const enabled = !el.disabled && el.getAttribute("aria-disabled") !== "true";
     if (!editable && !name && role !== "searchbox" && role !== "textbox") continue;
 
+    if (refNum >= MAX_ELEMENTS) { elementsCut = true; break; }
     refNum += 1;
     const tag = (el.tagName || "").toLowerCase();
     const inputType = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "";
@@ -687,7 +688,7 @@ SNAPSHOT_JS_TEMPLATE = r"""
     title: document.title || "",
     elements,
     visible_text: visibleText,
-    truncated,
+    truncated: truncated || elementsCut,
     scroll: {
       y: scrollY,
       max_y: maxScrollY,
@@ -860,7 +861,7 @@ def _take_snapshot(cdp, tab_id, scope="viewport", max_elements=80, max_chars=400
         SNAPSHOT_JS_TEMPLATE
         .replace("__SCOPE__", json.dumps(scope))
         .replace("__MAX_ELEMENTS__", str(int(max_elements)))
-        .replace("__MAX_CHARS__", str(int(max_chars)))
+        .replace("__MAX_CHARS__", str(max(65536, int(max_chars))))
     )
     snap = cdp.eval_json(expr, timeout=6.0)
     if not isinstance(snap, dict):
@@ -1272,6 +1273,38 @@ def _run_op(req):
     return {"ok": False, "status": "failed", "error": {"code": "UNKNOWN_OP", "retryable": False, "recovery": "stop"}}
 
 
+def _encode_result(out):
+    # Leave room for the stdout newline and transport metadata.
+    limit = 248 * 1024
+    snap = out.get("snapshot") or {}
+    if "extracted_text" in out and out["extracted_text"] == snap.get("visible_text"):
+        out.pop("extracted_text")
+        out["extract_from_snapshot"] = True
+
+    def encode():
+        return json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+
+    raw = encode()
+    if len(raw) > limit and snap:
+        snap["truncated"] = True
+        text = snap.pop("visible_text", "")
+        while snap.get("elements") and len(encode()) > limit - 1024:
+            snap["elements"].pop()
+        budget = max(0, limit - len(encode()) - 32)
+        quoted = json.dumps(text, ensure_ascii=False)[1:-1].encode("utf-8", "replace")
+        prefix = quoted[:budget].decode("utf-8", "ignore")
+        for end in range(len(prefix), max(-1, len(prefix) - 7), -1):
+            try:
+                snap["visible_text"] = json.loads('"' + prefix[:end] + '"')
+                break
+            except ValueError:
+                continue
+        raw = encode()
+    if len(raw) > limit:
+        return json.dumps({"ok": False, "snapshot": {"truncated": True}, "error": {"code": "RESULT_TOO_LARGE"}})
+    return raw.decode("utf-8")
+
+
 def main():
     req = json.loads(base64.b64decode(os.environ["VRN_BROWSER_REQ_B64"]).decode("utf-8"))
     try:
@@ -1290,7 +1323,7 @@ def main():
                 "recovery": "switch_tab" if is_tab_closed else "refresh_snapshot",
             },
         }
-    print(json.dumps(out, ensure_ascii=False))
+    print(_encode_result(out))
 
 
 if __name__ == "__main__":
@@ -1315,13 +1348,15 @@ def build_container_browser_command(req_payload: Dict[str, Any]) -> str:
 def parse_driver_stdout(stdout_raw: str) -> Optional[Dict[str, Any]]:
     if not stdout_raw:
         return None
-    for line in reversed(stdout_raw.strip().splitlines()):
+    for line in reversed(stdout_raw.strip().split('\n')):
         line = line.strip()
         if not line.startswith('{'):
             continue
         try:
             parsed = json.loads(line)
             if isinstance(parsed, dict):
+                if parsed.pop('extract_from_snapshot', False):
+                    parsed['extracted_text'] = parsed['snapshot']['visible_text']
                 return parsed
         except Exception:
             continue

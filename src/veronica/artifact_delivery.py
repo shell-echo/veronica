@@ -1,0 +1,302 @@
+"""Session-scoped immutable publication and current delivery checks."""
+from contextlib import closing, contextmanager
+import hashlib
+from dataclasses import asdict
+import json
+from pathlib import Path, PurePosixPath
+import shutil
+import sqlite3
+import time
+from uuid import uuid4
+
+from veronica import skills
+from veronica.artifact_authority import ArtifactAuthority, identity
+from veronica.artifact_acceptance import AcceptanceRules, accept
+from veronica.adapters.artifact_blob_boundary import ArtifactBlobs, output_path, snapshot
+from veronica.adapters.artifact_scan_boundary import inspect_content, evaluate_predicates
+from veronica.trust_runtime import make_ref
+
+
+def _digest(parts):
+    return identity(json.dumps(parts, sort_keys=True, separators=(',', ':')))
+
+
+def _subject(r):
+    return _digest(([r['alias']] if 'alias' in r else []) + ([r['assets']] if 'assets' in r else []) + ([r['receipt']] if 'receipt' in r else []) + [r[k] for k in ('scope', 'artifact_id', 'revision_id', 'delivery_id', 'path', 'sha256',
+                                    'byte_length', 'representation', 'media_type', 'closure_digest', 'expires',
+                                    'request', 'accepted', 'filename', 'issued', 'source_version', 'predicates',
+                                    'observation', 'previous', 'title', 'description', 'payload', 'turn_id', 'call_id', 'resources', 'criteria', 'task')])
+
+
+class ArtifactDelivery:
+    def __init__(self, root, owner, authorize, *, clock=time.time, scanner=inspect_content, ttl=3600, rules=AcceptanceRules()):
+        self.owner = owner
+        self.root = Path(root) / 'delivery' / _digest([owner[0], owner[2]]) / _digest(owner)
+        self.authorize = authorize
+        self.clock = clock
+        self.scanner = scanner
+        self.ttl = ttl
+        self.rules = rules
+        self.active_entries = set()
+        # Each executor owns one request. Its steps precede the final message CAS.
+        self.pending_revisions = set()
+        self.task = None
+        self.skill = None
+        self.skill_check = None
+        self.safety_refs = []
+
+    def bind_task(self, task, rules):
+        """Bind server-owned criteria once before the first invocation of a work order."""
+        with self.transaction() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS criteria (task TEXT PRIMARY KEY, rules TEXT NOT NULL)')
+            db.execute('INSERT OR IGNORE INTO criteria VALUES (?, ?)', (task, json.dumps(asdict(rules))))
+            saved = json.loads(db.execute('SELECT rules FROM criteria WHERE task=?', (task,)).fetchone()[0])
+            self.rules = AcceptanceRules(tuple(saved['headings']), tuple(saved['columns']))
+            self.task = task
+            db.execute('CREATE TABLE IF NOT EXISTS task_skills (task TEXT PRIMARY KEY, name TEXT, version TEXT, revision TEXT)')
+            self.skill = db.execute('SELECT name, version, revision FROM task_skills WHERE task=?', (task,)).fetchone()
+
+    def _bind_safety(self, db):
+        db.execute('CREATE TABLE IF NOT EXISTS skill_proofs (task TEXT PRIMARY KEY, proofs TEXT)')
+        proofs = json.dumps(self.safety_refs)
+        db.execute('INSERT OR IGNORE INTO skill_proofs VALUES (?, ?)', (self.task, proofs))
+        if db.execute('SELECT proofs FROM skill_proofs WHERE task=?', (self.task,)).fetchone()[0] != proofs:
+            raise PermissionError('skill-decision-changed')
+
+    def activate(self, name, version):
+        if self.skill_check is None or not self.task:
+            raise PermissionError('skill-access-unavailable')
+        revision = self.skill_check(name, version)
+        with self.transaction() as db:
+            db.execute('INSERT OR IGNORE INTO task_skills VALUES (?,?,?,?)', (self.task, name, version, revision.revision))
+            self.skill = db.execute('SELECT name, version, revision FROM task_skills WHERE task=?', (self.task,)).fetchone()
+            if self.skill != (name, version, revision.revision):
+                raise PermissionError('task-skill-locked')
+            self._bind_safety(db)
+        return dict(ok=True, name=name, version=version, revision=revision.revision, guidance=revision.guide,
+                    template=revision.template, required_outputs=revision.manifest['outputs'],
+                    verification='Structural checks only. Rendering and visual quality require separate evidence.')
+
+    @staticmethod
+    def erase(root, tenant, session):
+        directory = Path(root) / 'delivery' / _digest([tenant, session])
+        if directory.exists():
+            shutil.rmtree(directory)
+
+    @contextmanager
+    def transaction(self):
+        if self.authorize() is not True:
+            raise PermissionError('delivery-forbidden')
+        self.root.mkdir(parents=True, mode=0o700, exist_ok=True)
+        with closing(sqlite3.connect(self.root / 'catalog.sqlite', timeout=15)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS deliveries (revision TEXT PRIMARY KEY, request TEXT UNIQUE, '
+                       'document TEXT NOT NULL, entry TEXT)')
+            yield db
+
+    @staticmethod
+    def public(row):
+        return {k: v for k, v in row.items() if k not in ('subject', 'request', 'scope', 'scan', 'decision', 'payload', 'observation', 'predicates', 'source_version', 'resources', 'criteria', 'task')}
+
+    def _validate(self, db, row, *, withdraw=None):
+        if _subject(row) != row['subject']:
+            raise PermissionError('delivery-subject-drift')
+        now = int(self.clock())
+        authority = ArtifactAuthority(self.root, self.owner, row, now)
+        with authority.trust.frame_scope():
+            recovered = authority.recover_withdrawals()
+            scan = authority.current(require_eligible=row['status'] == 'available')
+            if not withdraw and row['status'] == 'available' and now >= scan.valid_until:
+                withdraw = 'expired'
+            if withdraw and row['reason'] not in (withdraw, 'deleted'):
+                authority.decide(scan, withdraw)
+                row['status'] = 'revoked'
+            if withdraw or recovered:
+                db.execute('UPDATE deliveries SET document=? WHERE revision=?',
+                           (json.dumps(row), row['revision_id']))
+            if row['reason'] == 'deleted':
+                blobs = ArtifactBlobs(self.root / 'blobs')
+                for asset in row.get('assets', []):
+                    blobs.delete(asset['asset_id'])
+                blobs.delete(row['revision_id'])
+
+    def publish(self, path, execute, *, key, expected_sha256=None, title='', description='', turn_id='', call_id='', execution_id=''):
+        path = output_path(path)
+        if not isinstance(key, str) or not key:
+            raise ValueError('invalid-idempotency-key')
+        if self.authorize() is not True:
+            raise PermissionError('delivery-forbidden')
+        data, version = snapshot(path, execute)
+        digest = hashlib.sha256(data).hexdigest()
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError('source_changed')
+        media, representation, resources, assets = accept(path, data, execute, self.rules)
+        payload = _digest([path, digest, title, description, expected_sha256, resources, asdict(self.rules), turn_id, call_id])
+        request = _digest([self.owner, key])
+        with self.transaction() as db:
+            if self.task:
+                current = db.execute('SELECT name, version, revision FROM task_skills WHERE task=?', (self.task,)).fetchone()
+                if current != self.skill:
+                    raise PermissionError('task-skill-changed')
+            found = db.execute('SELECT document FROM deliveries WHERE request=?', (request,)).fetchone()
+            if found:
+                row = json.loads(found[0])
+                if row['payload'] != payload:
+                    raise ValueError('delivery-idempotency-conflict')
+                self._validate(db, row)
+                return self.public(row)
+            revision = 'rev_' + uuid4().hex
+            now = int(self.clock())
+            blobs = ArtifactBlobs(self.root / 'blobs')
+            manifest = []
+            blobs.put(revision, data)
+            try:
+                for relative, (mime, raw) in assets.items():
+                    asset_id = 'rev_' + uuid4().hex
+                    blobs.put(asset_id, raw)
+                    manifest.append(dict(asset_id=asset_id, relative=relative, media_type=mime,
+                                         sha256=hashlib.sha256(raw).hexdigest(), byte_length=len(raw)))
+                candidates = db.execute('SELECT document, entry FROM deliveries WHERE json_extract(document, ?) = ? '
+                                        'ORDER BY rowid DESC', ('$.path', path))
+                prev = None
+                for doc, entry in candidates:
+                    candidate = json.loads(doc)
+                    if (entry in self.active_entries or (not turn_id and not candidate['turn_id'])
+                            or candidate['revision_id'] in self.pending_revisions):
+                        prev = candidate
+                        break
+                if prev and _subject(prev) != prev['subject']:
+                    raise PermissionError('delivery-head-drift')
+                tenant, _, session = self.owner
+                scope = make_ref('Artifact Governance Scope', identity(tenant + '/' + session)).digest
+                subject = _digest([self.owner, revision, version, path, digest, representation, request])
+                try:
+                    observation = self.scanner(data, representation, subject=subject, resources=resources)
+                except (TimeoutError, OSError):
+                    observation = inspect_content(data, representation, subject=subject, timeout=0)
+                finished = int(self.clock())
+                predicates = evaluate_predicates(data, representation, observation, scope=scope, subject=subject,
+                    authorized=self.authorize() is True, now=finished, expires=now + self.ttl, resources=resources)
+                row = dict(artifact_id=prev['artifact_id'] if prev else 'art_' + uuid4().hex,
+                           previous=prev['revision_id'] if prev else None, source_version=version,
+                           assets=manifest, resources=resources, criteria=asdict(self.rules), task=self.task, turn_id=turn_id, call_id=call_id,
+                           revision_id=revision, issued=now, predicates=predicates, observation=asdict(observation),
+                           delivery_id='del_' + uuid4().hex, path=path, filename=PurePosixPath(path).name,
+                           scope=scope, request=request, payload=payload, title=title, description=description,
+                           sha256=digest, byte_length=len(data), media_type=media, representation=representation,
+                           closure_digest=observation.closure, accepted=True, acceptance='passed', expires=now + self.ttl)
+                ordinal = db.execute('SELECT coalesce(max(rowid),0)+1 FROM deliveries').fetchone()[0]
+                row['alias'] = f'a{ordinal}'
+                if execution_id:
+                    row['receipt'] = dict(alias=f'[r{ordinal}]', execution_id=execution_id, tool_call_id=call_id,
+                        input_digest=payload, output_digest=digest, revision_id=revision, exit_code=0,
+                        operation='sandbox-file-read', rule_version='delivery-structure-1',
+                        skill_revision=self.skill[2] if self.skill else None, safety_refs=self.safety_refs)
+                row['subject'] = _subject(row)
+                authority = ArtifactAuthority(self.root, self.owner, row, finished, create=True)
+                with authority.trust.frame_scope():
+                    authority.record(observation)
+                if self.authorize() is not True:
+                    raise PermissionError('delivery-forbidden')
+                db.execute('INSERT INTO deliveries VALUES (?, ?, ?, NULL)', (revision, request, json.dumps(row)))
+            except BaseException:
+                for asset in manifest:
+                    blobs.delete(asset['asset_id'])
+                blobs.delete(revision)
+                raise
+        self.pending_revisions.add(revision)
+        return self.public(row)
+
+    def resolve(self, revision, *, content=False, withdraw=None, entries=None, asset_id=None):
+        if withdraw not in (None, 'revoked', 'quarantined', 'deleted'):
+            raise ValueError('invalid-withdrawal')
+        with self.transaction() as db:
+            found = db.execute('SELECT document, entry FROM deliveries WHERE revision=?', (revision,)).fetchone()
+            if not found or (entries is not None and (not found[1] or found[1] not in entries)):
+                raise KeyError('delivery-not-found')
+            row = json.loads(found[0])
+            if row['revision_id'] != revision:
+                raise PermissionError('delivery-substitution')
+            self._validate(db, row, withdraw=withdraw)
+            meta = dict(self.public(row), entry_id=found[1])
+            if content and row['status'] == 'available':
+                blob = revision
+                if asset_id is not None:
+                    asset = next((a for a in row.get('assets', []) if a['asset_id'] == asset_id), None)
+                    if not asset:
+                        raise FileNotFoundError('asset-not-found')
+                    blob = asset_id
+                    meta = dict(asset, filename=PurePosixPath(asset['relative']).name)
+                data = ArtifactBlobs(self.root / 'blobs').read(blob, meta['byte_length'], meta['sha256'])
+                if self.authorize() is not True or int(self.clock()) >= row['expires']:
+                    raise PermissionError('delivery-forbidden')
+                return meta, data
+        if content:
+            raise PermissionError('delivery-ineligible')
+        return meta
+
+    def catalog(self, messages):
+        """Only a committed tool result on this active path can bind a pending delivery."""
+        entries = {(m.get('turn_id'), m.get('tool_call_id')): m['entry_id'] for m in messages
+                   if m.get('role') == 'tool' and m.get('entry_id') and m.get('turn_id') and m.get('tool_call_id')}
+        self.active_entries = set(entries.values())
+        items = []
+        if not entries or not (self.root / 'catalog.sqlite').exists():
+            return items
+        with self.transaction() as db:
+            for revision, doc, bound in db.execute('SELECT revision,document,entry FROM deliveries ORDER BY rowid').fetchall():
+                row = json.loads(doc)
+                entry = entries.get((row['turn_id'], row['call_id']))
+                if not entry or (bound and bound != entry):
+                    continue
+                if revision != row['revision_id']:
+                    raise PermissionError('delivery-substitution')
+                self._validate(db, row)
+                if not bound:
+                    db.execute('UPDATE deliveries SET entry=? WHERE revision=? AND entry IS NULL', (entry, revision))
+                items.append(dict(self.public(row), entry_id=entry))
+        return items
+
+    def lookup(self, handle, messages):
+        rows = self.catalog(messages)
+        rows.extend(self.resolve(rev) for rev in self.pending_revisions)
+        matches = {r['revision_id'] for r in rows if handle and handle in (r.get('alias'), r['revision_id'])}
+        if len(matches) != 1:
+            raise PermissionError('delivery-reference-unavailable')
+        return matches.pop()
+
+    def present(self, files, execute, *, turn_id, call_id, limit, execution_id=''):
+        if not turn_id or not call_id or not isinstance(files, list) or not 1 <= len(files) <= limit:
+            raise ValueError('invalid-delivery-batch')
+        if self.skill:
+            if not self.skill_check:
+                raise PermissionError('skill-access-unavailable')
+            revision = self.skill_check(*self.skill[:2])
+            if revision.revision != self.skill[2]:
+                raise PermissionError('skill-revision-mismatch')
+            with self.transaction() as db:
+                self._bind_safety(db)
+            files = skills.validate_set(revision, files, execute)
+            if revision.name in ('deep-research', 'data-analysis-viz'):
+                headings = tuple(dict.fromkeys((*self.rules.headings, *revision.manifest['headings'])))
+                self.rules = AcceptanceRules(headings, self.rules.columns)
+        items = []
+        for index, file in enumerate(files):
+            path = file.get('path') if isinstance(file, dict) else None
+            try:
+                if (not isinstance(path, str) or set(file) - {'path', 'title', 'description', 'expected_sha256'}
+                        or any(not isinstance(file.get(k, ''), str) or len(file.get(k, '')) > 512
+                               for k in ('title', 'description'))):
+                    raise ValueError('invalid-delivery-file')
+                row = self.publish(**file, execute=execute, key=_digest([turn_id, call_id, index]),
+                                   turn_id=turn_id, call_id=call_id, execution_id=execution_id)
+                items.append({k: row[k] for k in ('artifact_id', 'revision_id', 'alias', 'delivery_id', 'filename',
+                                                 'byte_length', 'sha256', 'status', 'acceptance', 'reason')})
+                if 'receipt' in row:
+                    items[-1]['receipt_alias'] = row['receipt']['alias']
+            except (ValueError, OSError, RuntimeError, KeyError) as exc:
+                status = 'source_changed' if str(exc) == 'source_changed' else 'rejected'
+                items.append(dict(filename=PurePosixPath(str(path)).name[:200], status=status, acceptance='failed',
+                                  reason=str(exc)[:100] if type(exc) is ValueError else 'file-unavailable',
+                                  artifact_id=None, revision_id=None, byte_length=None))
+        return dict(ok=all(i['status'] == 'available' for i in items), files=items)

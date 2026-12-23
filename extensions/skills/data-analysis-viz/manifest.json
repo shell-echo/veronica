@@ -1,0 +1,20 @@
+{
+  "name": "data-analysis-viz",
+  "version": "1.0.0",
+  "description": "Reconcile tabular values, units, a chart and a written interpretation.",
+  "requires": [
+    "present_files",
+    "sandbox_write_file"
+  ],
+  "outputs": [
+    "data.csv",
+    "chart.png",
+    "report.md"
+  ],
+  "headings": [
+    "Findings",
+    "Data",
+    "Method"
+  ],
+  "template": "template.md"
+}

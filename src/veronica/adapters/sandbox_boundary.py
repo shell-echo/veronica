@@ -1092,15 +1092,16 @@ class ShellEchoSandboxAdapter:
             'rp = os.path.realpath(p)',
             'if not any(rp == r or rp.startswith(r + "/") for r in ROOTS):',
             '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
-            'entries = []',
+            'entries, names = [], []',
             'if os.path.isdir(rp) and not os.path.islink(p):',
-            '    for n in sorted(os.listdir(rp))[:200]:',
+            '    names = sorted(os.listdir(rp))',
+            '    for n in names[:200]:',
             '        fp = os.path.join(rp, n)',
             '        st = os.lstat(fp)',
             '        if stat.S_ISLNK(st.st_mode):',
             '            continue',
             '        entries.append({"name": n, "path": os.path.join(p, n), "is_dir": stat.S_ISDIR(st.st_mode), "size": int(st.st_size)})',
-            'print(json.dumps({"path": p, "exists": os.path.exists(rp), "is_dir": os.path.isdir(rp), "entries": entries}))',
+            'print(json.dumps({"path": p, "exists": os.path.exists(rp), "is_dir": os.path.isdir(rp), "entries": entries, "truncated": len(names) > 200}, ensure_ascii=False))',
         ])
         cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)}'
         exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
@@ -1238,7 +1239,9 @@ class ShellEchoSandboxAdapter:
         tmp_suffix = secrets.token_hex(8)
         tmp_path = f'{norm_path}.vrn-tmp-{tmp_suffix}'
         py_script = '\n'.join([
-            'import base64, errno, os, stat, sys',
+            'import base64, errno, fcntl, os, stat, sys',
+            'lock_fd = os.open("/mnt/user-data", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)',
+            'fcntl.flock(lock_fd, fcntl.LOCK_EX)',
             'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
             'p, tmp_p, mode, b64, commit = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]',
             'parent = os.path.dirname(p)',
@@ -1264,7 +1267,7 @@ class ShellEchoSandboxAdapter:
             '    if commit == "1":',
             '        try:',
             '            st = os.lstat(base_name, dir_fd=dir_fd)',
-            '            if stat.S_ISLNK(st.st_mode) or stat.S_ISDIR(st.st_mode):',
+            '            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
             '                sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
             '        except FileNotFoundError:',
             '            pass',

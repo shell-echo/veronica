@@ -35,7 +35,7 @@ def project_tool_result_for_model(res_json: str, *, max_chars: int = DEFAULT_TOO
     omitted = len(res_json) - head_len - tail_len
     return (
         res_json[:head_len]
-        + f' ...[truncated {omitted} chars; full output persisted in sandbox/timeline]... '
+        + f' ...[truncated {omitted} chars]... '
         + res_json[-tail_len:]
     )
 
@@ -102,6 +102,7 @@ class ToolExecutionGuard:
     def __init__(
         self,
         *,
+        initial_plan=None,
         window_size: int = DEFAULT_GUARD_WINDOW,
         warn_repeat_threshold: int = 2,
         block_repeat_threshold: int = 3,
@@ -109,6 +110,13 @@ class ToolExecutionGuard:
         no_progress_window: int = 10,
         no_progress_threshold: int = 8,
     ) -> None:
+        self._progress = set()
+        self._pages = {}
+        self._pending = {(step.get('id'), step.get('title'), step.get('expected_deliverable'))
+                         for step in (initial_plan or {}).get('steps', [])
+                         if step.get('status') in ('pending', 'in_progress', 'blocked')}
+        self._polls = 0
+        self._stagnant = 0
         self._history: Deque[GuardObservation] = deque(maxlen=max(4, window_size))
         self._warn_repeat = max(2, warn_repeat_threshold)
         self._block_repeat = max(self._warn_repeat + 1, block_repeat_threshold)
@@ -157,6 +165,62 @@ class ToolExecutionGuard:
             )
         return GuardDecision(action='allow')
 
+    def _observe_progress(self, name, args, result):
+        # Stable evidence only. A new call id, timestamp, URL receipt or plan revision
+        # with no change in the underlying work must not reset the window.
+        evidence = set()
+        if name == 'present_files':
+            for item in result.get('files') or []:
+                if item.get('acceptance') == 'passed' and item.get('sha256'):
+                    evidence.add(('accepted', item['sha256']))
+        elif result.get('ok') is True:
+            if name in ('sandbox_write_file', 'sandbox_str_replace') and result.get('sha256'):
+                evidence.add(('written', result.get('path'), result['sha256']))
+            elif name in ('web_fetch', 'web_search'):
+                for item in result.get('sources') or []:
+                    if item.get('source_id') and item.get('url'):
+                        evidence.add(('source', item['url'].partition('#')[0]))
+            elif name in ('sandbox_read_file', 'sandbox_read_tool_result'):
+                key = (name, result.get('path'), result.get('sha256') or args.get('result_ref'))
+                start, end = args.get('offset', 0), result.get('next_offset')
+                if key[-1] and type(start) is int and type(end) is int and 0 <= start < end:
+                    spans = self._pages.setdefault(key, [])
+                    if not any(left <= start and end <= right for left, right in spans):
+                        evidence.add(('page', key, start, end))
+                        spans.append((start, end))
+                        merged = []
+                        for left, right in sorted(spans):
+                            if merged and merged[-1][1] >= left:
+                                merged[-1] = (merged[-1][0], max(right, merged[-1][1]))
+                            else:
+                                merged.append((left, right))
+                        self._pages[key] = merged
+            elif name == 'sandbox_list_files':
+                evidence.add(('listing', _canonical_sha256(result.get('entries', []))))
+            elif name == 'update_plan':
+                pending = set()
+                for step in result.get('plan', {}).get('steps', []):
+                    key = (step.get('id'), step.get('title'), step.get('expected_deliverable'))
+                    if step.get('status') == 'done' and key in self._pending:
+                        evidence.add(('done', key[1:]))
+                    if step.get('status') in ('pending', 'in_progress', 'blocked'):
+                        pending.add(key)
+                self._pending = pending
+            elif name == 'sandbox_view_image' and result.get('visual_passed') is True:
+                evidence.add(('visual', result['revision_id']))
+        if evidence - self._progress:
+            self._stagnant = 0
+            self._progress.update(evidence)
+            self._polls = 0
+        elif name == 'sandbox_list_files' and result.get('ok') is True and self._polls < 12:
+            self._polls += 1
+        else:
+            self._stagnant += 1
+
+    def step_limit(self, ceiling):
+        # Preserve the caller's hard limit. Evidence earns additional review steps.
+        return min(ceiling, 12 + 3 * len(self._progress))
+
     def after_result(
         self,
         tool_name: str,
@@ -178,6 +242,7 @@ class ToolExecutionGuard:
             )
         )
 
+        self._observe_progress(tool_name, args_obj, tool_res)
         # 1. Consecutive equivalent failure check (same call_fp + same result_fp)
         if is_failure:
             eq_fail_streak = 0
@@ -269,4 +334,10 @@ class ToolExecutionGuard:
                     ),
                 )
 
+        if self._stagnant >= self._no_progress_window:
+            return GuardDecision('blocked', 'no-effective-progress', self._stagnant,
+                                 'Stopped after repeated calls without new delivery evidence.')
+        if self._stagnant == self._no_progress_window - 2:
+            return GuardDecision('warning', 'no-effective-progress', self._stagnant,
+                                 'Summarize what you have or change approach before the progress limit.')
         return GuardDecision(action='allow')

@@ -36,6 +36,7 @@ export interface TurnPlanStep {
   title: string;
   status: 'pending' | 'in_progress' | 'done' | 'blocked' | 'skipped';
   note?: string;
+  expected_deliverable?: string;
 }
 
 export interface TurnPlanRevision {
@@ -521,6 +522,7 @@ export function extractPlanFromSteps(steps: ExecutionStepItem[]): TurnPlanState 
         id: typeof sRec.id === 'string' && sRec.id ? sRec.id : `s${sIdx + 1}`,
         title,
         status,
+        expected_deliverable: typeof sRec.expected_deliverable === 'string' ? sRec.expected_deliverable : undefined,
         note: typeof sRec.note === 'string' && sRec.note ? sRec.note : undefined,
       });
     }
@@ -560,13 +562,6 @@ export function groupConversationMessages(
   messages: WorkspaceSessionMessage[],
   locale: Locale,
 ): GroupedConversationItem[] {
-  const toolResultByCallId = new Map<string, WorkspaceSessionMessage>();
-  for (const m of messages) {
-    if (m.role === 'tool' && m.tool_call_id) {
-      toolResultByCallId.set(m.tool_call_id, m);
-    }
-  }
-
   const consumedToolIndices = new Set<number>();
   const items: GroupedConversationItem[] = [];
 
@@ -633,6 +628,11 @@ export function groupConversationMessages(
       if (cur.role === 'assistant') {
         const calls = Array.isArray(cur.tool_calls) ? cur.tool_calls : [];
         if (calls.length > 0) {
+          const toolResultByCallId = new Map<string, WorkspaceSessionMessage>();
+          for (let j = i + 1; j < messages.length && messages[j].role === 'tool'; j++) {
+            const id = messages[j].tool_call_id;
+            if (id) toolResultByCallId.set(id, messages[j]);
+          }
           const narration = cur.content?.trim() || undefined;
           calls.forEach((tc, tcIdx) => {
             const toolName = tc.name || 'tool';

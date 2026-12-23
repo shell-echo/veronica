@@ -75,3 +75,22 @@ test('utf8ToBase64 and base64ToUint8Array round-trip multibyte Chinese and emoji
   assert.equal(bytes.length, utf8ByteLength(sample));
   assert.equal(new TextDecoder().decode(bytes), sample);
 });
+
+import { buildSandboxedPreviewDoc, canDownloadPreview } from '../lib/workspace/filePreview.ts';
+
+test('only confirmed complete preview bytes can be downloaded', () => {
+  assert.equal(canDownloadPreview(null), false);
+  assert.equal(canDownloadPreview({ truncated: true }), false);
+  assert.equal(canDownloadPreview({ truncated: false }), true);
+});
+
+test('policy precedes untrusted markup without changing the document layout', () => {
+  const markup = '<html lang="zh"><head><script src="https://example.org"></script></head><body><svg></svg></body></html>';
+  const doc = buildSandboxedPreviewDoc('<!DOCTYPE html>' + markup);
+  assert.ok(doc.endsWith(markup));
+  assert.doesNotMatch(doc, /display:|place-items/);
+  for (const directive of ['default-src', 'script-src', 'connect-src', 'base-uri', 'form-action']) {
+    assert.ok(doc.split('<html')[0].includes(directive + " 'none'"));
+  }
+  assert.match(buildSandboxedPreviewDoc('<svg></svg>'), /place-items:center/);
+});

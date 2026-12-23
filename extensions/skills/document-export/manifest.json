@@ -1,0 +1,18 @@
+{
+  "name": "document-export",
+  "version": "1.0.0",
+  "description": "Produce a publication-ready word-processing document or PDF.",
+  "requires": [
+    "present_files",
+    "sandbox_write_file"
+  ],
+  "outputs": [
+    "document.docx|document.pdf"
+  ],
+  "headings": [
+    "Summary",
+    "Findings",
+    "References"
+  ],
+  "template": "template.md"
+}

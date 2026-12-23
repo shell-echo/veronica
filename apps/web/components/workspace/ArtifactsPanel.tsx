@@ -8,13 +8,13 @@ import { cn } from '@/lib/utils';
 import studioConfig from '@/studio.config';
 import { resolveArtifactRenderer, resolveLocalizedText } from '@/plugins/registry';
 import { MarkdownMessage, type WorkspaceArtifact } from './MarkdownMessage';
+import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 
-const SANDBOX_CSP_META =
-  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:;">';
-
-function buildSandboxedPreviewDoc(content: string): string {
-  return `<!doctype html><html><head><meta charset="utf-8">${SANDBOX_CSP_META}<style>html,body{margin:0;padding:12px;display:flex;justify-content:center;align-items:center;min-height:100%;box-sizing:border-box;background:#ffffff;font-family:system-ui,sans-serif;}svg{max-width:100%;height:auto;display:block;}</style></head><body>${content}</body></html>`;
-}
+import { IsolatedPreview } from './IsolatedPreview';
+import { closedDocument } from '@/lib/workspace/closedPreview';
+import { apiJson } from '@/lib/studioApi';
+import { deliveryPath, type Delivery } from '@/lib/workspace/artifacts';
+import { ArtifactDeliveryCard } from './ArtifactDeliveryCard';
 
 const EXT_MAP: Record<string, string> = {
   python: 'py',
@@ -61,7 +61,7 @@ class ArtifactRenderErrorBoundary extends React.Component<
   }
 }
 
-export function ArtifactsPanel({
+function SnippetsPanel({
   artifacts,
   selectedId,
   onSelect,
@@ -196,4 +196,61 @@ export function ArtifactsPanel({
       </div>
     </div>
   );
+}
+
+function DeliveryPreview({ session, file }: { session: string; file: Delivery }) {
+  const zh = useI18n().locale === 'zh-CN';
+  const [page, setPage] = useState<{ content: string; interactive_permitted?: boolean; truncated: boolean; kind: string } | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    apiJson<{ content: string; interactive_permitted?: boolean; truncated: boolean; kind: string; metadata: Delivery }>(
+      deliveryPath(session, file.revision_id, 'preview'), { signal: controller.signal },
+    ).then(async res => {
+      if (controller.signal.aborted) return;
+      if (!res.ok || res.data.metadata?.revision_id !== file.revision_id || res.data.metadata.status !== 'available') {
+        setPage(null);
+        return;
+      }
+      const content = ['utf8-html', 'utf8-htm'].includes(file.representation) && !res.data.truncated
+        ? await closedDocument(session, res.data.metadata, res.data.content, controller.signal) : res.data.content;
+      if (!controller.signal.aborted) setPage({ ...res.data, content });
+    }).catch(() => { if (!controller.signal.aborted) setPage(null); });
+    return () => controller.abort();
+  }, [session, file.revision_id]);
+  if (page === undefined) return <p role="status">{zh ? '加载预览中…' : 'Loading preview…'}</p>;
+  if (!page) return <p role="alert">{zh ? '预览不可用，请刷新交付目录。' : 'Preview unavailable. Refresh the catalog.'}</p>;
+  if (page.kind !== 'text') return <p>{zh ? '此格式仅支持完整下载。' : 'Download this format to view it.'}</p>;
+  const html = ['utf8-html', 'utf8-htm', 'utf8-svg'].includes(file.representation);
+  return <>
+    {page.truncated && <p className="text-xs">{zh ? '预览已截断，请使用完整下载通道' : 'Preview truncated. Use the full download.'}</p>}
+    {html ? <IsolatedPreview html={page.content} title={file.filename} permitted={page.interactive_permitted === true} />
+    : <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-2 text-xs">{page.content}</pre>}
+  </>;
+}
+
+export function ArtifactsPanel({ files, session, ...snippets }: React.ComponentProps<typeof SnippetsPanel> & {
+  files: Delivery[]; session: string;
+}) {
+  const zh = useI18n().locale === 'zh-CN';
+  const active = files.find(f => f.revision_id === snippets.selectedId);
+  const showSnippets = snippets.artifacts.some(a => a.id === snippets.selectedId);
+  return <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex gap-3 text-xs">
+      <button className={!showSnippets ? 'font-semibold underline' : ''} onClick={() => snippets.onSelect(files[0]?.revision_id ?? '')}>
+        {zh ? '交付文件' : 'Delivered files'} ({files.length})
+      </button>
+      {!!snippets.artifacts.length && <button className={showSnippets ? 'font-semibold underline' : ''}
+        onClick={() => snippets.onSelect(snippets.artifacts[0].id)}>
+        {zh ? '代码片段' : 'Code snippets'} ({snippets.artifacts.length})
+      </button>}
+    </div>
+    {showSnippets ? <SnippetsPanel {...snippets} /> : <>
+      <div className="max-h-[40%] space-y-2 overflow-auto">
+        {files.map(file => <ArtifactDeliveryCard file={file} session={session} key={file.delivery_id}
+          onPreview={() => snippets.onSelect(file.revision_id)} />)}
+      </div>
+      {!files.length && <p className="p-4 text-xs text-muted-foreground">{zh ? '当前分支暂无交付文件。' : 'No files delivered on this branch.'}</p>}
+      {active?.status === 'available' && <DeliveryPreview key={active.delivery_id} session={session} file={active} />}
+    </>}
+  </div>;
 }

@@ -23,6 +23,7 @@ export interface SessionPlanStep {
   title: string;
   status: 'pending' | 'in_progress' | 'done' | 'blocked' | 'skipped';
   note?: string;
+  expected_deliverable?: string;
 }
 
 export interface SessionPlanRevision {
@@ -177,6 +178,7 @@ export function PlanProgressCard({
                       </span>
                     )}
                   </div>
+                  {step.expected_deliverable && <div className="break-words text-xs">↳ {step.expected_deliverable}</div>}
                   {step.note && <div className="mt-0.5 text-[10px] text-muted-foreground">{step.note}</div>}
                 </div>
               </div>

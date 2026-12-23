@@ -466,6 +466,8 @@ def _format_plan_section(active_plan: Optional[Dict[str, Any]]) -> str:
         title = redact_sensitive_text(str(st.get('title') or st.get('id') or '').strip())[:140]
         notes = redact_sensitive_text(str(st.get('notes') or '').strip())[:100]
         suffix = f' ({notes})' if notes else ''
+        if st.get('expected_deliverable'):
+            suffix += ' -> ' + redact_sensitive_text(st['expected_deliverable'])[:256]
         lines.append(f'- [{status}] {title}{suffix}')
     return '\n'.join(lines)
 

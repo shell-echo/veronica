@@ -59,6 +59,46 @@ class _MockOpenAIServer:
 
 
 class TestLlmProviderAdapter(unittest.TestCase):
+    def test_length_discards_invalid_batch_only_for_partial_responses(self):
+        def handler(path, raw):
+            msg = {'content': 'fragment', 'tool_calls': [
+                {'id': 'c1', 'function': {'name': 'write', 'arguments': '{}'}},
+                {'id': 'c2', 'function': {'name': 'write', 'arguments': '{"x":'}},
+            ]}
+            return 200, {}, json.dumps({'choices': [{'message': msg, 'finish_reason': reason}],
+                'usage': {'prompt_tokens': 2, 'completion_tokens': 5, 'total_tokens': 7}}).encode()
+
+        with _MockOpenAIServer(handler) as srv:
+            adapter = OpenAICompatibleHttpAdapter(base_url=f'http://127.0.0.1:{srv.port}/v1', api_key='test')
+            req = LlmCompletionRequest(model='m', messages=(LlmMessage(role='user', content='go'),))
+            reason = 'length'
+            res = adapter.complete(req)
+            self.assertEqual((res.content, res.tool_calls, res.usage.total_tokens), ('fragment', (), 7))
+            reason = 'tool_calls'
+            with self.assertRaisesRegex(LlmProviderError, 'invalid-tool-calls'):
+                adapter.complete(req)
+
+    def test_stream_overflow_drains_to_length_or_rejects_normal_completion(self):
+        def handler(path, raw):
+            events = [{'choices': [{'index': 0, 'delta': {'content': 'fragment'}}]}]
+            for n in range(5):
+                call = {'index': 0, 'id': 'c', 'function': {'name': 'write', 'arguments': 'a' * 8000}}
+                events.append({'choices': [{'index': 0, 'delta': {'tool_calls': [call]}}]})
+            events.append({'choices': [{'index': 0, 'delta': {}, 'finish_reason': reason}],
+                           'usage': {'prompt_tokens': 2, 'completion_tokens': 5, 'total_tokens': 7}})
+            body = ''.join('data: ' + json.dumps(e) + '\n\n' for e in events) + 'data: [DONE]\n\n'
+            return 200, {'Content-Type': 'text/event-stream'}, body.encode()
+
+        with _MockOpenAIServer(handler) as srv:
+            adapter = OpenAICompatibleHttpAdapter(base_url=f'http://127.0.0.1:{srv.port}/v1', api_key='test')
+            req = LlmCompletionRequest(model='m', messages=(LlmMessage(role='user', content='go'),))
+            reason = 'length'
+            end = list(adapter.stream(req))[-1]
+            self.assertEqual((end.finish_reason, end.tool_calls, end.usage.total_tokens), ('length', (), 7))
+            reason = 'tool_calls'
+            with self.assertRaisesRegex(LlmProviderError, 'args-too-large'):
+                list(adapter.stream(req))
+
     def test_deterministic_stub_adapter_and_port_compliance(self) -> None:
         stub = DeterministicStubLlmAdapter(provider_id='stub-v1')
         self.assertIsInstance(stub, LlmProviderPort)

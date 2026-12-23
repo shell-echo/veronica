@@ -554,6 +554,7 @@ def _validate_app_base_and_uid(
         ([], ['src/veronica'], '/app/src/veronica'),
         ([], ['spec/contract/source_inputs'], '/app/spec/contract/source_inputs'),
         ([], ['modules'], '/app/modules'),
+        ([], ['extensions/skills'], '/app/extensions/skills'),
         ([], ['plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'], '/app/plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md'),
     ]
     if app_base['env_vars'].get('PYTHONDONTWRITEBYTECODE') != '1':

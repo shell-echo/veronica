@@ -182,3 +182,14 @@ test('extractPlanFromSteps preserves adaptive revision metadata and skipped step
     assert.match(grouped[1].steps[0].summary, /已动态调整计划 v2/);
   }
 });
+
+test('duplicate call ids across turns keep each expected output local', () => {
+  const items = groupConversationMessages(['a.pdf', 'b.pdf'].flatMap(expected_deliverable => [
+    { role: 'user', content: 'plan' },
+    { role: 'assistant', content: '', tool_calls: [{ name: 'update_plan', call_id: 'repeat' }] },
+    { role: 'tool', tool_call_id: 'repeat', content: JSON.stringify({plan: {steps: [{title: 'write', expected_deliverable}]}}) },
+    { role: 'assistant', content: 'ok' },
+  ]), 'en');
+  assert.deepEqual(items.flatMap(item => item.kind === 'assistant_turn' ? [item.plan?.steps[0].expected_deliverable] : []),
+    ['a.pdf','b.pdf']);
+});

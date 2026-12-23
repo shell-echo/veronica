@@ -1,0 +1,20 @@
+{
+  "name": "deep-research",
+  "version": "1.0.0",
+  "description": "Produce a decision report and traceable source register.",
+  "requires": [
+    "present_files",
+    "sandbox_write_file"
+  ],
+  "outputs": [
+    "report.md",
+    "sources.json"
+  ],
+  "headings": [
+    "Summary",
+    "Evidence",
+    "Limitations",
+    "Sources"
+  ],
+  "template": "template.md"
+}

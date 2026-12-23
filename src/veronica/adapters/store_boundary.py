@@ -679,6 +679,7 @@ class SqliteAgentStoreBundle:
             )
             """
         )
+        self._migrate_sqlite_columns(self._usage_db, 'llm_usage_ledger', [('vision_charge', 'TEXT')])
         self._usage_db.execute(
             """
             CREATE TABLE IF NOT EXISTS agent_budget_reservations (
@@ -1400,7 +1401,7 @@ class SqliteAgentStoreBundle:
         row = self._usage_db.execute(
             """
             SELECT turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
-                   prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
+                   prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest, vision_charge
             FROM llm_usage_ledger
             WHERE turn_id = ?
             """,
@@ -1420,6 +1421,7 @@ class SqliteAgentStoreBundle:
             'total_tokens': int(row[8]),
             'response_digest': row[9],
             'entry_digest': row[10],
+            **({'vision_charge': json.loads(row[11])} if row[11] else {}),
         }
 
     @_with_lock('_turn_lock')
@@ -1768,6 +1770,7 @@ class SqliteAgentStoreBundle:
         entry_digest: str,
         execution_id: Optional[str] = None,
         owner_epoch: Optional[int] = None,
+        vision_charge: Optional[dict] = None,
         observed_usage: bool = True,
         allow_unresolved_reconcile: bool = False,
     ) -> dict:
@@ -1840,8 +1843,8 @@ class SqliteAgentStoreBundle:
                 """
                 INSERT INTO llm_usage_ledger (
                     turn_id, grant_id, tenant_id, work_order_id, provider_id, model,
-                    prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    prompt_tokens, completion_tokens, total_tokens, response_digest, entry_digest, vision_charge
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     turn_id,
@@ -1855,6 +1858,7 @@ class SqliteAgentStoreBundle:
                     total_tokens,
                     response_digest,
                     entry_digest,
+                    json.dumps(vision_charge, sort_keys=True) if vision_charge else None,
                 ),
             )
             if res is not None and res[5] in ('active', 'unresolved'):

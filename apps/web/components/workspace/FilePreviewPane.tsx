@@ -36,6 +36,8 @@ import {
   MAX_EDITABLE_FILE_BYTES,
   parseCsvPreview,
   utf8ByteLength,
+  buildSandboxedPreviewDoc,
+  canDownloadPreview,
   type FilePreviewKind,
 } from '@/lib/workspace/filePreview';
 
@@ -355,7 +357,7 @@ export function FilePreviewPane({
             variant="outline"
             size="xs"
             className="h-6 gap-1 px-2 text-[10px]"
-            onClick={onDownload}
+            disabled={!canDownloadPreview(file)} onClick={onDownload}
           >
             <Download className="size-2.5" />
             {t('workspace.sandbox.previewDownload')}
@@ -415,7 +417,7 @@ export function FilePreviewPane({
             title={`preview-${filename}`}
             sandbox=""
             referrerPolicy="no-referrer"
-            srcDoc={textContent}
+            srcDoc={buildSandboxedPreviewDoc(textContent)}
             className="min-h-0 flex-1 w-full border-0 bg-white"
           />
         </div>
@@ -521,7 +523,7 @@ export function FilePreviewPane({
                 : t('workspace.sandbox.binaryPreviewHint')}
             </div>
           </div>
-          <Button type="button" variant="outline" size="xs" className="h-7 gap-1.5 px-3 text-[11px]" onClick={onDownload}>
+          <Button type="button" variant="outline" size="xs" className="h-7 gap-1.5 px-3 text-[11px]" disabled={!canDownloadPreview(file)} onClick={onDownload}>
             <Download className="size-3" />
             {t('workspace.sandbox.previewDownload')}
           </Button>

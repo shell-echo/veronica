@@ -30,6 +30,7 @@ _REQUIRED_RELATIVE_DIRS: Tuple[str, ...] = (
     'src/veronica',
     'spec/contract/source_inputs',
     'modules',
+    'extensions/skills',
 )
 
 _REQUIRED_RELATIVE_FILES: Tuple[str, ...] = (

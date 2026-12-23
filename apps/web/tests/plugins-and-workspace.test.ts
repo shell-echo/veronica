@@ -327,8 +327,12 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
 
   it('detects server-side HITL gated tools by default when enable_sandbox_tools or enable_planner is set', async () => {
     const defaultGated = findGatedToolsInPayload({ enable_sandbox_tools: true }, DEFAULT_HITL_APPROVAL_TOOLS);
-    assert.deepEqual(defaultGated.sort(), ['sandbox_exec', 'sandbox_python', 'sandbox_write_file']);
+    assert.deepEqual(defaultGated.sort(), ['present_files', 'sandbox_exec', 'sandbox_python', 'sandbox_str_replace', 'sandbox_write_file']);
 
+    for (const suffix of [['turns'], ['turns', 'stream']]) {
+      assert.deepEqual(findGatedToolsForTenantRoute('POST', ['agent', 'sessions', 's', ...suffix],
+        { allowed_tools: ['sandbox_str_replace'] }), ['sandbox_str_replace']);
+    }
     const customGated = findGatedToolsInPayload(
       { enable_sandbox_tools: true, enable_planner: true },
       ['sandbox_exec', 'sandbox_write_file', 'update_plan'],
@@ -564,4 +568,9 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
       /studio-extension-page-duplicate-slug:dup-page/,
     );
   });
+});
+
+it('planner-only approvals include delegation and clarification', () => {
+  const tools = ['spawn_subagent','ask_clarification'];
+  assert.deepEqual(findGatedToolsInPayload({enable_planner: true}, tools).sort(), tools.sort());
 });

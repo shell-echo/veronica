@@ -456,6 +456,14 @@ class TestContainerVerifier(unittest.TestCase):
                 shutil.copy2(REPO_ROOT / name, tmp_dir / name)
             return tmp_dir
 
+        for copy in ('', 'COPY extensions /app/extensions', 'COPY extensions/skills /app/modules'):
+            with tempfile.TemporaryDirectory() as td:
+                root = _stage_a3_copy(Path(td))
+                df = root / 'Dockerfile'
+                df.write_text(df.read_text().replace('COPY extensions/skills /app/extensions/skills', copy))
+                with self.assertRaisesRegex(ValueError, 'unexpected-copy'):
+                    validate_a3_container_contracts(root)
+
         # 1. Appending USER root to stage a3 must fail even though earlier stages set USER veronica
         with tempfile.TemporaryDirectory() as td:
             root = _stage_a3_copy(Path(td))

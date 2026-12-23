@@ -69,3 +69,19 @@ VERONICA_INTERSERVICE_SECRET='<at-least-16-char-secret>' \
 STUDIO_SESSION_SECRET='<at-least-16-char-secret>' \
 docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
 ```
+
+### 隔离预览
+
+默认仅提供静态预览。构建时可指定独立 HTTPS 站点 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN`。在该站点独立部署 `node scripts/preview-server.ts`，设置 `STUDIO_ORIGIN` 为 Studio 精确来源、`PORT` 为本地端口。TLS 入口仅转发 /frame，不共享 Cookie 域或添加鉴权头。不要将它挂在 Studio 域下。
+
+运行时还需由服务集成方注入 `preview_policy(tenant, principal, revision, closure_digest)`，仅对已审批的低敏闭包返回 True。默认入口未接入审批，浏览器缺少 credentialless 支持时也保持静态。交互限原生折叠组件和指向本页元素 ID 的 data-toggle 按钮，不执行文件脚本。Mermaid 使用独立的无网络沙箱渲染，无法解析时保留源码。
+
+### 服务端能力与授权
+
+以下能力由服务集成方在创建 `MultiTenantPlatformRuntime` 时配置。浏览器请求不能授予权限。
+
+- 公开资料调研通过 `research_providers` 按租户绑定网络策略引用和 `PublicResearch` 实例。工作区策略必须匹配。部署方需在受信任的出站服务执行 DNS 地址固定、TLS 校验和凭据隔离。
+- 视觉验收需要控制面准入的 `vision_understand` 模型。通过 `vision_policy` 按租户、主体、文件版本、内容摘要、供应商和模型逐次批准图像披露。未获批准时禁止发送图片。
+- 只读子任务需要本地 SQLite、启用规划和固定的流式路由。`delegation_parent` 必须从受信任的父执行取得 `ParentAuthority`，提供实时父子状态查询、提案授权和预算依据。仅打开规划开关不会启用子任务。
+
+交付存储目前使用本地 SQLite。使用 PostgreSQL 的部署在接入共享交付存储前拒绝此类交付，不能依赖各实例的本地副本。

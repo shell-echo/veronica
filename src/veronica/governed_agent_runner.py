@@ -13,6 +13,8 @@ Honesty boundary: local AP00 governed Agent execution prototype; does NOT alter 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import contextlib
 import hashlib
 import inspect
@@ -30,6 +32,7 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
+from veronica.adapters.vision_boundary import ImageNotDispatched, vision_charge
 from veronica.adapters.llm_provider_boundary import (
     DEFAULT_MODEL_COMPATIBILITY,
     LlmCompletionRequest,
@@ -55,6 +58,7 @@ from veronica.context_compaction import (
     apply_branch_checkpoint_to_rows,
     compact_history_tiered,
     compute_context_budget,
+    resolve_model_context_window,
     estimate_history_tokens,
     estimate_tool_schema_tokens,
     is_context_length_error,
@@ -136,6 +140,8 @@ def _estimate_prompt_tokens(
     total = 0
     extra_tool_bytes = 0
     for m in request.messages:
+        # Reserve conservatively for low-detail vision. Settle against total provider usage.
+        total += 2048 * len(m.image_refs)
         if m.content:
             words = len(m.content.split())
             byte_len = len(m.content.encode('utf-8'))
@@ -325,11 +331,85 @@ def compact_agent_history(
     return compacted, len(middle)
 
 
+def _model_tool_output(name, raw):
+    # Publication receipts are already bounded by the server batch limit. A cut through
+    # the middle of the array would silently hide rejected files.
+    if name in ('present_files', 'update_plan', 'sandbox_view_image'):
+        return raw
+    return project_tool_result_for_model(raw, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+
+
+def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None, cancel=None, verify=None):
+    if tc.name == 'spawn_subagent' and _accepts_kwarg(executor, 'parent_run'):
+        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id,
+                        parent_run=parent_run, cancel=cancel, verify=verify)
+    if tc.name == 'present_files' and _accepts_kwarg(executor, 'execution_id'):
+        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id, execution_id=execution_id)
+    if tc.name == 'present_files' and _accepts_kwarg(executor, 'turn_id'):
+        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id)
+    if tc.name in ('sandbox_write_file', 'sandbox_str_replace', 'present_files') and _accepts_kwarg(executor, 'tool_call_id'):
+        return executor(tc.name, args, tool_call_id=tc.call_id)
+    return executor(tc.name, args)
+
+
+def _clarification(turn, calls, declared, allowed):
+    if not any(tc['name'] == 'ask_clarification' for tc in calls):
+        return None
+    if len(calls) != 1 or 'ask_clarification' not in declared or 'ask_clarification' not in allowed:
+        raise PermissionError('clarification-must-be-authorized-and-alone')
+    args = strict_parse_json_object(calls[0]['arguments_json'])
+    fields = ('goal', 'audience', 'format')
+    if set(args) != set(fields) or not all(isinstance(args[k], str) and 1 <= len(args[k].strip()) <= 400 for k in fields):
+        raise ValueError('invalid-clarification')
+    content = '\n'.join(f'- {args[k].strip()}' for k in fields)
+    return dict(turn, status='waiting_for_clarification', clarification=args,
+                response=dict(turn['response'], content=content, tool_calls=[], finish_reason='stop'))
+
+
+def _waiting_entries(turn, calls, model):
+    return [
+        dict(role='assistant', content='', tool_calls=calls, tool_call_id='', model=model, turn_id=turn['turn_id']),
+        dict(role='tool', content=json.dumps(dict(status=turn['status'], questions=turn['clarification'], work_order_id=turn['work_order_id']),
+                                            ensure_ascii=False), tool_calls=[], tool_call_id=calls[0]['call_id'],
+             turn_id=turn['turn_id']),
+    ]
+
+
+def pending_clarification(rows):
+    end = len(rows)
+    if end and rows[-1]['role'] == 'assistant' and not rows[-1].get('tool_calls'):
+        end -= 1
+    if end < 2 or rows[end - 1]['role'] != 'tool':
+        return None
+    result = rows[end - 1]
+    if any(c['name'] == 'ask_clarification' and c['call_id'] == result['tool_call_id']
+           for c in rows[end - 2].get('tool_calls') or []):
+        return json.loads(result['content'])
+    return None
+
+
+def _require_clarification_readmission(rows, work_order):
+    waiting = pending_clarification(rows)
+    if waiting and waiting['work_order_id'] == work_order:
+        raise ValueError('clarification-requires-new-work-order')
+
+
+def _public_turn(turn: dict) -> dict:
+    response = turn['response']
+    if not response.get('tool_calls'):
+        return turn
+    calls = [dict(tc, arguments_json='{}') for tc in response['tool_calls']]
+    return dict(turn, response=dict(response, tool_calls=calls))
+
+
 def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:
     raw = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
     if len(raw) <= max_chars:
         return tool_res
     out: Dict[str, Any] = {'preview': raw[:max_chars] + '...[truncated]', 'truncated': True}
+    for key in ('result_ref', 'source_truncated', 'byte_length', 'readable_range'):
+        if key in tool_res:
+            out[key] = tool_res[key]
     if 'ok' in tool_res:
         out['ok'] = bool(tool_res.get('ok'))
     if 'exit_code' in tool_res and isinstance(tool_res.get('exit_code'), int):
@@ -346,8 +426,19 @@ def _sanitize_tool_args_for_telemetry(tool_name: str, args_obj: Any) -> Any:
     """Redact sensitive browser text inputs uniformly across SSE previews, observers, and events."""
     if not isinstance(args_obj, dict):
         return args_obj
+    if tool_name in ('sandbox_write_file', 'sandbox_str_replace'):
+        return {k: v for k, v in args_obj.items() if k in ('path', 'append', 'expected_size')}
     if tool_name != 'sandbox_browser_action':
-        return args_obj
+        def safe(value):
+            if isinstance(value, str):
+                return _redact_secret_patterns(value)[:1200]
+            if isinstance(value, dict):
+                return {k: safe(v) for k, v in value.items()
+                        if not any(key in k.lower() for key in _SENSITIVE_ARG_TOKENS)}
+            if isinstance(value, list):
+                return [safe(v) for v in value[:32]]
+            return value
+        return safe(args_obj)
     clean = dict(args_obj)
     act_in = clean.get('action') if isinstance(clean.get('action'), dict) else clean
     if isinstance(act_in, dict):
@@ -653,6 +744,8 @@ class GovernedAgentLlmRunner:
         serialized_msgs = []
         for m in request.messages:
             m_obj: dict = {'role': m.role, 'content': m.content}
+            if m.image_refs:
+                m_obj['image_refs'] = [ref.revision_id for ref in m.image_refs]
             if m.tool_call_id:
                 m_obj['tool_call_id'] = m.tool_call_id
             if m.tool_calls:
@@ -725,6 +818,7 @@ class GovernedAgentLlmRunner:
         grant_id: str,
         work_order_id: str,
         request: LlmCompletionRequest,
+        output_window: Optional[int] = None,
         cancel_check: Optional[Callable[[], bool]] = None,
         defer_dispatch: bool = False,
     ) -> dict:
@@ -765,6 +859,21 @@ class GovernedAgentLlmRunner:
                 if type(custom_est) is not int or custom_est < 0:
                     raise ValueError('agent-invalid-prompt-token-estimate')
                 est_prompt_tokens = max(est_prompt_tokens, custom_est)
+            # Explicit single-turn requests retain strict reservation semantics.
+            cap = min(request.max_tokens, compat.max_output_tokens, 32768)
+            targets = getattr(self._provider, 'pinned_targets', lambda: ())()
+            for target in targets:
+                cap = min(cap, self.resolve_compat(target.model_id).max_output_tokens)
+                if output_window is not None:
+                    output_window = min(output_window, resolve_model_context_window(
+                        target.model_id, target.context_window))
+            if output_window is not None:
+                cap = min(cap, output_window - est_prompt_tokens,
+                          budget_limit - used_before - reserved_before - est_prompt_tokens)
+                if cap < 1:
+                    raise PermissionError('agent-budget-exceeded' if budget_limit - used_before
+                                          - reserved_before <= est_prompt_tokens else 'context_length_exceeded')
+            request = replace(request, max_tokens=cap)
             reserve_amount = est_prompt_tokens + request.max_tokens
             if used_before + reserved_before + reserve_amount > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
@@ -902,6 +1011,7 @@ class GovernedAgentLlmRunner:
             'execution_id': execution_id,
             'owner_epoch': owner_epoch,
             'budget_limit': budget_limit,
+            'request': request,
             'used_before': used_before,
             'reserve_amount': reserve_amount,
         }
@@ -1037,6 +1147,8 @@ class GovernedAgentLlmRunner:
         res: LlmCompletionResponse,
         hb_fenced: bool = False,
     ) -> dict:
+        if res.finish_reason == 'length' and res.tool_calls:
+            res = replace(res, tool_calls=())
         turn_id = ctx['turn_id']
         gid = ctx['grant_id']
         c_tenant = ctx['tenant_id']
@@ -1098,6 +1210,9 @@ class GovernedAgentLlmRunner:
                 'total_tokens': res.usage.total_tokens,
                 'response_digest': res.response_digest,
             }
+            charge = vision_charge(res.usage.total_tokens) if any(m.image_refs for m in ctx['request'].messages) else None
+            if charge:
+                usage_body['vision_charge'] = charge
             usage_digest = _canonical_digest(usage_body)
             try:
                 if isinstance(self._store, AgentBudgetReservationPort):
@@ -1119,6 +1234,8 @@ class GovernedAgentLlmRunner:
                     }
                     if _accepts_kwarg(settle_fn, 'owner_epoch'):
                         settle_kwargs['owner_epoch'] = owner_epoch
+                    if charge:
+                        settle_kwargs['vision_charge'] = charge
                     settle_fn(**settle_kwargs)
                 else:
                     self._store.record_usage_entry(
@@ -1246,7 +1363,9 @@ class GovernedAgentLlmRunner:
                 'tenant_id': c_tenant,
                 'work_order_id': wid,
                 'execution_id': execution_id,
-                'status': 'completed',
+                'status': 'partial' if res.finish_reason == 'length' else 'completed',
+                **({'vision_charge': charge} if charge else {}),
+                'effective_max_tokens': ctx['request'].max_tokens,
                 'response': res.to_dict(),
                 'request_digest': req_digest,
                 'usage_entry_digest': usage_digest,
@@ -1262,6 +1381,7 @@ class GovernedAgentLlmRunner:
         grant_id: str,
         work_order_id: str,
         request: LlmCompletionRequest,
+        output_window: Optional[int] = None,
     ) -> dict:
         ctx = self._begin_turn_dispatch(
             caller_tenant_id=caller_tenant_id,
@@ -1269,7 +1389,9 @@ class GovernedAgentLlmRunner:
             grant_id=grant_id,
             work_order_id=work_order_id,
             request=request,
+            output_window=output_window,
         )
+        request = ctx['request']
 
         hb: Optional[_LeaseHeartbeat] = None
         if isinstance(self._store, AgentTurnExecutionFencePort):
@@ -1298,7 +1420,7 @@ class GovernedAgentLlmRunner:
                     hb = None
                 err_code = str(exc) if isinstance(exc, LlmProviderError) else f'agent-provider-unexpected-error:{type(exc).__name__}'
                 try:
-                    if isinstance(exc, LlmProviderCircuitOpenError) or (
+                    if isinstance(exc, (LlmProviderCircuitOpenError, ImageNotDispatched)) or (
                         isinstance(exc, LlmProviderError) and is_verified_pre_inference_overflow_error(err_code)
                     ):
                         with self._lock, self._store_op_lock():
@@ -1460,9 +1582,11 @@ class GovernedAgentLlmRunner:
         grant_id: str,
         work_order_id: str,
         request: LlmCompletionRequest,
+        output_window: Optional[int] = None,
         cancel_event: Optional[threading.Event] = None,
         run_id: Optional[str] = None,
         parent_run_id: Optional[str] = None,
+        delegation=None,
     ) -> Iterator[AgentEvent]:
         """Execute a governed streaming turn yielding separated `AgentEvent`s with strict Stage A-F accounting."""
         compat = self.resolve_compat(request.model)
@@ -1489,9 +1613,11 @@ class GovernedAgentLlmRunner:
                 grant_id=grant_id,
                 work_order_id=work_order_id,
                 request=request,
+                output_window=output_window,
                 cancel_check=_is_cancelled,
                 defer_dispatch=True,
             )
+            request = ctx['request']
         except BaseException as exc:
             try:
                 self.complete_run_intent(
@@ -1529,8 +1655,9 @@ class GovernedAgentLlmRunner:
                 ev_cancel.set()
                 raise PermissionError('agent-turn-cancelled')
 
+            if delegation is not None:
+                delegation.validate()
             self._authorize_deferred_dispatch(ctx)
-            provider_dispatched = True
             if isinstance(self._store, AgentTurnExecutionFencePort):
                 hb = _LeaseHeartbeat(
                     store=self._store,
@@ -1551,9 +1678,15 @@ class GovernedAgentLlmRunner:
             provider_id_out = 'provider'
             saw_terminal = False
 
+            if delegation is not None:
+                delegation.validate()
+                delegation.dispatched = True
+            provider_dispatched = True
             if isinstance(self._provider, StreamingLlmProviderPort):
                 event_iter = self._provider.stream(request, cancel_event=ev_cancel, compat=compat)
                 for p_ev in event_iter:
+                    if delegation is not None:
+                        delegation.validate()
                     if _is_cancelled() or (hb is not None and hb.fenced):
                         ev_cancel.set()
                         raise PermissionError('agent-execution-fenced' if (hb is not None and hb.fenced) else 'agent-turn-cancelled')
@@ -1590,6 +1723,8 @@ class GovernedAgentLlmRunner:
                             name=p_ev.tool_name or None,
                             arguments_delta=p_ev.arguments_delta,
                         )
+                        if agg.overflow:
+                            continue
                         yield AgentEvent(
                             event_type='tool_call_delta',
                             turn_id=turn_id,
@@ -1678,7 +1813,7 @@ class GovernedAgentLlmRunner:
             if seen_usage is None:
                 raise LlmProviderError('llm-provider-missing-usage')
 
-            tool_calls = agg.finalize() if agg.has_pending() else ()
+            tool_calls = agg.finalize() if finish_reason != 'length' and agg.has_pending() else ()
             content_final = ''.join(text_parts)
             reasoning_final = ''.join(reasoning_parts) if compat.capture_reasoning else ''
             eff_finish = finish_reason or ('tool_calls' if tool_calls else 'stop')
@@ -1730,12 +1865,14 @@ class GovernedAgentLlmRunner:
                 try:
                     if (
                         not provider_dispatched
-                        or isinstance(exc, LlmProviderCircuitOpenError)
+                        or isinstance(exc, (LlmProviderCircuitOpenError, ImageNotDispatched))
                         or (
                             isinstance(exc, LlmProviderError)
                             and is_verified_pre_inference_overflow_error(err_code)
                         )
                     ):
+                        if delegation is not None:
+                            delegation.dispatched = False
                         with self._lock, self._store_op_lock():
                             self._abort_not_dispatched_locked(
                                 turn_id=turn_id,
@@ -1908,10 +2045,11 @@ class GovernedAgentLlmRunner:
 
         history = list(messages)
         generated_messages: List[LlmMessage] = []
+        generated_turns: list[str] = []
         steps_out = []
         tool_invocations = []
         total_tokens_in_loop = 0
-        guard = ToolExecutionGuard()
+        guard = ToolExecutionGuard(initial_plan=active_plan_getter() if callable(active_plan_getter) else None)
         calibration_ratio = 1.0
         last_prompt_tokens: Optional[int] = None
         compaction_rev = max(0, int(initial_compaction_rev))
@@ -1973,9 +2111,10 @@ class GovernedAgentLlmRunner:
                     'fallback_reason': c_out.fallback_reason,
                 })
 
+            step_tools = () if max_steps >= 4 and step_idx == guard.step_limit(max_steps) else tools
             overflow_recoveries = 0
             while True:
-                est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(tools)
+                est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
                 req = LlmCompletionRequest(
                     model=model,
                     messages=tuple(history),
@@ -1983,7 +2122,7 @@ class GovernedAgentLlmRunner:
                     temperature=temperature,
                     tenant_id=caller_tenant_id,
                     work_order_id=work_order_id,
-                    tools=tools,
+                    tools=step_tools,
                 )
                 try:
                     turn = self.execute_turn(
@@ -1992,6 +2131,7 @@ class GovernedAgentLlmRunner:
                         grant_id=grant_id,
                         work_order_id=work_order_id,
                         request=req,
+                        output_window=resolve_model_context_window(model, context_window),
                     )
                     break
                 except Exception as exc:
@@ -2061,16 +2201,23 @@ class GovernedAgentLlmRunner:
             total_tokens_in_loop += int(turn['response']['usage']['total_tokens'])
 
             raw_tcs = turn['response'].get('tool_calls') or []
+            waiting = _clarification(turn, raw_tcs, declared_names, allowed_set)
+            if waiting:
+                waiting_calls = raw_tcs
+                turn, raw_tcs = waiting, []
             if not raw_tcs:
                 if _appended_messages_out is not None:
-                    for msg in generated_messages:
+                    for msg, source_turn in zip(generated_messages, generated_turns, strict=True):
                         _appended_messages_out.append({
+                            'turn_id': source_turn,
                             'role': msg.role,
                             'content': msg.content,
                             'tool_call_id': msg.tool_call_id,
                             'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
                             'model': model if msg.role == 'assistant' else '',
                         })
+                    if waiting:
+                        _appended_messages_out.extend(_waiting_entries(turn, waiting_calls, model))
                     final_content = turn['response'].get('content', '')
                     if final_content:
                         _appended_messages_out.append({
@@ -2095,7 +2242,7 @@ class GovernedAgentLlmRunner:
                     'tenant_id': turn['tenant_id'],
                     'grant_id': turn['grant_id'],
                     'work_order_id': turn['work_order_id'],
-                    'status': 'completed',
+                    'status': turn['status'],
                     'step_count': len(steps_out),
                     'steps': steps_out,
                     'tool_invocations': tool_invocations,
@@ -2104,12 +2251,14 @@ class GovernedAgentLlmRunner:
                     'remaining_budget_tokens': turn['remaining_budget_tokens'],
                     'context_budget': final_budget.to_dict(),
                 }
+                if waiting:
+                    loop_body['clarification'] = waiting['clarification']
                 return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
 
             # Clear stale prompt_tokens as soon as new assistant/tool messages are about to be appended
             last_prompt_tokens = None
 
-            if step_idx >= max_steps:
+            if step_idx >= guard.step_limit(max_steps):
                 raise ValueError('agent-tool-loop-max-steps-exceeded')
 
             parsed_tcs = tuple(
@@ -2138,6 +2287,7 @@ class GovernedAgentLlmRunner:
             )
             history.append(assistant_tc_msg)
             generated_messages.append(assistant_tc_msg)
+            generated_turns.append(turn['turn_id'])
 
             has_claim_port = isinstance(self._store, AgentToolCallClaimPort)
             turn_id_for_claims = turn['turn_id']
@@ -2182,12 +2332,12 @@ class GovernedAgentLlmRunner:
                     'turn_id': turn_id_for_claims,
                     'call_id': tc.call_id,
                     'tool_name': tc.name,
-                    'args': args_obj,
+                    'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                 })
                 try:
                     if callable(_session_verify_fn) and not _session_verify_fn():
                         raise ValueError('agent-session-cas-conflict')
-                    tool_res = tool_executor(tc.name, args_obj)
+                    tool_res = _execute_tool(tool_executor, tc, args_obj, turn_id_for_claims, exec_id_for_claims, verify=_session_verify_fn)
                     if not isinstance(tool_res, dict):
                         raise ValueError(f'agent-tool-invalid-result:{tc.name}')
                     if tc.name == 'update_plan':
@@ -2244,14 +2394,16 @@ class GovernedAgentLlmRunner:
                     'result_digest': res_digest,
                     'result': tool_res,
                 })
-                model_res_json = project_tool_result_for_model(res_json, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+                model_res_json = _model_tool_output(tc.name, res_json)
                 tool_msg = LlmMessage(
                     role='tool',
                     content=model_res_json,
                     tool_call_id=tc.call_id,
                 )
                 history.append(tool_msg)
-                generated_messages.append(tool_msg)
+                generated_messages.append(replace(tool_msg, content='{"guidance":"reload with activate_skill"}')
+                                          if tc.name == 'activate_skill' else tool_msg)
+                generated_turns.append(turn['turn_id'])
                 post_dec = guard.after_result(tc.name, args_obj, tool_res)
                 if post_dec.action == 'warning':
                     step_guard_warnings.append(post_dec.guidance)
@@ -2281,6 +2433,11 @@ class GovernedAgentLlmRunner:
                 history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
 
         raise ValueError('agent-tool-loop-max-steps-exceeded')
+
+    def tool_claim_store(self) -> AgentToolCallClaimPort:
+        if not isinstance(self._store, AgentToolCallClaimPort):
+            raise PermissionError('agent-tool-claim-store-required')
+        return self._store
 
     def _require_session_store(self) -> AgentSessionStorePort:
         if not isinstance(self._store, AgentSessionStorePort):
@@ -2531,6 +2688,8 @@ class GovernedAgentLlmRunner:
             gid = sess['grant_id']
             expected_version = int(sess.get('version', 1))
             expected_leaf = sess.get('active_leaf_id')
+            prior_rows = s_store.list_session_messages(sid)
+            _require_clarification_readmission(prior_rows, wid)
             if is_tree:
                 s_store.acquire_session_turn_slot(
                     session_id=sid,
@@ -2542,7 +2701,6 @@ class GovernedAgentLlmRunner:
                     lease_expires_at=time.time() + max(60.0, self._lease_ttl_seconds * max(2, max_steps if tools else 1)),
                 )
                 slot_acquired = True
-            prior_rows = s_store.list_session_messages(sid)
             prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
             llm_messages: list[LlmMessage] = []
             if sess['system_prompt']:
@@ -2669,6 +2827,7 @@ class GovernedAgentLlmRunner:
                         grant_id=gid,
                         work_order_id=wid,
                         request=req,
+                        output_window=resolve_model_context_window(model, context_window),
                     )
                 except Exception as exc:
                     if is_context_length_error(str(exc)):
@@ -2721,6 +2880,7 @@ class GovernedAgentLlmRunner:
                                 grant_id=gid,
                                 work_order_id=wid,
                                 request=req,
+                                output_window=resolve_model_context_window(model, context_window),
                             )
                         else:
                             raise
@@ -2902,6 +3062,7 @@ class GovernedAgentLlmRunner:
                     if is_tree
                     else s_store.list_session_messages(sid)
                 )
+                _require_clarification_readmission(prior_rows, wid)
                 prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
                 last_user_idx = -1
                 for idx, row in enumerate(prior_rows):
@@ -2998,7 +3159,7 @@ class GovernedAgentLlmRunner:
                 if use_llm_compaction
                 else None
             )
-            guard = ToolExecutionGuard()
+            guard = ToolExecutionGuard(initial_plan=active_plan_getter() if callable(active_plan_getter) else None)
             yield AgentEvent(
                 event_type='agent_start',
                 seq=seq,
@@ -3070,7 +3231,7 @@ class GovernedAgentLlmRunner:
                     )
                     seq += 1
 
-                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == steps_limit and step_idx > 1
+                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == guard.step_limit(steps_limit) and step_idx > 1
                 step_tools = () if is_final_wrapup else tools
                 if is_final_wrapup:
                     wrapup_note = (
@@ -3107,6 +3268,7 @@ class GovernedAgentLlmRunner:
                         grant_id=gid,
                         work_order_id=wid,
                         request=req,
+                        output_window=resolve_model_context_window(model, context_window),
                         cancel_event=ev_cancel,
                         run_id=f'{eff_run_id}-s{step_idx}' + (f'-r{_attempt}' if _attempt > 0 else ''),
                         parent_run_id=eff_run_id,
@@ -3116,6 +3278,8 @@ class GovernedAgentLlmRunner:
                             last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
                             sanitized_payload = dict(tev.payload or {})
                             sanitized_payload.pop('internal_reasoning_content', None)
+                            if step_turn_res:
+                                sanitized_payload['turn_result'] = _public_turn(step_turn_res)
                             yield AgentEvent(
                                 event_type=tev.event_type,
                                 turn_id=tev.turn_id,
@@ -3227,6 +3391,9 @@ class GovernedAgentLlmRunner:
                             yield tev
                             aborted = True
                             return
+                        elif tev.event_type == 'tool_call_delta':
+                            # Session clients receive validated tool starts, never raw argument fragments.
+                            continue
                         else:
                             yield tev
                     if recovered_overflow:
@@ -3250,6 +3417,11 @@ class GovernedAgentLlmRunner:
                     return
                 final_turn_res = step_turn_res
                 raw_tcs = step_turn_res['response'].get('tool_calls') or []
+                waiting = _clarification(step_turn_res, raw_tcs, declared_names, allowed_set)
+                if waiting:
+                    new_entries.extend(_waiting_entries(waiting, raw_tcs, model))
+                    final_turn_res = step_turn_res = waiting
+                    raw_tcs = []
                 if not raw_tcs:
                     content_out = step_turn_res['response'].get('content', '')
                     if content_out:
@@ -3264,7 +3436,7 @@ class GovernedAgentLlmRunner:
                         })
                     break
 
-                if step_idx >= steps_limit:
+                if step_idx >= guard.step_limit(steps_limit):
                     yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-tool-loop-max-steps-exceeded'})
                     aborted = True
                     return
@@ -3450,7 +3622,10 @@ class GovernedAgentLlmRunner:
                             )
                             aborted = True
                             return
-                        tool_res = tool_executor(tc.name, args_obj)  # type: ignore[misc]
+                        tool_res = _execute_tool(tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
+                            parent_run=eff_run_id, cancel=ev_cancel, verify=lambda: slot_acquired and
+                            s_store.verify_session_turn_slot(session_id=sid, execution_id=session_exec_id,
+                                                             expected_version=expected_version))
                         if not isinstance(tool_res, dict):
                             raise ValueError(f'agent-tool-invalid-result:{tc.name}')
                         plan_update_doc = (
@@ -3521,6 +3696,13 @@ class GovernedAgentLlmRunner:
                         },
                     )
                     seq += 1
+                    if tc.name == 'present_files':
+                        for item in tool_res.get('files', []):
+                            if item.get('delivery_id'):
+                                yield AgentEvent(event_type='artifact_published', turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims, seq=seq,
+                                    payload=dict(item, pending_association=True))
+                                seq += 1
                     if plan_update_doc is not None:
                         _emit_observer(event_observer, {
                             'kind': 'plan.updated',
@@ -3537,11 +3719,12 @@ class GovernedAgentLlmRunner:
                             payload=plan_update_doc,
                         )
                         seq += 1
-                    model_res_json = project_tool_result_for_model(res_json, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+                    model_res_json = _model_tool_output(tc.name, res_json)
                     history.append(LlmMessage(role='tool', content=model_res_json, tool_call_id=tc.call_id))
                     new_entries.append({
                         'role': 'tool',
-                        'content': model_res_json,
+                        'content': ('{"guidance":"reload with activate_skill"}'
+                                    if tc.name == 'activate_skill' else model_res_json),
                         'tool_call_id': tc.call_id,
                         'tool_calls': [],
                         'turn_id': turn_id_claims,
@@ -3703,7 +3886,8 @@ class GovernedAgentLlmRunner:
                 payload={
                     'run_id': eff_run_id,
                     'session': sess_meta,
-                    'turn_result': final_turn_res,
+                    'status': final_turn_res['status'] if final_turn_res else 'partial',
+                    'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
                     'context_budget': final_ctx_budget.to_dict(),
                 },
             )

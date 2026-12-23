@@ -480,7 +480,13 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/routing/analytics',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 62)
+                self.assertEqual(len(oa['paths']), 71)
+                for suffix, method in [('', 'post'), ('/{upload_id}/chunks', 'post'),
+                                       ('/{upload_id}/complete', 'post'), ('/{upload_id}', 'delete')]:
+                    self.assertIn(method, oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}/uploads' + suffix])
+                for suffix in ('', '/{revision}', '/{revision}/content', '/{revision}/preview', '/{revision}/assets/{asset_id}'):
+                    path = '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts' + suffix
+                    self.assertIn('get', oa['paths'][path])
                 self.assertIn('delete', oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}'])
                 self.assertIn('503', oa['paths']['/ready']['get']['responses'])
                 self.assertIn('get', oa['paths']['/v1/tenants/{tenant_id}/agent/grants'])
@@ -579,7 +585,7 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     ]
                     self.assertEqual(declared_path_params, tpl_vars, msg=path_key)
                     if path_key.startswith('/v1/tenants/'):
-                        op = path_item.get('get') or path_item.get('post')
+                        op = path_item.get('get') or path_item.get('post') or path_item.get('delete')
                         self.assertIn({'VeronicaEd25519': []}, op.get('security', []))
                         self.assertIn({'$ref': '#/components/parameters/TenantHeader'}, op.get('parameters', []))
             finally:

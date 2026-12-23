@@ -533,13 +533,14 @@ def format_openai_responses_response(
     turn_id = turn_result['turn_id']
     created = int(time.time()) if created_unix is None else int(created_unix)
     content = resp.get('content', '')
-    tcs = list(resp.get('tool_calls') or [])
+    partial = resp.get('finish_reason') == 'length'
+    tcs = [] if partial else list(resp.get('tool_calls') or [])
     msg_item: Optional[dict] = None
     if content or not tcs:
         msg_item = {
             'id': f'msg_{turn_id}',
             'type': 'message',
-            'status': 'completed',
+            'status': 'incomplete' if partial else 'completed',
             'role': 'assistant',
             'content': [{'type': 'output_text', 'text': content, 'annotations': []}],
         }
@@ -547,7 +548,7 @@ def format_openai_responses_response(
         idx: {
             'id': f'fc_{turn_id}_{idx}',
             'type': 'function_call',
-            'status': 'completed',
+            'status': 'incomplete' if partial else 'completed',
             'call_id': tc['call_id'],
             'name': tc['name'],
             'arguments': tc['arguments_json'],
@@ -579,7 +580,8 @@ def format_openai_responses_response(
         'id': f'resp_{turn_id}',
         'object': 'response',
         'created_at': created,
-        'status': 'completed',
+        'status': 'incomplete' if partial else 'completed',
+        **({'incomplete_details': {'reason': 'max_output_tokens'}} if partial else {}),
         'model': resp['model'],
         'output': output_items,
         'output_text': content,

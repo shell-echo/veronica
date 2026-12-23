@@ -230,7 +230,12 @@ class _MockAutonomousSandboxServer:
                         import shlex
 
                         tokens = shlex.split(cmd)
-                        if len(tokens) >= 8 and 'os.replace(tmp_name, base_name' in tokens[2]:
+                        if tokens[:4] == ['python3', '-B', '-I', '-c'] and 'def operate(' in tokens[4]:
+                            request = json.loads(base64.b64decode(tokens[5]))
+                            assert request['operation'] == 'write'
+                            ws_files[request['path']] = request['content'].encode()
+                            stdout = json.dumps(dict(ok=True, path=request['path'], bytes_written=len(ws_files[request['path']])))
+                        elif len(tokens) >= 8 and 'os.replace(tmp_name, base_name' in tokens[2]:
                             target_p, _tmp_p, mode, b64_data, _commit = tokens[3], tokens[4], tokens[5], tokens[6], tokens[7]
                             raw_chunk = base64.b64decode(b64_data.encode('ascii'))
                             ws_files[target_p] = raw_chunk if mode == 'wb' else ws_files.get(target_p, b'') + raw_chunk

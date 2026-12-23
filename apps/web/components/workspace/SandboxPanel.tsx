@@ -38,6 +38,7 @@ import {
   Radio,
   Layers,
 } from 'lucide-react';
+import { MAX_UPLOAD_BYTES, transferUpload } from '@/lib/workspace/uploads';
 import { apiJson } from '@/lib/studioApi';
 import { HITL_APPROVED_HEADER } from '@/studio.policy';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -79,6 +80,7 @@ import {
 import { FilePreviewPane } from '@/components/workspace/FilePreviewPane';
 import {
   MAX_BINARY_PREVIEW_BYTES,
+  canDownloadPreview,
   shouldRequestLargePreview,
   utf8ByteLength,
   utf8ToBase64,
@@ -219,7 +221,7 @@ const SANDBOX_ROOTS = [
   { id: 'uploads', path: '/mnt/user-data/uploads', label: '/uploads' },
   { id: 'outputs', path: '/mnt/user-data/outputs', label: '/outputs' },
 ];
-const MAX_UPLOAD_BYTES = 44 * 1024;
+
 
 function isSafeExternalGrantUrl(raw: string | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -343,6 +345,7 @@ export function SandboxPanel({
   const [grantAccessMode, setGrantAccessMode] = useState<'view' | 'control'>('view');
   const [execCmd, setExecCmd] = useState('');
   const [execOutput, setExecOutput] = useState<SandboxExecOutput | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<{ session: string; text: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Live Observation & Human Takeover state
@@ -1982,7 +1985,7 @@ export function SandboxPanel({
   };
 
   const handleDownloadPreview = () => {
-    if (!filePreview) return;
+    if (!filePreview || !canDownloadPreview(filePreview)) return;
     try {
       const raw = atob(filePreview.content_base64 || '');
       const bytes = new Uint8Array(raw.length);
@@ -2008,30 +2011,45 @@ export function SandboxPanel({
       setErrorMsg(t('workspace.sandbox.uploadTooLarge'));
       return;
     }
+    setUploadStatus(null);
     setBusyAction('upload');
     setErrorMsg(null);
     try {
-      const buf = await file.arrayBuffer();
-      if (activeSessionRef.current !== targetSession) return;
-      const bytes = new Uint8Array(buf);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
-      const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_') || 'upload.bin';
-      const targetDir = currentDir.startsWith('/mnt/user-data/') ? currentDir : '/mnt/user-data/uploads';
-      const targetPath = `${targetDir.replace(/\/+$/, '')}/${safeName}`;
-      const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files`, {
-        method: 'POST',
-        csrfToken,
-        headers: { [HITL_APPROVED_HEADER]: '1' },
-        body: { path: targetPath, content_base64: btoa(bin) },
-      });
-      if (activeSessionRef.current !== targetSession) return;
-      if (!res.ok) {
-        setErrorMsg(res.error ?? `upload-failed-${res.status}`);
-        return;
-      }
+      const active = () => activeSessionRef.current === targetSession;
+      const root = '/api/tenant/agent/sessions/' + encodeURIComponent(targetSession) + '/uploads';
+      const send = async (suffix: string, body: object, method: 'POST' | 'DELETE' = 'POST') => {
+        const res = await apiJson(root + suffix, {
+          method, csrfToken, headers: { [HITL_APPROVED_HEADER]: '1' }, body,
+        });
+        if (res.status >= 500) throw new TypeError(res.error ?? 'upload-transport-error');
+        if (!res.ok) throw new Error(res.error ?? 'upload-failed');
+        return res.data;
+      };
+      let receipt = await transferUpload(file, send, active);
+      if (!active()) return;
+      const targetDir = '/mnt/user-data/uploads';
+      setCurrentDir(targetDir);
       await loadFiles(targetDir);
       await loadSandboxState();
+      for (let i = 0; i < 20 && active() && receipt.conversion === 'pending'; i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (!active()) return;
+        receipt = await send('/' + receipt.upload_id + '/complete', {});
+      }
+      if (active() && receipt.companion) await loadFiles(targetDir);
+      if (active()) {
+        const zh = locale === 'zh-CN';
+        const labels: Record<string, string> = {
+          success: zh ? '已生成 Markdown 伴生文件。' : 'Markdown companion ready.',
+          partial: zh ? '已生成部分文本，请对照原件。' : 'Partial extraction. Check the original.',
+          pending: zh ? '原件已上传，转换仍在进行。' : 'Uploaded. Conversion still pending.',
+          unsupported: zh ? '原件已上传，当前不支持此格式的转换。' : 'Uploaded. Conversion unavailable for this format.',
+          failed: t('workspace.sandbox.conversionFailed'),
+        };
+        setUploadStatus({ session: targetSession, text: labels[String(receipt.conversion)] ?? labels.failed });
+      }
+    } catch (error) {
+      if (activeSessionRef.current === targetSession) setErrorMsg(error instanceof Error ? error.message : 'upload-failed');
     } finally {
       if (activeSessionRef.current === targetSession) {
         setBusyAction(null);
@@ -2190,6 +2208,7 @@ export function SandboxPanel({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col text-xs">
+      {uploadStatus?.session === sessionId && uploadStatus && <p role="status" className="text-xs">{uploadStatus.text}</p>}
       {errorMsg && (
         <div className="shrink-0 border-b border-border/60 px-3 py-2">
           <Alert variant="destructive" className="relative py-1.5 pr-7">

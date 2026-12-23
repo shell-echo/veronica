@@ -14,6 +14,8 @@ import time
 import urllib.parse
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from veronica.adapters.sandbox_file_ops import prepare_request
+from veronica.adapters.tool_result_store import ToolResultRef, ToolResultStore
 from veronica.adapters.llm_provider_boundary import LlmToolDefinition
 from veronica.adapters.sandbox_boundary import (
     MAX_FILE_READ_BYTES,
@@ -38,7 +40,15 @@ SANDBOX_TOOL_NAMES = frozenset((
     'sandbox_python',
     'sandbox_list_files',
     'sandbox_read_file',
+    'sandbox_read_tool_result',
     'sandbox_write_file',
+    'sandbox_str_replace',
+    'present_files',
+    'activate_skill',
+    'web_search',
+    'web_fetch',
+    'sandbox_view_image',
+    'artifact_lookup',
     'sandbox_ensure_capability',
     'sandbox_browser_open',
     'sandbox_browser_snapshot',
@@ -47,6 +57,7 @@ SANDBOX_TOOL_NAMES = frozenset((
 
 PLANNER_TOOL_NAMES = frozenset((
     'update_plan',
+    'spawn_subagent',
 ))
 
 BUILTIN_AUTONOMOUS_TOOL_NAMES = SANDBOX_TOOL_NAMES | PLANNER_TOOL_NAMES
@@ -80,14 +91,13 @@ _ADAPTIVE_REPLAN_HINT = (
     'or mark obsolete steps as skipped/blocked).'
 )
 _MAX_PLAN_STEPS = 20
-_MAX_TOOL_STDOUT_CHARS = 16384
 
 
 def _schema_json(obj: Dict[str, Any]) -> str:
     return json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
 
 
-def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
+def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefinition, ...]:
     """Return canonical OpenAI/Veronica tool schemas for isolated shell-echo/sandbox execution."""
     return (
         LlmToolDefinition(
@@ -154,23 +164,54 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
             }),
         ),
         LlmToolDefinition(
+            name='present_files',
+            description='Publish verified final files from /mnt/user-data/outputs. Check the status of every file.',
+            parameters_json=_schema_json({
+                'type': 'object', 'additionalProperties': False, 'required': ['files'],
+                'properties': {'files': {'type': 'array', 'minItems': 1, 'maxItems': max_files,
+                    'items': {'type': 'object', 'additionalProperties': False, 'required': ['path'],
+                              'properties': {k: {'type': 'string'} for k in
+                                             ('path', 'title', 'description', 'expected_sha256')}}}},
+            }),
+        ),
+        LlmToolDefinition(
+            name='sandbox_read_tool_result',
+            description='Read a session result as base64 pages of UTF-8 JSON. Byte offsets, limit 1..4096.',
+            parameters_json=_schema_json({
+                'type': 'object', 'required': ['result_ref'], 'additionalProperties': False,
+                'properties': {'result_ref': {'type': 'string'}, 'offset': {'type': 'integer', 'minimum': 0},
+                               'limit': {'type': 'integer', 'minimum': 1, 'maximum': 4096}},
+            }),
+        ),
+        LlmToolDefinition(
             name='sandbox_read_file',
-            description='Read a text or binary file inside /mnt/user-data/{workspace,uploads,outputs}.',
+            description='Read a byte page (default 2048, max 4096) with sha256, total_size, next_offset and eof. Use base64 for split UTF-8.',
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
                     'path': {'type': 'string', 'description': 'Absolute path under /mnt/user-data/*.'},
+                    'offset': {'type': 'integer', 'minimum': 0},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 4096},
                 },
                 'required': ['path'],
                 'additionalProperties': False,
             }),
         ),
         LlmToolDefinition(
+            name='sandbox_str_replace',
+            description='Replace exactly one nonempty UTF-8 match at expected_sha256. Keep JSON within 16 KiB.',
+            parameters_json=_schema_json({
+                'type': 'object', 'additionalProperties': False,
+                'required': ['path', 'old_str', 'new_str', 'expected_sha256'],
+                'properties': {key: {'type': 'string'} for key in ('path', 'old_str', 'new_str', 'expected_sha256')},
+            }),
+        ),
+        LlmToolDefinition(
             name='sandbox_write_file',
             description=(
-                'Create or overwrite a UTF-8 file under /mnt/user-data/workspace or /mnt/user-data/outputs '
-                '(<= 44 KiB). For large generated files (> 4 KiB such as full HTML/SVG reports), prefer writing '
-                'them via a concise sandbox_python script to avoid JSON truncation.'
+                'Overwrite by default. Append requires expected_sha256 or expected_size from the previous result. '
+                'Target 8–16 KiB UTF-8 per serialized JSON call (16 KiB max). Prefer a short sandbox_python '
+                'generator for complex HTML, PPTX or XLSX.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
@@ -180,6 +221,9 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
                         'description': 'Target path under /mnt/user-data/workspace or /mnt/user-data/outputs.',
                     },
                     'content': {'type': 'string', 'description': 'UTF-8 file content to write.'},
+                    'append': {'type': 'boolean', 'default': False},
+                    'expected_sha256': {'type': 'string'},
+                    'expected_size': {'type': 'integer', 'minimum': 0},
                 },
                 'required': ['path', 'content'],
                 'additionalProperties': False,
@@ -213,9 +257,8 @@ def builtin_sandbox_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
                 'so the user can watch live browsing in real time. Automatically attaches the "full" slot if '
                 'needed, navigates Chromium over the governed egress proxy, and returns a numbered semantic '
                 'DOM snapshot (`tab_id`, `snapshot_id`, interactive `elements` with integer `ref`, '
-                '`visible_text`, and `scroll` state). ALWAYS use this tool (followed by `sandbox_browser_action`) '
-                'when the user asks to visit a website, search on Baidu/Google, or inspect live webpages—do '
-                'not silently scrape webpages via curl/urllib when visible browsing is requested.'
+                '`visible_text`, and `scroll` state). Use for explicitly visible browsing, interactive workflows, '
+                'human login handoff and screenshot checks. For public research prefer web_search and web_fetch.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
@@ -384,6 +427,7 @@ def builtin_planner_tool_definitions() -> Tuple[LlmToolDefinition, ...]:
                                     'enum': ['pending', 'in_progress', 'done', 'blocked', 'skipped'],
                                 },
                                 'note': {'type': 'string'},
+                                'expected_deliverable': {'type': 'string', 'maxLength': 256},
                             },
                             'required': ['title', 'status'],
                         },
@@ -422,6 +466,13 @@ def normalize_plan_payload(args: Dict[str, Any]) -> Dict[str, Any]:
         step_id = str(item.get('id') or f's{idx + 1}').strip()[:32]
         note = str(item.get('note') or '').strip()[:240]
         entry: Dict[str, Any] = {'id': step_id, 'title': title, 'status': status}
+        if not step_id or any(prev['id'] == step_id for prev in steps):
+            raise ValueError('invalid-plan-step-id')
+        if 'expected_deliverable' in item:
+            expected = item['expected_deliverable']
+            if not isinstance(expected, str) or not expected.strip() or len(expected) > 256:
+                raise ValueError('invalid-expected-deliverable')
+            entry['expected_deliverable'] = expected.strip()
         if note:
             entry['note'] = note
         steps.append(entry)
@@ -436,12 +487,6 @@ def normalize_plan_payload(args: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def _truncate_text(text: str, limit: int = _MAX_TOOL_STDOUT_CHARS) -> Tuple[str, bool]:
-    if len(text) <= limit:
-        return text, False
-    return text[:limit] + '\n...[truncated]', True
-
-
 def build_autonomous_tool_dispatcher(
     *,
     sandbox_ops: Dict[str, Callable[..., Dict[str, Any]]],
@@ -449,9 +494,17 @@ def build_autonomous_tool_dispatcher(
     fallback_executor: Callable[[str, dict], dict],
     enable_sandbox: bool = False,
     enable_planner: bool = False,
+    load_plan: Optional[Callable] = None,
+    result_store: Optional[ToolResultRef] = None,
 ) -> Callable[[str, dict], dict]:
     """Compose built-in sandbox + planner tools (only when explicitly enabled) with governed B08 module fallback."""
+    results = result_store or ToolResultStore().session("", "", "")
     plan_state_ref: Dict[str, Any] = {'plan': None}
+
+    def current_plan():
+        if plan_state_ref['plan'] is None and load_plan is not None:
+            plan_state_ref['plan'] = load_plan()
+        return plan_state_ref['plan']
 
     def _attach_replan_hint(res: dict) -> dict:
         if enable_planner and res.get('ok') is False and 'replan_hint' not in res:
@@ -509,6 +562,21 @@ def build_autonomous_tool_dispatcher(
         stdout_raw = str(r.get('stdout') or '').strip()
         parsed = parse_driver_stdout(stdout_raw) or {}
 
+        action = req_payload.get('action')
+        typed_secret = str(action.get('text') or '') if isinstance(action, dict) else ''
+        if tool_name == 'sandbox_browser_action' and typed_secret:
+            def scrub(value):
+                if isinstance(value, str):
+                    return value.replace(typed_secret, '[REDACTED_INPUT]')
+                if isinstance(value, list):
+                    return [scrub(v) for v in value]
+                if isinstance(value, dict):
+                    control = {'code', 'status', 'effect', 'tab_id', 'snapshot_id', 'role'}
+                    return {k: v if k in control else scrub(v) for k, v in value.items()}
+                return value
+            parsed = scrub(parsed)
+            r = dict(r, stderr=scrub(r.get('stderr')))
+
         # Capture a visual keyframe ONLY on verified successful non-sensitive browser operations
         err_obj = parsed.get('error') if isinstance(parsed.get('error'), dict) else None
         err_code = str(err_obj.get('code') or '') if err_obj else ''
@@ -536,15 +604,10 @@ def build_autonomous_tool_dispatcher(
         snap = parsed.get('snapshot') if isinstance(parsed.get('snapshot'), dict) else {}
         raw_snap_text = str(snap.get('visible_text') or '')
         # P0-3: Defense-in-depth redaction of typed browser input from tool outputs/events/SSE
-        if tool_name == 'sandbox_browser_action' and isinstance(req_payload.get('action'), dict):
-            typed_secret = str(req_payload['action'].get('text') or '').strip()
-            if len(typed_secret) >= 3 and typed_secret in raw_snap_text:
-                raw_snap_text = raw_snap_text.replace(typed_secret, '[REDACTED_INPUT]')
-        snap_text, trunc = _truncate_text(raw_snap_text, limit=4000)
+        source_cut = bool(snap.get('truncated') or r.get('truncated'))
+        snap_text = raw_snap_text
         if snap:
-            snap = dict(snap)
-            snap['visible_text'] = snap_text
-            snap['truncated'] = bool(snap.get('truncated')) or trunc
+            snap = dict(snap, visible_text=snap_text)
 
         if int(r.get('exit_code', 1)) != 0 or not parsed or not parsed.get('ok', False):
             err_msg = err_code or str(parsed.get('error') or r.get('stderr') or 'browser-action-failed')[:300]
@@ -570,8 +633,8 @@ def build_autonomous_tool_dispatcher(
                     'Verification/CAPTCHA or login wall detected. STOP automatic browsing immediately '
                     'and ask the user to take over control in the live Sandbox panel.'
                 )
-                return out_fail
-            return _attach_replan_hint(out_fail)
+                return results.capture(out_fail, source_truncated=source_cut)
+            return _attach_replan_hint(results.capture(out_fail, source_truncated=source_cut))
 
         out_ok: Dict[str, Any] = {
             'ok': True,
@@ -587,7 +650,7 @@ def build_autonomous_tool_dispatcher(
             'visible_text': snap_text,
             'text_excerpt': snap_text[:2400],
             'scroll': snap.get('scroll') if isinstance(snap.get('scroll'), dict) else {},
-            'truncated': trunc,
+            'truncated': source_cut,
             'frame_asset_id': frame_asset_id,
         }
         if isinstance(parsed.get('opened_tabs'), list) and parsed['opened_tabs']:
@@ -595,23 +658,25 @@ def build_autonomous_tool_dispatcher(
         if isinstance(parsed.get('tabs'), list) and parsed['tabs']:
             out_ok['tabs'] = parsed['tabs']
         if isinstance(parsed.get('extracted_text'), str) and parsed['extracted_text']:
-            ex_text, _ = _truncate_text(parsed['extracted_text'], limit=6000)
-            out_ok['extracted_text'] = ex_text
-        return out_ok
+            out_ok['extracted_text'] = parsed['extracted_text']
+        return results.capture(out_ok, source_truncated=source_cut, limit=4000)
 
-    def _dispatch(tool_name: str, args: dict) -> dict:
+    def _dispatch(tool_name: str, args: dict, *, tool_call_id: str = '', turn_id: str = '', execution_id: str = '',
+                  parent_run=None, cancel=None, verify=None) -> dict:
+        if enable_planner and tool_name == 'spawn_subagent':
+            return sandbox_ops['spawn'](args, turn_id, tool_call_id, parent_run, cancel, verify)
         if enable_planner and tool_name == 'update_plan':
             try:
                 plan = normalize_plan_payload(args)
-                prev = plan_state_ref['plan']
+                prev = current_plan()
                 prev_rev = int(prev.get('revision', 1)) if isinstance(prev, dict) else 0
                 prev_revisions = list(prev.get('revisions') or []) if isinstance(prev, dict) else []
                 prev_sig = (
-                    (prev.get('goal', ''), [s.get('title', '') for s in (prev.get('steps') or [])])
+                    (prev.get('goal', ''), [(s.get('title'), s.get('expected_deliverable')) for s in (prev.get('steps') or [])])
                     if isinstance(prev, dict)
                     else None
                 )
-                cur_sig = (plan.get('goal', ''), [s.get('title', '') for s in plan.get('steps', [])])
+                cur_sig = (plan.get('goal', ''), [(s.get('title'), s.get('expected_deliverable')) for s in plan.get('steps', [])])
                 reason = str(plan.get('revision_reason') or '').strip()
                 if prev is None:
                     revision = 1
@@ -642,6 +707,24 @@ def build_autonomous_tool_dispatcher(
 
         if enable_sandbox and tool_name in SANDBOX_TOOL_NAMES:
             try:
+                if tool_name in ('sandbox_view_image', 'artifact_lookup'):
+                    return sandbox_ops['artifact_op'](tool_name, args)
+                if tool_name in ('web_search', 'web_fetch'):
+                    return sandbox_ops['web'](tool_name, args)
+                if tool_name == 'activate_skill':
+                    if set(args) != {'name', 'version'} or 'activate' not in sandbox_ops:
+                        raise ValueError('invalid-skill-request')
+                    return sandbox_ops['activate'](args['name'], args['version'])
+                if tool_name == 'present_files':
+                    if set(args) != {'files'} or 'present' not in sandbox_ops:
+                        raise ValueError('invalid-delivery-request')
+                    return sandbox_ops['present'](args['files'], turn_id=turn_id, call_id=tool_call_id, execution_id=execution_id)
+
+                if tool_name == 'sandbox_read_tool_result':
+                    if 'authorize_result' in sandbox_ops:
+                        sandbox_ops['authorize_result']()
+                    return results.read(args.get('result_ref'), args.get('offset', 0), args.get('limit', 2048))
+
                 if tool_name == 'sandbox_exec':
                     cmd = args.get('command')
                     if not isinstance(cmd, str) or not cmd.strip():
@@ -657,16 +740,13 @@ def build_autonomous_tool_dispatcher(
                     )
                     inner = res.get('exec', {})
                     r = inner.get('result', {}) if isinstance(inner, dict) else {}
-                    stdout, out_trunc = _truncate_text(str(r.get('stdout') or ''))
-                    stderr, err_trunc = _truncate_text(str(r.get('stderr') or ''))
-                    return _attach_replan_hint({
+                    return _attach_replan_hint(results.capture({
                         'ok': int(r.get('exit_code', 0)) == 0,
                         'exit_code': int(r.get('exit_code', 0)),
                         'capability': inner.get('capability', cap) if isinstance(inner, dict) else cap,
-                        'stdout': stdout,
-                        'stderr': stderr,
-                        'truncated': out_trunc or err_trunc,
-                    })
+                        'stdout': r.get('stdout', ''),
+                        'stderr': r.get('stderr', ''),
+                    }, source_truncated=bool(r.get('truncated') or inner.get('truncated'))))
 
                 if tool_name == 'sandbox_python':
                     code = args.get('code')
@@ -675,23 +755,34 @@ def build_autonomous_tool_dispatcher(
                     timeout_sec = args.get('timeout_seconds', 30)
                     res = sandbox_ops['python'](code=code, timeout_seconds=timeout_sec)
                     inner = res.get('python', {}) if isinstance(res, dict) else {}
-                    stdout, out_trunc = _truncate_text(str(inner.get('stdout') or ''))
-                    stderr, err_trunc = _truncate_text(str(inner.get('stderr') or ''))
-                    return _attach_replan_hint({
+                    return _attach_replan_hint(results.capture({
                         'ok': inner.get('error') is None and not bool(inner.get('timed_out', False)),
-                        'stdout': stdout,
-                        'stderr': stderr,
-                        'result': str(inner.get('result') or '')[:4096],
+                        'stdout': inner.get('stdout', ''),
+                        'stderr': inner.get('stderr', ''),
+                        'result': str(inner.get('result') or ''),
                         'error': inner.get('error'),
                         'timed_out': bool(inner.get('timed_out', False)),
-                        'truncated': out_trunc or err_trunc or bool(inner.get('truncated', False)),
-                    })
+                    }, source_truncated=bool(inner.get('truncated'))))
 
                 if tool_name == 'sandbox_list_files':
                     path = str(args.get('path') or '/mnt/user-data/workspace')
                     norm = normalize_sandbox_workspace_path(path)
                     res = sandbox_ops['list_files'](path=norm)
-                    return {'ok': True, **res.get('listing', res)}
+                    listing = res.get('listing', res)
+                    return results.capture({'ok': True, **listing}, source_truncated=bool(listing.get('truncated')))
+
+                if tool_name in ('sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'):
+                    request = prepare_request(tool_name, args)
+                    if 'file_op' in sandbox_ops:
+                        result = sandbox_ops['file_op'](req=request, call_id=tool_call_id)
+                        if request['operation'] == 'read':
+                            text_page = {k: v for k, v in result.items() if k != 'content_base64'}
+                            if result.get('is_text') and len(json.dumps(text_page, ensure_ascii=False)) <= 7400:
+                                return text_page
+                            result.pop('content', None)
+                        return result
+                    if request['operation'] not in ('write', 'read') or set(args) - {'path', 'content'}:
+                        raise ValueError('sandbox-versioned-files-unavailable')
 
                 if tool_name == 'sandbox_read_file':
                     path = str(args.get('path') or '')
@@ -700,15 +791,9 @@ def build_autonomous_tool_dispatcher(
                     file_data = res.get('file', res)
                     content_txt = file_data.get('content')
                     if isinstance(content_txt, str):
-                        clipped, trunc = _truncate_text(content_txt)
-                        return {
-                            'ok': True,
-                            'path': norm,
-                            'size': file_data.get('size', len(content_txt)),
-                            'is_text': True,
-                            'content': clipped,
-                            'truncated': trunc or bool(file_data.get('truncated', False)),
-                        }
+                        return results.capture(dict(ok=True, path=norm, size=file_data.get('size', len(content_txt)),
+                                                    is_text=True, content=content_txt),
+                                               source_truncated=bool(file_data.get('truncated')))
                     return {
                         'ok': True,
                         'path': norm,
@@ -746,4 +831,5 @@ def build_autonomous_tool_dispatcher(
 
         return fallback_executor(tool_name, args)
 
+    _dispatch.current_plan = current_plan
     return _dispatch

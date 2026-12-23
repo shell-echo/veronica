@@ -1,0 +1,15 @@
+{
+  "name": "ppt-generation",
+  "version": "1.0.0",
+  "description": "Prepare a native presentation with slide previews and a narrative arc.",
+  "requires": [
+    "present_files",
+    "sandbox_write_file"
+  ],
+  "outputs": [
+    "deck.pptx",
+    "preview.png"
+  ],
+  "headings": [],
+  "template": "template.md"
+}

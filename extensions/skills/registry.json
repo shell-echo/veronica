@@ -1,0 +1,112 @@
+{
+  "deep-research": {
+    "version": "1.0.0",
+    "description": "Produce a decision report and traceable source register.",
+    "requires": [
+      "present_files",
+      "sandbox_write_file"
+    ],
+    "files": {
+      "SKILL.md": [
+        792,
+        "4cdfbfbbb7e676955de2d3cdc40f1d088d7ebfa8a5a9d84590567e531e2ef7a5"
+      ],
+      "manifest.json": [
+        366,
+        "ddf05818a38a68c49bc053cc9972386856849b0efa71a63c2a10c380a7271953"
+      ],
+      "template.md": [
+        324,
+        "65c119be75e30f3229788dbfdb3848e856b3057b602f2a54953a030d3eac7aa3"
+      ]
+    }
+  },
+  "frontend-design": {
+    "version": "1.0.0",
+    "description": "Create an accessible responsive page with a closed local asset set.",
+    "requires": [
+      "present_files",
+      "sandbox_write_file"
+    ],
+    "files": {
+      "SKILL.md": [
+        744,
+        "2d35ecbcb33fdef7b199d332aa61d0803ae079cf70319b46e771ac5cb7b76dc5"
+      ],
+      "manifest.json": [
+        293,
+        "270d770f6995b5f9df2b4c0b1d153a37406a4551aba1808716519683c2c2442f"
+      ],
+      "template.md": [
+        188,
+        "dacb1be57e4abe965bbfc0220f547965a845c87c9e165515f5a5f8b162456845"
+      ]
+    }
+  },
+  "data-analysis-viz": {
+    "version": "1.0.0",
+    "description": "Reconcile tabular values, units, a chart and a written interpretation.",
+    "requires": [
+      "present_files",
+      "sandbox_write_file"
+    ],
+    "files": {
+      "SKILL.md": [
+        722,
+        "768f0663336aed42b1566a6388a84fe515d25016501e6d164b2b7400becdc8df"
+      ],
+      "manifest.json": [
+        374,
+        "151299f87c30444f42065024da0b46b20499b54a286ba29bd2ed97dc11fa3144"
+      ],
+      "template.md": [
+        214,
+        "aa744a0b3a7ddb3320b8f3306d94d80b3c17c5ad69497ca6466cc5c89727dc5a"
+      ]
+    }
+  },
+  "ppt-generation": {
+    "version": "1.0.0",
+    "description": "Prepare a native presentation with slide previews and a narrative arc.",
+    "requires": [
+      "present_files",
+      "sandbox_write_file"
+    ],
+    "files": {
+      "SKILL.md": [
+        855,
+        "f6a93f0209aee568afabbfe5a8a38a438b5b805aa20e2ecc4869a888e93579c8"
+      ],
+      "manifest.json": [
+        313,
+        "d114905458d1b5b278da21222bec88fe1b4c4ef68413c0f40508d435b7551f8b"
+      ],
+      "template.md": [
+        131,
+        "db55094135c66a82e8549ea9da7c40bc59a3c4a3283db6bd70bf091f07a58554"
+      ]
+    }
+  },
+  "document-export": {
+    "version": "1.0.0",
+    "description": "Produce a publication-ready word-processing document or PDF.",
+    "requires": [
+      "present_files",
+      "sandbox_write_file"
+    ],
+    "files": {
+      "SKILL.md": [
+        710,
+        "6d8819651b326d059787a8449cbe53307eb00be55a0738849aab453b4fb346c9"
+      ],
+      "manifest.json": [
+        353,
+        "fb43c7aa8363fd8a6960af9ebc3721066f2c1aa8d47cf67efdd6137ba4f893c9"
+      ],
+      "template.md": [
+        93,
+        "fadc82f5923edd920eedc864152020fae1528e733b67a2736967975dbc348b73"
+      ]
+    }
+  }
+}

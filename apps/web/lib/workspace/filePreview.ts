@@ -249,3 +249,39 @@ export function base64ToUint8Array(b64: string): Uint8Array {
   }
   return bytes;
 }
+
+export function canDownloadPreview(file: { truncated: boolean } | null): boolean {
+  return file?.truncated === false;
+}
+
+const STATIC_POLICY = "default-src 'none'; script-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src data:";
+
+export function buildSandboxedPreviewDoc(content: string): string {
+  const prefix = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${STATIC_POLICY}">`;
+  // A sandbox alone still permits navigation of the frame itself. Parse without a
+  // browsing context so the source cannot load resources during sanitization.
+  if (typeof document !== 'undefined') {
+    const inert = document.implementation.createHTMLDocument('');
+    inert.open();
+    inert.write(prefix + content);
+    inert.close();
+    for (const node of inert.querySelectorAll('a, area, base, link, meta[http-equiv], animate, set')) {
+      if (node.localName === 'a' || node.localName === 'area') {
+        node.removeAttribute('href');
+        node.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        node.removeAttribute('ping');
+      } else {
+        node.remove();
+      }
+    }
+    if (/^\s*<svg(?:\s|>)/i.test(content) && inert.body.childElementCount === 1) {
+      content = inert.body.innerHTML;
+    } else {
+      content = inert.documentElement.outerHTML;
+    }
+  }
+  if (/^\s*<svg(?:\s|>)/i.test(content) && /<\/svg>\s*$/i.test(content)) {
+    return prefix + '<style>body{margin:0;display:grid;place-items:center;min-height:100vh}body>svg{max-width:100%;height:auto}</style>' + content;
+  }
+  return prefix + content.replace(/^\s*<!doctype html\s*>/i, '');
+}

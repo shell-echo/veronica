@@ -123,6 +123,8 @@ class LocalHmacTrustRuntime:
         identity = f'{artifact_class}-{uid}-policy'
         key = make_ref('Fixture Key Custodian', f'{artifact_class}-{uid}-key')
         secret = secrets.token_bytes(32)
+        # Keep the bounded policy lifetime for both logical ticks and wall-clock issuance.
+        issued = now if now >= 100_000 else 0
         policy = TrustPolicy(
             make_ref('BP05 Evidence Trust Authority', identity),
             artifact_class,
@@ -133,8 +135,8 @@ class LocalHmacTrustRuntime:
             make_ref('Fixture Key Custodian', f'{artifact_class}-{uid}-ver'),
             bp03_policy,
             make_ref('BP05 Evidence Trust Authority', 'revocation-rule'),
-            0,
-            100_000,
+            issued,
+            issued + 100_000,
         )
         store = PolicyStore(db, identity=identity, artifact_class=artifact_class, authority=policy_actor, create=True)
         change = Change(
@@ -142,7 +144,7 @@ class LocalHmacTrustRuntime:
             'issue',
             policy,
             None,
-            0,
+            issued,
             policy_actor,
             make_ref('Fixture Authorization', f'issue-{uid}'),
             bp03_policy,

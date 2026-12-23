@@ -1325,7 +1325,7 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
     with _hermetic_probe_env(), TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
 
-        # CMP-01: OpenAPI 3.1.0 schema contract stability (62 canonical paths + maturity metadata)
+        # CMP-01: OpenAPI 3.1.0 schema contract stability (62 original paths + 5 delivery and 4 upload paths + maturity metadata)
         def _cmp01() -> str:
             rt = MultiTenantPlatformRuntime(tmp_root / 'cmp01', modules_root=modules_root, llm_provider=stub_llm)
             try:
@@ -1334,11 +1334,19 @@ def run_compatibility_gate_evidence(repo_root: Path) -> dict:
                 _require(st == 200 and isinstance(doc, dict), f'expected 200 openapi got {st}')
                 _require(doc.get('openapi') == '3.1.0', f'unexpected openapi version {doc.get("openapi")}')
                 paths = doc.get('paths')
-                _require(isinstance(paths, dict) and len(paths) == 62, f'expected 62 paths got {len(paths) if isinstance(paths, dict) else None}')
+                delivery = {'/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts' + suffix
+                            for suffix in ('', '/{revision}', '/{revision}/content', '/{revision}/preview', '/{revision}/assets/{asset_id}')}
+                uploads = {'/v1/tenants/{tenant_id}/agent/sessions/{session_id}/uploads' + suffix: method
+                           for suffix, method in [('', 'post'), ('/{upload_id}/chunks', 'post'),
+                                                  ('/{upload_id}/complete', 'post'), ('/{upload_id}', 'delete')]}
+                _require(isinstance(paths, dict) and len(set(paths) - delivery - set(uploads)) == 62,
+                         'expected 62 non-delivery paths')
+                _require(all(m in paths.get(p, {}) for p, m in uploads.items()), 'missing upload endpoint')
+                _require(all('get' in paths.get(p, {}) for p in delivery), 'missing delivery endpoint')
                 _require(isinstance(doc.get('x-veronica-maturity'), dict), 'missing x-veronica-maturity')
                 canonical_expected = build_openapi_schema()
                 _require(_canonical_digest(doc) == _canonical_digest(canonical_expected), 'openapi runtime/schema drift')
-                return 'openapi-3.1.0,paths=62,maturity-present,schema-digest-matched'
+                return 'openapi-3.1.0,paths=71,maturity-present,schema-digest-matched'
             finally:
                 rt.close()
 

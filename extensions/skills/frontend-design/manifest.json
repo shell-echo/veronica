@@ -1,0 +1,14 @@
+{
+  "name": "frontend-design",
+  "version": "1.0.0",
+  "description": "Create an accessible responsive page with a closed local asset set.",
+  "requires": [
+    "present_files",
+    "sandbox_write_file"
+  ],
+  "outputs": [
+    "index.html"
+  ],
+  "headings": [],
+  "template": "template.md"
+}

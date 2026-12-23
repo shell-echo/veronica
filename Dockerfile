@@ -20,6 +20,7 @@ COPY pyproject.toml /app/pyproject.toml
 COPY src/veronica /app/src/veronica
 COPY spec/contract/source_inputs /app/spec/contract/source_inputs
 COPY modules /app/modules
+COPY extensions/skills /app/extensions/skills
 COPY plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md /app/plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md
 
 RUN useradd --create-home --uid 10001 veronica \

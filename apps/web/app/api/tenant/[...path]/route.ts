@@ -100,6 +100,26 @@ async function handle(request: Request, context: RouteContext) {
     segments[6] === 'video';
 
   try {
+    if (method === 'GET' && segments[0] === 'agent' && segments[1] === 'sessions' && segments[3] === 'artifacts' &&
+        ((segments.length === 6 && segments[5] === 'content') || (segments.length === 7 && segments[5] === 'assets'))) {
+      const res = await veronicaTenantStreamRequest(identity, 'GET', subPathWithQuery, {
+        signal: request.signal, extraHeaders,
+      });
+      const disposition = res.headers.get('content-disposition') ?? '';
+      if (res.status !== 200 || !disposition.startsWith('attachment;') ||
+          res.headers.get('content-type') !== 'application/octet-stream') {
+        await res.body?.cancel();
+        return Response.json({ error: 'artifact-unavailable' }, { status: res.ok ? 502 : res.status,
+          headers: { 'Cache-Control': 'private, no-store' } });
+      }
+      const headers = new Headers({ 'Content-Type': 'application/octet-stream',
+        'Content-Disposition': disposition, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+      for (const k of ['content-length', 'etag']) {
+        const value = res.headers.get(k);
+        if (value) headers.set(k, value);
+      }
+      return new Response(res.body, { headers });
+    }
     if (isStreamingRecordingVideo) {
       const upstreamRes = await veronicaTenantStreamRequest(
         identity,

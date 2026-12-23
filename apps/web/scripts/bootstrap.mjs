@@ -264,7 +264,7 @@ async function main() {
         principal_id: principal,
         allowed_models: defaultAllowedModels,
         budget_token_limit: hasLiveDeepSeek ? 5000000 : 20000,
-        max_tokens_per_call: hasLiveDeepSeek ? 4096 : 512,
+        max_tokens_per_call: hasLiveDeepSeek ? 32768 : 8192,
       },
       { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
     );

@@ -13,6 +13,7 @@ from __future__ import annotations
 import codecs
 from collections import deque
 import contextlib
+from .vision_boundary import ImageRef, wire_message
 from dataclasses import dataclass, replace
 import hashlib
 from http import client as httpclient
@@ -133,8 +134,10 @@ class ModelCompatibility:
     supports_stream_usage: bool = True
     supports_remote_cancellation: bool = True
     supports_store: bool = False
+    max_output_tokens: int = 32768
 
     def __post_init__(self) -> None:
+        _require(type(self.max_output_tokens) is int and 1 <= self.max_output_tokens <= 32768, 'llm-compat-invalid-output-limit')
         _require(isinstance(self.compat_id, str) and bool(self.compat_id.strip()), 'llm-compat-invalid-id')
         _require(self.wire_protocol in _WIRE_PROTOCOLS, 'llm-compat-invalid-wire-protocol')
         _require(self.reasoning_replay in _REASONING_REPLAY_MODES, 'llm-compat-invalid-reasoning-replay')
@@ -248,7 +251,12 @@ class LlmMessage:
     tool_calls: Tuple[LlmToolCall, ...] = ()
     reasoning_content: str = ''
 
+    image_refs: Tuple[ImageRef, ...] = ()
+
     def __post_init__(self) -> None:
+        _require(type(self.image_refs) is tuple and len(self.image_refs) <= 4
+                 and all(isinstance(ref, ImageRef) for ref in self.image_refs)
+                 and (not self.image_refs or self.role == 'user'), 'invalid-image-refs')
         _require(isinstance(self.role, str) and self.role in _ALLOWED_ROLES, 'llm-message-invalid-role')
         _require(isinstance(self.tool_call_id, str), 'llm-message-invalid-tool-call-id')
         _require(isinstance(self.reasoning_content, str), 'llm-message-invalid-reasoning-content')
@@ -424,6 +432,7 @@ class ToolCallChunkAggregator:
 
     def __init__(self, *, max_arguments_bytes: int = DEFAULT_TOOL_ARGS_MAX_BYTES) -> None:
         self._max_arguments_bytes = max_arguments_bytes
+        self.overflow = False
         self._slots: Dict[Tuple[Any, ...], dict] = {}
         self._slot_order: List[Tuple[Any, ...]] = []
         self._id_to_slot: Dict[str, Tuple[Any, ...]] = {}
@@ -475,7 +484,11 @@ class ToolCallChunkAggregator:
                 raise LlmProviderError('llm-provider-invalid-tool-calls')
             delta_len = len(arguments_delta.encode('utf-8'))
             if slot['arg_bytes'] + delta_len > self._max_arguments_bytes:
-                raise LlmProviderError('llm-provider-tool-args-too-large')
+                # Keep draining for the terminal reason and billable usage. Never execute this batch.
+                self.overflow = True
+                return
+            if self.overflow:
+                return
             slot['arg_parts'].append(arguments_delta)
             slot['arg_bytes'] += delta_len
 
@@ -483,6 +496,8 @@ class ToolCallChunkAggregator:
         return bool(self._slots)
 
     def finalize(self) -> Tuple[LlmToolCall, ...]:
+        if self.overflow:
+            raise LlmProviderError('llm-provider-tool-args-too-large')
         out: List[LlmToolCall] = []
         seen_ids: set = set()
         for key in self._slot_order:
@@ -756,7 +771,7 @@ class OpenAICompatibleHttpAdapter:
         endpoint = f'{self._base_url}/chat/completions'
         wire_payload: dict = {
             'model': request.model,
-            'messages': [m.to_openai_dict() for m in request.messages],
+            'messages': [wire_message(m, request.model, self._provider_id) for m in request.messages],
             'max_tokens': request.max_tokens,
             'temperature': float(request.temperature),
         }
@@ -818,7 +833,8 @@ class OpenAICompatibleHttpAdapter:
         msg = choices[0].get('message')
         if type(msg) is not dict:
             raise LlmProviderError('llm-provider-missing-content')
-        raw_tcs = msg.get('tool_calls')
+        partial = choices[0].get('finish_reason') == 'length'
+        raw_tcs = None if partial else msg.get('tool_calls')
         parsed_tcs = []
         if raw_tcs is not None:
             if type(raw_tcs) is not list:
@@ -840,7 +856,7 @@ class OpenAICompatibleHttpAdapter:
         raw_content = msg.get('content')
         if isinstance(raw_content, str):
             content = raw_content
-        elif raw_content is None and len(parsed_tcs) > 0:
+        elif raw_content is None and (partial or parsed_tcs):
             content = ''
         else:
             raise LlmProviderError('llm-provider-missing-content')
@@ -856,6 +872,9 @@ class OpenAICompatibleHttpAdapter:
         t_tok = usage_raw.get('total_tokens')
         if type(p_tok) is not int or type(c_tok) is not int or type(t_tok) is not int:
             raise LlmProviderError('llm-provider-invalid-usage-counts')
+        if any(m.image_refs for m in request.messages) and (
+                doc.get('model') != request.model or choices[0].get('finish_reason') != 'stop' or len(choices) != 1):
+            finish_reason = 'unverified'
         model_out = doc.get('model') if isinstance(doc.get('model'), str) and doc.get('model') else request.model
 
         try:
@@ -931,7 +950,7 @@ class OpenAICompatibleHttpAdapter:
         include_reasoning_in = (compat.reasoning_replay != 'disabled')
         wire_payload: dict = {
             'model': request.model,
-            'messages': [m.to_openai_dict(include_reasoning=include_reasoning_in) for m in request.messages],
+            'messages': [wire_message(m, request.model, self._provider_id, include_reasoning=include_reasoning_in) for m in request.messages],
             'max_tokens': request.max_tokens,
             'temperature': float(request.temperature),
             'stream': True,
@@ -1002,7 +1021,7 @@ class OpenAICompatibleHttpAdapter:
                     saw_done = True
                     content = ''.join(text_parts)
                     reasoning_content = ''.join(reasoning_parts)
-                    tool_calls = aggregator.finalize() if aggregator.has_pending() else ()
+                    tool_calls = aggregator.finalize() if seen_finish_reason != 'length' and aggregator.has_pending() else ()
                     fin = seen_finish_reason
                     resp_digest = ''
                     if seen_usage is not None:
@@ -1136,6 +1155,8 @@ class OpenAICompatibleHttpAdapter:
                                     name=fn_name,
                                     arguments_delta=fn_args,
                                 )
+                                if aggregator.overflow:
+                                    continue
                                 yield LlmStreamEvent(
                                     event_type='tool_call_delta',
                                     choice_index=ch_idx,
@@ -1166,6 +1187,8 @@ class DeterministicStubLlmAdapter:
 
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
         _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
+        if any(m.image_refs for m in request.messages):
+            raise PermissionError('vision-unsupported-provider')
         prompt_tokens = sum(max(1, len(m.content.split())) for m in request.messages)
         if request.tools and request.messages[-1].role != 'tool':
             tool_call = LlmToolCall(
@@ -1371,6 +1394,8 @@ class PinnedRouteTarget:
     offering_id: str = ''
     model_role: str = ''
     require_structured_output: bool = False
+    context_window: Optional[int] = None
+    completion_mode: str = ''
 
 
 @dataclass(frozen=True)
@@ -1973,6 +1998,10 @@ class RoutingLlmProviderAdapter:
             return stack[-1]
         return None
 
+    def pinned_targets(self) -> Tuple[PinnedRouteTarget, ...]:
+        route = self._current_pinned_route()
+        return route.all_targets() if route else ()
+
     def last_execution_receipt(self) -> Optional[dict]:
         rec = getattr(self._local, 'last_receipt', None)
         return dict(rec) if isinstance(rec, dict) else None
@@ -1990,8 +2019,7 @@ class RoutingLlmProviderAdapter:
             yield
         finally:
             stack.pop()
-            if not stack:
-                self._local.last_receipt = prev_receipt
+            self._local.last_receipt = prev_receipt
 
     def _build_adapter_from_record(self, rec: Optional[dict]) -> LlmProviderPort:
         if rec is None:
@@ -2054,6 +2082,8 @@ class RoutingLlmProviderAdapter:
                     self._circuit_breaker.release_probe(pid)
                 raise
         targets = pinned.all_targets()
+        if any(m.image_refs for m in request.messages):
+            targets = targets[:1]
         last_exc: Optional[LlmProviderError] = None
         selected_target: Optional[PinnedRouteTarget] = None
         resp: Optional[LlmCompletionResponse] = None
@@ -2113,7 +2143,7 @@ class RoutingLlmProviderAdapter:
                 raise last_exc
             raise LlmProviderCircuitOpenError('llm-provider-all-circuits-open')
         # Validate structured output AFTER breaking out of failover loop so a billable response never double-bills.
-        if selected_target.require_structured_output and not resp.tool_calls:
+        if selected_target.require_structured_output and resp.finish_reason != 'length' and not resp.tool_calls:
             _validate_structured_json_object(resp.content, role=selected_target.model_role)
         return resp
 
@@ -2154,6 +2184,8 @@ class RoutingLlmProviderAdapter:
             return
 
         targets = pinned.all_targets()
+        if any(m.image_refs for m in request.messages):
+            targets = targets[:1]
         last_exc: Optional[LlmProviderError] = None
         skipped_open = 0
         for idx, target in enumerate(targets):
@@ -2169,7 +2201,7 @@ class RoutingLlmProviderAdapter:
             try:
                 adapter = self._build_adapter_from_record(target.provider_record)
                 for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
-                    if ev.event_type == 'completed' and target.require_structured_output and not ev.tool_calls:
+                    if ev.event_type == 'completed' and target.require_structured_output and ev.finish_reason != 'length' and not ev.tool_calls:
                         yielded_any = True
                         lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                         failover_used = idx > 0 or skipped_open > 0

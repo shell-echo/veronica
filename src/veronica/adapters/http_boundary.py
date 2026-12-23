@@ -68,6 +68,9 @@ from veronica.tenant_runtime import (
     build_openapi_schema,
     dispatch_platform_request,
     is_v2_required_route,
+    artifact_route,
+    upload_route,
+    artifact_response,
     render_prometheus_metrics,
 )
 from veronica.workbench_ui import (
@@ -393,7 +396,7 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(409, {'error': str(exc)})
         if isinstance(exc, ValueError):
             msg = str(exc)
-            if 'agent-session-cas-conflict' in msg:
+            if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
                 return HttpAdapterResponse.json_response(409, {'error': msg})
             if msg.startswith('agent-run-not-found:'):
                 return HttpAdapterResponse.json_response(404, {'error': msg})
@@ -584,6 +587,14 @@ class MultiTenantAsgiAdapter:
                     return HttpAdapterResponse.text_response(200, render_prometheus_metrics(snap))
                 return HttpAdapterResponse.json_response(200, snap)
             parts = [p for p in path_only.split('/') if p]
+            if artifact_route(parts):
+                if self._signature_verifier is None:
+                    raise SignatureVerificationError('artifact-signature-required')
+                self._verify_signature(req, headers, b'', force_v2=True)
+                result, extra = artifact_response(self._runtime, *self._require_caller_headers(headers), parts)
+                if isinstance(result, bytes):
+                    return HttpAdapterResponse.bytes_response(200, result, 'application/octet-stream', extra_headers=extra)
+                return HttpAdapterResponse.json_response(200, result, extra_headers=extra)
             if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
                 self._verify_signature(req, headers, b'')
                 c_tenant, c_principal = self._require_caller_headers(headers)
@@ -1010,6 +1021,13 @@ class MultiTenantAsgiAdapter:
 
         try:
             parts = [p for p in path_only.split('/') if p]
+            if upload_route(parts):
+                if self._signature_verifier is None:
+                    return HttpAdapterResponse.json_response(401, {'error': 'upload-signature-required'})
+                if len(req.body) >= 65536:
+                    return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+                result = self._runtime.session_upload(*self._require_caller_headers(headers), parts, payload)
+                return HttpAdapterResponse.json_response(200, result)
             if (
                 len(parts) == 6
                 and parts[0] == 'v1'
@@ -1531,6 +1549,7 @@ class MultiTenantAsgiAdapter:
         )
         if not (
             is_session_delete
+            or (upload_route(parts) and len(parts) == 8)
             or is_sandbox_delete
             or is_sandbox_grant_delete
             or is_sandbox_capability_delete
@@ -1557,7 +1576,11 @@ class MultiTenantAsgiAdapter:
             payload = parsed
         try:
             c_tenant, c_principal = self._require_caller_headers(headers)
-            if is_session_delete:
+            if upload_route(parts):
+                if self._signature_verifier is None:
+                    return HttpAdapterResponse.json_response(401, {'error': 'upload-signature-required'})
+                res = self._runtime.session_upload(c_tenant, c_principal, parts, payload or {}, delete=True)
+            elif is_session_delete:
                 res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
             elif is_sandbox_delete:
                 res = self._runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
@@ -2402,6 +2425,11 @@ class MultiTenantAsgiAdapter:
             'status': resp.status_code,
             'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
         })
+        if dict(resp.headers).get('content-disposition', '').startswith('attachment;'):
+            for offset in range(0, len(resp.body), 65536):
+                await send({'type': 'http.response.body', 'body': resp.body[offset:offset + 65536],
+                            'more_body': offset + 65536 < len(resp.body)})
+            return
         await send({
             'type': 'http.response.body',
             'body': resp.body,

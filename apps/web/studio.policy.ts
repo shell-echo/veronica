@@ -13,6 +13,8 @@ export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
   'sandbox_exec',
   'sandbox_python',
   'sandbox_write_file',
+  'sandbox_str_replace',
+  'present_files',
 ];
 
 export const HITL_APPROVED_HEADER = 'x-studio-hitl-approved';
@@ -33,14 +35,23 @@ export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [
   'sandbox_python',
   'sandbox_list_files',
   'sandbox_read_file',
+  'sandbox_read_tool_result',
+  'activate_skill',
+  'web_search',
+  'web_fetch',
+  'ask_clarification',
+  'artifact_lookup',
+  'sandbox_view_image',
   'sandbox_write_file',
+  'sandbox_str_replace',
+  'present_files',
   'sandbox_ensure_capability',
   'sandbox_browser_open',
   'sandbox_browser_snapshot',
   'sandbox_browser_action',
 ];
 
-export const BUILTIN_PLANNER_TOOL_NAMES: readonly string[] = ['update_plan'];
+export const BUILTIN_PLANNER_TOOL_NAMES: readonly string[] = ['update_plan', 'spawn_subagent', 'ask_clarification'];
 
 export function findGatedToolsInPayload(
   body: Record<string, unknown>,
@@ -129,6 +140,10 @@ export function findGatedToolsForTenantRoute(
     segments[4] === 'exec'
   ) {
     return gatedSet.has('sandbox_exec') ? ['sandbox_exec'] : [];
+  }
+
+  if (segments[0] === 'agent' && segments[1] === 'sessions' && segments[3] === 'uploads') {
+    return gatedSet.has('sandbox_write_file') ? ['sandbox_write_file'] : [];
   }
 
   // Direct sandbox file write: /agent/sessions/{sid}/sandbox/files

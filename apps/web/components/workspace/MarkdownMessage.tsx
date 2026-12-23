@@ -1,5 +1,9 @@
 'use client';
 
+import { Diagram, InlineImage, MathText } from './RichContent';
+import type { Delivery } from '@/lib/workspace/artifacts';
+import type { Source } from '@/lib/workspace/sources';
+
 import React, { useState } from 'react';
 import { Check, Code2, Copy, Eye, FileCode2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,7 +34,7 @@ export function extractArtifactsFromMessages(
   const artifacts: WorkspaceArtifact[] = [];
   let seq = 1;
   messages.forEach((msg, idx) => {
-    if (msg.role === 'user') return;
+    if (msg.role !== 'assistant') return;
     FENCE_RE.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = FENCE_RE.exec(msg.content)) !== null) {
@@ -40,7 +44,7 @@ export function extractArtifactsFromMessages(
       if (code.trim().length === 0) continue;
       artifacts.push({
         id: `art-${idx}-${seq}`,
-        title: `Artifact #${seq} (${lang})`,
+        title: `Snippet #${seq} (${lang})`,
         language: lang,
         content: code,
         sourceIndex: idx,
@@ -51,10 +55,11 @@ export function extractArtifactsFromMessages(
   return artifacts;
 }
 
-function renderInlineMarkdown(text: string): React.ReactNode[] {
+type InlineFiles = { session: string; files: Delivery[] };
+function inline(text: string, sources?: Map<string, Source>, files?: InlineFiles): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
   const pattern =
-    /(`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*\*[^*\n]+\*\*\*|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*)/g;
+    /(!\[[^\]]*\]\(\/mnt\/user-data\/outputs\/[^)\n]+\)|\$\$[^$\n]+\$\$|\$[^$\n]+\$|\[src_[a-f0-9]{20}\](?:\([^\s)]*\))?|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*\*[^*\n]+\*\*\*|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let k = 0;
@@ -63,7 +68,23 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       tokens.push(text.slice(lastIdx, match.index));
     }
     const seg = match[0];
-    if (seg.startsWith('`') && seg.endsWith('`')) {
+    if (seg.startsWith('![')) {
+      const split = seg.indexOf('](');
+      const alt = seg.slice(2, split);
+      const path = seg.slice(split + 2, -1);
+      const file = files?.files.findLast(f => f.path === path);
+      if (file && files && file.status === 'available' && ['image/jpeg', 'image/png'].includes(file.media_type)) {
+        tokens.push(<InlineImage key={file.revision_id + k++} session={files.session} file={file} alt={alt} />);
+      } else tokens.push(alt);
+    } else if (seg.startsWith('$')) {
+      const n = seg.startsWith('$$') ? 2 : 1;
+      tokens.push(<MathText key={k++} code={seg.slice(n, -n)} display={n === 2} />);
+    } else if (seg.startsWith('[src_')) {
+      const id = seg.slice(1, seg.indexOf(']'));
+      const source = sources?.get(id);
+      tokens.push(source ? <sup key={k++}><a href={source.url} title={source.title} rel="noreferrer noopener"
+        target="_blank" className="text-primary underline">[{id}]</a></sup> : '[' + id + ']');
+    } else if (seg.startsWith('`') && seg.endsWith('`')) {
       tokens.push(
         <code
           key={k++}
@@ -184,6 +205,8 @@ function CodeBlock({
   const [viewMode, setViewMode] = useState<'preview' | 'source'>(isMarkdownFence ? 'preview' : 'source');
   const [copied, setCopied] = useState(false);
 
+  if (normalizedLang === 'mermaid') return <Diagram key={code} code={code} />;
+  if (normalizedLang === 'math' || normalizedLang === 'latex') return <MathText code={code} display />;
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -250,7 +273,8 @@ function CodeBlock({
   );
 }
 
-function renderProseBlock(text: string, blockKey: number): React.ReactNode {
+function renderProseBlock(text: string, blockKey: number, sources?: Map<string, Source>, files?: InlineFiles): React.ReactNode {
+  const renderInlineMarkdown = (line: string) => inline(line, sources, files);
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const elements: React.ReactNode[] = [];
   let i = 0;
@@ -265,6 +289,14 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
       elements.push(<hr key={`${blockKey}-hr-${i}`} className="my-3 border-border" />);
       i += 1;
       continue;
+    }
+    if (line.trim() === '$$') {
+      const end = lines.indexOf('$$', i + 1);
+      if (end > i) {
+        elements.push(<MathText key={i} code={lines.slice(i + 1, end).join('\n')} display />);
+        i = end + 1;
+        continue;
+      }
     }
     if (line.startsWith('#### ')) {
       elements.push(
@@ -424,9 +456,13 @@ function renderProseBlock(text: string, blockKey: number): React.ReactNode {
 }
 
 export function MarkdownMessage({
+  files,
+  sources,
   content,
   onOpenArtifact,
 }: {
+  files?: InlineFiles;
+  sources?: Map<string, Source>;
   content: string;
   onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
 }) {
@@ -437,7 +473,7 @@ export function MarkdownMessage({
   let key = 0;
   while ((match = FENCE_RE.exec(content)) !== null) {
     if (match.index > lastIdx) {
-      blocks.push(renderProseBlock(content.slice(lastIdx, match.index), key++));
+      blocks.push(renderProseBlock(content.slice(lastIdx, match.index), key++, sources, files));
     }
     blocks.push(
       <CodeBlock
@@ -454,7 +490,7 @@ export function MarkdownMessage({
     const openFence = tail.match(/^([\s\S]*?)```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*)$/);
     if (openFence) {
       if (openFence[1]) {
-        blocks.push(renderProseBlock(openFence[1], key++));
+        blocks.push(renderProseBlock(openFence[1], key++, sources, files));
       }
       blocks.push(
         <CodeBlock
@@ -465,8 +501,16 @@ export function MarkdownMessage({
         />,
       );
     } else {
-      blocks.push(renderProseBlock(tail, key++));
+      blocks.push(renderProseBlock(tail, key++, sources, files));
     }
   }
-  return <div className="space-y-1">{blocks}</div>;
+  const cited = Array.from(sources?.values() ?? []).filter(s => content.includes('[' + s.source_id + ']'));
+  return <div className="min-w-0 space-y-1">{blocks}
+    {!!cited.length && <section className="mt-4 border-t pt-2 text-xs"><h3 className="font-medium">Sources</h3>
+      <ol>{cited.map(s => <li key={s.source_id} className="break-words">
+        <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.title}</a>
+        <span className="ml-2 text-muted-foreground">{s.retrieved_at}</span>
+      </li>)}</ol>
+    </section>}
+  </div>;
 }

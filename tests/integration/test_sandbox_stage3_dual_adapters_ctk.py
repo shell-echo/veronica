@@ -167,8 +167,28 @@ class _ShellEchoProviderServer:
                 parts = [p for p in path.split('/') if p]
                 if len(parts) == 4 and parts[:2] == ['v1', 'sandboxes'] and parts[3] == 'exec':
                     sid = parts[2]
-                    if not isinstance(body.get('argv'), list) or not body['argv']:
-                        self._send(400, {'error_code': 'argv-required'})
+                    # Strictly enforce shell-echo/sandbox contract/schemas/exec-request.schema.json (additionalProperties: false)
+                    allowed_keys = {
+                        'operation_id', 'attempt_id', 'fencing_token', 'idempotency_key', 'request_digest',
+                        'deadline_at', 'expected_generation', 'command', 'working_directory',
+                        'result_retention_seconds', 'capture', 'environment', 'secret_reference_ids',
+                        'secret_grant_id', 'secret_grant_digest', 'stdin_reference',
+                    }
+                    required_keys = {
+                        'operation_id', 'attempt_id', 'fencing_token', 'idempotency_key', 'request_digest',
+                        'deadline_at', 'expected_generation', 'command', 'working_directory',
+                        'result_retention_seconds',
+                    }
+                    if not required_keys.issubset(body.keys()) or not set(body.keys()).issubset(allowed_keys):
+                        self._send(400, {'error_code': 'exec-request-schema-violation'})
+                        return
+                    cmd_arr = body.get('command')
+                    if (
+                        not isinstance(cmd_arr, list)
+                        or not cmd_arr
+                        or any(not isinstance(x, str) or not x or '\n' in x or '\r' in x for x in cmd_arr)
+                    ):
+                        self._send(400, {'error_code': 'invalid-command-array'})
                         return
                     op_id = str(body.get('operation_id') or '')
                     idem = str(body.get('idempotency_key') or '')

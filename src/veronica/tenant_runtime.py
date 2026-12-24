@@ -102,8 +102,21 @@ from veronica.sandbox_contract import (
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
-from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
+from veronica.adapters.sandbox_egress_boundary import (
+    LogicalSecretRegistry,
+    SafeEgressPolicy,
+)
+from veronica.adapters.sandbox_ctk import verify_sandbox_adapter
+from veronica.adapters.sandbox_provider_adapters import (
+    NeutralHttpSandboxAdapter,
+    NeutralSandboxExecPort,
+    NeutralSandboxWorkspacePort,
+    ShellEchoProviderAdapter,
+    compute_exec_request_digest,
+)
 from veronica.adapters.sandbox_state_store import (
+    SandboxOperationFrozenError,
+    SandboxStateConflictError,
     SandboxStateStorePort,
     SqliteSandboxStateStore,
 )
@@ -423,6 +436,7 @@ class MultiTenantPlatformRuntime:
         sandbox_provider: Optional[SandboxProviderPort] = None,
         sandbox_state_store: Optional[SandboxStateStorePort] = None,
         secret_registry: Optional[LogicalSecretRegistry] = None,
+        sandbox_egress_policy: Optional[SafeEgressPolicy] = None,
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_admin_policy: Optional[PlatformAdminPolicyPort] = None,
@@ -489,6 +503,13 @@ class MultiTenantPlatformRuntime:
         self._secret_registry: LogicalSecretRegistry = (
             secret_registry if secret_registry is not None else LogicalSecretRegistry()
         )
+        self._sandbox_egress_policy: SafeEgressPolicy = (
+            sandbox_egress_policy if sandbox_egress_policy is not None else SafeEgressPolicy()
+        )
+        # Server-verified CTK behavioral evidence and explicit formal admission records,
+        # each bound strictly to (tenant_id, connection_id, version).
+        self._verified_sandbox_ctk_evidence: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+        self._admitted_sandbox_connections: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
         if type(delivery_batch_limit) is not int or not 1 <= delivery_batch_limit <= 64:
             raise ValueError('invalid-delivery-limit')
         self._delegation_parent = delegation_parent
@@ -4353,6 +4374,491 @@ class MultiTenantPlatformRuntime:
             self._owns_sandbox_state_store = True
             return self._sandbox_state_store
 
+    @staticmethod
+    def _canonical_endpoint_origin(endpoint_url: str) -> str:
+        parsed = urlparse.urlsplit(str(endpoint_url or '').strip())
+        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+            raise ValueError('sandbox-connection-invalid-endpoint-url')
+        return f'{parsed.scheme.lower()}://{parsed.netloc.lower()}'
+
+    def _build_neutral_adapter_for_connection(
+        self,
+        tenant_id: str,
+        conn: Mapping[str, Any],
+    ) -> NeutralSandboxWorkspacePort:
+        kind = str(conn.get('adapter_kind') or '')
+        endpoint_url = str(conn['endpoint_url'])
+        canonical_origin = self._canonical_endpoint_origin(endpoint_url)
+        # P0-1: Enforce strict origin == service_identity binding so secrets can never be redirected!
+        if str(conn.get('service_identity') or '').strip().lower() != canonical_origin:
+            raise PermissionError('sandbox-service-identity-origin-mismatch')
+        secret_id = conn.get('logical_secret_id')
+        cleanup_secret_id: Optional[str] = None
+        if isinstance(secret_id, str) and secret_id:
+            cand = f'{secret_id}-cleanup'
+            try:
+                self._secret_registry.describe_secret(cand)
+                cleanup_secret_id = cand
+            except KeyError:
+                cleanup_secret_id = None
+        common = dict(
+            base_url=endpoint_url,
+            egress_policy=self._sandbox_egress_policy,
+            tenant_id=tenant_id,
+            service_identity=canonical_origin,
+            secret_resolver=self._secret_registry if secret_id else None,
+            logical_secret_id=secret_id,
+            cleanup_logical_secret_id=cleanup_secret_id,
+        )
+        if kind == 'shell_echo_provider':
+            return ShellEchoProviderAdapter(**common)
+        if kind == 'neutral_http':
+            return NeutralHttpSandboxAdapter(**common)
+        raise ValueError(f'sandbox-unsupported-neutral-adapter:{kind}')
+
+    def _resolve_session_neutral_connection(
+        self,
+        tenant_id: str,
+        session_id: str,
+        *,
+        requested_connection_id: Optional[str] = None,
+        for_execution: bool = True,
+    ) -> Optional[Dict[str, Any]]:
+        store = self._get_sandbox_state_store(create=False)
+        if store is None:
+            if requested_connection_id:
+                raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{requested_connection_id}')
+            return None
+        if requested_connection_id:
+            conn = store.get_connection(tenant_id=tenant_id, connection_id=requested_connection_id)
+            if conn is None:
+                raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{requested_connection_id}')
+            if for_execution:
+                if conn['state'] != 'active':
+                    raise PermissionError(f'sandbox-connection-not-active:{conn["state"]}')
+                adm = evaluate_sandbox_admission(
+                    guarantee_tier=conn['guarantee_tier'],
+                    endpoint_fencing_proven=conn['endpoint_fencing_proven'],
+                    formal_admitted=True,
+                    tenant_explicit_grant=True,
+                    adapter_kind=conn['adapter_kind'],
+                )
+                if not adm.business_execution_allowed:
+                    raise PermissionError(f'sandbox-connection-admission-denied:{adm.reason}')
+            return conn
+        binding = store.get_binding(tenant_id=tenant_id, session_id=session_id)
+        if binding is not None and binding['state'] != 'revoked':
+            conn = store.get_connection(tenant_id=tenant_id, connection_id=binding['connection_id'])
+            if conn is not None and conn['adapter_kind'] in ('shell_echo_provider', 'neutral_http'):
+                if for_execution:
+                    # P0-3: Bound session must NEVER execute on a disabled/reconfigured connection!
+                    if conn['state'] != 'active':
+                        raise PermissionError(f'sandbox-connection-not-active:{conn["state"]}')
+                    if int(binding['connection_revision']) != int(conn['version']):
+                        raise PermissionError('sandbox-connection-revision-changed-rebind-required')
+                    adm = evaluate_sandbox_admission(
+                        guarantee_tier=conn['guarantee_tier'],
+                        endpoint_fencing_proven=conn['endpoint_fencing_proven'],
+                        formal_admitted=True,
+                        tenant_explicit_grant=True,
+                        adapter_kind=conn['adapter_kind'],
+                    )
+                    if not adm.business_execution_allowed:
+                        raise PermissionError(f'sandbox-connection-admission-denied:{adm.reason}')
+                return conn
+        if not self._sandbox_provider.is_configured():
+            active = [
+                c for c in store.list_connections(tenant_id=tenant_id, include_archived=False)
+                if c['state'] == 'active' and c['adapter_kind'] in ('shell_echo_provider', 'neutral_http')
+            ]
+            if active:
+                for c in active:
+                    if c['connection_id'] == 'default':
+                        return c
+                return active[0]
+        return None
+
+    def admit_sandbox_connection(
+        self,
+        tenant_id: str,
+        connection_id: str,
+        expected_version: int,
+        *,
+        approved_by: str,
+        note: str = '',
+    ) -> Dict[str, Any]:
+        """Record server-side formal admission approval separately from CTK behavioral evidence (P0-2)."""
+        t_tenant = _validate_identifier(tenant_id, 'tenant_id')
+        cid = _validate_identifier(connection_id, 'connection_id')
+        if not approved_by or not approved_by.strip():
+            raise ValueError('sandbox-admission-approver-required')
+        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, int(expected_version)))
+        if ctk_ev is None or ctk_ev.get('endpoint_fencing_proven') is not True:
+            raise PermissionError('sandbox-admission-requires-verified-ctk-fencing')
+        rec = {
+            'tenant_id': t_tenant,
+            'connection_id': cid,
+            'version': int(expected_version),
+            'approved_by': approved_by.strip(),
+            'note': str(note or '')[:256],
+            'admitted_at': time.time(),
+        }
+        self._admitted_sandbox_connections[(t_tenant, cid, int(expected_version))] = rec
+        return dict(rec)
+
+    def register_sandbox_secret(
+        self,
+        logical_secret_id: str,
+        *,
+        tenant_id: str,
+        service_identity: str,
+        purpose: str,
+        auth_mode: str,
+        secret_value: str,
+    ) -> Dict[str, Any]:
+        """Deployment-bootstrap helper registering a bound logical secret (never exposed as tenant write API)."""
+        return self._secret_registry.register_secret(
+            logical_secret_id,
+            tenant_id=tenant_id,
+            service_identity=service_identity,
+            purpose=purpose,
+            auth_mode=auth_mode,
+            secret_value=secret_value,
+        )
+
+    def list_tenant_sandbox_secrets(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+        return {
+            'tenant_id': t_tenant,
+            'secrets': self._secret_registry.list_secret_metadata(tenant_id=t_tenant),
+            'maturity': _honest_maturity(),
+        }
+
+    def list_tenant_sandbox_connections(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._effective_tenant_rbac(t_tenant)
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            if not ({'sandbox:provider:manage', 'sandbox:catalog:discover', 'agent:grant:read'} & perms):
+                raise PermissionError('rbac-permission-denied:sandbox:catalog:discover')
+            can_manage = 'sandbox:provider:manage' in perms
+        else:
+            can_manage = True
+        store = self._get_sandbox_state_store(create=False)
+        conns = store.list_connections(tenant_id=t_tenant, include_archived=False) if store is not None else []
+        if not can_manage:
+            # P1-8: Non-admin callers only receive safe public projection (zero endpoint/secret/error leakage)
+            conns = [
+                {
+                    'connection_id': c['connection_id'],
+                    'version': c['version'],
+                    'adapter_kind': c['adapter_kind'],
+                    'state': c['state'],
+                    'health_status': c['health_status'],
+                    'guarantee_tier': c['guarantee_tier'],
+                    'endpoint_fencing_proven': c['endpoint_fencing_proven'],
+                    'approved_profiles': list(c['approved_profiles']),
+                }
+                for c in conns
+                if c['state'] == 'active'
+            ]
+        return {
+            'tenant_id': t_tenant,
+            'connections': conns,
+            'can_manage': can_manage,
+            'maturity': _honest_maturity(),
+        }
+
+    def upsert_tenant_sandbox_connection(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('sandbox-connection-payload-must-be-object')
+        conn_id = _validate_identifier(payload.get('connection_id'), 'connection_id')
+        adapter_kind = str(payload.get('adapter_kind') or '').strip()
+        endpoint_url = str(payload.get('endpoint_url') or '').strip()
+        if not endpoint_url:
+            raise ValueError('sandbox-connection-endpoint-required')
+        # P0-1: Always derive service_identity canonically from endpoint_url origin (reject mismatched overrides)
+        canonical_origin = self._canonical_endpoint_origin(endpoint_url)
+        raw_si = payload.get('service_identity')
+        if raw_si is not None and str(raw_si).strip() and str(raw_si).strip().lower() != canonical_origin:
+            raise ValueError('sandbox-connection-service-identity-must-match-endpoint-origin')
+        service_identity = canonical_origin
+        raw_secret = payload.get('logical_secret_id')
+        logical_secret_id = str(raw_secret).strip() if isinstance(raw_secret, str) and raw_secret.strip() else None
+        egress_scope = str(payload.get('egress_scope') or 'tenant-default').strip()
+        # P0-2: Never trust client-asserted fencing proof or guarantee tier; always start unverified until CTK probe!
+        guarantee_tier = 'single_dispatch_attempt'
+        fencing_proven = False
+        raw_profiles = payload.get('approved_profiles')
+        if not isinstance(raw_profiles, list) or not raw_profiles:
+            approved_profiles = ['workspace', 'exec']
+        else:
+            approved_profiles = [str(p) for p in raw_profiles]
+        exp_ver = payload.get('expected_version')
+        if exp_ver is not None and (type(exp_ver) is not int or exp_ver < 0):
+            raise ValueError('sandbox-connection-invalid-expected-version')
+        store = self._get_sandbox_state_store(create=True)
+        assert store is not None
+        rec = store.upsert_connection(
+            tenant_id=t_tenant,
+            connection_id=conn_id,
+            adapter_kind=adapter_kind,
+            endpoint_url=endpoint_url,
+            service_identity=service_identity,
+            logical_secret_id=logical_secret_id,
+            egress_scope=egress_scope,
+            guarantee_tier=guarantee_tier,
+            endpoint_fencing_proven=fencing_proven,
+            approved_profiles=approved_profiles,
+            expected_version=exp_ver,
+            state='draft',
+        )
+        return {'tenant_id': t_tenant, 'connection': rec, 'maturity': _honest_maturity()}
+
+    def probe_tenant_sandbox_connection(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        connection_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        cid = _validate_identifier(connection_id, 'connection_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        store = self._get_sandbox_state_store(create=False)
+        conn = store.get_connection(tenant_id=t_tenant, connection_id=cid) if store is not None else None
+        if conn is None or store is None:
+            raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        adapter = self._build_neutral_adapter_for_connection(t_tenant, conn)
+        checked_at = time.time()
+        try:
+            report = verify_sandbox_adapter(adapter)
+            report_dict = report.to_dict()
+            # Persist observed fencing proof & guarantee tier cleanly on draft connection if requested
+            apply_evidence = bool((payload or {}).get('apply_ctk_evidence', True))
+            cur_conn = conn
+            if apply_evidence and conn['state'] == 'draft':
+                cur_conn = store.upsert_connection(
+                    tenant_id=t_tenant,
+                    connection_id=cid,
+                    adapter_kind=conn['adapter_kind'],
+                    endpoint_url=conn['endpoint_url'],
+                    service_identity=conn['service_identity'],
+                    logical_secret_id=conn['logical_secret_id'],
+                    egress_scope=conn['egress_scope'],
+                    guarantee_tier=report.observed_guarantee_tier,
+                    endpoint_fencing_proven=report.endpoint_fencing_proven,
+                    approved_profiles=conn['approved_profiles'],
+                    expected_version=conn['version'],
+                    state='draft',
+                )
+            updated = store.record_connection_health_snapshot(
+                tenant_id=t_tenant,
+                connection_id=cid,
+                health_status='healthy' if report.all_required_passed else 'unhealthy',
+                health_error='' if report.all_required_passed else 'ctk-checks-incomplete',
+                checked_at=checked_at,
+                expected_version=cur_conn['version'],
+            )
+            if report.all_required_passed and report.endpoint_fencing_proven:
+                self._verified_sandbox_ctk_evidence[(t_tenant, cid, updated['version'])] = {
+                    'verified_at': checked_at,
+                    'observed_guarantee_tier': report.observed_guarantee_tier,
+                    'endpoint_fencing_proven': True,
+                }
+            return {
+                'tenant_id': t_tenant,
+                'connection': updated,
+                'ctk_report': report_dict,
+                'maturity': _honest_maturity(),
+            }
+        except (SandboxBoundaryError, PermissionError, ValueError, RuntimeError) as exc:
+            updated = store.record_connection_health_snapshot(
+                tenant_id=t_tenant,
+                connection_id=cid,
+                health_status='unhealthy',
+                health_error=str(exc)[:256],
+                checked_at=checked_at,
+                expected_version=conn['version'],
+            )
+            return {
+                'tenant_id': t_tenant,
+                'connection': updated,
+                'ctk_report': {'all_required_passed': False, 'error': str(exc)},
+                'maturity': _honest_maturity(),
+            }
+
+    def transition_tenant_sandbox_connection_state(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        connection_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        cid = _validate_identifier(connection_id, 'connection_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('sandbox-connection-state-payload-must-be-object')
+        new_state = str(payload.get('state') or '').strip()
+        exp_ver = payload.get('expected_version')
+        if type(exp_ver) is not int or exp_ver < 1:
+            raise ValueError('sandbox-connection-expected-version-required')
+        # P0-2: Separate CTK behavioral evidence from formal governance admission!
+        # When platform-admin governance is enabled, explicit server-side `admit_sandbox_connection` is mandatory.
+        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, exp_ver))
+        has_ctk = bool(ctk_ev is not None and ctk_ev.get('endpoint_fencing_proven') is True)
+        has_platform_governance = self._static_platform_admin_policy is not None or self._control_plane_store is not None
+        has_formal_record = (t_tenant, cid, exp_ver) in self._admitted_sandbox_connections
+        formal_admitted = bool(has_ctk and (has_formal_record or not has_platform_governance))
+        tenant_explicit_grant = bool(payload.get('tenant_explicit_grant', False))
+        store = self._get_sandbox_state_store(create=False)
+        if store is None:
+            raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        try:
+            updated = store.transition_connection_state(
+                tenant_id=t_tenant,
+                connection_id=cid,
+                new_state=new_state,
+                expected_version=exp_ver,
+                formal_admitted=formal_admitted,
+                tenant_explicit_grant=tenant_explicit_grant,
+            )
+        except KeyError as exc:
+            raise ControlPlaneNotFoundError(str(exc)) from exc
+        return {'tenant_id': t_tenant, 'connection': updated, 'maturity': _honest_maturity()}
+
+    def list_session_sandbox_operations(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=False,
+            sandbox_permission='sandbox:use',
+        )
+        store = self._get_sandbox_state_store(create=False)
+        ops = store.list_operations(tenant_id=t_tenant, session_id=sid) if store is not None else []
+        binding = store.get_binding(tenant_id=t_tenant, session_id=sid) if store is not None else None
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'binding': binding,
+            'operations': ops,
+            'maturity': _honest_maturity(),
+        }
+
+    def reconcile_session_sandbox_operation(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        operation_id: str,
+        payload: Optional[dict] = None,
+    ) -> dict:
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            sandbox_permission='sandbox:exec',
+        )
+        body = payload if isinstance(payload, dict) else {}
+        store = self._get_sandbox_state_store(create=False)
+        if store is None:
+            raise ControlPlaneNotFoundError(f'sandbox-operation-not-found:{operation_id}')
+        ops = store.list_operations(tenant_id=t_tenant, session_id=sid)
+        target_op = next((o for o in ops if o['operation_id'] == operation_id), None)
+        if target_op is None:
+            raise ControlPlaneNotFoundError(f'sandbox-operation-not-found:{operation_id}')
+
+        observed_status = str(body.get('observed_status') or '').strip()
+        note = str(body.get('note') or '').strip()
+        result_payload: Optional[Mapping[str, Any]] = None
+        probe_remote = bool(body.get('probe_remote', True))
+        if observed_status and not probe_remote:
+            # P0-4: Manual override without remote operation verification requires admin `sandbox:provider:manage` + audit note!
+            if self._effective_tenant_rbac(t_tenant) is not None:
+                self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+            if not note:
+                raise ValueError('sandbox-reconcile-manual-note-required')
+        elif not observed_status or probe_remote:
+            binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
+            if (
+                binding is None
+                or binding['binding_id'] != target_op['binding_id']
+                or int(binding['allocation_gen']) != int(target_op['allocation_gen'])
+            ):
+                raise SandboxStateConflictError('sandbox-reconcile-binding-generation-mismatch')
+            conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
+            if conn is None or conn['connection_id'] != binding['connection_id']:
+                raise SandboxStateConflictError('sandbox-reconcile-connection-mismatch')
+            adapter = self._build_neutral_adapter_for_connection(t_tenant, conn)
+            if not isinstance(adapter, NeutralSandboxExecPort):
+                raise ValueError('sandbox-reconcile-adapter-missing-exec-port')
+            remote_id = target_op.get('remote_operation_id') or target_op['operation_id']
+            remote_op = adapter.get_operation(remote_id)
+            if remote_op.get('request_digest') and remote_op['request_digest'] != target_op['args_digest']:
+                raise SandboxStateConflictError('sandbox-reconcile-digest-mismatch')
+            r_raw = str(remote_op.get('status') or '')
+            r_status = 'completed' if r_raw == 'succeeded' else r_raw
+            if r_status not in ('completed', 'failed', 'cancelled'):
+                raise SandboxStateConflictError('sandbox-reconcile-remote-not-terminal', f'status={r_raw}')
+            observed_status = r_status
+            result_payload = remote_op.get('exec') if isinstance(remote_op.get('exec'), Mapping) else remote_op
+            note = note or 'reconciled via remote operation lookup'
+
+        reconciled = store.reconcile_operation(
+            operation_id=operation_id,
+            reconciled_by=f'principal:{caller_principal_id}',
+            observed_status=observed_status,
+            note=note,
+            result_payload=result_payload,
+        )
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'operation': reconciled,
+            'maturity': _honest_maturity(),
+        }
+
     def get_tenant_capabilities_catalog(
         self,
         caller_tenant_id: str,
@@ -4657,10 +5163,36 @@ class MultiTenantPlatformRuntime:
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
-        health = self._sandbox_provider.health()
         with self._sandbox_grants_lock:
             owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
             tracked_grants = sorted(owned.keys())
+        # P1-9: Check active neutral binding first so Workspace reflects neutral provider status accurately!
+        neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
+        if neutral_conn is not None:
+            sbx_store = self._get_sandbox_state_store(create=False)
+            binding = sbx_store.get_binding(tenant_id=t_tenant, session_id=sid) if sbx_store is not None else None
+            is_attached = bool(binding is not None and binding['state'] == 'active' and binding['remote_workspace_id'])
+            is_lost = bool(binding is not None and binding['state'] == 'workspace_lost')
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'connection_id': neutral_conn['connection_id'],
+                'workspace_id': binding['remote_workspace_id'] if binding and binding['remote_workspace_id'] else ws_id,
+                'attached': is_attached,
+                'workspace_lost': is_lost,
+                'workspace': {'id': binding['remote_workspace_id'], 'status': binding['state']} if binding else None,
+                'active_grant_ids': tracked_grants,
+                'network_policies': [],
+                'default_network_policy_ref': None,
+                'sandbox': {
+                    'provider': neutral_conn['connection_id'],
+                    'configured': True,
+                    'reachable': neutral_conn['health_status'] != 'unhealthy',
+                },
+                'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=is_attached, workspace=None),
+                'maturity': _honest_maturity(),
+            }
+        health = self._sandbox_provider.health()
         if not self._sandbox_provider.is_configured():
             return {
                 'tenant_id': t_tenant,
@@ -4773,7 +5305,137 @@ class MultiTenantPlatformRuntime:
         )
         # Do NOT revoke existing persisted binding before validation & remote creation succeed:
         # a failed reset must preserve the previous `workspace_lost`/active binding protection!
-        reset_requested = bool((payload or {}).get('reset', False))
+        raw_reset = (payload or {}).get('reset', False)
+        if type(raw_reset) is not bool:
+            raise ValueError('sandbox-invalid-reset-flag')
+        reset_requested = raw_reset
+        raw_conn_id = (payload or {}).get('connection_id')
+        requested_conn_id = _validate_identifier(raw_conn_id, 'connection_id') if raw_conn_id is not None and str(raw_conn_id).strip() else None
+
+        neutral_conn = self._resolve_session_neutral_connection(
+            t_tenant, sid, requested_connection_id=requested_conn_id
+        )
+        if neutral_conn is not None:
+            raw_np = (payload or {}).get('network_policy_ref')
+            np_str = str(raw_np).strip() if isinstance(raw_np, str) else ''
+            store = self._get_sandbox_state_store(create=True)
+            assert store is not None
+            adapter = self._build_neutral_adapter_for_connection(t_tenant, neutral_conn)
+            existing_binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
+            if (
+                existing_binding is not None
+                and existing_binding['state'] == 'active'
+                and existing_binding['remote_workspace_id']
+                and existing_binding['connection_id'] == neutral_conn['connection_id']
+                and not reset_requested
+            ):
+                ws_info = adapter.inspect_workspace(existing_binding['remote_workspace_id'])
+                return {
+                    'tenant_id': t_tenant,
+                    'session_id': sid,
+                    'connection_id': neutral_conn['connection_id'],
+                    'binding_id': existing_binding['binding_id'],
+                    'allocation_gen': existing_binding['allocation_gen'],
+                    'fencing_token': existing_binding['fencing_token'],
+                    'workspace_id': existing_binding['remote_workspace_id'],
+                    'created': False,
+                    'attached': True,
+                    'workspace': ws_info,
+                    'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=True, workspace=ws_info),
+                    'maturity': _honest_maturity(),
+                }
+
+            # P1-7: Never silently recreate a `workspace_lost` binding unless caller explicitly passes reset=True!
+            if existing_binding is not None and existing_binding['state'] == 'workspace_lost' and not reset_requested:
+                raise SandboxBoundaryError(
+                    409, 'sandbox-workspace-lost', 'workspace was lost after binding; explicit reset=true required'
+                )
+
+            need_rebind = existing_binding is not None and (
+                reset_requested
+                or existing_binding['state'] == 'revoked'
+                or existing_binding['connection_id'] != neutral_conn['connection_id']
+                or int(existing_binding['connection_revision']) != int(neutral_conn['version'])
+            )
+            if need_rebind and existing_binding is not None:
+                next_fence = int(existing_binding['fencing_token']) + 1
+                alloc_key = f'{existing_binding["binding_id"]}:gen:{int(existing_binding["allocation_gen"]) + 1}'
+                ws_info = adapter.create_workspace(
+                    allocation_id=alloc_key,
+                    idempotency_key=alloc_key,
+                    fencing_token=next_fence,
+                    profiles=neutral_conn['approved_profiles'],
+                    network_policy_ref=np_str or None,
+                )
+                binding = store.rebind_after_reset(
+                    tenant_id=t_tenant,
+                    session_id=sid,
+                    connection_id=neutral_conn['connection_id'],
+                    connection_revision=neutral_conn['version'],
+                    adapter_kind=neutral_conn['adapter_kind'],
+                    approved_profiles=neutral_conn['approved_profiles'],
+                    network_policy_ref=np_str,
+                    guarantee_tier=neutral_conn['guarantee_tier'],
+                    endpoint_fencing_proven=neutral_conn['endpoint_fencing_proven'],
+                    remote_workspace_id=ws_info['remote_workspace_id'],
+                )
+                binding = store.update_binding_state(
+                    tenant_id=t_tenant,
+                    session_id=sid,
+                    new_state='active',
+                    expected_allocation_gen=binding['allocation_gen'],
+                    remote_workspace_id=ws_info['remote_workspace_id'],
+                )
+                created = True
+            else:
+                binding, created = store.claim_or_get_binding(
+                    tenant_id=t_tenant,
+                    session_id=sid,
+                    connection_id=neutral_conn['connection_id'],
+                    connection_revision=neutral_conn['version'],
+                    adapter_kind=neutral_conn['adapter_kind'],
+                    approved_profiles=neutral_conn['approved_profiles'],
+                    network_policy_ref=np_str,
+                    guarantee_tier=neutral_conn['guarantee_tier'],
+                    endpoint_fencing_proven=neutral_conn['endpoint_fencing_proven'],
+                )
+                ws_info = adapter.create_workspace(
+                    allocation_id=binding['binding_id'],
+                    idempotency_key=binding['binding_id'],
+                    fencing_token=binding['fencing_token'],
+                    profiles=neutral_conn['approved_profiles'],
+                    network_policy_ref=np_str or None,
+                )
+                binding = store.update_binding_state(
+                    tenant_id=t_tenant,
+                    session_id=sid,
+                    new_state='active',
+                    expected_allocation_gen=binding['allocation_gen'],
+                    remote_workspace_id=ws_info['remote_workspace_id'],
+                )
+            store.register_resource_handle(
+                tenant_id=t_tenant,
+                session_id=sid,
+                provider_id=neutral_conn['connection_id'],
+                binding_rev=neutral_conn['version'],
+                allocation_gen=binding['allocation_gen'],
+                resource_kind='workspace',
+                remote_id=ws_info['remote_workspace_id'],
+            )
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'connection_id': neutral_conn['connection_id'],
+                'binding_id': binding['binding_id'],
+                'allocation_gen': binding['allocation_gen'],
+                'fencing_token': binding['fencing_token'],
+                'workspace_id': ws_info['remote_workspace_id'],
+                'created': created,
+                'attached': True,
+                'workspace': ws_info,
+                'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=True, workspace=ws_info),
+                'maturity': _honest_maturity(),
+            }
         raw_caps = (payload or {}).get('capabilities')
         if raw_caps is None:
             caps = self._default_sandbox_capabilities()
@@ -4937,6 +5599,149 @@ class MultiTenantPlatformRuntime:
             if raw_cwd.strip():
                 cwd = normalize_sandbox_workspace_path(raw_cwd.strip())
         timeout_seconds = payload.get('timeout_seconds')
+        neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid)
+        if neutral_conn is not None:
+            store = self._get_sandbox_state_store(create=True)
+            assert store is not None
+            binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
+            if binding is not None and binding['state'] == 'workspace_lost':
+                raise SandboxBoundaryError(
+                    409, 'sandbox-workspace-lost', 'workspace was lost after binding; explicit reset required'
+                )
+            if binding is None or binding['state'] != 'active' or not binding['remote_workspace_id']:
+                ensured = self.ensure_session_sandbox(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    {'connection_id': neutral_conn['connection_id']},
+                )
+                binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
+                assert binding is not None and ensured['workspace_id']
+            adapter = self._build_neutral_adapter_for_connection(t_tenant, neutral_conn)
+            if not isinstance(adapter, NeutralSandboxExecPort):
+                raise SandboxBoundaryError(501, 'sandbox-exec-unsupported', 'adapter does not support exec')
+            # P0-3: Verify connection has `exec` profile approved!
+            if 'veronica.sandbox.exec@1.0.0/exec-v1' not in (neutral_conn.get('approved_profiles') or ()):
+                raise PermissionError('sandbox-connection-exec-profile-not-approved')
+            # P1-6: Validate & clamp timeout BEFORE creating durable intent (prevents OverflowError / orphaned pending!)
+            if timeout_seconds is not None and (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int)):
+                raise ValueError('sandbox-exec-invalid-timeout')
+            eff_timeout = max(1, min(int(timeout_seconds) if timeout_seconds is not None else 30, 3600))
+            req_digest = compute_exec_request_digest(command=command, cwd=cwd, timeout_seconds=eff_timeout)
+            req_ref = str(payload.get('request_ref') or f'exec:{secrets.token_hex(12)}').strip()
+            op, created = store.begin_operation_intent(
+                tenant_id=t_tenant,
+                session_id=sid,
+                request_ref=req_ref,
+                binding_id=binding['binding_id'],
+                allocation_gen=binding['allocation_gen'],
+                fencing_token=binding['fencing_token'],
+                operation_kind='sandbox.exec',
+                args_digest=req_digest,
+            )
+            if not created:
+                if op['status'] in ('completed', 'failed') and op['result_json']:
+                    cached = json.loads(op['result_json'])
+                    return {
+                        'tenant_id': t_tenant,
+                        'session_id': sid,
+                        'connection_id': neutral_conn['connection_id'],
+                        'workspace_id': binding['remote_workspace_id'],
+                        'operation_id': op['operation_id'],
+                        'deduplicated': True,
+                        'exec': {'capability': 'exec', 'result': cached},
+                        'maturity': _honest_maturity(),
+                    }
+                # P0-4: Never re-dispatch an unresolved/pending/unknown operation on retry!
+                raise SandboxOperationFrozenError(
+                    'sandbox-operation-still-unresolved',
+                    blocking_operation_id=op['operation_id'],
+                    detail=f'status={op["status"]}',
+                )
+            try:
+                exec_res = adapter.submit_exec(
+                    binding['remote_workspace_id'],
+                    operation_id=op['operation_id'],
+                    attempt_id='att-1',
+                    idempotency_key=op['operation_id'],
+                    request_digest=req_digest,
+                    expected_generation=binding['allocation_gen'],
+                    fencing_token=binding['fencing_token'],
+                    command=command,
+                    cwd=cwd,
+                    timeout_seconds=eff_timeout,
+                )
+            except (ValueError, OverflowError) as exc:
+                # P1-6: Local pre-dispatch validation failure never touched remote -> mark failed so session isn't frozen!
+                store.record_operation_outcome(
+                    operation_id=op['operation_id'],
+                    status='failed',
+                    error_code=str(exc)[:128],
+                )
+                raise
+            except SandboxBoundaryError as exc:
+                if exc.status_code == 404:
+                    store.update_binding_state(
+                        tenant_id=t_tenant,
+                        session_id=sid,
+                        new_state='workspace_lost',
+                        expected_allocation_gen=binding['allocation_gen'],
+                    )
+                    store.record_operation_outcome(
+                        operation_id=op['operation_id'],
+                        status='failed',
+                        error_code='sandbox-workspace-lost',
+                    )
+                    raise SandboxBoundaryError(
+                        409, 'sandbox-workspace-lost', 'workspace was lost after binding; explicit reset required'
+                    ) from exc
+                if exc.status_code >= 500:
+                    store.record_operation_outcome(
+                        operation_id=op['operation_id'],
+                        status='outcome_unknown',
+                        remote_operation_id=op['operation_id'],
+                        error_code=exc.error_code,
+                    )
+                    raise SandboxBoundaryError(
+                        504,
+                        'sandbox-exec-outcome-unknown',
+                        f'operation_id={op["operation_id"]}; governed reconciliation required',
+                    ) from exc
+                store.record_operation_outcome(
+                    operation_id=op['operation_id'],
+                    status='failed',
+                    error_code=exc.error_code,
+                )
+                raise
+            # P0 / P1-5: Preserve `outcome_unknown` (never clear freeze as `failed`!) and `accepted`/`running`!
+            if exec_res.get('status') in ('accepted', 'running', 'outcome_unknown'):
+                final_status = str(exec_res['status'])
+            else:
+                final_status = 'completed' if exec_res.get('ok') else 'failed'
+            store.record_operation_outcome(
+                operation_id=op['operation_id'],
+                status=final_status,
+                remote_operation_id=str(exec_res.get('remote_operation_id') or op['operation_id']),
+                result_payload=exec_res,
+                error_code=str(exec_res.get('error') or ''),
+            )
+            if final_status == 'outcome_unknown':
+                raise SandboxBoundaryError(
+                    504,
+                    'sandbox-exec-outcome-unknown',
+                    f'operation_id={op["operation_id"]}; malformed or incomplete remote exec outcome requires reconciliation',
+                )
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'connection_id': neutral_conn['connection_id'],
+                'workspace_id': binding['remote_workspace_id'],
+                'operation_id': op['operation_id'],
+                'deduplicated': bool(exec_res.get('deduplicated', False)),
+                'exec': {'capability': 'exec', 'result': exec_res},
+                'maturity': _honest_maturity(),
+            }
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
             res = self._sandbox_provider.exec_in_workspace(
@@ -5102,6 +5907,79 @@ class MultiTenantPlatformRuntime:
             is_write=True,
             sandbox_permission='sandbox:cleanup',
         )
+        neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
+        if neutral_conn is not None:
+            store = self._get_sandbox_state_store(create=True)
+            assert store is not None
+            binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
+            if binding is None or not binding['remote_workspace_id']:
+                return {
+                    'tenant_id': t_tenant,
+                    'session_id': sid,
+                    'connection_id': neutral_conn['connection_id'],
+                    'destroyed': False,
+                    'status': 'no_active_binding',
+                    'maturity': _honest_maturity(),
+                }
+            # P1-7: Scope cleanup handles strictly to current provider_id + allocation_gen!
+            handles = [
+                h['handle_id']
+                for h in store.list_resource_handles(tenant_id=t_tenant, session_id=sid)
+                if h['provider_id'] == neutral_conn['connection_id']
+                and int(h['allocation_gen']) == int(binding['allocation_gen'])
+            ]
+            ob = store.create_cleanup_obligation(
+                tenant_id=t_tenant,
+                session_id=sid,
+                binding_id=binding['binding_id'],
+                allocation_gen=binding['allocation_gen'],
+                cleanup_binding_id=f'cln:{neutral_conn["connection_id"]}',
+                authorization_ref=f'destroy:{t_tenant}:{sid}:{binding["allocation_gen"]}',
+                resource_handles=handles or [binding['binding_id']],
+            )
+            ob = store.claim_cleanup_dispatch(obligation_id=ob['obligation_id'])
+            adapter = self._build_neutral_adapter_for_connection(t_tenant, neutral_conn)
+            try:
+                destroy_res = adapter.destroy_workspace(
+                    binding['remote_workspace_id'],
+                    expected_generation=binding['allocation_gen'],
+                    fencing_token=binding['fencing_token'],
+                    operation_id=ob['obligation_id'],
+                    cleanup_binding_id=ob['cleanup_binding_id'],
+                )
+                ob = store.mark_cleanup_outcome(
+                    obligation_id=ob['obligation_id'],
+                    verified_deleted=bool(destroy_res.get('verified_deleted', False)),
+                    http_status=destroy_res.get('http_status'),
+                    deletion_receipt_id=str(destroy_res.get('deletion_receipt_id') or ''),
+                )
+            except SandboxBoundaryError as exc:
+                ob = store.mark_cleanup_outcome(
+                    obligation_id=ob['obligation_id'],
+                    verified_deleted=False,
+                    http_status=exc.status_code if exc.status_code != 503 else None,
+                    error_code=exc.error_code,
+                )
+                destroy_res = {'verified_deleted': False, 'error': exc.error_code}
+            verified_done = ob['status'] == 'completed'
+            store.update_binding_state(
+                tenant_id=t_tenant,
+                session_id=sid,
+                new_state='revoked' if verified_done else 'draining',
+                expected_allocation_gen=binding['allocation_gen'],
+            )
+            with self._session_control_lock(t_tenant, sid):
+                self._uploads.erase(t_tenant, sid)
+            return {
+                'tenant_id': t_tenant,
+                'session_id': sid,
+                'connection_id': neutral_conn['connection_id'],
+                'workspace_id': binding['remote_workspace_id'],
+                'destroyed': verified_done,
+                'cleanup_obligation': ob,
+                'result': destroy_res,
+                'maturity': _honest_maturity(),
+            }
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         with self._session_control_lock(t_tenant, sid):
             res = self._sandbox_provider.destroy_workspace(ws_id, if_match=(payload or {}).get('if_match'))
@@ -5150,7 +6028,18 @@ class MultiTenantPlatformRuntime:
         caps: List[Dict[str, Any]] = []
         ws: Optional[Dict[str, Any]] = None
         attached = False
-        if not self._sandbox_provider.is_configured():
+        neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
+        if neutral_conn is not None:
+            sbx_store = self._get_sandbox_state_store(create=False)
+            binding = sbx_store.get_binding(tenant_id=t_tenant, session_id=sid) if sbx_store is not None else None
+            attached = bool(binding is not None and binding['state'] == 'active' and binding['remote_workspace_id'])
+            ws = {'id': binding['remote_workspace_id'], 'status': binding['state']} if binding else None
+            health = {
+                'provider': neutral_conn['connection_id'],
+                'configured': True,
+                'reachable': neutral_conn['health_status'] != 'unhealthy',
+            }
+        elif not self._sandbox_provider.is_configured():
             health = self._sandbox_provider.health()
         else:
             try:
@@ -10937,6 +11826,17 @@ def _make_multitenant_handler(
                 self._send_json(404, {'error': str(exc)})
             elif isinstance(exc, ControlPlaneConflictError):
                 self._send_json(409, {'error': str(exc)})
+            elif isinstance(exc, SandboxOperationFrozenError):
+                self._send_json(
+                    409,
+                    {
+                        'error': exc.code,
+                        'blocking_operation_id': exc.blocking_operation_id,
+                        'detail': exc.detail,
+                    },
+                )
+            elif isinstance(exc, SandboxStateConflictError):
+                self._send_json(409, {'error': exc.code, 'detail': exc.detail})
             elif isinstance(exc, ValueError):
                 msg = str(exc)
                 if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
@@ -11150,6 +12050,44 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_agent_sessions(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/connections
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'connections'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_tenant_sandbox_connections(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/secrets
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'secrets'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_tenant_sandbox_secrets(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/operations
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'operations'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_session_sandbox_operations(c_tenant, c_principal, parts[2], parts[5]))
                     return
                 # /v1/tenants/<tenant_id>/capabilities/catalog
                 if (
@@ -11887,6 +12825,55 @@ def _make_multitenant_handler(
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/connections
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'connections'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.upsert_tenant_sandbox_connection(c_tenant, c_principal, parts[2], payload))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/connections/<connection_id>/probe
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'connections'
+                    and parts[6] == 'probe'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.probe_tenant_sandbox_connection(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/connections/<connection_id>/state
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'connections'
+                    and parts[6] == 'state'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.transition_tenant_sandbox_connection_state(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/operations/<op_id>/reconcile
+                if (
+                    len(parts) == 10
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'agent'
+                    and parts[4] == 'sessions'
+                    and parts[6] == 'sandbox'
+                    and parts[7] == 'operations'
+                    and parts[9] == 'reconcile'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.reconcile_session_sandbox_operation(c_tenant, c_principal, parts[2], parts[5], parts[8], payload))
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/sandbox/grants
                 if (

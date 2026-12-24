@@ -39,6 +39,10 @@ from veronica.adapters.rbac_boundary import (
 )
 from veronica.adapters.llm_provider_boundary import LlmProviderError
 from veronica.adapters.sandbox_boundary import SandboxBoundaryError
+from veronica.adapters.sandbox_state_store import (
+    SandboxOperationFrozenError,
+    SandboxStateConflictError,
+)
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     InMemoryNonceStore,
@@ -394,6 +398,17 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(404, {'error': str(exc)})
         if isinstance(exc, ControlPlaneConflictError):
             return HttpAdapterResponse.json_response(409, {'error': str(exc)})
+        if isinstance(exc, SandboxOperationFrozenError):
+            return HttpAdapterResponse.json_response(
+                409,
+                {
+                    'error': exc.code,
+                    'blocking_operation_id': exc.blocking_operation_id,
+                    'detail': exc.detail,
+                },
+            )
+        if isinstance(exc, SandboxStateConflictError):
+            return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
         if isinstance(exc, ValueError):
             msg = str(exc)
             if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
@@ -659,6 +674,47 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.list_agent_sessions(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'connections'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_sandbox_connections(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'secrets'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_sandbox_secrets(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'operations'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_session_sandbox_operations(c_tenant, c_principal, parts[2], parts[5]),
                 )
             if (
                 len(parts) == 5
@@ -1439,6 +1495,59 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'connections'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.upsert_tenant_sandbox_connection(c_tenant, c_principal, parts[2], payload),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'connections'
+                and parts[6] == 'probe'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.probe_tenant_sandbox_connection(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'connections'
+                and parts[6] == 'state'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.transition_tenant_sandbox_connection_state(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 10
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'agent'
+                and parts[4] == 'sessions'
+                and parts[6] == 'sandbox'
+                and parts[7] == 'operations'
+                and parts[9] == 'reconcile'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.reconcile_session_sandbox_operation(c_tenant, c_principal, parts[2], parts[5], parts[8], payload),
                 )
             if (
                 len(parts) == 8

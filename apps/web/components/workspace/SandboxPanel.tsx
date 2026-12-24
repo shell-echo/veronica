@@ -86,6 +86,7 @@ import {
   type LiveProtocolProfile,
 } from '@/lib/workspace/liveControl';
 import { FilePreviewPane } from '@/components/workspace/FilePreviewPane';
+import { SandboxConnectionBar } from '@/components/workspace/SandboxConnectionBar';
 import {
   MAX_BINARY_PREVIEW_BYTES,
   canDownloadPreview,
@@ -2289,6 +2290,13 @@ export function SandboxPanel({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col text-xs">
+      <SandboxConnectionBar
+        sessionId={sessionId}
+        csrfToken={csrfToken}
+        canExecute={canExecute}
+        isErased={isErased}
+        onBindingChanged={() => void loadSandboxState()}
+      />
       {uploadStatus?.session === sessionId && uploadStatus && <p role="status" className="text-xs">{uploadStatus.text}</p>}
       {errorMsg && (
         <div className="shrink-0 border-b border-border/60 px-3 py-2">

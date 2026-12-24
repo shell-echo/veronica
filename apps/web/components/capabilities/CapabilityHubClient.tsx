@@ -7,6 +7,7 @@ import {
   Blocks,
   Box,
   Cpu,
+  Plus,
   Puzzle,
   RefreshCw,
   Search,
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
 import {
   SidebarContent,
   SidebarFooter,
@@ -144,6 +146,18 @@ export function CapabilityHubClient({
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [secretMeta, setSecretMeta] = useState<Array<{ logical_secret_id: string; service_identity: string; purpose: string }>>([]);
+  const [showConnectForm, setShowConnectForm] = useState(false);
+  const [connForm, setConnForm] = useState({
+    connection_id: '',
+    adapter_kind: 'neutral_http',
+    endpoint_url: '',
+    service_identity: '',
+    logical_secret_id: '',
+    approved_profiles: ['workspace', 'exec'],
+  });
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const identityKey = `${sessionInfo.session?.tenantId ?? ''}:${sessionInfo.session?.principalId ?? ''}:${(
     sessionInfo.tenantPermissions ?? []
@@ -156,6 +170,9 @@ export function CapabilityHubClient({
     () => new Set([...(sessionInfo.tenantPermissions ?? []), ...(sessionInfo.platformPermissions ?? [])]),
     [sessionInfo.tenantPermissions, sessionInfo.platformPermissions],
   );
+  const canManageSandboxes =
+    authorizedPerms.has('sandbox:provider:manage') ||
+    ((sessionInfo.tenantPermissions?.length ?? 0) === 0 && sessionInfo.authenticated);
 
   const activeIdentityRef = useRef(identityKey);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -192,11 +209,111 @@ export function CapabilityHubClient({
   useEffect(() => {
     // Clear stale catalog on identity/permission change and cancel any in-flight manual or auto fetch
     setCatalog(null);
+    setSecretMeta([]);
     void loadCatalog();
+    if (canManageSandboxes) {
+      void apiJson<{ secrets: Array<{ logical_secret_id: string; service_identity: string; purpose: string }> }>(
+        '/api/tenant/sandbox/secrets',
+      ).then((res) => {
+        if (res.ok) setSecretMeta(res.data.secrets ?? []);
+      });
+    }
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [identityKey, loadCatalog]);
+  }, [identityKey, loadCatalog, canManageSandboxes]);
+
+  const handleSaveConnection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sessionInfo.csrfToken || !canManageSandboxes) return;
+    setActionBusy('create');
+    setActionMsg(null);
+    try {
+      const res = await apiJson('/api/tenant/sandbox/connections', {
+        method: 'POST',
+        csrfToken: sessionInfo.csrfToken,
+        body: {
+          connection_id: connForm.connection_id.trim(),
+          adapter_kind: connForm.adapter_kind,
+          endpoint_url: connForm.endpoint_url.trim(),
+          logical_secret_id: connForm.logical_secret_id.trim() || null,
+          approved_profiles: connForm.approved_profiles,
+        },
+      });
+      if (!res.ok) {
+        setActionMsg({ ok: false, text: res.error || t('capabilities.sandboxes.saveFailed') });
+      } else {
+        setActionMsg({ ok: true, text: t('capabilities.sandboxes.savedDraft') });
+        setShowConnectForm(false);
+        setConnForm({
+          connection_id: '',
+          adapter_kind: 'neutral_http',
+          endpoint_url: '',
+          service_identity: '',
+          logical_secret_id: '',
+          approved_profiles: ['workspace', 'exec'],
+        });
+        await loadCatalog();
+      }
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleProbeConnection = async (connId: string) => {
+    if (!sessionInfo.csrfToken || !canManageSandboxes) return;
+    setActionBusy(`probe:${connId}`);
+    setActionMsg(null);
+    try {
+      const res = await apiJson<{ ctk_report?: { all_required_passed?: boolean; error?: string } }>(
+        `/api/tenant/sandbox/connections/${encodeURIComponent(connId)}/probe`,
+        {
+          method: 'POST',
+          csrfToken: sessionInfo.csrfToken,
+          body: { apply_ctk_evidence: true },
+        },
+      );
+      if (!res.ok) {
+        setActionMsg({ ok: false, text: res.error || t('capabilities.sandboxes.probeFailed') });
+      } else {
+        const passed = Boolean(res.data.ctk_report?.all_required_passed);
+        setActionMsg({
+          ok: passed,
+          text: passed
+            ? t('capabilities.sandboxes.probePassed', { id: connId })
+            : `${t('capabilities.sandboxes.probeIncomplete', { id: connId })}${res.data.ctk_report?.error ? `: ${res.data.ctk_report.error}` : ''}`,
+        });
+        await loadCatalog();
+      }
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleTransitionConnection = async (connId: string, newState: string, expectedVersion: number) => {
+    if (!sessionInfo.csrfToken || !canManageSandboxes) return;
+    setActionBusy(`state:${connId}:${newState}`);
+    setActionMsg(null);
+    try {
+      const res = await apiJson(`/api/tenant/sandbox/connections/${encodeURIComponent(connId)}/state`, {
+        method: 'POST',
+        csrfToken: sessionInfo.csrfToken,
+        body: {
+          state: newState,
+          expected_version: expectedVersion,
+          tenant_explicit_grant: newState === 'active',
+        },
+      });
+      if (!res.ok) {
+        setActionMsg({ ok: false, text: res.error || t('capabilities.sandboxes.stateFailed') });
+      } else {
+        setActionMsg({ ok: true, text: t('capabilities.sandboxes.stateUpdated', { id: connId, state: newState }) });
+        await loadCatalog();
+      }
+    } finally {
+      setActionBusy(null);
+    }
+  };
 
   const q = query.trim().toLowerCase();
   const matchesState = useCallback(
@@ -432,10 +549,107 @@ export function CapabilityHubClient({
               ) : (
                 <>
                   <section className="space-y-3">
-                    <div>
-                      <h2 className="text-base font-semibold">{t('capabilities.sandboxes.connectionsHeading')}</h2>
-                      <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.connectionsDesc')}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-semibold">{t('capabilities.sandboxes.connectionsHeading')}</h2>
+                        <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.connectionsDesc')}</p>
+                      </div>
+                      {canManageSandboxes && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={showConnectForm ? 'outline' : 'default'}
+                          onClick={() => setShowConnectForm((v) => !v)}
+                          className="gap-1.5"
+                        >
+                          <Plus className="size-3.5" />
+                          <span>{t('capabilities.sandboxes.addConnection')}</span>
+                        </Button>
+                      )}
                     </div>
+
+                    {actionMsg && (
+                      <div
+                        className={cn(
+                          'rounded-lg border px-3.5 py-2 text-xs',
+                          actionMsg.ok
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                            : 'border-destructive/30 bg-destructive/10 text-destructive',
+                        )}
+                      >
+                        {actionMsg.text}
+                      </div>
+                    )}
+
+                    {canManageSandboxes && showConnectForm && (
+                      <form onSubmit={(e) => void handleSaveConnection(e)} className="grid gap-3 rounded-xl border bg-card p-4 shadow-xs sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium">{t('capabilities.sandboxes.fieldId')}</label>
+                          <Input
+                            required
+                            value={connForm.connection_id}
+                            onChange={(e) => setConnForm((f) => ({ ...f, connection_id: e.target.value }))}
+                            placeholder="my-sandbox-prod"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium">{t('capabilities.sandboxes.fieldAdapter')}</label>
+                          <NativeSelect
+                            value={connForm.adapter_kind}
+                            onChange={(e) => setConnForm((f) => ({ ...f, adapter_kind: e.target.value }))}
+                            className="h-8 w-full text-xs"
+                          >
+                            <option value="neutral_http">Neutral HTTP Sandbox</option>
+                            <option value="shell_echo_provider">Shell Echo Provider</option>
+                          </NativeSelect>
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium">{t('capabilities.sandboxes.fieldEndpoint')}</label>
+                          <Input
+                            required
+                            value={connForm.endpoint_url}
+                            onChange={(e) => setConnForm((f) => ({ ...f, endpoint_url: e.target.value }))}
+                            placeholder="https://sandbox.example.com"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium">{t('capabilities.sandboxes.fieldSecret')}</label>
+                          {secretMeta.length > 0 ? (
+                            <NativeSelect
+                              value={connForm.logical_secret_id}
+                              onChange={(e) => setConnForm((f) => ({ ...f, logical_secret_id: e.target.value }))}
+                              className="h-8 w-full text-xs"
+                            >
+                              <option value="">{t('capabilities.sandboxes.noSecret')}</option>
+                              {secretMeta
+                                .filter((s) => s.purpose === 'sandbox_api')
+                                .map((s) => (
+                                  <option key={s.logical_secret_id} value={s.logical_secret_id}>
+                                    {s.logical_secret_id} ({s.service_identity})
+                                  </option>
+                                ))}
+                            </NativeSelect>
+                          ) : (
+                            <Input
+                              value={connForm.logical_secret_id}
+                              onChange={(e) => setConnForm((f) => ({ ...f, logical_secret_id: e.target.value }))}
+                              placeholder="logical-secret-id (optional)"
+                              className="h-8 text-xs"
+                            />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-end gap-2 sm:col-span-2">
+                          <Button type="button" size="sm" variant="ghost" onClick={() => setShowConnectForm(false)}>
+                            {t('common.cancel')}
+                          </Button>
+                          <Button type="submit" size="sm" disabled={actionBusy !== null}>
+                            {t('capabilities.sandboxes.saveDraftBtn')}
+                          </Button>
+                        </div>
+                      </form>
+                    )}
 
                     {catalog?.sections.sandboxes.default_provider && filteredConnections.length === 0 && (
                       <div className="rounded-xl border bg-card p-4 shadow-2xs">
@@ -512,6 +726,59 @@ export function CapabilityHubClient({
                                     {prof}
                                   </span>
                                 ))}
+                              </div>
+                            )}
+                            {canManageSandboxes && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2.5">
+                                <Button
+                                  type="button"
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={actionBusy !== null}
+                                  onClick={() => void handleProbeConnection(conn.connection_id)}
+                                >
+                                  {actionBusy === `probe:${conn.connection_id}`
+                                    ? t('common.loading')
+                                    : t('capabilities.sandboxes.probeBtn')}
+                                </Button>
+                                {conn.state !== 'active' && (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    disabled={actionBusy !== null || !conn.endpoint_fencing_proven}
+                                    onClick={() =>
+                                      void handleTransitionConnection(conn.connection_id, 'active', conn.version)
+                                    }
+                                  >
+                                    {t('capabilities.sandboxes.activateBtn')}
+                                  </Button>
+                                )}
+                                {conn.state === 'active' && (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    disabled={actionBusy !== null}
+                                    onClick={() =>
+                                      void handleTransitionConnection(conn.connection_id, 'draining', conn.version)
+                                    }
+                                  >
+                                    {t('capabilities.sandboxes.drainBtn')}
+                                  </Button>
+                                )}
+                                {conn.state !== 'disabled' && conn.state !== 'archived' && (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="ghost"
+                                    disabled={actionBusy !== null}
+                                    onClick={() =>
+                                      void handleTransitionConnection(conn.connection_id, 'disabled', conn.version)
+                                    }
+                                  >
+                                    {t('common.disable')}
+                                  </Button>
+                                )}
                               </div>
                             )}
                           </div>

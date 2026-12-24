@@ -42,6 +42,12 @@ import {
 import studioConfig from '@/studio.config';
 import { BUILTIN_PLANNER_TOOL_NAMES, BUILTIN_SANDBOX_TOOL_NAMES } from '@/studio.policy';
 import {
+  buildMinimalInspectorMatchContext,
+  reconcileKeepAlivePanels,
+  selectIntentMatchedPanel,
+  type MountedKeepAlivePanel,
+} from '@/lib/workspace/inspectorPanels';
+import {
   buildSkillTurnPrompt,
   detectIntentSkills,
   matchSkillBySlashCommand,
@@ -552,6 +558,103 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       ),
     [sessionInfo.rbacEnabled, perms, platformPerms],
   );
+
+  const [mountedKeepAlivePanels, setMountedKeepAlivePanels] = useState<MountedKeepAlivePanel[]>([]);
+  const mountedKeepAliveRef = useRef<MountedKeepAlivePanel[]>([]);
+  mountedKeepAliveRef.current = mountedKeepAlivePanels;
+  const authGenSignature = useMemo(
+    () => `${(sessionInfo.tenantPermissions ?? []).slice().sort().join(',')}|${(sessionInfo.platformPermissions ?? []).slice().sort().join(',')}`,
+    [sessionInfo.tenantPermissions, sessionInfo.platformPermissions],
+  );
+  const authGenRef = useRef<{ sig: string; gen: number }>({ sig: authGenSignature, gen: 1 });
+  if (authGenRef.current.sig !== authGenSignature) {
+    authGenRef.current = { sig: authGenSignature, gen: authGenRef.current.gen + 1 };
+  }
+  const activePluginPanelId = inspectorTab.startsWith('panel:') ? inspectorTab.slice('panel:'.length) : null;
+  const currentSessionErased = Boolean(
+    sessionDetail &&
+      (sessionDetail.status === 'erased' || Boolean(sessionDetail.tombstone_digest)),
+  );
+
+  // Reconcile keep-alive panels: retain within same (tenant, principal, session, authGen), evict immediately on change/erasure/revoke
+  useEffect(() => {
+    const scope = {
+      tenantId: sessionInfo.session?.tenantId ?? '',
+      principalId: sessionInfo.session?.principalId ?? '',
+      sessionId: selectedSessionId,
+      bindingRev: 1,
+      authGen: authGenRef.current.gen,
+      erased: currentSessionErased,
+    };
+    const { mounted, evictedPanelIds } = reconcileKeepAlivePanels(mountedKeepAliveRef.current, {
+      scope,
+      authorizedPanels: authorizedPluginPanels,
+      activePanelId: activePluginPanelId,
+    });
+    for (const evictedId of evictedPanelIds) {
+      const panel = studioConfig.workspacePanels.find((p) => p.id === evictedId);
+      try {
+        panel?.onEvict?.();
+      } catch {
+        // Never allow panel cleanup errors to disrupt session switch or erasure
+      }
+    }
+    const prevKeys = mountedKeepAliveRef.current.map((m) => m.keepAliveKey).join('|');
+    const nextKeys = mounted.map((m) => m.keepAliveKey).join('|');
+    if (prevKeys !== nextKeys) {
+      setMountedKeepAlivePanels(mounted);
+    }
+  }, [
+    sessionInfo.session?.tenantId,
+    sessionInfo.session?.principalId,
+    selectedSessionId,
+    authGenSignature,
+    currentSessionErased,
+    authorizedPluginPanels,
+    activePluginPanelId,
+  ]);
+
+  // Evict all keep-alive panels immediately on component unmount (logout / navigation away)
+  useEffect(() => {
+    return () => {
+      for (const entry of mountedKeepAliveRef.current) {
+        const panel = studioConfig.workspacePanels.find((p) => p.id === entry.panelId);
+        try {
+          panel?.onEvict?.();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  // Intent-driven panel matching over minimal enum-only metadata (zero raw stdout/commands/secrets)
+  const intentMatchedPluginPanel = useMemo(() => {
+    if (authorizedPluginPanels.length === 0) return null;
+    const skillObj = activeSkillId ? studioConfig.skills.find((s) => s.id === activeSkillId) ?? null : null;
+    const artifactLangs = (sessionDetail?.messages ?? [])
+      .flatMap((m) => (typeof m.content === 'string' ? [...m.content.matchAll(/```([a-zA-Z0-9_-]+)/g)].map((x) => x[1].toLowerCase()) : []))
+      .slice(0, 16);
+    const matchCtx = buildMinimalInspectorMatchContext({
+      activeSkillCategory: skillObj?.category ?? null,
+      enabledCapabilityProfiles: retainSandbox ? ['veronica.sandbox.exec@1.0.0/exec-v1'] : [],
+      activeToolKinds: enabledTools,
+      artifactMediaTypes: artifactLangs,
+      hasActiveLiveSession: Boolean(selectedSessionId && !currentSessionErased && retainSandbox),
+    });
+    return selectIntentMatchedPanel(authorizedPluginPanels, matchCtx);
+  }, [authorizedPluginPanels, activeSkillId, retainSandbox, enabledTools, sessionDetail?.messages, selectedSessionId, currentSessionErased]);
+
+  const lastAutoMatchedPanelRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!intentMatchedPluginPanel) {
+      lastAutoMatchedPanelRef.current = null;
+      return;
+    }
+    if (lastAutoMatchedPanelRef.current === intentMatchedPluginPanel.id) return;
+    lastAutoMatchedPanelRef.current = intentMatchedPluginPanel.id;
+    setInspectorTab(`panel:${intentMatchedPluginPanel.id}`);
+  }, [intentMatchedPluginPanel]);
 
   const activeSkill = useMemo<WorkspaceSkill | null>(
     () => (activeSkillId ? studioConfig.skills.find((s) => s.id === activeSkillId) ?? null : null),
@@ -3847,17 +3950,38 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             </div>
           )}
 
-          {authorizedPluginPanels.map((panel) =>
-            inspectorTab === `panel:${panel.id}` ? (
-              <div key={panel.id} className="min-h-0 flex-1 overflow-y-auto p-3">
+          {authorizedPluginPanels.map((panel) => {
+            const isActive = inspectorTab === `panel:${panel.id}`;
+            if (panel.keepAlive) {
+              const keepAliveEntry = mountedKeepAlivePanels.find((m) => m.panelId === panel.id);
+              // P1-10: Synchronously verify exact scope key before rendering so stale instances NEVER see a new sessionId!
+              const expectedScopePrefix = `${sessionInfo.session?.tenantId ?? ''}::${sessionInfo.session?.principalId ?? ''}::${selectedSessionId}::1::${authGenRef.current.gen}::${panel.id}`;
+              if (!keepAliveEntry || currentSessionErased || keepAliveEntry.keepAliveKey !== expectedScopePrefix) {
+                return null;
+              }
+              return (
+                <div
+                  key={keepAliveEntry.keepAliveKey}
+                  className={cn('min-h-0 flex-1 overflow-y-auto p-3', !isActive && 'hidden')}
+                >
+                  {panel.render({
+                    sessionId: selectedSessionId,
+                    activeSkill,
+                    locale,
+                  })}
+                </div>
+              );
+            }
+            return isActive && !currentSessionErased ? (
+              <div key={`${selectedSessionId}:${panel.id}`} className="min-h-0 flex-1 overflow-y-auto p-3">
                 {panel.render({
                   sessionId: selectedSessionId,
                   activeSkill,
                   locale,
                 })}
               </div>
-            ) : null,
-          )}
+            ) : null;
+          })}
           </>
         )}
       </aside>

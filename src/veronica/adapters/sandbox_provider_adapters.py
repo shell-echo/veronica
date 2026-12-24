@@ -10,8 +10,11 @@ Zero third-party dependencies (pure Python 3.14+ stdlib).
 
 from __future__ import annotations
 
+import base64
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import re
 from typing import Any, Dict, Mapping, Optional, Sequence
 from urllib import parse as urlparse
 
@@ -32,6 +35,36 @@ from veronica.sandbox_contract import (
 
 
 _SUPPORTED_ADAPTER_AUTH_MODES = frozenset(('bearer', 'api_key_header'))
+_SHELL_ECHO_WORKDIR_RE = re.compile(r'^/(workspace|tmp)(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\Z')
+
+
+def _to_shell_echo_command_argv(command: str) -> list[str]:
+    """Encode a shell command into Provider exec `command: string[]` with zero CR/LF, <=4096 chars, preserving stdin."""
+    if not isinstance(command, str) or not command.strip() or '\x00' in command:
+        raise ValueError('sandbox-exec-invalid-command')
+    if '\n' in command or '\r' in command:
+        encoded = base64.b64encode(command.encode('utf-8')).decode('ascii')
+        # Using `eval "$(...)"` preserves FD 0 stdin for the script while containing zero CR/LF.
+        wrapper = f'eval "$(printf %s {encoded} | base64 -d)"'
+        if len(wrapper) > 4096:
+            raise ValueError('sandbox-exec-command-exceeds-schema-item-limit')
+        return ['/bin/sh', '-c', wrapper]
+    if len(command) > 4096:
+        raise ValueError('sandbox-exec-command-exceeds-schema-item-limit')
+    return ['/bin/sh', '-c', command]
+
+
+def _to_shell_echo_working_dir(cwd: Optional[str]) -> str:
+    """Map neutral/legacy workspace paths into Provider exec `working_directory` (^/(workspace|tmp)... <=256)."""
+    if not cwd or not cwd.strip():
+        return '/workspace'
+    cleaned = cwd.strip()
+    if cleaned.startswith('/mnt/user-data/workspace'):
+        suffix = cleaned[len('/mnt/user-data/workspace'):]
+        cleaned = '/workspace' + suffix
+    if len(cleaned) > 256 or _SHELL_ECHO_WORKDIR_RE.fullmatch(cleaned) is None:
+        raise ValueError(f'sandbox-provider-invalid-working-directory:{cleaned}')
+    return cleaned
 
 
 class SandboxFencingRejectedError(SandboxBoundaryError):
@@ -296,25 +329,32 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         max_output_bytes: int = DEFAULT_INLINE_OUTPUT_MAX_BYTES,
     ) -> Dict[str, Any]:
         qid = urlparse.quote(remote_workspace_id, safe='')
+        eff_timeout = max(1, int(timeout_seconds))
+        deadline_at = (datetime.now(timezone.utc) + timedelta(seconds=eff_timeout)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        # Strict alignment with shell-echo/sandbox contract/schemas/exec-request.schema.json (additionalProperties: false)
         body: Dict[str, Any] = {
             'operation_id': operation_id,
             'attempt_id': attempt_id,
+            'fencing_token': int(fencing_token),
             'idempotency_key': idempotency_key,
             'request_digest': request_digest,
+            'deadline_at': deadline_at,
             'expected_generation': int(expected_generation),
-            'fencing_token': int(fencing_token),
-            'argv': ['/bin/sh', '-c', command],
-            'timeout_seconds': int(timeout_seconds),
-            'max_output_bytes': int(max_output_bytes),
+            'command': _to_shell_echo_command_argv(command),
+            'working_directory': _to_shell_echo_working_dir(cwd),
+            'result_retention_seconds': 3600,
+            'capture': {
+                'stdout': True,
+                'stderr': True,
+                'max_bytes': max(1, min(int(max_output_bytes), 8 * 1024 * 1024)),
+            },
         }
-        if cwd:
-            body['cwd'] = cwd
         status, _, data = self._call_json(
             'POST',
             f'/v1/sandboxes/{qid}/exec',
             payload=body,
             extra_headers={'Idempotency-Key': idempotency_key},
-            timeout=max(10.0, float(timeout_seconds) + 10.0),
+            timeout=max(10.0, float(eff_timeout) + 10.0),
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-exec-failed')
         if not isinstance(data, Mapping):
@@ -343,7 +383,8 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         self._raise_for_conflict_or_error(status, data, 'sandbox-operation-lookup-failed')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-operation-response')
-        op_status = str(data.get('status') or 'outcome_unknown')
+        raw_op_status = str(data.get('status') or 'outcome_unknown')
+        op_status = 'completed' if raw_op_status == 'succeeded' else raw_op_status
         out: Dict[str, Any] = {
             'remote_operation_id': str(data.get('operation_id') or remote_operation_id),
             'status': op_status,
@@ -352,10 +393,13 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         raw_res = data.get('exec_result') or data.get('result')
         if isinstance(raw_res, Mapping):
             out['exec'] = normalize_bounded_exec_output(raw_res)
-        elif op_status in ('completed', 'failed') and data.get('has_exec_result'):
+        elif op_status in ('completed', 'failed'):
+            # Per provider-operation schema, exec results live at /v1/operations/{id}/exec-result without a custom flag
             rs, _, rdata = self._call_json('GET', f'/v1/operations/{qop}/exec-result')
-            self._raise_for_conflict_or_error(rs, rdata, 'sandbox-exec-result-lookup-failed')
-            out['exec'] = normalize_bounded_exec_output(rdata)
+            if rs == 200 and isinstance(rdata, Mapping):
+                out['exec'] = normalize_bounded_exec_output(rdata)
+            elif rs != 404:
+                self._raise_for_conflict_or_error(rs, rdata, 'sandbox-exec-result-lookup-failed')
         return out
 
     def cancel_operation(

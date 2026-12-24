@@ -1,0 +1,474 @@
+"""Fail-closed Sandbox egress boundary & logical secret binding registry (DR-14, P0-4).
+
+Zero third-party dependencies (pure Python 3.14+ stdlib).
+Enforces:
+  - Connection-time DNS resolution & IPv4/IPv6/IPv4-mapped-IPv6/NAT64 SSRF filtering.
+  - Socket IP pinning with preserved TLS SNI & certificate hostname verification (anti DNS-rebinding).
+  - Zero redirect following (3xx fails closed) and zero ambient proxy inheritance (`HTTP_PROXY` ignored).
+  - Pre-registered deployment-level `logical_secret_id` bound to `(tenant_id, service_identity, purpose, auth_mode)`,
+    forbidding tenant-supplied `env://`, `file://`, or arbitrary host paths.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import http.client
+import ipaddress
+import json
+import re
+import socket
+import ssl
+import threading
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
+from urllib import parse as urlparse
+
+
+_SAFE_SECRET_ID_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{2,63}\Z')
+_SAFE_SCOPE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}\Z')
+_FORBIDDEN_SECRET_PREFIXES = ('env://', 'file://', 'http://', 'https://', '/', '\\', '~')
+_VALID_PURPOSES = frozenset(('sandbox_api', 'sandbox_cleanup', 'sandbox_health', 'sandbox_blob'))
+_VALID_AUTH_MODES = frozenset(('bearer', 'hmac', 'mtls_client_cert', 'api_key_header'))
+
+_CGNAT_NET = ipaddress.ip_network('100.64.0.0/10')
+_NAT64_NET = ipaddress.ip_network('64:ff9b::/96')
+_CLOUD_METADATA_IPS = frozenset((
+    ipaddress.ip_address('169.254.169.254'),
+    ipaddress.ip_address('100.100.100.200'),
+    ipaddress.ip_address('fd00:ec2::254'),
+))
+
+
+class SandboxEgressError(RuntimeError):
+    """Fail-closed egress policy violation."""
+
+    def __init__(self, code: str, detail: str = '') -> None:
+        self.code = code
+        self.detail = detail
+        super().__init__(f'{code}: {detail}' if detail else code)
+
+
+@dataclass(frozen=True)
+class ResolvedEgressTarget:
+    url: str
+    scheme: str
+    host: str
+    port: int
+    pinned_ip: str
+    path_and_query: str
+
+
+def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address, *, allow_loopback: bool) -> bool:
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return _is_blocked_ip(addr.ipv4_mapped, allow_loopback=allow_loopback)
+        if addr in _NAT64_NET:
+            embedded_v4 = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+            return _is_blocked_ip(embedded_v4, allow_loopback=allow_loopback)
+    if addr in _CLOUD_METADATA_IPS:
+        return True
+    if addr.is_loopback:
+        return not allow_loopback
+    if (
+        addr.is_private
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    ):
+        return True
+    if isinstance(addr, ipaddress.IPv4Address) and addr in _CGNAT_NET:
+        return True
+    return False
+
+
+@dataclass(frozen=True)
+class SafeEgressPolicy:
+    """Explicit deployment-controlled egress policy for remote Sandbox HTTP calls."""
+
+    allowed_schemes: Tuple[str, ...] = ('https',)
+    allowed_hosts: Tuple[str, ...] = ()
+    allowed_ports: Tuple[int, ...] = (443,)
+    allow_public_internet: bool = False
+    allow_loopback_hosts: Tuple[str, ...] = ()
+    max_response_bytes: int = 2 * 1024 * 1024
+    connect_timeout_seconds: float = 5.0
+    read_timeout_seconds: float = 30.0
+
+    def _host_matches_allowlist(self, host_lower: str) -> bool:
+        if not self.allowed_hosts:
+            return self.allow_public_internet
+        for pattern in self.allowed_hosts:
+            pat = pattern.strip().lower()
+            if not pat:
+                continue
+            if pat.startswith('*.'):
+                suffix = pat[1:]  # '.example.com'
+                if host_lower.endswith(suffix) and len(host_lower) > len(suffix):
+                    return True
+            elif host_lower == pat:
+                return True
+        return False
+
+    def validate_and_resolve(
+        self,
+        url: str,
+        *,
+        resolver: Callable[..., Sequence[Tuple[Any, ...]]] = socket.getaddrinfo,
+    ) -> ResolvedEgressTarget:
+        if not isinstance(url, str) or not url.strip():
+            raise SandboxEgressError('egress-invalid-url', 'empty URL')
+        raw = url.strip()
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+            raise SandboxEgressError('egress-invalid-url', 'control characters rejected')
+        parsed = urlparse.urlsplit(raw)
+        scheme = parsed.scheme.lower()
+        if scheme not in tuple(s.lower() for s in self.allowed_schemes):
+            raise SandboxEgressError('egress-scheme-forbidden', f'scheme={scheme!r}')
+        if parsed.username is not None or parsed.password is not None:
+            raise SandboxEgressError('egress-userinfo-forbidden', 'URL credentials are forbidden')
+        if parsed.fragment:
+            raise SandboxEgressError('egress-fragment-forbidden', 'URL fragment rejected')
+        host = (parsed.hostname or '').strip().lower()
+        if not host:
+            raise SandboxEgressError('egress-missing-host', 'hostname required')
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise SandboxEgressError('egress-invalid-port', str(exc)) from exc
+        if port is None:
+            port = 443 if scheme == 'https' else 80
+        if port not in self.allowed_ports:
+            raise SandboxEgressError('egress-port-forbidden', f'port={port}')
+
+        allow_loopback = host in tuple(h.strip().lower() for h in self.allow_loopback_hosts)
+        if not allow_loopback and not self._host_matches_allowlist(host):
+            raise SandboxEgressError('egress-host-not-allowlisted', f'host={host}')
+
+        # Direct IP literal check or DNS resolution check (all returned IPs must pass!)
+        resolved_ips: list[str] = []
+        try:
+            literal_ip = ipaddress.ip_address(host)
+        except ValueError:
+            literal_ip = None
+
+        if literal_ip is not None:
+            if _is_blocked_ip(literal_ip, allow_loopback=allow_loopback):
+                raise SandboxEgressError('egress-ip-blocked', f'ip={literal_ip}')
+            resolved_ips.append(str(literal_ip))
+        else:
+            try:
+                infos = resolver(host, port, type=socket.SOCK_STREAM)
+            except OSError as exc:
+                raise SandboxEgressError('egress-dns-resolution-failed', str(exc)) from exc
+            if not infos:
+                raise SandboxEgressError('egress-dns-empty', f'host={host}')
+            for info in infos:
+                sockaddr = info[4]
+                if not sockaddr:
+                    continue
+                ip_str = str(sockaddr[0]).split('%', 1)[0]
+                try:
+                    addr = ipaddress.ip_address(ip_str)
+                except ValueError as exc:
+                    raise SandboxEgressError('egress-dns-invalid-ip', ip_str) from exc
+                if _is_blocked_ip(addr, allow_loopback=allow_loopback):
+                    raise SandboxEgressError('egress-ip-blocked', f'host={host} resolved_ip={addr}')
+                if str(addr) not in resolved_ips:
+                    resolved_ips.append(str(addr))
+            if not resolved_ips:
+                raise SandboxEgressError('egress-dns-empty', f'host={host}')
+
+        path = parsed.path or '/'
+        if parsed.query:
+            path = f'{path}?{parsed.query}'
+        return ResolvedEgressTarget(
+            url=raw,
+            scheme=scheme,
+            host=host,
+            port=port,
+            pinned_ip=resolved_ips[0],
+            path_and_query=path,
+        )
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection that dials an exact pinned IP with separate connect & read timeouts and preserved SNI."""
+
+    def __init__(
+        self,
+        *,
+        host: str,
+        port: int,
+        pinned_ip: str,
+        connect_timeout: float,
+        read_timeout: float,
+        context: ssl.SSLContext,
+    ) -> None:
+        super().__init__(host, port=port, timeout=read_timeout, context=context)
+        self._pinned_ip = pinned_ip
+        self._sni_host = host
+        self._connect_timeout = float(connect_timeout)
+        self._read_timeout = float(read_timeout)
+
+    def connect(self) -> None:
+        raw_sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
+        try:
+            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self._sni_host)
+            self.sock.settimeout(self._read_timeout)
+        except Exception:
+            raw_sock.close()
+            raise
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """HTTP connection that dials an exact pinned IP with separate connect & read timeouts."""
+
+    def __init__(
+        self,
+        *,
+        host: str,
+        port: int,
+        pinned_ip: str,
+        connect_timeout: float,
+        read_timeout: float,
+    ) -> None:
+        super().__init__(host, port=port, timeout=read_timeout)
+        self._pinned_ip = pinned_ip
+        self._connect_timeout = float(connect_timeout)
+        self._read_timeout = float(read_timeout)
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
+        self.sock.settimeout(self._read_timeout)
+
+
+class PinnedEgressHttpClient:
+    """Zero-proxy, zero-redirect, IP-pinned HTTP(S) client enforcing `SafeEgressPolicy`."""
+
+    def __init__(
+        self,
+        policy: SafeEgressPolicy,
+        *,
+        resolver: Callable[..., Sequence[Tuple[Any, ...]]] = socket.getaddrinfo,
+        ssl_context: Optional[ssl.SSLContext] = None,
+    ) -> None:
+        self._policy = policy
+        self._resolver = resolver
+        self._ssl_context = ssl_context or ssl.create_default_context()
+
+    def request_bytes(
+        self,
+        method: str,
+        url: str,
+        *,
+        body: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        timeout: Optional[float] = None,
+    ) -> Tuple[int, Dict[str, str], bytes]:
+        target = self._policy.validate_and_resolve(url, resolver=self._resolver)
+        read_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
+        connect_timeout = min(float(self._policy.connect_timeout_seconds), read_timeout)
+        authority_host = f'[{target.host}]' if ':' in target.host and not target.host.startswith('[') else target.host
+        host_header = (
+            authority_host
+            if (target.scheme == 'https' and target.port == 443) or (target.scheme == 'http' and target.port == 80)
+            else f'{authority_host}:{target.port}'
+        )
+        req_headers: Dict[str, str] = {
+            'Host': host_header,
+            'User-Agent': 'Veronica-Sandbox-Egress/1.0',
+            'Accept-Encoding': 'identity',
+        }
+        if headers:
+            for k, v in headers.items():
+                if k.lower() == 'host':
+                    continue
+                req_headers[str(k)] = str(v)
+        if body is not None and 'Content-Length' not in {k.title() for k in req_headers}:
+            req_headers['Content-Length'] = str(len(body))
+
+        if target.scheme == 'https':
+            conn: http.client.HTTPConnection = _PinnedHTTPSConnection(
+                host=target.host,
+                port=target.port,
+                pinned_ip=target.pinned_ip,
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
+                context=self._ssl_context,
+            )
+        else:
+            conn = _PinnedHTTPConnection(
+                host=target.host,
+                port=target.port,
+                pinned_ip=target.pinned_ip,
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
+            )
+        try:
+            conn.request(method.upper(), target.path_and_query, body=body, headers=req_headers)
+            resp = conn.getresponse()
+            status = int(resp.status)
+            resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+            if 300 <= status < 400:
+                raise SandboxEgressError('egress-redirect-forbidden', f'status={status}')
+            raw = resp.read(self._policy.max_response_bytes + 1)
+            if len(raw) > self._policy.max_response_bytes:
+                raise SandboxEgressError('egress-response-too-large', f'max={self._policy.max_response_bytes}')
+            return status, resp_headers, raw
+        finally:
+            conn.close()
+
+    def request_json(
+        self,
+        method: str,
+        url: str,
+        *,
+        payload: Optional[Mapping[str, Any]] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        timeout: Optional[float] = None,
+    ) -> Tuple[int, Dict[str, str], Any]:
+        req_headers = dict(headers or {})
+        body_bytes: Optional[bytes] = None
+        if payload is not None:
+            body_bytes = json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+            req_headers.setdefault('Content-Type', 'application/json')
+        req_headers.setdefault('Accept', 'application/json')
+        status, resp_headers, raw = self.request_bytes(
+            method, url, body=body_bytes, headers=req_headers, timeout=timeout
+        )
+        if not raw:
+            return status, resp_headers, None
+        try:
+            parsed = json.loads(raw.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SandboxEgressError('egress-invalid-json-response', str(exc)) from exc
+        return status, resp_headers, parsed
+
+
+# ── Pre-Registered Logical Secret Binding Registry (DR-14) ──────────────────
+
+def validate_logical_secret_id(secret_id: object) -> str:
+    """Validate logical secret reference ID, rejecting env://, file://, host paths, and raw tokens."""
+    if not isinstance(secret_id, str) or not secret_id.strip():
+        raise ValueError('sandbox-invalid-logical-secret-id')
+    cleaned = secret_id.strip()
+    lower = cleaned.lower()
+    if any(lower.startswith(prefix) for prefix in _FORBIDDEN_SECRET_PREFIXES) or '..' in cleaned:
+        raise ValueError('sandbox-forbidden-secret-reference-scheme')
+    if _SAFE_SECRET_ID_RE.fullmatch(cleaned) is None:
+        raise ValueError('sandbox-invalid-logical-secret-id')
+    return cleaned
+
+
+@dataclass(frozen=True)
+class _BoundSecretEntry:
+    logical_secret_id: str
+    tenant_id: str
+    service_identity: str
+    purpose: str
+    auth_mode: str
+    secret_value: str
+
+
+class LogicalSecretRegistry:
+    """Deployment-admin pre-registered logical secret store implementing `SecretRefPort`.
+
+    Tenants and users only reference `logical_secret_id`. Secret material is strictly bound
+    to `(tenant_id, service_identity, purpose, auth_mode)` so a compromised or re-pointed
+    connection can never replay a credential against another target or purpose.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._entries: Dict[str, _BoundSecretEntry] = {}
+
+    def register_secret(
+        self,
+        logical_secret_id: str,
+        *,
+        tenant_id: str,
+        service_identity: str,
+        purpose: str,
+        auth_mode: str,
+        secret_value: str,
+    ) -> Dict[str, Any]:
+        sid = validate_logical_secret_id(logical_secret_id)
+        if not isinstance(tenant_id, str) or _SAFE_SCOPE_RE.fullmatch(tenant_id) is None:
+            raise ValueError('sandbox-secret-invalid-tenant-id')
+        if not isinstance(service_identity, str) or _SAFE_SCOPE_RE.fullmatch(service_identity) is None:
+            raise ValueError('sandbox-secret-invalid-service-identity')
+        if purpose not in _VALID_PURPOSES:
+            raise ValueError(f'sandbox-secret-invalid-purpose:{purpose}')
+        if auth_mode not in _VALID_AUTH_MODES:
+            raise ValueError(f'sandbox-secret-invalid-auth-mode:{auth_mode}')
+        if not isinstance(secret_value, str) or not secret_value:
+            raise ValueError('sandbox-secret-empty-value')
+        entry = _BoundSecretEntry(
+            logical_secret_id=sid,
+            tenant_id=tenant_id,
+            service_identity=service_identity,
+            purpose=purpose,
+            auth_mode=auth_mode,
+            secret_value=secret_value,
+        )
+        with self._lock:
+            self._entries[sid] = entry
+        return self.describe_secret(sid)
+
+    def revoke_secret(self, logical_secret_id: str) -> bool:
+        sid = validate_logical_secret_id(logical_secret_id)
+        with self._lock:
+            return self._entries.pop(sid, None) is not None
+
+    def describe_secret(self, logical_secret_id: str) -> Dict[str, Any]:
+        sid = validate_logical_secret_id(logical_secret_id)
+        with self._lock:
+            entry = self._entries.get(sid)
+        if entry is None:
+            raise KeyError(f'sandbox-secret-not-found:{sid}')
+        return {
+            'logical_secret_id': entry.logical_secret_id,
+            'tenant_id': entry.tenant_id,
+            'service_identity': entry.service_identity,
+            'purpose': entry.purpose,
+            'auth_mode': entry.auth_mode,
+        }
+
+    def list_secret_metadata(self, *, tenant_id: Optional[str] = None) -> list[Dict[str, Any]]:
+        with self._lock:
+            entries = list(self._entries.values())
+        out: list[Dict[str, Any]] = []
+        for entry in entries:
+            if tenant_id is not None and entry.tenant_id != tenant_id:
+                continue
+            out.append({
+                'logical_secret_id': entry.logical_secret_id,
+                'tenant_id': entry.tenant_id,
+                'service_identity': entry.service_identity,
+                'purpose': entry.purpose,
+                'auth_mode': entry.auth_mode,
+            })
+        return sorted(out, key=lambda x: x['logical_secret_id'])
+
+    def resolve_secret(
+        self,
+        logical_secret_id: str,
+        *,
+        tenant_id: str,
+        service_identity: str,
+        purpose: str,
+        auth_mode: str,
+    ) -> str:
+        sid = validate_logical_secret_id(logical_secret_id)
+        with self._lock:
+            entry = self._entries.get(sid)
+        if entry is None:
+            raise PermissionError(f'sandbox-secret-not-found:{sid}')
+        if (
+            entry.tenant_id != tenant_id
+            or entry.service_identity != service_identity
+            or entry.purpose != purpose
+            or entry.auth_mode != auth_mode
+        ):
+            raise PermissionError('sandbox-secret-binding-mismatch')
+        return entry.secret_value

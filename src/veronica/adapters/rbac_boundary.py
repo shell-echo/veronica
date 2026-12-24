@@ -80,6 +80,16 @@ ALL_RBAC_PERMISSIONS: FrozenSet[str] = frozenset((
     'agent:grant:write',
     'agent:turn:execute',
     'agent:audit',
+    'sandbox:provider:manage',
+    'sandbox:catalog:discover',
+    'sandbox:use',
+    'sandbox:exec',
+    'sandbox:files:write',
+    'sandbox:cleanup',
+    'sandbox:observe',
+    'sandbox:takeover',
+    'sandbox:web_preview:view',
+    'sandbox:web_preview:interact',
 ))
 
 RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
@@ -90,6 +100,7 @@ RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
         'module:audit',
         'agent:grant:read',
         'agent:audit',
+        'sandbox:catalog:discover',
     )),
     'workorder_operator': frozenset((
         'workorder:read',
@@ -107,6 +118,12 @@ RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
         'agent:turn:execute',
         'module:invoke',
         'agent:audit',
+        'sandbox:catalog:discover',
+        'sandbox:use',
+        'sandbox:exec',
+        'sandbox:files:write',
+        'sandbox:observe',
+        'sandbox:takeover',
     )),
     'tenant_admin': ALL_RBAC_PERMISSIONS,
 }

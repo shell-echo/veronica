@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from veronica.adapters.sandbox_file_ops import prepare_request
 from veronica.adapters.tool_result_store import ToolResultRef, ToolResultStore
 from veronica.adapters.llm_provider_boundary import LlmToolDefinition
+from veronica.sandbox_contract import normalize_bounded_exec_output
 from veronica.adapters.sandbox_boundary import (
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
@@ -906,15 +907,33 @@ def build_autonomous_tool_dispatcher(
                         cwd=cwd,
                         timeout_seconds=timeout_sec,
                     )
-                    inner = res.get('exec', {})
-                    r = inner.get('result', {}) if isinstance(inner, dict) else {}
+                    inner = res.get('exec') if isinstance(res, dict) else None
+                    r = inner.get('result') if isinstance(inner, dict) else None
+                    normalized = normalize_bounded_exec_output(
+                        r,
+                        max_inline_bytes=1024 * 1024,
+                        source_truncated=bool(
+                            (isinstance(r, dict) and r.get('truncated'))
+                            or (isinstance(inner, dict) and inner.get('truncated'))
+                        ),
+                    )
+                    if normalized.get('status') == 'outcome_unknown':
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': normalized.get('error') or 'sandbox-exec-invalid-result',
+                            'outcome': 'unknown',
+                        })
                     return _capture_command({
-                        'ok': int(r.get('exit_code', 0)) == 0,
-                        'exit_code': int(r.get('exit_code', 0)),
+                        'ok': normalized['ok'],
+                        'exit_code': normalized['exit_code'],
+                        'timed_out': normalized.get('timed_out', False),
                         'capability': inner.get('capability', cap) if isinstance(inner, dict) else cap,
-                        'stdout': r.get('stdout', ''),
-                        'stderr': r.get('stderr', ''),
-                    }, bool(r.get('truncated') or inner.get('truncated')))
+                        'stdout': normalized['stdout'],
+                        'stderr': normalized['stderr'],
+                        'output_complete': normalized['output_complete'],
+                        'retained_bytes': normalized['retained_bytes'],
+                        'total_bytes': normalized['total_bytes'],
+                    }, bool(normalized['source_truncated'] or normalized['truncated']))
 
                 if tool_name == 'sandbox_python':
                     code = args.get('code')
@@ -922,14 +941,35 @@ def build_autonomous_tool_dispatcher(
                         return _attach_replan_hint({'ok': False, 'error': 'sandbox-python-empty-code'})
                     timeout_sec = args.get('timeout_seconds', 30)
                     res = sandbox_ops['python'](code=code, timeout_seconds=timeout_sec)
-                    inner = res.get('python', {}) if isinstance(res, dict) else {}
+                    inner = res.get('python') if isinstance(res, dict) else None
+                    if not isinstance(inner, dict) or not inner:
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-python-invalid-result',
+                            'outcome': 'unknown',
+                        })
+                    raw_timed_out = inner.get('timed_out', False)
+                    if type(raw_timed_out) is not bool:
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-python-invalid-result',
+                            'outcome': 'unknown',
+                        })
+                    raw_stdout = inner.get('stdout', '')
+                    raw_stderr = inner.get('stderr', '')
+                    if not isinstance(raw_stdout, str) or not isinstance(raw_stderr, str):
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-python-invalid-result',
+                            'outcome': 'unknown',
+                        })
                     return _capture_command({
-                        'ok': inner.get('error') is None and not bool(inner.get('timed_out', False)),
-                        'stdout': inner.get('stdout', ''),
-                        'stderr': inner.get('stderr', ''),
+                        'ok': inner.get('error') is None and not raw_timed_out,
+                        'stdout': raw_stdout,
+                        'stderr': raw_stderr,
                         'result': inner.get('result') or '',
                         'error': inner.get('error'),
-                        'timed_out': bool(inner.get('timed_out', False)),
+                        'timed_out': raw_timed_out,
                     }, bool(inner.get('truncated')))
 
                 if tool_name == 'sandbox_list_files':

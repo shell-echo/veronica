@@ -109,11 +109,51 @@ export interface ArtifactRenderer {
   render: (ctx: { artifact: ArtifactRenderCandidate; locale: StudioLocale }) => ReactNode;
 }
 
+/**
+ * Minimal enum-only routing metadata passed to inspector panel `match()` functions.
+ * Never carries raw tool stdout, command text, tickets, signed URLs, or prompt prose.
+ */
+export interface WorkspaceInspectorMatchContext {
+  activeSkillCategory: SkillCategory | null;
+  enabledCapabilityProfiles: readonly string[];
+  activeToolKinds: readonly string[];
+  artifactMediaTypes: readonly string[];
+  hasActiveLiveSession: boolean;
+}
+
+/**
+ * Compute deterministic keep-alive cache key enforcing session/binding/auth isolation.
+ * Any change to tenant, principal, session, binding revision, or auth generation forces immediate unmount.
+ */
+export function buildInspectorKeepAliveKey(parts: {
+  tenantId: string;
+  principalId: string;
+  sessionId: string;
+  bindingRev: number;
+  authGen: number;
+  panelId: string;
+}): string {
+  return [
+    parts.tenantId,
+    parts.principalId,
+    parts.sessionId,
+    String(parts.bindingRev),
+    String(parts.authGen),
+    parts.panelId,
+  ].join('::');
+}
+
 export interface WorkspaceInspectorPanel {
   id: string;
   label: LocalizedText;
   /** Required tenant or platform permission key to mount this panel (fail-closed). */
   permission: string;
+  /** Optional priority matcher over minimal enum metadata only (no raw secrets/stdout). */
+  match?: (ctx: WorkspaceInspectorMatchContext) => number;
+  /** Keep panel alive across tab switches within the exact same (tenant, principal, session, bindingRev, authGen). */
+  keepAlive?: boolean;
+  /** Optional cleanup hook invoked immediately on session switch, permission revoke, or logout. */
+  onEvict?: () => void;
   render: (ctx: {
     sessionId: string;
     activeSkill: WorkspaceSkill | null;

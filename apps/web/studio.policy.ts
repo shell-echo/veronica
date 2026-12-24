@@ -15,6 +15,8 @@ export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
   'sandbox_write_file',
   'sandbox_str_replace',
   'present_files',
+  'sandbox_takeover',
+  'sandbox_web_preview_interact',
 ];
 
 export const HITL_APPROVED_HEADER = 'x-studio-hitl-approved';
@@ -28,6 +30,25 @@ export function resolveHitlApprovalTools(envOverride?: string): string[] {
           .filter(Boolean)
       : [];
   return Array.from(new Set([...DEFAULT_HITL_APPROVAL_TOOLS, ...EXTENSION_HITL_APPROVAL_TOOLS, ...extraFromEnv]));
+}
+
+export const SANDBOX_OPERATION_HITL_MAP: Readonly<Record<string, string>> = {
+  'sandbox.exec': 'sandbox_exec',
+  'sandbox.code.execute': 'sandbox_python',
+  'sandbox.files.write': 'sandbox_write_file',
+  'sandbox.files.replace': 'sandbox_str_replace',
+  'sandbox.artifacts.present': 'present_files',
+  'sandbox.takeover': 'sandbox_takeover',
+  'sandbox.web_preview.interact': 'sandbox_web_preview_interact',
+};
+
+function resolveGatedIdentifier(raw: string, gatedSet: ReadonlySet<string>): string | null {
+  const key = raw.trim();
+  if (!key) return null;
+  if (gatedSet.has(key)) return key;
+  const mappedLegacy = SANDBOX_OPERATION_HITL_MAP[key];
+  if (mappedLegacy && gatedSet.has(mappedLegacy)) return mappedLegacy;
+  return null;
 }
 
 export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [
@@ -73,8 +94,17 @@ export function findGatedToolsInPayload(
   }
   if (Array.isArray(body.allowed_tools)) {
     for (const item of body.allowed_tools) {
-      if (typeof item === 'string' && gatedSet.has(item)) {
-        requested.add(item);
+      if (typeof item === 'string') {
+        const matched = resolveGatedIdentifier(item, gatedSet);
+        if (matched) requested.add(matched);
+      }
+    }
+  }
+  if (Array.isArray(body.allowed_operations)) {
+    for (const item of body.allowed_operations) {
+      if (typeof item === 'string') {
+        const matched = resolveGatedIdentifier(item, gatedSet);
+        if (matched) requested.add(matched);
       }
     }
   }
@@ -85,9 +115,19 @@ export function findGatedToolsInPayload(
         const directName = typeof rec.name === 'string' ? rec.name : undefined;
         const fnRec = rec.function && typeof rec.function === 'object' ? (rec.function as Record<string, unknown>) : null;
         const fnName = fnRec && typeof fnRec.name === 'string' ? fnRec.name : undefined;
-        const name = directName ?? fnName;
-        if (name && gatedSet.has(name)) {
-          requested.add(name);
+        const opId =
+          typeof rec.operation_id === 'string'
+            ? rec.operation_id
+            : typeof rec.x_veronica_operation_id === 'string'
+              ? rec.x_veronica_operation_id
+              : fnRec && typeof fnRec.operation_id === 'string'
+                ? fnRec.operation_id
+                : undefined;
+        for (const candidate of [directName, fnName, opId]) {
+          if (candidate) {
+            const matched = resolveGatedIdentifier(candidate, gatedSet);
+            if (matched) requested.add(matched);
+          }
         }
       }
     }
@@ -111,7 +151,8 @@ export function findGatedToolsForTenantRoute(
 
   // Direct B08 module invocation: /modules/{module_dir}/invoke
   if (segments.length === 3 && segments[0] === 'modules' && segments[2] === 'invoke') {
-    return gatedSet.has(segments[1]) ? [segments[1]] : [];
+    const matched = resolveGatedIdentifier(segments[1], gatedSet);
+    return matched ? [matched] : [];
   }
 
   // Tenant MCP JSON-RPC endpoint: /mcp (single request or JSON-RPC batch array)
@@ -124,8 +165,9 @@ export function findGatedToolsForTenantRoute(
       if (rec.method !== 'tools/call') continue;
       const params = rec.params && typeof rec.params === 'object' ? (rec.params as Record<string, unknown>) : null;
       const toolName = params && typeof params.name === 'string' ? params.name.trim() : '';
-      if (toolName && gatedSet.has(toolName)) {
-        requested.add(toolName);
+      const matched = resolveGatedIdentifier(toolName, gatedSet);
+      if (matched) {
+        requested.add(matched);
       }
     }
     return Array.from(requested);
@@ -139,11 +181,13 @@ export function findGatedToolsForTenantRoute(
     segments[3] === 'sandbox' &&
     segments[4] === 'exec'
   ) {
-    return gatedSet.has('sandbox_exec') ? ['sandbox_exec'] : [];
+    const matched = resolveGatedIdentifier('sandbox.exec', gatedSet);
+    return matched ? [matched] : [];
   }
 
   if (segments[0] === 'agent' && segments[1] === 'sessions' && segments[3] === 'uploads') {
-    return gatedSet.has('sandbox_write_file') ? ['sandbox_write_file'] : [];
+    const matched = resolveGatedIdentifier('sandbox.files.write', gatedSet);
+    return matched ? [matched] : [];
   }
 
   // Direct sandbox file write: /agent/sessions/{sid}/sandbox/files
@@ -154,7 +198,24 @@ export function findGatedToolsForTenantRoute(
     segments[3] === 'sandbox' &&
     segments[4] === 'files'
   ) {
-    return gatedSet.has('sandbox_write_file') ? ['sandbox_write_file'] : [];
+    const matched = resolveGatedIdentifier('sandbox.files.write', gatedSet);
+    return matched ? [matched] : [];
+  }
+
+  // Direct computer live takeover: /agent/sessions/{sid}/computer/connections (access_mode === 'control')
+  if (
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'computer' &&
+    segments[4] === 'connections' &&
+    body &&
+    typeof body === 'object' &&
+    !Array.isArray(body) &&
+    (body as Record<string, unknown>).access_mode === 'control'
+  ) {
+    const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
+    return matched ? [matched] : [];
   }
 
   // Agent turns (sync, stream, and legacy tool-turns) & OpenAI proxy routes

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  Blocks,
   GitBranch,
   Plus,
   ArrowUp,
@@ -2337,6 +2339,13 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                 <SidebarMenuItem>
                   <SidebarMenuButton isActive={leftRailTab === 'skills'} onClick={() => setLeftRailTab('skills')}>
                     <LayoutGrid /><span>{t('workspace.skillsHubTab', { count: studioConfig.skills.length })}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <Link href="/capabilities">
+                      <Blocks /><span>{t('shell.nav.capabilities')}</span>
+                    </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

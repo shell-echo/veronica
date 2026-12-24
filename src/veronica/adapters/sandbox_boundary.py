@@ -951,6 +951,9 @@ class ShellEchoSandboxAdapter:
         )
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
+        result_obj = data.get('result')
+        if not isinstance(result_obj, dict) or type(result_obj.get('exit_code')) is not int:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
         out = dict(data)
         if resp_headers.get('etag'):
             out['etag'] = resp_headers['etag']
@@ -1713,10 +1716,12 @@ class ShellEchoSandboxAdapter:
         rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
         path = f'/composable/recordings/{urllib.parse.quote(rid, safe="")}/video'
         req_headers = {
-            'Authorization': f'Bearer {self._bearer_token}',
             'Accept': 'video/webm, application/octet-stream',
             'Accept-Encoding': 'identity',
+            'User-Agent': 'Veronica-Sandbox-Boundary/1.0',
         }
+        if self._bearer_token:
+            req_headers['Authorization'] = f'Bearer {self._bearer_token}'
         req = urllib.request.Request(f'{self._base_url}{path}', headers=req_headers, method='GET')
         dest_dir = os.path.dirname(os.path.abspath(dest_path)) or '.'
         os.makedirs(dest_dir, exist_ok=True)

@@ -25,7 +25,7 @@ class DeliveryLimitsTest(unittest.TestCase):
         original = '好' * 20000 + 'END'
         dispatch = build_autonomous_tool_dispatcher(
             sandbox_ops={'exec': lambda **kw: {'exec': {'result': {
-                'stdout': original, 'stderr': 'e' * 17000, 'truncated': True}}}},
+                'exit_code': 0, 'stdout': original, 'stderr': 'e' * 17000, 'truncated': True}}}},
             enable_sandbox=True, result_store=store.session('t', 'p', 's'),
             on_plan_update=dict, fallback_executor=self.fail)
         result = dispatch('sandbox_exec', {'command': 'run'})

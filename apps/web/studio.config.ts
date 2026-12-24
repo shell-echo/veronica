@@ -32,6 +32,13 @@ const studioConfig = applyStudioExtension(
         scope: 'workspace',
       },
       {
+        id: 'capabilities',
+        href: '/capabilities',
+        label: 'Capabilities',
+        description: 'Governed capability catalog for Skills, Tools & Integrations, Sandboxes, and Extensions',
+        scope: 'workspace',
+      },
+      {
         id: 'admin',
         href: '/admin',
         label: 'Control Plane',

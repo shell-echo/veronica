@@ -102,7 +102,7 @@ class SandboxBrowserCdpTests(unittest.TestCase):
     def test_source_verification_is_not_a_live_browser_handoff(self) -> None:
         body = {'Result': {'code': 403, 'isCaptchaEnabled': True, 'msg': 'hit risk'}}
         executor = build_autonomous_tool_dispatcher(
-            sandbox_ops={'exec': lambda **kw: {'exec': {'result': {'stdout': kw['command']}}},
+            sandbox_ops={'exec': lambda **kw: {'exec': {'result': {'exit_code': 0, 'stdout': kw['command']}}},
                          'python': lambda **kw: {'python': {'result': body}}},
             on_plan_update=lambda p: p, fallback_executor=lambda *a: {}, enable_sandbox=True)
         for response in ('403 111\n' + json.dumps(body), '403 ' + json.dumps(body, indent=2),

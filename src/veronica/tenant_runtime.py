@@ -88,6 +88,7 @@ from veronica.adapters.sandbox_boundary import (
     SandboxObservationPort,
     SandboxRecordingPort,
     SandboxProviderPort,
+    ShellEchoSandboxAdapter,
     build_default_sandbox_provider_from_env,
     derive_sandbox_workspace_id,
     normalize_sandbox_workspace_path,
@@ -96,6 +97,17 @@ from veronica.adapters.sandbox_boundary import (
     validate_sandbox_capability,
     validate_sandbox_segment,
 )
+from veronica.sandbox_contract import (
+    SANDBOX_CAPABILITY_CATALOG,
+    evaluate_sandbox_admission,
+    resolve_capability_ref,
+)
+from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
+from veronica.adapters.sandbox_state_store import (
+    SandboxStateStorePort,
+    SqliteSandboxStateStore,
+)
+from veronica.adapters.tool_result_store import InlineBoundedResultRef, ToolResultStore
 from veronica.computer_store import ComputerTimelineStore
 from veronica.computer_replay import (
     build_replay_manifest,
@@ -117,7 +129,6 @@ from veronica import skills
 from veronica.uploads import UploadStore, upload_route
 from veronica.artifact_acceptance import AcceptanceRules
 from veronica.adapters.sandbox_file_ops import execute_file_op
-from veronica.adapters.tool_result_store import ToolResultStore
 from veronica.adapters.sandbox_tools import (
     build_autonomous_tool_dispatcher,
     builtin_planner_tool_definitions,
@@ -410,6 +421,8 @@ class MultiTenantPlatformRuntime:
         extra_modules_roots: Optional[Iterable[Path]] = None,
         llm_provider: Optional[LlmProviderPort] = None,
         sandbox_provider: Optional[SandboxProviderPort] = None,
+        sandbox_state_store: Optional[SandboxStateStorePort] = None,
+        secret_registry: Optional[LogicalSecretRegistry] = None,
         agent_postgres_dsn: Optional[str] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_admin_policy: Optional[PlatformAdminPolicyPort] = None,
@@ -461,6 +474,21 @@ class MultiTenantPlatformRuntime:
         )
         self._sandbox_grants_lock = threading.Lock()
         self._sandbox_session_grants: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {}
+        self._sandbox_bound_sessions: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        self._sandbox_session_network_policies: Dict[Tuple[str, str], str] = {}
+        self._sandbox_state_lock = threading.Lock()
+        self._sandbox_state_db_path = self.data_dir / 'sandbox_state.sqlite'
+        if sandbox_state_store is not None:
+            if not isinstance(sandbox_state_store, SandboxStateStorePort):
+                raise ValueError('multitenant-invalid-sandbox-state-store')
+            self._sandbox_state_store: Optional[SandboxStateStorePort] = sandbox_state_store
+            self._owns_sandbox_state_store = False
+        else:
+            self._sandbox_state_store = None
+            self._owns_sandbox_state_store = True
+        self._secret_registry: LogicalSecretRegistry = (
+            secret_registry if secret_registry is not None else LogicalSecretRegistry()
+        )
         if type(delivery_batch_limit) is not int or not 1 <= delivery_batch_limit <= 64:
             raise ValueError('invalid-delivery-limit')
         self._delegation_parent = delegation_parent
@@ -1404,6 +1432,12 @@ class MultiTenantPlatformRuntime:
     ]:
         self._uploads.close()
         self._tool_results.close()
+        if self._owns_sandbox_state_store and self._sandbox_state_store is not None:
+            try:
+                self._sandbox_state_store.close()
+            except Exception:
+                pass
+            self._sandbox_state_store = None
         runtimes = list(self._runtimes.values())
         self._runtimes.clear()
         hosts = list(self._module_hosts.values())
@@ -3662,6 +3696,8 @@ class MultiTenantPlatformRuntime:
         ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
         with self._sandbox_grants_lock:
             tracked_grants = list(self._sandbox_session_grants.pop(key, {}).keys())
+            self._sandbox_bound_sessions.pop(key, None)
+            self._sandbox_session_network_policies.pop(key, None)
             self._computer_auto_frame_ts.pop(key, None)
 
         store = self._get_computer_store(tenant_id)
@@ -4004,6 +4040,231 @@ class MultiTenantPlatformRuntime:
 
         return _observer
 
+    def _mark_session_sandbox_bound(
+        self,
+        tenant_id: str,
+        session_id: str,
+        *,
+        workspace_id: str,
+        network_policy_ref: Optional[str] = None,
+        reset: bool = False,
+    ) -> None:
+        key = (tenant_id, session_id)
+        adapter_kind = (
+            'legacy_composable'
+            if isinstance(self._sandbox_provider, ShellEchoSandboxAdapter)
+            else str(getattr(self._sandbox_provider, 'adapter_kind', 'neutral_http'))
+        )
+        if adapter_kind not in ('legacy_composable', 'shell_echo_provider', 'neutral_http'):
+            adapter_kind = 'legacy_composable'
+        guarantee_tier = str(getattr(self._sandbox_provider, 'guarantee_tier', 'single_dispatch_attempt'))
+        if guarantee_tier not in ('single_dispatch_attempt', 'reconcilable_exec', 'durable_dedup_exec'):
+            guarantee_tier = 'single_dispatch_attempt'
+        fencing_proven = bool(getattr(self._sandbox_provider, 'endpoint_fencing_proven', False))
+        store = self._get_sandbox_state_store(create=True)
+        assert store is not None
+        existing_db = store.get_binding(tenant_id=tenant_id, session_id=session_id)
+        eff_np = (
+            network_policy_ref
+            if network_policy_ref is not None
+            else (existing_db['network_policy_ref'] if existing_db is not None else '')
+        )
+        if reset or (existing_db is not None and existing_db['state'] in ('revoked', 'workspace_lost')):
+            binding = store.rebind_after_reset(
+                tenant_id=tenant_id,
+                session_id=session_id,
+                connection_id=self._sandbox_provider.provider_name(),
+                connection_revision=1,
+                adapter_kind=adapter_kind,
+                approved_profiles=['workspace'],
+                network_policy_ref=eff_np,
+                guarantee_tier=guarantee_tier,
+                endpoint_fencing_proven=fencing_proven,
+                remote_workspace_id=workspace_id,
+            )
+            store.update_binding_state(
+                tenant_id=tenant_id,
+                session_id=session_id,
+                new_state='active',
+                expected_allocation_gen=binding['allocation_gen'],
+                remote_workspace_id=workspace_id,
+            )
+        elif existing_db is None:
+            binding, _ = store.claim_or_get_binding(
+                tenant_id=tenant_id,
+                session_id=session_id,
+                connection_id=self._sandbox_provider.provider_name(),
+                connection_revision=1,
+                adapter_kind=adapter_kind,
+                approved_profiles=['workspace'],
+                network_policy_ref=eff_np,
+                guarantee_tier=guarantee_tier,
+                endpoint_fencing_proven=fencing_proven,
+                remote_workspace_id=workspace_id,
+            )
+            store.update_binding_state(
+                tenant_id=tenant_id,
+                session_id=session_id,
+                new_state='active',
+                expected_allocation_gen=binding['allocation_gen'],
+                remote_workspace_id=workspace_id,
+            )
+        elif existing_db['state'] != 'active':
+            store.update_binding_state(
+                tenant_id=tenant_id,
+                session_id=session_id,
+                new_state='active',
+                expected_allocation_gen=existing_db['allocation_gen'],
+                remote_workspace_id=workspace_id,
+            )
+        with self._sandbox_grants_lock:
+            existing = self._sandbox_bound_sessions.get(key) or {}
+            self._sandbox_bound_sessions[key] = {
+                'workspace_id': workspace_id,
+                'state': 'bound',
+                'bound_at': existing.get('bound_at', time.time()),
+                'updated_at': time.time(),
+            }
+            if network_policy_ref is not None:
+                self._sandbox_session_network_policies[key] = network_policy_ref
+
+    def _clear_session_sandbox_binding(self, tenant_id: str, session_id: str) -> None:
+        key = (tenant_id, session_id)
+        store = self._get_sandbox_state_store(create=False)
+        if store is not None:
+            existing_db = store.get_binding(tenant_id=tenant_id, session_id=session_id)
+            if existing_db is not None and existing_db['state'] != 'revoked':
+                store.update_binding_state(
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    new_state='revoked',
+                    expected_allocation_gen=existing_db['allocation_gen'],
+                )
+        with self._sandbox_grants_lock:
+            self._sandbox_bound_sessions.pop(key, None)
+            self._sandbox_session_network_policies.pop(key, None)
+
+    def _is_session_sandbox_bound(self, tenant_id: str, session_id: str) -> bool:
+        with self._sandbox_grants_lock:
+            if (tenant_id, session_id) in self._sandbox_bound_sessions:
+                return True
+        store = self._get_sandbox_state_store(create=False)
+        if store is not None:
+            existing_db = store.get_binding(tenant_id=tenant_id, session_id=session_id)
+            if existing_db is not None and existing_db['state'] in ('allocating', 'active', 'workspace_lost'):
+                return True
+        return False
+
+    def _fail_if_session_sandbox_lost(self, tenant_id: str, session_id: str, *, workspace_id: str) -> None:
+        key = (tenant_id, session_id)
+        store = self._get_sandbox_state_store(create=False)
+        persisted = store.get_binding(tenant_id=tenant_id, session_id=session_id) if store is not None else None
+        was_persisted_bound = persisted is not None and persisted['state'] in ('allocating', 'active', 'workspace_lost')
+        with self._sandbox_grants_lock:
+            binding = self._sandbox_bound_sessions.get(key)
+            if binding is not None or was_persisted_bound:
+                if binding is not None:
+                    binding['state'] = 'workspace_lost'
+                    binding['updated_at'] = time.time()
+                else:
+                    self._sandbox_bound_sessions[key] = {
+                        'workspace_id': workspace_id,
+                        'state': 'workspace_lost',
+                        'bound_at': persisted['created_at'] if persisted else time.time(),
+                        'updated_at': time.time(),
+                    }
+                if store is not None and persisted is not None and persisted['state'] != 'workspace_lost':
+                    store.update_binding_state(
+                        tenant_id=tenant_id,
+                        session_id=session_id,
+                        new_state='workspace_lost',
+                        expected_allocation_gen=persisted['allocation_gen'],
+                    )
+                raise SandboxBoundaryError(
+                    409,
+                    'sandbox-workspace-lost',
+                    f'workspace {workspace_id} was lost after binding; explicit reset required',
+                )
+
+    def _get_session_network_policy(self, tenant_id: str, session_id: str) -> Optional[str]:
+        with self._sandbox_grants_lock:
+            if (tenant_id, session_id) in self._sandbox_session_network_policies:
+                return self._sandbox_session_network_policies[(tenant_id, session_id)]
+        store = self._get_sandbox_state_store(create=False)
+        if store is not None:
+            persisted = store.get_binding(tenant_id=tenant_id, session_id=session_id)
+            if persisted is not None and persisted['state'] in ('allocating', 'active', 'workspace_lost'):
+                np_val = persisted.get('network_policy_ref')
+                if isinstance(np_val, str) and np_val:
+                    return np_val
+        return None
+
+    def _build_neutral_sandbox_view(
+        self,
+        tenant_id: str,
+        session_id: str,
+        *,
+        attached: bool,
+        workspace: Optional[Mapping[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        with self._sandbox_grants_lock:
+            binding = dict(self._sandbox_bound_sessions.get((tenant_id, session_id)) or {})
+        if not binding:
+            sbx_store = self._get_sandbox_state_store(create=False)
+            persisted = sbx_store.get_binding(tenant_id=tenant_id, session_id=session_id) if sbx_store is not None else None
+            if persisted is not None and persisted['state'] != 'revoked':
+                binding = dict(persisted)
+        raw_caps: List[str] = []
+        if isinstance(workspace, Mapping):
+            ws_caps = workspace.get('capabilities')
+            if isinstance(ws_caps, list):
+                for item in ws_caps:
+                    if isinstance(item, str):
+                        raw_caps.append(item)
+                    elif isinstance(item, Mapping) and isinstance(item.get('id'), str):
+                        raw_caps.append(item['id'])
+        legacy_slot_map = {
+            'coding': ('exec', 'files', 'code_interpreter'),
+            'full': ('exec', 'files', 'code_interpreter', 'browser', 'observation', 'takeover', 'recording'),
+            'browser': ('browser', 'observation', 'takeover'),
+            'desktop': ('observation', 'takeover', 'recording'),
+        }
+        enabled_profiles: List[str] = []
+        for cap_name in raw_caps:
+            mapped_aliases = legacy_slot_map.get(cap_name, (cap_name,))
+            for alias in mapped_aliases:
+                try:
+                    ref = resolve_capability_ref(alias)
+                except ValueError:
+                    continue
+                if ref.canonical_ref not in enabled_profiles:
+                    enabled_profiles.append(ref.canonical_ref)
+        ws_ref = resolve_capability_ref('workspace').canonical_ref
+        if attached and ws_ref not in enabled_profiles:
+            enabled_profiles.insert(0, ws_ref)
+        binding_state = str(binding.get('state') or '')
+        if binding_state == 'workspace_lost':
+            ws_state = 'workspace_lost'
+        elif attached:
+            ws_state = 'attached'
+        else:
+            ws_state = 'unallocated'
+        adapter_kind = (
+            'legacy_composable'
+            if isinstance(self._sandbox_provider, ShellEchoSandboxAdapter)
+            else str(getattr(self._sandbox_provider, 'adapter_kind', 'custom'))
+        )
+        return {
+            'provider': self._sandbox_provider.provider_name(),
+            'adapter_kind': adapter_kind,
+            'workspace_state': ws_state,
+            'guarantee_tier': str(getattr(self._sandbox_provider, 'guarantee_tier', 'best_effort_ephemeral')),
+            'endpoint_fencing_proven': bool(getattr(self._sandbox_provider, 'endpoint_fencing_proven', False)),
+            'enabled_profiles': enabled_profiles,
+            'available_profile_catalog': sorted(SANDBOX_CAPABILITY_CATALOG.keys()),
+            'logical_roots': ['workspace', 'uploads', 'outputs'],
+        }
+
     def _require_session_for_sandbox(
         self,
         caller_tenant_id: str,
@@ -4013,10 +4274,13 @@ class MultiTenantPlatformRuntime:
         *,
         is_write: bool,
         require_active_grant: bool = False,
+        sandbox_permission: Optional[str] = None,
     ) -> Tuple[str, str]:
         """Authorize tenant/principal RBAC, verify session ownership & active state, and optionally enforce active grant."""
         perm = 'agent:turn:execute' if is_write else 'agent:grant:read'
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, perm)
+        if sandbox_permission is not None and self._effective_tenant_rbac(target_tenant_id) is not None:
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, sandbox_permission)
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         sid = _validate_identifier(session_id, 'session_id')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
@@ -4077,6 +4341,273 @@ class MultiTenantPlatformRuntime:
     def _default_network_policy_ref(self) -> Optional[str]:
         val = getattr(self._sandbox_provider, 'default_network_policy_ref', None)
         return val if isinstance(val, str) and val.strip() else None
+
+    def _get_sandbox_state_store(self, *, create: bool = True) -> Optional[SandboxStateStorePort]:
+        """Lazily open the local Sandbox state store so non-sandbox deployments create zero SQLite files."""
+        with self._sandbox_state_lock:
+            if self._sandbox_state_store is not None:
+                return self._sandbox_state_store
+            if not create and not self._sandbox_state_db_path.is_file():
+                return None
+            self._sandbox_state_store = SqliteSandboxStateStore(self._sandbox_state_db_path)
+            self._owns_sandbox_state_store = True
+            return self._sandbox_state_store
+
+    def get_tenant_capabilities_catalog(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        """Read-only Capability Hub catalog (Stage 2B).
+
+        Invariants:
+          - Strict tenant isolation and per-section RBAC (never leaks unauthorized names/counts).
+          - Zero synchronous external Sandbox HTTP calls on GET (reads local projections & health snapshots only).
+          - Separates backend `SkillPackageRevision` from frontend `WorkspaceSkill` templates.
+          - Deduplicates B08 modules and MCP projections into a single canonical entry per module.
+        """
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+
+        policy = self._effective_tenant_rbac(t_tenant)
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            can_read_modules = 'module:read' in perms
+            can_invoke_modules = 'module:invoke' in perms
+            can_tools = can_read_modules or can_invoke_modules
+            can_skills = 'agent:turn:execute' in perms or 'agent:grant:read' in perms
+            can_sandboxes = 'sandbox:catalog:discover' in perms or 'agent:grant:read' in perms
+            can_manage_sandboxes = 'sandbox:provider:manage' in perms
+            if not (can_tools or can_skills or can_sandboxes):
+                raise PermissionError('rbac-permission-denied:capabilities:catalog')
+        else:
+            can_read_modules = True
+            can_invoke_modules = True
+            can_tools = True
+            can_skills = True
+            can_sandboxes = True
+            can_manage_sandboxes = True
+
+        # 1. Sandboxes section (strictly local projections + TTL-checked health snapshots; ZERO sync remote probes)
+        health_stale_ttl_seconds = 300.0
+        now_ts = time.time()
+        sandbox_section: Dict[str, Any]
+        active_sandbox_profiles: set[str] = set()
+        if can_sandboxes:
+            sbx_store = self._get_sandbox_state_store(create=False)
+            stored_conns = sbx_store.list_connections(tenant_id=t_tenant, include_archived=False) if sbx_store is not None else []
+            conn_entries: List[Dict[str, Any]] = []
+            for conn in stored_conns:
+                # P1-09: Non-admin principals only discover active connections; draft/draining/disabled are admin-only
+                if not can_manage_sandboxes and conn['state'] != 'active':
+                    continue
+                admission = evaluate_sandbox_admission(
+                    guarantee_tier=conn['guarantee_tier'],
+                    endpoint_fencing_proven=conn['endpoint_fencing_proven'],
+                    formal_admitted=(conn['state'] == 'active'),
+                    tenant_explicit_grant=(conn['state'] == 'active'),
+                    adapter_kind=conn['adapter_kind'],
+                )
+                raw_health = str(conn.get('health_status') or 'unknown')
+                checked_at = conn.get('health_checked_at')
+                # P2-02: Enforce snapshot freshness TTL — stale healthy snapshots drop out of dependencies_satisfied
+                if raw_health == 'healthy' and (checked_at is None or (now_ts - float(checked_at)) > health_stale_ttl_seconds):
+                    health_status = 'stale'
+                else:
+                    health_status = raw_health
+                if conn['state'] != 'active' or not admission.business_execution_allowed:
+                    cat_state = 'requires_config_or_approval'
+                elif health_status == 'healthy':
+                    cat_state = 'dependencies_satisfied'
+                elif health_status == 'unhealthy':
+                    cat_state = 'temporarily_unavailable'
+                else:
+                    cat_state = 'discoverable'
+                if cat_state == 'dependencies_satisfied':
+                    active_sandbox_profiles.update(conn.get('approved_profiles') or [])
+                conn_entries.append({
+                    'connection_id': conn['connection_id'],
+                    'version': conn['version'],
+                    'adapter_kind': conn['adapter_kind'],
+                    'guarantee_tier': conn['guarantee_tier'],
+                    'endpoint_fencing_proven': conn['endpoint_fencing_proven'],
+                    'approved_profiles': list(conn.get('approved_profiles') or []),
+                    'state': conn['state'],
+                    'health_status': health_status,
+                    'health_checked_at': checked_at,
+                    'catalog_state': cat_state,
+                    'qualification_level': admission.qualification_level,
+                    'admission_reason': admission.reason,
+                })
+
+            default_configured = bool(self._sandbox_provider.is_configured())
+            default_provider_summary = {
+                'provider_name': self._sandbox_provider.provider_name(),
+                'adapter_kind': (
+                    'legacy_composable'
+                    if isinstance(self._sandbox_provider, ShellEchoSandboxAdapter)
+                    else str(getattr(self._sandbox_provider, 'adapter_kind', 'custom'))
+                ),
+                'configured': default_configured,
+                'catalog_state': 'discoverable' if default_configured else 'requires_config_or_approval',
+                'health_status': 'unknown',
+                'note': 'Read-only local projection; live upstream probes run asynchronously outside GET catalog.',
+            }
+
+            profile_entries: List[Dict[str, Any]] = []
+            for alias, spec in sorted(SANDBOX_CAPABILITY_CATALOG.items()):
+                ref_str = spec.ref.canonical_ref
+                if ref_str in active_sandbox_profiles:
+                    p_state = 'dependencies_satisfied'
+                elif not spec.default_enabled:
+                    p_state = 'requires_config_or_approval'
+                elif default_configured or any(c['state'] == 'active' for c in stored_conns):
+                    p_state = 'discoverable'
+                else:
+                    p_state = 'requires_config_or_approval'
+                profile_entries.append({
+                    'alias': alias,
+                    'canonical_ref': ref_str,
+                    'classification': spec.classification,
+                    'default_enabled': spec.default_enabled,
+                    'required_permissions': list(spec.required_permissions),
+                    'requires_base_workspace': spec.requires_base_workspace,
+                    'catalog_state': p_state,
+                })
+
+            sandbox_section = {
+                'authorized': True,
+                'connections': conn_entries,
+                'default_provider': default_provider_summary,
+                'profiles': profile_entries,
+            }
+        else:
+            sandbox_section = {
+                'authorized': False,
+                'connections': [],
+                'default_provider': None,
+                'profiles': [],
+            }
+
+        # 2. Tools & Integrations section (deduplicated B08 modules + MCP projection; zero unauthorized leaks)
+        tools_section: Dict[str, Any]
+        if can_tools:
+            with self._lease_operation():
+                with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                    self._sync_modules_from_shared(t_tenant)
+                    host, _ = self._get_or_create_module_host(c_tenant, c_principal, t_tenant)
+                    now = self._module_now(t_tenant, advance=False)
+                    raw_mods = host.list_modules(now=now)
+            tool_entries: List[Dict[str, Any]] = []
+            for mod in raw_mods:
+                state_str = str(mod.get('state') or 'unknown')
+                is_enabled = state_str in ('active', 'enabled', 'installed')
+                # Callers with only `module:invoke` (not `module:read`) only see invokable modules
+                if not can_read_modules and not is_enabled:
+                    continue
+                mod_id = str(mod.get('module_id') or mod.get('module_dir') or '')
+                tool_entries.append({
+                    'id': mod_id,
+                    'name': str(mod.get('name') or mod_id),
+                    'version': str(mod.get('version') or ''),
+                    'description': str(mod.get('description') or ''),
+                    'source_kind': 'b08_module',
+                    'exposure_channels': ['b08_module', 'mcp_projection'],
+                    'state': state_str,
+                    'catalog_state': 'dependencies_satisfied' if is_enabled else 'requires_config_or_approval',
+                    'risk_tier': str(mod.get('risk_tier') or 'governed'),
+                })
+            tools_section = {
+                'authorized': True,
+                'deduplicated_mcp_projection': True,
+                'entries': tool_entries,
+            }
+        else:
+            tools_section = {
+                'authorized': False,
+                'deduplicated_mcp_projection': True,
+                'entries': [],
+            }
+
+        # 3. Backend Governed Skills section (strictly separated from frontend WorkspaceSkill templates)
+        skills_section: Dict[str, Any]
+        if can_skills:
+            from veronica import skills as backend_skills
+
+            permitted = self._skill_policy.get(t_tenant, {}) if self._skill_policy is not None else None
+            pkg_entries: List[Dict[str, Any]] = []
+            try:
+                raw_catalog = backend_skills.catalog()
+            except (OSError, PermissionError):
+                raw_catalog = {}
+            # P2-03: Exact tool/profile dependency matching (respecting PG mode disabling present_files)
+            available_skill_tools: set[str] = set()
+            has_exec_profile = (
+                'veronica.sandbox.exec@1.0.0/exec-v1' in active_sandbox_profiles
+                or bool(self._sandbox_provider.is_configured())
+            )
+            has_files_profile = (
+                'veronica.sandbox.files@1.0.0/files-v1' in active_sandbox_profiles
+                or bool(self._sandbox_provider.is_configured())
+            )
+            if has_exec_profile:
+                available_skill_tools.update(('sandbox_exec', 'sandbox_python'))
+            if has_files_profile:
+                available_skill_tools.update(('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'))
+                if self._agent_postgres_dsn is None:
+                    available_skill_tools.add('present_files')
+            for name, spec in sorted(raw_catalog.items()):
+                if permitted is not None and name not in permitted:
+                    continue
+                reqs = list(spec.get('requires') or [])
+                missing_deps = [str(r) for r in reqs if str(r) not in available_skill_tools]
+                if missing_deps:
+                    s_state = 'requires_config_or_approval'
+                else:
+                    s_state = 'dependencies_satisfied'
+                pkg_entries.append({
+                    'name': name,
+                    'version': str(spec.get('version') or ''),
+                    'description': str(spec.get('description') or ''),
+                    'requires': reqs,
+                    'source_kind': 'backend_skill_package_revision',
+                    'catalog_state': s_state,
+                    'missing_dependencies': missing_deps,
+                })
+            skills_section = {
+                'authorized': True,
+                'separation_policy': 'strict_backend_package_only',
+                'governed_packages': pkg_entries,
+            }
+        else:
+            skills_section = {
+                'authorized': False,
+                'separation_policy': 'strict_backend_package_only',
+                'governed_packages': [],
+            }
+
+        return {
+            'tenant_id': t_tenant,
+            'principal_id': c_principal,
+            'read_only': True,
+            'synchronous_remote_probes': False,
+            'sections': {
+                'skills': skills_section,
+                'tools_and_integrations': tools_section,
+                'sandboxes': sandbox_section,
+                'extensions': {
+                    'authorized': True,
+                    'source_kind': 'studio_plugin_registry',
+                    'note': 'UI extensions are registered client-side in StudioPlugin registry.',
+                },
+            },
+            'maturity': _honest_maturity(),
+        }
 
     def list_tenant_sandbox_capabilities(
         self,
@@ -4141,6 +4672,7 @@ class MultiTenantPlatformRuntime:
                 'network_policies': [],
                 'default_network_policy_ref': None,
                 'sandbox': health,
+                'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=False, workspace=None),
                 'maturity': _honest_maturity(),
             }
         network_policies = self._safe_list_network_policies()
@@ -4157,20 +4689,30 @@ class MultiTenantPlatformRuntime:
                 'network_policies': network_policies,
                 'default_network_policy_ref': default_np,
                 'sandbox': health,
+                'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=True, workspace=ws),
                 'maturity': _honest_maturity(),
             }
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                was_bound = self._is_session_sandbox_bound(t_tenant, sid)
+                if was_bound:
+                    with self._sandbox_grants_lock:
+                        b = self._sandbox_bound_sessions.get((t_tenant, sid))
+                        if b is not None:
+                            b['state'] = 'workspace_lost'
+                            b['updated_at'] = time.time()
                 return {
                     'tenant_id': t_tenant,
                     'session_id': sid,
                     'workspace_id': ws_id,
                     'attached': False,
+                    'workspace_lost': was_bound,
                     'workspace': None,
                     'active_grant_ids': tracked_grants,
                     'network_policies': network_policies,
                     'default_network_policy_ref': default_np,
                     'sandbox': health,
+                    'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=False, workspace=None),
                     'maturity': _honest_maturity(),
                 }
             raise
@@ -4227,7 +4769,11 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:use',
         )
+        # Do NOT revoke existing persisted binding before validation & remote creation succeed:
+        # a failed reset must preserve the previous `workspace_lost`/active binding protection!
+        reset_requested = bool((payload or {}).get('reset', False))
         raw_caps = (payload or {}).get('capabilities')
         if raw_caps is None:
             caps = self._default_sandbox_capabilities()
@@ -4267,6 +4813,10 @@ class MultiTenantPlatformRuntime:
                 ws = self._sandbox_provider.inspect_workspace(ws_id)
             else:
                 raise
+        trusted_np = np_ref if np_ref is not None else self._default_network_policy_ref()
+        self._mark_session_sandbox_bound(
+            t_tenant, sid, workspace_id=ws_id, network_policy_ref=trusted_np, reset=reset_requested
+        )
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -4274,6 +4824,7 @@ class MultiTenantPlatformRuntime:
             'created': created,
             'attached': True,
             'workspace': ws,
+            'neutral_view': self._build_neutral_sandbox_view(t_tenant, sid, attached=True, workspace=ws),
             'maturity': _honest_maturity(),
         }
 
@@ -4293,6 +4844,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:use',
         )
         cap = validate_sandbox_capability(capability)
         body = payload or {}
@@ -4303,9 +4855,14 @@ class MultiTenantPlatformRuntime:
             ensured = self._sandbox_provider.ensure_capability(
                 ws_id, cap, access_mode=access_mode, if_match=if_match
             )
+            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 self._sandbox_provider.create_workspace(ws_id, [cap])
+                self._mark_session_sandbox_bound(
+                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                )
                 ensured = self._sandbox_provider.ensure_capability(ws_id, cap, access_mode=access_mode)
             else:
                 raise
@@ -4364,6 +4921,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:exec',
         )
         if not isinstance(payload, dict):
             raise ValueError('sandbox-exec-payload-must-be-object')
@@ -4389,10 +4947,15 @@ class MultiTenantPlatformRuntime:
                 timeout_seconds=timeout_seconds,
                 if_match=payload.get('if_match'),
             )
+            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 init_caps = self._default_sandbox_capabilities() if cap is None else [cap]
                 self._sandbox_provider.create_workspace(ws_id, init_caps)
+                self._mark_session_sandbox_bound(
+                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                )
                 res = self._sandbox_provider.exec_in_workspace(
                     ws_id,
                     command,
@@ -4447,9 +5010,14 @@ class MultiTenantPlatformRuntime:
             grant = self._sandbox_provider.issue_slot_grant(
                 ws_id, cap, access_mode=access_mode, auto_attach=auto_attach
             )
+            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404 and auto_attach:
+                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                self._mark_session_sandbox_bound(
+                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                )
                 grant = self._sandbox_provider.issue_slot_grant(
                     ws_id, cap, access_mode=access_mode, auto_attach=True
                 )
@@ -4527,12 +5095,18 @@ class MultiTenantPlatformRuntime:
         payload: Optional[dict] = None,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            sandbox_permission='sandbox:cleanup',
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         with self._session_control_lock(t_tenant, sid):
             res = self._sandbox_provider.destroy_workspace(ws_id, if_match=(payload or {}).get('if_match'))
             self._uploads.erase(t_tenant, sid)
+        self._clear_session_sandbox_binding(t_tenant, sid)
         key = (t_tenant, sid)
         with self._sandbox_grants_lock:
             tracked_grants = list(self._sandbox_session_grants.get(key, {}).keys())
@@ -5110,6 +5684,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:observe',
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support frame capture')
@@ -5249,6 +5824,9 @@ class MultiTenantPlatformRuntime:
         if type(raw_takeover) is not bool:
             raise ValueError('computer-connection-invalid-takeover')
         takeover = raw_takeover
+        if self._effective_tenant_rbac(t_tenant) is not None:
+            needed_perm = 'sandbox:takeover' if (access_mode == 'control' or takeover) else 'sandbox:observe'
+            self._authorize(caller_tenant_id, caller_principal_id, t_tenant, needed_perm)
         auto_attach = payload.get('auto_attach', True)
         if type(auto_attach) is not bool:
             raise ValueError('computer-connection-invalid-auto-attach')
@@ -5295,8 +5873,10 @@ class MultiTenantPlatformRuntime:
                     control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
                     takeover=takeover,
                 )
+                self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
             except SandboxBoundaryError as exc:
                 if exc.status_code == 404 and auto_attach:
+                    self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                     try:
                         self._sandbox_provider.create_workspace(ws_id, [slot])
                     except SandboxBoundaryError as create_exc:
@@ -5304,6 +5884,9 @@ class MultiTenantPlatformRuntime:
                             self._sandbox_provider.ensure_capability(ws_id, slot)
                         else:
                             raise
+                    self._mark_session_sandbox_bound(
+                        t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                    )
                     conn = self._sandbox_provider.issue_live_connection(
                         ws_id,
                         slot,
@@ -5397,6 +5980,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=(access_mode == 'control'),
+            sandbox_permission=('sandbox:takeover' if (access_mode == 'control' or raw_takeover) else 'sandbox:observe'),
         )
         if not isinstance(self._sandbox_provider, SandboxLiveModeUpdatePort):
             raise SandboxBoundaryError(
@@ -6282,13 +6866,19 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:exec',
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
             res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
+            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 self._sandbox_provider.create_workspace(ws_id, self._default_sandbox_capabilities())
+                self._mark_session_sandbox_bound(
+                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                )
                 res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
             else:
                 raise
@@ -6310,7 +6900,12 @@ class MultiTenantPlatformRuntime:
         path: str = '/mnt/user-data/workspace',
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=False,
+            sandbox_permission='sandbox:use',
         )
         norm_path = normalize_sandbox_workspace_path(path or '/mnt/user-data/workspace')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
@@ -6356,7 +6951,12 @@ class MultiTenantPlatformRuntime:
         max_bytes: int = MAX_FILE_READ_BYTES,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=False,
+            sandbox_permission='sandbox:use',
         )
         norm_path = normalize_sandbox_workspace_path(path)
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
@@ -6384,6 +6984,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:files:write',
         )
         if not isinstance(payload, dict):
             raise ValueError('sandbox-file-payload-must-be-object')
@@ -6417,9 +7018,14 @@ class MultiTenantPlatformRuntime:
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
             written = self._sandbox_provider.write_workspace_file(ws_id, norm_path, content_bytes)
+            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                self._mark_session_sandbox_bound(
+                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                )
                 written = self._sandbox_provider.write_workspace_file(ws_id, norm_path, content_bytes)
             else:
                 raise
@@ -6437,7 +7043,15 @@ class MultiTenantPlatformRuntime:
             raise PermissionError('shared-upload-store-unavailable')
 
         def authorize():
-            self._require_session_for_sandbox(caller, principal, tenant, sid, is_write=True, require_active_grant=True)
+            self._require_session_for_sandbox(
+                caller,
+                principal,
+                tenant,
+                sid,
+                is_write=True,
+                require_active_grant=True,
+                sandbox_permission='sandbox:files:write',
+            )
             self._assert_no_human_control_takeover(tenant, sid)
             with self._lease_agent_runner(caller, principal, tenant) as runner:
                 return runner.get_session(caller_tenant_id=caller, caller_principal_id=principal, session_id=sid,
@@ -6593,6 +7207,12 @@ class MultiTenantPlatformRuntime:
                 return None
             self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                                               is_write=True, require_active_grant=True)
+            # Enforce Veronica's locally trusted session/default policy as upper bound so an untrusted
+            # remote provider cannot widen egress privileges by spoofing workspace.network_policy_ref.
+            local_bound_np = self._get_session_network_policy(target_tenant_id, session_id)
+            local_policy = local_bound_np if local_bound_np is not None else self._default_network_policy_ref()
+            if local_policy is not None and local_policy != research[0]:
+                return None
             try:
                 workspace = self._sandbox_provider.inspect_workspace(
                     derive_sandbox_workspace_id(target_tenant_id, session_id))
@@ -6811,9 +7431,14 @@ class MultiTenantPlatformRuntime:
             ),
         }
 
+        result_ref_handler = (
+            InlineBoundedResultRef()
+            if self._agent_postgres_dsn is not None
+            else self._tool_results.session(t_tenant, caller_principal_id, sid)
+        )
         dispatcher = build_autonomous_tool_dispatcher(
             sandbox_ops=sandbox_ops,
-            result_store=self._tool_results.session(t_tenant, caller_principal_id, sid),
+            result_store=result_ref_handler,
             on_plan_update=dict, load_plan=load_plan,
             fallback_executor=lambda name, args: self.invoke_module(
                 caller_tenant_id,
@@ -10525,6 +11150,18 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_agent_sessions(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/capabilities/catalog
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'capabilities'
+                    and parts[4] == 'catalog'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2]))
                     return
                 # /v1/tenants/<tenant_id>/sandbox/capabilities
                 if (

@@ -227,3 +227,102 @@ class ToolResultRef:
                 final_chunk = self._trim_incomplete_utf8_tail(final_chunk)
             out = _build_page(final_chunk)
         return out
+
+
+class InlineBoundedResultRef:
+    """Multi-replica DR-10/DR-11 inline-only result handler (forbids local-disk spill).
+
+    Never creates local files and never emits a non-shared `result_ref`. Enforces a strict
+    overall serialized JSON UTF-8 byte budget across all payload fields (strings, lists, dicts).
+    """
+
+    @staticmethod
+    def _json_len(obj: dict) -> int:
+        return len(json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+
+    def capture(self, result: dict, *, source_truncated: bool = False, limit: int = 3800) -> dict:
+        from veronica.sandbox_contract import truncate_utf8_bytes
+
+        budget = max(256, int(limit))
+        orig_total_bytes = self._json_len(result)
+        out = dict(result)
+        out['source_truncated'] = bool(source_truncated or out.get('source_truncated', False))
+        out['result_ref'] = None
+        out['truncated'] = bool(out.get('truncated', False))
+        out['output_complete'] = not (out['truncated'] or out['source_truncated'])
+        out['total_bytes'] = orig_total_bytes
+        out['retained_bytes'] = budget
+
+        if self._json_len(out) <= budget and not out['source_truncated']:
+            out['retained_bytes'] = self._json_len(out)
+            return out
+
+        local_cut = False
+        reserved_meta_keys = frozenset((
+            'ok', 'error', 'exit_code', 'timed_out', 'status',
+            'truncated', 'source_truncated', 'output_complete',
+            'retained_bytes', 'total_bytes', 'result_ref',
+        ))
+
+        # Iteratively shrink largest non-meta fields (strings, lists, dicts) until serialized JSON <= budget
+        for _ in range(32):
+            out['truncated'] = bool(local_cut or out.get('truncated', False))
+            out['output_complete'] = not (out['truncated'] or out['source_truncated'])
+            out['retained_bytes'] = budget
+            out['total_bytes'] = orig_total_bytes
+            cur_len = self._json_len(out)
+            if cur_len <= budget:
+                break
+            excess = cur_len - budget
+            candidates = []
+            for k, v in out.items():
+                if k in reserved_meta_keys:
+                    continue
+                v_len = len(json.dumps(v, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+                if v_len > 16:
+                    candidates.append((v_len, k, v))
+            if not candidates:
+                break
+            candidates.sort(reverse=True)
+            _, key, val = candidates[0]
+            local_cut = True
+            if isinstance(val, str):
+                raw_len = len(val.encode('utf-8'))
+                target_bytes = max(0, raw_len - max(excess, raw_len // 2))
+                clipped, _, _ = truncate_utf8_bytes(val, target_bytes)
+                out[key] = clipped
+            elif isinstance(val, list):
+                out[key] = val[: max(0, len(val) // 2)]
+            elif isinstance(val, dict):
+                out[key] = {}
+            else:
+                out[key] = ''
+
+        # Final fail-closed fallback (including oversized `error` strings) so total JSON is ALWAYS <= budget
+        if self._json_len(out) > budget:
+            local_cut = True
+            out = {
+                k: out[k]
+                for k in ('ok', 'error', 'exit_code', 'timed_out', 'status', 'source_truncated')
+                if k in out
+            }
+            out['result_ref'] = None
+            out['truncated'] = True
+            out['output_complete'] = False
+            out['total_bytes'] = orig_total_bytes
+            out['retained_bytes'] = budget
+            if isinstance(out.get('error'), str) and self._json_len(out) > budget:
+                excess = self._json_len(out) - budget
+                err_bytes = len(out['error'].encode('utf-8'))
+                clipped_err, _, _ = truncate_utf8_bytes(out['error'], max(0, err_bytes - excess - 16))
+                out['error'] = clipped_err
+
+        out['truncated'] = bool(local_cut or out.get('truncated', False))
+        out['source_truncated'] = bool(source_truncated or out.get('source_truncated', False))
+        out['output_complete'] = not (out['truncated'] or out['source_truncated'])
+        out['total_bytes'] = orig_total_bytes
+        out['retained_bytes'] = self._json_len(out)
+        return out
+
+    def read(self, result_ref: str, offset: int = 0, limit: int = 2048) -> dict:
+        raise ValueError('tool-result-shared-store-unavailable')

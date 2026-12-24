@@ -472,7 +472,7 @@ test('Native JWKS verifier validates RS256/ES256/EdDSA ID tokens and rejects alg
   );
 });
 
-test('Server-side HITL tool gate detects gated tools across allowed_tools and OpenAI/Veronica tool schemas', () => {
+test('Server-side HITL tool gate detects gated tools across allowed_tools, operation IDs, and OpenAI/Veronica tool schemas', () => {
   assert.deepEqual(
     findGatedToolsInPayload({ allowed_tools: ['safe_tool', 'workspace_search_module'] }, DEFAULT_HITL_APPROVAL_TOOLS),
     ['workspace_search_module'],
@@ -483,6 +483,17 @@ test('Server-side HITL tool gate detects gated tools across allowed_tools and Op
       DEFAULT_HITL_APPROVAL_TOOLS,
     ),
     ['json_policy_eval_module'],
+  );
+  // Operation-ID based HITL mapping prevents renamed/neutral tools from bypassing legacy gates
+  assert.deepEqual(
+    findGatedToolsInPayload(
+      {
+        allowed_operations: ['sandbox.exec', 'sandbox.files.write', 'sandbox.takeover', 'sandbox.web_preview.interact'],
+        tools: [{ type: 'function', function: { name: 'custom_runner', operation_id: 'sandbox.code.execute' } }],
+      },
+      DEFAULT_HITL_APPROVAL_TOOLS,
+    ),
+    ['sandbox_exec', 'sandbox_write_file', 'sandbox_takeover', 'sandbox_web_preview_interact', 'sandbox_python'],
   );
   assert.deepEqual(
     findGatedToolsInPayload({ tools: [{ name: 'safe_read_only' }] }, DEFAULT_HITL_APPROVAL_TOOLS),

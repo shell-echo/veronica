@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Blocks, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText, type StudioNavItem } from '@/plugins/registry';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
@@ -78,6 +78,7 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
 
   const navLabel = (item: StudioNavItem) => {
     if (item.id === 'workspace') return t('shell.nav.workspace');
+    if (item.id === 'capabilities') return t('shell.nav.capabilities');
     if (item.id === 'admin') return t('shell.nav.admin');
     return resolveLocalizedText(item.localizedLabel ?? item.label, locale);
   };
@@ -134,7 +135,12 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
                     if (item.permission && !allPerms.has(item.permission)) {
                       return null;
                     }
-                    const Icon = item.id === 'workspace' ? PanelsTopLeft : Layers2;
+                    const Icon =
+                      item.id === 'workspace'
+                        ? PanelsTopLeft
+                        : item.id === 'capabilities'
+                          ? Blocks
+                          : Layers2;
                     return (
                       <Link
                         key={item.id}

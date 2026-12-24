@@ -6,7 +6,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
-  MessageSquarePlus,
+  MessageCirclePlus,
   CornerDownRight,
   Check,
   Route,
@@ -42,23 +42,24 @@ export function SkillIntakeBar({
   onClearAnswers,
 }: SkillIntakeBarProps) {
   const { t } = useI18n();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const questions = skill.intakeQuestions ?? [];
   if (questions.length === 0) return null;
 
   const selectedCount = Object.values(answers).reduce((acc, arr) => acc + arr.length, 0);
 
   return (
-    <div className="rounded-lg border bg-card/90 px-3 py-2 shadow-2xs">
+    <div className="border-t px-1 pt-2">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
+          aria-expanded={!collapsed}
           onClick={() => setCollapsed((v) => !v)}
           className="inline-flex items-center gap-1.5 text-[11px] font-medium text-foreground"
         >
           <SlidersHorizontal className="size-3 text-muted-foreground" />
           <span>
-            {t('workspace.intakeTitle', { skill: resolveLocalizedText(skill.name, locale) })}
+            {t('workspace.intakeTitle')}
           </span>
           {selectedCount > 0 && (
             <Badge variant="secondary" className="h-4 px-1.5 font-mono text-[9px]">
@@ -253,25 +254,25 @@ export function FollowUpBar({
   }
 
   return (
-    <div className="ml-10 space-y-2.5 rounded-xl border border-border/80 bg-muted/30 px-3.5 py-2.5">
+    <div className="space-y-2.5 pt-1">
       {parsedFollowUps.map((block, bIdx) => (
         <div key={bIdx} className="space-y-1.5">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-            <MessageSquarePlus className="size-3.5 text-primary" />
+            <MessageCirclePlus className="size-3.5 text-primary" />
             <span>{block.question || t('workspace.followUpClarificationTitle')}</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {block.options.map((opt, oIdx) => (
-              <button
+              <Button variant="outline" size="sm"
                 key={oIdx}
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelectFollowUp(opt)}
-                className="inline-flex items-center gap-1 rounded-full border bg-background px-2.5 py-1 text-[11px] text-foreground transition-colors hover:border-foreground/40 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal wrap-anywhere"
               >
                 <CornerDownRight className="size-3 text-muted-foreground" />
                 {opt}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -285,16 +286,16 @@ export function FollowUpBar({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {skillFollowUps.map((text, idx) => (
-              <button
+              <Button variant="outline" size="sm"
                 key={idx}
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelectFollowUp(text)}
-                className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-card px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal wrap-anywhere"
               >
                 <CornerDownRight className="size-3" />
                 {text}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -304,7 +305,7 @@ export function FollowUpBar({
 }
 
 export interface ExecutionTimelineBarProps {
-  stage: 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
+  stage: 'warning' | 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
   routeSummary: string | null;
   toolCallCount: number;
 }
@@ -315,7 +316,7 @@ export function ExecutionTimelineBar({
   toolCallCount,
 }: ExecutionTimelineBarProps) {
   const { t } = useI18n();
-  if (stage === 'idle') return null;
+  if (stage === 'idle' || stage === 'warning') return null;
 
   const stepState = (step: 'routing' | 'tools' | 'streaming' | 'done') => {
     const order = { idle: 0, routing: 1, tools: 2, streaming: 3, done: 4 };

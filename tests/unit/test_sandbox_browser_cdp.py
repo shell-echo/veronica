@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import unittest
 
@@ -12,6 +13,7 @@ from veronica.adapters.sandbox_browser_cdp import (
     validate_browser_action_args,
     validate_browser_url,
 )
+from veronica.adapters.sandbox_boundary import SandboxBoundaryError
 from veronica.adapters.sandbox_tools import (
     SANDBOX_TOOL_NAMES,
     build_autonomous_tool_dispatcher,
@@ -80,6 +82,113 @@ class SandboxBrowserCdpTests(unittest.TestCase):
             validate_browser_action_args({'kind': 'click', 'ref': 0})
         with self.assertRaises(ValueError):
             validate_browser_action_args({'kind': 'press', 'key': 'F12'})
+
+    def test_unavailable_full_slot_does_not_run_in_standalone_browser(self) -> None:
+        def reject(**kw):
+            self.assertEqual(kw['capability'], 'full')
+            raise SandboxBoundaryError(400, 'sandbox-upstream-error')
+
+        for capabilities, expected in [
+            ([{'id': 'browser'}], 'sandbox-full-capability-unavailable'),
+            ([{'id': 'full'}], 'sandbox-upstream-error'),
+        ]:
+            executor = build_autonomous_tool_dispatcher(
+                sandbox_ops={'ensure_capability': reject, 'list_capabilities': lambda: capabilities,
+                             'exec': lambda **kw: self.fail('unexpected exec')},
+                on_plan_update=lambda p: p, fallback_executor=lambda *a: {}, enable_sandbox=True)
+            self.assertEqual(executor('sandbox_browser_open', {'url': 'https://finance.baidu.com'})['error'],
+                             expected)
+
+    def test_source_verification_is_not_a_live_browser_handoff(self) -> None:
+        body = {'Result': {'code': 403, 'isCaptchaEnabled': True, 'msg': 'hit risk'}}
+        executor = build_autonomous_tool_dispatcher(
+            sandbox_ops={'exec': lambda **kw: {'exec': {'result': {'stdout': kw['command']}}},
+                         'python': lambda **kw: {'python': {'result': body}}},
+            on_plan_update=lambda p: p, fallback_executor=lambda *a: {}, enable_sandbox=True)
+        for response in ('403 111\n' + json.dumps(body), '403 ' + json.dumps(body, indent=2),
+                         '<title>安全验证码-独立验证</title>'):
+            out = executor('sandbox_exec', {'command': response})
+            self.assertEqual(out['error'], 'SOURCE_VERIFICATION_REQUIRED')
+            self.assertNotIn('human_takeover_required', out)
+            self.assertNotIn('stdout', out)
+        self.assertEqual(executor('sandbox_python', {'code': 'read()'})['error'], 'SOURCE_VERIFICATION_REQUIRED')
+        for text in ('403 Forbidden', 'captcha', '{"example":"<title>百度安全验证</title>"}',
+                     json.dumps({'Result': dict(body['Result'], isCaptchaEnabled=False)})):
+            self.assertTrue(executor('sandbox_exec', {'command': text})['ok'])
+
+        # Generalized anti-bot / verification challenges across Cloudflare, redirects, generic JSON, and stderr
+        for challenge in (
+            'HTTP/2 403\r\ncontent-type: text/html\r\n\r\n<!doctype html><html><head><title>Just a moment...</title></head><body>/cdn-cgi/challenge-platform</body></html>',
+            'HTTP/1.1 302 Found\r\nLocation: https://wappass.baidu.com/static/captcha/tuxing.html?ak=123\r\n\r\n',
+            json.dumps({'status': 403, 'captcha_required': True, 'verify_url': 'https://verify.example.com/captcha'}),
+            json.dumps({'code': 429, 'blocked': True, 'challenge_url': 'https://site.example.com/cdn-cgi/challenge-platform'}),
+            json.dumps({'code': 403, 'redirect_url': 'https://wappass.baidu.com/static/captcha/tuxing.html'}),
+            'HTTP/1.1 302 Found\r\nLocation: /cdn-cgi/challenge-platform/h/b/orchestrate\r\n\r\n',
+        ):
+            out = executor('sandbox_exec', {'command': challenge})
+            self.assertEqual(out['error'], 'SOURCE_VERIFICATION_REQUIRED', challenge[:80])
+            self.assertNotIn('stdout', out)
+
+        stderr_exec = build_autonomous_tool_dispatcher(
+            sandbox_ops={'exec': lambda **kw: {'exec': {'result': {'exit_code': 0, 'stdout': '', 'stderr': '< Location: https://wappass.baidu.com/static/captcha/tuxing.html\n'}}}},
+            on_plan_update=lambda p: p, fallback_executor=lambda *a: {}, enable_sandbox=True)
+        self.assertEqual(stderr_exec('sandbox_exec', {'command': 'curl -v https://baidu.com'})['error'], 'SOURCE_VERIFICATION_REQUIRED')
+
+    def test_spilled_browser_snapshot_preserves_url_title_and_readable_text(self) -> None:
+        from veronica.adapters.tool_result_store import ToolResultStore
+
+        store = ToolResultStore()
+        self.addCleanup(store.close)
+        big_text = '上证指数 3420.55 (+0.85%) 深证成指 10820.12\n' * 300
+        payload = {
+            'ok': True,
+            'status': 'succeeded',
+            'tab_id': 'tab_1',
+            'snapshot': {
+                'snapshot_id': 'snap_1',
+                'url': 'https://finance.example.com/cn',
+                'title': 'A股行情总览',
+                'elements': [{'ref': i, 'role': 'link', 'name': f'Item {i}'} for i in range(1, 40)],
+                'visible_text': big_text,
+                'scroll': {'y': 0, 'max_y': 2000, 'can_scroll_down': True},
+            },
+        }
+        executor = build_autonomous_tool_dispatcher(
+            sandbox_ops={
+                'ensure_capability': lambda **kw: {'ensured': {'capability': 'full'}},
+                'exec': lambda **kw: {'exec': {'result': {'exit_code': 0, 'stdout': json.dumps(payload, ensure_ascii=False)}}},
+            },
+            result_store=store.session('t', 'p', 's'),
+            on_plan_update=lambda p: p,
+            fallback_executor=lambda *a: {},
+            enable_sandbox=True,
+        )
+        res = executor('sandbox_browser_open', {'url': 'https://finance.example.com/cn'})
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['url'], 'https://finance.example.com/cn')
+        self.assertEqual(res['title'], 'A股行情总览')
+        self.assertIn('上证指数 3420.55', res['visible_text'])
+        self.assertGreater(len(res['visible_text']), 400)
+        self.assertIn('result_ref', res)
+        # Reconstruct full spilled JSON via `content` pagination — must not silently drop bytes or split UTF-8
+        pieces = []
+        offset = 0
+        while True:
+            page = executor('sandbox_read_tool_result', {'result_ref': res['result_ref'], 'offset': offset, 'limit': 4096})
+            self.assertTrue(page['ok'])
+            self.assertIn('content', page)
+            self.assertIn('content_base64', page)
+            self.assertLessEqual(len(json.dumps(page)), 8192)
+            self.assertNotIn('\ufffd', page['content'])
+            self.assertEqual(page['content'].encode('utf-8'), base64.b64decode(page['content_base64']))
+            pieces.append(page['content'])
+            self.assertGreater(page['next_offset'], offset)
+            offset = page['next_offset']
+            if page['eof']:
+                break
+        reconstructed = json.loads(''.join(pieces))
+        self.assertEqual(reconstructed['title'], 'A股行情总览')
+        self.assertIn('上证指数 3420.55', reconstructed['visible_text'])
 
     def test_executor_handles_captcha_fail_closed_without_frame_capture(self) -> None:
         captured_calls = []
@@ -187,6 +296,33 @@ class SandboxBrowserCdpTests(unittest.TestCase):
         self.assertLess(len(cmd), 28000)
         parsed = parse_driver_stdout('warn: noise\n{"ok":true,"status":"succeeded"}\n')
         self.assertEqual(parsed, {'ok': True, 'status': 'succeeded'})
+
+    def test_verification_response_string_and_dict_parity(self) -> None:
+        from veronica.adapters.sandbox_tools import _verification_response
+
+        sample = {'code': 403, 'url': 'https://example.org/captcha'}
+        self.assertTrue(_verification_response(sample))
+        self.assertTrue(_verification_response(json.dumps(sample)))
+        geetest_sample = {'status': 429, 'redirect_url': 'https://auth.example.org/geetest/check'}
+        self.assertTrue(_verification_response(geetest_sample))
+        self.assertTrue(_verification_response(json.dumps(geetest_sample)))
+        plain_403 = {'code': 403, 'message': 'Forbidden'}
+        self.assertFalse(_verification_response(plain_403))
+        self.assertFalse(_verification_response(json.dumps(plain_403)))
+        # Normal article page with embedded comment-form reCAPTCHA widget must NOT be falsely discarded
+        normal_article_with_widget = (
+            '<!doctype html><html><head><title>Daily Market Recap</title></head>'
+            '<body><article><h1>Daily Market Recap</h1><p>Index closed at 3420.</p></article>'
+            '<form><div class="g-recaptcha" data-sitekey="abc"></div></form></body></html>'
+        )
+        self.assertFalse(_verification_response(normal_article_with_widget))
+        # Genuine 403 challenge interstitial with Turnstile widget MUST trigger
+        blocked_turnstile = (
+            'HTTP/1.1 403 Forbidden\r\nContent-Type: text/html\r\n\r\n'
+            '<!doctype html><html><head><title>Verify</title></head>'
+            '<body><div class="cf-turnstile"></div><p>Verify you are human</p></body></html>'
+        )
+        self.assertTrue(_verification_response(blocked_turnstile))
 
 
 if __name__ == '__main__':

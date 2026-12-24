@@ -25,9 +25,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
+import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarTrigger,
+} from '@/components/ui/sidebar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
 
 interface TenantRecord {
@@ -111,11 +122,14 @@ type AdminTab =
 export function AdminConsoleClient({
   sessionInfo,
   refreshSession,
+  onLogout,
 }: {
   sessionInfo: SessionInfoResponse;
   refreshSession: () => Promise<void>;
+  onLogout?: () => Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const csrf = sessionInfo.csrfToken ?? '';
   const pPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
   const tPerms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
@@ -519,92 +533,206 @@ export function AdminConsoleClient({
   };
 
   const navBtn = (id: AdminTab, label: string, Icon: React.ComponentType<{ className?: string }>, allowed = true) => (
-    <button
-      key={id}
-      type="button"
-      disabled={!allowed}
-      onClick={() => setTab(id)}
-      className={cn(
-        'flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors',
-        tab === id
-          ? 'bg-secondary text-foreground shadow-2xs'
-          : allowed
-            ? 'text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer'
-            : 'cursor-not-allowed text-muted-foreground/40',
-      )}
-    >
-      <Icon className="size-4 shrink-0" />
-      <span className="truncate">{label}</span>
-    </button>
+    <SidebarMenuItem key={id}>
+      <SidebarMenuButton
+        isActive={tab === id}
+        disabled={!allowed}
+        onClick={() => setTab(id)}
+        className={cn(
+          'h-8 cursor-pointer gap-2.5 text-[13px]',
+          !allowed && 'cursor-not-allowed opacity-45',
+        )}
+      >
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="truncate">{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 
+  const activeTabMeta: Record<AdminTab, { title: string; desc: string; onRefresh?: () => void }> = {
+    'platform-tenants': {
+      title: t('admin.tenants.title'),
+      desc: t('admin.tenants.desc'),
+      onRefresh: () => void loadTenants(),
+    },
+    'platform-providers': {
+      title: t('admin.providers.title'),
+      desc: t('admin.providers.desc'),
+      onRefresh: () => void loadProviders(),
+    },
+    'platform-rbac': {
+      title: t('admin.rbac.title'),
+      desc: t('admin.rbac.desc'),
+      onRefresh: () => void loadRbacPolicy(),
+    },
+    'platform-budget': {
+      title: t('admin.budget.title'),
+      desc: t('admin.budget.desc'),
+      onRefresh: () => void loadBudgetReservations(),
+    },
+    'platform-audit': {
+      title: t('admin.audit.title'),
+      desc: t('admin.audit.desc'),
+      onRefresh: () => void loadPlatformAuditAndHealth(),
+    },
+    'tenant-grants': {
+      title: t('admin.grants.title', { tenant: sessionInfo.session?.tenantId ?? '' }),
+      desc: t('admin.grants.desc'),
+      onRefresh: () => void loadTenantGrants(),
+    },
+    'tenant-modules': {
+      title: t('admin.modules.title'),
+      desc: t('admin.modules.desc'),
+      onRefresh: () => void loadTenantModules(),
+    },
+    'tenant-audit': {
+      title: t('admin.snapshots.title'),
+      desc: t('admin.snapshots.desc'),
+    },
+  };
+
+  const currentMeta = activeTabMeta[tab];
+  const activeTenantCount = tenants.filter((x) => x.state === 'active').length;
+  const enabledProviderCount = providers.filter((x) => x.enabled).length;
+  const configuredProviderCount = providers.filter((x) => !x.api_key_env_var || x.api_key_configured).length;
+  const activeGrantCount = grants.filter((x) => !x.revoked).length;
+  const activeModuleCount = modules.filter((x) => x.state === 'active').length;
+  const formatCompactTokens = (value: number) =>
+    value >= 1_000_000
+      ? `${(value / 1_000_000).toFixed(1)}M`
+      : value >= 1_000
+        ? `${(value / 1_000).toFixed(1)}K`
+        : String(value);
+
   return (
-    <div className="grid min-h-[calc(100vh-3.5rem)] w-full grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[272px_minmax(0,1fr)]">
-      {/* Sidebar */}
-      <aside className="space-y-4 border-b bg-sidebar p-3 sm:p-4 lg:space-y-6 lg:border-r lg:border-b-0">
-        <div className="space-y-1.5">
-          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('admin.section.platform')}
-          </div>
-          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5">
-            {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
-            {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
-            {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
-            {navBtn('platform-budget', t('admin.tab.budget'), Flame, pPerms.has('platform:budget:read'))}
-            {navBtn('platform-audit', t('admin.tab.audit'), FileSearch, pPerms.has('platform:audit:read'))}
-          </div>
-          {!hasAnyPlatform && (
-            <p className="px-3 pt-1 text-xs text-muted-foreground">
-              {t('admin.noPlatformRoles')}
-            </p>
-          )}
-        </div>
-
-        <Separator />
-
-        <div className="space-y-1.5">
-          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
-          </div>
-          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1 lg:gap-0.5">
-            {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
-            {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
-            {navBtn(
-              'tenant-audit',
-              t('admin.tab.snapshots'),
-              Download,
-              !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'),
+    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-sidebar lg:flex-row">
+      {/* Left Control Plane Sidebar (shadcn sidebar-08 pattern + bottom-left UserAccountMenu) */}
+      <aside
+        data-variant="inset"
+        className={cn(
+          'peer flex shrink-0 flex-col border-b bg-sidebar p-2 lg:h-full lg:min-h-0 lg:w-[252px] lg:border-r-0 lg:border-b-0',
+          !sidebarOpen && 'lg:hidden',
+        )}
+      >
+        <SidebarContent className="space-y-4 px-1 pt-1">
+          <div className="space-y-1">
+            <div className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+              {t('admin.section.platform')}
+            </div>
+            <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
+              {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
+              {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
+              {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
+              {navBtn('platform-budget', t('admin.tab.budget'), Flame, pPerms.has('platform:budget:read'))}
+              {navBtn('platform-audit', t('admin.tab.audit'), FileSearch, pPerms.has('platform:audit:read'))}
+            </SidebarMenu>
+            {!hasAnyPlatform && (
+              <p className="px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {t('admin.noPlatformRoles')}
+              </p>
             )}
           </div>
-        </div>
+
+          <Separator className="bg-sidebar-border/70" />
+
+          <div className="space-y-1">
+            <div className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
+              {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
+            </div>
+            <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
+              {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
+              {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
+              {navBtn(
+                'tenant-audit',
+                t('admin.tab.snapshots'),
+                Download,
+                !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'),
+              )}
+            </SidebarMenu>
+          </div>
+        </SidebarContent>
+
+        <SidebarFooter className="mt-auto hidden border-t border-sidebar-border/60 px-1 pt-2 pb-0.5 lg:flex">
+          <UserAccountMenu
+            sessionInfo={sessionInfo}
+            variant="sidebar"
+            onRefreshSession={refreshSession}
+            onLogout={onLogout}
+          />
+        </SidebarFooter>
       </aside>
 
-      {/* Main Content */}
-      <section className="min-w-0 space-y-5 bg-background p-4 sm:p-6 xl:px-8">
-        {error && (
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" />
-            <AlertDescription className="font-mono">{error}</AlertDescription>
-          </Alert>
+      {/* Main Content Inset Card (matches /workspace shadcn sidebar-08 geometry) */}
+      <SidebarInset
+        className={cn(
+          'min-h-0 min-w-0 flex-1 overflow-hidden bg-background lg:my-2 lg:mr-2 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-border/60',
+          !sidebarOpen && 'lg:ml-2',
         )}
-        {notice && (
-          <Alert variant="success">
-            <CheckCircle2 className="size-4" />
-            <AlertDescription className="font-mono">{notice}</AlertDescription>
-          </Alert>
-        )}
+      >
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SidebarTrigger
+              type="button"
+              className="-ml-1 hidden lg:inline-flex"
+              aria-label={locale === 'zh-CN' ? '切换导航栏' : 'Toggle sidebar'}
+              onClick={() => setSidebarOpen((v) => !v)}
+            />
+            <Separator orientation="vertical" className="hidden h-4 lg:block" />
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
+                {currentMeta.title}
+              </h1>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {currentMeta.onRefresh && (
+              <Button type="button" variant="outline" size="xs" className="h-7 gap-1.5 px-2.5 text-xs" onClick={currentMeta.onRefresh}>
+                <RefreshCw className="size-3.5" />
+                <span>{t('common.refresh')}</span>
+              </Button>
+            )}
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 xl:px-8">
+          <div className="mx-auto max-w-6xl space-y-5">
+            <p className="text-xs leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertDescription className="font-mono text-xs">{error}</AlertDescription>
+              </Alert>
+            )}
+            {notice && (
+              <Alert variant="success">
+                <CheckCircle2 className="size-4" />
+                <AlertDescription className="font-mono text-xs">{notice}</AlertDescription>
+              </Alert>
+            )}
 
         {/* PLATFORM: TENANTS */}
         {tab === 'platform-tenants' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">{t('admin.tenants.title')}</h2>
-                <p className="text-sm text-muted-foreground">{t('admin.tenants.desc')}</p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void loadTenants()}>
-                <RefreshCw className="size-3.5" /> {t('common.refresh')}
-              </Button>
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '租户总数' : 'Total Tenants'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{tenants.length}</div>
+                </CardContent>
+              </Card>
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '活跃租户' : 'Active'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeTenantCount}</div>
+                </CardContent>
+              </Card>
+              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '暂停 / 归档' : 'Suspended / Archived'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-muted-foreground">{tenants.length - activeTenantCount}</div>
+                </CardContent>
+              </Card>
             </div>
 
             {pPerms.has('platform:tenant:write') && (
@@ -613,27 +741,28 @@ export function AdminConsoleClient({
                   <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={createTenant} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <form onSubmit={createTenant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
                     <Input
                       value={newTenantId}
                       onChange={(e) => setNewTenantId(e.target.value)}
                       placeholder={t('admin.tenants.idPlaceholder')}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                       required
                     />
                     <Input
                       value={newTenantName}
                       onChange={(e) => setNewTenantName(e.target.value)}
                       placeholder={t('admin.tenants.namePlaceholder')}
+                      className="h-8 text-xs"
                       required
                     />
                     <Input
                       value={newTenantPlan}
                       onChange={(e) => setNewTenantPlan(e.target.value)}
                       placeholder={t('admin.tenants.planPlaceholder')}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                     />
-                    <Button type="submit">{t('admin.tenants.createBtn')}</Button>
+                    <Button type="submit" size="sm" className="h-8 text-xs">{t('admin.tenants.createBtn')}</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -644,7 +773,7 @@ export function AdminConsoleClient({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
-                    <CardDescription>{t('admin.tenants.listDesc')}</CardDescription>
+                    <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
                     <Label htmlFor="lifecycle-reason" className="text-xs text-muted-foreground">
@@ -745,15 +874,26 @@ export function AdminConsoleClient({
 
         {/* PLATFORM: MODEL PROVIDERS */}
         {tab === 'platform-providers' && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">{t('admin.providers.title')}</h2>
-                <p className="text-sm text-muted-foreground">{t('admin.providers.desc')}</p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void loadProviders()}>
-                <RefreshCw className="size-3.5" /> {t('common.refresh')}
-              </Button>
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '模型供应商' : 'Providers'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{providers.length}</div>
+                </CardContent>
+              </Card>
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '已启用' : 'Enabled'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{enabledProviderCount}</div>
+                </CardContent>
+              </Card>
+              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '凭据就绪' : 'Credentials Ready'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{configuredProviderCount} / {providers.length}</div>
+                </CardContent>
+              </Card>
             </div>
 
             {pPerms.has('platform:provider:write') && (
@@ -762,59 +902,66 @@ export function AdminConsoleClient({
                   <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={createProvider} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <Input
-                      value={provId}
-                      onChange={(e) => setProvId(e.target.value)}
-                      placeholder={t('admin.providers.idPlaceholder')}
-                      className="font-mono text-xs"
-                      required
-                    />
-                    <Input
-                      value={provName}
-                      onChange={(e) => setProvName(e.target.value)}
-                      placeholder={t('admin.providers.namePlaceholder')}
-                      required
-                    />
-                    <NativeSelect
-                      value={provKind}
-                      onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
-                      className="font-mono text-xs"
-                    >
-                      <option value="openai_compat">{t('admin.providers.kindOpenAi')}</option>
-                      <option value="stub">{t('admin.providers.kindStub')}</option>
-                    </NativeSelect>
-                    {provKind === 'openai_compat' && (
-                      <>
-                        <Input
-                          value={provUrl}
-                          onChange={(e) => setProvUrl(e.target.value)}
-                          placeholder={t('admin.providers.urlPlaceholder')}
-                          className="font-mono text-xs"
-                          required
-                        />
-                        <Input
-                          value={provKeyEnv}
-                          onChange={(e) => setProvKeyEnv(e.target.value)}
-                          placeholder={t('admin.providers.keyEnvPlaceholder')}
-                          className="font-mono text-xs"
-                        />
-                      </>
-                    )}
-                    <Input
-                      value={provModels}
-                      onChange={(e) => setProvModels(e.target.value)}
-                      placeholder={t('admin.providers.modelsPlaceholder')}
-                      className="font-mono text-xs"
-                      required
-                    />
-                    <Input
-                      value={provScope}
-                      onChange={(e) => setProvScope(e.target.value)}
-                      placeholder={t('admin.providers.scopePlaceholder')}
-                      className="font-mono text-xs"
-                    />
-                    <Button type="submit">{t('admin.providers.registerBtn')}</Button>
+                  <form onSubmit={createProvider} className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <Input
+                        value={provId}
+                        onChange={(e) => setProvId(e.target.value)}
+                        placeholder={t('admin.providers.idPlaceholder')}
+                        className="h-8 font-mono text-xs"
+                        required
+                      />
+                      <Input
+                        value={provName}
+                        onChange={(e) => setProvName(e.target.value)}
+                        placeholder={t('admin.providers.namePlaceholder')}
+                        className="h-8 text-xs"
+                        required
+                      />
+                      <NativeSelect
+                        value={provKind}
+                        onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
+                        className="h-8 font-mono text-xs"
+                      >
+                        <option value="openai_compat">{t('admin.providers.kindOpenAi')}</option>
+                        <option value="stub">{t('admin.providers.kindStub')}</option>
+                      </NativeSelect>
+                      {provKind === 'openai_compat' && (
+                        <>
+                          <Input
+                            value={provUrl}
+                            onChange={(e) => setProvUrl(e.target.value)}
+                            placeholder={t('admin.providers.urlPlaceholder')}
+                            className="h-8 font-mono text-xs"
+                            required
+                          />
+                          <Input
+                            value={provKeyEnv}
+                            onChange={(e) => setProvKeyEnv(e.target.value)}
+                            placeholder={t('admin.providers.keyEnvPlaceholder')}
+                            className="h-8 font-mono text-xs"
+                          />
+                        </>
+                      )}
+                      <Input
+                        value={provModels}
+                        onChange={(e) => setProvModels(e.target.value)}
+                        placeholder={t('admin.providers.modelsPlaceholder')}
+                        className="h-8 font-mono text-xs"
+                        required
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <Input
+                        value={provScope}
+                        onChange={(e) => setProvScope(e.target.value)}
+                        placeholder={t('admin.providers.scopePlaceholder')}
+                        className="h-8 flex-1 font-mono text-xs sm:max-w-xs"
+                      />
+                      <Button type="submit" size="sm" className="h-8 px-4 text-xs">
+                        {t('admin.providers.registerBtn')}
+                      </Button>
+                    </div>
                   </form>
                 </CardContent>
               </Card>
@@ -823,7 +970,7 @@ export function AdminConsoleClient({
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">{t('admin.providers.registryTitle', { count: providers.length })}</CardTitle>
-                <CardDescription>{t('admin.providers.registryDesc')}</CardDescription>
+                <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
@@ -985,10 +1132,6 @@ export function AdminConsoleClient({
         {/* PLATFORM: DYNAMIC RBAC */}
         {tab === 'platform-rbac' && (
           <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">{t('admin.rbac.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('admin.rbac.desc')}</p>
-            </div>
             <Card>
               <CardContent className="space-y-4 pt-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1039,10 +1182,6 @@ export function AdminConsoleClient({
         {/* PLATFORM: BUDGET RECOVERY */}
         {tab === 'platform-budget' && (
           <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">{t('admin.budget.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('admin.budget.desc')}</p>
-            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={budgetTenantId}
@@ -1130,15 +1269,6 @@ export function AdminConsoleClient({
         {/* PLATFORM: AUDIT & HEALTH */}
         {tab === 'platform-audit' && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">{t('admin.audit.title')}</h2>
-                <p className="text-sm text-muted-foreground">{t('admin.audit.desc')}</p>
-              </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void loadPlatformAuditAndHealth()}>
-                <RefreshCw className="size-3.5" /> {t('common.refresh')}
-              </Button>
-            </div>
             {platformHealth && (
               <Card>
                 <CardHeader className="pb-2">
@@ -1189,11 +1319,27 @@ export function AdminConsoleClient({
         {/* TENANT: GRANTS */}
         {tab === 'tenant-grants' && (
           <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">
-                {t('admin.grants.title', { tenant: sessionInfo.session?.tenantId ?? '' })}
-              </h2>
-              <p className="text-sm text-muted-foreground">{t('admin.grants.desc')}</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '授权总数' : 'Total Grants'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{grants.length}</div>
+                </CardContent>
+              </Card>
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '生效中' : 'Active Grants'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeGrantCount}</div>
+                </CardContent>
+              </Card>
+              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '累计已用 Token' : 'Total Used Tokens'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">
+                    {formatCompactTokens(grants.reduce((acc, g) => acc + (g.used_tokens ?? 0), 0))}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
             {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
               <Card>
@@ -1201,19 +1347,19 @@ export function AdminConsoleClient({
                   <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-3 sm:grid-cols-5">
+                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
                     <Input
                       value={grantFormId}
                       onChange={(e) => setGrantFormId(e.target.value)}
                       placeholder={t('admin.grants.idPlaceholder')}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                       required
                     />
                     <Input
                       value={grantFormModels}
                       onChange={(e) => setGrantFormModels(e.target.value)}
                       placeholder={t('admin.grants.modelsPlaceholder')}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                       required
                     />
                     <Input
@@ -1221,15 +1367,15 @@ export function AdminConsoleClient({
                       min={1}
                       value={grantFormBudget}
                       onChange={(e) => setGrantFormBudget(Number(e.target.value))}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                     />
                     <Input
                       value={grantFormPrincipal}
                       onChange={(e) => setGrantFormPrincipal(e.target.value)}
                       placeholder={t('admin.grants.principalPlaceholder')}
-                      className="font-mono text-xs"
+                      className="h-8 font-mono text-xs"
                     />
-                    <Button type="submit">{t('admin.grants.issueBtn')}</Button>
+                    <Button type="submit" size="sm" className="h-8 text-xs">{t('admin.grants.issueBtn')}</Button>
                   </form>
                 </CardContent>
               </Card>
@@ -1259,8 +1405,27 @@ export function AdminConsoleClient({
                         <TableCell className="font-mono text-xs text-muted-foreground">
                           {g.allowed_models.join(', ')}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {g.used_tokens ?? 0} / {g.budget_token_limit} tok
+                        <TableCell>
+                          {(() => {
+                            const used = g.used_tokens ?? 0;
+                            const limit = Math.max(1, g.budget_token_limit);
+                            const pct = Math.min(100, Math.round((used / limit) * 100));
+                            return (
+                              <div className="w-44 space-y-1">
+                                <div className="flex items-center justify-between font-mono text-[11px]">
+                                  <span>{formatCompactTokens(used)} / {formatCompactTokens(g.budget_token_limit)}</span>
+                                  <span className="text-muted-foreground">{pct}%</span>
+                                </div>
+                                <Progress
+                                  value={pct}
+                                  className="h-1.5"
+                                  indicatorClassName={
+                                    pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
+                                  }
+                                />
+                              </div>
+                            );
+                          })()}
                         </TableCell>
                         <TableCell className="text-right">
                           {!g.revoked && (!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
@@ -1286,11 +1451,27 @@ export function AdminConsoleClient({
         {/* TENANT: MODULES */}
         {tab === 'tenant-modules' && (
           <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">{t('admin.modules.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('admin.modules.desc')}</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '模块总数' : 'Total Modules'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{modules.length}</div>
+                </CardContent>
+              </Card>
+              <Card className="gap-0 py-0 shadow-none">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '已准入活跃' : 'Admitted Active'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeModuleCount}</div>
+                </CardContent>
+              </Card>
+              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                <CardContent className="px-4 py-3.5">
+                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '未活跃 / 停用' : 'Inactive / Revoked'}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums text-muted-foreground">{modules.length - activeModuleCount}</div>
+                </CardContent>
+              </Card>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
               {modules.map((m) => {
                 const modKey = m.module_dir || m.module_id;
                 return (
@@ -1346,10 +1527,6 @@ export function AdminConsoleClient({
         {/* TENANT: AUDIT */}
         {tab === 'tenant-audit' && (
           <div className="space-y-5">
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight">{t('admin.snapshots.title')}</h2>
-              <p className="text-sm text-muted-foreground">{t('admin.snapshots.desc')}</p>
-            </div>
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={() => void exportSnapshot('agent')}>
                 <Download className="size-4" /> {t('admin.snapshots.exportAgent')}
@@ -1369,7 +1546,9 @@ export function AdminConsoleClient({
             )}
           </div>
         )}
-      </section>
+          </div>
+        </div>
+      </SidebarInset>
     </div>
   );
 }

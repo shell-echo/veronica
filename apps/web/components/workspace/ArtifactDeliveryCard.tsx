@@ -20,7 +20,7 @@ export function ArtifactDeliveryCard({ file, session, onPreview }: {
   ];
   return (
     <article className="flex flex-wrap items-center gap-3 rounded-xl border bg-background px-3 py-3 shadow-sm">
-      <FileCheck2 className="size-5 shrink-0 text-muted-foreground" />
+      <FileCheck2 className="size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 basis-40">
         <p className="truncate font-medium" title={file.filename}>{file.filename} {file.alias && <code>{file.alias}</code>}</p>
         {file.description && <p className="line-clamp-2 text-xs">{file.description}</p>}

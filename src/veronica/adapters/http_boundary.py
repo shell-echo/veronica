@@ -1593,7 +1593,7 @@ class MultiTenantAsgiAdapter:
             elif is_computer_control_delete:
                 res = self._runtime.release_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8])
             elif is_context_checkpoint_delete:
-                res = self._runtime.clear_agent_session_context_checkpoint(c_tenant, c_principal, parts[2], parts[5])
+                res = self._runtime.clear_agent_session_context_checkpoint(c_tenant, c_principal, parts[2], parts[5], payload)
             else:
                 res = self._runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
             return HttpAdapterResponse.json_response(200, res)

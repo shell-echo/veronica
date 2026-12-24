@@ -20,11 +20,13 @@ from veronica.adapters.llm_provider_boundary import (
     LlmMessage,
     LlmStreamEvent,
     LlmToolCall,
+    LlmToolDefinition,
+    _build_normalized_response,
     LlmUsageRecord,
 )
 from veronica.adapters.sandbox_boundary import ShellEchoSandboxAdapter
 from veronica.adapters.signature_boundary import HmacSignatureAdapter, InMemoryNonceStore
-from veronica.governed_agent_runner import compact_agent_history
+from veronica.governed_agent_runner import GovernedAgentLlmRunner, compact_agent_history
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import MultiTenantPlatformRuntime
 
@@ -297,6 +299,56 @@ class _MockAutonomousSandboxServer:
 
 
 class AutonomousSandboxLoopTest(unittest.TestCase):
+    def test_verification_skips_queued_calls_and_persists_final_reply(self) -> None:
+        class Provider:
+            provider_name = 'verification-test'
+
+            def __init__(self):
+                self.calls = []
+
+            def complete(self, request):
+                self.calls.append(request)
+                calls = tuple(LlmToolCall(call_id=key, name='sandbox_exec', arguments_json='{}')
+                              for key in ('first', 'queued')) if len(self.calls) == 1 else ()
+                return _build_normalized_response(
+                    content='' if calls else 'Source requires verification.',
+                    finish_reason='tool_calls' if calls else 'stop', tool_calls=calls,
+                    model=request.model, provider_id=self.provider_name,
+                    prompt_tokens=40, completion_tokens=10, total_tokens=50)
+
+            def stream_complete(self, request):
+                yield LlmStreamEvent(event_type='done', response=self.complete(request))
+
+        for streaming in (False, True):
+            with self.subTest(streaming=streaming), tempfile.TemporaryDirectory() as tmp:
+                provider = Provider()
+                runner = GovernedAgentLlmRunner(Path(tmp), tenant_id='acme', provider=provider)
+                self.addCleanup(runner.close)
+                runner.issue_grant(grant_id='grant', principal_id='alice', allowed_models=['model'],
+                                   budget_token_limit=5000, max_tokens_per_call=256)
+                session = dict(caller_tenant_id='acme', caller_principal_id='alice', session_id='session')
+                runner.create_session(**session, grant_id='grant')
+                dispatched = []
+
+                def execute(name, args):
+                    dispatched.append(name)
+                    return {'ok': False, 'error': 'SOURCE_VERIFICATION_REQUIRED'}
+
+                kwargs = dict(**session, work_order_id='order', model='model', user_message='Check source',
+                              tools=(LlmToolDefinition(name='sandbox_exec', description='Run command'),),
+                              tool_executor=execute)
+                if streaming:
+                    events = list(runner.stream_session_turn(**kwargs))
+                    self.assertEqual(events[-1].event_type, 'agent_end', events[-1].payload)
+                else:
+                    runner.execute_session_turn(**kwargs)
+                self.assertEqual(dispatched, ['sandbox_exec'])
+                self.assertEqual(len(provider.calls), 2)
+                self.assertFalse(provider.calls[-1].tools)
+                messages = runner.get_session(**session)['messages']
+                self.assertEqual([m['tool_call_id'] for m in messages if m['role'] == 'tool'], ['first', 'queued'])
+                self.assertEqual(messages[-1]['content'], 'Source requires verification.')
+
     def test_context_compaction_preserves_system_anchor_and_tool_pairs(self) -> None:
         msgs: List[LlmMessage] = [
             LlmMessage(role='system', content='You are Veronica.'),
@@ -385,6 +437,15 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                     self.assertIn('hello.py', sse_text)
                     self.assertIn('event: agent_end', sse_text)
                     self.assertEqual(len(llm.calls), 4)
+                    events = [json.loads(line[6:]) for line in sse_text.splitlines() if line.startswith('data: {')]
+                    self.assertIsNone(next(e['payload'] for e in events if e['type'] == 'agent_start')['origin_leaf'])
+                    receipts = [e['payload']['turn_usage'] for e in events if e['type'] == 'turn_end']
+                    self.assertEqual([r['total'] for r in receipts], [35, 85, 140, 205])
+                    final = next(e['payload'] for e in events if e['type'] == 'agent_end')
+                    self.assertEqual(final['turn_usage'], dict(calls=4, input=125, output=80, total=205))
+                    context = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-auto/context')
+                    self.assertGreaterEqual(json.loads(context.body)['records'][-1]['elapsed_ms'], 0)
+                    self.assertEqual(json.loads(context.body)['records'][-1]['usage'], final['turn_usage'])
 
                     # Inspect persisted plan via GET /plan
                     plan_resp = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-auto/plan')
@@ -526,6 +587,60 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
         self.assertEqual(r2['plan']['steps'][0]['status'], 'skipped')
         self.assertIn('stdlib', r2['plan']['revision_reason'])
         self.assertEqual(len(r2['plan']['revisions']), 1)
+
+    def test_runtime_date_context_and_full_default_capability(self) -> None:
+        from veronica.adapters.sandbox_boundary import UnconfiguredSandboxAdapter
+
+        class _CapSandbox(UnconfiguredSandboxAdapter):
+            def __init__(self, caps):
+                self._caps = caps
+                self.created_caps = []
+            def provider_name(self): return 'stub'
+            def is_configured(self): return True
+            def list_capabilities(self): return list(self._caps)
+            def create_workspace(self, ws_id, caps, **kw):
+                self.created_caps.append(list(caps))
+                return {'id': ws_id, 'slots': []}
+            def inspect_workspace(self, ws_id): return {'id': ws_id, 'slots': []}
+            def exec_in_workspace(self, ws_id, cmd, **kw):
+                return {'workspace_id': ws_id, 'capability': kw.get('capability') or 'full', 'result': {'exit_code': 0, 'stdout': 'ok', 'stderr': ''}}
+
+        class _CaptureLlm:
+            def __init__(self):
+                self.last_req = None
+            def provider_name(self): return 'capture-llm'
+            def complete(self, req):
+                self.last_req = req
+                return _build_normalized_response(
+                    content='ok', finish_reason='stop', model=req.model,
+                    provider_id='capture-llm', prompt_tokens=10, completion_tokens=5, total_tokens=15,
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sb = _CapSandbox([{'id': 'coding'}, {'id': 'full', 'enabled': True}])
+            llm = _CaptureLlm()
+            rt = MultiTenantPlatformRuntime(Path(tmp), llm_provider=llm, sandbox_provider=sb)
+            self.addCleanup(rt.close)
+            rt.issue_agent_grant('acme', 'alice', 'acme', {
+                'grant_id': 'g-tz', 'principal_id': 'alice',
+                'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 10000, 'max_tokens_per_call': 256,
+            })
+            rt.create_agent_session('acme', 'alice', 'acme', {
+                'session_id': 'sess-tz', 'grant_id': 'g-tz', 'system_prompt': 'Base prompt.',
+            })
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 'sess-tz', {})
+            self.assertEqual(sb.created_caps, [['full']])
+
+            rt.execute_agent_session_turn('acme', 'alice', 'acme', 'sess-tz', {
+                'work_order_id': 'wo-tz', 'model': 'gpt-4o-mini',
+                'message': 'What date is today?', 'client_timezone': 'Asia/Shanghai',
+            })
+            self.assertIsNotNone(llm.last_req)
+            sys_msg = llm.last_req.messages[0]
+            self.assertEqual(sys_msg.role, 'system')
+            self.assertIn('Base prompt.', sys_msg.content)
+            self.assertIn('Runtime Clock Context', sys_msg.content)
+            self.assertIn('Asia/Shanghai', sys_msg.content)
 
 
 if __name__ == '__main__':

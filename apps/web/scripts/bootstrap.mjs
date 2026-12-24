@@ -7,7 +7,7 @@
  * up both child processes and temp files on exit.
  */
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,9 +19,18 @@ const __dirname = path.dirname(__filename);
 const webDir = path.resolve(__dirname, '..');
 const repoRoot = path.resolve(webDir, '..', '..');
 
+const cliArgs = new Set(process.argv.slice(2));
+const withSandbox =
+  cliArgs.has('--with-sandbox') ||
+  process.env.VERONICA_DEV_WITH_SANDBOX === '1' ||
+  process.env.VERONICA_DEV_WITH_SANDBOX === 'true';
+const preflightOnly = cliArgs.has('--preflight-only');
 const apiPort = Number(process.env.VERONICA_DEV_API_PORT || '8080');
 const webPort = Number(process.env.VERONICA_DEV_WEB_PORT || '3000');
+const sandboxPort = Number(process.env.VERONICA_DEV_SANDBOX_PORT || '8081');
+const sandboxLivePort = Number(process.env.VERONICA_DEV_SANDBOX_LIVE_PORT || '8086');
 const apiBase = `http://127.0.0.1:${apiPort}`;
+const sandboxBase = `http://127.0.0.1:${sandboxPort}`;
 
 function resolvePythonBin() {
   const venvPy = path.join(repoRoot, 'tools', 'runtime', '.venv', 'bin', 'python');
@@ -82,21 +91,311 @@ async function waitForHealth(timeoutMs = 20000) {
   throw new Error(`Timed out waiting for Veronica runtime at ${apiBase}/health`);
 }
 
-async function signedPost(secret, reqPath, bodyObj, boundHeaders) {
+async function signedPost(secret, reqPath, bodyObj, boundHeaders, { allowConflict = false } = {}) {
   const bodyStr = JSON.stringify(bodyObj);
   const headers = {
     ...signV2Hmac(secret, 'POST', reqPath, bodyStr, boundHeaders),
     'Content-Type': 'application/json; charset=utf-8',
   };
   const res = await fetch(`${apiBase}${reqPath}`, { method: 'POST', headers, body: bodyStr });
+  if (allowConflict && res.status === 409) return;
   if (!res.ok) {
     const txt = await res.text();
+    if (allowConflict && res.status === 400 && /conflict|already[_ -]?exists|duplicate/i.test(txt)) {
+      return;
+    }
     throw new Error(`Bootstrap seed failed ${reqPath} (${res.status}): ${txt}`);
   }
 }
 
+function resolveDockerHost() {
+  if (process.env.DOCKER_HOST && process.env.DOCKER_HOST.trim()) {
+    return process.env.DOCKER_HOST.trim();
+  }
+  try {
+    const out = execFileSync('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (out) return out;
+  } catch {
+    // fallback below
+  }
+  if (!fs.existsSync('/var/run/docker.sock')) {
+    const macSock = path.join(os.homedir(), '.docker', 'run', 'docker.sock');
+    if (fs.existsSync(macSock)) return `unix://${macSock}`;
+  }
+  return '';
+}
+
+function checkDockerImage(image) {
+  try {
+    execFileSync('docker', ['image', 'inspect', image], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveSandboxBinary(workDir) {
+  if (process.env.VERONICA_SANDBOX_BIN && fs.existsSync(process.env.VERONICA_SANDBOX_BIN)) {
+    return process.env.VERONICA_SANDBOX_BIN;
+  }
+  const siblingRepo = path.resolve(repoRoot, '..', 'sandbox');
+  const builtBin = path.join(workDir, 'sandbox-bin');
+  if (fs.existsSync(builtBin)) return builtBin;
+  if (fs.existsSync(path.join(siblingRepo, 'go.mod'))) {
+    console.log(`[bootstrap] Building shell-echo/sandbox binary from ${siblingRepo}...`);
+    execFileSync('go', ['build', '-o', builtBin, '.'], { cwd: siblingRepo, stdio: 'inherit' });
+    return builtBin;
+  }
+  throw new Error(
+    'Sandbox binary not found. Set VERONICA_SANDBOX_BIN or place the sandbox repository at ../sandbox.',
+  );
+}
+
+function preflightSandboxEnvironment({ dryRun = false } = {}) {
+  try {
+    execFileSync('docker', ['info'], { stdio: 'ignore' });
+  } catch {
+    throw new Error('Docker daemon is not reachable. Start Docker Desktop / dockerd before running with --with-sandbox.');
+  }
+  const fullImage =
+    process.env.VERONICA_SANDBOX_FULL_IMAGE ||
+    (checkDockerImage('sandbox/full:veronica') ? 'sandbox/full:veronica' : 'sandbox/full:local');
+  const codingImage = process.env.VERONICA_SANDBOX_CODING_IMAGE || 'sandbox/coding-dev:local';
+  const browserImage =
+    process.env.VERONICA_SANDBOX_BROWSER_IMAGE ||
+    (checkDockerImage('sandbox/browser:veronica') ? 'sandbox/browser:veronica' : 'sandbox/browser:local');
+  const egressImage = process.env.VERONICA_SANDBOX_EGRESS_IMAGE || 'sandbox/egress-gateway:local';
+
+  const missing = [fullImage, codingImage, egressImage].filter((img) => !checkDockerImage(img));
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required Docker images: ${missing.join(', ')}. Build profiles/full, profiles/coding-dev, and profiles/egress-gateway in ../sandbox first.`,
+    );
+  }
+  const uplinkNet = process.env.VERONICA_SANDBOX_UPLINK_NETWORK || 'veronica-uplink';
+  let uplinkNetworkExists = true;
+  try {
+    execFileSync('docker', ['network', 'inspect', uplinkNet], { stdio: 'ignore' });
+  } catch {
+    uplinkNetworkExists = false;
+    if (!dryRun) {
+      console.log(`[bootstrap] Creating Docker uplink network "${uplinkNet}"...`);
+      execFileSync('docker', ['network', 'create', uplinkNet], { stdio: 'inherit' });
+      uplinkNetworkExists = true;
+    }
+  }
+  return { fullImage, codingImage, browserImage, egressImage, uplinkNet, uplinkNetworkExists };
+}
+
+async function waitForSandboxReady(token, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${sandboxBase}/composable/capabilities`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const body = await res.json();
+        const caps = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+        const fullCap = caps.find((c) => c && c.id === 'full');
+        if (!fullCap) {
+          throw new Error('Sandbox preflight failed: "full" capability is not registered.');
+        }
+        const obs = fullCap.observation_features || {};
+        if (!obs.rfb && !obs.frame_capture) {
+          throw new Error('Sandbox preflight failed: "full" capability is missing X11/RFB/frame_capture features.');
+        }
+        return caps;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('Sandbox preflight failed')) {
+        throw err;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Timed out waiting for Sandbox API at ${sandboxBase}/composable/capabilities`);
+}
+
+function writeSandboxDevConfig(sbDir, images, token) {
+  fs.mkdirSync(path.join(sbDir, 'state'), { recursive: true });
+  fs.mkdirSync(path.join(sbDir, 'workspaces'), { recursive: true });
+  const authPath = path.join(sbDir, 'auth.json');
+  const tokenSha = createHash('sha256').update(Buffer.from(token, 'utf8')).digest('hex');
+  fs.writeFileSync(
+    authPath,
+    JSON.stringify(
+      {
+        version: 1,
+        principals: [
+          {
+            subject: 'veronica-local',
+            tenant_id: 'veronica-local',
+            token_sha256: tokenSha,
+            scopes: ['instances:admin', 'composable:read', 'composable:rw', 'composable:grant'],
+          },
+        ],
+      },
+      null,
+      2,
+    ),
+    { mode: 0o600 },
+  );
+
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
+  const gid = typeof process.getgid === 'function' ? process.getgid() : 1000;
+  const workloadUser = process.env.VERONICA_SANDBOX_USER || `${uid}:${gid}`;
+  const statePath = path.join(sbDir, 'state', 'instances.json');
+  const wsRoot = path.join(sbDir, 'workspaces');
+  const allowedOrigins = Array.from(
+    new Set([`http://127.0.0.1:${webPort}`, `http://localhost:${webPort}`]),
+  );
+  const configPath = path.join(sbDir, 'sandbox-dev.toml');
+  const toml = [
+    '[application]',
+    'name = "sandbox"',
+    'mode = "development"',
+    '',
+    '[server.api]',
+    'host = "127.0.0.1"',
+    `port = ${sandboxPort}`,
+    '',
+    '[server.api_auth]',
+    'mode = "bearer_file"',
+    `credentials_file = ${JSON.stringify(authPath)}`,
+    '',
+    '[repository]',
+    'driver = "file"',
+    '',
+    '[repository.file]',
+    `path = ${JSON.stringify(statePath)}`,
+    '',
+    '[runtime]',
+    'driver = "docker"',
+    '',
+    '[runtime.docker]',
+    `image = ${JSON.stringify(images.codingImage)}`,
+    'pull_policy = "never"',
+    'memory_bytes = 1073741824',
+    'nano_cpus = 2000000000',
+    'pids_limit = 512',
+    'operation_timeout_seconds = 30',
+    'pull_timeout_seconds = 120',
+    'stop_timeout_seconds = 5',
+    `user = ${JSON.stringify(workloadUser)}`,
+    'command = ["/bin/sh", "-c", "trap \'exit 0\' TERM INT; while :; do sleep 3600 & wait $!; done"]',
+    'namespace = "veronica-local"',
+    'controller_id = "veronica-local-dev"',
+    '',
+    '[runtime.docker.workspace_storage]',
+    'mode = "posix"',
+    '',
+    '[runtime.docker.workspace_storage.posix]',
+    `root = ${JSON.stringify(wsRoot)}`,
+    'require_mount = false',
+    '',
+    '[composable]',
+    'enabled = true',
+    `default_workload_user = ${JSON.stringify(workloadUser)}`,
+    'max_total_slots = 16',
+    'max_total_memory_bytes = 17179869184',
+    'max_workspace_slots = 4',
+    'max_workspace_memory_bytes = 4294967296',
+    'slot_idle_ttl_seconds = 600',
+    'slot_idle_protected_capabilities = []',
+    '',
+    '[composable.egress_gateway]',
+    'enabled = true',
+    `image = ${JSON.stringify(images.egressImage)}`,
+    `uplink_network = ${JSON.stringify(images.uplinkNet)}`,
+    'supernet = "10.220.0.0/16"',
+    'drain_timeout_seconds = 3',
+    'memory_bytes = 67108864',
+    'nano_cpus = 500000000',
+    'pids_limit = 128',
+    '',
+    '[composable.network_policies.public-web]',
+    'mode = "public_web"',
+    'allowed_ports = [80, 443]',
+    'allow_redirects = true',
+    'max_response_bytes = 33554432',
+    'timeout_seconds = 30',
+    '',
+    '[composable.live]',
+    'enabled = true',
+    'rfb_enabled = true',
+    'webrtc_enabled = true',
+    'host = "127.0.0.1"',
+    `port = ${sandboxLivePort}`,
+    `allowed_origins = ${JSON.stringify(allowedOrigins)}`,
+    'ticket_ttl_seconds = 60',
+    'control_lease_ttl_seconds = 30',
+    'max_connections_per_slot = 8',
+    'max_total_connections = 64',
+    'idle_timeout_seconds = 120',
+    '',
+    '[composable.frame_capture]',
+    'enabled = true',
+    'max_fps_per_slot = 2',
+    'max_concurrent_per_tenant = 4',
+    'max_concurrent_global = 8',
+    'default_max_width = 1280',
+    'max_frame_bytes = 2097152',
+    'timeout_seconds = 10',
+    '',
+    '[composable.recording]',
+    'enabled = true',
+    '',
+    '[capabilities.coding]',
+    `image = ${JSON.stringify(images.codingImage)}`,
+    'enabled = true',
+    `user = ${JSON.stringify(workloadUser)}`,
+    'warm_min_ready = 0',
+    'warm_max_idle = 0',
+    '',
+    '[capabilities.browser]',
+    ...(checkDockerImage(images.browserImage) ? [`image = ${JSON.stringify(images.browserImage)}`] : []),
+    'enabled = true',
+    `user = ${JSON.stringify(workloadUser)}`,
+    'warm_min_ready = 0',
+    'warm_max_idle = 0',
+    '',
+    '[capabilities.desktop]',
+    'enabled = true',
+    'warm_min_ready = 0',
+    'warm_max_idle = 0',
+    '',
+    '[capabilities.full]',
+    'enabled = true',
+    `image = ${JSON.stringify(images.fullImage)}`,
+    `user = ${JSON.stringify(workloadUser)}`,
+    'workspace_mount_mode = "rw"',
+    'env = { FULL_ENABLE_X11 = "1", FULL_ENABLE_CDP = "1", FULL_SCREEN = "1280x800x24" }',
+    'warm_min_ready = 0',
+    'warm_max_idle = 0',
+    '',
+  ].join('\n');
+  fs.writeFileSync(configPath, toml, { mode: 0o600 });
+  return configPath;
+}
+
 async function main() {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'veronica-studio-dev-'));
+  const pythonBin = resolvePythonBin();
+  if (preflightOnly) {
+    if (withSandbox) {
+      const images = preflightSandboxEnvironment({ dryRun: true });
+      console.log('[bootstrap] Sandbox preflight OK (read-only):', JSON.stringify(images));
+    } else {
+      console.log('[bootstrap] Preflight OK (read-only, python):', pythonBin);
+    }
+    return;
+  }
+
+  const persistentDir = process.env.VERONICA_DEV_STATE_DIR ? path.resolve(process.env.VERONICA_DEV_STATE_DIR) : '';
+  const tmpDir = persistentDir || fs.mkdtempSync(path.join(os.tmpdir(), 'veronica-studio-dev-'));
   const dataDir = path.join(tmpDir, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
 
@@ -138,7 +437,6 @@ async function main() {
     ),
   );
 
-  const pythonBin = resolvePythonBin();
   const children = [];
 
   const cleanup = () => {
@@ -151,10 +449,12 @@ async function main() {
         }
       }
     }
-    try {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {
-      // ignore
+    if (!persistentDir) {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -166,6 +466,39 @@ async function main() {
     cleanup();
     process.exit(0);
   });
+
+  try {
+    let sandboxEnv = {};
+    if (withSandbox) {
+    const images = preflightSandboxEnvironment({ dryRun: false });
+    const sbDir = path.join(tmpDir, 'sandbox');
+    fs.mkdirSync(sbDir, { recursive: true });
+    const sandboxBin = resolveSandboxBinary(sbDir);
+    const sandboxToken = `sbx-dev-${randomBytes(24).toString('hex')}`;
+    const sbConfigPath = writeSandboxDevConfig(sbDir, images, sandboxToken);
+    const dockerHost = resolveDockerHost();
+    console.log(`[bootstrap] Starting shell-echo/sandbox on ${sandboxBase} (live :${sandboxLivePort})...`);
+    const sbProc = spawn(sandboxBin, ['serve', '--config', sbConfigPath], {
+      cwd: sbDir,
+      env: { ...process.env, ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}) },
+      stdio: 'inherit',
+    });
+    children.push(sbProc);
+    const caps = await waitForSandboxReady(sandboxToken);
+    console.log(
+      `[bootstrap] Sandbox preflight OK (${caps.length} capabilities; full X11+CDP+RFB ready).`,
+    );
+    sandboxEnv = {
+      VERONICA_SANDBOX_BASE_URL: sandboxBase,
+      VERONICA_SANDBOX_TOKEN: sandboxToken,
+      VERONICA_SANDBOX_NETWORK_POLICY_REF: 'public-web',
+      VERONICA_SANDBOX_LIVE_ALLOWED_HOSTS: `127.0.0.1:${sandboxLivePort},localhost:${sandboxLivePort}`,
+    };
+  } else if (preflightOnly) {
+    console.log('[bootstrap] Preflight OK (without sandbox).');
+    cleanup();
+    return;
+  }
 
   console.log(`[bootstrap] Starting Veronica ASGI runtime on ${apiBase} using ${pythonBin}...`);
   const useAsgi = fs.existsSync(path.join(repoRoot, 'tools', 'runtime', '.venv', 'bin', 'python'));
@@ -209,6 +542,7 @@ async function main() {
     cwd: repoRoot,
     env: {
       ...process.env,
+      ...sandboxEnv,
       PYTHONPATH: path.join(repoRoot, 'src'),
       PYTHONDONTWRITEBYTECODE: '1',
       VERONICA_INTERSERVICE_SECRET: hmacSecret,
@@ -220,6 +554,8 @@ async function main() {
   await waitForHealth();
   console.log('[bootstrap] Seeding demo tenant (acme), B08 modules, and BP03 starter grants...');
 
+  const idempotent = { allowConflict: Boolean(persistentDir) };
+
   await signedPost(
     hmacSecret,
     '/v1/platform/tenants',
@@ -230,6 +566,7 @@ async function main() {
       quota: { max_active_streams: 16 },
     },
     { 'X-Veronica-Principal-Id': 'plat-admin' },
+    idempotent,
   );
 
   for (const mod of [
@@ -243,6 +580,7 @@ async function main() {
       `/v1/tenants/acme/modules/${mod}/admit`,
       {},
       { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+      idempotent,
     );
   }
 
@@ -267,6 +605,7 @@ async function main() {
         max_tokens_per_call: hasLiveDeepSeek ? 32768 : 8192,
       },
       { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+      idempotent,
     );
   }
 
@@ -285,6 +624,7 @@ async function main() {
       enabled: true,
     },
     { 'X-Veronica-Principal-Id': 'plat-admin' },
+    idempotent,
   );
 
   if (hasLiveDeepSeek) {
@@ -302,6 +642,7 @@ async function main() {
         enabled: true,
       },
       { 'X-Veronica-Principal-Id': 'plat-admin' },
+      idempotent,
     );
   }
 
@@ -404,6 +745,7 @@ async function main() {
       '/v1/platform/model-offerings',
       offering,
       { 'X-Veronica-Principal-Id': 'plat-admin' },
+      idempotent,
     );
   }
 
@@ -460,6 +802,7 @@ async function main() {
       '/v1/platform/routing-rules',
       rule,
       { 'X-Veronica-Principal-Id': 'plat-admin' },
+      idempotent,
     );
   }
 
@@ -472,7 +815,9 @@ async function main() {
   console.log('  NOTE: Ephemeral LOCAL DEV MODE — Press Ctrl+C to stop and clean up.');
   console.log('------------------------------------------------------------------------');
 
-  const webProc = spawn('pnpm', ['exec', 'next', 'dev', '--hostname', '127.0.0.1', '--port', String(webPort)], {
+  const nextCmd = process.env.VERONICA_DEV_NEXT_MODE === 'start' ? 'start' : 'dev';
+  const nextBin = path.join(webDir, 'node_modules', '.bin', 'next');
+  const webProc = spawn(nextBin, [nextCmd, '--hostname', '127.0.0.1', '--port', String(webPort)], {
     cwd: webDir,
     env: {
       ...process.env,
@@ -480,16 +825,21 @@ async function main() {
       VERONICA_INTERSERVICE_SECRET: hmacSecret,
       STUDIO_SESSION_SECRET: sessionSecret,
       STUDIO_AUTH_MODE: 'local-dev',
+      STUDIO_ENABLE_LOCAL_DEV_AUTH: '1',
       STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1',
     },
     stdio: 'inherit',
   });
   children.push(webProc);
 
-  webProc.on('exit', (code) => {
+    webProc.on('exit', (code) => {
+      cleanup();
+      process.exit(code ?? 0);
+    });
+  } catch (err) {
     cleanup();
-    process.exit(code ?? 0);
-  });
+    throw err;
+  }
 }
 
 main().catch((err) => {

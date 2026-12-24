@@ -11,6 +11,7 @@ export interface LiveHudAction {
   actionId: string;
   sessionId?: string;
   toolName: string;
+  capability?: string;
   phase: LiveHudPhase;
   label: string;
   isVisual: boolean;

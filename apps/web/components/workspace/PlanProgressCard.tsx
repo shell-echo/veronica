@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import { TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from '@/components/ui/trace';
 import {
   CheckCircle2,
   Circle,
   Loader2,
   AlertTriangle,
   ListChecks,
-  ChevronDown,
-  ChevronUp,
   Minimize2,
   SkipForward,
   RefreshCw,
@@ -55,7 +54,6 @@ export function PlanProgressCard({
   defaultCollapsed = false,
 }: PlanProgressCardProps) {
   const { t } = useI18n();
-  const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   if (!plan || !Array.isArray(plan.steps) || plan.steps.length === 0) {
     if (compactedMessages > 0 && !inline) {
@@ -77,24 +75,22 @@ export function PlanProgressCard({
   const isAdapted = revision > 1;
 
   return (
-    <div
+    <TraceCollapsible defaultOpen={!defaultCollapsed}
       className={cn(
         'rounded-xl border shadow-2xs',
         inline ? 'border-border/70 bg-muted/20' : 'mx-4 mt-2.5 bg-card/95 lg:mx-6',
       )}
     >
-      <button
-        type="button"
-        onClick={() => setCollapsed((v) => !v)}
+      <TraceCollapsibleTrigger
         className={cn(
-          'flex w-full cursor-pointer items-center justify-between gap-2 text-left transition-colors hover:bg-muted/35',
+          'w-full justify-between gap-2 hover:bg-muted/35',
           inline ? 'px-3 py-2' : 'px-3.5 py-2.5',
         )}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <ListChecks className="size-4 shrink-0 text-primary" />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <ListChecks className="size-3.5 shrink-0 text-primary" />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-semibold text-foreground">{t('workspace.plan.title')}</span>
               <Badge variant={doneCount === total ? 'success' : 'secondary'} className="h-4 px-1.5 font-mono text-[10px]">
                 {doneCount}/{total}
@@ -114,78 +110,70 @@ export function PlanProgressCard({
                   {t('workspace.plan.compactedShort', { count: compactedMessages })}
                 </Badge>
               )}
-            </div>
-            {plan.goal && <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{plan.goal}</div>}
+            </span>
+            {plan.goal && <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{plan.goal}</span>}
+          </span>
+        </span>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className="m-0 space-y-2 border-t border-l-0 px-3.5 py-2.5">
+        <Progress value={pct} className="h-1.5" indicatorClassName={pct === 100 ? 'bg-emerald-600' : 'bg-primary'} />
+        {isAdapted && plan.revision_reason && (
+          <div className="flex items-start gap-1.5 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-2.5 py-1.5 text-[11px] leading-snug text-sky-700 dark:text-sky-300">
+            <RefreshCw className="mt-0.5 size-3 shrink-0" />
+            <span>
+              <span className="font-medium">{t('workspace.plan.adaptedReasonLabel')}</span>
+              {plan.revision_reason}
+            </span>
           </div>
-        </div>
-        {collapsed ? (
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
         )}
-      </button>
-
-      {!collapsed && (
-        <div className="space-y-2 border-t px-3.5 py-2.5">
-          <Progress value={pct} className="h-1.5" indicatorClassName={pct === 100 ? 'bg-emerald-600' : 'bg-primary'} />
-          {isAdapted && plan.revision_reason && (
-            <div className="flex items-start gap-1.5 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-2.5 py-1.5 text-[11px] leading-snug text-sky-700 dark:text-sky-300">
-              <RefreshCw className="mt-0.5 size-3 shrink-0" />
-              <span>
-                <span className="font-medium">{t('workspace.plan.adaptedReasonLabel')}</span>
-                {plan.revision_reason}
-              </span>
-            </div>
-          )}
-          <div className="space-y-1.5">
-            {plan.steps.map((step, idx) => (
-              <div
-                key={step.id || idx}
-                className={cn(
-                  'flex items-start gap-2 rounded-md px-2 py-1 text-xs',
-                  step.status === 'in_progress' && 'bg-primary/5',
-                  step.status === 'skipped' && 'opacity-65',
-                )}
-              >
-                {step.status === 'done' ? (
-                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                ) : step.status === 'in_progress' ? (
-                  <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
-                ) : step.status === 'blocked' ? (
-                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-                ) : step.status === 'skipped' ? (
-                  <SkipForward className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/70" />
-                ) : (
-                  <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={cn(
-                        'text-[11px] leading-snug',
-                        step.status === 'done' || step.status === 'skipped'
-                          ? 'text-muted-foreground line-through'
-                          : step.status === 'in_progress'
-                            ? 'font-medium text-foreground'
-                            : 'text-foreground/85',
-                      )}
-                    >
-                      {step.title}
-                    </span>
-                    {step.status === 'skipped' && (
-                      <span className="rounded bg-muted px-1 py-0.5 text-[9px] text-muted-foreground">
-                        {t('workspace.plan.stepSkipped')}
-                      </span>
+        <div className="space-y-1.5">
+          {plan.steps.map((step, idx) => (
+            <div
+              key={step.id || idx}
+              className={cn(
+                'flex items-start gap-2 rounded-md px-2 py-1 text-xs',
+                step.status === 'in_progress' && 'bg-primary/5',
+                step.status === 'skipped' && 'opacity-65',
+              )}
+            >
+              {step.status === 'done' ? (
+                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ) : step.status === 'in_progress' ? (
+                <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+              ) : step.status === 'blocked' ? (
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+              ) : step.status === 'skipped' ? (
+                <SkipForward className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/70" />
+              ) : (
+                <Circle className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'text-[11px] leading-snug',
+                      step.status === 'done' || step.status === 'skipped'
+                        ? 'text-muted-foreground line-through'
+                        : step.status === 'in_progress'
+                          ? 'font-medium text-foreground'
+                          : 'text-foreground/85',
                     )}
-                  </div>
-                  {step.expected_deliverable && <div className="break-words text-xs">↳ {step.expected_deliverable}</div>}
-                  {step.note && <div className="mt-0.5 text-[10px] text-muted-foreground">{step.note}</div>}
+                  >
+                    {step.title}
+                  </span>
+                  {step.status === 'skipped' && (
+                    <span className="rounded bg-muted px-1 py-0.5 text-[9px] text-muted-foreground">
+                      {t('workspace.plan.stepSkipped')}
+                    </span>
+                  )}
                 </div>
+                {step.expected_deliverable && <div className="break-words text-xs">↳ {step.expected_deliverable}</div>}
+                {step.note && <div className="mt-0.5 text-[10px] text-muted-foreground">{step.note}</div>}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
-      )}
-    </div>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }

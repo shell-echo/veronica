@@ -105,6 +105,19 @@ Veronica integrates `shell-echo/sandbox` through the zero-dependency adapter `sr
 | `VERONICA_SANDBOX_TOKEN` | Optional | Bearer token matching `shell-echo/sandbox`'s `[server.api_auth]`. Never logged or returned to clients. |
 | `VERONICA_SANDBOX_TIMEOUT_SECONDS` | Optional | HTTP timeout in seconds (default `30`, bounded to `5..315`). |
 
+### Managed browser setup
+
+Build the sandbox project's `profiles/full` image and enable the composite `full` capability with
+`coding`, `browser`, and `desktop` registered, following the sandbox project's
+`examples/deerflow/sandbox-full.toml`. Enable `FULL_ENABLE_X11=1` and `FULL_ENABLE_CDP=1`
+for a visible Chromium session. The standalone `browser` slot can display a page but cannot
+execute the Python driver. Keep the debugger on container loopback.
+
+Check that the capability list includes `full` and test `sandbox_browser_open` in a disposable
+workspace. Verify page text and the visible browser before relying on a successful HTTP status.
+A login or verification challenge ends automated browsing for that turn. A challenge returned by
+a shell request has no confirmed live page, so provide the data or choose another source.
+
 ### Security Invariants & Tenant Isolation
 
 1. **Sig v2 Mandatory**: All tenant sandbox routes require `X-Veronica-Sig-Version: 2` (HMAC or Ed25519) plus tenant/principal identity binding and RBAC (`agent:grant:read` for reads, `agent:turn:execute` for provisioning, hot-attaching, exec, grants, and teardown).

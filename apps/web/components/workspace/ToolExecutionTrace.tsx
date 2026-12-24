@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   Box,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
+  Bot,
   Code2,
   FileCode2,
   FileText,
@@ -14,22 +13,38 @@ import {
   ListChecks,
   Loader2,
   Monitor,
+  Search,
+  Globe,
   Terminal,
   Wrench,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { PlanProgressCard } from './PlanProgressCard';
+import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block';
+import {
+  Trace, TraceLine, TraceTitle, TraceIcon, TraceCollapsible,
+  TraceCollapsibleTrigger, TraceCollapsibleContent,
+} from '@/components/ui/trace';
 import { cn } from '@/lib/utils';
 import {
+  extractPlanFromSteps,
   getToolDisplayName,
   type ExecutionStepItem,
 } from '@/lib/workspace/toolPresentation';
 
 function ToolStepIcon({ toolName, className }: { toolName: string; className?: string }) {
   switch (toolName) {
+    case 'spawn_subagent':
+      return <Bot className={className} />;
+    case 'web_search':
+      return <Search className={className} />;
+    case 'web_fetch':
+      return <Globe className={className} />;
     case 'sandbox_exec':
       return <Terminal className={className} />;
     case 'sandbox_python':
       return <Code2 className={className} />;
+    case 'sandbox_str_replace':
     case 'sandbox_write_file':
       return <FileCode2 className={className} />;
     case 'sandbox_read_file':
@@ -49,181 +64,133 @@ export function ToolExecutionTrace({
   steps,
   live = false,
   defaultExpanded = false,
+  elapsedMs,
   onInspectStep,
 }: {
   steps: ExecutionStepItem[];
   live?: boolean;
   defaultExpanded?: boolean;
+  elapsedMs?: number;
   onInspectStep?: (step: ExecutionStepItem) => void;
 }) {
   const { locale, t } = useI18n();
   const [expanded, setExpanded] = useState(live || defaultExpanded);
-  const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
-
-  const stats = useMemo(() => {
-    let running = 0;
-    let failed = 0;
-    let succeeded = 0;
-    const distinctLabels: string[] = [];
-    for (const s of steps) {
-      if (s.status === 'running') running += 1;
-      else if (s.status === 'error') failed += 1;
-      else succeeded += 1;
-      const label = getToolDisplayName(s.toolName, locale);
-      if (!distinctLabels.includes(label)) distinctLabels.push(label);
-    }
-    const activeStep = [...steps].reverse().find((s) => s.status === 'running') ?? steps[steps.length - 1];
-    return { running, failed, succeeded, distinctLabels, activeStep };
-  }, [steps, locale]);
-
-  if (steps.length === 0) return null;
-
-  const isRunning = live && stats.running > 0;
-  const labelSummary = stats.distinctLabels.slice(0, 3).join(locale === 'zh-CN' ? '、' : ', ');
-  const isOpen = live ? true : expanded;
-
-  const headerText = isRunning
-    ? t('workspace.toolTrace.runningHeader', {
-        tool: stats.activeStep ? getToolDisplayName(stats.activeStep.toolName, locale) : '',
-        done: stats.succeeded + stats.failed,
-        total: steps.length,
-      })
-    : stats.failed > 0
-      ? t('workspace.toolTrace.completedWithErrors', {
-          count: steps.length,
-          failed: stats.failed,
-          tools: labelSummary,
-        })
-      : t('workspace.toolTrace.completed', {
-          count: steps.length,
-          tools: labelSummary,
-        });
+  // A manual toggle applies only to this phase. Finishing a call folds its details.
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  if (!steps.length) return null;
+  const active = steps.find(step => step.status === 'running');
+  const failed = steps.filter(step => step.status === 'error').length;
+  const zh = locale === 'zh-CN';
+  const count = steps.length;
+  const duration = elapsedMs != null && Number.isFinite(elapsedMs) && elapsedMs >= 0
+    ? `${elapsedMs < 1000 ? '<1' : Math.round(elapsedMs / 1000)}${zh ? ' 秒' : 's'}` : null;
 
   return (
-    <div
-      className={cn(
-        'rounded-xl border text-xs transition-colors',
-        isRunning
-          ? 'border-sky-500/35 bg-sky-500/[0.04]'
-          : stats.failed > 0
-            ? 'border-amber-500/30 bg-amber-500/[0.03]'
-            : 'border-border/70 bg-muted/25',
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => {
-          if (!live) setExpanded((v) => !v);
-        }}
-        className={cn(
-          'flex w-full items-center justify-between gap-2 px-3 py-2 text-left',
-          !live && 'cursor-pointer hover:bg-muted/40',
-          isOpen && 'border-b border-border/50',
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {isRunning ? (
-            <Loader2 className="size-3.5 shrink-0 animate-spin text-sky-500" />
-          ) : stats.failed > 0 ? (
-            <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />
-          ) : (
-            <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
-          )}
-          <span className="truncate font-medium text-foreground/90">{headerText}</span>
-        </div>
-        {!live && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-            <span>{isOpen ? t('workspace.toolTrace.collapse') : t('workspace.toolTrace.expand')}</span>
-            {isOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-          </span>
-        )}
-      </button>
-
-      {isOpen && (
-        <div className={cn('divide-y divide-border/40 px-3 py-1', live && 'max-h-[210px] overflow-y-auto')}>
-          {steps.map((step) => {
-            const label = getToolDisplayName(step.toolName, locale);
-            const detailVisible = Boolean(openDetails[step.id]);
-            const hasDetail = Boolean(step.detailText && step.detailText.trim());
-            return (
-              <div key={step.id} className="space-y-1 py-2">
-                {step.narration && (
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">{step.narration}</p>
-                )}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2">
-                    <div className="mt-0.5 shrink-0">
-                      {step.status === 'running' ? (
-                        <Loader2 className="size-3 animate-spin text-sky-500" />
-                      ) : step.status === 'error' ? (
-                        <AlertTriangle className="size-3 text-amber-500" />
-                      ) : (
-                        <CheckCircle2 className="size-3 text-emerald-500" />
-                      )}
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                          <ToolStepIcon toolName={step.toolName} className="size-3 text-muted-foreground" />
-                          {label}
-                        </span>
-                        {step.argsPreview && (
-                          <code className="max-w-[340px] truncate rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                            {step.argsPreview}
-                          </code>
+    <Trace className="text-xs text-muted-foreground">
+      <TraceCollapsible open={expanded} onOpenChange={setExpanded}>
+        <TraceCollapsibleTrigger className="flex-wrap gap-2 py-1">
+          <span className="font-medium">{t(expanded ? 'workspace.toolTrace.collapse' : 'workspace.toolTrace.expand')}</span>
+          <span>· {zh ? `${count} 项` : `${count} steps`}</span>
+          {duration && <span>· {duration}</span>}
+          {failed > 0 && <span className="text-amber-600 dark:text-amber-400">· {zh ? `${failed} 项未成功` : `${failed} failed`}</span>}
+          {live && <span className="inline-flex min-w-0 items-center gap-1.5">
+            <Loader2 className="size-3 shrink-0 animate-spin" />
+            <span className="truncate">{active ? getToolDisplayName(active.toolName, locale) : t('workspace.streamingLabel')}</span>
+          </span>}
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="space-y-3">
+          <ol className="space-y-3">
+            {steps.map((step, index) => {
+              const running = step.status === 'running';
+              const phase = `${index}:${step.id}:${step.status}`;
+              const failedStep = step.status === 'error';
+              const plan = step.plan ?? (step.toolName === 'update_plan' ? extractPlanFromSteps([step]) : null);
+              const showArgs = ['sandbox_write_file', 'sandbox_read_file', 'sandbox_str_replace', 'sandbox_list_files', 'web_search'].includes(step.toolName);
+              const previous = steps.slice(0, index).findLast(other => other.toolName === step.toolName);
+              const repeated = previous?.status === 'error';
+              const hasLaterPlan = steps.slice(index + 1).some(
+                (other) => other.plan || other.toolName === 'update_plan',
+              );
+              return (
+                <li key={step.id + ':' + index} className="space-y-1.5 [overflow-wrap:anywhere]">
+                  {plan ? (
+                    <>
+                      {step.narration && <p className="leading-relaxed">{step.narration}</p>}
+                      <PlanProgressCard plan={plan} inline defaultCollapsed={!live || hasLaterPlan} />
+                    </>
+                  ) : (
+                    <TraceCollapsible
+                      open={overrides[phase] ?? running}
+                      onOpenChange={open => setOverrides(prev => ({ ...prev, [phase]: open }))}
+                    >
+                      <TraceCollapsibleTrigger title={step.summary || undefined}>
+                        <TraceLine className="text-xs" status={running ? 'running' : failedStep ? 'error' : undefined}>
+                          <TraceIcon><ToolStepIcon toolName={step.toolName} /></TraceIcon>
+                          <TraceTitle className="font-medium">{getToolDisplayName(step.toolName, locale)}</TraceTitle>
+                          {showArgs && step.argsPreview && <span className="max-w-48 truncate text-muted-foreground">{step.argsPreview}</span>}
+                          {repeated && <span>{zh ? '再次调用' : 'Called again'}</span>}
+                          {running ? <Loader2 className="size-3 animate-spin" /> : failedStep
+                            ? <AlertTriangle className="size-3" />
+                            : <CheckCircle2 className="size-3 text-emerald-500" />}
+                        </TraceLine>
+                      </TraceCollapsibleTrigger>
+                      <TraceCollapsibleContent className="space-y-1.5">
+                        {step.narration && <p className="leading-relaxed">{step.narration}</p>}
+                        {(showArgs || (step.toolName === 'spawn_subagent' && !live)) && step.argsPreview && <p>{step.argsPreview}</p>}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className={cn('leading-relaxed', failedStep && 'text-destructive')}>
+                            {running ? t('workspace.toolTrace.statusCalling') : step.summary}
+                          </span>
+                          {onInspectStep && !running && step.toolName.startsWith('sandbox_') && (
+                            <button type="button" onClick={() => onInspectStep(step)}
+                              className="inline-flex cursor-pointer items-center gap-1 hover:text-foreground"
+                              title={t('workspace.toolTrace.inspectInComputer')}>
+                              <Monitor className="size-3" />{t('workspace.toolTrace.inspectInComputerShort')}
+                            </button>
+                          )}
+                        </div>
+                        {!!step.sources?.length && (
+                          <TraceCollapsible defaultOpen={step.sources.length === 1}>
+                            <TraceCollapsibleTrigger>{zh ? '查看来源' : 'View sources'}</TraceCollapsibleTrigger>
+                            <TraceCollapsibleContent className="space-y-3">
+                              {step.sources.map(source => (
+                                <div key={source.source_id} className="space-y-0.5 leading-relaxed">
+                                  <a className="text-foreground underline underline-offset-2" href={source.url}
+                                    target="_blank" rel="noopener noreferrer">{source.title}</a>
+                                  <p>{new URL(source.url).hostname}</p>
+                                  {source.snippet && <p className="line-clamp-3">{source.snippet}</p>}
+                                </div>
+                              ))}
+                            </TraceCollapsibleContent>
+                          </TraceCollapsible>
                         )}
-                      </div>
-                      <p
-                        className={cn(
-                          'text-[11px] leading-snug',
-                          step.status === 'error'
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-muted-foreground',
+                        {!running && step.detailText?.trim() && (
+                          <TraceCollapsible>
+                            <TraceCollapsibleTrigger>
+                              {step.toolName === 'spawn_subagent'
+                                ? (zh ? '查看审查结果' : 'View review')
+                                : t('workspace.toolTrace.viewOutput')}
+                            </TraceCollapsibleTrigger>
+                            <TraceCollapsibleContent>
+                              {step.toolName === 'spawn_subagent' ? (
+                                <p className="max-h-64 overflow-auto whitespace-pre-wrap text-foreground">{step.detailText}</p>
+                              ) : (
+                                <CodeBlock size="sm" variant={failedStep ? 'destructive' : 'default'}>
+                                  <CodeBlockContent wrap className="max-h-40">{step.detailText}</CodeBlockContent>
+                                </CodeBlock>
+                              )}
+                            </TraceCollapsibleContent>
+                          </TraceCollapsible>
                         )}
-                      >
-                        {step.status === 'running' ? t('workspace.toolTrace.stepRunning') : step.summary}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {onInspectStep && step.status !== 'running' && (
-                      <button
-                        type="button"
-                        onClick={() => onInspectStep(step)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-sky-600 transition-colors hover:bg-sky-500/10 dark:text-sky-400"
-                        title={t('workspace.toolTrace.inspectInComputer')}
-                      >
-                        <Monitor className="size-2.5" />
-                        <span>{t('workspace.toolTrace.inspectInComputerShort')}</span>
-                      </button>
-                    )}
-                    {hasDetail && step.status !== 'running' && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOpenDetails((prev) => ({
-                            ...prev,
-                            [step.id]: !prev[step.id],
-                          }))
-                        }
-                        className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        {detailVisible ? t('workspace.toolTrace.hideOutput') : t('workspace.toolTrace.viewOutput')}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {detailVisible && step.detailText && (
-                  <pre className="mt-1 max-h-40 overflow-auto rounded-lg border bg-background/80 p-2 font-mono text-[10px] leading-relaxed text-muted-foreground whitespace-pre-wrap break-words">
-                    {step.detailText}
-                  </pre>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+                      </TraceCollapsibleContent>
+                    </TraceCollapsible>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   );
 }

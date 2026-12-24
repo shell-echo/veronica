@@ -3,16 +3,15 @@
 import React, { useMemo, useState } from 'react';
 import {
   Sparkles,
-  Blocks,
   Box,
   ArrowUpRight,
   Check,
-  Terminal,
+  SquareTerminal,
   BookOpen,
-  FileText,
-  BarChart3,
+  NotepadText,
+  ChartNoAxesColumn,
   ShieldCheck,
-  Layers,
+  Layers2,
 } from 'lucide-react';
 import {
   resolveLocalizedText,
@@ -23,22 +22,23 @@ import {
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@/components/ui/empty';
 import { Button } from '@/components/ui/button';
 
 function categoryIcon(category: SkillCategory) {
   switch (category) {
     case 'document':
-      return <FileText className="size-3.5" />;
+      return <NotepadText className="size-3.5" />;
     case 'research':
       return <BookOpen className="size-3.5" />;
     case 'data':
-      return <BarChart3 className="size-3.5" />;
+      return <ChartNoAxesColumn className="size-3.5" />;
     case 'governance':
       return <ShieldCheck className="size-3.5" />;
     case 'engineering':
-      return <Terminal className="size-3.5" />;
+      return <SquareTerminal className="size-3.5" />;
     default:
-      return <Layers className="size-3.5" />;
+      return <Layers2 className="size-3.5" />;
   }
 }
 
@@ -236,112 +236,47 @@ export function SkillLaunchpad({
   const { t } = useI18n();
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-3 py-1 @[920px]:max-w-4xl">
-      <div className="space-y-1 text-center">
-        <div className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-          <Blocks className="size-3 text-foreground" />
-          {t('workspace.launchpadBadge', { plugins: pluginCount, skills: skills.length })}
-        </div>
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">{t('workspace.launchpadTitle')}</h2>
-        <p className="mx-auto max-w-xl text-[11.5px] leading-snug text-muted-foreground">
-          {hasSession ? t('workspace.launchpadDesc') : t('workspace.launchpadDescAutoSession')}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-2 @[460px]:grid-cols-2">
-        {skills.map((skill, skillIdx) => {
+    <Empty className="gap-7 border-0 px-0 py-4 md:px-2 md:py-[clamp(1rem,5vh,4rem)]">
+      <EmptyHeader className="max-w-xl gap-2.5">
+        <EmptyTitle className="text-2xl font-semibold tracking-tight @[560px]:text-3xl">
+          {t('workspace.launchpadTitle')}
+        </EmptyTitle>
+        <EmptyDescription>{hasSession ? t('workspace.launchpadDesc') : t('workspace.launchpadDescAutoSession')}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="grid max-w-2xl grid-cols-1 gap-3 text-left @[500px]:grid-cols-2"
+        aria-label={t('workspace.launchpadBadge', { plugins: pluginCount, skills: skills.length })}>
+        {skills.map((skill, index) => {
           const active = skill.id === activeSkillId;
-          const starters = skill.starterPrompts ?? [];
-          const isOddLast = skills.length % 2 === 1 && skillIdx === skills.length - 1;
+          const starter = skill.starterPrompts?.[0];
+          const text = starter && resolveLocalizedText(starter, locale);
           return (
-            <div
-              key={skill.id}
-              className={cn(
-                'flex min-w-0 flex-col justify-between rounded-xl border bg-card p-2.5 transition-all',
-                isOddLast && '@[460px]:col-span-2',
-                active
-                  ? 'border-foreground/40 shadow-sm ring-1 ring-foreground/15'
-                  : 'border-border hover:border-foreground/25 hover:shadow-2xs',
-              )}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSkill(skill)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  >
-                    <span
-                      className={cn(
-                        'inline-flex size-6 shrink-0 items-center justify-center rounded-md border',
-                        categoryBadgeStyle(skill.category),
-                      )}
-                    >
-                      {categoryIcon(skill.category)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[12px] font-semibold tracking-tight text-foreground">
-                          {resolveLocalizedText(skill.name, locale)}
-                        </span>
-                        <span className="shrink-0 rounded bg-muted/80 px-1 py-0 font-mono text-[9.5px] text-muted-foreground">
-                          {skill.slashCommand}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                  <Button
-                    type="button"
-                    variant={active ? 'default' : 'ghost'}
-                    size="xs"
-                    className={cn(
-                      'h-5 shrink-0 px-1.5 text-[10px]',
-                      !active && 'border border-border/70 text-muted-foreground hover:text-foreground',
-                    )}
-                    onClick={() => onSelectSkill(skill)}
-                  >
-                    {active ? (
-                      <>
-                        <Check className="size-2.5" />
-                        {t('workspace.skillActiveBadge')}
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="size-2.5" />
-                        {t('workspace.useSkill')}
-                      </>
-                    )}
-                  </Button>
-                </div>
-
-                <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
-                  {resolveLocalizedText(skill.description, locale)}
-                </p>
-              </div>
-
-              {starters.length > 0 && (
-                <div className="mt-1.5 border-t pt-1.5">
-                  {starters.slice(0, 1).map((sp, i) => {
-                    const text = resolveLocalizedText(sp, locale);
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        disabled={!canExecute}
-                        onClick={() => onRunStarterPrompt(skill, text)}
-                        className="flex w-full items-center justify-between gap-1.5 rounded-md border border-transparent bg-muted/50 px-2 py-1 text-left text-[10.5px] text-foreground/90 transition-colors hover:border-border hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <span className="line-clamp-1">{text}</span>
-                        <ArrowUpRight className="size-3 shrink-0 text-muted-foreground" />
-                      </button>
-                    );
-                  })}
-                </div>
+            <div key={skill.id} className={cn(
+              'min-w-0 rounded-xl border bg-card p-3 transition-colors hover:border-foreground/25',
+              index === skills.length - 1 && skills.length % 2 === 1 && '@[500px]:col-span-2',
+              active && 'border-foreground/50 ring-1 ring-foreground/10',
+            )}>
+              <Button variant="ghost" size="sm" type="button" onClick={() => onSelectSkill(skill)} aria-pressed={active}
+                title={resolveLocalizedText(skill.description, locale)}
+                className="h-auto w-full justify-start gap-2.5 px-0 text-left text-sm font-medium">
+                <span className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-lg border', categoryBadgeStyle(skill.category))}>
+                  {categoryIcon(skill.category)}
+                </span>
+                <span className="truncate">{resolveLocalizedText(skill.name, locale)}</span>
+                {active && <Check className="size-3.5" />}
+                <span className="ml-auto font-mono text-xs font-normal text-muted-foreground">{skill.slashCommand}</span>
+              </Button>
+              {text && (
+                <Button variant="ghost" size="sm" type="button" disabled={!canExecute} onClick={() => onRunStarterPrompt(skill, text)}
+                  title={text}
+                  className="mt-1 w-full justify-between px-0 text-left text-muted-foreground has-[>svg]:px-0">
+                  <span className="truncate">{text}</span>
+                  <ArrowUpRight className="size-3.5 shrink-0" />
+                </Button>
               )}
             </div>
           );
         })}
-      </div>
-    </div>
+      </EmptyContent>
+    </Empty>
   );
 }

@@ -54,6 +54,7 @@ from veronica.context_compaction import (
     resolve_model_context_window,
 )
 from veronica.governed_agent_runner import GovernedAgentLlmRunner
+from veronica.adapters.rbac_boundary import StaticPlatformAdminPolicy
 from veronica.adapters.signature_boundary import HmacSignatureAdapter, InMemoryNonceStore
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
 from veronica.tenant_runtime import MultiTenantPlatformRuntime
@@ -336,6 +337,40 @@ class ContextCompactionTest(unittest.TestCase):
             comp_ev = next(e for e in evs if e.event_type == 'context_compacted')
             self.assertEqual(comp_ev.payload['tier'], 'L3_emergency')
             self.assertEqual(comp_ev.payload['trigger'], 'overflow_recovery')
+            self.assertEqual(comp_ev.payload['insight']['trigger'], 'overflow')
+            start = [e for e in evs if e.event_type == 'turn_start'][-1].payload['context_budget']
+            end = next(e for e in evs if e.event_type == 'agent_end').payload['context_budget']
+            self.assertTrue(start['checkpoint_active'])
+            self.assertGreater(start['categories']['summary'], 0)
+            self.assertGreater(end['categories']['summary'], 0)
+            self.assertEqual(next(e for e in evs if e.event_type == 'agent_end').payload['turn_usage']['calls'], 1)
+
+    def test_context_cleanup_failure_audited_and_stale_save_fenced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = MultiTenantPlatformRuntime(Path(tmp),
+                platform_admin_policy=StaticPlatformAdminPolicy({'admin': ['platform_admin']}))
+            try:
+                runtime.issue_agent_grant('acme', 'alice', 'acme', dict(grant_id='g', principal_id='alice',
+                    allowed_models=['gpt-4o-mini'], budget_token_limit=50000))
+                runtime.create_agent_session('acme', 'alice', 'acme', dict(session_id='session', grant_id='g'))
+                store = runtime._context_store('acme')
+                late = runtime._make_auto_checkpoint_saver('acme', 'session', {})
+                store.update('session', lambda _: dict(generation=1, checkpoints=[], records=[]))
+                late(dict(anchor_entry_id='a', scope_leaf='b', events=[], usage={'total': 7}, revision=1,
+                          summary_text='stale', compacted_message_count=1, pruned_tool_outputs=0,
+                          tokens_before=50, tokens_after=20, mode='deterministic', tier='L2_structured', emergency=False))
+                state = store.read('session')
+                self.assertEqual(state['checkpoints'], [])
+                self.assertEqual(state['records'][0]['usage']['total'], 7)
+                store.legacy.write_bytes(b'\xff')
+                with self.assertRaisesRegex(OSError, 'session-erased-context-cleanup-failed'):
+                    runtime.platform_erase_tenant_session('admin', 'acme', 'session')
+                self.assertFalse(store.update('session', lambda _: state))
+                events = runtime.platform_list_audit_events('admin', tenant_id='acme')['items']
+                self.assertEqual(events[0]['action'], 'session.compliance_erase')
+                self.assertEqual(events[0]['payload']['context_cleanup'], 'failed')
+            finally:
+                runtime.close()
 
     def test_branch_aware_checkpoint_api_and_fork_invalidation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -425,6 +460,15 @@ class ContextCompactionTest(unittest.TestCase):
                 st_bob2, _ = call_v2('POST', '/v1/tenants/acme/agent/sessions/sess-c1/context/compact', 'acme', 'bob', {})
                 self.assertEqual(st_bob2, 403)
 
+                self.assertEqual([r['usage']['calls'] for r in ctx_before['records']], [1] * 4)
+                st, preview = call_v2('POST', '/v1/tenants/acme/agent/sessions/sess-c1/context/compact',
+                                      'acme', 'alice', {'preview': True})
+                self.assertEqual(st, 200)
+                self.assertGreater(preview['insight']['counts']['summarized'], 0)
+                self.assertNotIn('detail', json.dumps(preview))
+                _, untouched = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-c1/context', 'acme', 'alice')
+                self.assertEqual(untouched['records'], ctx_before['records'])
+                self.assertIsNone(untouched['checkpoint'])
                 # 3. Manual governed compaction creates a branch-anchored checkpoint
                 st, comp_res = call_v2(
                     'POST',
@@ -443,9 +487,16 @@ class ContextCompactionTest(unittest.TestCase):
                 st, ctx_after = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-c1/context', 'acme', 'alice')
                 self.assertEqual(st, 200)
                 self.assertIsNotNone(ctx_after['checkpoint'])
+                self.assertEqual(ctx_after['records'][-1]['events'][0]['items'], preview['insight']['items'])
+                self.assertGreater(ctx_after['context_budget']['categories']['summary'], 0)
                 self.assertTrue(ctx_after['context_budget']['checkpoint_active'])
                 self.assertLess(ctx_after['context_budget']['message_count'], ctx_before['context_budget']['message_count'])
 
+                reset = dict(expected_version=ctx_after['version'], expected_leaf=ctx_after['active_leaf_id'],
+                             expected_checkpoint=ctx_after['checkpoint']['checkpoint_id'])
+                with self.assertRaisesRegex(ValueError, 'cas-conflict'):
+                    runtime.clear_agent_session_context_checkpoint('acme', 'alice', 'acme', 'sess-c1',
+                                                                   dict(reset, expected_checkpoint='stale'))
                 # 5. Forking back to the very first entry automatically ignores the later checkpoint!
                 st, tree = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-c1/tree', 'acme', 'alice')
                 self.assertEqual(st, 200)
@@ -461,6 +512,9 @@ class ContextCompactionTest(unittest.TestCase):
                 st, ctx_forked = call_v2('GET', '/v1/tenants/acme/agent/sessions/sess-c1/context', 'acme', 'alice')
                 self.assertEqual(st, 200)
                 self.assertIsNone(ctx_forked['checkpoint'])
+                self.assertEqual(ctx_forked['records'], [])
+                with self.assertRaisesRegex(ValueError, 'cas-conflict'):
+                    runtime.clear_agent_session_context_checkpoint('acme', 'alice', 'acme', 'sess-c1', reset)
                 self.assertFalse(ctx_forked['context_budget']['checkpoint_active'])
 
                 # 6. Clear checkpoint endpoint works cleanly

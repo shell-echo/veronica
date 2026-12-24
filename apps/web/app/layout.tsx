@@ -3,6 +3,7 @@ import React from 'react';
 import studioConfig from '@/studio.config';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
 import { ThemeProvider } from '@/lib/theme/ThemeProvider';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import 'katex/dist/katex.min.css';
 import './globals.css';
 
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider>
-          <I18nProvider overrides={studioConfig.i18nOverrides}>{children}</I18nProvider>
+          <TooltipProvider delayDuration={250}>
+            <I18nProvider overrides={studioConfig.i18nOverrides}>{children}</I18nProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

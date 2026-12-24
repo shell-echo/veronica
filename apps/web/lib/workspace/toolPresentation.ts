@@ -1,3 +1,4 @@
+import { webSources, type Source } from './sources.ts';
 import type { Locale } from '@/lib/i18n';
 
 export interface WorkspaceToolCallRef {
@@ -10,6 +11,8 @@ export interface WorkspaceSessionMessage {
   role: string;
   content: string;
   entry_id?: string;
+  unexecutedCall?: boolean;
+  proseBeforeCall?: string;
   parent_entry_id?: string | null;
   model?: string;
   tool_call_id?: string;
@@ -29,6 +32,8 @@ export interface ExecutionStepItem {
   detailText?: string;
   narration?: string;
   rawPayload?: unknown;
+  plan?: TurnPlanState;
+  sources?: Source[];
 }
 
 export interface TurnPlanStep {
@@ -99,6 +104,14 @@ function formatBytes(bytes: number): string {
 export function getToolDisplayName(toolName: string, locale: Locale): string {
   const isZh = locale === 'zh-CN';
   switch (toolName) {
+    case 'spawn_subagent':
+      return isZh ? '子代理审查' : 'Subagent review';
+    case 'web_search':
+      return isZh ? '搜索网页' : 'Search the web';
+    case 'web_fetch':
+      return isZh ? '阅读网页' : 'Read webpage';
+    case 'sandbox_str_replace':
+      return isZh ? '编辑文件' : 'Edit file';
     case 'sandbox_exec':
       return isZh ? '沙箱命令' : 'Sandbox Command';
     case 'sandbox_python':
@@ -117,6 +130,18 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
       return isZh ? '观察浏览器页面' : 'Inspect Browser Page';
     case 'sandbox_browser_action':
       return isZh ? '操作沙箱浏览器' : 'Interact with Browser';
+    case 'sandbox_read_tool_result':
+      return isZh ? '读取完整结果' : 'Read Full Output';
+    case 'present_files':
+      return isZh ? '发布交付文件' : 'Publish Files';
+    case 'activate_skill':
+      return isZh ? '加载技能规范' : 'Activate Skill';
+    case 'artifact_lookup':
+      return isZh ? '检索历史制品' : 'Lookup Artifact';
+    case 'sandbox_view_image':
+      return isZh ? '检查视觉截图' : 'Inspect Screenshot';
+    case 'ask_clarification':
+      return isZh ? '澄清任务需求' : 'Ask Clarification';
     case 'update_plan':
       return isZh ? '更新执行计划' : 'Update Plan';
     default:
@@ -142,9 +167,22 @@ export function getCapabilityDisplayName(cap: string, locale: Locale): string {
   }
 }
 
+export function runningStepIndex(steps: ExecutionStepItem[], name: string, callId: string) {
+  return steps.findLastIndex(step => step.status === 'running' && step.toolName === name &&
+    (!callId || step.callId === callId));
+}
+
+function safePreview(text: string): string {
+  // Mirror the runner's telemetry redaction before clipping a persisted argument.
+  return clipText(text.replace(/bearer\s+[\w.-]+|(?:sk|pk|sbx|ghp|xox[baprs])-[\w-]{8,}|(?:password|passwd|secret|token|api_key|apikey)\s*[=:]\s*[^\s'";,&]+/gi, '[REDACTED]'), 90);
+}
+
 export function summarizeToolArgsFromJson(toolName: string, argumentsJson: string | undefined, locale: Locale): string {
   const obj = safeJsonParse(argumentsJson);
   if (!obj) return '';
+  if (toolName === 'spawn_subagent') return typeof obj.task === 'string' ? safePreview(obj.task) : '';
+  if (toolName === 'web_search') return typeof obj.query === 'string' ? safePreview(obj.query) : '';
+  if (toolName === 'web_fetch') return '';
   if (toolName === 'sandbox_exec') {
     const cmd = typeof obj.command === 'string' ? obj.command.trim() : '';
     const first = cmd.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
@@ -158,8 +196,8 @@ export function summarizeToolArgsFromJson(toolName: string, argumentsJson: strin
     const suffix = lineCount > 1 ? (locale === 'zh-CN' ? `（${lineCount} 行）` : ` (${lineCount} lines)`) : '';
     return head ? `${clipText(head, 68)}${suffix}` : suffix.trim();
   }
-  if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file') {
-    return typeof obj.path === 'string' ? clipText(obj.path, 90) : '/mnt/user-data/workspace';
+  if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file' || toolName === 'sandbox_str_replace') {
+    return typeof obj.path === 'string' ? safePreview(obj.path) : '/mnt/user-data/workspace';
   }
   if (toolName === 'sandbox_ensure_capability') {
     const cap = typeof obj.capability === 'string' ? obj.capability.trim() : '';
@@ -219,7 +257,7 @@ export function formatToolResultHuman(
   toolName: string,
   payload: unknown,
   locale: Locale,
-): { status: 'success' | 'error'; summary: string; detailText?: string } {
+): { status: 'success' | 'error'; summary: string; detailText?: string; sources?: Source[] } {
   const isZh = locale === 'zh-CN';
   const obj =
     payload && typeof payload === 'object' && !Array.isArray(payload)
@@ -227,6 +265,21 @@ export function formatToolResultHuman(
       : typeof payload === 'string'
         ? safeJsonParse(payload)
         : null;
+
+  if (toolName === 'spawn_subagent') {
+    // Only the review and aggregate usage belong in the transcript.
+    if (obj?.ok === false || obj?.error || obj?.timed_out === true || !obj) {
+      return { status: 'error', summary: isZh ? '子代理未能完成审查' : 'Subagent review failed' };
+    }
+    if (obj.truncated) return { status: 'success', summary: isZh ? '结果已截断' : 'Result truncated' };
+    if (obj.ok !== true || typeof obj.review !== 'string' || !obj.review.trim()) {
+      return { status: 'error', summary: isZh ? '未收到审查内容' : 'Missing review' };
+    }
+    const tokens = (obj.usage as { total_tokens?: unknown } | null)?.total_tokens;
+    const usage = typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= 0
+      ? ` · ${tokens.toLocaleString(locale)} tokens` : '';
+    return { status: 'success', summary: (isZh ? '审查完成' : 'Review complete') + usage, detailText: obj.review };
+  }
 
   if (!obj) {
     const text = typeof payload === 'string' ? payload.trim() : '';
@@ -239,6 +292,20 @@ export function formatToolResultHuman(
 
   const ok = obj.ok !== false && !obj.error && obj.timed_out !== true;
   const status: 'success' | 'error' = ok ? 'success' : 'error';
+
+  if (toolName === 'web_search' || toolName === 'web_fetch') {
+    if (!ok) return { status, summary: typeof obj.error === 'string' ? clipText(obj.error) : isZh ? '请求失败' : 'Request failed' };
+    const sources = webSources(obj);
+    if (!sources.length && obj.truncated) return { status, summary: isZh ? '等待完整结果' : 'Waiting for full results' };
+    return { status, sources, summary: isZh ? `共 ${sources.length} 条来源` : `Sources: ${sources.length}` };
+  }
+
+  if ((toolName === 'sandbox_exec' || toolName === 'sandbox_python') && obj.error === 'SOURCE_VERIFICATION_REQUIRED') {
+    return {
+      status: 'error',
+      summary: isZh ? '数据源要求验证，已停止请求。可提供数据或允许更换来源。' : 'Source requires verification. Requests stopped. Provide data or allow a different source.',
+    };
+  }
 
   if (toolName === 'sandbox_exec') {
     const stdout = typeof obj.stdout === 'string' ? obj.stdout.trim() : '';
@@ -325,7 +392,7 @@ export function formatToolResultHuman(
     };
   }
 
-  if (toolName === 'sandbox_write_file') {
+  if (toolName === 'sandbox_write_file' || toolName === 'sandbox_str_replace') {
     const path = typeof obj.path === 'string' ? obj.path : '';
     const size = typeof obj.size === 'number' ? obj.size : typeof obj.bytes_written === 'number' ? obj.bytes_written : null;
     if (!ok) {
@@ -641,8 +708,8 @@ export function groupConversationMessages(
             const formatted = resMsg
               ? formatToolResultHuman(toolName, resMsg.content, locale)
               : {
-                  status: 'success' as const,
-                  summary: locale === 'zh-CN' ? '已执行' : 'Executed',
+                  status: 'error' as const,
+                  summary: locale === 'zh-CN' ? '未收到执行结果' : 'No result received',
                 };
             steps.push({
               id: callId || `step-${i}-${tcIdx}`,
@@ -652,6 +719,7 @@ export function groupConversationMessages(
               argsPreview: summarizeToolArgsFromJson(toolName, tc.arguments_json, locale),
               summary: formatted.summary,
               detailText: formatted.detailText,
+              sources: formatted.sources,
               narration: tcIdx === 0 ? narration : undefined,
               rawPayload: resMsg ? safeJsonParse(resMsg.content) ?? resMsg.content : undefined,
             });
@@ -704,4 +772,25 @@ export function extractPersistedExecutionSteps(
     }
   }
   return all;
+}
+
+// The runner emits plan_update directly after the matching tool_result.
+// Pair it with the latest unpaired update_plan step in place (even when parallel tool calls exist).
+export function attachPlan(steps: ExecutionStepItem[], plan: TurnPlanState, locale: Locale): ExecutionStepItem[] {
+  const matchIdx = steps.findLastIndex(
+    (step) => step.toolName === 'update_plan' && step.status === 'success' && !step.plan,
+  );
+  const base =
+    matchIdx >= 0
+      ? steps[matchIdx]
+      : { id: `plan-${steps.length}`, toolName: 'update_plan', argsPreview: '' };
+  const updated: ExecutionStepItem = {
+    ...base,
+    ...formatToolResultHuman('update_plan', { plan }, locale),
+    plan,
+  };
+  if (matchIdx >= 0) {
+    return steps.map((step, idx) => (idx === matchIdx ? updated : step));
+  }
+  return [...steps, updated];
 }

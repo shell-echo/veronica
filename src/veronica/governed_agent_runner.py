@@ -53,6 +53,7 @@ from veronica.adapters.llm_provider_boundary import (
     strict_parse_json_object,
 )
 from veronica.adapters.openai_gateway_boundary import AgentEvent
+from veronica.context_insights import Trace, TurnUsage, branch_view, measured, nested_usage
 from veronica.context_compaction import (
     CompactionOutcome,
     apply_branch_checkpoint_to_rows,
@@ -506,6 +507,11 @@ def _summarize_tool_call_args(tool_name: str, args_obj: Any, max_chars: int = 12
     if not isinstance(args_obj, dict) or not args_obj:
         return ''
     safe_args = _sanitize_tool_args_for_telemetry(tool_name, args_obj)
+    if tool_name == 'web_search':
+        query = safe_args.get('query')
+        return query.strip()[:max_chars] if isinstance(query, str) else ''
+    if tool_name == 'web_fetch':
+        return ''
     if tool_name == 'sandbox_browser_action':
         act = safe_args.get('action') if isinstance(safe_args.get('action'), dict) else safe_args
         kind = str(act.get('kind') or '').strip().lower() if isinstance(act, dict) else ''
@@ -1268,6 +1274,9 @@ class GovernedAgentLlmRunner:
                 )
                 raise
 
+            collector = nested_usage.get()
+            if collector is not None:
+                collector.add(turn_id, res.usage)
             used_up_to = getattr(self._store, 'used_tokens_for_grant_up_to_turn', None)
             used_after = (
                 int(used_up_to(gid, turn_id))
@@ -1587,6 +1596,7 @@ class GovernedAgentLlmRunner:
         run_id: Optional[str] = None,
         parent_run_id: Optional[str] = None,
         delegation=None,
+        _usage: Optional[TurnUsage] = None,
     ) -> Iterator[AgentEvent]:
         """Execute a governed streaming turn yielding separated `AgentEvent`s with strict Stage A-F accounting."""
         compat = self.resolve_compat(request.model)
@@ -1828,7 +1838,8 @@ class GovernedAgentLlmRunner:
                 tool_calls=tool_calls,
                 reasoning_content=reasoning_final,
             )
-            turn_res = self._settle_and_finalize_turn(ctx, res=norm_res, hb_fenced=hb_fenced)
+            turn_res = measured(_usage or nested_usage.get(), self._settle_and_finalize_turn,
+                                ctx, res=norm_res, hb_fenced=hb_fenced)
             settled_or_closed = True
             try:
                 self.complete_run_intent(
@@ -2024,6 +2035,7 @@ class GovernedAgentLlmRunner:
         use_llm_compaction: bool = True,
         initial_compaction_rev: int = 0,
         _latest_compaction_out: Optional[Dict[str, Any]] = None,
+        _trace: Optional[Trace] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -2080,6 +2092,8 @@ class GovernedAgentLlmRunner:
                 summarizer_fn=summarizer_fn,
             )
             if c_out.compacted:
+                if _trace is not None:
+                    _trace.record(history, c_out, 'automatic')
                 history = c_out.history
                 if c_out.compacted_messages > 0:
                     compaction_rev += 1
@@ -2111,7 +2125,7 @@ class GovernedAgentLlmRunner:
                     'fallback_reason': c_out.fallback_reason,
                 })
 
-            step_tools = () if max_steps >= 4 and step_idx == guard.step_limit(max_steps) else tools
+            step_tools = () if guard.handoff_required or (max_steps >= 4 and step_idx == guard.step_limit(max_steps)) else tools
             overflow_recoveries = 0
             while True:
                 est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
@@ -2143,7 +2157,7 @@ class GovernedAgentLlmRunner:
                             model=model,
                             context_window=context_window,
                             max_output_tokens=max_tokens,
-                            tools=tools,
+                            tools=step_tools,
                             calibration_ratio=calibration_ratio,
                             active_plan=cur_plan,
                             emergency=True,
@@ -2151,6 +2165,8 @@ class GovernedAgentLlmRunner:
                             summarizer_fn=None,
                         )
                         if em_out.compacted:
+                            if _trace is not None:
+                                _trace.record(history, em_out, 'overflow')
                             history = em_out.history
                             if em_out.compacted_messages > 0:
                                 compaction_rev += 1
@@ -2232,11 +2248,12 @@ class GovernedAgentLlmRunner:
                     model=model,
                     context_window=context_window,
                     max_output_tokens=max_tokens,
-                    tools=tools,
+                    tools=step_tools,
                     actual_prompt_tokens=last_prompt_tokens,
                     calibration_ratio=calibration_ratio,
                     checkpoint_active=compaction_rev > 0,
                     checkpoint_revision=compaction_rev,
+                    **(_trace.summary_budget(history) if _trace else {}),
                 )
                 loop_body = {
                     'tenant_id': turn['tenant_id'],
@@ -2258,7 +2275,7 @@ class GovernedAgentLlmRunner:
             # Clear stale prompt_tokens as soon as new assistant/tool messages are about to be appended
             last_prompt_tokens = None
 
-            if step_idx >= guard.step_limit(max_steps):
+            if guard.handoff_required or step_idx >= guard.step_limit(max_steps):
                 raise ValueError('agent-tool-loop-max-steps-exceeded')
 
             parsed_tcs = tuple(
@@ -2286,6 +2303,8 @@ class GovernedAgentLlmRunner:
                 tool_calls=parsed_tcs,
             )
             history.append(assistant_tc_msg)
+            if _trace is not None:
+                _trace.pending(history, len(generated_messages) + 1)
             generated_messages.append(assistant_tc_msg)
             generated_turns.append(turn['turn_id'])
 
@@ -2301,6 +2320,16 @@ class GovernedAgentLlmRunner:
                     raise PermissionError('agent-grant-budget-frozen-pending-reconciliation')
                 if callable(_session_verify_fn) and not _session_verify_fn():
                     raise ValueError('agent-session-cas-conflict')
+                if guard.handoff_required:
+                    # Preserve one tool reply per call without dispatching queued actions after a gate.
+                    skipped = LlmMessage(role='tool', content='{"ok":false,"error":"skipped-for-verification"}',
+                                         tool_call_id=tc.call_id)
+                    history.append(skipped)
+                    if _trace is not None:
+                        _trace.pending(history, len(generated_messages) + 1)
+                    generated_messages.append(skipped)
+                    generated_turns.append(turn_id_for_claims)
+                    continue
                 pre_dec = guard.before_dispatch(tc.name, args_obj)
                 if pre_dec.action == 'blocked':
                     _emit_observer(event_observer, {
@@ -2401,6 +2430,8 @@ class GovernedAgentLlmRunner:
                     tool_call_id=tc.call_id,
                 )
                 history.append(tool_msg)
+                if _trace is not None:
+                    _trace.pending(history, len(generated_messages) + 1)
                 generated_messages.append(replace(tool_msg, content='{"guidance":"reload with activate_skill"}')
                                           if tc.name == 'activate_skill' else tool_msg)
                 generated_turns.append(turn['turn_id'])
@@ -2659,6 +2690,7 @@ class GovernedAgentLlmRunner:
         branch_checkpoint: Optional[Dict[str, Any]] = None,
         checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
         use_llm_compaction: bool = True,
+        runtime_context: Optional[str] = None,
     ) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -2701,10 +2733,18 @@ class GovernedAgentLlmRunner:
                     lease_expires_at=time.time() + max(60.0, self._lease_ttl_seconds * max(2, max_steps if tools else 1)),
                 )
                 slot_acquired = True
+            branch_checkpoint, _ = branch_view(branch_checkpoint, prior_rows)
             prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
+            eff_system_prompt = (
+                f"{sess['system_prompt']}\n\n{runtime_context}"
+                if sess['system_prompt'] and runtime_context
+                else (runtime_context or sess['system_prompt'])
+            )
+            trace = Trace.for_rows(prior_rows, eff_system_prompt, branch_checkpoint)
+            usage = TurnUsage()
             llm_messages: list[LlmMessage] = []
-            if sess['system_prompt']:
-                llm_messages.append(LlmMessage(role='system', content=sess['system_prompt']))
+            if eff_system_prompt:
+                llm_messages.append(LlmMessage(role='system', content=eff_system_prompt))
             for row in prior_rows:
                 raw_tcs = row.get('tool_calls') or []
                 parsed_tcs = tuple(
@@ -2724,6 +2764,7 @@ class GovernedAgentLlmRunner:
                     )
                 )
             llm_messages.append(LlmMessage(role='user', content=user_message))
+            trace.pending(llm_messages, 0)
 
         def _verify_sync_slot() -> bool:
             if not slot_acquired:
@@ -2741,8 +2782,8 @@ class GovernedAgentLlmRunner:
                 if tool_executor is None:
                     raise ValueError('agent-tool-executor-required')
                 loop_appended: list = []
-                result = self.execute_tool_loop(
-                    caller_tenant_id=c_tenant,
+                result = measured(usage, self.execute_tool_loop,
+                    _trace=trace, caller_tenant_id=c_tenant,
                     caller_principal_id=c_principal,
                     grant_id=gid,
                     work_order_id=wid,
@@ -2786,10 +2827,11 @@ class GovernedAgentLlmRunner:
                     max_output_tokens=max_tokens,
                     active_plan=cur_plan,
                     checkpoint_revision=init_rev + 1,
-                    summarizer_fn=sync_summarizer,
+                    summarizer_fn=(lambda pair: measured(usage, sync_summarizer, pair)) if sync_summarizer else None,
                 )
                 em_compacted = False
                 if c_out.compacted:
+                    trace.record(llm_messages, c_out, 'automatic')
                     llm_messages = c_out.history
                     if c_out.compacted_messages > 0 and c_out.summary_text:
                         auto_compaction_rec.update({
@@ -2821,7 +2863,7 @@ class GovernedAgentLlmRunner:
                     temperature=temperature,
                 )
                 try:
-                    result = self.execute_turn(
+                    result = measured(usage, self.execute_turn,
                         caller_tenant_id=c_tenant,
                         caller_principal_id=c_principal,
                         grant_id=gid,
@@ -2843,6 +2885,7 @@ class GovernedAgentLlmRunner:
                         )
                         if em_out.compacted:
                             em_compacted = True
+                            trace.record(llm_messages, em_out, 'overflow')
                             llm_messages = em_out.history
                             if em_out.compacted_messages > 0 and em_out.summary_text:
                                 auto_compaction_rec.update({
@@ -2874,7 +2917,7 @@ class GovernedAgentLlmRunner:
                                 max_tokens=max_tokens,
                                 temperature=temperature,
                             )
-                            result = self.execute_turn(
+                            result = measured(usage, self.execute_turn,
                                 caller_tenant_id=c_tenant,
                                 caller_principal_id=c_principal,
                                 grant_id=gid,
@@ -2897,6 +2940,7 @@ class GovernedAgentLlmRunner:
                         actual_prompt_tokens=pt if isinstance(pt, int) else None,
                         checkpoint_active=checkpoint_applied or c_out.compacted or em_compacted,
                         checkpoint_revision=auto_compaction_rec.get('revision', init_rev),
+                        **trace.summary_budget(llm_messages),
                     ).to_dict(),
                 )
                 assistant_content = result['response'].get('content', '')
@@ -2926,26 +2970,11 @@ class GovernedAgentLlmRunner:
                     if _accepts_kwarg(cas_fn, 'execution_id'):
                         cas_kwargs['execution_id'] = session_exec_id
                     cas_res = cas_fn(**cas_kwargs)
-                    if callable(checkpoint_saver) and auto_compaction_rec.get('summary_text'):
-                        try:
-                            sys_off = 1 if sess['system_prompt'] else 0
-                            a_idx = int(auto_compaction_rec.get('anchor_index', -1)) - sys_off
-                            anchor_eid = ''
-                            if 0 <= a_idx < len(prior_rows):
-                                row_cand = prior_rows[a_idx]
-                                if row_cand.get('_is_checkpoint') and branch_checkpoint:
-                                    anchor_eid = str(branch_checkpoint.get('anchor_entry_id') or '')
-                                else:
-                                    anchor_eid = str(row_cand.get('entry_id') or '')
-                            elif prior_rows and not prior_rows[-1].get('_is_checkpoint'):
-                                anchor_eid = str(prior_rows[-1].get('entry_id') or '')
-                            if anchor_eid:
-                                checkpoint_saver({
-                                    **auto_compaction_rec,
-                                    'anchor_entry_id': anchor_eid,
-                                })
-                        except Exception:
-                            pass
+                    try:
+                        trace.commit(checkpoint_saver, auto_compaction_rec, cas_res, usage.snapshot())
+                    except Exception:
+                        # The turn is already committed. Loss of diagnostics must not trigger a retry.
+                        pass
                     return dict(
                         result,
                         session_id=sid,
@@ -2998,6 +3027,7 @@ class GovernedAgentLlmRunner:
         branch_checkpoint: Optional[Dict[str, Any]] = None,
         checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
         use_llm_compaction: bool = True,
+        runtime_context: Optional[str] = None,
     ) -> Iterator[AgentEvent]:
         """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
@@ -3063,7 +3093,15 @@ class GovernedAgentLlmRunner:
                     else s_store.list_session_messages(sid)
                 )
                 _require_clarification_readmission(prior_rows, wid)
+                branch_checkpoint, _ = branch_view(branch_checkpoint, prior_rows)
                 prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
+                eff_system_prompt = (
+                    f"{sess['system_prompt']}\n\n{runtime_context}"
+                    if sess['system_prompt'] and runtime_context
+                    else (runtime_context or sess['system_prompt'])
+                )
+                trace = Trace.for_rows(prior_rows, eff_system_prompt, branch_checkpoint)
+                usage = TurnUsage()
                 last_user_idx = -1
                 for idx, row in enumerate(prior_rows):
                     if row.get('role') == 'user':
@@ -3079,8 +3117,8 @@ class GovernedAgentLlmRunner:
                         unclosed_cont_start = last_user_idx + 1
 
                 history: list[LlmMessage] = []
-                if sess['system_prompt']:
-                    history.append(LlmMessage(role='system', content=sess['system_prompt']))
+                if eff_system_prompt:
+                    history.append(LlmMessage(role='system', content=eff_system_prompt))
                 for idx, row in enumerate(prior_rows):
                     raw_tcs = row.get('tool_calls') or []
                     parsed_tcs = tuple(
@@ -3110,6 +3148,7 @@ class GovernedAgentLlmRunner:
                         )
                     )
                 history.append(LlmMessage(role='user', content=user_message))
+                trace.pending(history, 0)
         except BaseException:
             if slot_acquired:
                 try:
@@ -3163,7 +3202,8 @@ class GovernedAgentLlmRunner:
             yield AgentEvent(
                 event_type='agent_start',
                 seq=seq,
-                payload={'run_id': eff_run_id, 'session_id': sid, 'grant_id': gid, 'model': model},
+                payload={'run_id': eff_run_id, 'session_id': sid, 'grant_id': gid, 'model': model,
+                         'origin_leaf': expected_leaf},
             )
             seq += 1
 
@@ -3185,9 +3225,10 @@ class GovernedAgentLlmRunner:
                     calibration_ratio=calibration_ratio,
                     active_plan=cur_plan,
                     checkpoint_revision=compaction_rev + 1,
-                    summarizer_fn=stream_summarizer,
+                    summarizer_fn=(lambda pair: measured(usage, stream_summarizer, pair)) if stream_summarizer else None,
                 )
                 if c_out.compacted:
+                    step_insight = trace.record(history, c_out, 'automatic')
                     history = c_out.history
                     if c_out.compacted_messages > 0:
                         compaction_rev += 1
@@ -3210,6 +3251,8 @@ class GovernedAgentLlmRunner:
                         'run_id': eff_run_id,
                         'tier': c_out.tier,
                         'mode': c_out.mode,
+                        'insight': step_insight,
+                        'turn_usage': usage.snapshot(),
                         'checkpoint_revision': compaction_rev,
                         'pruned_tool_outputs': c_out.pruned_tool_outputs,
                         'compacted_messages': c_out.compacted_messages,
@@ -3232,7 +3275,7 @@ class GovernedAgentLlmRunner:
                     seq += 1
 
                 is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == guard.step_limit(steps_limit) and step_idx > 1
-                step_tools = () if is_final_wrapup else tools
+                step_tools = () if guard.handoff_required or is_final_wrapup else tools
                 if is_final_wrapup:
                     wrapup_note = (
                         '[System] You have reached the final execution step for this turn. '
@@ -3272,14 +3315,27 @@ class GovernedAgentLlmRunner:
                         cancel_event=ev_cancel,
                         run_id=f'{eff_run_id}-s{step_idx}' + (f'-r{_attempt}' if _attempt > 0 else ''),
                         parent_run_id=eff_run_id,
+                        _usage=usage,
                     ):
-                        if tev.event_type == 'turn_end':
+                        if tev.event_type == 'turn_start':
+                            yield AgentEvent(event_type=tev.event_type, turn_id=tev.turn_id,
+                                execution_id=tev.execution_id, seq=tev.seq, payload={
+                                    **(tev.payload or {}), 'turn_usage': usage.snapshot(),
+                                    'estimated_input': est_before_call,
+                                    'context_budget': compute_context_budget(history, model=model,
+                                        context_window=context_window, max_output_tokens=max_tokens,
+                                        tools=step_tools, calibration_ratio=calibration_ratio,
+                                        checkpoint_active=compaction_rev > 0, checkpoint_revision=compaction_rev,
+                                        **trace.summary_budget(history)).to_dict(),
+                                })
+                        elif tev.event_type == 'turn_end':
                             step_turn_res = (tev.payload or {}).get('turn_result')
                             last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
                             sanitized_payload = dict(tev.payload or {})
                             sanitized_payload.pop('internal_reasoning_content', None)
                             if step_turn_res:
                                 sanitized_payload['turn_result'] = _public_turn(step_turn_res)
+                                sanitized_payload['turn_usage'] = usage.snapshot()
                             yield AgentEvent(
                                 event_type=tev.event_type,
                                 turn_id=tev.turn_id,
@@ -3309,6 +3365,7 @@ class GovernedAgentLlmRunner:
                                     summarizer_fn=None,
                                 )
                                 if em_out.compacted:
+                                    step_insight = trace.record(history, em_out, 'overflow')
                                     history = em_out.history
                                     if em_out.compacted_messages > 0:
                                         compaction_rev += 1
@@ -3333,6 +3390,8 @@ class GovernedAgentLlmRunner:
                                         'tier': 'L3_emergency',
                                         'mode': em_out.mode,
                                         'trigger': 'overflow_recovery',
+                                        'insight': step_insight,
+                                        'turn_usage': usage.snapshot(),
                                         'checkpoint_revision': compaction_rev,
                                         'pruned_tool_outputs': em_out.pruned_tool_outputs,
                                         'compacted_messages': em_out.compacted_messages,
@@ -3388,7 +3447,7 @@ class GovernedAgentLlmRunner:
                                 )
                                 seq += 1
                                 break
-                            yield tev
+                            yield replace(tev, payload={**(tev.payload or {}), 'turn_usage': usage.snapshot()})
                             aborted = True
                             return
                         elif tev.event_type == 'tool_call_delta':
@@ -3436,7 +3495,7 @@ class GovernedAgentLlmRunner:
                         })
                     break
 
-                if step_idx >= guard.step_limit(steps_limit):
+                if guard.handoff_required or step_idx >= guard.step_limit(steps_limit):
                     yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-tool-loop-max-steps-exceeded'})
                     aborted = True
                     return
@@ -3466,6 +3525,7 @@ class GovernedAgentLlmRunner:
                         reasoning_content=keep_reasoning,
                     )
                 )
+                trace.pending(history, len(new_entries))
                 new_entries.append({
                     'role': 'assistant',
                     'content': step_turn_res['response'].get('content', ''),
@@ -3503,6 +3563,15 @@ class GovernedAgentLlmRunner:
                         yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
                         aborted = True
                         return
+                    if guard.handoff_required:
+                        # Preserve one tool reply per call without dispatching queued actions after a gate.
+                        skipped = LlmMessage(role='tool', content='{"ok":false,"error":"skipped-for-verification"}',
+                                             tool_call_id=tc.call_id)
+                        history.append(skipped)
+                        trace.pending(history, len(new_entries))
+                        new_entries.append({'role': 'tool', 'content': skipped.content, 'tool_call_id': tc.call_id,
+                                            'tool_calls': [], 'turn_id': turn_id_claims})
+                        continue
                     pre_dec = guard.before_dispatch(tc.name, args_obj)
                     if pre_dec.action == 'blocked':
                         _emit_observer(event_observer, {
@@ -3622,7 +3691,7 @@ class GovernedAgentLlmRunner:
                             )
                             aborted = True
                             return
-                        tool_res = _execute_tool(tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
+                        tool_res = measured(usage, _execute_tool, tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
                             parent_run=eff_run_id, cancel=ev_cancel, verify=lambda: slot_acquired and
                             s_store.verify_session_turn_slot(session_id=sid, execution_id=session_exec_id,
                                                              expected_version=expected_version))
@@ -3691,6 +3760,7 @@ class GovernedAgentLlmRunner:
                             'tool_name': tc.name,
                             'result_digest': res_digest,
                             'output': bounded_preview,
+                            'turn_usage': usage.snapshot(),
                             'ok': bool(tool_res.get('ok', True)),
                             'step': step_idx,
                         },
@@ -3721,6 +3791,7 @@ class GovernedAgentLlmRunner:
                         seq += 1
                     model_res_json = _model_tool_output(tc.name, res_json)
                     history.append(LlmMessage(role='tool', content=model_res_json, tool_call_id=tc.call_id))
+                    trace.pending(history, len(new_entries))
                     new_entries.append({
                         'role': 'tool',
                         'content': ('{"guidance":"reload with activate_skill"}'
@@ -3824,26 +3895,11 @@ class GovernedAgentLlmRunner:
                         'active_leaf_id': cas_res['active_leaf_id'],
                         'message_count': int(cas_res['active_path_count']),
                     }
-                    if callable(checkpoint_saver) and stream_auto_compaction.get('summary_text'):
-                        try:
-                            sys_off = 1 if sess['system_prompt'] else 0
-                            a_idx = int(stream_auto_compaction.get('anchor_index', -1)) - sys_off
-                            anchor_eid = ''
-                            if 0 <= a_idx < len(prior_rows):
-                                row_cand = prior_rows[a_idx]
-                                if row_cand.get('_is_checkpoint') and branch_checkpoint:
-                                    anchor_eid = str(branch_checkpoint.get('anchor_entry_id') or '')
-                                else:
-                                    anchor_eid = str(row_cand.get('entry_id') or '')
-                            elif prior_rows and not prior_rows[-1].get('_is_checkpoint'):
-                                anchor_eid = str(prior_rows[-1].get('entry_id') or '')
-                            if anchor_eid:
-                                checkpoint_saver({
-                                    **stream_auto_compaction,
-                                    'anchor_entry_id': anchor_eid,
-                                })
-                        except Exception:
-                            pass
+                    try:
+                        trace.commit(checkpoint_saver, stream_auto_compaction, cas_res, usage.snapshot())
+                    except Exception:
+                        # The turn is already committed. Loss of diagnostics must not trigger a retry.
+                        pass
                 else:
                     cnt = s_store.append_session_messages(session_id=sid, tenant_id=self._tenant_id, messages=new_entries)
                     sess_meta = {'session_id': sid, 'message_count': cnt}
@@ -3872,7 +3928,8 @@ class GovernedAgentLlmRunner:
                 model=model,
                 context_window=context_window,
                 max_output_tokens=max_tokens,
-                tools=tools,
+                tools=step_tools,
+                **trace.summary_budget(history),
                 actual_prompt_tokens=last_prompt_tokens,
                 calibration_ratio=calibration_ratio,
                 checkpoint_active=checkpoint_applied or compaction_rev > 0,
@@ -3886,6 +3943,7 @@ class GovernedAgentLlmRunner:
                 payload={
                     'run_id': eff_run_id,
                     'session': sess_meta,
+                    'turn_usage': usage.snapshot(),
                     'status': final_turn_res['status'] if final_turn_res else 'partial',
                     'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
                     'context_budget': final_ctx_budget.to_dict(),
@@ -3898,7 +3956,7 @@ class GovernedAgentLlmRunner:
                 yield AgentEvent(
                     event_type='error',
                     seq=seq,
-                    payload={'run_id': eff_run_id, 'error': str(exc) or type(exc).__name__},
+                    payload={'run_id': eff_run_id, 'error': str(exc) or type(exc).__name__, 'turn_usage': usage.snapshot()},
                 )
         except BaseException:
             aborted = True

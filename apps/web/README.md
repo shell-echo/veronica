@@ -17,6 +17,12 @@ An out-of-the-box, customizable Web Studio and Enterprise Multi-Tenant Control P
 
 > **Architectural Boundary**: All JavaScript/TypeScript dependencies live exclusively inside `apps/web/`. The Veronica Python kernel (`pyproject.toml`) and Go Witness (`tools/witness_go/go.mod`) remain strictly zero-external-dependency, and the built-in zero-CDN diagnostic workbench remains available at Veronica `GET /ui`.
 
+## Workspace components
+
+The workspace adapts [Sidebar 08](https://ui.shadcn.com/blocks/sidebar#sidebar-08) and the Radix versions of [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements/radix/chat). Prefer the registry components in `components/ui` for new views. Conversation rows use Message and Bubble, suggestions use Button, and the floating composer uses Input Group. Trace handles plans, tool output, sources and [subagent reviews](https://ui.shadcn.com/docs/ai-elements/radix/subagent). Reviews expose the returned text and optional token count. The read-only child has no nested tool calls.
+
+The workspace keeps its own stream, branch history, segmented context breakdown and interactive sandbox terminal. These depend on Veronica session data and authorization. The UI components do not require a separate chat transport.
+
 ## What Is Included
 
 1. **Secure Server-Side BFF (`server/`)**:
@@ -85,3 +91,17 @@ docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
 - 只读子任务需要本地 SQLite、启用规划和固定的流式路由。`delegation_parent` 必须从受信任的父执行取得 `ParentAuthority`，提供实时父子状态查询、提案授权和预算依据。仅打开规划开关不会启用子任务。
 
 交付存储目前使用本地 SQLite。使用 PostgreSQL 的部署在接入共享交付存储前拒绝此类交付，不能依赖各实例的本地副本。
+
+### 上下文与每轮用量
+
+步骤面板按调用顺序排列工具和每次规划更新。正在执行的工具会展开，完成后自动收起，点击可查看结果和网页来源。整轮结束后面板默认折叠。耗时从本轮构建上下文计至会话提交，包含模型与工具执行时间。没有计时记录时省略耗时。
+
+如果工具多次尝试没有新进展，运行时会停止本轮执行。工作区会在对话内保留本次请求、收到的步骤和中断原因。输入框为空时可点「重新编辑」，确认后自行发送。未提交的中断记录只保存在当前工作区页面内，切换会话再返回仍可查看，刷新页面后会清除。后续模型请求不会自动包含这段记录。
+
+回复下方的 Tokens 行汇总本轮输入、输出和总量。悬停可查看已结算调用次数。生成中的 ≈ 表示对当前请求和可见输出的估算，收到模型调用回执后更新。工具循环、自动摘要及同步嵌套调用按调用身份累计。断流时仅显示客户端收到的结算数据。账务仍以技术用量账本为准。
+
+输入框下方可选择模型，点击路由可查看模型档位和延迟。普通聊天没有联网能力时，模型应说明限制。回复中的原始 DSML 调用标记不会触发执行，界面会标记未执行的请求，保留实际结算用量。
+
+点击上下文按钮可查看输入窗口的估算构成。运行时按实际请求统计工具定义，会话重新加载时按分支历史估算，文件仅计入已读入上下文的内容。预览范围采用本地规则，不调用模型或保存检查点。执行时模型摘要的长度可能不同，短对话可能不节省空间。展开记录可查看被处理的消息和允许追溯的原文，引用只会填入草稿。
+
+本地诊断按租户和会话保存最近 40 条记录和 12 个检查点或恢复标记，每个压缩事件最多列出 96 项变更。切换分支时只展示当前路径上的记录。Studio 恢复完整上下文时校验分支版本、叶节点与检查点，保留历史用量。旧客户端不带请求体的清除操作仍重置整个会话。缺少分支依据的旧摘要不会自动使用。多副本部署不能依赖本地诊断库提供跨实例一致性。

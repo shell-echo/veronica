@@ -6,7 +6,7 @@ import {
   Play,
   Pause,
   RefreshCw,
-  Terminal,
+  SquareTerminal,
   Trash2,
   ExternalLink,
   ShieldAlert,
@@ -36,7 +36,7 @@ import {
   ChevronDown,
   ChevronRight,
   Radio,
-  Layers,
+  Layers2,
 } from 'lucide-react';
 import { MAX_UPLOAD_BYTES, transferUpload } from '@/lib/workspace/uploads';
 import { apiJson } from '@/lib/studioApi';
@@ -58,6 +58,14 @@ import {
 import type { WorkspaceSkill } from '@/plugins/registry';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -108,6 +116,7 @@ interface ObservationFeatures {
 
 interface SandboxCapability {
   id: string;
+  enabled?: boolean;
   description?: string;
   category?: string;
   web_accessible?: boolean;
@@ -206,6 +215,10 @@ export interface SandboxPanelProps {
   focusStep?: { callId?: string; toolName?: string; seq: number } | null;
   liveAction?: LiveHudAction | null;
   agentStreaming?: boolean;
+  onEnsureSession?: () => Promise<string | null>;
+  onSandboxMutated?: () => void;
+  onSandboxError?: (message: string) => void;
+  onControlReleased?: () => void;
   onStatusSummary?: (summary: {
     attached: boolean;
     connected: boolean;
@@ -289,6 +302,10 @@ export function SandboxPanel({
   focusStep,
   liveAction = null,
   agentStreaming = false,
+  onEnsureSession,
+  onSandboxMutated,
+  onSandboxError,
+  onControlReleased,
   onStatusSummary,
 }: SandboxPanelProps) {
   const { locale, t } = useI18n();
@@ -370,6 +387,7 @@ export function SandboxPanel({
   const [, setReplayPositionMs] = useState<number>(0);
   const lastConsumedFocusSeqRef = useRef<number>(-1);
   const autoFollowConnectInFlightRef = useRef<boolean>(false);
+  const autoFollowPollRef = useRef<{ actionId: string; attempts: number }>({ actionId: '', attempts: 0 });
 
   // Sandbox file explorer state
   const [currentDir, setCurrentDir] = useState('/mnt/user-data/workspace');
@@ -886,7 +904,7 @@ export function SandboxPanel({
   const frameSlot = useMemo(() => {
     if (screenMode === 'desktop' && desktopSlot) return desktopSlot;
     if (screenMode === 'browser' && browserSlot) return browserSlot;
-    for (const slotName of ['browser', 'desktop', 'full']) {
+    for (const slotName of ['full', 'desktop', 'browser']) {
       if (obsBySlot[slotName]?.frame_capture && attachedCapMap.has(slotName)) {
         return slotName;
       }
@@ -1029,11 +1047,26 @@ export function SandboxPanel({
       viewMode,
       humanControlActive: Boolean(activeControlLease),
       toolName: liveAction.toolName,
+      args: liveAction.capability ? { capability: liveAction.capability } : undefined,
     });
     if (!shouldFollow) return;
     if (liveAction.phase === 'running' && !desktopSlot && !browserSlot) {
-      const tmr = window.setTimeout(() => void loadSandboxState(), 1200);
-      return () => window.clearTimeout(tmr);
+      if (autoFollowPollRef.current.actionId !== liveAction.actionId) {
+        autoFollowPollRef.current = { actionId: liveAction.actionId, attempts: 0 };
+      }
+      if (autoFollowPollRef.current.attempts >= 8) {
+        return;
+      }
+      const delayMs = autoFollowPollRef.current.attempts === 0 ? 600 : 1500;
+      const tmr = window.setTimeout(() => {
+        if (autoFollowPollRef.current.actionId === liveAction.actionId && autoFollowPollRef.current.attempts < 8) {
+          autoFollowPollRef.current.attempts += 1;
+          void loadSandboxState();
+        }
+      }, delayMs);
+      return () => {
+        window.clearTimeout(tmr);
+      };
     }
     const targetSlot = desktopSlot || browserSlot;
     if (!targetSlot) return;
@@ -1219,6 +1252,7 @@ export function SandboxPanel({
       activeControlLeaseIdRef.current = null;
       setActiveControlLease(null);
       setGrantAccessMode('view');
+      onControlReleased?.();
     }
     return true;
   };
@@ -1266,6 +1300,7 @@ export function SandboxPanel({
         setErrorMsg(res.error ?? `release-control-${res.status}`);
         return;
       }
+      onControlReleased?.();
       if (activeConnection?.access_mode === 'control') {
         const prevSlot = activeConnection.slot;
         const prevProfile = activeConnection.protocol_profile;
@@ -1719,27 +1754,73 @@ export function SandboxPanel({
   };
 
   const handleProvision = async () => {
-    if (!sessionId || !canExecute || isErased) return;
+    if (!canExecute || isErased) return;
     setBusyAction('provision');
     setErrorMsg(null);
-    const initialCaps =
-      activeSkill?.requiredSandboxCapabilities && activeSkill.requiredSandboxCapabilities.length > 0
-        ? activeSkill.requiredSandboxCapabilities
-        : ['coding'];
-    const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox`, {
-      method: 'POST',
-      csrfToken,
-      body: {
-        capabilities: initialCaps,
-        ...(networkPolicies.length > 0 ? { network_policy_ref: selectedNetworkPolicy } : {}),
-      },
-    });
-    setBusyAction(null);
-    if (!res.ok) {
-      setErrorMsg(res.error ?? `provision-failed-${res.status}`);
-      return;
+    let targetSid = sessionId;
+    try {
+      if (!targetSid) {
+        if (!onEnsureSession) {
+          return;
+        }
+        const createdSid = await onEnsureSession();
+        if (!createdSid) {
+          return;
+        }
+        targetSid = createdSid;
+      }
+      const hasFullCap = capabilities.some((c) => c.id === 'full' && c.enabled !== false);
+      const skillCaps = activeSkill?.requiredSandboxCapabilities ?? [];
+      const skillCoveredByFull =
+        hasFullCap &&
+        (skillCaps.length === 0 || skillCaps.every((c) => c === 'coding' || c === 'browser' || c === 'desktop' || c === 'full'));
+      const initialCaps = skillCoveredByFull
+        ? ['full']
+        : skillCaps.length > 0
+          ? skillCaps
+          : ['coding'];
+      const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSid)}/sandbox`, {
+        method: 'POST',
+        csrfToken,
+        body: {
+          capabilities: initialCaps,
+          ...(networkPolicies.length > 0 ? { network_policy_ref: selectedNetworkPolicy } : {}),
+        },
+      });
+      if (!res.ok) {
+        const rawErr = `${res.error ?? ''} ${String((res.data as Record<string, unknown> | undefined)?.detail ?? '')}`.trim();
+        const friendlyErr =
+          res.status === 429 || /rate-limited|instance limit|quota|memory/i.test(rawErr)
+            ? locale === 'zh-CN'
+              ? '当前活跃沙箱数量或内存配额已达上限，请先销毁闲置会话或沙箱后再试。'
+              : 'Active sandbox capacity or memory limit reached. Destroy an idle sandbox or session and retry.'
+            : res.error ?? (locale === 'zh-CN' ? `启动沙箱失败（${res.status}）` : `Failed to start sandbox (${res.status})`);
+        if (activeSessionRef.current === targetSid) {
+          setErrorMsg(friendlyErr);
+        } else {
+          onSandboxError?.(friendlyErr);
+        }
+        return;
+      }
+      onSandboxMutated?.();
+      if (activeSessionRef.current === targetSid) {
+        await loadSandboxState();
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : locale === 'zh-CN'
+            ? '启动沙箱时网络请求失败，请重试。'
+            : 'Network error while provisioning sandbox. Please retry.';
+      if (!targetSid || activeSessionRef.current === targetSid) {
+        setErrorMsg(msg);
+      } else {
+        onSandboxError?.(msg);
+      }
+    } finally {
+      setBusyAction(null);
     }
-    await loadSandboxState();
   };
 
   const handleEnsureCapability = async (capId: string) => {
@@ -2213,7 +2294,7 @@ export function SandboxPanel({
         <div className="shrink-0 border-b border-border/60 px-3 py-2">
           <Alert variant="destructive" className="relative py-1.5 pr-7">
             <AlertCircle className="size-3.5" />
-            <AlertDescription className="text-[11px] leading-snug">{errorMsg}</AlertDescription>
+            <AlertDescription>{errorMsg}</AlertDescription>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
@@ -2302,13 +2383,13 @@ export function SandboxPanel({
               const isBusyThis = busyAction === `cap:${cap.id}` || busyAction === `detach:${cap.id}`;
               const CapIcon =
                 cap.id === 'coding'
-                  ? Terminal
+                  ? SquareTerminal
                   : cap.id === 'browser'
                     ? Globe
                     : cap.id === 'desktop'
                       ? Monitor
                       : cap.id === 'full'
-                        ? Layers
+                        ? Layers2
                         : Box;
               return (
                 <div
@@ -2474,68 +2555,139 @@ export function SandboxPanel({
 
       {/* FULL-HEIGHT SCREEN SURFACE (Auto-Following Active Step + Live Interactive Terminal/Video + Docked Scrubber) */}
       <div className={cn('flex min-h-0 flex-1 flex-col', activeSurface !== 'screen' && 'hidden')}>
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+        <div
+          className={cn(
+            'relative flex min-h-0 flex-1 flex-col overflow-hidden',
+            !health?.configured || (!attached && displayTimelineEvents.length === 0)
+              ? 'bg-background text-foreground'
+              : 'bg-zinc-950 text-zinc-100',
+          )}
+        >
           {!health?.configured ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6 text-center text-zinc-400">
-              <ShieldAlert className="mb-2 size-6 text-amber-500" />
-              <div className="text-xs font-medium text-zinc-200">{t('workspace.sandbox.unconfiguredTitle')}</div>
-              <p className="mt-1 max-w-xs text-[11px] leading-relaxed">{t('workspace.sandbox.unconfiguredDesc')}</p>
-              <code className="mt-3 rounded bg-zinc-900 px-2.5 py-1 font-mono text-[10px] text-zinc-200">
-                VERONICA_SANDBOX_BASE_URL=http://127.0.0.1:8081
-              </code>
-            </div>
+            <Empty className="p-6">
+              <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-border/70 bg-card/85 p-6 shadow-xs">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon" className="mb-1 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-500">
+                    <ShieldAlert className="size-5" />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-sm font-semibold">{t('workspace.sandbox.unconfiguredTitle')}</EmptyTitle>
+                  <EmptyDescription className="text-xs leading-relaxed">
+                    {t('workspace.sandbox.unconfiguredDesc')}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <code className="w-full truncate rounded-lg border bg-muted/60 px-3 py-1.5 font-mono text-[10.5px] text-muted-foreground">
+                  VERONICA_SANDBOX_BASE_URL=http://127.0.0.1:8081
+                </code>
+              </div>
+            </Empty>
           ) : !attached && displayTimelineEvents.length === 0 ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-              <div className="flex size-11 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-400">
-                <Monitor className="size-5" />
+            <Empty className="p-6">
+              <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border/70 bg-card/85 p-6 shadow-xs">
+                <EmptyHeader className="gap-2">
+                  <div className="relative mb-1">
+                    <EmptyMedia variant="icon" className="mb-0 size-11 rounded-xl border border-border/70 bg-muted/70 text-foreground">
+                      <Monitor className="size-5" />
+                    </EmptyMedia>
+                    <span
+                      className={cn(
+                        'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-card',
+                        isConnected ? 'bg-emerald-500' : 'bg-amber-500',
+                      )}
+                    />
+                  </div>
+                  <EmptyTitle className="text-sm font-semibold">{t('workspace.sandbox.standbyTitle')}</EmptyTitle>
+                  <EmptyDescription className="text-xs leading-relaxed text-balance">
+                    {isConnected
+                      ? t('workspace.sandbox.standbyDesc')
+                      : locale === 'zh-CN'
+                        ? '沙箱服务暂不可达，请确认本地沙箱进程正在运行。'
+                        : 'Sandbox service is unreachable. Verify that the sandbox server is running.'}
+                  </EmptyDescription>
+                </EmptyHeader>
+
+                {isConnected && (
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    {capabilities.some((c) => c.id === 'full' && c.enabled !== false) ? (
+                      <>
+                        <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
+                          <Globe className="size-3 text-sky-500" />
+                          {locale === 'zh-CN' ? '浏览器与桌面 (full)' : 'Browser & Desktop (full)'}
+                        </Badge>
+                        <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
+                          <SquareTerminal className="size-3 text-emerald-500" />
+                          {locale === 'zh-CN' ? '代码与终端' : 'Code & Terminal'}
+                        </Badge>
+                      </>
+                    ) : (
+                      <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
+                        <SquareTerminal className="size-3 text-emerald-500" />
+                        {locale === 'zh-CN' ? '隔离代码环境' : 'Isolated Coding'}
+                      </Badge>
+                    )}
+                    {selectedNetworkPolicy ? (
+                      <Badge variant="outline" className="h-5 gap-1 px-2 text-[10.5px] font-normal text-muted-foreground">
+                        <ShieldCheck className="size-3 text-emerald-500" />
+                        {selectedNetworkPolicy}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="h-5 gap-1 px-2 text-[10.5px] font-normal text-muted-foreground">
+                        <WifiOff className="size-3" />
+                        {t('workspace.sandbox.netModeOffline')}
+                      </Badge>
+                    )}
+                  </div>
+                )}
+
+                {!isErased && canExecute && (sessionId || onEnsureSession) && (
+                  <EmptyContent className="w-full gap-2.5">
+                    {networkPolicies.length > 0 && (
+                      <div className="flex w-full items-center gap-2 text-left">
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          {t('workspace.sandbox.networkPolicyLabel')}
+                        </span>
+                        <NativeSelect
+                          value={selectedNetworkPolicy}
+                          onChange={(e) => setSelectedNetworkPolicy(e.target.value)}
+                          disabled={!isConnected || busyAction !== null}
+                          className="h-7 min-w-0 flex-1 text-xs"
+                        >
+                          <option value="">{t('workspace.sandbox.netModeOffline')}</option>
+                          {networkPolicies.map((p) => {
+                            const modeText =
+                              p.mode === 'public_web'
+                                ? t('workspace.sandbox.netModePublicWeb')
+                                : t('workspace.sandbox.netModeAllowlist');
+                            return (
+                              <option key={p.ref} value={p.ref}>
+                                {modeText} ({p.ref})
+                              </option>
+                            );
+                          })}
+                        </NativeSelect>
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 w-full gap-1.5 text-xs"
+                      disabled={!isConnected || busyAction !== null}
+                      onClick={() => void handleProvision()}
+                    >
+                      {busyAction === 'provision' ? (
+                        <RefreshCw className="size-3.5 animate-spin" />
+                      ) : (
+                        <Play className="size-3.5" />
+                      )}
+                      {busyAction === 'provision'
+                        ? locale === 'zh-CN'
+                          ? '正在启动沙箱…'
+                          : 'Starting sandbox…'
+                        : t('workspace.sandbox.provision')}
+                    </Button>
+                  </EmptyContent>
+                )}
               </div>
-              <div className="space-y-1">
-                <div className="text-xs font-medium text-zinc-100">{t('workspace.sandbox.standbyTitle')}</div>
-                <p className="max-w-[260px] text-[11px] leading-relaxed text-zinc-400">
-                  {t('workspace.sandbox.standbyDesc')}
-                </p>
-              </div>
-              {sessionId && !isErased && canExecute && (
-                <div className="w-full max-w-[240px] space-y-2 pt-1">
-                  {networkPolicies.length > 0 && (
-                    <div className="flex items-center gap-1.5 text-left">
-                      <span className="shrink-0 text-[10px] text-zinc-400">
-                        {t('workspace.sandbox.networkPolicyLabel')}
-                      </span>
-                      <NativeSelect
-                        value={selectedNetworkPolicy}
-                        onChange={(e) => setSelectedNetworkPolicy(e.target.value)}
-                        disabled={!isConnected || busyAction !== null}
-                        className="h-6 min-w-0 flex-1 border-zinc-700 bg-zinc-900 text-[10.5px] text-zinc-100"
-                      >
-                        <option value="">{t('workspace.sandbox.netModeOffline')}</option>
-                        {networkPolicies.map((p) => {
-                          const modeText =
-                            p.mode === 'public_web'
-                              ? t('workspace.sandbox.netModePublicWeb')
-                              : t('workspace.sandbox.netModeAllowlist');
-                          return (
-                            <option key={p.ref} value={p.ref}>
-                              {modeText} ({p.ref})
-                            </option>
-                          );
-                        })}
-                      </NativeSelect>
-                    </div>
-                  )}
-                  <Button
-                    type="button"
-                    size="xs"
-                    className="h-7 w-full text-[11px]"
-                    disabled={!isConnected || busyAction !== null}
-                    onClick={() => void handleProvision()}
-                  >
-                    <Play className="size-3" />
-                    {t('workspace.sandbox.provision')}
-                  </Button>
-                </div>
-              )}
-            </div>
+            </Empty>
           ) : (
             <>
               {/* Unified Multi-Surface Switcher Bar (switch seamlessly between 执行流 / 终端 / 桌面 / 浏览器 + Takeover) */}
@@ -2553,7 +2705,7 @@ export function SandboxPanel({
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
                         )}
                       >
-                        <History className="size-3" />
+                        <History className="size-3.5" />
                         <span>{locale === 'zh-CN' ? '执行流' : 'Activity'}</span>
                       </button>
                     )}
@@ -2570,7 +2722,7 @@ export function SandboxPanel({
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
                         )}
                       >
-                        <Terminal className="size-3" />
+                        <SquareTerminal className="size-3.5" />
                         <span>{locale === 'zh-CN' ? '终端' : 'Terminal'}</span>
                       </button>
                     )}
@@ -2587,7 +2739,7 @@ export function SandboxPanel({
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
                         )}
                       >
-                        <Monitor className="size-3" />
+                        <Monitor className="size-3.5" />
                         <span>{locale === 'zh-CN' ? '桌面' : 'Desktop'}</span>
                         <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{desktopSlot}</span>
                       </button>
@@ -2605,7 +2757,7 @@ export function SandboxPanel({
                             : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
                         )}
                       >
-                        <Globe className="size-3" />
+                        <Globe className="size-3.5" />
                         <span>{locale === 'zh-CN' ? '浏览器' : 'Browser'}</span>
                         <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{browserSlot}</span>
                       </button>
@@ -2670,12 +2822,28 @@ export function SandboxPanel({
                       onClick={() => {
                         setReplayPlaying(false);
                         setViewMode('live');
-                        if (!activeControlLease && screenMode === 'timeline' && terminalSlot && !activeConnection) {
-                          setScreenMode('terminal');
-                          void handleOpenLiveConnection(terminalSlot, 'product-terminal.v1', 'control');
-                        } else {
-                          void handleToggleTakeover();
+                        if (!activeControlLease && screenMode === 'timeline' && !activeConnection) {
+                          if (desktopSlot) {
+                            const proto = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
+                            setScreenMode('desktop');
+                            if (proto) {
+                              void handleOpenLiveConnection(desktopSlot, proto, 'control');
+                              return;
+                            }
+                          } else if (browserSlot) {
+                            const proto = selectBrowserLiveProtocol(obsBySlot[browserSlot]);
+                            setScreenMode('browser');
+                            if (proto) {
+                              void handleOpenLiveConnection(browserSlot, proto, 'control');
+                              return;
+                            }
+                          } else if (terminalSlot) {
+                            setScreenMode('terminal');
+                            void handleOpenLiveConnection(terminalSlot, 'product-terminal.v1', 'control');
+                            return;
+                          }
                         }
+                        void handleToggleTakeover();
                       }}
                     >
                       <Hand className="size-3" />
@@ -2774,7 +2942,7 @@ export function SandboxPanel({
                           return;
                         }
                         if (
-                          st === 'failed' &&
+                          (st === 'failed' || st === 'disconnected') &&
                           activeConnection &&
                           activeConnection.protocol_profile !== 'product-terminal.v1' &&
                           (screenMode === 'desktop' || screenMode === 'browser')

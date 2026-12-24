@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export interface ModelRoleRecord {
   role_id: string;
@@ -856,54 +857,31 @@ export function ModelOfferingsPanel({
         </Button>
       </div>
 
-      {/* Sub-navigation tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-border pb-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={subTab === 'offerings' ? 'default' : 'ghost'}
-          onClick={() => setSubTab('offerings')}
-        >
-          <Layers className="size-3.5" />
-          {t('admin.offerings.tabOfferings', { count: offerings.length })}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={subTab === 'roles' ? 'default' : 'ghost'}
-          onClick={() => setSubTab('roles')}
-        >
-          <SlidersHorizontal className="size-3.5" />
-          {t('admin.offerings.tabRoles', { count: roles.length })}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={subTab === 'rules' ? 'default' : 'ghost'}
-          onClick={() => setSubTab('rules')}
-        >
-          <GitFork className="size-3.5" />
-          {t('admin.offerings.tabRules', { count: rules.length })}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={subTab === 'resolver' ? 'default' : 'ghost'}
-          onClick={() => setSubTab('resolver')}
-        >
-          <Route className="size-3.5" />
-          {t('admin.offerings.tabResolver')}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={subTab === 'decisions' ? 'default' : 'ghost'}
-          onClick={() => setSubTab('decisions')}
-        >
-          <Activity className="size-3.5" />
-          {t('admin.offerings.tabDecisions', { count: decisions.length })}
-        </Button>
-      </div>
+      {/* Sub-navigation tabs (official shadcn Tabs) */}
+      <Tabs value={subTab} onValueChange={(v) => setSubTab(v as SubTab)}>
+        <TabsList className="h-auto flex-wrap justify-start gap-1 bg-muted/60 p-1">
+          <TabsTrigger value="offerings" className="h-7 gap-1.5 px-2.5 text-xs">
+            <Layers className="size-3.5" />
+            {t('admin.offerings.tabOfferings', { count: offerings.length })}
+          </TabsTrigger>
+          <TabsTrigger value="roles" className="h-7 gap-1.5 px-2.5 text-xs">
+            <SlidersHorizontal className="size-3.5" />
+            {t('admin.offerings.tabRoles', { count: roles.length })}
+          </TabsTrigger>
+          <TabsTrigger value="rules" className="h-7 gap-1.5 px-2.5 text-xs">
+            <GitFork className="size-3.5" />
+            {t('admin.offerings.tabRules', { count: rules.length })}
+          </TabsTrigger>
+          <TabsTrigger value="resolver" className="h-7 gap-1.5 px-2.5 text-xs">
+            <Route className="size-3.5" />
+            {t('admin.offerings.tabResolver')}
+          </TabsTrigger>
+          <TabsTrigger value="decisions" className="h-7 gap-1.5 px-2.5 text-xs">
+            <Activity className="size-3.5" />
+            {t('admin.offerings.tabDecisions', { count: decisions.length })}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* SUB-TAB 1: MODEL OFFERINGS */}
       {subTab === 'offerings' && (

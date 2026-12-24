@@ -10,13 +10,97 @@ from collections import deque
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from typing import Any, Deque, Dict, Optional, Tuple
+from urllib.parse import urlparse
 
 
 DEFAULT_TOOL_RESULT_MAX_CHARS = 8192
 DEFAULT_HISTORY_MAX_CHARS = 64_000
 DEFAULT_HISTORY_TARGET_CHARS = 44_000
 DEFAULT_GUARD_WINDOW = 16
+
+_BROWSER_ERROR_TITLE_RE = re.compile(
+    r'(?i)^\s*(?:'
+    r'(?:http\s+)?(?:401|403|404|429|500|502|503|504)\b'
+    r'|forbidden\b'
+    r'|access\s+denied\b'
+    r'|unauthorized\b'
+    r'|bad\s+gateway\b'
+    r'|service\s+unavailable\b'
+    r'|too\s+many\s+requests\b'
+    r'|request\s+blocked\b'
+    r'|error\s+40[134]\b'
+    r'|拒绝访问|访问受限|禁止访问|服务异常|系统繁忙'
+    r')'
+)
+_BROWSER_ERROR_BODY_RE = re.compile(
+    r'(?i)(?:'
+    r'\b(?:403\s+forbidden|401\s+unauthorized|429\s+too\s+many\s+requests|502\s+bad\s+gateway|503\s+service\s+unavailable|504\s+gateway\s+timeout)\b'
+    r'|\b(?:access\s+denied|request\s+blocked|permission\s+denied|forbidden\s+access)\b'
+    r'|拒绝访问|访问受限|禁止访问|您的访问(?:过于频繁|异常)|服务异常'
+    r')'
+)
+
+
+_BROWSER_ERROR_STATUS_PATTERNS: Tuple[Tuple[re.Pattern, str], ...] = (
+    (re.compile(r'(?i)\b(?:http\s+)?403\b|\bforbidden\b|拒绝访问|禁止访问'), 'http-403-forbidden'),
+    (re.compile(r'(?i)\b(?:http\s+)?401\b|\bunauthorized\b'), 'http-401-unauthorized'),
+    (re.compile(r'(?i)\b(?:http\s+)?429\b|\btoo\s+many\s+requests\b|访问过于频繁'), 'http-429-rate-limited'),
+    (re.compile(r'(?i)\b(?:http\s+)?(?:500|502|503|504)\b|\bbad\s+gateway\b|\bservice\s+unavailable\b|\bgateway\s+timeout\b|服务异常|系统繁忙'), 'http-5xx-error'),
+    (re.compile(r'(?i)\b(?:http\s+)?404\b'), 'http-404-not-found'),
+    (re.compile(r'(?i)\b(?:access\s+denied|request\s+blocked|permission\s+denied)\b|访问受限'), 'access-blocked'),
+)
+
+
+def _normalize_host(url: str) -> str:
+    try:
+        host = (urlparse(url).hostname or '').strip().lower()
+    except Exception:
+        host = ''
+    if host.startswith('www.'):
+        host = host[4:]
+    return host
+
+
+def _classify_error_category(sample: str) -> str:
+    for pattern, code in _BROWSER_ERROR_STATUS_PATTERNS:
+        if pattern.search(sample):
+            return code
+    return 'access-blocked'
+
+
+def _detect_browser_error_page(title: str, text: str) -> Optional[str]:
+    """Detect terse HTTP/WAF error pages and return ONLY a fixed canonical category code."""
+    clean_title = title.strip()
+    clean_text = text.strip()
+    if len(clean_text) > 900:
+        return None
+    if clean_title and _BROWSER_ERROR_TITLE_RE.search(clean_title):
+        return _classify_error_category(clean_title)
+    if clean_text:
+        m = _BROWSER_ERROR_BODY_RE.search(clean_text)
+        if m:
+            return _classify_error_category(m.group(0))
+    return None
+
+_VOLATILE_TOKEN_RE = re.compile(
+    r'(?i)(?:'
+    r'\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?\b'
+    r'|\b\d{1,2}:\d{2}(?::\d{2})?\b'
+    r'|^(?:date|etag|x-request-id|x-trace-id|x-amzn-requestid|cf-ray)\s*:[^\r\n]*$'
+    r'|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b'
+    r'|\b[0-9a-f]{16,}\b'
+    r'|\b\d+(?:\.\d+)?%?\b'
+    r')',
+    re.MULTILINE,
+)
+
+
+def _normalize_volatile_text(text: str) -> str:
+    """Strip timestamps, request IDs, and ticking numbers so live clocks cannot reset stagnation."""
+    cleaned = _VOLATILE_TOKEN_RE.sub('#', text)
+    return re.sub(r'\s+', ' ', cleaned).strip()
 
 
 def _canonical_sha256(obj: Any) -> str:
@@ -110,8 +194,13 @@ class ToolExecutionGuard:
         no_progress_window: int = 10,
         no_progress_threshold: int = 8,
     ) -> None:
+        self.handoff_required = False
         self._progress = set()
         self._pages = {}
+        self._browser_url_counts: Dict[str, int] = {}
+        self._browser_host_block_counts: Dict[str, int] = {}
+        self._browser_total_blocks = 0
+        self._compute_evidence_count = 0
         self._pending = {(step.get('id'), step.get('title'), step.get('expected_deliverable'))
                          for step in (initial_plan or {}).get('steps', [])
                          if step.get('status') in ('pending', 'in_progress', 'blocked')}
@@ -208,6 +297,44 @@ class ToolExecutionGuard:
                 self._pending = pending
             elif name == 'sandbox_view_image' and result.get('visual_passed') is True:
                 evidence.add(('visual', result['revision_id']))
+            elif name in ('sandbox_browser_open', 'sandbox_browser_snapshot', 'sandbox_browser_action'):
+                url = str(result.get('url') or '').partition('#')[0].strip()
+                title = str(result.get('title') or '').strip()[:120]
+                text = str(
+                    result.get('extracted_text')
+                    or result.get('visible_text')
+                    or result.get('text_excerpt')
+                    or ''
+                ).strip()
+                if (url or text) and not _detect_browser_error_page(title, text):
+                    norm_text = _normalize_volatile_text(text[:2500])
+                    page_fp = _canonical_sha256({
+                        'url': url,
+                        'title': _normalize_volatile_text(title),
+                        'text': norm_text,
+                    })
+                    ev_key = ('browser', url, page_fp)
+                    if ev_key not in self._progress and self._browser_url_counts.get(url, 0) < 3:
+                        self._browser_url_counts[url] = self._browser_url_counts.get(url, 0) + 1
+                        evidence.add(ev_key)
+            elif name in ('sandbox_exec', 'sandbox_python'):
+                out_parts = []
+                for key in ('stdout', 'result'):
+                    val = result.get(key)
+                    if isinstance(val, str) and val.strip():
+                        out_parts.append(val.strip())
+                combined_out = '\n'.join(out_parts)
+                norm_out = _normalize_volatile_text(combined_out[:2500])
+                if norm_out:
+                    out_fp = _canonical_sha256({'tool': name, 'out': norm_out})
+                    ev_key = ('compute', name, out_fp)
+                    if ev_key not in self._progress and self._compute_evidence_count < 6:
+                        self._compute_evidence_count += 1
+                        evidence.add(ev_key)
+            elif name == 'sandbox_ensure_capability':
+                cap = str(result.get('capability') or args.get('capability') or '').strip()
+                if cap:
+                    evidence.add(('capability', cap))
         if evidence - self._progress:
             self._stagnant = 0
             self._progress.update(evidence)
@@ -230,6 +357,51 @@ class ToolExecutionGuard:
         workspace_generation: int = 0,
     ) -> GuardDecision:
         """Record tool result and return `'allow'`, `'warning'`, or `'blocked'`."""
+        browser_gate = (tool_name in ('sandbox_browser_open', 'sandbox_browser_action', 'sandbox_browser_snapshot')
+                        and tool_res.get('human_takeover_required') is True
+                        and tool_res.get('error') in ('CAPTCHA_REQUIRED', 'AUTH_REQUIRED'))
+        source_gate = (tool_name in ('sandbox_exec', 'sandbox_python')
+                       and tool_res.get('error') == 'SOURCE_VERIFICATION_REQUIRED')
+        if browser_gate or source_gate:
+            self.handoff_required = True
+            return GuardDecision('warning', 'human-verification-required', 1,
+                                 'Stop automation. Explain the verification barrier and any missing evidence. '
+                                 'Ask for manual verification if a live page exists, otherwise request data '
+                                 'or permission to change source. Never invent unavailable results.')
+        if (
+            tool_name in ('sandbox_browser_open', 'sandbox_browser_action', 'sandbox_browser_snapshot')
+            and tool_res.get('error') == 'sandbox-full-capability-unavailable'
+        ):
+            call_fp = self.fingerprint_call(tool_name, args_obj, workspace_generation=workspace_generation)
+            is_failure, error_code, _exit_code, result_fp = _classify_tool_outcome(tool_res)
+            self._history.append(
+                GuardObservation(
+                    tool_name=tool_name,
+                    call_fp=call_fp,
+                    result_fp=result_fp,
+                    is_failure=is_failure,
+                    error_code=error_code,
+                )
+            )
+            self._stagnant += 1
+            prior_unavail = sum(
+                1 for obs in self._history if obs.error_code == 'sandbox-full-capability-unavailable'
+            )
+            if prior_unavail >= 2:
+                return GuardDecision(
+                    'blocked',
+                    'capability-unavailable',
+                    prior_unavail,
+                    'Managed browser capability (`full`) is not enabled in this sandbox environment. '
+                    'Do not retry browser tools; explain this environment limitation clearly.',
+                )
+            return GuardDecision(
+                'warning',
+                'capability-unavailable',
+                1,
+                '[System] Managed browser capability (`full`) is not enabled in this sandbox. '
+                'Do NOT retry `sandbox_browser_*` tools; pivot to an available alternative or explain the limitation.',
+            )
         call_fp = self.fingerprint_call(tool_name, args_obj, workspace_generation=workspace_generation)
         is_failure, error_code, _exit_code, result_fp = _classify_tool_outcome(tool_res)
         self._history.append(
@@ -243,6 +415,50 @@ class ToolExecutionGuard:
         )
 
         self._observe_progress(tool_name, args_obj, tool_res)
+
+        if tool_name in ('sandbox_browser_open', 'sandbox_browser_action', 'sandbox_browser_snapshot') and tool_res.get('ok') is True:
+            b_url = str(tool_res.get('url') or args_obj.get('url') or '').strip()
+            b_title = str(tool_res.get('title') or '').strip()[:120]
+            b_text = str(
+                tool_res.get('extracted_text')
+                or tool_res.get('visible_text')
+                or tool_res.get('text_excerpt')
+                or ''
+            ).strip()
+            host = _normalize_host(b_url) or 'target-site'
+            err_code = _detect_browser_error_page(b_title, b_text)
+            if err_code:
+                self._browser_host_block_counts[host] = self._browser_host_block_counts.get(host, 0) + 1
+                self._browser_total_blocks += 1
+                host_hits = self._browser_host_block_counts[host]
+                if host_hits >= 3 or self._browser_total_blocks >= 4:
+                    self.handoff_required = True
+                    return GuardDecision(
+                        action='warning',
+                        reason='source-access-blocked',
+                        attempts=host_hits,
+                        guidance=(
+                            f'[System] Target host `{host}` repeatedly returned access-blocked/error pages '
+                            f'(`{err_code}`, {host_hits} consecutive hits). Stop calling browser tools immediately. '
+                            'Explain the access restriction honestly to the user, summarize any verified facts '
+                            'already collected, and ask whether they want to switch to another data source or '
+                            'take over the browser manually. Never fabricate missing data.'
+                        ),
+                    )
+                if host_hits == 2:
+                    return GuardDecision(
+                        action='warning',
+                        reason='source-access-blocked',
+                        attempts=host_hits,
+                        guidance=(
+                            f'[System] Host `{host}` returned `{err_code}` {host_hits} times in a row. '
+                            f'Do NOT keep opening more URLs on `{host}` — switch to a different page/source '
+                            'if authorized, or stop and explain the access restriction to the user.'
+                        ),
+                    )
+            elif b_url or b_text:
+                # Reset consecutive host failure streak upon any successful non-error page load.
+                self._browser_host_block_counts.pop(host, None)
         # 1. Consecutive equivalent failure check (same call_fp + same result_fp)
         if is_failure:
             eq_fail_streak = 0

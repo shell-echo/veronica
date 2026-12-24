@@ -6,9 +6,13 @@ import { AdminConsoleClient } from '@/components/admin/AdminConsoleClient';
 
 export default function AdminPage() {
   return (
-    <StudioShell>
-      {({ sessionInfo, refreshSession }) => (
-        <AdminConsoleClient sessionInfo={sessionInfo} refreshSession={refreshSession} />
+    <StudioShell viewportLock hideHeaderAccountMenu>
+      {({ sessionInfo, refreshSession, logout }) => (
+        <AdminConsoleClient
+          sessionInfo={sessionInfo}
+          refreshSession={refreshSession}
+          onLogout={logout}
+        />
       )}
     </StudioShell>
   );

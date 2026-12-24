@@ -9,6 +9,7 @@
 | [实机演示与示例](EXAMPLES.zh-CN.md) | Web Studio 实机截图、零依赖可运行 Python 示例脚本、`studio.config.ts` 定制配方与离线审计示例 | [Live Demos & Examples](EXAMPLES.md) |
 | [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md) | 零冲突业务扩展架构（`apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR`）、`/ext/<slug>` 扩展页面、服务端 HITL 扩展策略与上游升级 SOP | [Business Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) |
 | [工作台插件与安全沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md) | `StudioPlugin` 技能与制品渲染器协议、`shell-echo/sandbox` 集成与自主沙箱执行闭环 | [Workspace Plugins & Security Sandbox](PLUGIN_AND_SANDBOX_GUIDE.md) |
+| [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) | 设计提案，涵盖第三方接入、会话绑定、兼容迁移与验收 | — |
 | [架构设计](ARCHITECTURE.zh-CN.md) | 五层系统架构图、执行与崩溃对账生命周期图、RBAC 权限矩阵与持久化边界 | [Architecture](ARCHITECTURE.md) |
 | [快速入门](QUICKSTART.zh-CN.md) | 本地零依赖工作台（`/ui`）、HTTP/ASGI 启动、接口概览、OpenAI 网关与 MCP `stdio` | [Quickstart](QUICKSTART.md) |
 | [部署与运维指南](DEPLOYMENT.zh-CN.md) | Docker Compose A3、PostgreSQL 18 与 Nonce 持久性、Kubernetes 清单、Ed25519 轮换、备份擦除与探针 | [Deployment](DEPLOYMENT.md) |

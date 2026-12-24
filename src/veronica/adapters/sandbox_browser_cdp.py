@@ -209,23 +209,31 @@ CDP_PORT = 9222
 
 CAPTCHA_URL_HINTS = (
     "wappass.baidu.com",
+    "seccaptcha",
+    "ds_svcp.html",
     "captcha",
     "verify.baidu",
     "challenge",
+    "cdn-cgi/challenge-platform",
     "recaptcha",
     "hcaptcha",
     "turnstile",
     "geetest",
+    "validate.perfdrive.com",
 )
 CAPTCHA_TEXT_HINTS = (
     "请完成安全验证",
     "安全验证",
+    "安全验证码",
     "滑动拼图",
     "拖动滑块",
     "人机验证",
     "verify you are human",
     "are you a robot",
     "unusual traffic",
+    "checking your browser",
+    "just a moment",
+    "access to this page has been denied",
 )
 
 
@@ -397,15 +405,28 @@ class CdpSocket:
             pass
 
 
-def _list_page_targets():
-    targets = _http_json("/json/list")
-    pages = [
-        t for t in targets
-        if t.get("type") == "page"
-        and t.get("webSocketDebuggerUrl")
-        and not str(t.get("url") or "").startswith("devtools://")
-    ]
-    return pages
+def _list_page_targets(wait_ready_seconds=0.0):
+    deadline = time.monotonic() + max(0.0, float(wait_ready_seconds))
+    last_exc = None
+    while True:
+        try:
+            targets = _http_json("/json/list")
+            pages = [
+                t for t in targets
+                if t.get("type") == "page"
+                and t.get("webSocketDebuggerUrl")
+                and not str(t.get("url") or "").startswith("devtools://")
+            ]
+            if pages or time.monotonic() >= deadline:
+                return pages
+        except Exception as exc:
+            last_exc = exc
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(0.25)
+    if last_exc is not None:
+        raise last_exc
+    return []
 
 
 def _tab_id_for_target(target):
@@ -447,7 +468,7 @@ def _detect_captcha(url, title, visible_text):
     for h in CAPTCHA_URL_HINTS:
         if h in low_url:
             return True
-    if any(h in low_title for h in ("安全验证", "captcha", "verify")):
+    if any(h in low_title for h in ("安全验证", "安全验证码", "人机验证", "captcha", "verify", "just a moment", "attention required")):
         return True
     if len(low_text) < 1200:
         for h in CAPTCHA_TEXT_HINTS:
@@ -920,10 +941,12 @@ def _wait_content_settle(cdp, prev_url="", prev_text_len=0, expected_host="", ma
 
             host_ready = (not exp_host_low) or (exp_host_low in cur_h) or (cur_h in exp_host_low and bool(cur_h))
             not_blank = bool(cur_u) and cur_u not in ("about:blank", "chrome://newtab/")
-            has_dom = cur_l > 0 or cur_n > 0
+            elapsed = time.monotonic() - start
+            # Give client-rendered SPAs (e.g. financial dashboards) extra time if initial DOM text is still tiny.
+            has_dom = (cur_l >= 120) or ((cur_l > 0 or cur_n > 0) and elapsed >= 2.8)
             changed = (cur_u != prev_url) or (abs(cur_l - prev_text_len) > 40)
 
-            if not_blank and host_ready and has_dom and rs in ("interactive", "complete") and (changed or time.monotonic() - start > 1.5):
+            if not_blank and host_ready and has_dom and rs in ("interactive", "complete") and (changed or elapsed > 1.5):
                 if sig == last_sig:
                     stable_ticks += 1
                     if stable_ticks >= 2:
@@ -938,7 +961,7 @@ def _wait_content_settle(cdp, prev_url="", prev_text_len=0, expected_host="", ma
 
 def _run_op(req):
     op = req.get("op")
-    pages = _list_page_targets()
+    pages = _list_page_targets(wait_ready_seconds=6.0 if op == "open" else 2.5)
     before_ids = {p.get("id") for p in pages}
 
     if op == "open":

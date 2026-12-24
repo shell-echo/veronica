@@ -6,8 +6,14 @@ import { WorkspaceClient } from '@/components/workspace/WorkspaceClient';
 
 export default function WorkspacePage() {
   return (
-    <StudioShell viewportLock>
-      {({ sessionInfo }) => <WorkspaceClient sessionInfo={sessionInfo} />}
+    <StudioShell viewportLock hideHeaderAccountMenu>
+      {({ sessionInfo, refreshSession, logout }) => (
+        <WorkspaceClient
+          sessionInfo={sessionInfo}
+          onRefreshSession={refreshSession}
+          onLogout={logout}
+        />
+      )}
     </StudioShell>
   );
 }

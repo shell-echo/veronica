@@ -27,7 +27,7 @@ import json
 import math
 import re
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from veronica.adapters.llm_provider_boundary import LlmMessage, LlmToolDefinition
@@ -209,10 +209,12 @@ class ContextBudgetSnapshot:
     tool_result_count: int
     checkpoint_active: bool = False
     checkpoint_revision: int = 0
+    categories: Dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             'context_window': self.context_window,
+            'categories': dict(self.categories),
             'reserved_output_tokens': self.reserved_output_tokens,
             'tool_schema_tokens': self.tool_schema_tokens,
             'available_input_tokens': self.available_input_tokens,
@@ -240,6 +242,8 @@ def compute_context_budget(
     calibration_ratio: float = 1.0,
     checkpoint_active: bool = False,
     checkpoint_revision: int = 0,
+    summary_message: Optional[LlmMessage] = None,
+    summary_tokens: Optional[int] = None,
 ) -> ContextBudgetSnapshot:
     """Compute apples-to-apples context budget without double-counting tool schemas."""
     win = resolve_model_context_window(model, context_window)
@@ -247,7 +251,25 @@ def compute_context_budget(
     schema_toks = estimate_tool_schema_tokens(tools)
     # Total prompt budget (history + tool schemas) vs total input window (win - reserved_out)
     total_input_window = max(1024, win - reserved_out)
-    raw_total_est = sum(estimate_message_tokens(m) for m in history) + schema_toks
+    categories = dict(system=0, user=0, assistant=0, tool=0, skills=0, files=0, summary=0, schemas=schema_toks)
+    active_calls = {}
+    for msg in history:
+        if msg.role != 'tool':
+            active_calls = {call.call_id: call.name for call in msg.tool_calls}
+        tokens = estimate_message_tokens(msg)
+        if msg is summary_message:
+            share = min(tokens, summary_tokens if summary_tokens is not None else tokens)
+            categories['summary'] += share
+            tokens -= share
+        bucket = msg.role
+        if msg.role == 'tool':
+            name = active_calls.get(msg.tool_call_id)
+            if name == 'activate_skill':
+                bucket = 'skills'
+            elif name == 'sandbox_read_file':
+                bucket = 'files'
+        categories[bucket] += tokens
+    raw_total_est = sum(categories.values())
     est_total = (
         max(1 if (history or schema_toks) else 0, int(math.ceil(raw_total_est * calibration_ratio)))
         if 0.25 < calibration_ratio < 4.0
@@ -260,7 +282,15 @@ def compute_context_budget(
     )
     util_pct = (effective_toks / total_input_window) * 100.0 if total_input_window > 0 else 0.0
     tool_res_cnt = sum(1 for m in history if m.role == 'tool')
+    # Allocate rounding at cumulative boundaries so calibrated estimates reconcile exactly.
+    running = allocated = 0
+    for key, value in categories.items():
+        running += value
+        target = round(running * est_total / raw_total_est) if raw_total_est else 0
+        categories[key] = target - allocated
+        allocated = target
     return ContextBudgetSnapshot(
+        categories=categories,
         context_window=win,
         reserved_output_tokens=reserved_out,
         tool_schema_tokens=schema_toks,
@@ -297,7 +327,7 @@ def _split_atomic_groups(history: Sequence[LlmMessage], start_idx: int) -> List[
     return groups
 
 
-def coalesce_consecutive_user_messages(messages: Sequence[LlmMessage]) -> List[LlmMessage]:
+def coalesce_consecutive_user_messages(messages: Sequence[LlmMessage], *, indices: Optional[List[int]] = None) -> List[LlmMessage]:
     """Merge adjacent `user` messages cleanly so strict role-alternation gateways never reject prompts."""
     out: List[LlmMessage] = []
     for msg in messages:
@@ -316,6 +346,8 @@ def coalesce_consecutive_user_messages(messages: Sequence[LlmMessage]) -> List[L
             out[-1] = LlmMessage(role='user', content=merged)
         else:
             out.append(msg)
+        if indices is not None:
+            indices.append(len(out) - 1)
     return out
 
 
@@ -803,6 +835,9 @@ class CompactionOutcome:
     tokens_before: int = 0
     tokens_after: int = 0
     summary_text: str = ''
+    summary_tokens: int = 0
+    projected_indices: List[int] = field(default_factory=list)
+    clipped_indices: set[int] = field(default_factory=set)
     anchor_index: int = -1
     fallback_reason: str = ''
     budget_after: Optional[ContextBudgetSnapshot] = None
@@ -1024,11 +1059,15 @@ def compact_history_tiered(
         )
         mode = 'deterministic'
 
+    summary_msg = LlmMessage(role='user', content=summary_text)
+    summary_tokens = estimate_message_tokens(summary_msg)
+    indices: List[int] = []
     compacted_history = coalesce_consecutive_user_messages(
         list(l1_history[:prefix_end])
-        + [LlmMessage(role='user', content=summary_text)]
-        + list(l1_history[tail_start:])
+        + [summary_msg]
+        + list(l1_history[tail_start:]), indices=indices,
     )
+    before_emergency = compacted_history
 
     if emergency:
         em_check = compute_context_budget(
@@ -1052,6 +1091,8 @@ def compact_history_tiered(
         tools=tools,
         calibration_ratio=calibration_ratio,
         checkpoint_active=True,
+        summary_message=compacted_history[indices[prefix_end]],
+        summary_tokens=summary_tokens,
         checkpoint_revision=checkpoint_revision,
     )
     return CompactionOutcome(
@@ -1064,6 +1105,9 @@ def compact_history_tiered(
         tokens_before=tokens_before,
         tokens_after=after_snap.estimated_tokens,
         summary_text=summary_text,
+        summary_tokens=summary_tokens,
+        projected_indices=indices,
+        clipped_indices={i for i, pair in enumerate(zip(before_emergency, compacted_history)) if pair[0] != pair[1]},
         anchor_index=tail_start - 1,
         fallback_reason=fallback_reason,
         budget_after=after_snap,

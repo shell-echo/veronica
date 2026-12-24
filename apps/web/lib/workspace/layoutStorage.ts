@@ -23,7 +23,7 @@ export const DEFAULT_WORKSPACE_LAYOUT_PREFS: WorkspaceLayoutPrefs = {
   left: DEFAULT_LEFT_RAIL_WIDTH,
   right: DEFAULT_RIGHT_CANVAS_WIDTH,
   leftOpen: true,
-  rightOpen: true,
+  rightOpen: false,
   rightExpanded: false,
   leftCustom: false,
   rightCustom: false,

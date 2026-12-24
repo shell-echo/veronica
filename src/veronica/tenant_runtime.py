@@ -20,6 +20,7 @@ from .branch_results import branch_plan, visual_verdicts
 from collections import OrderedDict
 import contextlib
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dataclasses import replace
 import hashlib
 from http.server import BaseHTTPRequestHandler
@@ -101,6 +102,8 @@ from veronica.computer_replay import (
     parse_http_byte_range,
     stream_file_range,
 )
+from veronica.adapters.context_store import ContextStore
+from veronica.context_insights import Trace, branch_view, merge_state
 from veronica.context_compaction import (
     apply_branch_checkpoint_to_rows,
     compact_history_tiered,
@@ -470,8 +473,7 @@ class MultiTenantPlatformRuntime:
         self._delivery_task_rules = dict(delivery_task_rules or {})
         self._uploads = UploadStore(self.data_dir)
         self._tool_results = ToolResultStore(self.data_dir)
-        self._context_checkpoints_lock = threading.Lock()
-        self._context_checkpoints: 'OrderedDict[Tuple[str, str], Dict[str, Any]]' = OrderedDict()
+
         self._computer_stores_lock = threading.RLock()
         self._computer_stores: Dict[str, ComputerTimelineStore] = {}
         self._computer_auto_frame_ts: Dict[Tuple[str, str], float] = {}
@@ -3935,6 +3937,7 @@ class MultiTenantPlatformRuntime:
             # Best-effort bounded keyframe capture on graphical slots when no human takeover is active
             if (
                 kind == 'tool.completed'
+                and (ev.get('output') or {}).get('ok') is True
                 and tool_name in ('sandbox_exec', 'sandbox_python', 'sandbox_write_file', 'sandbox_str_replace', 'sandbox_ensure_capability')
                 and self._sandbox_provider.is_configured()
                 and isinstance(self._sandbox_provider, SandboxObservationPort)
@@ -3957,7 +3960,7 @@ class MultiTenantPlatformRuntime:
                         for s_item in slots:
                             if isinstance(s_item, dict) and s_item.get('capability'):
                                 slot_names.append(str(s_item['capability']))
-                    graphical_slot = next((s for s in ('browser', 'desktop', 'full') if s in slot_names), None)
+                    graphical_slot = next((s for s in ('full', 'browser', 'desktop') if s in slot_names), None)
                     if graphical_slot:
                         frame = self._sandbox_provider.capture_slot_frame(
                             ws_id,
@@ -4172,6 +4175,43 @@ class MultiTenantPlatformRuntime:
                 }
             raise
 
+    def _default_sandbox_capabilities(self) -> List[str]:
+        """Prefer composite `full` when enabled so coding/browser/desktop share one container."""
+        try:
+            caps = self._sandbox_provider.list_capabilities()
+        except SandboxBoundaryError:
+            return ['coding']
+        if any(isinstance(c, dict) and c.get('id') == 'full' and c.get('enabled') is not False for c in caps):
+            return ['full']
+        return ['coding']
+
+    @staticmethod
+    def _build_runtime_date_context(payload: Mapping[str, Any]) -> Optional[str]:
+        """Build a server-clock date/time context note when `client_timezone` is supplied."""
+        raw_tz = payload.get('client_timezone')
+        if raw_tz is None:
+            return None
+        if not isinstance(raw_tz, str):
+            raise ValueError('agent-invalid-client-timezone')
+        tz_clean = raw_tz.strip()
+        if not tz_clean or len(tz_clean) > 64 or any(ord(c) < 32 or ord(c) == 127 for c in tz_clean):
+            raise ValueError('agent-invalid-client-timezone')
+        try:
+            tz_obj = ZoneInfo(tz_clean)
+            now = datetime.now(tz_obj)
+            tz_label = tz_clean
+        except (ZoneInfoNotFoundError, ValueError):
+            now = datetime.now().astimezone()
+            tz_label = now.tzname() or 'UTC'
+        offset = now.strftime('%z')
+        offset_fmt = f'UTC{offset[:3]}:{offset[3:]}' if len(offset) == 5 else 'UTC'
+        weekday = now.strftime('%A')
+        return (
+            f'[Runtime Clock Context: Current local date and time is '
+            f'{now.strftime("%Y-%m-%d")} ({weekday}) {now.strftime("%H:%M")} {tz_label} ({offset_fmt}). '
+            f'Use this verified date to evaluate "today", trading day status, and recency of retrieved market data.]'
+        )
+
     def ensure_session_sandbox(
         self,
         caller_tenant_id: str,
@@ -4190,12 +4230,12 @@ class MultiTenantPlatformRuntime:
         )
         raw_caps = (payload or {}).get('capabilities')
         if raw_caps is None:
-            caps = ['coding']
+            caps = self._default_sandbox_capabilities()
         elif isinstance(raw_caps, list) and all(isinstance(x, str) for x in raw_caps):
             deduped = list(dict.fromkeys(validate_sandbox_capability(x) for x in raw_caps))
             if len(deduped) > 16:
                 raise ValueError('sandbox-too-many-capabilities')
-            caps = deduped or ['coding']
+            caps = deduped or self._default_sandbox_capabilities()
         else:
             raise ValueError('sandbox-invalid-capabilities-list')
         raw_np = (payload or {}).get('network_policy_ref')
@@ -4351,7 +4391,8 @@ class MultiTenantPlatformRuntime:
             )
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
-                self._sandbox_provider.create_workspace(ws_id, [cap or 'coding'])
+                init_caps = self._default_sandbox_capabilities() if cap is None else [cap]
+                self._sandbox_provider.create_workspace(ws_id, init_caps)
                 res = self._sandbox_provider.exec_in_workspace(
                     ws_id,
                     command,
@@ -5102,7 +5143,7 @@ class MultiTenantPlatformRuntime:
                 for s_item in slots:
                     if isinstance(s_item, dict) and s_item.get('capability'):
                         slot_names.append(str(s_item['capability']))
-            slot = next((s for s in ('browser', 'desktop', 'full') if s in slot_names), '')
+            slot = next((s for s in ('full', 'browser', 'desktop') if s in slot_names), '')
             if not slot:
                 raise SandboxBoundaryError(422, 'sandbox-no-graphical-slot', 'no graphical slot attached for frame capture')
 
@@ -5815,101 +5856,32 @@ class MultiTenantPlatformRuntime:
         return dict(tenant_id=t_tenant, session_id=sid, plan=branch_plan(session['messages']),
                     version=session['version'], active_leaf_id=session.get('active_leaf_id'), maturity=_honest_maturity())
 
-    def _context_checkpoints_file(self, tenant_id: str) -> Path:
-        return self._tenants_root / tenant_id / 'agent' / 'context_checkpoints.json'
+    def _context_store(self, tenant_id: str) -> ContextStore:
+        return ContextStore(self._tenants_root / tenant_id / 'agent')
 
-    def _load_tenant_checkpoints_locked(self, tenant_id: str) -> Dict[str, Dict[str, Any]]:
-        path = self._context_checkpoints_file(tenant_id)
-        if not path.exists():
-            return {}
+    def _get_session_context_checkpoint(self, tenant_id: str, session_id: str) -> dict:
         try:
-            raw = json.loads(path.read_text(encoding='utf-8'))
-            if isinstance(raw, dict):
-                return {str(k): dict(v) for k, v in raw.items() if isinstance(v, dict)}
-        except Exception:
-            return {}
-        return {}
-
-    def _flush_tenant_checkpoints_locked(self, tenant_id: str, data: Dict[str, Dict[str, Any]]) -> None:
-        path = self._context_checkpoints_file(tenant_id)
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix('.json.tmp')
-            tmp.write_text(json.dumps(data, sort_keys=True, ensure_ascii=False), encoding='utf-8')
-            os.replace(tmp, path)
-        except Exception:
-            pass
-
-    def _get_session_context_checkpoint(self, tenant_id: str, session_id: str) -> Optional[Dict[str, Any]]:
-        key = (tenant_id, session_id)
-        with self._context_checkpoints_lock:
-            ckpt = self._context_checkpoints.get(key)
-            if ckpt is not None:
-                self._context_checkpoints.move_to_end(key)
-                return dict(ckpt)
-            disk = self._load_tenant_checkpoints_locked(tenant_id)
-            loaded = disk.get(session_id)
-            if isinstance(loaded, dict):
-                self._context_checkpoints[key] = dict(loaded)
-                self._context_checkpoints.move_to_end(key)
-                return dict(loaded)
-            return None
-
-    def _save_session_context_checkpoint(self, tenant_id: str, session_id: str, checkpoint: Dict[str, Any]) -> None:
-        key = (tenant_id, session_id)
-        with self._context_checkpoints_lock:
-            self._context_checkpoints[key] = dict(checkpoint)
-            self._context_checkpoints.move_to_end(key)
-            # Per-tenant bounded LRU (max 256 per tenant) so one tenant cannot evict another!
-            tenant_keys = [k for k in self._context_checkpoints.keys() if k[0] == tenant_id]
-            while len(tenant_keys) > 256:
-                evict_k = tenant_keys.pop(0)
-                self._context_checkpoints.pop(evict_k, None)
-            disk = self._load_tenant_checkpoints_locked(tenant_id)
-            disk[session_id] = dict(checkpoint)
-            if len(disk) > 256:
-                oldest = sorted(disk.items(), key=lambda kv: str(kv[1].get('created_at') or ''))[: len(disk) - 256]
-                for old_sid, _ in oldest:
-                    disk.pop(old_sid, None)
-            self._flush_tenant_checkpoints_locked(tenant_id, disk)
+            return self._context_store(tenant_id).read(session_id)
+        except OSError:
+            return {'unavailable': True}
 
     def _delete_session_context_checkpoint(self, tenant_id: str, session_id: str) -> bool:
-        key = (tenant_id, session_id)
-        with self._context_checkpoints_lock:
-            removed = self._context_checkpoints.pop(key, None) is not None
-            disk = self._load_tenant_checkpoints_locked(tenant_id)
-            if session_id in disk:
-                disk.pop(session_id, None)
-                removed = True
-                self._flush_tenant_checkpoints_locked(tenant_id, disk)
-            return removed
+        return self._context_store(tenant_id).clear(session_id, erase=True)
 
-    def _make_auto_checkpoint_saver(self, tenant_id: str, session_id: str) -> Callable[[Dict[str, Any]], None]:
-        def _save(rec: Dict[str, Any]) -> None:
-            anchor_eid = str(rec.get('anchor_entry_id') or '').strip()
-            summary_txt = str(rec.get('summary_text') or '').strip()
-            if not anchor_eid or not summary_txt:
-                return
-            self._save_session_context_checkpoint(
-                tenant_id,
-                session_id,
-                {
-                    'checkpoint_id': f'ckpt-{secrets.token_hex(6)}',
-                    'revision': int(rec.get('revision') or 1),
-                    'anchor_entry_id': anchor_eid,
-                    'summary_text': summary_txt,
-                    'compacted_message_count': int(rec.get('compacted_message_count') or 0),
-                    'pruned_tool_outputs': int(rec.get('pruned_tool_outputs') or 0),
-                    'tokens_before': int(rec.get('tokens_before') or 0),
-                    'tokens_after': int(rec.get('tokens_after') or 0),
-                    'mode': str(rec.get('mode') or 'deterministic'),
-                    'tier': str(rec.get('tier') or 'L2_structured'),
-                    'emergency': bool(rec.get('emergency', False)),
-                    'focus': '',
-                    'created_at': datetime.now(timezone.utc).isoformat(),
-                },
-            )
-
+    def _make_auto_checkpoint_saver(self, tenant_id: str, session_id: str, initial: dict) -> Callable[[dict], None]:
+        def _save(rec: dict) -> None:
+            checkpoint = None
+            if rec.get('anchor_entry_id') and rec.get('summary_text'):
+                checkpoint = {k: rec[k] for k in (
+                    'revision', 'anchor_entry_id', 'summary_text', 'compacted_message_count',
+                    'pruned_tool_outputs', 'tokens_before', 'tokens_after', 'mode', 'tier', 'emergency')}
+                checkpoint.update(checkpoint_id=f'ckpt-{secrets.token_hex(6)}', focus='',
+                                  created_at=datetime.now(timezone.utc).isoformat())
+            def save(state):
+                unchanged = not initial.get('unavailable') and state.get('generation', 0) == initial.get('generation', 0)
+                return merge_state(state, checkpoint if unchanged else None, rec['scope_leaf'],
+                                   rec['events'], rec.get('usage'), rec.get('elapsed_ms'))
+            self._context_store(tenant_id).update(session_id, save)
         return _save
 
     def _resolve_offering_context_window(
@@ -6007,7 +5979,8 @@ class MultiTenantPlatformRuntime:
                 if allowed:
                     effective_model = str(allowed[0])
 
-        ckpt = self._get_session_context_checkpoint(t_tenant, sid)
+        state = self._get_session_context_checkpoint(t_tenant, sid)
+        ckpt, records = branch_view(state, raw_rows)
         projected_rows, ckpt_active = apply_branch_checkpoint_to_rows(raw_rows, ckpt)
         llm_msgs = self._rows_to_llm_messages(str(sess.get('system_prompt') or ''), projected_rows)
         ctx_window = self._resolve_offering_context_window(t_tenant, effective_model)
@@ -6015,6 +5988,8 @@ class MultiTenantPlatformRuntime:
             llm_msgs,
             model=effective_model,
             context_window=ctx_window,
+            summary_message=next((m for m, row in zip(llm_msgs[int(bool(sess.get('system_prompt'))):], projected_rows)
+                                  if row.get('_is_checkpoint')), None),
             checkpoint_active=ckpt_active,
             checkpoint_revision=int((ckpt or {}).get('revision') or 0) if ckpt_active else 0,
         )
@@ -6023,6 +5998,9 @@ class MultiTenantPlatformRuntime:
             'session_id': sid,
             'model': effective_model or None,
             'active_leaf_id': sess.get('active_leaf_id'),
+            'version': sess.get('version'),
+            'projection_available': not state.get('unavailable'),
+            'records': records,
             'raw_message_count': len(raw_rows),
             'context_budget': budget.to_dict(),
             'checkpoint': ckpt if ckpt_active else None,
@@ -6044,7 +6022,10 @@ class MultiTenantPlatformRuntime:
         if not isinstance(body, dict):
             raise ValueError('agent-context-compact-payload-must-be-object')
         focus = redact_sensitive_text(str(body.get('focus') or '').strip())[:300]
-        use_llm = bool(body.get('use_llm', True))
+        if type(body.get('preview', False)) is not bool:
+            raise ValueError('invalid-context-preview')
+        preview = body.get('preview', False)
+        use_llm = not preview and bool(body.get('use_llm', True))
         req_model = str(body.get('model') or '').strip()
 
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
@@ -6077,7 +6058,11 @@ class MultiTenantPlatformRuntime:
                 if allowed:
                     effective_model = str(allowed[0])
 
-            prev_ckpt = self._get_session_context_checkpoint(t_tenant, sid)
+            prev_ckpt, _ = branch_view(self._context_store(t_tenant).read(sid), raw_rows)
+            if (type(body.get('expected_version', expected_version)) is not int or
+                    body.get('expected_version', expected_version) != expected_version or
+                    body.get('expected_checkpoint', (prev_ckpt or {}).get('checkpoint_id')) != (prev_ckpt or {}).get('checkpoint_id')):
+                raise ValueError('agent-session-cas-conflict')
             projected_rows, prev_active = apply_branch_checkpoint_to_rows(raw_rows, prev_ckpt)
             sys_prompt = str(sess.get('system_prompt') or '')
             llm_msgs = self._rows_to_llm_messages(sys_prompt, projected_rows)
@@ -6150,17 +6135,13 @@ class MultiTenantPlatformRuntime:
             if int(fresh_sess.get('version') or 1) != expected_version or fresh_sess.get('active_leaf_id') != expected_leaf:
                 raise ValueError('agent-session-cas-conflict')
 
+            trace = Trace.for_rows(projected_rows, sys_prompt, prev_ckpt)
+            insight = trace.record(llm_msgs, c_out, 'manual')
+            if preview:
+                return dict(preview=True, compacted=c_out.compacted, insight=insight, version=expected_version)
             saved_ckpt: Optional[Dict[str, Any]] = prev_ckpt if prev_active else None
             if c_out.compacted and c_out.summary_text and c_out.anchor_index >= 0:
-                sys_offset = 1 if sys_prompt else 0
-                proj_anchor_idx = c_out.anchor_index - sys_offset
-                anchor_entry_id = ''
-                if 0 <= proj_anchor_idx < len(projected_rows):
-                    cand = projected_rows[proj_anchor_idx]
-                    if cand.get('_is_checkpoint') and prev_ckpt:
-                        anchor_entry_id = str(prev_ckpt.get('anchor_entry_id') or '')
-                    else:
-                        anchor_entry_id = str(cand.get('entry_id') or '')
+                anchor_entry_id = trace.anchor
                 if anchor_entry_id:
                     saved_ckpt = {
                         'checkpoint_id': f'ckpt-{secrets.token_hex(6)}',
@@ -6177,7 +6158,13 @@ class MultiTenantPlatformRuntime:
                         'focus': focus,
                         'created_at': datetime.now(timezone.utc).isoformat(),
                     }
-                    self._save_session_context_checkpoint(t_tenant, sid, saved_ckpt)
+                    def save(state):
+                        current, _ = branch_view(state, raw_rows)
+                        if current != prev_ckpt:
+                            raise ValueError('agent-session-cas-conflict')
+                        return merge_state(state, saved_ckpt, expected_leaf, trace.events)
+                    if not self._context_store(t_tenant).update(sid, save):
+                        raise PermissionError('sandbox-session-erased')
                     try:
                         store = self._get_computer_timeline_store(t_tenant)
                         store.append_event(
@@ -6207,6 +6194,7 @@ class MultiTenantPlatformRuntime:
             'tenant_id': t_tenant,
             'session_id': sid,
             'model': effective_model or None,
+            'insight': insight,
             'compacted': c_out.compacted,
             'tier': c_out.tier,
             'mode': c_out.mode,
@@ -6226,11 +6214,33 @@ class MultiTenantPlatformRuntime:
         caller_principal_id: str,
         target_tenant_id: str,
         session_id: str,
+        payload: Optional[dict] = None,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
         )
-        removed = self._delete_session_context_checkpoint(t_tenant, sid)
+        projection = self._context_store(t_tenant)
+        if payload is None:
+            # Preserve the original session-wide reset for bodyless legacy clients.
+            removed = projection.clear(sid, erase=False)
+        else:
+            with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+                session = runner.get_session(caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id, session_id=sid)
+            leaf = session.get('active_leaf_id')
+            if (not leaf or payload.get('expected_leaf') != leaf or
+                    type(payload.get('expected_version')) is not int or payload['expected_version'] != session['version']):
+                raise ValueError('agent-session-cas-conflict')
+
+            def reset(state):
+                current, _ = branch_view(state, session.get('messages', []))
+                if not current or current['checkpoint_id'] != payload.get('expected_checkpoint'):
+                    raise ValueError('agent-session-cas-conflict')
+                return merge_state(state, dict(anchor_entry_id=leaf, cleared=True), leaf, [])
+
+            removed = projection.update(sid, reset)
+            if not removed:
+                raise PermissionError('sandbox-session-erased')
         if removed:
             try:
                 store = self._get_computer_timeline_store(t_tenant)
@@ -6278,7 +6288,7 @@ class MultiTenantPlatformRuntime:
             res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
-                self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                self._sandbox_provider.create_workspace(ws_id, self._default_sandbox_capabilities())
                 res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
             else:
                 raise
@@ -6779,6 +6789,7 @@ class MultiTenantPlatformRuntime:
             'authorize_result': lambda: self._require_session_for_sandbox(
                 caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                 is_write=False, require_active_grant=True),
+            'list_capabilities': self._sandbox_provider.list_capabilities,
             'exec': _fenced_exec,
             'python': _fenced_python,
             'list_files': lambda **kw: self.list_session_sandbox_files(
@@ -6877,6 +6888,8 @@ class MultiTenantPlatformRuntime:
                         tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
                         tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
                                                           if pinned_route else (resolved_model,))
+                    projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
+                    runtime_date_ctx = self._build_runtime_date_context(payload)
                     res = runner.execute_session_turn(
                         caller_tenant_id=caller_tenant_id,
                         caller_principal_id=caller_principal_id,
@@ -6893,8 +6906,9 @@ class MultiTenantPlatformRuntime:
                         event_observer=comp_observer,
                         context_window=eff_ctx_window,
                         active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                        branch_checkpoint=self._get_session_context_checkpoint(target_tenant_id, session_id),
-                        checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id),
+                        branch_checkpoint=projection,
+                        checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                        runtime_context=runtime_date_ctx,
                     )
                 finally:
                     self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
@@ -7077,6 +7091,8 @@ class MultiTenantPlatformRuntime:
                     tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
                     tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
                                                       if pinned_route else (resolved_model,))
+                projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
+                runtime_date_ctx = self._build_runtime_date_context(payload)
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -7095,8 +7111,9 @@ class MultiTenantPlatformRuntime:
                     event_observer=comp_observer,
                     context_window=eff_ctx_window,
                     active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                    branch_checkpoint=self._get_session_context_checkpoint(target_tenant_id, session_id),
-                    checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id),
+                    branch_checkpoint=projection,
+                    checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                    runtime_context=runtime_date_ctx,
                 )
                 try:
                     published = set()
@@ -8015,7 +8032,11 @@ class MultiTenantPlatformRuntime:
                     allow_tenant_admin_override=True,
                 )
             sandbox_teardown = self._teardown_session_sandbox_best_effort(t_id, session_id)
-            self._delete_session_context_checkpoint(t_id, session_id)
+            cleanup_error = None
+            try:
+                self._delete_session_context_checkpoint(t_id, session_id)
+            except OSError as exc:
+                cleanup_error = exc
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
             audit_ev = cp.append_audit_event(
@@ -8027,9 +8048,12 @@ class MultiTenantPlatformRuntime:
                     'session_id': session_id,
                     'reason': reason,
                     'tombstone_digest': res.get('tombstone_digest'),
+                    'context_cleanup': 'failed' if cleanup_error else 'completed',
                     'sandbox_teardown': sandbox_teardown,
                 },
             )
+            if cleanup_error:
+                raise OSError('session-erased-context-cleanup-failed') from cleanup_error
         return {**res, 'sandbox_teardown': sandbox_teardown, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
 
     def _decorate_provider_record(
@@ -11575,7 +11599,7 @@ def _make_multitenant_handler(
                 elif is_computer_control_delete:
                     res = runtime.release_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8])
                 elif is_context_checkpoint_delete:
-                    res = runtime.clear_agent_session_context_checkpoint(c_tenant, c_principal, parts[2], parts[5])
+                    res = runtime.clear_agent_session_context_checkpoint(c_tenant, c_principal, parts[2], parts[5], payload)
                 else:
                     res = runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
                 self._send_json(200, res)

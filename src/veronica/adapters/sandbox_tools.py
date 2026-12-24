@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import time
 import urllib.parse
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -176,7 +177,7 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         ),
         LlmToolDefinition(
             name='sandbox_read_tool_result',
-            description='Read a session result as base64 pages of UTF-8 JSON. Byte offsets, limit 1..4096.',
+            description='Read a spilled session tool result page by byte offset (limit 1..4096). Returns decoded UTF-8 `content` and exact `content_base64`.',
             parameters_json=_schema_json({
                 'type': 'object', 'required': ['result_ref'], 'additionalProperties': False,
                 'properties': {'result_ref': {'type': 'string'}, 'offset': {'type': 'integer', 'minimum': 0},
@@ -487,6 +488,150 @@ def normalize_plan_payload(args: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+_VERIFICATION_HTML_TITLE_RE = re.compile(
+    r'(?is)<title[^>]*>\s*(?:'
+    r'百度安全验证|安全验证码-独立验证|安全验证|人机验证'
+    r'|just a moment\.{0,3}|attention required!\s*\|\s*cloudflare'
+    r'|verify you are human|human verification|security verification'
+    r'|access to this page has been denied'
+    r')\s*</title>'
+)
+_VERIFICATION_HTML_STRONG_MARKER_RE = re.compile(
+    r'(?i)(?:/cdn-cgi/challenge-platform|wappass\.baidu\.com/static/captcha|_pxcaptcha)'
+)
+_VERIFICATION_HTML_WIDGET_RE = re.compile(
+    r'(?i)(?:cf-turnstile|class=["\'][^"\']*(?:g-recaptcha|h-captcha)[^"\']*["\'])'
+)
+_VERIFICATION_HTML_BLOCK_CUE_RE = re.compile(
+    r'(?i)(?:verify\s+you\s+are\s+human|checking\s+your\s+browser|attention\s+required'
+    r'|access\s+to\s+this\s+page\s+has\s+been\s+denied|unusual\s+traffic'
+    r'|安全验证|请完成验证|人机验证|滑动拼图)'
+)
+_HTTP_BLOCK_STATUS_RE = re.compile(r'(?im)^http/\d(?:\.\d)?\s+(?:403|429|503)\b')
+_VERIFICATION_REDIRECT_RE = re.compile(
+    r'(?im)^(?:<\s*)?location\s*:\s*(?:https?://[^\r\n]*)?(?:'
+    r'wappass\.baidu\.com|seccaptcha[^/\r\n]*\.baidu\.com|ds_svcp\.html'
+    r'|/cdn-cgi/challenge-platform|/static/captcha|/verify/captcha'
+    r'|validate\.perfdrive\.com|/captcha(?:/|\?|$))'
+)
+_JSON_CHALLENGE_URL_HINTS = (
+    'wappass.baidu.com',
+    'captcha',
+    'challenge-platform',
+    'turnstile',
+    'geetest',
+    'recaptcha',
+    'hcaptcha',
+    'arkoselabs',
+)
+
+
+def _is_verification_json(body: Any) -> bool:
+    """Detect structured JSON anti-bot/captcha challenge envelopes without matching plain 403s."""
+    if not isinstance(body, dict):
+        return False
+    # Check both top-level and common wrapper keys (`Result`, `result`, `data`, `error`).
+    candidates = [body]
+    for wrapper_key in ('Result', 'result', 'data', 'error'):
+        nested = body.get(wrapper_key)
+        if isinstance(nested, dict):
+            candidates.append(nested)
+    for node in candidates:
+        if node.get('isCaptchaEnabled') is True:
+            code = node.get('code')
+            msg = str(node.get('msg') or node.get('message') or '').lower()
+            if code in (403, 429) or 'risk' in msg or 'captcha' in msg or 'verify' in msg:
+                return True
+        for flag_key in ('captcha_required', 'challenge_required', 'human_verification_required'):
+            if node.get(flag_key) is True:
+                return True
+        code = node.get('code') or node.get('status') or node.get('status_code')
+        if code in (403, 429) or node.get('blocked') is True:
+            for url_key in ('captcha_url', 'verify_url', 'challenge_url', 'redirect_url', 'url'):
+                val = node.get(url_key)
+                if isinstance(val, str) and any(h in val.lower() for h in _JSON_CHALLENGE_URL_HINTS):
+                    return True
+    return False
+
+
+def _extract_html_document(output: str) -> Optional[str]:
+    """Return the HTML portion only if output is an HTML document (optionally preceded by HTTP headers)."""
+    stripped = output.lstrip()
+    if stripped.startswith('{') or stripped.startswith('['):
+        return None
+    if re.match(r'(?i)^(?:<!doctype\s+html|<html\b|<head\b|<title\b)', stripped):
+        return stripped
+    # Support `curl -i` / HTTP header block followed by blank line and HTML document.
+    hdr_sep = re.search(r'\r?\n\r?\n', stripped)
+    if hdr_sep and re.match(r'(?i)^http/\d', stripped):
+        body = stripped[hdr_sep.end():].lstrip()
+        if re.match(r'(?i)^(?:<!doctype\s+html|<html\b|<head\b|<title\b)', body):
+            return body
+    return None
+
+
+def _verification_response(output: Any) -> bool:
+    """Detect explicit anti-bot/CAPTCHA challenges across JSON, HTML interstitials, and redirects.
+
+    Never fires on bare HTTP 403/429 status text, normal prose containing the word "captcha",
+    JSON objects with `isCaptchaEnabled: false`, or JSON strings embedding sample HTML tags.
+    """
+    if not isinstance(output, str):
+        return _is_verification_json(output)
+    if not output:
+        return False
+
+    # 1. Explicit HTTP Location redirect to a known challenge/CAPTCHA gateway.
+    if _VERIFICATION_REDIRECT_RE.search(output[:16384]):
+        return True
+
+    # 2. Dedicated HTML verification/challenge interstitial document.
+    html_doc = _extract_html_document(output[:65536])
+    if html_doc is not None:
+        if _VERIFICATION_HTML_TITLE_RE.search(html_doc[:8192]):
+            return True
+        if len(html_doc) < 48_000 and _VERIFICATION_HTML_STRONG_MARKER_RE.search(html_doc):
+            return True
+        if len(html_doc) < 24_000 and _VERIFICATION_HTML_WIDGET_RE.search(html_doc):
+            has_block_status = bool(_HTTP_BLOCK_STATUS_RE.search(output[:512]))
+            has_block_cue = bool(_VERIFICATION_HTML_BLOCK_CUE_RE.search(html_doc))
+            has_main_article = bool(re.search(r'(?i)<(?:article|main)\b', html_doc))
+            if has_block_status or (has_block_cue and not has_main_article):
+                return True
+
+    # 3. Structured JSON challenge response (single-line or pretty-printed, optionally prefixed with HTTP status).
+    low = output.lower()
+    if any(
+        k in low
+        for k in (
+            'iscaptchaenabled',
+            'captcha_required',
+            'challenge_required',
+            'human_verification_required',
+            'captcha_url',
+            'verify_url',
+            'challenge_url',
+            'redirect_url',
+            'wappass',
+            'seccaptcha',
+            *_JSON_CHALLENGE_URL_HINTS,
+        )
+    ):
+        decoder = json.JSONDecoder()
+        checked = 0
+        for match in re.finditer(r'(?m)^[ \t]*(?:\d{3}[ \t]+)?(?=\{)', output):
+            checked += 1
+            if checked > 16:
+                break
+            try:
+                body, _ = decoder.raw_decode(output[match.end():match.end() + 8192])
+            except (ValueError, RecursionError):
+                continue
+            if _is_verification_json(body):
+                return True
+    return False
+
+
 def build_autonomous_tool_dispatcher(
     *,
     sandbox_ops: Dict[str, Callable[..., Dict[str, Any]]],
@@ -511,6 +656,30 @@ def build_autonomous_tool_dispatcher(
             res = dict(res)
             res['replan_hint'] = _ADAPTIVE_REPLAN_HINT
         return res
+
+    def _capture_command(result: dict, truncated: bool) -> dict:
+        if any(_verification_response(result.get(key)) for key in ('stdout', 'stderr', 'result')):
+            # Never replay a verification redirect, cookies or challenge parameters to the model.
+            return {'ok': False, 'error': 'SOURCE_VERIFICATION_REQUIRED',
+                    'guidance': 'The source requires verification. Stop requests. Ask for user-provided data '
+                                'or permission to use another source. No live browser page was confirmed.'}
+        if 'result' in result:
+            result['result'] = str(result['result'])
+        return _attach_replan_hint(results.capture(result, source_truncated=truncated))
+
+    def _ensure_slot(capability: str, **kwargs: Any) -> dict:
+        try:
+            return sandbox_ops['ensure_capability'](capability=capability, **kwargs)
+        except SandboxBoundaryError as exc:
+            # Only diagnose a rejected full slot. Never retry execution on another slot.
+            if capability == 'full' and exc.status_code == 400 and 'list_capabilities' in sandbox_ops:
+                try:
+                    caps = sandbox_ops['list_capabilities']()
+                except SandboxBoundaryError:
+                    raise exc
+                if not any(c.get('id') == 'full' and c.get('enabled') is not False for c in caps):
+                    raise SandboxBoundaryError(400, 'sandbox-full-capability-unavailable') from exc
+            raise
 
     def _execute_browser_tool(tool_name: str, args: dict, ops: Dict[str, Callable[..., Any]]) -> dict:
         if tool_name == 'sandbox_browser_open':
@@ -554,7 +723,7 @@ def build_autonomous_tool_dispatcher(
             req_payload = {'op': 'action', **validated}
             exec_timeout = max(10, min(20, int(validated['timeout_ms'] / 1000) + 6))
 
-        ops['ensure_capability'](capability='full')
+        _ensure_slot('full')
         cmd = build_container_browser_command(req_payload)
         exec_res = ops['exec'](command=cmd, capability='full', timeout_seconds=exec_timeout)
         inner = exec_res.get('exec', {}) if isinstance(exec_res, dict) else {}
@@ -648,7 +817,6 @@ def build_autonomous_tool_dispatcher(
             'title': str(snap.get('title') or ''),
             'elements': snap.get('elements') if isinstance(snap.get('elements'), list) else [],
             'visible_text': snap_text,
-            'text_excerpt': snap_text[:2400],
             'scroll': snap.get('scroll') if isinstance(snap.get('scroll'), dict) else {},
             'truncated': source_cut,
             'frame_asset_id': frame_asset_id,
@@ -659,7 +827,7 @@ def build_autonomous_tool_dispatcher(
             out_ok['tabs'] = parsed['tabs']
         if isinstance(parsed.get('extracted_text'), str) and parsed['extracted_text']:
             out_ok['extracted_text'] = parsed['extracted_text']
-        return results.capture(out_ok, source_truncated=source_cut, limit=4000)
+        return results.capture(out_ok, source_truncated=source_cut, limit=7200)
 
     def _dispatch(tool_name: str, args: dict, *, tool_call_id: str = '', turn_id: str = '', execution_id: str = '',
                   parent_run=None, cancel=None, verify=None) -> dict:
@@ -740,13 +908,13 @@ def build_autonomous_tool_dispatcher(
                     )
                     inner = res.get('exec', {})
                     r = inner.get('result', {}) if isinstance(inner, dict) else {}
-                    return _attach_replan_hint(results.capture({
+                    return _capture_command({
                         'ok': int(r.get('exit_code', 0)) == 0,
                         'exit_code': int(r.get('exit_code', 0)),
                         'capability': inner.get('capability', cap) if isinstance(inner, dict) else cap,
                         'stdout': r.get('stdout', ''),
                         'stderr': r.get('stderr', ''),
-                    }, source_truncated=bool(r.get('truncated') or inner.get('truncated'))))
+                    }, bool(r.get('truncated') or inner.get('truncated')))
 
                 if tool_name == 'sandbox_python':
                     code = args.get('code')
@@ -755,14 +923,14 @@ def build_autonomous_tool_dispatcher(
                     timeout_sec = args.get('timeout_seconds', 30)
                     res = sandbox_ops['python'](code=code, timeout_seconds=timeout_sec)
                     inner = res.get('python', {}) if isinstance(res, dict) else {}
-                    return _attach_replan_hint(results.capture({
+                    return _capture_command({
                         'ok': inner.get('error') is None and not bool(inner.get('timed_out', False)),
                         'stdout': inner.get('stdout', ''),
                         'stderr': inner.get('stderr', ''),
-                        'result': str(inner.get('result') or ''),
+                        'result': inner.get('result') or '',
                         'error': inner.get('error'),
                         'timed_out': bool(inner.get('timed_out', False)),
-                    }, source_truncated=bool(inner.get('truncated'))))
+                    }, bool(inner.get('truncated')))
 
                 if tool_name == 'sandbox_list_files':
                     path = str(args.get('path') or '/mnt/user-data/workspace')
@@ -820,13 +988,17 @@ def build_autonomous_tool_dispatcher(
                 if tool_name == 'sandbox_ensure_capability':
                     cap = validate_sandbox_capability(str(args.get('capability') or ''))
                     mode = validate_sandbox_access_mode(args.get('access_mode')) if args.get('access_mode') else None
-                    res = sandbox_ops['ensure_capability'](capability=cap, access_mode=mode)
+                    res = _ensure_slot(cap, access_mode=mode)
                     return {'ok': True, 'capability': cap, 'ensured': res.get('ensured', res)}
 
                 if tool_name in ('sandbox_browser_open', 'sandbox_browser_snapshot', 'sandbox_browser_action'):
                     return _execute_browser_tool(tool_name, args, sandbox_ops)
             except (SandboxBoundaryError, ValueError) as exc:
                 err_code = exc.error_code if isinstance(exc, SandboxBoundaryError) else str(exc)
+                if err_code == 'sandbox-full-capability-unavailable':
+                    return {'ok': False, 'error': err_code,
+                            'guidance': 'Managed browsing requires the full sandbox profile. Do not retry '
+                                        'or run commands in standalone browser. Report this limitation.'}
                 return _attach_replan_hint({'ok': False, 'error': err_code})
 
         return fallback_executor(tool_name, args)

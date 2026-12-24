@@ -129,3 +129,86 @@
     color: var(--popover-foreground);
   }
 }
+
+/* Move the full rail off canvas so its labels never reflow during collapse. */
+.workspace-backdrop[data-open="false"],
+.workspace-rail[data-open="false"],
+.workspace-sandbox[data-open="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (width < 64rem) {
+  .workspace-rail[data-open="false"] { translate: -100% 0; }
+  .workspace-sandbox[data-open="false"] { translate: 100% 0; }
+}
+
+@media (width >= 64rem) {
+  .workspace-rail, .workspace-sandbox {
+    --pane-width: var(--resized-width);
+    width: var(--pane-width);
+  }
+  .workspace-rail[data-open="false"] { margin-left: calc(-1 * var(--pane-width)); }
+  .workspace-sandbox[data-open="false"] { margin-right: calc(-1 * var(--pane-width)); }
+  .workspace-sandbox[data-open="true"][data-wide="true"] {
+    position: absolute;
+    inset: 0.5rem;
+    z-index: 40;
+    width: auto;
+    height: auto;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="ready"] > :is(.workspace-rail, .workspace-sandbox, .workspace-backdrop, [data-slot="sidebar-inset"]) {
+    transition: width 220ms, margin 220ms, translate 220ms, opacity 160ms, visibility 220ms;
+    transition-timing-function: cubic-bezier(.22, .8, .25, 1);
+  }
+
+  [data-slot="trace-collapsible-content"][data-state="open"] {
+    animation: trace-expand 190ms ease-out;
+  }
+  [data-slot="trace-collapsible-content"][data-state="closed"] {
+    animation: trace-collapse 150ms ease-in;
+  }
+
+  .workspace-fade, [data-slot="sidebar-content"], [data-slot="tabs-content"][data-state="active"],
+  [data-slot="alert"], [data-slot="dialog-overlay"][data-state="open"] {
+    animation: surface-fade 160ms ease-out;
+  }
+  [data-slot="dialog-overlay"][data-state="closed"] {
+    animation: surface-hide 130ms ease-in;
+  }
+  :is(.workspace-popover, [data-slot="dialog-content"])[data-state="open"] {
+    animation: surface-enter 160ms ease-out;
+  }
+  :is(.workspace-popover, [data-slot="dialog-content"])[data-state="closed"] {
+    pointer-events: none;
+    animation: surface-exit 120ms ease-in;
+  }
+}
+
+@keyframes surface-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes surface-hide {
+  to { opacity: 0; }
+}
+@keyframes surface-exit {
+  to { opacity: 0; transform: translateY(4px) scale(.98); }
+}
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes trace-expand {
+  from { height: 0; opacity: 0; }
+  to { height: var(--radix-collapsible-content-height); opacity: 1; }
+}
+@keyframes trace-collapse {
+  from { height: var(--radix-collapsible-content-height); opacity: 1; }
+  to { height: 0; opacity: 0; }
+}

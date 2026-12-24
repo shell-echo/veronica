@@ -5,8 +5,8 @@ import {
   Check,
   Copy,
   Download,
-  GitFork,
-  Pencil,
+  GitBranch,
+  PenLine,
   RotateCcw,
   ThumbsDown,
   ThumbsUp,
@@ -43,7 +43,7 @@ export interface MessageActionBarProps {
 }
 
 const ACTION_BTN_CLASS =
-  'inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-muted-foreground/80 transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-muted-foreground/85 transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
 
 export function MessageActionBar({
   role,
@@ -102,7 +102,7 @@ export function MessageActionBar({
         role === 'user' ? 'justify-end' : 'justify-start',
         emphasize || copied
           ? 'opacity-90 hover:opacity-100'
-          : 'opacity-65 hover:opacity-100 group-hover/msg:opacity-100 focus-within:opacity-100',
+          : 'opacity-80 hover:opacity-100 group-hover/msg:opacity-100 focus-within:opacity-100',
         className,
       )}
       role="toolbar"
@@ -126,12 +126,13 @@ export function MessageActionBar({
         <button
           type="button"
           className={ACTION_BTN_CLASS}
+          disabled={actionsDisabled}
           onClick={onReuseInComposer}
           title={t('workspace.msgActions.reuse')}
           aria-label={t('workspace.msgActions.reuse')}
           data-testid="msg-action-reuse"
         >
-          <Pencil className="size-3.5" />
+          <PenLine className="size-3.5" />
         </button>
       )}
 
@@ -145,7 +146,7 @@ export function MessageActionBar({
           aria-label={t('workspace.msgActions.editBranch')}
           data-testid="msg-action-edit-branch"
         >
-          <GitFork className="size-3.5" />
+          <GitBranch className="size-3.5" />
         </button>
       )}
 
@@ -173,7 +174,7 @@ export function MessageActionBar({
           aria-label={t('workspace.msgActions.branchHere')}
           data-testid="msg-action-branch-here"
         >
-          <GitFork className="size-3.5" />
+          <GitBranch className="size-3.5" />
         </button>
       )}
 
@@ -192,7 +193,7 @@ export function MessageActionBar({
 
       {role === 'assistant' && onFeedbackChange && (
         <>
-          <span className="mx-0.5 h-3.5 w-px bg-border/60" aria-hidden="true" />
+          <span className="mx-0.5 h-3 w-px bg-border/60" aria-hidden="true" />
           <button
             type="button"
             className={cn(

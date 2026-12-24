@@ -1738,6 +1738,15 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
                 self.assertEqual(ver['completed_turn_count'], 0)
                 self.assertEqual(ver['failed_turn_count'], 1)
                 self.assertEqual(ver['total_tokens_used'], 15)
+
+                runner_over.issue_grant(grant_id='g-stream-over', principal_id='p-1',
+                    allowed_models=['gpt-4o-mini'], budget_token_limit=10, max_tokens_per_call=5)
+                auth = dict(caller_tenant_id='tenant-over', caller_principal_id='p-1', session_id='s-over')
+                runner_over.create_session(**auth, grant_id='g-stream-over', system_prompt='')
+                events = list(runner_over.stream_session_turn(**auth, work_order_id='wo-stream-over',
+                    model='gpt-4o-mini', user_message='hi', max_tokens=5))
+                self.assertEqual(events[-1].event_type, 'error')
+                self.assertEqual(events[-1].payload['turn_usage'], dict(calls=1, input=8, output=7, total=15))
             finally:
                 runner_over.close()
 

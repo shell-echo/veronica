@@ -92,19 +92,27 @@ async function waitForHealth(timeoutMs = 20000) {
 }
 
 async function signedPost(secret, reqPath, bodyObj, boundHeaders, { allowConflict = false } = {}) {
+  return signedRequest(secret, 'POST', reqPath, bodyObj, boundHeaders, { allowConflict });
+}
+
+async function signedPut(secret, reqPath, bodyObj, boundHeaders, { allowConflict = false } = {}) {
+  return signedRequest(secret, 'PUT', reqPath, bodyObj, boundHeaders, { allowConflict });
+}
+
+async function signedRequest(secret, method, reqPath, bodyObj, boundHeaders, { allowConflict = false } = {}) {
   const bodyStr = JSON.stringify(bodyObj);
   const headers = {
-    ...signV2Hmac(secret, 'POST', reqPath, bodyStr, boundHeaders),
+    ...signV2Hmac(secret, method, reqPath, bodyStr, boundHeaders),
     'Content-Type': 'application/json; charset=utf-8',
   };
-  const res = await fetch(`${apiBase}${reqPath}`, { method: 'POST', headers, body: bodyStr });
+  const res = await fetch(`${apiBase}${reqPath}`, { method, headers, body: bodyStr });
   if (allowConflict && res.status === 409) return;
   if (!res.ok) {
     const txt = await res.text();
     if (allowConflict && res.status === 400 && /conflict|already[_ -]?exists|duplicate/i.test(txt)) {
       return;
     }
-    throw new Error(`Bootstrap seed failed ${reqPath} (${res.status}): ${txt}`);
+    throw new Error(`Bootstrap seed failed ${method} ${reqPath} (${res.status}): ${txt}`);
   }
 }
 
@@ -566,6 +574,93 @@ async function main() {
       quota: { max_active_streams: 16 },
     },
     { 'X-Veronica-Principal-Id': 'plat-admin' },
+    idempotent,
+  );
+
+  // Strict default-deny: explicitly provision capability entitlements for acme before admitting modules
+  await signedPut(
+    hmacSecret,
+    '/v1/platform/tenants/acme/capabilities/entitlements',
+    {
+      expected_version: 0,
+      sandbox_enabled: true,
+      allowed_sandbox_profiles: [
+        'workspace',
+        'exec',
+        'files',
+        'code_interpreter',
+        'browser',
+        'observation',
+        'takeover',
+        'recording',
+      ],
+      max_sandbox_connections: 5,
+      allowed_module_ids: [
+        'echo_governed_module',
+        'audit_summary_module',
+        'json_policy_eval_module',
+        'workspace_search_module',
+      ],
+      allow_tenant_custom_modules: false,
+      allowed_skill_packages: [
+        'deep-research',
+        'frontend-design',
+        'data-analysis-viz',
+        'ppt-generation',
+        'document-export',
+      ],
+      allowed_ui_skills: [
+        'skill.governance.audit',
+        'skill.template.brief',
+        'skill.template.research',
+        'skill.template.deck',
+        'skill.template.workflow',
+      ],
+      allowed_ui_extensions: ['builtin.governance', 'plugin.starter-templates'],
+      reason: 'dev bootstrap initial tenant entitlements',
+    },
+    { 'X-Veronica-Principal-Id': 'plat-admin' },
+    idempotent,
+  );
+
+  // Seed two upper-layer Application Profiles showcasing per-app capability narrowing
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/applications',
+    {
+      app_id: 'dev-copilot',
+      expected_version: 0,
+      display_name: 'Engineering Copilot',
+      description: 'Code execution, file workspace, workflow & research templates',
+      allowed_sandbox_profiles: ['workspace', 'exec', 'files', 'code_interpreter', 'observation'],
+      allowed_module_ids: ['echo_governed_module', 'workspace_search_module'],
+      allowed_skill_packages: ['frontend-design', 'data-analysis-viz'],
+      allowed_ui_skills: ['skill.template.workflow', 'skill.template.research', 'skill.template.brief'],
+      default_ui_skill_id: 'skill.template.workflow',
+      allowed_ui_extensions: ['builtin.governance', 'plugin.starter-templates'],
+      reason: 'dev bootstrap application profile',
+    },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/applications',
+    {
+      app_id: 'readonly-analyst',
+      expected_version: 0,
+      display_name: 'Read-Only Governance Analyst',
+      description: 'Zero-sandbox audit & executive brief workspace',
+      allowed_sandbox_profiles: [],
+      allowed_module_ids: ['audit_summary_module', 'json_policy_eval_module'],
+      allowed_skill_packages: ['deep-research'],
+      allowed_ui_skills: ['skill.governance.audit', 'skill.template.brief'],
+      default_ui_skill_id: 'skill.governance.audit',
+      allowed_ui_extensions: ['builtin.governance'],
+      reason: 'dev bootstrap readonly application profile',
+    },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
     idempotent,
   );
 

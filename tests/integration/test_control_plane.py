@@ -1643,6 +1643,18 @@ class TestEnterpriseControlPlane(unittest.TestCase):
                 )
                 self.assertEqual(st, 400)
 
+                # Grant capability entitlement for echo_governed_module before tenant admission (strict default-deny).
+                st, _ = _json_req(
+                    app, 'PUT', '/v1/platform/tenants/acme/capabilities/entitlements',
+                    principal_id='plat-admin',
+                    payload={
+                        'expected_version': 0,
+                        'allowed_module_ids': ['echo_governed_module'],
+                        'reason': 'enable echo module for routing test',
+                    },
+                )
+                self.assertEqual(st, 200)
+
                 # Admit echo module and issue BP03 grant for acme/alice.
                 st, _ = _json_req(
                     app, 'POST', '/v1/tenants/acme/modules/echo_governed_module/admit',
@@ -2144,6 +2156,16 @@ class TestEnterpriseControlPlane(unittest.TestCase):
                 self.assertEqual(ev_long['evaluation']['resolution']['selected']['offering_id'], 'off-big')
 
                 # 3. End-to-end auto_route across /agent/turns, /openai/v1/chat/completions, and /agent/sessions/{id}/turns.
+                st, _ = _json_req(
+                    app, 'PUT', '/v1/platform/tenants/acme/capabilities/entitlements',
+                    principal_id='plat-admin',
+                    payload={
+                        'expected_version': 0,
+                        'allowed_module_ids': ['echo_governed_module'],
+                        'reason': 'enable echo module for auto-routing test',
+                    },
+                )
+                self.assertEqual(st, 200)
                 st, _ = _json_req(
                     app, 'POST', '/v1/tenants/acme/modules/echo_governed_module/admit',
                     principal_id='alice', tenant_id='acme', payload={},

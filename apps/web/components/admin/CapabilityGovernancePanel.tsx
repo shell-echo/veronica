@@ -1,0 +1,1350 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  AppWindow,
+  CheckCircle2,
+  ExternalLink,
+  Plus,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Sliders,
+} from 'lucide-react';
+import studioConfig from '@/studio.config';
+import { resolveLocalizedText } from '@/plugins/registry';
+import { apiJson } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+
+interface EntitlementDoc {
+  tenant_id: string;
+  version: number;
+  provisioned: boolean;
+  sandbox_enabled: boolean;
+  allowed_sandbox_profiles: string[];
+  max_sandbox_connections: number;
+  allowed_skill_packages: string[];
+  allowed_module_ids: string[];
+  allow_tenant_custom_modules: boolean;
+  allowed_ui_skills: string[];
+  allowed_ui_extensions: string[];
+  updated_by: string;
+  updated_at: number;
+  reason: string;
+}
+
+interface AvailableCatalog {
+  sandbox_profiles: Array<{
+    alias: string;
+    canonical_ref: string;
+    default_enabled: boolean;
+    classification: string;
+  }>;
+  skill_packages: string[];
+  module_ids: string[];
+}
+
+interface EntitlementResponse {
+  tenant_id: string;
+  enforced: boolean;
+  entitlement: EntitlementDoc;
+  available_catalog: AvailableCatalog;
+}
+
+interface ApplicationProfileDoc {
+  tenant_id: string;
+  app_id: string;
+  version: number;
+  state: 'active' | 'disabled';
+  display_name: string;
+  description: string;
+  default_sandbox_connection_id: string | null;
+  allowed_sandbox_profiles: string[];
+  allowed_module_ids: string[];
+  allowed_skill_packages: string[];
+  allowed_ui_skills: string[];
+  default_ui_skill_id: string | null;
+  allowed_ui_extensions: string[];
+  updated_by: string;
+  updated_at: number;
+  reason: string;
+}
+
+interface TenantApplicationsResponse {
+  tenant_id: string;
+  enforced: boolean;
+  tenant_entitlement: {
+    enforced: boolean;
+    entitlement_version: number;
+    sandbox_enabled: boolean;
+    allowed_sandbox_profiles: string[];
+    max_sandbox_connections: number;
+    allow_tenant_custom_modules: boolean;
+    allowed_ui_skills: string[];
+    allowed_ui_extensions: string[];
+  };
+  applications: ApplicationProfileDoc[];
+}
+
+function toggleInList(list: string[], value: string): string[] {
+  return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
+}
+
+export function PlatformEntitlementsPanel({
+  csrf,
+  canWrite,
+  tenantOptions,
+  defaultTenantId,
+}: {
+  csrf: string;
+  canWrite: boolean;
+  tenantOptions: Array<{ tenant_id: string; display_name: string; state: string }>;
+  defaultTenantId: string;
+}) {
+  const { t, locale } = useI18n();
+  const [selectedTenant, setSelectedTenant] = useState(defaultTenantId || tenantOptions[0]?.tenant_id || 'acme');
+  const [loadedTenantId, setLoadedTenantId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const [version, setVersion] = useState(0);
+  const [provisioned, setProvisioned] = useState(false);
+  const [catalog, setCatalog] = useState<AvailableCatalog>({
+    sandbox_profiles: [],
+    skill_packages: [],
+    module_ids: [],
+  });
+
+  const [sandboxEnabled, setSandboxEnabled] = useState(false);
+  const [maxSandboxConnections, setMaxSandboxConnections] = useState('2');
+  const [allowedProfiles, setAllowedProfiles] = useState<string[]>([]);
+  const [allowedSkillPackages, setAllowedSkillPackages] = useState<string[]>([]);
+  const [allowedModules, setAllowedModules] = useState<string[]>([]);
+  const [allowCustomModules, setAllowCustomModules] = useState(false);
+  const [allowedUiSkills, setAllowedUiSkills] = useState<string[]>([]);
+  const [allowedUiExtensions, setAllowedUiExtensions] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+
+  useEffect(() => {
+    if (!selectedTenant && tenantOptions.length > 0) {
+      setSelectedTenant(tenantOptions[0].tenant_id);
+    }
+  }, [selectedTenant, tenantOptions]);
+
+  const loadEntitlement = useCallback(async (tid: string) => {
+    const target = tid.trim();
+    if (!target) return;
+    // P1-10: Abort prior tenant fetch, increment sequence, and clear loadedTenantId synchronously
+    // so stale responses from Tenant A can NEVER overwrite Tenant B's form or submit cross-tenant!
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const seq = ++loadSeqRef.current;
+    setLoadedTenantId(null);
+    setLoading(true);
+    setError(null);
+    const res = await apiJson<EntitlementResponse>(
+      `/api/platform/tenants/${encodeURIComponent(target)}/capabilities/entitlements`,
+      { signal: ctrl.signal },
+    );
+    if (ctrl.signal.aborted || seq !== loadSeqRef.current) return;
+    setLoading(false);
+    if (!res.ok) {
+      setLoadedTenantId(null);
+      setError(res.error || t('admin.capabilities.loadError'));
+      return;
+    }
+    const ent = res.data.entitlement;
+    if (ent.tenant_id !== target) {
+      setLoadedTenantId(null);
+      setError(t('admin.capabilities.loadError'));
+      return;
+    }
+    setLoadedTenantId(ent.tenant_id);
+    setVersion(ent.version);
+    setProvisioned(ent.provisioned);
+    setCatalog(res.data.available_catalog);
+    setSandboxEnabled(ent.sandbox_enabled);
+    setMaxSandboxConnections(String(ent.max_sandbox_connections));
+    setAllowedProfiles(ent.allowed_sandbox_profiles ?? []);
+    setAllowedSkillPackages(ent.allowed_skill_packages ?? []);
+    setAllowedModules(ent.allowed_module_ids ?? []);
+    setAllowCustomModules(ent.allow_tenant_custom_modules);
+    setAllowedUiSkills(ent.allowed_ui_skills ?? []);
+    setAllowedUiExtensions(ent.allowed_ui_extensions ?? []);
+    setReason('');
+  }, [t]);
+
+  useEffect(() => {
+    if (selectedTenant) {
+      void loadEntitlement(selectedTenant);
+    } else {
+      setLoadedTenantId(null);
+    }
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [selectedTenant, loadEntitlement]);
+
+  const tenantSnapshotReady = loadedTenantId !== null && loadedTenantId === selectedTenant.trim();
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = selectedTenant.trim();
+    if (!canWrite || !target || loadedTenantId !== target) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const maxConnNum = Math.max(0, Math.min(100, Number.parseInt(maxSandboxConnections, 10) || 0));
+    const saveSeq = loadSeqRef.current;
+    const res = await apiJson<{ entitlement: EntitlementDoc }>(
+      `/api/platform/tenants/${encodeURIComponent(target)}/capabilities/entitlements`,
+      {
+        method: 'PUT',
+        csrfToken: csrf,
+        body: {
+          expected_version: version,
+          sandbox_enabled: sandboxEnabled,
+          allowed_sandbox_profiles: sandboxEnabled ? allowedProfiles : [],
+          max_sandbox_connections: sandboxEnabled ? maxConnNum : 0,
+          allowed_skill_packages: allowedSkillPackages,
+          allowed_module_ids: allowedModules,
+          allow_tenant_custom_modules: allowCustomModules,
+          allowed_ui_skills: allowedUiSkills,
+          allowed_ui_extensions: allowedUiExtensions,
+          reason: reason.trim() || 'platform capability entitlement update',
+        },
+      },
+    );
+    if (saveSeq !== loadSeqRef.current) {
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    if (!res.ok) {
+      setError(`${t('admin.capabilities.saveFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setNotice(
+      t('admin.capabilities.savedNotice', {
+        tenant: target,
+        version: String(res.data.entitlement.version),
+      }),
+    );
+    await loadEntitlement(target);
+  };
+
+  const allUiSkillIds = useMemo(() => studioConfig.skills.map((s) => s.id), []);
+  const allUiExtIds = useMemo(() => studioConfig.plugins.map((p) => p.id), []);
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {notice && (
+        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="size-4" />
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sliders className="size-4 text-primary" />
+                {t('admin.capabilities.targetTenant')}
+              </CardTitle>
+              <CardDescription>{t('admin.capabilities.strictDenyHint')}</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={provisioned ? 'default' : 'outline'}>
+                {provisioned
+                  ? t('admin.capabilities.versionBadge', { version: String(version) })
+                  : t('admin.capabilities.unprovisionedBadge')}
+              </Badge>
+              {tenantOptions.length > 0 ? (
+                <NativeSelect
+                  value={selectedTenant}
+                  onChange={(e) => setSelectedTenant(e.target.value)}
+                  className="h-8 w-48 text-xs"
+                >
+                  {tenantOptions.map((item) => (
+                    <option key={item.tenant_id} value={item.tenant_id}>
+                      {item.tenant_id} ({item.display_name})
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : (
+                <Input
+                  value={selectedTenant}
+                  onChange={(e) => setSelectedTenant(e.target.value)}
+                  className="h-8 w-44 font-mono text-xs"
+                  placeholder="tenant_id"
+                />
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={loading}
+                onClick={() => void loadEntitlement(selectedTenant)}
+              >
+                <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+
+      <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* 1. Sandbox Entitlements */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm">{t('admin.capabilities.sandboxSection')}</CardTitle>
+                  <CardDescription className="text-xs">{t('admin.capabilities.sandboxSectionDesc')}</CardDescription>
+                </div>
+                <Switch
+                  checked={sandboxEnabled}
+                  disabled={!canWrite}
+                  onCheckedChange={(checked) => {
+                    setSandboxEnabled(checked);
+                    if (checked && allowedProfiles.length === 0) {
+                      setAllowedProfiles(
+                        catalog.sandbox_profiles
+                          .filter((p) => p.default_enabled)
+                          .map((p) => p.canonical_ref),
+                      );
+                      if (Number.parseInt(maxSandboxConnections, 10) <= 0) {
+                        setMaxSandboxConnections('3');
+                      }
+                    }
+                  }}
+                />
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-center gap-3">
+                <Label className="text-xs">{t('admin.capabilities.maxConnections')}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  disabled={!canWrite || !sandboxEnabled}
+                  value={maxSandboxConnections}
+                  onChange={(e) => setMaxSandboxConnections(e.target.value)}
+                  className="h-8 w-24 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t('admin.capabilities.sandboxProfiles')}
+                  </span>
+                  {canWrite && sandboxEnabled && (
+                    <div className="flex gap-1.5">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setAllowedProfiles(catalog.sandbox_profiles.map((p) => p.canonical_ref))}
+                      >
+                        {t('admin.capabilities.selectAll')}
+                      </Button>
+                      <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedProfiles([])}>
+                        {t('admin.capabilities.clearAll')}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {catalog.sandbox_profiles.map((prof) => {
+                    const checked = allowedProfiles.includes(prof.canonical_ref);
+                    return (
+                      <label
+                        key={prof.canonical_ref}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!canWrite || !sandboxEnabled}
+                          checked={checked}
+                          onChange={() => setAllowedProfiles((prev) => toggleInList(prev, prof.canonical_ref))}
+                        />
+                        <span className="truncate font-mono text-[11px]">{prof.alias}</span>
+                        {!prof.default_enabled && (
+                          <Badge variant="outline" className="ml-auto text-[9px]">
+                            exp
+                          </Badge>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 2. Modules & Backend Skills */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">{t('admin.capabilities.modulesAndSkillsSection')}</CardTitle>
+              <CardDescription className="text-xs">{t('admin.capabilities.modulesAndSkillsDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border p-2.5">
+                <span className="text-xs font-medium">{t('admin.capabilities.allowCustomModules')}</span>
+                <Switch
+                  checked={allowCustomModules}
+                  disabled={!canWrite}
+                  onCheckedChange={setAllowCustomModules}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t('admin.capabilities.allowedModules')}
+                  </span>
+                  {canWrite && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => setAllowedModules(catalog.module_ids)}
+                    >
+                      {t('admin.capabilities.selectAll')}
+                    </Button>
+                  )}
+                </div>
+                {catalog.module_ids.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
+                ) : (
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {catalog.module_ids.map((mid) => (
+                      <label
+                        key={mid}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!canWrite}
+                          checked={allowedModules.includes(mid)}
+                          onChange={() => setAllowedModules((prev) => toggleInList(prev, mid))}
+                        />
+                        <span className="truncate font-mono text-[11px]">{mid}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {t('admin.capabilities.backendSkills')}
+                  </span>
+                  {canWrite && catalog.skill_packages.length > 0 && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => setAllowedSkillPackages(catalog.skill_packages)}
+                    >
+                      {t('admin.capabilities.selectAll')}
+                    </Button>
+                  )}
+                </div>
+                {catalog.skill_packages.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
+                ) : (
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {catalog.skill_packages.map((pkg) => (
+                      <label
+                        key={pkg}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!canWrite}
+                          checked={allowedSkillPackages.includes(pkg)}
+                          onChange={() => setAllowedSkillPackages((prev) => toggleInList(prev, pkg))}
+                        />
+                        <span className="truncate font-mono text-[11px]">{pkg}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 3. Frontend Workspace Skills */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-sm">{t('admin.capabilities.uiSkillsSection')}</CardTitle>
+                  <CardDescription className="text-xs">{t('admin.capabilities.uiSkillsDesc')}</CardDescription>
+                </div>
+                {canWrite && (
+                  <div className="flex gap-1">
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiSkills(allUiSkillIds)}>
+                      {t('admin.capabilities.selectAll')}
+                    </Button>
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiSkills([])}>
+                      {t('admin.capabilities.clearAll')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-1.5 sm:grid-cols-2">
+              {studioConfig.skills.map((sk) => (
+                <label
+                  key={sk.id}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!canWrite}
+                    checked={allowedUiSkills.includes(sk.id)}
+                    onChange={() => setAllowedUiSkills((prev) => toggleInList(prev, sk.id))}
+                  />
+                  <span className="truncate">{resolveLocalizedText(sk.name, locale)}</span>
+                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{sk.slashCommand}</span>
+                </label>
+              ))}
+            </CardContent>
+          </Card>
+
+          {/* 4. Frontend Studio Extensions */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-sm">{t('admin.capabilities.uiExtensionsSection')}</CardTitle>
+                  <CardDescription className="text-xs">{t('admin.capabilities.uiExtensionsDesc')}</CardDescription>
+                </div>
+                {canWrite && (
+                  <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiExtensions(allUiExtIds)}>
+                    {t('admin.capabilities.selectAll')}
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-1.5">
+              {studioConfig.plugins.map((pl) => (
+                <label
+                  key={pl.id}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!canWrite}
+                    checked={allowedUiExtensions.includes(pl.id)}
+                    onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                  />
+                  <span className="font-medium">{pl.name}</span>
+                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{pl.id}</span>
+                </label>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        {canWrite && (
+          <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border bg-card p-3">
+            <Input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={t('admin.capabilities.reasonPlaceholder')}
+              className="h-8 max-w-sm flex-1 text-xs"
+            />
+            <Button type="submit" size="sm" disabled={saving || loading || !tenantSnapshotReady}>
+              <Save className="mr-1.5 size-3.5" />
+              {saving ? t('common.loading') : t('admin.capabilities.saveBtn')}
+            </Button>
+          </div>
+        )}
+      </form>
+    </div>
+  );
+}
+
+export function TenantApplicationsPanel({
+  csrf,
+  canManage,
+}: {
+  csrf: string;
+  canManage: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [data, setData] = useState<TenantApplicationsResponse | null>(null);
+  const [catalogModules, setCatalogModules] = useState<string[]>([]);
+  const [catalogSkills, setCatalogSkills] = useState<string[]>([]);
+
+  const [editingVersion, setEditingVersion] = useState(0);
+  const [appId, setAppId] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [description, setDescription] = useState('');
+  const [selectedProfiles, setSelectedProfiles] = useState<string[]>([]);
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [selectedUiSkills, setSelectedUiSkills] = useState<string[]>([]);
+  const [defaultUiSkill, setDefaultUiSkill] = useState('');
+  const [defaultSandboxConnId, setDefaultSandboxConnId] = useState<string | null>(null);
+  const [selectedUiExtensions, setSelectedUiExtensions] = useState<string[]>([]);
+
+  const loadApplications = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [appRes, catRes] = await Promise.all([
+      apiJson<TenantApplicationsResponse>('/api/tenant/applications'),
+      apiJson<{
+        sections?: {
+          tools_and_integrations?: { entries?: Array<{ id: string }> };
+          skills?: { governed_packages?: Array<{ name: string }> };
+        };
+      }>('/api/tenant/capabilities/catalog'),
+    ]);
+    setLoading(false);
+    if (!appRes.ok) {
+      setError(appRes.error || t('admin.applications.loadError'));
+      return;
+    }
+    setData(appRes.data);
+    if (catRes.ok) {
+      setCatalogModules((catRes.data.sections?.tools_and_integrations?.entries ?? []).map((m) => m.id));
+      setCatalogSkills((catRes.data.sections?.skills?.governed_packages ?? []).map((s) => s.name));
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void loadApplications();
+  }, [loadApplications]);
+
+  const startNew = () => {
+    setEditingVersion(0);
+    setAppId('');
+    setDisplayName('');
+    setDescription('');
+    setSelectedProfiles([]);
+    setSelectedModules([]);
+    setSelectedSkills([]);
+    setSelectedUiSkills([]);
+    setDefaultUiSkill('');
+    setDefaultSandboxConnId(null);
+    setSelectedUiExtensions([]);
+  };
+
+  const startEdit = (app: ApplicationProfileDoc) => {
+    setEditingVersion(app.version);
+    setAppId(app.app_id);
+    setDisplayName(app.display_name);
+    setDescription(app.description);
+    setSelectedProfiles(app.allowed_sandbox_profiles);
+    setSelectedModules(app.allowed_module_ids);
+    setSelectedSkills(app.allowed_skill_packages);
+    setSelectedUiSkills(app.allowed_ui_skills);
+    setDefaultUiSkill(app.default_ui_skill_id ?? '');
+    setDefaultSandboxConnId(app.default_sandbox_connection_id ?? null);
+    setSelectedUiExtensions(app.allowed_ui_extensions);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManage || !appId.trim()) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const res = await apiJson<{ application: ApplicationProfileDoc }>('/api/tenant/applications', {
+      method: 'POST',
+      csrfToken: csrf,
+      body: {
+        app_id: appId.trim(),
+        expected_version: editingVersion,
+        display_name: displayName.trim() || appId.trim(),
+        description: description.trim(),
+        default_sandbox_connection_id: selectedProfiles.length > 0 ? defaultSandboxConnId : null,
+        allowed_sandbox_profiles: selectedProfiles,
+        allowed_module_ids: selectedModules,
+        allowed_skill_packages: selectedSkills,
+        allowed_ui_skills: selectedUiSkills,
+        default_ui_skill_id: defaultUiSkill && selectedUiSkills.includes(defaultUiSkill) ? defaultUiSkill : null,
+        allowed_ui_extensions: selectedUiExtensions,
+      },
+    });
+    setSaving(false);
+    if (!res.ok) {
+      setError(`${t('admin.applications.saveFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setNotice(
+      t('admin.applications.savedNotice', {
+        id: res.data.application.app_id,
+        version: String(res.data.application.version),
+      }),
+    );
+    startNew();
+    await loadApplications();
+  };
+
+  const handleToggleState = async (app: ApplicationProfileDoc) => {
+    if (!canManage) return;
+    setError(null);
+    setNotice(null);
+    const nextState = app.state === 'active' ? 'disabled' : 'active';
+    const res = await apiJson<{ application: ApplicationProfileDoc }>(
+      `/api/tenant/applications/${encodeURIComponent(app.app_id)}/state`,
+      {
+        method: 'POST',
+        csrfToken: csrf,
+        body: {
+          state: nextState,
+          expected_version: app.version,
+          reason: `admin toggled state to ${nextState}`,
+        },
+      },
+    );
+    if (!res.ok) {
+      setError(`${t('admin.applications.stateFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setNotice(t('admin.applications.stateUpdated', { id: app.app_id, state: nextState }));
+    await loadApplications();
+  };
+
+  const ent = data?.tenant_entitlement;
+  const entitledProfiles = ent?.allowed_sandbox_profiles ?? [];
+  const entitledUiSkills = studioConfig.skills.filter(
+    (s) => !ent?.enforced || ent.allowed_ui_skills.includes(s.id),
+  );
+  const entitledUiExts = studioConfig.plugins.filter(
+    (p) => !ent?.enforced || ent.allowed_ui_extensions.includes(p.id),
+  );
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {notice && (
+        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="size-4" />
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+
+      {ent && (
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <ShieldCheck className="size-4 text-primary" />
+                {t('admin.applications.ceilingHeading')}
+              </CardTitle>
+              <Button type="button" size="xs" variant="outline" disabled={loading} onClick={() => void loadApplications()}>
+                <RefreshCw className={loading ? 'size-3 animate-spin' : 'size-3'} />
+              </Button>
+            </div>
+            <CardDescription className="text-xs">{t('admin.applications.ceilingDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2 text-xs">
+            <Badge variant={ent.sandbox_enabled ? 'default' : 'outline'}>
+              Sandbox: {ent.sandbox_enabled ? `${entitledProfiles.length} profiles` : 'OFF'}
+            </Badge>
+            <Badge variant="secondary">UI Skills: {entitledUiSkills.length}</Badge>
+            <Badge variant="secondary">UI Extensions: {entitledUiExts.length}</Badge>
+            <Badge variant="secondary">Modules: {catalogModules.length}</Badge>
+            <Badge variant="outline">Entitlement v{ent.entitlement_version}</Badge>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {(data?.applications ?? []).map((app) => (
+          <Card key={app.app_id}>
+            <CardHeader className="pb-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <AppWindow className="size-4 text-primary" />
+                    {app.display_name}
+                  </CardTitle>
+                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                    {app.app_id} · v{app.version}
+                  </div>
+                </div>
+                <Badge variant={app.state === 'active' ? 'default' : 'outline'}>{app.state}</Badge>
+              </div>
+              {app.description && <CardDescription className="text-xs">{app.description}</CardDescription>}
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <Badge variant="secondary">sandbox: {app.allowed_sandbox_profiles.length}</Badge>
+                <Badge variant="secondary">modules: {app.allowed_module_ids.length}</Badge>
+                <Badge variant="secondary">ui skills: {app.allowed_ui_skills.length}</Badge>
+                <Badge variant="secondary">extensions: {app.allowed_ui_extensions.length}</Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
+                {app.state === 'active' && (
+                  <>
+                    <Link
+                      href={`/workspace?app=${encodeURIComponent(app.app_id)}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('admin.applications.openWorkspace')}
+                      <ExternalLink className="size-3" />
+                    </Link>
+                    <Link
+                      href={`/capabilities?app=${encodeURIComponent(app.app_id)}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      {t('admin.applications.openCapabilities')}
+                    </Link>
+                  </>
+                )}
+                {canManage && (
+                  <div className="ml-auto flex gap-1.5">
+                    <Button type="button" size="xs" variant="outline" onClick={() => startEdit(app)}>
+                      {t('admin.applications.editBtn')}
+                    </Button>
+                    <Button type="button" size="xs" variant="ghost" onClick={() => void handleToggleState(app)}>
+                      {app.state === 'active' ? t('common.disable') : t('capabilities.sandboxes.activateBtn')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {canManage && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Plus className="size-4 text-primary" />
+                  {editingVersion > 0
+                    ? t('admin.applications.editHeading', { id: appId })
+                    : t('admin.applications.createHeading')}
+                </CardTitle>
+                <CardDescription className="text-xs">{t('admin.applications.formDesc')}</CardDescription>
+              </div>
+              {editingVersion > 0 && (
+                <Button type="button" size="xs" variant="ghost" onClick={startNew}>
+                  {t('common.cancel')}
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">{t('admin.applications.fieldAppId')}</Label>
+                  <Input
+                    required
+                    disabled={editingVersion > 0}
+                    value={appId}
+                    onChange={(e) => setAppId(e.target.value)}
+                    placeholder="dev-copilot"
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">{t('admin.applications.fieldDisplayName')}</Label>
+                  <Input
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Dev Copilot"
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">{t('admin.applications.fieldDesc')}</Label>
+                  <Input
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Scoped workspace for engineering tasks"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {ent?.sandbox_enabled && entitledProfiles.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.capabilities.sandboxProfiles')}</span>
+                    <div className="grid gap-1">
+                      {entitledProfiles.map((p) => (
+                        <label key={p} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedProfiles.includes(p)}
+                            onChange={() => setSelectedProfiles((prev) => toggleInList(prev, p))}
+                          />
+                          <span className="truncate font-mono text-[11px]">{p}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {entitledUiSkills.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.capabilities.uiSkillsSection')}</span>
+                    <div className="grid gap-1">
+                      {entitledUiSkills.map((sk) => (
+                        <label key={sk.id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedUiSkills.includes(sk.id)}
+                            onChange={() => setSelectedUiSkills((prev) => toggleInList(prev, sk.id))}
+                          />
+                          <span className="truncate">{resolveLocalizedText(sk.name, locale)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {selectedUiSkills.length > 0 && (
+                      <div className="pt-1">
+                        <NativeSelect
+                          value={defaultUiSkill}
+                          onChange={(e) => setDefaultUiSkill(e.target.value)}
+                          className="h-7 w-full text-xs"
+                        >
+                          <option value="">{t('admin.applications.noDefaultSkill')}</option>
+                          {selectedUiSkills.map((sid) => (
+                            <option key={sid} value={sid}>
+                              {sid}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {catalogModules.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.capabilities.allowedModules')}</span>
+                    <div className="grid gap-1">
+                      {catalogModules.map((m) => (
+                        <label key={m} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedModules.includes(m)}
+                            onChange={() => setSelectedModules((prev) => toggleInList(prev, m))}
+                          />
+                          <span className="truncate font-mono text-[11px]">{m}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {entitledUiExts.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.capabilities.uiExtensionsSection')}</span>
+                    <div className="grid gap-1">
+                      {entitledUiExts.map((pl) => (
+                        <label key={pl.id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedUiExtensions.includes(pl.id)}
+                            onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                          />
+                          <span className="truncate">{pl.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {catalogSkills.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.capabilities.backendSkills')}</span>
+                    <div className="grid gap-1">
+                      {catalogSkills.map((sk) => (
+                        <label key={sk} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedSkills.includes(sk)}
+                            onChange={() => setSelectedSkills((prev) => toggleInList(prev, sk))}
+                          />
+                          <span className="truncate font-mono text-[11px]">{sk}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" size="sm" disabled={saving}>
+                  <Save className="mr-1.5 size-3.5" />
+                  {saving ? t('common.loading') : t('admin.applications.saveBtn')}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+interface SandboxConnRecord {
+  connection_id: string;
+  version: number;
+  adapter_kind: string;
+  guarantee_tier: string;
+  endpoint_fencing_proven: boolean;
+  approved_profiles: string[];
+  state: string;
+  health_status: string;
+}
+
+export function TenantSandboxConnectionsPanel({
+  csrf,
+  canManage,
+}: {
+  csrf: string;
+  canManage: boolean;
+}) {
+  const { t } = useI18n();
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sandboxEnabled, setSandboxEnabled] = useState(true);
+  const [connections, setConnections] = useState<SandboxConnRecord[]>([]);
+  const [secrets, setSecrets] = useState<Array<{ logical_secret_id: string; service_identity: string; purpose: string }>>([]);
+  const [form, setForm] = useState({
+    connection_id: '',
+    adapter_kind: 'neutral_http',
+    endpoint_url: '',
+    logical_secret_id: '',
+    approved_profiles: ['workspace', 'exec'],
+  });
+
+  const loadConnections = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [connRes, secRes] = await Promise.all([
+      apiJson<{ sandbox_enabled?: boolean; connections?: SandboxConnRecord[] }>('/api/tenant/sandbox/connections'),
+      canManage
+        ? apiJson<{ secrets?: Array<{ logical_secret_id: string; service_identity: string; purpose: string }> }>(
+            '/api/tenant/sandbox/secrets',
+          )
+        : Promise.resolve({ ok: false, status: 403, data: {} as { secrets?: [] }, error: undefined }),
+    ]);
+    setLoading(false);
+    if (!connRes.ok) {
+      setError(connRes.error || t('capabilities.loadError'));
+      return;
+    }
+    setSandboxEnabled(connRes.data.sandbox_enabled !== false);
+    setConnections(connRes.data.connections ?? []);
+    if (secRes.ok) {
+      setSecrets(secRes.data.secrets ?? []);
+    }
+  }, [canManage, t]);
+
+  useEffect(() => {
+    void loadConnections();
+  }, [loadConnections]);
+
+  const handleCreateDraft = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManage || !form.connection_id.trim() || !form.endpoint_url.trim()) return;
+    setBusy('create');
+    setError(null);
+    setNotice(null);
+    const res = await apiJson('/api/tenant/sandbox/connections', {
+      method: 'POST',
+      csrfToken: csrf,
+      body: {
+        connection_id: form.connection_id.trim(),
+        adapter_kind: form.adapter_kind,
+        endpoint_url: form.endpoint_url.trim(),
+        logical_secret_id: form.logical_secret_id.trim() || null,
+        approved_profiles: form.approved_profiles,
+      },
+    });
+    setBusy(null);
+    if (!res.ok) {
+      setError(`${t('capabilities.sandboxes.saveFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setNotice(t('capabilities.sandboxes.savedDraft'));
+    setForm({
+      connection_id: '',
+      adapter_kind: 'neutral_http',
+      endpoint_url: '',
+      logical_secret_id: '',
+      approved_profiles: ['workspace', 'exec'],
+    });
+    await loadConnections();
+  };
+
+  const handleProbe = async (connectionId: string) => {
+    setBusy(`probe:${connectionId}`);
+    setError(null);
+    setNotice(null);
+    const res = await apiJson<{ ctk_report?: { all_required_passed?: boolean; error?: string } }>(
+      `/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/probe`,
+      { method: 'POST', csrfToken: csrf, body: { apply_ctk_evidence: true } },
+    );
+    setBusy(null);
+    if (!res.ok) {
+      setError(`${t('capabilities.sandboxes.probeFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    if (res.data.ctk_report?.all_required_passed) {
+      setNotice(t('capabilities.sandboxes.probePassed', { id: connectionId }));
+    } else {
+      setError(`${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`);
+    }
+    await loadConnections();
+  };
+
+  const handleTransition = async (connectionId: string, state: string, expectedVersion: number) => {
+    setBusy(`state:${connectionId}`);
+    setError(null);
+    setNotice(null);
+    const res = await apiJson(`/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/state`, {
+      method: 'POST',
+      csrfToken: csrf,
+      body: { state, expected_version: expectedVersion, tenant_explicit_grant: true },
+    });
+    setBusy(null);
+    if (!res.ok) {
+      setError(`${t('capabilities.sandboxes.stateFailed')} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setNotice(t('capabilities.sandboxes.stateUpdated', { id: connectionId, state }));
+    await loadConnections();
+  };
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle className="size-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {notice && (
+        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="size-4" />
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+      {!sandboxEnabled && (
+        <Alert className="border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-200">
+          <AlertDescription>{t('capabilities.sandboxDisabledBanner')}</AlertDescription>
+        </Alert>
+      )}
+
+      {canManage && sandboxEnabled && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Plus className="size-4 text-primary" />
+              {t('capabilities.sandboxes.addConnection')}
+            </CardTitle>
+            <CardDescription className="text-xs">{t('capabilities.sandboxes.connectionsDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => void handleCreateDraft(e)} className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs">{t('capabilities.sandboxes.fieldId')}</Label>
+                <Input
+                  required
+                  value={form.connection_id}
+                  onChange={(e) => setForm((f) => ({ ...f, connection_id: e.target.value }))}
+                  placeholder="k8s-sandbox-prod"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{t('capabilities.sandboxes.fieldAdapter')}</Label>
+                <NativeSelect
+                  value={form.adapter_kind}
+                  onChange={(e) => setForm((f) => ({ ...f, adapter_kind: e.target.value }))}
+                  className="h-8 w-full text-xs"
+                >
+                  <option value="neutral_http">Neutral HTTP Sandbox</option>
+                  <option value="shell_echo_provider">Shell Echo Provider</option>
+                </NativeSelect>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{t('capabilities.sandboxes.fieldEndpoint')}</Label>
+                <Input
+                  required
+                  value={form.endpoint_url}
+                  onChange={(e) => setForm((f) => ({ ...f, endpoint_url: e.target.value }))}
+                  placeholder="https://sandbox.example.com"
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{t('capabilities.sandboxes.fieldSecret')}</Label>
+                {secrets.length > 0 ? (
+                  <NativeSelect
+                    value={form.logical_secret_id}
+                    onChange={(e) => setForm((f) => ({ ...f, logical_secret_id: e.target.value }))}
+                    className="h-8 w-full text-xs"
+                  >
+                    <option value="">{t('capabilities.sandboxes.noSecret')}</option>
+                    {secrets
+                      .filter((s) => s.purpose === 'sandbox_api')
+                      .map((s) => (
+                        <option key={s.logical_secret_id} value={s.logical_secret_id}>
+                          {s.logical_secret_id} ({s.service_identity})
+                        </option>
+                      ))}
+                  </NativeSelect>
+                ) : (
+                  <Input
+                    value={form.logical_secret_id}
+                    onChange={(e) => setForm((f) => ({ ...f, logical_secret_id: e.target.value }))}
+                    placeholder="logical-secret-id (optional)"
+                    className="h-8 text-xs"
+                  />
+                )}
+              </div>
+              <div className="flex justify-end sm:col-span-2">
+                <Button type="submit" size="sm" disabled={busy !== null}>
+                  {t('capabilities.sandboxes.saveDraftBtn')}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground">
+          {t('capabilities.sandboxes.connectionsHeading')} ({connections.length})
+        </span>
+        <Button type="button" size="xs" variant="outline" disabled={loading} onClick={() => void loadConnections()}>
+          <RefreshCw className={loading ? 'size-3 animate-spin' : 'size-3'} />
+        </Button>
+      </div>
+
+      {connections.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+          {t('capabilities.empty')}
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {connections.map((conn) => (
+            <Card key={conn.connection_id}>
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-sm">{conn.connection_id}</CardTitle>
+                    <div className="font-mono text-[11px] text-muted-foreground">
+                      {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
+                    </div>
+                  </div>
+                  <Badge variant={conn.state === 'active' ? 'default' : 'outline'}>{conn.state}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <Badge variant="secondary">health: {conn.health_status}</Badge>
+                  <Badge variant="outline">
+                    {conn.endpoint_fencing_proven
+                      ? t('capabilities.sandboxes.fencingProven')
+                      : t('capabilities.sandboxes.fencingUnproven')}
+                  </Badge>
+                </div>
+                {canManage && (
+                  <div className="flex flex-wrap gap-1.5 border-t pt-2.5">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() => void handleProbe(conn.connection_id)}
+                    >
+                      {t('capabilities.sandboxes.probeBtn')}
+                    </Button>
+                    {conn.state !== 'active' && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={busy !== null || !conn.endpoint_fencing_proven}
+                        onClick={() => void handleTransition(conn.connection_id, 'active', conn.version)}
+                      >
+                        {t('capabilities.sandboxes.activateBtn')}
+                      </Button>
+                    )}
+                    {conn.state === 'active' && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        disabled={busy !== null}
+                        onClick={() => void handleTransition(conn.connection_id, 'draining', conn.version)}
+                      >
+                        {t('capabilities.sandboxes.drainBtn')}
+                      </Button>
+                    )}
+                    {conn.state !== 'disabled' && conn.state !== 'archived' && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={busy !== null}
+                        onClick={() => void handleTransition(conn.connection_id, 'disabled', conn.version)}
+                      >
+                        {t('common.disable')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

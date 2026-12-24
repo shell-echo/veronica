@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Cpu,
   Activity,
+  Sliders,
+  AppWindow,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -40,6 +42,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
+import {
+  PlatformEntitlementsPanel,
+  TenantApplicationsPanel,
+  TenantSandboxConnectionsPanel,
+} from '@/components/admin/CapabilityGovernancePanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -111,12 +118,15 @@ interface ModelProviderRecord {
 
 type AdminTab =
   | 'platform-tenants'
+  | 'platform-capabilities'
   | 'platform-providers'
   | 'platform-rbac'
   | 'platform-budget'
   | 'platform-audit'
   | 'tenant-grants'
   | 'tenant-modules'
+  | 'tenant-sandboxes'
+  | 'tenant-applications'
   | 'tenant-audit';
 
 export function AdminConsoleClient({
@@ -555,6 +565,10 @@ export function AdminConsoleClient({
       desc: t('admin.tenants.desc'),
       onRefresh: () => void loadTenants(),
     },
+    'platform-capabilities': {
+      title: t('admin.capabilities.title'),
+      desc: t('admin.capabilities.desc'),
+    },
     'platform-providers': {
       title: t('admin.providers.title'),
       desc: t('admin.providers.desc'),
@@ -584,6 +598,14 @@ export function AdminConsoleClient({
       title: t('admin.modules.title'),
       desc: t('admin.modules.desc'),
       onRefresh: () => void loadTenantModules(),
+    },
+    'tenant-sandboxes': {
+      title: t('admin.sandboxes.title'),
+      desc: t('admin.sandboxes.desc'),
+    },
+    'tenant-applications': {
+      title: t('admin.applications.title'),
+      desc: t('admin.applications.desc'),
     },
     'tenant-audit': {
       title: t('admin.snapshots.title'),
@@ -621,6 +643,7 @@ export function AdminConsoleClient({
             </div>
             <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
               {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
+              {navBtn('platform-capabilities', t('admin.tab.capabilities'), Sliders, pPerms.has('platform:capability:read'))}
               {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
               {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
               {navBtn('platform-budget', t('admin.tab.budget'), Flame, pPerms.has('platform:budget:read'))}
@@ -642,6 +665,8 @@ export function AdminConsoleClient({
             <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
               {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
               {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
+              {navBtn('tenant-sandboxes', t('admin.tab.sandboxes'), Cpu, !sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage') || tPerms.has('sandbox:catalog:discover'))}
+              {navBtn('tenant-applications', t('admin.tab.applications'), AppWindow, !sessionInfo.rbacEnabled || tPerms.has('application:read') || tPerms.has('application:manage'))}
               {navBtn(
                 'tenant-audit',
                 t('admin.tab.snapshots'),
@@ -1522,6 +1547,36 @@ export function AdminConsoleClient({
               })}
             </div>
           </div>
+        )}
+
+        {/* PLATFORM: TENANT CAPABILITY ENTITLEMENTS */}
+        {tab === 'platform-capabilities' && (
+          <PlatformEntitlementsPanel
+            csrf={csrf}
+            canWrite={pPerms.has('platform:capability:write')}
+            tenantOptions={tenants.map((item) => ({
+              tenant_id: item.tenant_id,
+              display_name: item.display_name,
+              state: item.state,
+            }))}
+            defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
+          />
+        )}
+
+        {/* TENANT: SANDBOX CONNECTIONS */}
+        {tab === 'tenant-sandboxes' && (
+          <TenantSandboxConnectionsPanel
+            csrf={csrf}
+            canManage={!sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage')}
+          />
+        )}
+
+        {/* TENANT: APPLICATIONS */}
+        {tab === 'tenant-applications' && (
+          <TenantApplicationsPanel
+            csrf={csrf}
+            canManage={!sessionInfo.rbacEnabled || tPerms.has('application:manage')}
+          />
         )}
 
         {/* TENANT: AUDIT */}

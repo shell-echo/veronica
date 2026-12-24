@@ -148,3 +148,141 @@ export function reconcileKeepAlivePanels(
 
   return { mounted: nextMounted, evictedPanelIds };
 }
+
+export const SANDBOX_OBSERVATION_PROFILE_REF = 'veronica.sandbox.observation@1.0.0/observation-v1';
+export const SANDBOX_FILES_PROFILE_REF = 'veronica.sandbox.files@1.0.0/files-v1';
+
+export interface CapabilityUiPolicy {
+  enforced: boolean;
+  entitlement_version: number;
+  sandbox_enabled: boolean;
+  allowed_sandbox_profiles: string[];
+  max_sandbox_connections: number;
+  allow_tenant_custom_modules: boolean;
+  allowed_ui_skills: string[];
+  default_ui_skill_id: string | null;
+  allowed_ui_extensions: string[];
+  default_sandbox_connection_id: string | null;
+  application: { app_id: string; display_name: string; version: number } | null;
+}
+
+export type BuiltinInspectorTabId = 'screen' | 'files' | 'artifacts' | 'tools' | 'tree';
+export type WorkspaceInspectorTabId = BuiltinInspectorTabId | `panel:${string}`;
+
+export interface WorkspaceInspectorLayout {
+  sandboxAllowed: boolean;
+  canMountScreen: boolean;
+  canMountFiles: boolean;
+  canMountSandbox: boolean;
+  primaryTabs: WorkspaceInspectorTabId[];
+  overflowTabs: WorkspaceInspectorTabId[];
+  allTabs: WorkspaceInspectorTabId[];
+  defaultTab: WorkspaceInspectorTabId;
+}
+
+/**
+ * Derive Workspace Canvas tabs, default selection, and Sandbox mount permissions strictly
+ * from server-authoritative `CapabilityUiPolicy` + RBAC + authorized extension panels.
+ *
+ * Fail-closed invariants:
+ *  - While policy is loading or errored, Sandbox tabs and panels NEVER mount.
+ *  - Zero-sandbox tenants/apps get a neutral Workspace Canvas (`Artifacts · Tools · Tree` + primary plugins).
+ *  - Files-only sandboxes never mount `screen` or trigger Computer observation polling.
+ */
+export function resolveWorkspaceInspectorLayout(params: {
+  policyStatus: 'loading' | 'ready' | 'error';
+  uiPolicy: CapabilityUiPolicy | null;
+  authorizedPluginPanels: readonly WorkspaceInspectorPanel[];
+  canObserveSandbox?: boolean;
+  canUseSandboxFiles?: boolean;
+}): WorkspaceInspectorLayout {
+  const {
+    policyStatus,
+    uiPolicy,
+    authorizedPluginPanels,
+    canObserveSandbox = true,
+    canUseSandboxFiles = true,
+  } = params;
+
+  const isReady = policyStatus === 'ready' && uiPolicy !== null;
+  const sandboxAllowed = isReady && (!uiPolicy.enforced || uiPolicy.sandbox_enabled === true);
+  const profiles = new Set(uiPolicy?.allowed_sandbox_profiles ?? []);
+
+  const canMountScreen =
+    sandboxAllowed &&
+    canObserveSandbox &&
+    (!uiPolicy.enforced || profiles.has(SANDBOX_OBSERVATION_PROFILE_REF));
+  const canMountFiles =
+    sandboxAllowed &&
+    canUseSandboxFiles &&
+    (!uiPolicy.enforced || profiles.has(SANDBOX_FILES_PROFILE_REF));
+  const canMountSandbox = canMountScreen || canMountFiles;
+
+  const primaryPlugins: WorkspaceInspectorTabId[] = authorizedPluginPanels
+    .filter((p) => p.placement === 'primary')
+    .map((p) => `panel:${p.id}` as WorkspaceInspectorTabId);
+  const overflowPlugins: WorkspaceInspectorTabId[] = authorizedPluginPanels
+    .filter((p) => p.placement !== 'primary')
+    .map((p) => `panel:${p.id}` as WorkspaceInspectorTabId);
+
+  let primaryTabs: WorkspaceInspectorTabId[];
+  let overflowTabs: WorkspaceInspectorTabId[];
+  let defaultTab: WorkspaceInspectorTabId;
+
+  if (canMountScreen && canMountFiles) {
+    primaryTabs = ['screen', 'files', 'artifacts', ...primaryPlugins];
+    overflowTabs = ['tools', 'tree', ...overflowPlugins];
+    defaultTab = 'screen';
+  } else if (canMountScreen) {
+    primaryTabs = ['screen', 'artifacts', 'tools', ...primaryPlugins];
+    overflowTabs = ['tree', ...overflowPlugins];
+    defaultTab = 'screen';
+  } else if (canMountFiles) {
+    primaryTabs = ['files', 'artifacts', 'tools', ...primaryPlugins];
+    overflowTabs = ['tree', ...overflowPlugins];
+    defaultTab = 'files';
+  } else {
+    primaryTabs = ['artifacts', 'tools', 'tree', ...primaryPlugins];
+    overflowTabs = [...overflowPlugins];
+    defaultTab = 'artifacts';
+  }
+
+  return {
+    sandboxAllowed,
+    canMountScreen,
+    canMountFiles,
+    canMountSandbox,
+    primaryTabs,
+    overflowTabs,
+    allTabs: [...primaryTabs, ...overflowTabs],
+    defaultTab,
+  };
+}
+
+export function resolveSafeInspectorTab(
+  requestedTab: string,
+  layout: WorkspaceInspectorLayout,
+): WorkspaceInspectorTabId {
+  if (layout.allTabs.includes(requestedTab as WorkspaceInspectorTabId)) {
+    return requestedTab as WorkspaceInspectorTabId;
+  }
+  return layout.defaultTab;
+}
+
+export function buildSandboxMountKey(params: {
+  tenantId: string;
+  principalId: string;
+  sessionId: string;
+  appId: string;
+  entitlementVersion: number;
+  authGen: number;
+}): string {
+  return [
+    params.tenantId || 'anon',
+    params.principalId || 'anon',
+    params.sessionId || '__draft__',
+    params.appId || '__tenant__',
+    `ent:${params.entitlementVersion}`,
+    `auth:${params.authGen}`,
+  ].join('|');
+}

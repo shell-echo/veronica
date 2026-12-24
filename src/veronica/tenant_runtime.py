@@ -120,6 +120,19 @@ from veronica.adapters.sandbox_state_store import (
     SandboxStateStorePort,
     SqliteSandboxStateStore,
 )
+from veronica.capability_policy import (
+    ApplicationCapabilityProfile,
+    EffectiveCapabilityPolicy,
+    TenantCapabilityEntitlement,
+    resolve_effective_capability_policy,
+    validate_policy_identifier,
+)
+from veronica.adapters.capability_policy_store import (
+    CapabilityPolicyConflictError,
+    CapabilityPolicyStorePort,
+    PostgresCapabilityPolicyStore,
+    SqliteCapabilityPolicyStore,
+)
 from veronica.adapters.tool_result_store import InlineBoundedResultRef, ToolResultStore
 from veronica.computer_store import ComputerTimelineStore
 from veronica.computer_replay import (
@@ -310,6 +323,10 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if len(parts) >= 5 and parts[3] == 'sandbox':
         return True
+    if len(parts) >= 4 and parts[3] == 'applications':
+        return True
+    if len(parts) == 5 and parts[3] == 'capabilities' and parts[4] == 'catalog':
+        return True
     if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan', 'computer', 'context'):
         return True
     if m == 'POST' and body and (
@@ -443,6 +460,8 @@ class MultiTenantPlatformRuntime:
         control_plane_store: Optional[ControlPlaneStorePort] = None,
         require_registered_tenant: Optional[bool] = None,
         platform_state_store: Optional[PlatformStateStorePort] = None,
+        capability_policy_store: Optional[CapabilityPolicyStorePort] = None,
+        enforce_capability_entitlements: Optional[bool] = None,
         max_cached_agent_runners: Optional[int] = None,
         model_compat_map: Optional[Dict[str, ModelCompatibility]] = None,
         max_streams_per_principal: int = DEFAULT_MAX_STREAMS_PER_PRINCIPAL,
@@ -510,6 +529,18 @@ class MultiTenantPlatformRuntime:
         # each bound strictly to (tenant_id, connection_id, version).
         self._verified_sandbox_ctk_evidence: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
         self._admitted_sandbox_connections: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+        self._capability_policy_lock = threading.Lock()
+        self._capability_policy_db_path = self.data_dir / 'capability_policy.sqlite'
+        self._explicit_enforce_capability_entitlements = enforce_capability_entitlements
+        if capability_policy_store is not None:
+            if not isinstance(capability_policy_store, CapabilityPolicyStorePort):
+                raise ValueError('multitenant-invalid-capability-policy-store')
+            self._capability_policy_store: Optional[CapabilityPolicyStorePort] = capability_policy_store
+            self._owns_capability_policy_store = False
+        else:
+            self._capability_policy_store = None
+            self._owns_capability_policy_store = True
+        self._enforce_capability_entitlements: bool = False
         if type(delivery_batch_limit) is not int or not 1 <= delivery_batch_limit <= 64:
             raise ValueError('invalid-delivery-limit')
         self._delegation_parent = delegation_parent
@@ -597,6 +628,17 @@ class MultiTenantPlatformRuntime:
             self._static_platform_admin_policy = (
                 load_platform_admin_policy_file(Path(env_plat_path)) if env_plat_path else None
             )
+        # P0-05: Compute strict default-deny enforcement AFTER env/disk/PG control-plane discovery!
+        self._enforce_capability_entitlements = (
+            bool(self._explicit_enforce_capability_entitlements)
+            if self._explicit_enforce_capability_entitlements is not None
+            else (
+                self._capability_policy_store is not None
+                or self._static_platform_admin_policy is not None
+                or self._control_plane_store is not None
+                or self._capability_policy_db_path.is_file()
+            )
+        )
         self._registry_lock = threading.Lock()
         self._runtimes: Dict[Tuple[str, str], FirstLoopPlatformRuntime] = {}
         self._owners: Dict[Tuple[str, str], str] = {}
@@ -2336,6 +2378,9 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        if eff.enforced and not self._module_allowed_by_policy(eff, mod_name):
+            raise PermissionError(f'capability-entitlement-denied:module:{mod_name}')
         self._ensure_module_exists(mod_name)
         with self._lease_operation():
             with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
@@ -2362,10 +2407,16 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
         module_dir_name: str,
         payload: dict,
+        *,
+        app_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:invoke')
         mod_name = _validate_identifier(module_dir_name, 'module_id')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        eff = self._resolve_effective_capability_policy(t_tenant, app_id=app_id, session_id=session_id)
+        if eff.enforced and not self._module_allowed_by_policy(eff, mod_name):
+            raise PermissionError(f'capability-entitlement-denied:module:{mod_name}')
         self._ensure_module_exists(mod_name)
         with self._lease_operation():
             with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
@@ -2443,15 +2494,24 @@ class MultiTenantPlatformRuntime:
         caller_tenant_id: str,
         caller_principal_id: str,
         target_tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        eff = self._resolve_effective_capability_policy(t_tenant, app_id=app_id)
         with self._lease_operation():
             with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
                 self._sync_modules_from_shared(t_tenant)
                 host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
                 now = self._module_now(t_tenant, advance=False)
                 mods = host.list_modules(now=now)
+        if eff.enforced:
+            mods = [
+                m
+                for m in mods
+                if self._module_allowed_by_policy(eff, str(m.get('module_dir') or m.get('module_id') or ''))
+            ]
         return {
             'tenant_id': t_tenant,
             'principal_id': caller_principal_id,
@@ -3575,11 +3635,46 @@ class MultiTenantPlatformRuntime:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
         if not isinstance(payload, dict):
             raise ValueError('agent-session-payload-must-be-object')
+        bound_app_id: Optional[str] = None
+        if 'app_id' in payload and payload['app_id'] is not None:
+            if not isinstance(payload['app_id'], str) or not payload['app_id'].strip():
+                raise ValueError('capability-policy-invalid-identifier:app_id')
+            bound_app_id = validate_policy_identifier(payload['app_id'].strip(), 'app_id')
+            # Fail-closed validation that the Application Profile exists and is active for this tenant
+            self._resolve_effective_capability_policy(target_tenant_id, app_id=bound_app_id)
+        raw_sid = payload.get('session_id')
+        if bound_app_id is not None:
+            # P1-02: Require deterministic session_id and persist binding BEFORE creating session
+            # so a session can NEVER exist unbound even across crashes or races!
+            sid_for_bind = (
+                validate_policy_identifier(raw_sid, 'session_id')
+                if raw_sid is not None
+                else f'sess-{secrets.token_hex(8)}'
+            )
+            cap_store = self._get_capability_policy_store(create=True)
+            assert cap_store is not None
+            cap_store.bind_session_application(target_tenant_id, sid_for_bind, bound_app_id)
+            try:
+                with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+                    res = runner.create_session(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        session_id=sid_for_bind,
+                        grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
+                        system_prompt=payload.get('system_prompt', ''),  # type: ignore[arg-type]
+                    )
+            except BaseException:
+                try:
+                    cap_store.unbind_session_application(target_tenant_id, sid_for_bind)
+                except Exception:
+                    pass
+                raise
+            return {**res, 'app_id': bound_app_id, 'maturity': _honest_maturity()}
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             res = runner.create_session(
                 caller_tenant_id=caller_tenant_id,
                 caller_principal_id=caller_principal_id,
-                session_id=payload.get('session_id'),  # type: ignore[arg-type]
+                session_id=raw_sid,  # type: ignore[arg-type]
                 grant_id=payload.get('grant_id'),  # type: ignore[arg-type]
                 system_prompt=payload.get('system_prompt', ''),  # type: ignore[arg-type]
             )
@@ -3636,7 +3731,12 @@ class MultiTenantPlatformRuntime:
         waiting = pending_clarification(res.get('messages') or [])
         if waiting:
             res['waiting_for_clarification'] = waiting['questions']
-        return {**res, 'maturity': _honest_maturity()}
+        cap_store = self._get_capability_policy_store(create=False)
+        bound_app = cap_store.get_session_application(target_tenant_id, session_id) if cap_store is not None else None
+        out = {**res, 'maturity': _honest_maturity()}
+        if bound_app is not None:
+            out['app_id'] = bound_app
+        return out
 
     def delete_agent_session(
         self,
@@ -4296,14 +4396,24 @@ class MultiTenantPlatformRuntime:
         is_write: bool,
         require_active_grant: bool = False,
         sandbox_permission: Optional[str] = None,
+        required_profile: Optional[str] = None,
+        allow_cleanup_when_disabled: bool = False,
     ) -> Tuple[str, str]:
-        """Authorize tenant/principal RBAC, verify session ownership & active state, and optionally enforce active grant."""
+        """Authorize tenant/principal RBAC, capability entitlement/profile, session ownership, and active grant."""
         perm = 'agent:turn:execute' if is_write else 'agent:grant:read'
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, perm)
         if sandbox_permission is not None and self._effective_tenant_rbac(target_tenant_id) is not None:
             self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, sandbox_permission)
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         sid = _validate_identifier(session_id, 'session_id')
+        # P0-01: Centralized entitlement & canonical profile enforcement across ALL sandbox/computer/files paths!
+        if not allow_cleanup_when_disabled:
+            eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+            if eff.enforced:
+                if not eff.sandbox_enabled:
+                    raise PermissionError('capability-entitlement-denied:sandbox')
+                if required_profile is not None and not eff.allows_sandbox_profile(required_profile):
+                    raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{required_profile}')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             sess = runner.get_session(
                 caller_tenant_id=caller_tenant_id,
@@ -4373,6 +4483,295 @@ class MultiTenantPlatformRuntime:
             self._sandbox_state_store = SqliteSandboxStateStore(self._sandbox_state_db_path)
             self._owns_sandbox_state_store = True
             return self._sandbox_state_store
+
+    def _get_capability_policy_store(self, *, create: bool = False) -> Optional[CapabilityPolicyStorePort]:
+        """Lazily open the Capability Policy store (SQLite WAL or PostgreSQL 18)."""
+        with self._capability_policy_lock:
+            if self._capability_policy_store is not None:
+                return self._capability_policy_store
+            if self._agent_postgres_dsn:
+                # P0-05: Always connect in PostgreSQL multi-worker deployments so read/exec replicas
+                # never skip shared entitlements.
+                self._capability_policy_store = PostgresCapabilityPolicyStore(self._agent_postgres_dsn)
+                self._owns_capability_policy_store = True
+                return self._capability_policy_store
+            if not create and not self._capability_policy_db_path.is_file():
+                return None
+            self._capability_policy_store = SqliteCapabilityPolicyStore(self._capability_policy_db_path)
+            self._owns_capability_policy_store = True
+            return self._capability_policy_store
+
+    def _is_platform_module(self, module_id: str) -> bool:
+        mod_path = self._modules_root / module_id
+        return mod_path.exists() and not mod_path.is_symlink()
+
+    def _module_allowed_by_policy(self, eff: EffectiveCapabilityPolicy, module_id: str) -> bool:
+        if not eff.enforced:
+            return True
+        if eff.allows_module(module_id):
+            return True
+        # P0-04: Platform modules in `self._modules_root` MUST ALWAYS be explicitly allowlisted;
+        # `allow_tenant_custom_modules` applies ONLY to custom modules outside the platform root
+        # (and never widens an Application Profile).
+        if eff.app_id is None and eff.allow_tenant_custom_modules and not self._is_platform_module(module_id):
+            return True
+        return False
+
+    def _resolve_effective_capability_policy(
+        self,
+        tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> EffectiveCapabilityPolicy:
+        tid = _validate_identifier(tenant_id, 'tenant_id')
+        clean_app_id: Optional[str] = None
+        if app_id is not None:
+            if not isinstance(app_id, str) or not app_id.strip():
+                raise ValueError('capability-policy-invalid-identifier:app_id')
+            clean_app_id = validate_policy_identifier(app_id.strip(), 'app_id')
+        store = self._get_capability_policy_store(create=False)
+        if store is not None:
+            # P1-06: Single consistent database snapshot for binding + entitlement + application profile
+            entitlement, app_profile, resolved_app_id = store.get_session_policy_snapshot(
+                tid,
+                app_id=clean_app_id,
+                session_id=session_id,
+            )
+        else:
+            entitlement, app_profile, resolved_app_id = None, None, clean_app_id
+
+        if resolved_app_id is not None and app_profile is None:
+            raise ControlPlaneNotFoundError(f'application-profile-not-found:{resolved_app_id}')
+
+        enforced = self._enforce_capability_entitlements or (entitlement is not None) or (resolved_app_id is not None)
+        return resolve_effective_capability_policy(
+            tid,
+            entitlement,
+            app_profile,
+            enforced=enforced,
+        )
+
+    def _discover_available_module_ids(self) -> List[str]:
+        found: set[str] = set()
+        for root in (self._modules_root, *self._extra_modules_roots):
+            if not root.is_dir():
+                continue
+            try:
+                for child in root.iterdir():
+                    if child.is_dir() and not child.is_symlink() and not child.name.startswith('.'):
+                        try:
+                            found.add(validate_policy_identifier(child.name, 'module_id'))
+                        except ValueError:
+                            continue
+            except OSError:
+                continue
+        return sorted(found)
+
+    def platform_get_tenant_capability_entitlement(self, actor_principal_id: str, tenant_id: str) -> dict:
+        self._authorize_platform(actor_principal_id, 'platform:capability:read')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        store = self._get_capability_policy_store(create=False)
+        ent = store.get_tenant_entitlement(t_id) if store is not None else None
+        if ent is None:
+            ent = TenantCapabilityEntitlement.default_denied(t_id)
+        from veronica import skills as backend_skills
+
+        try:
+            skill_pkgs = sorted(backend_skills.catalog().keys())
+        except (OSError, PermissionError):
+            skill_pkgs = []
+        return {
+            'tenant_id': t_id,
+            'enforced': self._enforce_capability_entitlements or ent.version > 0,
+            'entitlement': ent.to_dict(),
+            'available_catalog': {
+                'sandbox_profiles': [
+                    {
+                        'alias': alias,
+                        'canonical_ref': spec.ref.canonical_ref,
+                        'default_enabled': spec.default_enabled,
+                        'classification': spec.classification,
+                    }
+                    for alias, spec in sorted(SANDBOX_CAPABILITY_CATALOG.items())
+                ],
+                'skill_packages': skill_pkgs,
+                'module_ids': self._discover_available_module_ids(),
+            },
+            'maturity': _honest_maturity(),
+        }
+
+    def platform_put_tenant_capability_entitlement(
+        self,
+        actor_principal_id: str,
+        tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        actor = self._authorize_platform(actor_principal_id, 'platform:capability:write')
+        t_id = _validate_identifier(tenant_id, 'tenant_id')
+        if not isinstance(payload, dict):
+            raise ValueError('capability-entitlement-payload-must-be-object')
+        if 'expected_version' not in payload:
+            raise ValueError('capability-entitlement-expected-version-required')
+        exp_ver = payload['expected_version']
+        if type(exp_ver) is not int or exp_ver < 0:
+            raise ValueError('capability-policy-invalid-expected-version')
+        policy_body = payload.get('entitlement') if isinstance(payload.get('entitlement'), dict) else payload
+        reason = str(payload.get('reason') or '').strip()
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None:
+            t_rec = cp.get_tenant(t_id)
+            if t_rec is not None and t_rec.get('state') == 'archived':
+                raise TenantArchivedError(f'tenant-archived:{t_id}')
+        with self._lease_operation():
+            store = self._get_capability_policy_store(create=True)
+            assert store is not None
+            updated = store.put_tenant_entitlement(
+                t_id,
+                expected_version=exp_ver,
+                payload=policy_body,
+                actor=actor,
+                reason=reason,
+            )
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_id,
+                    actor_principal_id=actor,
+                    action='capability.entitlement.updated',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload=updated.to_dict(),
+                )
+        return {
+            'tenant_id': t_id,
+            'entitlement': updated.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def list_tenant_applications(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._effective_tenant_rbac(t_tenant)
+        can_manage = True
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            can_manage = 'application:manage' in perms
+            if not (can_manage or 'application:read' in perms or 'sandbox:catalog:discover' in perms):
+                raise PermissionError('rbac-permission-denied:application:read')
+        store = self._get_capability_policy_store(create=False)
+        apps = (
+            store.list_application_profiles(t_tenant, active_only=not can_manage)
+            if store is not None
+            else []
+        )
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        return {
+            'tenant_id': t_tenant,
+            'enforced': eff.enforced,
+            'tenant_entitlement': eff.to_ui_policy_dict(),
+            'applications': [a.to_dict() for a in apps],
+            'maturity': _honest_maturity(),
+        }
+
+    def upsert_tenant_application(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'application:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('application-profile-payload-must-be-object')
+        app_id = validate_policy_identifier(payload.get('app_id'), 'app_id')
+        exp_ver = payload.get('expected_version', 0)
+        if type(exp_ver) is not int or exp_ver < 0:
+            raise ValueError('capability-policy-invalid-expected-version')
+        reason = str(payload.get('reason') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_policy_store(create=True)
+            assert store is not None
+            updated = store.put_application_profile(
+                t_tenant,
+                app_id,
+                expected_version=exp_ver,
+                payload=payload,
+                actor=f'principal:{caller_principal_id}',
+                reason=reason,
+            )
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.application.upserted',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload=updated.to_dict(),
+                )
+        return {
+            'tenant_id': t_tenant,
+            'application': updated.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def transition_tenant_application_state(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        app_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        aid = validate_policy_identifier(app_id, 'app_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'application:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('application-state-payload-must-be-object')
+        target_state = str(payload.get('state') or '').strip()
+        exp_ver = payload.get('expected_version')
+        if type(exp_ver) is not int or exp_ver < 1:
+            raise ValueError('capability-policy-invalid-expected-version')
+        reason = str(payload.get('reason') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_policy_store(create=False)
+            if store is None:
+                raise ControlPlaneNotFoundError(f'application-profile-not-found:{aid}')
+            try:
+                updated = store.transition_application_profile(
+                    t_tenant,
+                    aid,
+                    expected_version=exp_ver,
+                    target_state=target_state,
+                    actor=f'principal:{caller_principal_id}',
+                    reason=reason,
+                )
+            except LookupError as exc:
+                raise ControlPlaneNotFoundError(str(exc)) from exc
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.application.state_changed',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload=updated.to_dict(),
+                )
+        return {
+            'tenant_id': t_tenant,
+            'application': updated.to_dict(),
+            'maturity': _honest_maturity(),
+        }
 
     @staticmethod
     def _canonical_endpoint_origin(endpoint_url: str) -> str:
@@ -4561,6 +4960,15 @@ class MultiTenantPlatformRuntime:
         else:
             can_manage = True
         store = self._get_sandbox_state_store(create=False)
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        if eff.enforced and not eff.sandbox_enabled:
+            return {
+                'tenant_id': t_tenant,
+                'sandbox_enabled': False,
+                'connections': [],
+                'can_manage': can_manage,
+                'maturity': _honest_maturity(),
+            }
         conns = store.list_connections(tenant_id=t_tenant, include_archived=False) if store is not None else []
         if not can_manage:
             # P1-8: Non-admin callers only receive safe public projection (zero endpoint/secret/error leakage)
@@ -4622,6 +5030,13 @@ class MultiTenantPlatformRuntime:
         exp_ver = payload.get('expected_version')
         if exp_ver is not None and (type(exp_ver) is not int or exp_ver < 0):
             raise ValueError('sandbox-connection-invalid-expected-version')
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        if eff.enforced:
+            if not eff.sandbox_enabled:
+                raise PermissionError('capability-entitlement-denied:sandbox')
+            for prof in approved_profiles:
+                if not eff.allows_sandbox_profile(prof):
+                    raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{prof}')
         store = self._get_sandbox_state_store(create=True)
         assert store is not None
         rec = store.upsert_connection(
@@ -4637,6 +5052,7 @@ class MultiTenantPlatformRuntime:
             approved_profiles=approved_profiles,
             expected_version=exp_ver,
             state='draft',
+            max_connections=eff.max_sandbox_connections if eff.enforced else None,
         )
         return {'tenant_id': t_tenant, 'connection': rec, 'maturity': _honest_maturity()}
 
@@ -4652,6 +5068,9 @@ class MultiTenantPlatformRuntime:
         cid = _validate_identifier(connection_id, 'connection_id')
         self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
         self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        if eff.enforced and not eff.sandbox_enabled:
+            raise PermissionError('capability-entitlement-denied:sandbox')
         store = self._get_sandbox_state_store(create=False)
         conn = store.get_connection(tenant_id=t_tenant, connection_id=cid) if store is not None else None
         if conn is None or store is None:
@@ -4744,6 +5163,19 @@ class MultiTenantPlatformRuntime:
         store = self._get_sandbox_state_store(create=False)
         if store is None:
             raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        if new_state == 'active':
+            eff = self._resolve_effective_capability_policy(t_tenant)
+            if eff.enforced:
+                if not eff.sandbox_enabled:
+                    raise PermissionError('capability-entitlement-denied:sandbox')
+                active_non_archived = len(store.list_connections(tenant_id=t_tenant, include_archived=False))
+                if active_non_archived > eff.max_sandbox_connections:
+                    raise PermissionError('capability-entitlement-denied:max_sandbox_connections')
+                cur_conn = store.get_connection(tenant_id=t_tenant, connection_id=cid)
+                if cur_conn is not None:
+                    for prof in cur_conn.get('approved_profiles') or ():
+                        if not eff.allows_sandbox_profile(prof):
+                            raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{prof}')
         try:
             updated = store.transition_connection_state(
                 tenant_id=t_tenant,
@@ -4864,11 +5296,14 @@ class MultiTenantPlatformRuntime:
         caller_tenant_id: str,
         caller_principal_id: str,
         target_tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
     ) -> dict:
-        """Read-only Capability Hub catalog (Stage 2B).
+        """Read-only Capability Hub catalog (Stage 2B + Tenant Entitlements & Application Projection).
 
         Invariants:
           - Strict tenant isolation and per-section RBAC (never leaks unauthorized names/counts).
+          - Strict four-layer monotonic narrowing via `_resolve_effective_capability_policy`.
           - Zero synchronous external Sandbox HTTP calls on GET (reads local projections & health snapshots only).
           - Separates backend `SkillPackageRevision` from frontend `WorkspaceSkill` templates.
           - Deduplicates B08 modules and MCP projections into a single canonical entry per module.
@@ -4879,6 +5314,7 @@ class MultiTenantPlatformRuntime:
         if c_tenant != t_tenant:
             raise PermissionError('tenant-isolation-violation')
         self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        eff = self._resolve_effective_capability_policy(t_tenant, app_id=app_id)
 
         policy = self._effective_tenant_rbac(t_tenant)
         if policy is not None:
@@ -4904,13 +5340,20 @@ class MultiTenantPlatformRuntime:
         now_ts = time.time()
         sandbox_section: Dict[str, Any]
         active_sandbox_profiles: set[str] = set()
-        if can_sandboxes:
+        if can_sandboxes and (not eff.enforced or eff.sandbox_enabled):
             sbx_store = self._get_sandbox_state_store(create=False)
             stored_conns = sbx_store.list_connections(tenant_id=t_tenant, include_archived=False) if sbx_store is not None else []
             conn_entries: List[Dict[str, Any]] = []
             for conn in stored_conns:
                 # P1-09: Non-admin principals only discover active connections; draft/draining/disabled are admin-only
                 if not can_manage_sandboxes and conn['state'] != 'active':
+                    continue
+                eff_conn_profiles = [
+                    p
+                    for p in (conn.get('approved_profiles') or [])
+                    if not eff.enforced or eff.allows_sandbox_profile(p)
+                ]
+                if eff.enforced and not eff_conn_profiles and not can_manage_sandboxes:
                     continue
                 admission = evaluate_sandbox_admission(
                     guarantee_tier=conn['guarantee_tier'],
@@ -4935,14 +5378,14 @@ class MultiTenantPlatformRuntime:
                 else:
                     cat_state = 'discoverable'
                 if cat_state == 'dependencies_satisfied':
-                    active_sandbox_profiles.update(conn.get('approved_profiles') or [])
+                    active_sandbox_profiles.update(eff_conn_profiles)
                 conn_entries.append({
                     'connection_id': conn['connection_id'],
                     'version': conn['version'],
                     'adapter_kind': conn['adapter_kind'],
                     'guarantee_tier': conn['guarantee_tier'],
                     'endpoint_fencing_proven': conn['endpoint_fencing_proven'],
-                    'approved_profiles': list(conn.get('approved_profiles') or []),
+                    'approved_profiles': eff_conn_profiles,
                     'state': conn['state'],
                     'health_status': health_status,
                     'health_checked_at': checked_at,
@@ -4968,6 +5411,8 @@ class MultiTenantPlatformRuntime:
             profile_entries: List[Dict[str, Any]] = []
             for alias, spec in sorted(SANDBOX_CAPABILITY_CATALOG.items()):
                 ref_str = spec.ref.canonical_ref
+                if eff.enforced and not eff.allows_sandbox_profile(ref_str):
+                    continue
                 if ref_str in active_sandbox_profiles:
                     p_state = 'dependencies_satisfied'
                 elif not spec.default_enabled:
@@ -4988,13 +5433,23 @@ class MultiTenantPlatformRuntime:
 
             sandbox_section = {
                 'authorized': True,
+                'sandbox_enabled': True,
                 'connections': conn_entries,
                 'default_provider': default_provider_summary,
                 'profiles': profile_entries,
             }
+        elif can_sandboxes:
+            sandbox_section = {
+                'authorized': True,
+                'sandbox_enabled': False,
+                'connections': [],
+                'default_provider': None,
+                'profiles': [],
+            }
         else:
             sandbox_section = {
                 'authorized': False,
+                'sandbox_enabled': False,
                 'connections': [],
                 'default_provider': None,
                 'profiles': [],
@@ -5016,7 +5471,9 @@ class MultiTenantPlatformRuntime:
                 # Callers with only `module:invoke` (not `module:read`) only see invokable modules
                 if not can_read_modules and not is_enabled:
                     continue
-                mod_id = str(mod.get('module_id') or mod.get('module_dir') or '')
+                mod_id = str(mod.get('module_dir') or mod.get('module_id') or '')
+                if eff.enforced and not self._module_allowed_by_policy(eff, mod_id):
+                    continue
                 tool_entries.append({
                     'id': mod_id,
                     'name': str(mod.get('name') or mod_id),
@@ -5054,12 +5511,18 @@ class MultiTenantPlatformRuntime:
             # P2-03: Exact tool/profile dependency matching (respecting PG mode disabling present_files)
             available_skill_tools: set[str] = set()
             has_exec_profile = (
-                'veronica.sandbox.exec@1.0.0/exec-v1' in active_sandbox_profiles
-                or bool(self._sandbox_provider.is_configured())
+                (not eff.enforced or eff.allows_sandbox_profile('exec'))
+                and (
+                    'veronica.sandbox.exec@1.0.0/exec-v1' in active_sandbox_profiles
+                    or bool(self._sandbox_provider.is_configured())
+                )
             )
             has_files_profile = (
-                'veronica.sandbox.files@1.0.0/files-v1' in active_sandbox_profiles
-                or bool(self._sandbox_provider.is_configured())
+                (not eff.enforced or eff.allows_sandbox_profile('files'))
+                and (
+                    'veronica.sandbox.files@1.0.0/files-v1' in active_sandbox_profiles
+                    or bool(self._sandbox_provider.is_configured())
+                )
             )
             if has_exec_profile:
                 available_skill_tools.update(('sandbox_exec', 'sandbox_python'))
@@ -5069,6 +5532,8 @@ class MultiTenantPlatformRuntime:
                     available_skill_tools.add('present_files')
             for name, spec in sorted(raw_catalog.items()):
                 if permitted is not None and name not in permitted:
+                    continue
+                if eff.enforced and not eff.allows_skill_package(name):
                     continue
                 reqs = list(spec.get('requires') or [])
                 missing_deps = [str(r) for r in reqs if str(r) not in available_skill_tools]
@@ -5102,6 +5567,8 @@ class MultiTenantPlatformRuntime:
             'principal_id': c_principal,
             'read_only': True,
             'synchronous_remote_probes': False,
+            'entitlement_enforced': eff.enforced,
+            'ui_policy': eff.to_ui_policy_dict(),
             'sections': {
                 'skills': skills_section,
                 'tools_and_integrations': tools_section,
@@ -5109,7 +5576,7 @@ class MultiTenantPlatformRuntime:
                 'extensions': {
                     'authorized': True,
                     'source_kind': 'studio_plugin_registry',
-                    'note': 'UI extensions are registered client-side in StudioPlugin registry.',
+                    'note': 'UI extensions are registered client-side in StudioPlugin registry and filtered by ui_policy.',
                 },
             },
             'maturity': _honest_maturity(),
@@ -5122,6 +5589,18 @@ class MultiTenantPlatformRuntime:
         target_tenant_id: str,
     ) -> dict:
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        if eff.enforced and not eff.sandbox_enabled:
+            return {
+                'tenant_id': t_tenant,
+                'sandbox': {'provider': self._sandbox_provider.provider_name(), 'configured': False, 'reachable': False},
+                'sandbox_enabled': False,
+                'capabilities': [],
+                'network_policies': [],
+                'default_network_policy_ref': None,
+                'maturity': _honest_maturity(),
+            }
         caps: List[Dict[str, Any]] = []
         network_policies: List[Dict[str, Any]] = []
         if not self._sandbox_provider.is_configured():
@@ -5162,6 +5641,9 @@ class MultiTenantPlatformRuntime:
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
         )
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        if eff.enforced and not eff.sandbox_enabled:
+            raise PermissionError('capability-entitlement-denied:sandbox')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         with self._sandbox_grants_lock:
             owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
@@ -5311,6 +5793,11 @@ class MultiTenantPlatformRuntime:
         reset_requested = raw_reset
         raw_conn_id = (payload or {}).get('connection_id')
         requested_conn_id = _validate_identifier(raw_conn_id, 'connection_id') if raw_conn_id is not None and str(raw_conn_id).strip() else None
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        if eff.enforced and not eff.sandbox_enabled:
+            raise PermissionError('capability-entitlement-denied:sandbox')
+        if requested_conn_id is None and eff.default_sandbox_connection_id:
+            requested_conn_id = eff.default_sandbox_connection_id
 
         neutral_conn = self._resolve_session_neutral_connection(
             t_tenant, sid, requested_connection_id=requested_conn_id
@@ -5318,6 +5805,14 @@ class MultiTenantPlatformRuntime:
         if neutral_conn is not None:
             raw_np = (payload or {}).get('network_policy_ref')
             np_str = str(raw_np).strip() if isinstance(raw_np, str) else ''
+            # P1-03: Intersect connection approved_profiles with effective tenant+app allowlist!
+            eff_profiles = [
+                p
+                for p in (neutral_conn.get('approved_profiles') or ())
+                if not eff.enforced or eff.allows_sandbox_profile(p)
+            ]
+            if eff.enforced and not eff_profiles:
+                raise PermissionError('capability-entitlement-denied:sandbox_profiles')
             store = self._get_sandbox_state_store(create=True)
             assert store is not None
             adapter = self._build_neutral_adapter_for_connection(t_tenant, neutral_conn)
@@ -5364,7 +5859,7 @@ class MultiTenantPlatformRuntime:
                     allocation_id=alloc_key,
                     idempotency_key=alloc_key,
                     fencing_token=next_fence,
-                    profiles=neutral_conn['approved_profiles'],
+                    profiles=eff_profiles,
                     network_policy_ref=np_str or None,
                 )
                 binding = store.rebind_after_reset(
@@ -5373,7 +5868,7 @@ class MultiTenantPlatformRuntime:
                     connection_id=neutral_conn['connection_id'],
                     connection_revision=neutral_conn['version'],
                     adapter_kind=neutral_conn['adapter_kind'],
-                    approved_profiles=neutral_conn['approved_profiles'],
+                    approved_profiles=eff_profiles,
                     network_policy_ref=np_str,
                     guarantee_tier=neutral_conn['guarantee_tier'],
                     endpoint_fencing_proven=neutral_conn['endpoint_fencing_proven'],
@@ -5394,7 +5889,7 @@ class MultiTenantPlatformRuntime:
                     connection_id=neutral_conn['connection_id'],
                     connection_revision=neutral_conn['version'],
                     adapter_kind=neutral_conn['adapter_kind'],
-                    approved_profiles=neutral_conn['approved_profiles'],
+                    approved_profiles=eff_profiles,
                     network_policy_ref=np_str,
                     guarantee_tier=neutral_conn['guarantee_tier'],
                     endpoint_fencing_proven=neutral_conn['endpoint_fencing_proven'],
@@ -5403,7 +5898,7 @@ class MultiTenantPlatformRuntime:
                     allocation_id=binding['binding_id'],
                     idempotency_key=binding['binding_id'],
                     fencing_token=binding['fencing_token'],
-                    profiles=neutral_conn['approved_profiles'],
+                    profiles=eff_profiles,
                     network_policy_ref=np_str or None,
                 )
                 binding = store.update_binding_state(
@@ -5553,6 +6048,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=False,
+            allow_cleanup_when_disabled=True,
         )
         cap = validate_sandbox_capability(capability)
         body = payload or {}
@@ -5599,7 +6095,12 @@ class MultiTenantPlatformRuntime:
             if raw_cwd.strip():
                 cwd = normalize_sandbox_workspace_path(raw_cwd.strip())
         timeout_seconds = payload.get('timeout_seconds')
-        neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid)
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        if eff.enforced and not eff.allows_sandbox_profile('exec'):
+            raise PermissionError('capability-entitlement-denied:sandbox_profile:exec')
+        neutral_conn = self._resolve_session_neutral_connection(
+            t_tenant, sid, requested_connection_id=eff.default_sandbox_connection_id
+        )
         if neutral_conn is not None:
             store = self._get_sandbox_state_store(create=True)
             assert store is not None
@@ -5864,7 +6365,12 @@ class MultiTenantPlatformRuntime:
         grant_id: str,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            allow_cleanup_when_disabled=True,
         )
         gid = validate_sandbox_segment(grant_id, 'sandbox-invalid-grant-id')
         key = (t_tenant, sid)
@@ -5906,6 +6412,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             sandbox_permission='sandbox:cleanup',
+            allow_cleanup_when_disabled=True,
         )
         neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
         if neutral_conn is not None:
@@ -6022,6 +6529,9 @@ class MultiTenantPlatformRuntime:
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
         )
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        if eff.enforced and not eff.sandbox_enabled:
+            raise PermissionError('capability-entitlement-denied:sandbox')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         store = self._get_computer_store(t_tenant)
         summary = store.get_session_summary(sid)
@@ -6574,6 +7084,7 @@ class MultiTenantPlatformRuntime:
             is_write=True,
             require_active_grant=True,
             sandbox_permission='sandbox:observe',
+            required_profile='observation',
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support frame capture')
@@ -6716,6 +7227,10 @@ class MultiTenantPlatformRuntime:
         if self._effective_tenant_rbac(t_tenant) is not None:
             needed_perm = 'sandbox:takeover' if (access_mode == 'control' or takeover) else 'sandbox:observe'
             self._authorize(caller_tenant_id, caller_principal_id, t_tenant, needed_perm)
+        eff_live = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        needed_profile = 'takeover' if (access_mode == 'control' or takeover) else 'observation'
+        if eff_live.enforced and not eff_live.allows_sandbox_profile(needed_profile):
+            raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{needed_profile}')
         auto_attach = payload.get('auto_attach', True)
         if type(auto_attach) is not bool:
             raise ValueError('computer-connection-invalid-auto-attach')
@@ -7119,7 +7634,12 @@ class MultiTenantPlatformRuntime:
         connection_id: str,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            allow_cleanup_when_disabled=True,
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support live connections')
@@ -7281,7 +7801,12 @@ class MultiTenantPlatformRuntime:
         lease_id: str,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            allow_cleanup_when_disabled=True,
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
@@ -7756,6 +8281,7 @@ class MultiTenantPlatformRuntime:
             is_write=True,
             require_active_grant=True,
             sandbox_permission='sandbox:exec',
+            required_profile='code_interpreter',
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         try:
@@ -7795,6 +8321,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=False,
             sandbox_permission='sandbox:use',
+            required_profile='files',
         )
         norm_path = normalize_sandbox_workspace_path(path or '/mnt/user-data/workspace')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
@@ -7846,6 +8373,7 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=False,
             sandbox_permission='sandbox:use',
+            required_profile='files',
         )
         norm_path = normalize_sandbox_workspace_path(path)
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
@@ -7874,6 +8402,7 @@ class MultiTenantPlatformRuntime:
             is_write=True,
             require_active_grant=True,
             sandbox_permission='sandbox:files:write',
+            required_profile='files',
         )
         if not isinstance(payload, dict):
             raise ValueError('sandbox-file-payload-must-be-object')
@@ -8016,6 +8545,19 @@ class MultiTenantPlatformRuntime:
     ) -> Tuple[Tuple[LlmToolDefinition, ...], Optional[List[str]], Optional[Any]]:
         tool_defs: List[LlmToolDefinition] = []
         seen_names: set[str] = set()
+        reserved_builtin_names = {
+            'present_files',
+            'activate_skill',
+            'web_search',
+            'web_fetch',
+            'ask_clarification',
+            'sandbox_view_image',
+            'artifact_lookup',
+            'update_plan',
+            'spawn_subagent',
+            *(td.name for td in builtin_sandbox_tool_definitions(self._delivery_limit)),
+            *(td.name for td in builtin_planner_tool_definitions()),
+        }
         raw_tools = payload.get('tools')
         if raw_tools is not None:
             if not isinstance(raw_tools, list):
@@ -8035,7 +8577,7 @@ class MultiTenantPlatformRuntime:
                     description=t_item.get('description'),  # type: ignore[arg-type]
                     parameters_json=params_json,
                 )
-                if td.name in ('present_files', 'activate_skill', 'web_search', 'web_fetch', 'ask_clarification', 'sandbox_view_image', 'artifact_lookup', 'update_plan', 'spawn_subagent'):
+                if td.name in reserved_builtin_names:
                     raise ValueError('reserved-delivery-tool')
                 if td.name not in seen_names:
                     seen_names.add(td.name)
@@ -8055,11 +8597,28 @@ class MultiTenantPlatformRuntime:
             else None
         )
 
-        eff_sandbox_enabled = enable_sandbox and self._sandbox_provider.is_configured()
+        t_tenant_for_policy = _validate_identifier(target_tenant_id, 'tenant_id')
+        sid_for_policy = _validate_identifier(session_id, 'session_id')
+        eff_policy = self._resolve_effective_capability_policy(t_tenant_for_policy, session_id=sid_for_policy)
+
+        eff_sandbox_enabled = (
+            enable_sandbox
+            and self._sandbox_provider.is_configured()
+            and (not eff_policy.enforced or eff_policy.sandbox_enabled)
+        )
         if eff_sandbox_enabled:
             for td in builtin_sandbox_tool_definitions(self._delivery_limit):
                 if td.name == 'present_files' and self._agent_postgres_dsn is not None:
                     continue
+                if eff_policy.enforced:
+                    if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
+                        continue
+                    if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
+                        continue
+                    if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                        continue
+                    if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
+                        continue
                 if explicit_allow_set is not None and td.name not in explicit_allow_set:
                     continue
                 if td.name not in seen_names:
@@ -8130,6 +8689,8 @@ class MultiTenantPlatformRuntime:
             delivery.bind_task(work_order, rules)
             permitted = self._skill_policy.get(t_tenant, {}) if self._skill_policy is not None else None
             available = skills.discover(seen_names, permitted)
+            if eff_policy.enforced:
+                available = [s for s in available if eff_policy.allows_skill_package(s['name'])]
             if available and (explicit_allow_set is None or 'activate_skill' in explicit_allow_set):
                 tool_defs.append(LlmToolDefinition(name='activate_skill',
                     description='Load an exact delivery methodology before writing. No added privileges. '
@@ -8140,6 +8701,10 @@ class MultiTenantPlatformRuntime:
             def check_skill(name, version):
                 self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, t_tenant, sid,
                                                   is_write=True, require_active_grant=True)
+                # P1-06: Re-read live policy at activation time so mid-turn revocations take effect immediately!
+                live_eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+                if live_eff.enforced and not live_eff.allows_skill_package(name):
+                    raise PermissionError('capability-entitlement-denied:skill')
                 model = getattr(dispatcher, 'resolved_model', None)
                 models = getattr(dispatcher, 'candidate_models', (model,))
                 if (not model or not any(s['name'] == name and s['version'] == version for s in available)
@@ -8335,6 +8900,7 @@ class MultiTenantPlatformRuntime:
                 target_tenant_id,
                 name,
                 args,
+                session_id=sid,
             ),
             enable_sandbox=eff_sandbox_enabled,
             enable_planner=enable_planner,
@@ -10479,6 +11045,15 @@ class MultiTenantPlatformRuntime:
                 cs.close()
             except Exception:
                 pass
+        with self._capability_policy_lock:
+            cap_store = self._capability_policy_store if self._owns_capability_policy_store else None
+            if self._owns_capability_policy_store:
+                self._capability_policy_store = None
+        if cap_store is not None:
+            try:
+                cap_store.close()
+            except Exception:
+                pass
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -10906,6 +11481,16 @@ def build_openapi_schema() -> dict:
             **_plat_op('/v1/platform/tenants/{tenant_id}/rbac/policy', 'get', 'Inspect effective tenant-scope RBAC role bindings and version'),
             **_plat_op('/v1/platform/tenants/{tenant_id}/rbac/policy', 'put', 'Replace tenant-scope RBAC bindings with version CAS and active-tenant anti-lockout guard', request_body_schema='RbacPolicyUpdateRequest'),
         },
+        '/v1/platform/tenants/{tenant_id}/capabilities/entitlements': {
+            **_plat_op('/v1/platform/tenants/{tenant_id}/capabilities/entitlements', 'get', 'Inspect platform-granted tenant capability entitlements and version'),
+            **_plat_op('/v1/platform/tenants/{tenant_id}/capabilities/entitlements', 'put', 'Update platform-granted tenant capability entitlements with optimistic version CAS'),
+        },
+        '/v1/tenants/{tenant_id}/applications': {
+            **_op('/v1/tenants/{tenant_id}/applications', 'get', 'List tenant upper-layer Application Capability Profiles (Sig v2)', responses=auth_responses),
+            **_op('/v1/tenants/{tenant_id}/applications', 'post', 'Create or update an Application Capability Profile bounded within tenant entitlements (Sig v2)', responses=auth_responses),
+        },
+        '/v1/tenants/{tenant_id}/applications/{app_id}/state': _op('/v1/tenants/{tenant_id}/applications/{app_id}/state', 'post', 'Enable or disable an Application Capability Profile with version CAS (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/catalog': _op('/v1/tenants/{tenant_id}/capabilities/catalog', 'get', 'Read-only tenant/application capability catalog with optional app_id narrowing and ui_policy projection (Sig v2)', responses=auth_responses),
         '/v1/platform/tenants/{tenant_id}/budget/reservations': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations', 'get', 'List BP03R1 budget reservations for a tenant (filterable by state and grant_id)'),
         '/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze': _plat_op('/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze', 'post', 'Freeze or unfreeze a BP03 grant budget fail-closed with audit trail', request_body_schema='GrantFreezeRequest'),
         '/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile', 'post', 'Reconcile and settle an unresolved BP03R1 budget reservation with verified settlement evidence', request_body_schema='BudgetReconcileRequest'),
@@ -11525,6 +12110,8 @@ def dispatch_platform_request(
             return 200, runtime.platform_get_platform_rbac_policy(actor_principal_id)
         if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'rbac' and parts[5] == 'policy':
             return 200, runtime.platform_get_tenant_rbac_policy(actor_principal_id, parts[3])
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'capabilities' and parts[5] == 'entitlements':
+            return 200, runtime.platform_get_tenant_capability_entitlement(actor_principal_id, parts[3])
         if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'budget' and parts[5] == 'reservations':
             return 200, runtime.platform_list_budget_reservations(
                 actor_principal_id,
@@ -11668,6 +12255,8 @@ def dispatch_platform_request(
             return 200, runtime.platform_put_platform_rbac_policy(actor_principal_id, body)
         if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'rbac' and parts[5] == 'policy':
             return 200, runtime.platform_put_tenant_rbac_policy(actor_principal_id, parts[3], body)
+        if len(parts) == 6 and parts[2] == 'tenants' and parts[4] == 'capabilities' and parts[5] == 'entitlements':
+            return 200, runtime.platform_put_tenant_capability_entitlement(actor_principal_id, parts[3], body)
         return None
 
     if m == 'DELETE':
@@ -11836,6 +12425,8 @@ def _make_multitenant_handler(
                     },
                 )
             elif isinstance(exc, SandboxStateConflictError):
+                self._send_json(409, {'error': exc.code, 'detail': exc.detail})
+            elif isinstance(exc, CapabilityPolicyConflictError):
                 self._send_json(409, {'error': exc.code, 'detail': exc.detail})
             elif isinstance(exc, ValueError):
                 msg = str(exc)
@@ -12089,7 +12680,18 @@ def _make_multitenant_handler(
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_session_sandbox_operations(c_tenant, c_principal, parts[2], parts[5]))
                     return
-                # /v1/tenants/<tenant_id>/capabilities/catalog
+                # /v1/tenants/<tenant_id>/applications
+                if (
+                    len(parts) == 4
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'applications'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.list_tenant_applications(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/capabilities/catalog[?app_id=...]
                 if (
                     len(parts) == 5
                     and parts[0] == 'v1'
@@ -12099,7 +12701,21 @@ def _make_multitenant_handler(
                 ):
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
-                    self._send_json(200, runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2]))
+                    qs = urlparse.parse_qs(
+                        self.path.split('?', 1)[1] if '?' in self.path else '',
+                        keep_blank_values=True,
+                    )
+                    app_vals = qs.get('app_id')
+                    if app_vals is not None:
+                        if len(app_vals) != 1 or not app_vals[0].strip():
+                            raise ValueError('capability-policy-invalid-identifier:app_id')
+                        app_id_q: Optional[str] = app_vals[0]
+                    else:
+                        app_id_q = None
+                    self._send_json(
+                        200,
+                        runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2], app_id=app_id_q),
+                    )
                     return
                 # /v1/tenants/<tenant_id>/sandbox/capabilities
                 if (
@@ -12825,6 +13441,30 @@ def _make_multitenant_handler(
                 ):
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload))
+                    return
+                # /v1/tenants/<tenant_id>/applications
+                if (
+                    len(parts) == 4
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'applications'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(200, runtime.upsert_tenant_application(c_tenant, c_principal, parts[2], payload))
+                    return
+                # /v1/tenants/<tenant_id>/applications/<app_id>/state
+                if (
+                    len(parts) == 6
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'applications'
+                    and parts[5] == 'state'
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(
+                        200,
+                        runtime.transition_tenant_application_state(c_tenant, c_principal, parts[2], parts[4], payload),
+                    )
                     return
                 # /v1/tenants/<tenant_id>/sandbox/connections
                 if (

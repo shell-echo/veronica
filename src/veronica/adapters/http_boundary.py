@@ -43,6 +43,7 @@ from veronica.adapters.sandbox_state_store import (
     SandboxOperationFrozenError,
     SandboxStateConflictError,
 )
+from veronica.adapters.capability_policy_store import CapabilityPolicyConflictError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     InMemoryNonceStore,
@@ -409,6 +410,8 @@ class MultiTenantAsgiAdapter:
             )
         if isinstance(exc, SandboxStateConflictError):
             return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
+        if isinstance(exc, CapabilityPolicyConflictError):
+            return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
         if isinstance(exc, ValueError):
             msg = str(exc)
             if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
@@ -717,6 +720,18 @@ class MultiTenantAsgiAdapter:
                     self._runtime.list_session_sandbox_operations(c_tenant, c_principal, parts[2], parts[5]),
                 )
             if (
+                len(parts) == 4
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'applications'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_applications(c_tenant, c_principal, parts[2]),
+                )
+            if (
                 len(parts) == 5
                 and parts[0] == 'v1'
                 and parts[1] == 'tenants'
@@ -725,9 +740,20 @@ class MultiTenantAsgiAdapter:
             ):
                 self._verify_signature(req, headers, b'')
                 c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(
+                    req.path.split('?', 1)[1] if '?' in req.path else '',
+                    keep_blank_values=True,
+                )
+                app_vals = qs.get('app_id')
+                if app_vals is not None:
+                    if len(app_vals) != 1 or not app_vals[0].strip():
+                        raise ValueError('capability-policy-invalid-identifier:app_id')
+                    app_id_q: Optional[str] = app_vals[0]
+                else:
+                    app_id_q = None
                 return HttpAdapterResponse.json_response(
                     200,
-                    self._runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2]),
+                    self._runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2], app_id=app_id_q),
                 )
             if (
                 len(parts) == 5
@@ -1495,6 +1521,29 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload),
+                )
+            if (
+                len(parts) == 4
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'applications'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.upsert_tenant_application(c_tenant, c_principal, parts[2], payload),
+                )
+            if (
+                len(parts) == 6
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'applications'
+                and parts[5] == 'state'
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.transition_tenant_application_state(c_tenant, c_principal, parts[2], parts[4], payload),
                 )
             if (
                 len(parts) == 5

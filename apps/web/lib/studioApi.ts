@@ -59,13 +59,26 @@ export async function apiJson<T = Record<string, unknown>>(
     headers['Content-Type'] = 'application/json; charset=utf-8';
     bodyStr = JSON.stringify(options.body);
   }
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: bodyStr,
-    credentials: 'same-origin',
-    signal: options?.signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      body: bodyStr,
+      credentials: 'same-origin',
+      signal: options?.signal,
+    });
+  } catch (err) {
+    if (options?.signal?.aborted) {
+      return {
+        ok: false,
+        status: 0,
+        data: {} as T,
+        error: 'aborted',
+      };
+    }
+    throw err;
+  }
   let parsed: unknown = {};
   try {
     parsed = await res.json();

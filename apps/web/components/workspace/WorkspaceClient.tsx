@@ -21,7 +21,6 @@ import {
   User,
   PanelRightIcon,
   Sparkles,
-  LayoutGrid,
   MessageCircle,
   Box,
   X,
@@ -43,9 +42,14 @@ import studioConfig from '@/studio.config';
 import { BUILTIN_PLANNER_TOOL_NAMES, BUILTIN_SANDBOX_TOOL_NAMES } from '@/studio.policy';
 import {
   buildMinimalInspectorMatchContext,
+  buildSandboxMountKey,
   reconcileKeepAlivePanels,
+  resolveSafeInspectorTab,
+  resolveWorkspaceInspectorLayout,
   selectIntentMatchedPanel,
+  type CapabilityUiPolicy,
   type MountedKeepAlivePanel,
+  type WorkspaceInspectorTabId,
 } from '@/lib/workspace/inspectorPanels';
 import {
   buildSkillTurnPrompt,
@@ -56,6 +60,7 @@ import {
   type WorkspaceSkill,
 } from '@/plugins/registry';
 import { extractFollowUpsFromContent } from '@/lib/workspace/followups';
+import { loadSkillCustomNote } from '@/lib/workspace/skillNotes';
 import {
   DEFAULT_LEFT_RAIL_WIDTH,
   DEFAULT_RIGHT_CANVAS_WIDTH,
@@ -141,7 +146,7 @@ import { ArtifactsPanel } from './ArtifactsPanel';
 import { BranchTreeGraph, type BranchTreeEntry } from './BranchTreeGraph';
 import { PlanProgressCard, type SessionPlanState } from './PlanProgressCard';
 import { SandboxPanel } from './SandboxPanel';
-import { SkillHubSidebar, SkillLaunchpad } from './SkillHubPanel';
+import { SkillLaunchpad } from './SkillHubPanel';
 import {
   ExecutionTimelineBar,
   FollowUpBar,
@@ -264,7 +269,6 @@ const AUTO_ROUTE_MODEL = '__auto__';
 const composerSelectClass = 'h-8 text-xs [&_select]:rounded-full [&_select]:border-transparent [&_select]:bg-transparent [&_select]:pl-1.5 [&_select]:pr-5 [&_select]:shadow-none [&_select]:hover:bg-muted [&_span]:bg-none [&_span]:px-1';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-type LeftRailTab = 'sessions' | 'skills';
 type ExecutionStage = 'warning' | 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
 
 interface WorkspaceClientProps {
@@ -337,7 +341,6 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     startRight: number;
     containerWidth: number;
   } | null>(null);
-  const [leftRailTab, setLeftRailTab] = useState<LeftRailTab>('sessions');
 
   // Core data state
   const [grants, setGrants] = useState<GrantItem[]>([]);
@@ -376,13 +379,16 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
 
   // Plugin Skill & Intake & Slash Command state
   const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
+  const [activeAppId, setActiveAppId] = useState<string>('');
+  const [capabilityPolicyStatus, setCapabilityPolicyStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [capabilityUiPolicy, setCapabilityUiPolicy] = useState<CapabilityUiPolicy | null>(null);
   const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string[]>>({});
   const [dismissedIntentForPrompt, setDismissedIntentForPrompt] = useState('');
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
   const preserveSkillForSessionRef = useRef<string | null>(null);
 
-  // Right AI Computer Window state
-  const [inspectorTab, setInspectorTab] = useState<string>('screen');
+  // Right Workspace Canvas / Inspector state (default starts neutral; adapts once policy loads)
+  const [inspectorTab, setInspectorTab] = useState<string>('artifacts');
   const [computerEnvDrawerOpen, setComputerEnvDrawerOpen] = useState(false);
   const [contextPopoverOpen, setContextPopoverOpen] = useState(false);
   const [contextBudget, setContextBudget] = useState<ContextBudgetInfo | null>(null);
@@ -551,13 +557,115 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     [sessionInfo.hitlApprovalTools],
   );
 
-  const authorizedPluginPanels = useMemo(
+  const entitledSkills = useMemo(() => {
+    // P1-08: Strict fail-closed while policy is loading or errored (never expose unentitled skills)
+    if (capabilityPolicyStatus !== 'ready' || !capabilityUiPolicy) return [];
+    if (!capabilityUiPolicy.enforced) return studioConfig.skills;
+    const allowed = new Set(capabilityUiPolicy.allowed_ui_skills);
+    return studioConfig.skills.filter((s) => allowed.has(s.id));
+  }, [capabilityPolicyStatus, capabilityUiPolicy]);
+
+  const panelPluginIdByPanelId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const pl of studioConfig.plugins) {
+      for (const panel of pl.workspacePanels ?? []) {
+        map.set(panel.id, pl.id);
+      }
+    }
+    return map;
+  }, []);
+
+  const authorizedPluginPanels = useMemo(() => {
+    // P1-08: Strict fail-closed while capability policy is loading or errored
+    if (capabilityPolicyStatus !== 'ready' || !capabilityUiPolicy) return [];
+    const allowedExtSet = capabilityUiPolicy.enforced
+      ? new Set(capabilityUiPolicy.allowed_ui_extensions)
+      : null;
+    return studioConfig.workspacePanels.filter((panel) => {
+      if (sessionInfo.rbacEnabled && !perms.has(panel.permission) && !platformPerms.has(panel.permission)) {
+        return false;
+      }
+      if (allowedExtSet) {
+        const ownerPluginId = panelPluginIdByPanelId.get(panel.id);
+        if (ownerPluginId && !allowedExtSet.has(ownerPluginId)) return false;
+      }
+      return true;
+    });
+  }, [sessionInfo.rbacEnabled, perms, platformPerms, capabilityPolicyStatus, capabilityUiPolicy, panelPluginIdByPanelId]);
+
+  const canObserveSandbox =
+    !sessionInfo.rbacEnabled || perms.has('sandbox:observe') || perms.has('sandbox:use') || platformPerms.has('sandbox:observe');
+  const canUseSandboxFiles =
+    !sessionInfo.rbacEnabled || perms.has('sandbox:use') || perms.has('sandbox:files:write') || platformPerms.has('sandbox:use');
+
+  const inspectorLayout = useMemo(
     () =>
-      studioConfig.workspacePanels.filter(
-        (panel) => !sessionInfo.rbacEnabled || perms.has(panel.permission) || platformPerms.has(panel.permission),
-      ),
-    [sessionInfo.rbacEnabled, perms, platformPerms],
+      resolveWorkspaceInspectorLayout({
+        policyStatus: capabilityPolicyStatus,
+        uiPolicy: capabilityUiPolicy,
+        authorizedPluginPanels,
+        canObserveSandbox,
+        canUseSandboxFiles,
+      }),
+    [capabilityPolicyStatus, capabilityUiPolicy, authorizedPluginPanels, canObserveSandbox, canUseSandboxFiles],
   );
+  const effectiveInspectorTab: WorkspaceInspectorTabId = resolveSafeInspectorTab(inspectorTab, inspectorLayout);
+
+  const authorizedRendererConfig = useMemo(() => {
+    if (capabilityPolicyStatus !== 'ready' || !capabilityUiPolicy) {
+      return { ...studioConfig, toolResultRenderers: {}, artifactRenderers: [] };
+    }
+    if (!capabilityUiPolicy.enforced) return studioConfig;
+    const allowedExts = new Set(capabilityUiPolicy.allowed_ui_extensions);
+    const filteredToolRenderers: typeof studioConfig.toolResultRenderers = {};
+    const filteredArtifactRenderers: typeof studioConfig.artifactRenderers = [];
+    for (const pl of studioConfig.plugins) {
+      if (!allowedExts.has(pl.id)) continue;
+      if (pl.toolResultRenderers) {
+        Object.assign(filteredToolRenderers, pl.toolResultRenderers);
+      }
+      if (pl.artifactRenderers) {
+        filteredArtifactRenderers.push(...pl.artifactRenderers);
+      }
+    }
+    return {
+      ...studioConfig,
+      toolResultRenderers: filteredToolRenderers,
+      artifactRenderers: filteredArtifactRenderers,
+    };
+  }, [capabilityPolicyStatus, capabilityUiPolicy]);
+
+  // Keep inspectorTab synchronized with authorized layout; close env drawer immediately if sandbox disabled
+  useEffect(() => {
+    if (effectiveInspectorTab !== inspectorTab) {
+      setInspectorTab(effectiveInspectorTab);
+    }
+    if (!inspectorLayout.canMountSandbox && computerEnvDrawerOpen) {
+      setComputerEnvDrawerOpen(false);
+    }
+  }, [effectiveInspectorTab, inspectorTab, inspectorLayout.canMountSandbox, computerEnvDrawerOpen]);
+
+  // Probe sandbox reachability ONLY when current tenant/app policy explicitly allows Sandbox
+  useEffect(() => {
+    if (!inspectorLayout.sandboxAllowed || sandboxAutoEnabledRef.current) return;
+    let cancelled = false;
+    const ctrl = new AbortController();
+    void apiJson<{ sandbox?: { configured?: boolean; reachable?: boolean } }>('/api/tenant/sandbox/capabilities', {
+      signal: ctrl.signal,
+    })
+      .then((sbRes) => {
+        if (cancelled || ctrl.signal.aborted) return;
+        if (sbRes.ok && sbRes.data.sandbox?.configured && sbRes.data.sandbox?.reachable) {
+          sandboxAutoEnabledRef.current = true;
+          setAutonomousMode(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+    };
+  }, [inspectorLayout.sandboxAllowed, storageIdentity, activeAppId]);
 
   const [mountedKeepAlivePanels, setMountedKeepAlivePanels] = useState<MountedKeepAlivePanel[]>([]);
   const mountedKeepAliveRef = useRef<MountedKeepAlivePanel[]>([]);
@@ -570,7 +678,17 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   if (authGenRef.current.sig !== authGenSignature) {
     authGenRef.current = { sig: authGenSignature, gen: authGenRef.current.gen + 1 };
   }
-  const activePluginPanelId = inspectorTab.startsWith('panel:') ? inspectorTab.slice('panel:'.length) : null;
+  const activePluginPanelId = effectiveInspectorTab.startsWith('panel:')
+    ? effectiveInspectorTab.slice('panel:'.length)
+    : null;
+  const sandboxMountKey = buildSandboxMountKey({
+    tenantId: sessionInfo.session?.tenantId ?? 'anon',
+    principalId: currentPrincipalId || 'anon',
+    sessionId: selectedSessionId || '',
+    appId: activeAppId,
+    entitlementVersion: capabilityUiPolicy?.entitlement_version ?? 0,
+    authGen: authGenRef.current.gen,
+  });
   const currentSessionErased = Boolean(
     sessionDetail &&
       (sessionDetail.status === 'erased' || Boolean(sessionDetail.tombstone_digest)),
@@ -631,19 +749,21 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   // Intent-driven panel matching over minimal enum-only metadata (zero raw stdout/commands/secrets)
   const intentMatchedPluginPanel = useMemo(() => {
     if (authorizedPluginPanels.length === 0) return null;
-    const skillObj = activeSkillId ? studioConfig.skills.find((s) => s.id === activeSkillId) ?? null : null;
+    const skillObj = activeSkillId ? entitledSkills.find((s) => s.id === activeSkillId) ?? null : null;
     const artifactLangs = (sessionDetail?.messages ?? [])
       .flatMap((m) => (typeof m.content === 'string' ? [...m.content.matchAll(/```([a-zA-Z0-9_-]+)/g)].map((x) => x[1].toLowerCase()) : []))
       .slice(0, 16);
     const matchCtx = buildMinimalInspectorMatchContext({
       activeSkillCategory: skillObj?.category ?? null,
-      enabledCapabilityProfiles: retainSandbox ? ['veronica.sandbox.exec@1.0.0/exec-v1'] : [],
+      enabledCapabilityProfiles: inspectorLayout.sandboxAllowed
+        ? (capabilityUiPolicy?.allowed_sandbox_profiles ?? [])
+        : [],
       activeToolKinds: enabledTools,
       artifactMediaTypes: artifactLangs,
-      hasActiveLiveSession: Boolean(selectedSessionId && !currentSessionErased && retainSandbox),
+      hasActiveLiveSession: Boolean(selectedSessionId && !currentSessionErased && inspectorLayout.canMountSandbox && computerStatus.connected),
     });
     return selectIntentMatchedPanel(authorizedPluginPanels, matchCtx);
-  }, [authorizedPluginPanels, activeSkillId, retainSandbox, enabledTools, sessionDetail?.messages, selectedSessionId, currentSessionErased]);
+  }, [authorizedPluginPanels, activeSkillId, entitledSkills, inspectorLayout.sandboxAllowed, inspectorLayout.canMountSandbox, capabilityUiPolicy, computerStatus.connected, enabledTools, sessionDetail?.messages, selectedSessionId, currentSessionErased]);
 
   const lastAutoMatchedPanelRef = useRef<string | null>(null);
   useEffect(() => {
@@ -657,8 +777,8 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   }, [intentMatchedPluginPanel]);
 
   const activeSkill = useMemo<WorkspaceSkill | null>(
-    () => (activeSkillId ? studioConfig.skills.find((s) => s.id === activeSkillId) ?? null : null),
-    [activeSkillId],
+    () => (activeSkillId ? entitledSkills.find((s) => s.id === activeSkillId) ?? null : null),
+    [activeSkillId, entitledSkills],
   );
 
   const allArtifacts = useMemo(() => {
@@ -671,24 +791,14 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   const canReadModules = !sessionInfo.rbacEnabled || perms.has('module:read') || platformPerms.has('module:read');
 
   const loadSidebar = useCallback(async () => {
-    const [gRes, sRes, mRes, cRes, sbRes] = await Promise.all([
+    const [gRes, sRes, mRes, cRes] = await Promise.all([
       apiJson<{ grants?: GrantItem[] }>('/api/tenant/agent/grants'),
       apiJson<{ sessions?: SessionSummary[] }>('/api/tenant/agent/sessions'),
       canReadModules
         ? apiJson<{ modules?: ModuleItem[] }>('/api/tenant/modules')
         : Promise.resolve({ ok: false, status: 403, data: {} as { modules?: ModuleItem[] }, error: undefined }),
       apiJson<{ task_tags?: string[] }>('/api/tenant/routing/catalog'),
-      apiJson<{ sandbox?: { configured?: boolean; reachable?: boolean } }>('/api/tenant/sandbox/capabilities'),
     ]);
-    if (
-      !sandboxAutoEnabledRef.current &&
-      sbRes.ok &&
-      sbRes.data.sandbox?.configured &&
-      sbRes.data.sandbox?.reachable
-    ) {
-      sandboxAutoEnabledRef.current = true;
-      setAutonomousMode(true);
-    }
     if (gRes.ok && Array.isArray(gRes.data.grants)) {
       const ownGrants = currentPrincipalId
         ? gRes.data.grants.filter((g) => !g.principal_id || g.principal_id === currentPrincipalId)
@@ -817,6 +927,9 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
           typeof detRes.data.tombstone_digest === 'string' ? detRes.data.tombstone_digest : undefined,
         deleted_reason: typeof detRes.data.deleted_reason === 'string' ? detRes.data.deleted_reason : undefined,
       });
+      // P1-09: Sync activeAppId with the historical session's server-authoritative binding
+      const sessionAppId = typeof detRes.data.app_id === 'string' ? detRes.data.app_id : '';
+      setActiveAppId(sessionAppId);
     } else {
       setBannerError(detRes.error ?? 'Failed to load session');
     }
@@ -1314,6 +1427,119 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     setIntakeAnswers({});
   }, []);
 
+  const pendingUrlSkillRef = useRef<WorkspaceSkill | null>(null);
+  const requestedUrlSkillIdRef = useRef<string | null>(null);
+  const urlSkillHydratedRef = useRef(false);
+
+  // Hydrate `?app=<app_id>` and record `?skill=<id>` (deferred until capability policy is ready — P1-08)
+  useEffect(() => {
+    if (urlSkillHydratedRef.current || typeof window === 'undefined') return;
+    urlSkillHydratedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const requestedAppId = params.get('app')?.trim() || '';
+    if (requestedAppId) {
+      setActiveAppId(requestedAppId);
+      blankDraftModeRef.current = true;
+      setSelectedSessionId('');
+    }
+    const requestedSkillId = params.get('skill')?.trim();
+    if (!requestedSkillId) return;
+    requestedUrlSkillIdRef.current = requestedSkillId;
+    blankDraftModeRef.current = true;
+    setSelectedSessionId('');
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('skill');
+      window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+    } catch {
+      // ignore history API errors
+    }
+  }, []);
+
+  // Fetch tenant / application capability UI policy so Workspace strictly enforces entitlements (fail-closed)
+  useEffect(() => {
+    let cancelled = false;
+    const ctrl = new AbortController();
+    // P1-08/09: Synchronously clear stale policy & mark loading on identity or app scope change
+    setCapabilityPolicyStatus('loading');
+    setCapabilityUiPolicy(null);
+    const qs = activeAppId ? `?app_id=${encodeURIComponent(activeAppId)}` : '';
+    void apiJson<{
+      ui_policy?: CapabilityUiPolicy;
+    }>(`/api/tenant/capabilities/catalog${qs}`, { signal: ctrl.signal })
+      .then((res) => {
+        if (cancelled || ctrl.signal.aborted) return;
+        if (res.ok && res.data.ui_policy) {
+          const pol = res.data.ui_policy;
+          setCapabilityUiPolicy(pol);
+          setCapabilityPolicyStatus('ready');
+          const allowedSet = pol.enforced ? new Set(pol.allowed_ui_skills) : null;
+          setActiveSkillId((cur) => (cur && allowedSet && !allowedSet.has(cur) ? null : cur));
+          if (requestedUrlSkillIdRef.current) {
+            const reqId = requestedUrlSkillIdRef.current;
+            requestedUrlSkillIdRef.current = null;
+            const matched = studioConfig.skills.find(
+              (s) => s.id === reqId && (!allowedSet || allowedSet.has(s.id)),
+            );
+            if (matched) {
+              setActiveSkillId(matched.id);
+              setIntakeAnswers({});
+              if (matched.routingHint?.preferAutoRoute) {
+                setSelectedModel(AUTO_ROUTE_MODEL);
+              }
+              pendingUrlSkillRef.current = matched;
+              setTimeout(() => composerRef.current?.focus(), 0);
+            }
+          } else if (pol.default_ui_skill_id && (!allowedSet || allowedSet.has(pol.default_ui_skill_id))) {
+            setActiveSkillId((cur) => cur ?? pol.default_ui_skill_id);
+          }
+        } else {
+          setCapabilityUiPolicy(null);
+          setCapabilityPolicyStatus('error');
+          setActiveSkillId(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !ctrl.signal.aborted) {
+          setCapabilityUiPolicy(null);
+          setCapabilityPolicyStatus('error');
+          setActiveSkillId(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+    };
+  }, [storageIdentity, activeAppId]);
+
+  // Apply skill routing taskTag & admitted recommended tools once sidebar metadata arrives
+  useEffect(() => {
+    const pending = pendingUrlSkillRef.current;
+    if (!pending) return;
+    if (activeSkillId !== pending.id) {
+      pendingUrlSkillRef.current = null;
+      return;
+    }
+    const wantsTaskTag = Boolean(pending.routingHint?.taskTag);
+    const wantsTools = Boolean(pending.recommendedTools && pending.recommendedTools.length > 0);
+    if (wantsTaskTag && catalogTaskTags.length === 0 && wantsTools && admittedModules.length === 0) {
+      return;
+    }
+    if (pending.routingHint?.taskTag && catalogTaskTags.includes(pending.routingHint.taskTag)) {
+      setSelectedTaskTag(pending.routingHint.taskTag);
+    }
+    if (pending.recommendedTools && pending.recommendedTools.length > 0 && admittedModules.length > 0) {
+      const admittedKeys = new Set(admittedModules.map((m) => m.module_dir || m.module_id));
+      const matchingTools = pending.recommendedTools.filter((tk) => admittedKeys.has(tk));
+      if (matchingTools.length > 0) {
+        setEnabledTools((prev) => Array.from(new Set([...prev, ...matchingTools])));
+      }
+    }
+    if ((!wantsTaskTag || catalogTaskTags.length > 0) && (!wantsTools || admittedModules.length > 0)) {
+      pendingUrlSkillRef.current = null;
+    }
+  }, [activeSkillId, catalogTaskTags, admittedModules]);
+
   const toggleIntakeAnswer = useCallback((questionId: string, optionValue: string, multiSelect?: boolean) => {
     setIntakeAnswers((prev) => {
       const current = prev[questionId] ?? [];
@@ -1337,12 +1563,12 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
 
   const slashCandidates = useMemo(() => {
     if (slashQuery === null) return [];
-    return studioConfig.skills.filter(
+    return entitledSkills.filter(
       (s) =>
         s.slashCommand.startsWith(slashQuery) ||
         resolveLocalizedText(s.name, locale).toLowerCase().includes(slashQuery.slice(1)),
     );
-  }, [slashQuery, locale]);
+  }, [slashQuery, locale, entitledSkills]);
 
   useEffect(() => {
     setSlashSelectedIdx(0);
@@ -1353,8 +1579,9 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     if (activeSkill || slashQuery !== null) return [];
     const trimmed = prompt.trim();
     if (trimmed.length < 2 || dismissedIntentForPrompt === trimmed) return [];
-    return detectIntentSkills(studioConfig, trimmed, 2);
-  }, [activeSkill, slashQuery, prompt, dismissedIntentForPrompt]);
+    const allowedIds = new Set(entitledSkills.map((s) => s.id));
+    return detectIntentSkills(studioConfig, trimmed, 2).filter((s) => allowedIds.has(s.id));
+  }, [activeSkill, slashQuery, prompt, dismissedIntentForPrompt, entitledSkills]);
 
   const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
     setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
@@ -1367,13 +1594,15 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   const handleInspectStepInComputer = useCallback((step: ExecutionStepItem) => {
     setRightCanvasOpen(true);
     setMobileActivePane('sandbox');
-    setInspectorTab('screen');
-    setComputerFocusStep({
-      callId: step.callId,
-      toolName: step.toolName,
-      seq: ++focusStepSeqRef.current,
-    });
-  }, []);
+    setInspectorTab(resolveSafeInspectorTab('screen', inspectorLayout));
+    if (inspectorLayout.canMountSandbox) {
+      setComputerFocusStep({
+        callId: step.callId,
+        toolName: step.toolName,
+        seq: ++focusStepSeqRef.current,
+      });
+    }
+  }, [inspectorLayout]);
 
   const handleManualCompactContext = useCallback(async (dryRun = false) => {
     const sequence = loadSequence.current;
@@ -1467,9 +1696,10 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         body: {
           session_id: sid,
           grant_id: grantId,
+          ...(activeAppId ? { app_id: activeAppId } : {}),
           system_prompt:
             'You are a versatile enterprise workspace agent governed by Veronica. Each turn can have different capabilities. Only use tools explicitly provided in the current API request, through native function calling. Never emit tool syntax or simulated tool results in text. If no tools are provided, respond in natural language. If a request requires live data you cannot access, explain that limitation briefly and ask for the data or a screenshot. Never invent prices, timestamps or sources. ' +
-            (autonomousMode && approvalPolicy !== 'readonly'
+            (autonomousMode && approvalPolicy !== 'readonly' && inspectorLayout.sandboxAllowed
               ? 'When sandbox or planner tools (such as update_plan, sandbox_browser_open, sandbox_browser_snapshot, sandbox_browser_action, sandbox_exec, sandbox_python, sandbox_list_files, sandbox_read_file, sandbox_write_file, sandbox_ensure_capability) are provided, proactively use them to plan, browse, run code, inspect files, and verify results rather than refusing execution. ' +
                 'Use /mnt/user-data/workspace for drafts and scripts. Write final files to /mnt/user-data/outputs and call present_files. Describe files as delivered only after each is available. Recover exact revisions with artifact_lookup. When available use sandbox_view_image on published screenshots, repair defects and recheck. ' +
                 'Use 8–16 KiB UTF-8 per serialized JSON tool call (16 KiB file slice, 32 KiB absolute cap). Append using the returned sha256, or use sandbox_str_replace for a unique edit. Generate complex HTML/PPTX/XLSX via short sandbox_python scripts. ' +
@@ -1498,7 +1728,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       setSelectedSessionId(sid);
       return sid;
     },
-    [newSessionGrant, activeGrants, csrf, loadSidebar, t, autonomousMode, approvalPolicy],
+    [newSessionGrant, activeGrants, csrf, loadSidebar, t, autonomousMode, approvalPolicy, activeAppId, inspectorLayout.sandboxAllowed],
   );
 
   const handleStartNewChat = useCallback(() => {
@@ -1700,13 +1930,23 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                 }
               })(),
               ...(autonomousMode && approvalPolicy !== 'readonly'
-                ? { enable_sandbox_tools: true, enable_planner: true, max_steps: 24 }
+                ? {
+                    enable_sandbox_tools: inspectorLayout.sandboxAllowed,
+                    enable_planner: true,
+                    max_steps: 24,
+                  }
                 : {}),
               ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
                 ? {
                     tools: toolDefs,
                     allowed_tools: autonomousMode
-                      ? Array.from(new Set([...toolsList, ...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES]))
+                      ? Array.from(
+                          new Set([
+                            ...toolsList,
+                            ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                            ...BUILTIN_PLANNER_TOOL_NAMES,
+                          ]),
+                        )
                       : toolsList,
                   }
                 : {}),
@@ -2076,7 +2316,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 60);
       }
     },
-    [activeLeafId, approvalPolicy, autonomousMode, clearDraftKeys, compactingContext, csrf, currentGrant?.max_tokens_per_call, loadSelectedSession, loadSidebar, locale, storageIdentity, streaming, t, updatePrompt],
+    [activeLeafId, approvalPolicy, autonomousMode, clearDraftKeys, compactingContext, csrf, currentGrant?.max_tokens_per_call, inspectorLayout.sandboxAllowed, loadSelectedSession, loadSidebar, locale, storageIdentity, streaming, t, updatePrompt],
   );
 
   const dispatchTurn = useCallback(
@@ -2089,7 +2329,11 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         let resolvedSkill = overrideSkill !== undefined ? overrideSkill : activeSkill;
         let effectiveIntake = intakeAnswers;
         let userBody = trimmed;
-        const slashMatch = matchSkillBySlashCommand(studioConfig, trimmed);
+        const rawSlashMatch = matchSkillBySlashCommand(studioConfig, trimmed);
+        const slashMatch =
+          rawSlashMatch && entitledSkills.some((s) => s.id === rawSlashMatch.skill.id)
+            ? rawSlashMatch
+            : null;
         if (slashMatch) {
           if (slashMatch.skill.id !== activeSkill?.id) {
             effectiveIntake = {};
@@ -2101,8 +2345,14 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         }
 
         const continuing = /^(继续|续写|continue\b)/i.test(userBody.trim());
+        const customSkillNote = resolvedSkill
+          ? loadSkillCustomNote(sessionInfo.session?.tenantId ?? '', currentPrincipalId, resolvedSkill.id)
+          : '';
         const finalPrompt = resolvedSkill
-          ? buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale)
+          ? [
+              buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale),
+              customSkillNote ? `\n\n[User Custom Preferences for ${resolvedSkill.slashCommand}]\n${customSkillNote}` : '',
+            ].join('')
           : userBody;
 
         const model =
@@ -2118,7 +2368,12 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         const effectiveAutonomous = approvalPolicy !== 'readonly' && autonomousMode;
         const candidateTools = Array.from(new Set([
           ...effectiveTools,
-          ...(effectiveAutonomous ? [...BUILTIN_SANDBOX_TOOL_NAMES, ...BUILTIN_PLANNER_TOOL_NAMES] : []),
+          ...(effectiveAutonomous
+            ? [
+                ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                ...BUILTIN_PLANNER_TOOL_NAMES,
+              ]
+            : []),
         ]));
         const gatedTools =
           approvalPolicy === 'auto'
@@ -2162,6 +2417,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       pendingHitl,
       canExecute,
       activeSkill,
+      entitledSkills,
       activateSkill,
       locale,
       selectedSessionId,
@@ -2435,18 +2691,13 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             <div className="flex items-center gap-1">
               <SidebarMenu className="flex-1">
                 <SidebarMenuItem>
-                  <SidebarMenuButton isActive={leftRailTab === 'sessions'} onClick={() => setLeftRailTab('sessions')}>
+                  <SidebarMenuButton isActive>
                     <MessageCircle /><span>{t('workspace.sessions')}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                  <SidebarMenuButton isActive={leftRailTab === 'skills'} onClick={() => setLeftRailTab('skills')}>
-                    <LayoutGrid /><span>{t('workspace.skillsHubTab', { count: studioConfig.skills.length })}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
                   <SidebarMenuButton asChild>
-                    <Link href="/capabilities">
+                    <Link href={activeAppId ? `/capabilities?app=${encodeURIComponent(activeAppId)}` : '/capabilities'}>
                       <Blocks /><span>{t('shell.nav.capabilities')}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -2466,124 +2717,110 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             </div>
           </SidebarHeader>
 
-          {leftRailTab === 'sessions' ? (
-            <>
-              {canExecute && (
-                <div className="space-y-1.5 px-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={streaming}
-                    onClick={() => {
-                      handleStartNewChat();
-                      setMobileLeftDrawerOpen(false);
-                      setMobileActivePane('chat');
-                    }}
-                    className="h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-[13px] font-medium"
-                  >
-                    <Plus className="size-3.5" />
-                    {t('workspace.newChatButton')}
-                  </Button>
-                  {activeGrants.length > 1 && (
-                    <NativeSelect
-                      value={newSessionGrant}
-                      onChange={(e) => setNewSessionGrant(e.target.value)}
-                      className="h-7 w-full font-mono text-[11px]"
-                    >
-                      <option value="">{t('workspace.selectGrant')}</option>
-                      {activeGrants.map((g) => {
-                        const rem = g.remaining_tokens ?? g.budget_token_limit;
-                        const compactRem = rem >= 1000 ? `${Math.round(rem / 1000)}k` : String(rem);
-                        return (
-                          <option key={g.grant_id} value={g.grant_id}>
-                            {g.grant_id} ({compactRem})
-                          </option>
-                        );
-                      })}
-                    </NativeSelect>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
-                  <SidebarInput
-                    aria-label={t('workspace.filterSessions')}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('workspace.filterSessions')}
-                    className="h-8 pl-8 text-xs"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-                  onClick={() => void loadSidebar()}
-                  title={t('workspace.refreshSessions')}
-                  aria-label={t('workspace.refreshSessions')}
+          {canExecute && (
+            <div className="space-y-1.5 px-1">
+              <Button
+                type="button"
+                size="sm"
+                disabled={streaming}
+                onClick={() => {
+                  handleStartNewChat();
+                  setMobileLeftDrawerOpen(false);
+                  setMobileActivePane('chat');
+                }}
+                className="h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-[13px] font-medium"
+              >
+                <Plus className="size-3.5" />
+                {t('workspace.newChatButton')}
+              </Button>
+              {activeGrants.length > 1 && (
+                <NativeSelect
+                  value={newSessionGrant}
+                  onChange={(e) => setNewSessionGrant(e.target.value)}
+                  className="h-7 w-full font-mono text-[11px]"
                 >
-                  <RefreshCw className="size-3.5" />
-                </Button>
-              </div>
-
-              <SidebarContent className="px-1">
-                <div className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
-                  {locale === 'zh-CN' ? '历史对话' : 'Conversations'}
-                </div>
-                {filteredSessions.length === 0 ? (
-                  <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-                    {t('workspace.noSessions')}
-                  </div>
-                ) : (
-                  <SidebarMenu>{filteredSessions.map((s) => {
-                    const selected = s.session_id === selectedSessionId;
-                    const erased = s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
-                    const displayTitle = sessionTitles[s.session_id] || s.session_id;
+                  <option value="">{t('workspace.selectGrant')}</option>
+                  {activeGrants.map((g) => {
+                    const rem = g.remaining_tokens ?? g.budget_token_limit;
+                    const compactRem = rem >= 1000 ? `${Math.round(rem / 1000)}k` : String(rem);
                     return (
-                      <SidebarMenuItem key={s.session_id}>
-                        <SidebarMenuButton
-                          isActive={selected}
-                          aria-current={selected ? 'page' : undefined}
-                          disabled={streaming || compactingContext}
-                          title={`${displayTitle}\n${s.session_id} · ${s.grant_id ?? '--'} · v${s.version ?? 1}`}
-                          className="h-9 cursor-pointer gap-2.5 text-[13px]"
-                          onClick={() => {
-                            blankDraftModeRef.current = false;
-                            setSelectedSessionId(s.session_id);
-                            setMobileLeftDrawerOpen(false);
-                          }}
-                        >
-                          <MessageCircle className="shrink-0 text-muted-foreground" />
-                          <span className="truncate">{displayTitle}{erased && ` · ${t('common.erased')}`}</span>
-                        </SidebarMenuButton>
-                        {!erased && canExecute && (
-                          <SidebarMenuAction showOnHover disabled={streaming || compactingContext}
-                            className="cursor-pointer text-muted-foreground hover:text-destructive"
-                            onClick={() => void handleEraseSession(s.session_id)}
-                            aria-label={`${t('workspace.eraseTooltip')} ${s.session_id}`} title={t('workspace.eraseTooltip')}>
-                            <Trash2 className="size-3.5" strokeWidth={1.75} />
-                          </SidebarMenuAction>
-                        )}
-                      </SidebarMenuItem>
+                      <option key={g.grant_id} value={g.grant_id}>
+                        {g.grant_id} ({compactRem})
+                      </option>
                     );
-                  })}</SidebarMenu>
-                )}
-              </SidebarContent>
-            </>
-          ) : (
-            <div className="workspace-fade min-h-0 flex-1 overflow-y-auto pr-0.5">
-              <SkillHubSidebar
-                skills={studioConfig.skills}
-                activeSkillId={activeSkillId}
-                locale={locale}
-                onSelectSkill={activateSkill}
-                onClearSkill={clearSkill}
-              />
+                  })}
+                </NativeSelect>
+              )}
             </div>
           )}
+
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
+              <SidebarInput
+                aria-label={t('workspace.filterSessions')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('workspace.filterSessions')}
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+              onClick={() => void loadSidebar()}
+              title={t('workspace.refreshSessions')}
+              aria-label={t('workspace.refreshSessions')}
+            >
+              <RefreshCw className="size-3.5" />
+            </Button>
+          </div>
+
+          <SidebarContent className="px-1">
+            <div className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+              {locale === 'zh-CN' ? '历史对话' : 'Conversations'}
+            </div>
+            {filteredSessions.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                {t('workspace.noSessions')}
+              </div>
+            ) : (
+              <SidebarMenu>{filteredSessions.map((s) => {
+                const selected = s.session_id === selectedSessionId;
+                const erased = s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
+                const displayTitle = sessionTitles[s.session_id] || s.session_id;
+                return (
+                  <SidebarMenuItem key={s.session_id}>
+                    <SidebarMenuButton
+                      isActive={selected}
+                      aria-current={selected ? 'page' : undefined}
+                      disabled={streaming || compactingContext}
+                      title={`${displayTitle}\n${s.session_id} · ${s.grant_id ?? '--'} · v${s.version ?? 1}`}
+                      className="h-9 cursor-pointer gap-2.5 text-[13px]"
+                      onClick={() => {
+                        blankDraftModeRef.current = false;
+                        setSelectedSessionId(s.session_id);
+                        setMobileLeftDrawerOpen(false);
+                      }}
+                    >
+                      <MessageCircle className="shrink-0 text-muted-foreground" />
+                      <span className="truncate">{displayTitle}{erased && ` · ${t('common.erased')}`}</span>
+                    </SidebarMenuButton>
+                    {!erased && canExecute && (
+                      <SidebarMenuAction showOnHover disabled={streaming || compactingContext}
+                        className="cursor-pointer text-muted-foreground hover:text-destructive"
+                        onClick={() => void handleEraseSession(s.session_id)}
+                        aria-label={`${t('workspace.eraseTooltip')} ${s.session_id}`} title={t('workspace.eraseTooltip')}>
+                        <Trash2 className="size-3.5" strokeWidth={1.75} />
+                      </SidebarMenuAction>
+                    )}
+                  </SidebarMenuItem>
+                );
+              })}</SidebarMenu>
+            )}
+          </SidebarContent>
 
           <SidebarFooter className="mt-auto border-t border-sidebar-border/60 px-1 pt-2 pb-0.5">
             <UserAccountMenu
@@ -2650,6 +2887,13 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
               />
               <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
               <span className="hidden shrink-0 text-sm text-muted-foreground @[560px]:inline">{t('workspace.sessions')}</span>
+              {activeAppId && (
+                <Badge variant="secondary" className="hidden shrink-0 text-[10px] @[480px]:inline-flex">
+                  {t('capabilities.appScopeBadge', {
+                    name: capabilityUiPolicy?.application?.display_name || activeAppId,
+                  })}
+                </Badge>
+              )}
               <span aria-hidden="true" className="hidden text-muted-foreground/60 @[560px]:inline">/</span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -2982,8 +3226,12 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                 )}
                 {showLaunchpad && (
                   <SkillLaunchpad
-                    skills={studioConfig.skills}
-                    pluginCount={studioConfig.plugins.length}
+                    skills={entitledSkills}
+                    pluginCount={
+                      capabilityUiPolicy?.enforced
+                        ? studioConfig.plugins.filter((p) => capabilityUiPolicy.allowed_ui_extensions.includes(p.id)).length
+                        : studioConfig.plugins.length
+                    }
                     activeSkillId={activeSkillId}
                     hasSession={Boolean(selectedSessionId)}
                     canExecute={canExecute}
@@ -3653,46 +3901,66 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                 <MessageCircle className="size-3.5" />
                 <span>{locale === 'zh-CN' ? '对话' : 'Chat'}</span>
               </Button>
-              <div className="flex shrink-0 items-center gap-1.5" title={t('workspace.computer.windowTitle')}>
-                <span
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    computerStatus.humanControl
-                      ? 'animate-pulse bg-amber-500'
-                      : computerStatus.attached
-                        ? 'bg-emerald-500'
-                        : computerStatus.connected
-                          ? 'bg-sky-500/80'
-                          : 'bg-zinc-500',
-                  )}
-                />
+              <div className="flex shrink-0 items-center gap-1.5" title={t('workspace.canvas.title')}>
+                {inspectorLayout.canMountSandbox && (
+                  <span
+                    className={cn(
+                      'size-2 shrink-0 rounded-full',
+                      computerStatus.humanControl
+                        ? 'animate-pulse bg-amber-500'
+                        : computerStatus.attached
+                          ? 'bg-emerald-500'
+                          : computerStatus.connected
+                            ? 'bg-sky-500/80'
+                            : 'bg-zinc-500',
+                    )}
+                  />
+                )}
                 <span className="hidden whitespace-nowrap text-xs font-semibold tracking-tight text-foreground @[395px]:inline">
-                  {t('workspace.computer.windowTitle')}
+                  {t('workspace.canvas.title')}
                 </span>
               </div>
 
-              {/* Left-Aligned Segmented Tabs (matches left sidebar style, narrow-width scroll-safe) */}
+              {/* Capability-Driven Segmented Tabs (Sandbox panels appear ONLY when entitled) */}
               <div
                 role="tablist"
-                aria-label={t('workspace.computer.windowTitle')}
+                aria-label={t('workspace.canvas.title')}
                 className="inline-flex min-w-0 items-center overflow-x-auto rounded-lg border bg-muted/60 p-0.5 text-[11px]"
               >
-                {(
-                  [
-                    { id: 'screen', icon: Monitor, label: t('workspace.computer.tabScreen'), count: 0 },
-                    { id: 'files', icon: FolderOpen, label: t('workspace.computer.tabFiles'), count: 0 },
-                    { id: 'artifacts', icon: FileCode2, label: t('workspace.computer.tabArtifacts'), count: deliveries.length },
-                  ] as const
-                ).map((tab) => {
-                  const Icon = tab.icon;
-                  const active = inspectorTab === tab.id;
+                {inspectorLayout.primaryTabs.map((tabId) => {
+                  const active = effectiveInspectorTab === tabId;
+                  let Icon: React.ComponentType<{ className?: string }> = FileCode2;
+                  let label = '';
+                  let count = 0;
+                  if (tabId === 'screen') {
+                    Icon = Monitor;
+                    label = t('workspace.computer.tabScreen');
+                  } else if (tabId === 'files') {
+                    Icon = FolderOpen;
+                    label = t('workspace.computer.tabFiles');
+                  } else if (tabId === 'artifacts') {
+                    Icon = FileCode2;
+                    label = t('workspace.computer.tabArtifacts');
+                    count = deliveries.length;
+                  } else if (tabId === 'tools') {
+                    Icon = Wrench;
+                    label = t('workspace.tab.tools', { count: displayToolCards.length });
+                  } else if (tabId === 'tree') {
+                    Icon = GitBranch;
+                    label = t('workspace.tab.tree');
+                  } else if (tabId.startsWith('panel:')) {
+                    Icon = Layers2;
+                    const pid = tabId.slice('panel:'.length);
+                    const panel = authorizedPluginPanels.find((p) => p.id === pid);
+                    label = resolveLocalizedText(panel?.label ?? pid, locale);
+                  }
                   return (
                     <button
-                      key={tab.id}
+                      key={tabId}
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setInspectorTab(tab.id)}
+                      onClick={() => setInspectorTab(tabId)}
                       className={cn(
                         'inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 font-medium transition-colors',
                         active
@@ -3701,9 +3969,9 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                       )}
                     >
                       <Icon className="hidden size-3.5 shrink-0 @[445px]:inline-block" />
-                      <span>{tab.label}</span>
-                      {tab.count > 0 && (
-                        <span className="font-mono text-[10px] opacity-75">({tab.count})</span>
+                      <span>{label}</span>
+                      {count > 0 && (
+                        <span className="font-mono text-[10px] opacity-75">({count})</span>
                       )}
                     </button>
                   );
@@ -3711,27 +3979,29 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
               </div>
             </div>
 
-            {/* Right Window Controls: Environment, Expand, More (Tools / Tree / Plugins) */}
+            {/* Right Window Controls: Conditional Sandbox Env, Expand, Overflow More Menu */}
             <div className="flex shrink-0 items-center gap-0.5">
-              <Button
-                type="button"
-                data-sandbox-env-trigger="true"
-                variant={computerEnvDrawerOpen ? 'secondary' : 'ghost'}
-                size="icon-sm"
-                className="size-7"
-                title={t('workspace.sandbox.envSettings')}
-                aria-label={t('workspace.sandbox.envSettings')}
-                onClick={() => {
-                  if (inspectorTab !== 'screen' && inspectorTab !== 'files') {
-                    setInspectorTab('screen');
-                    setComputerEnvDrawerOpen(true);
-                  } else {
-                    setComputerEnvDrawerOpen((v) => !v);
-                  }
-                }}
-              >
-                <Settings2 className="size-3.5" />
-              </Button>
+              {inspectorLayout.canMountSandbox && (
+                <Button
+                  type="button"
+                  data-sandbox-env-trigger="true"
+                  variant={computerEnvDrawerOpen ? 'secondary' : 'ghost'}
+                  size="icon-sm"
+                  className="size-7"
+                  title={t('workspace.sandbox.envSettings')}
+                  aria-label={t('workspace.sandbox.envSettings')}
+                  onClick={() => {
+                    if (effectiveInspectorTab !== 'screen' && effectiveInspectorTab !== 'files') {
+                      setInspectorTab(inspectorLayout.canMountScreen ? 'screen' : 'files');
+                      setComputerEnvDrawerOpen(true);
+                    } else {
+                      setComputerEnvDrawerOpen((v) => !v);
+                    }
+                  }}
+                >
+                  <Settings2 className="size-3.5" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant={rightCanvasExpanded ? 'secondary' : 'ghost'}
@@ -3750,107 +4020,121 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                   <Maximize className="size-3.5" />
                 )}
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={
-                      inspectorTab === 'tools' || inspectorTab === 'tree' || inspectorTab.startsWith('panel:')
-                        ? 'secondary'
-                        : 'ghost'
-                    }
-                    size="icon-sm"
-                    className="size-7"
-                    title={t('workspace.computer.moreMenu')}
-                    aria-label={t('workspace.computer.moreMenu')}
-                  >
-                    <MoreHorizontal className="size-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => setInspectorTab('tools')}>
-                    <Wrench className="size-3.5 text-muted-foreground" />
-                    <span className="flex-1">{t('workspace.tab.tools', { count: displayToolCards.length })}</span>
-                    {inspectorTab === 'tools' && <Check className="size-3.5" />}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setInspectorTab('tree')}>
-                    <GitBranch className="size-3.5 text-muted-foreground" />
-                    <span className="flex-1">{t('workspace.tab.tree')}</span>
-                    {inspectorTab === 'tree' && <Check className="size-3.5" />}
-                  </DropdownMenuItem>
-                  {authorizedPluginPanels.length > 0 && <DropdownMenuSeparator />}
-                  {authorizedPluginPanels.map((panel) => {
-                    const val = `panel:${panel.id}`;
-                    return (
-                      <DropdownMenuItem key={panel.id} onClick={() => setInspectorTab(val)}>
-                        <span className="flex-1 truncate">{resolveLocalizedText(panel.label, locale)}</span>
-                        {inspectorTab === val && <Check className="size-3.5 shrink-0" />}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {inspectorLayout.overflowTabs.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={inspectorLayout.overflowTabs.includes(effectiveInspectorTab) ? 'secondary' : 'ghost'}
+                      size="icon-sm"
+                      className="size-7"
+                      title={t('workspace.computer.moreMenu')}
+                      aria-label={t('workspace.computer.moreMenu')}
+                    >
+                      <MoreHorizontal className="size-3.5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    {inspectorLayout.overflowTabs.map((tabId) => {
+                      if (tabId === 'tools') {
+                        return (
+                          <DropdownMenuItem key={tabId} onClick={() => setInspectorTab('tools')}>
+                            <Wrench className="size-3.5 text-muted-foreground" />
+                            <span className="flex-1">{t('workspace.tab.tools', { count: displayToolCards.length })}</span>
+                            {effectiveInspectorTab === 'tools' && <Check className="size-3.5" />}
+                          </DropdownMenuItem>
+                        );
+                      }
+                      if (tabId === 'tree') {
+                        return (
+                          <DropdownMenuItem key={tabId} onClick={() => setInspectorTab('tree')}>
+                            <GitBranch className="size-3.5 text-muted-foreground" />
+                            <span className="flex-1">{t('workspace.tab.tree')}</span>
+                            {effectiveInspectorTab === 'tree' && <Check className="size-3.5" />}
+                          </DropdownMenuItem>
+                        );
+                      }
+                      if (tabId.startsWith('panel:')) {
+                        const pid = tabId.slice('panel:'.length);
+                        const panel = authorizedPluginPanels.find((p) => p.id === pid);
+                        if (!panel) return null;
+                        return (
+                          <DropdownMenuItem key={tabId} onClick={() => setInspectorTab(tabId)}>
+                            <span className="flex-1 truncate">{resolveLocalizedText(panel.label, locale)}</span>
+                            {effectiveInspectorTab === tabId && <Check className="size-3.5 shrink-0" />}
+                          </DropdownMenuItem>
+                        );
+                      }
+                      return null;
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
-          {/* Secondary View Sub-bar (when viewing Tools / Branch Tree / Plugin Panel from More menu) */}
-          {(inspectorTab === 'tools' || inspectorTab === 'tree' || inspectorTab.startsWith('panel:')) && (
+          {/* Secondary View Sub-bar (only when viewing an overflow tab from More menu) */}
+          {inspectorLayout.overflowTabs.includes(effectiveInspectorTab) && (
             <div className="flex shrink-0 items-center justify-between border-b bg-muted/15 px-3 py-1.5 text-[11px]">
               <span className="font-medium text-foreground">
-                {inspectorTab === 'tools'
+                {effectiveInspectorTab === 'tools'
                   ? t('workspace.tab.tools', { count: displayToolCards.length })
-                  : inspectorTab === 'tree'
+                  : effectiveInspectorTab === 'tree'
                     ? t('workspace.tab.tree')
                     : resolveLocalizedText(
-                        authorizedPluginPanels.find((p) => `panel:${p.id}` === inspectorTab)?.label ?? '',
+                        authorizedPluginPanels.find((p) => `panel:${p.id}` === effectiveInspectorTab)?.label ?? '',
                         locale,
                       )}
               </span>
               <button
                 type="button"
-                onClick={() => setInspectorTab('screen')}
+                onClick={() => setInspectorTab(inspectorLayout.defaultTab)}
                 className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <ArrowLeft className="size-3" />
-                {t('workspace.computer.backToComputer')}
+                {t('workspace.canvas.backToDefault')}
               </button>
             </div>
           )}
 
-          {/* Keep SandboxPanel mounted across surface switches so live PTY/WebRTC sessions never disconnect */}
-          <div
-            className={cn(
-              'flex min-h-0 flex-1 flex-col overflow-hidden',
-              inspectorTab !== 'screen' && inspectorTab !== 'files' && 'hidden',
-            )}
-          >
-            <SandboxPanel
-              key={selectedSessionId ?? 'no-session'}
-              sessionId={selectedSessionId}
-              csrfToken={csrf}
-              canExecute={canExecute}
-              isErased={Boolean(sessionDetail?.tombstone_digest)}
-              activeSkill={activeSkill}
-              refreshTrigger={sandboxRefreshKey}
-              activeSurface={inspectorTab === 'files' ? 'files' : 'screen'}
-              onRequestSurfaceChange={(surface) => setInspectorTab(surface)}
-              showEnvDrawer={computerEnvDrawerOpen}
-              onToggleEnvDrawer={setComputerEnvDrawerOpen}
-              focusStep={computerFocusStep}
-              liveAction={liveHudAction}
-              agentStreaming={streaming}
-              onEnsureSession={() => createSessionOnDemand()}
-              onSandboxMutated={() => setSandboxRefreshKey((k) => k + 1)}
-              onSandboxError={(msg) => setBannerError(msg)}
-              onControlReleased={() => {
-                setHumanControlBlocked(false);
-                setBannerError(null);
-              }}
-              onStatusSummary={setComputerStatus}
-            />
-          </div>
+          {/* SandboxPanel mounts ONLY when entitled & authorized — zero DOM and zero polling in zero-sandbox apps */}
+          {inspectorLayout.canMountSandbox && (
+            <div
+              className={cn(
+                'flex min-h-0 flex-1 flex-col overflow-hidden',
+                effectiveInspectorTab !== 'screen' && effectiveInspectorTab !== 'files' && 'hidden',
+              )}
+            >
+              <SandboxPanel
+                key={sandboxMountKey}
+                sessionId={selectedSessionId}
+                csrfToken={csrf}
+                canExecute={canExecute}
+                isErased={Boolean(sessionDetail?.tombstone_digest)}
+                activeSkill={activeSkill}
+                refreshTrigger={sandboxRefreshKey}
+                activeSurface={
+                  effectiveInspectorTab === 'files' || !inspectorLayout.canMountScreen ? 'files' : 'screen'
+                }
+                onRequestSurfaceChange={(surface) => setInspectorTab(resolveSafeInspectorTab(surface, inspectorLayout))}
+                showEnvDrawer={computerEnvDrawerOpen}
+                onToggleEnvDrawer={setComputerEnvDrawerOpen}
+                focusStep={computerFocusStep}
+                liveAction={liveHudAction}
+                agentStreaming={streaming}
+                onEnsureSession={() => createSessionOnDemand()}
+                onSandboxMutated={() => setSandboxRefreshKey((k) => k + 1)}
+                onSandboxError={(msg) => setBannerError(msg)}
+                onControlReleased={() => {
+                  setHumanControlBlocked(false);
+                  setBannerError(null);
+                }}
+                onStatusSummary={setComputerStatus}
+              />
+            </div>
+          )}
 
-          {inspectorTab === 'artifacts' && (
+          {effectiveInspectorTab === 'artifacts' && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
               <ArtifactsPanel
                 session={selectedSessionId}
@@ -3862,7 +4146,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             </div>
           )}
 
-          {inspectorTab === 'tools' && (
+          {effectiveInspectorTab === 'tools' && (
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               <div className="space-y-2">
                 {displayToolCards.length === 0 ? (
@@ -3871,7 +4155,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                   </div>
                 ) : (
                   displayToolCards.map((card) => {
-                    const customRenderer = resolveToolResultRenderer(studioConfig, card.toolName, card.payload);
+                    const customRenderer = resolveToolResultRenderer(authorizedRendererConfig, card.toolName, card.payload);
                     const human = formatToolResultHuman(card.toolName, card.payload, locale);
                     const badgeText =
                       card.status === 'calling'
@@ -3923,7 +4207,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             </div>
           )}
 
-          {inspectorTab === 'tree' && (
+          {effectiveInspectorTab === 'tree' && (
             <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
               <div className="flex shrink-0 items-center justify-between">
                 <span className="font-mono text-[11px] text-muted-foreground">
@@ -3951,7 +4235,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
           )}
 
           {authorizedPluginPanels.map((panel) => {
-            const isActive = inspectorTab === `panel:${panel.id}`;
+            const isActive = effectiveInspectorTab === `panel:${panel.id}`;
             if (panel.keepAlive) {
               const keepAliveEntry = mountedKeepAlivePanels.find((m) => m.panelId === panel.id);
               // P1-10: Synchronously verify exact scope key before rendering so stale instances NEVER see a new sessionId!

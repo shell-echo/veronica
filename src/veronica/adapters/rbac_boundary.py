@@ -39,6 +39,8 @@ ALL_PLATFORM_PERMISSIONS: FrozenSet[str] = frozenset((
     'platform:health:read',
     'platform:provider:read',
     'platform:provider:write',
+    'platform:capability:read',
+    'platform:capability:write',
 ))
 
 PLATFORM_ROLES: Mapping[str, FrozenSet[str]] = {
@@ -50,6 +52,7 @@ PLATFORM_ROLES: Mapping[str, FrozenSet[str]] = {
         'platform:audit:read',
         'platform:health:read',
         'platform:provider:read',
+        'platform:capability:read',
     )),
     'budget_recovery_operator': frozenset((
         'platform:tenant:read',
@@ -90,6 +93,8 @@ ALL_RBAC_PERMISSIONS: FrozenSet[str] = frozenset((
     'sandbox:takeover',
     'sandbox:web_preview:view',
     'sandbox:web_preview:interact',
+    'application:read',
+    'application:manage',
 ))
 
 RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
@@ -101,6 +106,7 @@ RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
         'agent:grant:read',
         'agent:audit',
         'sandbox:catalog:discover',
+        'application:read',
     )),
     'workorder_operator': frozenset((
         'workorder:read',
@@ -124,6 +130,7 @@ RBAC_ROLES: Mapping[str, FrozenSet[str]] = {
         'sandbox:files:write',
         'sandbox:observe',
         'sandbox:takeover',
+        'application:read',
     )),
     'tenant_admin': ALL_RBAC_PERMISSIONS,
 }

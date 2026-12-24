@@ -2,9 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { WorkspaceInspectorPanel } from '../plugins/registry.ts';
 import {
+  SANDBOX_FILES_PROFILE_REF,
+  SANDBOX_OBSERVATION_PROFILE_REF,
   buildMinimalInspectorMatchContext,
+  buildSandboxMountKey,
   reconcileKeepAlivePanels,
+  resolveSafeInspectorTab,
+  resolveWorkspaceInspectorLayout,
   selectIntentMatchedPanel,
+  type CapabilityUiPolicy,
   type MountedKeepAlivePanel,
 } from '../lib/workspace/inspectorPanels.ts';
 
@@ -113,4 +119,100 @@ test('Keep-alive panel survives tab switch within same session and immediately e
   });
   assert.equal(res.mounted.length, 0);
   assert.deepEqual(res.evictedPanelIds, ['live-preview']);
+});
+
+function makePolicy(overrides: Partial<CapabilityUiPolicy> = {}): CapabilityUiPolicy {
+  return {
+    enforced: true,
+    entitlement_version: 1,
+    sandbox_enabled: false,
+    allowed_sandbox_profiles: [],
+    max_sandbox_connections: 0,
+    allow_tenant_custom_modules: false,
+    allowed_ui_skills: [],
+    default_ui_skill_id: null,
+    allowed_ui_extensions: [],
+    default_sandbox_connection_id: null,
+    application: null,
+    ...overrides,
+  };
+}
+
+test('Workspace Canvas layout fails closed while loading/error and omits Sandbox tabs for zero-sandbox apps', () => {
+  const flutterPanel = makePanel('flutter-preview', { placement: 'primary' });
+
+  // Loading / error -> fail closed, never mount Sandbox
+  const loadingLayout = resolveWorkspaceInspectorLayout({
+    policyStatus: 'loading',
+    uiPolicy: makePolicy({ sandbox_enabled: true, allowed_sandbox_profiles: [SANDBOX_OBSERVATION_PROFILE_REF] }),
+    authorizedPluginPanels: [],
+  });
+  assert.equal(loadingLayout.canMountSandbox, false);
+  assert.deepEqual(loadingLayout.primaryTabs, ['artifacts', 'tools', 'tree']);
+  assert.equal(loadingLayout.defaultTab, 'artifacts');
+  assert.equal(resolveSafeInspectorTab('screen', loadingLayout), 'artifacts');
+
+  // Zero-sandbox app (readonly-analyst) with an authorized primary plugin panel
+  const zeroSbxLayout = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: makePolicy({ sandbox_enabled: false }),
+    authorizedPluginPanels: [flutterPanel],
+  });
+  assert.equal(zeroSbxLayout.canMountSandbox, false);
+  assert.equal(zeroSbxLayout.canMountScreen, false);
+  assert.equal(zeroSbxLayout.canMountFiles, false);
+  assert.deepEqual(zeroSbxLayout.primaryTabs, ['artifacts', 'tools', 'tree', 'panel:flutter-preview']);
+  assert.equal(resolveSafeInspectorTab('files', zeroSbxLayout), 'artifacts');
+  assert.equal(resolveSafeInspectorTab('panel:flutter-preview', zeroSbxLayout), 'panel:flutter-preview');
+});
+
+test('Workspace Canvas layout separates files-only vs full sandbox profiles and derives isolated mount keys', () => {
+  // Files-only sandbox -> mounts Files, never mounts Screen
+  const filesOnly = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: makePolicy({
+      sandbox_enabled: true,
+      allowed_sandbox_profiles: [SANDBOX_FILES_PROFILE_REF],
+    }),
+    authorizedPluginPanels: [],
+  });
+  assert.equal(filesOnly.canMountSandbox, true);
+  assert.equal(filesOnly.canMountScreen, false);
+  assert.equal(filesOnly.canMountFiles, true);
+  assert.deepEqual(filesOnly.primaryTabs, ['files', 'artifacts', 'tools']);
+  assert.equal(filesOnly.defaultTab, 'files');
+  assert.equal(resolveSafeInspectorTab('screen', filesOnly), 'files');
+
+  // Full sandbox (observation + files) -> Screen, Files, Artifacts
+  const fullSbx = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: makePolicy({
+      sandbox_enabled: true,
+      allowed_sandbox_profiles: [SANDBOX_OBSERVATION_PROFILE_REF, SANDBOX_FILES_PROFILE_REF],
+    }),
+    authorizedPluginPanels: [],
+  });
+  assert.equal(fullSbx.canMountScreen, true);
+  assert.equal(fullSbx.canMountFiles, true);
+  assert.deepEqual(fullSbx.primaryTabs, ['screen', 'files', 'artifacts']);
+  assert.equal(fullSbx.defaultTab, 'screen');
+
+  // Mount key changes on app or entitlement version change
+  const k1 = buildSandboxMountKey({
+    tenantId: 'acme',
+    principalId: 'alice',
+    sessionId: 's1',
+    appId: 'dev-copilot',
+    entitlementVersion: 1,
+    authGen: 1,
+  });
+  const k2 = buildSandboxMountKey({
+    tenantId: 'acme',
+    principalId: 'alice',
+    sessionId: 's1',
+    appId: 'readonly-analyst',
+    entitlementVersion: 1,
+    authGen: 1,
+  });
+  assert.notEqual(k1, k2);
 });

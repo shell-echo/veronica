@@ -148,6 +148,8 @@ export interface WorkspaceInspectorPanel {
   label: LocalizedText;
   /** Required tenant or platform permission key to mount this panel (fail-closed). */
   permission: string;
+  /** Slot placement inside Workspace Canvas; defaults to `'overflow'`. */
+  placement?: 'primary' | 'overflow';
   /** Optional priority matcher over minimal enum metadata only (no raw secrets/stdout). */
   match?: (ctx: WorkspaceInspectorMatchContext) => number;
   /** Keep panel alive across tab switches within the exact same (tenant, principal, session, bindingRev, authGen). */

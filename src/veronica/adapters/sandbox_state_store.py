@@ -126,6 +126,7 @@ class SandboxStateStorePort(Protocol):
         approved_profiles: Sequence[str],
         expected_version: Optional[int] = None,
         state: str = 'draft',
+        max_connections: Optional[int] = None,
     ) -> Dict[str, Any]: ...
 
     def transition_connection_state(
@@ -644,6 +645,7 @@ class SqliteSandboxStateStore:
         approved_profiles: Sequence[str],
         expected_version: Optional[int] = None,
         state: str = 'draft',
+        max_connections: Optional[int] = None,
     ) -> Dict[str, Any]:
         if adapter_kind not in VALID_ADAPTER_KINDS:
             raise ValueError(f'sandbox-invalid-adapter-kind:{adapter_kind}')
@@ -665,6 +667,13 @@ class SqliteSandboxStateStore:
                     raise SandboxStateConflictError(
                         'sandbox-connection-version-mismatch', f'expected={expected_version} actual=0'
                     )
+                if max_connections is not None:
+                    cnt_row = self._conn.execute(
+                        "SELECT COUNT(*) AS cnt FROM sandbox_connections WHERE tenant_id = ? AND state != 'archived'",
+                        (tenant_id,),
+                    ).fetchone()
+                    if int(cnt_row['cnt']) >= max_connections:
+                        raise PermissionError('capability-entitlement-denied:max_sandbox_connections')
                 self._conn.execute(
                     """
                     INSERT INTO sandbox_connections (
@@ -1464,6 +1473,7 @@ class PostgresSandboxStateStore:
         approved_profiles: Sequence[str],
         expected_version: Optional[int] = None,
         state: str = 'draft',
+        max_connections: Optional[int] = None,
     ) -> Dict[str, Any]:
         if adapter_kind not in VALID_ADAPTER_KINDS:
             raise ValueError(f'sandbox-invalid-adapter-kind:{adapter_kind}')
@@ -1478,6 +1488,11 @@ class PostgresSandboxStateStore:
         async def _op() -> Dict[str, Any]:
             async with self._op_lock:
                 async with self._conn.transaction():
+                    if max_connections is not None:
+                        await self._conn.execute(
+                            'SELECT pg_advisory_xact_lock(hashtext($1))',
+                            f'sbx-conn-quota:{tenant_id}',
+                        )
                     existing = await self._conn.fetchrow(
                         'SELECT * FROM sandbox_connections WHERE tenant_id = $1 AND connection_id = $2 FOR UPDATE',
                         tenant_id, connection_id,
@@ -1485,6 +1500,13 @@ class PostgresSandboxStateStore:
                     if existing is None:
                         if expected_version is not None and expected_version != 0:
                             raise SandboxStateConflictError('sandbox-connection-version-mismatch')
+                        if max_connections is not None:
+                            cnt = await self._conn.fetchval(
+                                "SELECT COUNT(*) FROM sandbox_connections WHERE tenant_id = $1 AND state != 'archived'",
+                                tenant_id,
+                            )
+                            if int(cnt or 0) >= max_connections:
+                                raise PermissionError('capability-entitlement-denied:max_sandbox_connections')
                         row = await self._conn.fetchrow(
                             """
                             INSERT INTO sandbox_connections (

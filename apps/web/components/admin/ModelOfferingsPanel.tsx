@@ -1801,7 +1801,7 @@ export function ModelOfferingsPanel({
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">{t('admin.offerings.ruleEvalCard')}</CardTitle>
-              <CardDescription>{t('admin.offerings.ruleEvalDesc')}</CardDescription>
+              <CardDescription className="text-xs">{t('admin.offerings.ruleEvalDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <form onSubmit={handleEvaluateRules} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1909,7 +1909,7 @@ export function ModelOfferingsPanel({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">{t('admin.offerings.resolverCard')}</CardTitle>
-            <CardDescription>{t('admin.offerings.resolverDesc')}</CardDescription>
+            <CardDescription className="text-xs">{t('admin.offerings.resolverDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <form onSubmit={handleSimulateResolve} className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -36,6 +36,28 @@ export interface ApiResult<T = Record<string, unknown>> {
   error?: string;
 }
 
+/**
+ * Abort an `AbortController` safely with an explicit non-Error string reason so
+ * Chromium / Next.js dev overlays never synthesize an uncaught `AbortError: signal is aborted without reason`.
+ */
+export function safeAbort(ctrl: AbortController | null | undefined): void {
+  if (!ctrl || ctrl.signal.aborted) return;
+  try {
+    ctrl.abort('cancelled');
+  } catch {
+    // ignore abort errors
+  }
+}
+
+function isAbortLikeError(err: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (err === 'cancelled') return true;
+  if (err && typeof err === 'object' && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+    return true;
+  }
+  return false;
+}
+
 export async function apiJson<T = Record<string, unknown>>(
   url: string,
   options?: {
@@ -46,6 +68,14 @@ export async function apiJson<T = Record<string, unknown>>(
     signal?: AbortSignal;
   },
 ): Promise<ApiResult<T>> {
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      status: 0,
+      data: {} as T,
+      error: 'aborted',
+    };
+  }
   const method = options?.method ?? 'GET';
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -69,7 +99,7 @@ export async function apiJson<T = Record<string, unknown>>(
       signal: options?.signal,
     });
   } catch (err) {
-    if (options?.signal?.aborted) {
+    if (isAbortLikeError(err, options?.signal)) {
       return {
         ok: false,
         status: 0,
@@ -82,8 +112,24 @@ export async function apiJson<T = Record<string, unknown>>(
   let parsed: unknown = {};
   try {
     parsed = await res.json();
-  } catch {
+  } catch (err) {
+    if (isAbortLikeError(err, options?.signal)) {
+      return {
+        ok: false,
+        status: 0,
+        data: {} as T,
+        error: 'aborted',
+      };
+    }
     parsed = {};
+  }
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      status: 0,
+      data: {} as T,
+      error: 'aborted',
+    };
   }
   const errMsg =
     !res.ok && parsed && typeof parsed === 'object' && 'error' in parsed

@@ -602,6 +602,10 @@ async function main() {
         'workspace_search_module',
       ],
       allow_tenant_custom_modules: false,
+      allow_tenant_custom_skills: true,
+      max_tenant_custom_skills: 20,
+      allow_tenant_custom_extensions: true,
+      max_tenant_custom_extensions: 20,
       allowed_skill_packages: [
         'deep-research',
         'frontend-design',
@@ -623,6 +627,116 @@ async function main() {
     idempotent,
   );
 
+  // Seed a published tenant declarative skill and declarative inspector panel to showcase hot-update
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/capabilities/definitions/skill/contract-review/draft',
+    {
+      expected_generation: 0,
+      change_note: 'initial seeded tenant skill',
+      spec: {
+        display_name: { en: 'Contract Review', 'zh-CN': '合同审查' },
+        description: {
+          en: 'Tenant-authored structured legal contract risk review (hot-updatable).',
+          'zh-CN': '租户自定义的结构化法务合同风险审查技能（支持在线热更新）。',
+        },
+        category: 'governance',
+        slash_command: '/contract',
+        methodology:
+          '1. Identify governing law, liability cap, IP ownership, and termination clauses.\n' +
+          '2. Classify each risk as High / Medium / Low with exact clause references.\n' +
+          '3. Provide concrete redline wording suggestions.',
+        output_hint: 'Output a Risk Matrix table followed by Top 3 Redline Recommendations.',
+        intent_keywords: ['contract', 'nda', 'legal', '合同', '保密协议'],
+        starter_prompts: [
+          {
+            en: 'Review this SaaS MSA for liability cap and IP ownership risks.',
+            'zh-CN': '审查这份 SaaS 主服务协议的赔偿上限与知识产权条款风险。',
+          },
+        ],
+        intake_questions: [
+          {
+            id: 'strictness',
+            label: { en: 'Review Posture', 'zh-CN': '审查立场' },
+            multi_select: false,
+            options: [
+              { value: 'balanced', label: { en: 'Balanced', 'zh-CN': '平衡推进' } },
+              { value: 'strict', label: { en: 'Strict Risk-Averse', 'zh-CN': '严格风控' } },
+            ],
+          },
+        ],
+        required_tools: [],
+        recommended_tools: ['audit_summary_module'],
+      },
+    },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/capabilities/definitions/skill/contract-review/publish',
+    { expected_generation: 1, revision_id: 'rev-1', reason: 'dev bootstrap publish' },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/capabilities/definitions/extension/legal-checklist/draft',
+    {
+      expected_generation: 0,
+      change_note: 'initial seeded declarative inspector panel',
+      spec: {
+        extension_mode: 'declarative',
+        display_name: { en: 'Legal Checklist', 'zh-CN': '法务核查' },
+        description: {
+          en: 'Safe declarative Workspace Canvas panel for contract review checkpoints.',
+          'zh-CN': '面向合同审查场景的安全声明式侧边栏核查面板（支持热更新）。',
+        },
+        surface: 'inspector_panel',
+        placement: 'primary',
+        target_tool_names: [],
+        match_skill_categories: ['governance'],
+        view_spec: {
+          title: { en: 'Contract Review Checklist', 'zh-CN': '合同审查核查清单' },
+          subtitle: {
+            en: 'Tenant declarative extension · zero runtime JS',
+            'zh-CN': '租户声明式扩展 · 零脚本安全渲染',
+          },
+          accent: 'indigo',
+          blocks: [
+            {
+              type: 'status_banner',
+              tone: 'info',
+              text: {
+                en: 'Always verify liability cap, data residency, and unilateral termination notice.',
+                'zh-CN': '请重点核对赔偿责任上限、数据驻留要求与单方解约通知期。',
+              },
+            },
+            {
+              type: 'checklist',
+              title: { en: 'Mandatory Clauses', 'zh-CN': '必查核心条款' },
+              items: [
+                { en: 'Limitation of liability & indemnity carve-outs', 'zh-CN': '违约金与赔偿责任上限及例外情形' },
+                { en: 'Intellectual property & foreground ownership', 'zh-CN': '知识产权归属与交付物许可范围' },
+                { en: 'Confidentiality survival period & security breach SLA', 'zh-CN': '保密义务存续期与安全事件通知时限' },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+  await signedPost(
+    hmacSecret,
+    '/v1/tenants/acme/capabilities/definitions/extension/legal-checklist/publish',
+    { expected_generation: 1, revision_id: 'rev-1', reason: 'dev bootstrap publish' },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+
   // Seed two upper-layer Application Profiles showcasing per-app capability narrowing
   await signedPost(
     hmacSecret,
@@ -638,6 +752,8 @@ async function main() {
       allowed_ui_skills: ['skill.template.workflow', 'skill.template.research', 'skill.template.brief'],
       default_ui_skill_id: 'skill.template.workflow',
       allowed_ui_extensions: ['builtin.governance', 'plugin.starter-templates'],
+      allowed_tenant_skills: ['contract-review'],
+      allowed_tenant_extensions: [],
       reason: 'dev bootstrap application profile',
     },
     { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
@@ -651,13 +767,15 @@ async function main() {
       app_id: 'readonly-analyst',
       expected_version: 0,
       display_name: 'Read-Only Governance Analyst',
-      description: 'Zero-sandbox audit & executive brief workspace',
+      description: 'Zero-sandbox audit, contract review & declarative checklist workspace',
       allowed_sandbox_profiles: [],
       allowed_module_ids: ['audit_summary_module', 'json_policy_eval_module'],
       allowed_skill_packages: ['deep-research'],
       allowed_ui_skills: ['skill.governance.audit', 'skill.template.brief'],
       default_ui_skill_id: 'skill.governance.audit',
       allowed_ui_extensions: ['builtin.governance'],
+      allowed_tenant_skills: ['contract-review'],
+      allowed_tenant_extensions: ['legal-checklist'],
       reason: 'dev bootstrap readonly application profile',
     },
     { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },

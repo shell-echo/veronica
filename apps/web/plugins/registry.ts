@@ -91,6 +91,18 @@ export interface WorkspaceSkill {
   outputHint?: string;
   /** Optional custom prompt composer overriding the default structured envelope. */
   buildPrompt?: (userInput: string, intakeAnswers: Record<string, string[]>, locale: StudioLocale) => string;
+  /**
+   * Present ONLY for server-governed runtime tenant skills loaded from `/capabilities/catalog`.
+   * When set, Workspace submits structured `skill_invocation` metadata so the server loads the
+   * published revision, verifies live authorization, and assembles the prompt safely.
+   */
+  tenantRuntime?: {
+    owner: 'tenant';
+    resourceId: string;
+    revisionId: string;
+    digest: string;
+    trustTier: string;
+  };
 }
 
 export interface ArtifactRenderCandidate {

@@ -8,6 +8,7 @@ import {
   Blocks,
   Box,
   ExternalLink,
+  Plus,
   Puzzle,
   RefreshCw,
   Search,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText } from '@/plugins/registry';
-import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
+import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,16 @@ import {
   CapabilityDetailDialog,
   type CapabilityDetailItem,
 } from '@/components/capabilities/CapabilityDetailDialog';
+import { TenantCapabilityEditorDialog } from '@/components/capabilities/TenantCapabilityEditorDialog';
+import {
+  type ActiveTenantExtensionEntry,
+  type ActiveTenantSkillEntry,
+  type DeclarativeExtensionSpec,
+  type TenantCapabilityDefinitionItem,
+  type TenantCapabilityDefinitionsResponse,
+  type TenantCapabilityKind,
+  type TenantSkillSpec,
+} from '@/lib/capabilities/runtimeCatalog';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 
 type HubTab = 'tools' | 'skills' | 'extensions';
@@ -69,6 +80,12 @@ interface CatalogResponse {
         source_kind: string;
         catalog_state: CatalogState;
       }>;
+      tenant_skills?: ActiveTenantSkillEntry[];
+    };
+    extensions?: {
+      authorized: boolean;
+      source_kind: string;
+      tenant_extensions?: ActiveTenantExtensionEntry[];
     };
     tools_and_integrations: {
       authorized: boolean;
@@ -167,6 +184,12 @@ export function CapabilityHubClient({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDetail, setSelectedDetail] = useState<CapabilityDetailItem | null>(null);
+  const [tenantDefs, setTenantDefs] = useState<TenantCapabilityDefinitionsResponse | null>(null);
+  const [editorState, setEditorState] = useState<{ open: boolean; kind: TenantCapabilityKind; resourceId: string | null }>({
+    open: false,
+    kind: 'skill',
+    resourceId: null,
+  });
 
   const identityKey = `${sessionInfo.session?.tenantId ?? ''}:${sessionInfo.session?.principalId ?? ''}:${(
     sessionInfo.tenantPermissions ?? []
@@ -186,6 +209,9 @@ export function CapabilityHubClient({
   const canManageModules =
     authorizedPerms.has('module:manage') ||
     ((sessionInfo.tenantPermissions?.length ?? 0) === 0 && sessionInfo.authenticated);
+  const canManageCapabilities =
+    authorizedPerms.has('capability:manage') ||
+    ((sessionInfo.tenantPermissions?.length ?? 0) === 0 && sessionInfo.authenticated);
 
   const activeScopeRef = useRef(scopeKey);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -198,7 +224,7 @@ export function CapabilityHubClient({
   }, []);
 
   const loadCatalog = useCallback(async () => {
-    abortControllerRef.current?.abort();
+    safeAbort(abortControllerRef.current);
     const controller = new AbortController();
     abortControllerRef.current = controller;
     const reqScope = activeScopeRef.current;
@@ -206,13 +232,21 @@ export function CapabilityHubClient({
     setError(null);
     try {
       const qs = selectedAppId ? `?app_id=${encodeURIComponent(selectedAppId)}` : '';
-      const res = await apiJson<CatalogResponse>(`/api/tenant/capabilities/catalog${qs}`, { signal: controller.signal });
+      const [res, defsRes] = await Promise.all([
+        apiJson<CatalogResponse>(`/api/tenant/capabilities/catalog${qs}`, { signal: controller.signal }),
+        apiJson<TenantCapabilityDefinitionsResponse>('/api/tenant/capabilities/definitions', { signal: controller.signal }),
+      ]);
       if (controller.signal.aborted || activeScopeRef.current !== reqScope) return;
       if (res.ok) {
         setCatalog(res.data);
       } else {
         setCatalog(null);
         setError(res.error || t('capabilities.loadError'));
+      }
+      if (defsRes.ok) {
+        setTenantDefs(defsRes.data);
+      } else {
+        setTenantDefs(null);
       }
     } catch (err) {
       if (controller.signal.aborted || activeScopeRef.current !== reqScope) return;
@@ -242,8 +276,8 @@ export function CapabilityHubClient({
       .catch(() => {});
     return () => {
       cancelled = true;
-      appsController.abort();
-      abortControllerRef.current?.abort();
+      safeAbort(appsController);
+      safeAbort(abortControllerRef.current);
     };
   }, [scopeKey, loadCatalog]);
 
@@ -294,6 +328,116 @@ export function CapabilityHubClient({
       (item) => matchesState(item.catalog_state) && matchesText(item.id, item.name, item.description, item.risk_tier),
     );
   }, [catalog, catalogReady, matchesState, matchesText]);
+
+  const tenantSkillItems = useMemo(() => {
+    if (!catalogReady) return [];
+    const activeById = new Map((catalog.sections.skills.tenant_skills ?? []).map((s) => [s.resource_id, s]));
+    if (selectedAppId) {
+      return (catalog.sections.skills.tenant_skills ?? [])
+        .filter((s) =>
+          matchesState(s.catalog_state) &&
+          matchesText(
+            s.resource_id,
+            s.spec.slash_command,
+            s.spec.display_name.en,
+            s.spec.display_name['zh-CN'],
+            s.spec.description.en,
+            s.spec.description['zh-CN'],
+          ),
+        )
+        .map((s) => ({
+          resourceId: s.resource_id,
+          state: s.state as string,
+          activeRevisionId: s.revision_id,
+          latestRevisionId: s.revision_id,
+          spec: s.spec,
+          catalogState: s.catalog_state,
+          missingDependencies: s.missing_dependencies,
+        }));
+    }
+    const defs = (tenantDefs?.definitions ?? []).filter((d) => d.definition.kind === 'skill');
+    return defs
+      .map((item) => {
+        const spec = (item.active_revision?.spec ?? item.latest_revision?.spec) as unknown as TenantSkillSpec | undefined;
+        const activeEntry = activeById.get(item.definition.resource_id);
+        const cState: CatalogState =
+          item.definition.state === 'active'
+            ? (activeEntry?.catalog_state ?? 'dependencies_satisfied')
+            : 'requires_config_or_approval';
+        return {
+          resourceId: item.definition.resource_id,
+          state: item.definition.state,
+          activeRevisionId: item.definition.active_revision_id,
+          latestRevisionId: item.definition.latest_revision_id,
+          spec,
+          catalogState: cState,
+          missingDependencies: activeEntry?.missing_dependencies ?? [],
+        };
+      })
+      .filter((entry) =>
+        matchesState(entry.catalogState) &&
+        matchesText(
+          entry.resourceId,
+          entry.spec?.slash_command,
+          entry.spec?.display_name?.en,
+          entry.spec?.display_name?.['zh-CN'],
+          entry.spec?.description?.en,
+          entry.spec?.description?.['zh-CN'],
+        ),
+      );
+  }, [catalog, catalogReady, selectedAppId, tenantDefs, matchesState, matchesText]);
+
+  const tenantExtItems = useMemo(() => {
+    if (!catalogReady) return [];
+    if (selectedAppId) {
+      return (catalog.sections.extensions?.tenant_extensions ?? [])
+        .filter((e) =>
+          matchesState(e.catalog_state) &&
+          matchesText(
+            e.resource_id,
+            e.spec.surface,
+            e.spec.display_name.en,
+            e.spec.display_name['zh-CN'],
+            e.spec.description.en,
+            e.spec.description['zh-CN'],
+          ),
+        )
+        .map((e) => ({
+          resourceId: e.resource_id,
+          state: e.state as string,
+          activeRevisionId: e.revision_id,
+          latestRevisionId: e.revision_id,
+          spec: e.spec,
+          catalogState: e.catalog_state as CatalogState,
+        }));
+    }
+    const defs = (tenantDefs?.definitions ?? []).filter((d) => d.definition.kind === 'extension');
+    return defs
+      .map((item) => {
+        const spec = (item.active_revision?.spec ?? item.latest_revision?.spec) as unknown as DeclarativeExtensionSpec | undefined;
+        const cState: CatalogState =
+          item.definition.state === 'active' ? 'dependencies_satisfied' : 'requires_config_or_approval';
+        return {
+          resourceId: item.definition.resource_id,
+          state: item.definition.state,
+          activeRevisionId: item.definition.active_revision_id,
+          latestRevisionId: item.definition.latest_revision_id,
+          spec,
+          catalogState: cState,
+        };
+      })
+      .filter((entry) =>
+        matchesState(entry.catalogState) &&
+        matchesText(
+          entry.resourceId,
+          entry.spec?.surface,
+          entry.spec?.display_name?.en,
+          entry.spec?.display_name?.['zh-CN'],
+          entry.spec?.description?.en,
+          entry.spec?.description?.['zh-CN'],
+        ),
+      );
+  }, [catalog, catalogReady, selectedAppId, tenantDefs, matchesState, matchesText]);
 
   const filteredBackendSkills = useMemo(() => {
     if (!catalogReady) return [];
@@ -403,7 +547,7 @@ export function CapabilityHubClient({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-semibold tracking-tight">{t('capabilities.title')}</h1>
+                <h1 className="text-xl font-semibold tracking-tight">{t('capabilities.title')}</h1>
                 <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300">
                   {t('capabilities.readOnlyBadge')}
                 </Badge>
@@ -690,7 +834,7 @@ export function CapabilityHubClient({
                     {filteredProfiles.length > 0 && (
                       <div className="space-y-2.5">
                         <div>
-                          <h3 className="text-sm font-semibold">{t('capabilities.sandboxes.profilesHeading')}</h3>
+                          <h2 className="text-base font-semibold tracking-tight">{t('capabilities.sandboxes.profilesHeading')}</h2>
                           <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.profilesDesc')}</p>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -743,6 +887,91 @@ export function CapabilityHubClient({
           {/* TAB 2: Skills (Strictly separated Backend SkillPackageRevision vs Frontend WorkspaceSkill) */}
           {activeTab === 'skills' && (
             <div className="space-y-6">
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold">{t('capabilities.skills.tenantHeading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.skills.tenantDesc')}</p>
+                  </div>
+                  {canManageCapabilities && (uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs"
+                      onClick={() => setEditorState({ open: true, kind: 'skill', resourceId: null })}
+                    >
+                      <Plus className="size-3.5" />
+                      {t('capabilities.editor.newSkillBtn')}
+                    </Button>
+                  )}
+                </div>
+                {tenantSkillItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed p-5 text-xs text-muted-foreground">
+                    {uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills
+                      ? t('capabilities.skills.tenantEmpty')
+                      : t('capabilities.skills.tenantCeilingOff')}
+                  </div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {tenantSkillItems.map((sk) => (
+                      <div
+                        key={sk.resourceId}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setEditorState({ open: true, kind: 'skill', resourceId: sk.resourceId })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setEditorState({ open: true, kind: 'skill', resourceId: sk.resourceId });
+                          }
+                        }}
+                        className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-semibold">
+                              {sk.spec ? resolveLocalizedText(sk.spec.display_name, locale) : sk.resourceId}
+                            </span>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {sk.spec?.slash_command || sk.resourceId}
+                            </Badge>
+                          </div>
+                          {sk.spec && (
+                            <p className="text-xs text-muted-foreground">
+                              {resolveLocalizedText(sk.spec.description, locale)}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge variant="outline" className={cn('text-[10px]', stateBadgeClass(sk.catalogState))}>
+                              {t(`capabilities.editor.state.${sk.state}` as Parameters<typeof t>[0])}
+                            </Badge>
+                            <Badge variant="secondary" className="font-mono text-[10px]">
+                              {sk.activeRevisionId ?? sk.latestRevisionId}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {canManageCapabilities && (
+                              <span className="text-xs text-muted-foreground">{t('capabilities.editor.manageLink')}</span>
+                            )}
+                            {sk.state === 'active' && (
+                              <Link
+                                href={`/workspace?tenant_skill=${encodeURIComponent(sk.resourceId)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-xs font-medium text-primary hover:underline"
+                              >
+                                {t('capabilities.skills.openInWorkspace')}
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <section className="space-y-3">
                 <div>
                   <h2 className="text-base font-semibold">{t('capabilities.skills.governedHeading')}</h2>
@@ -871,60 +1100,145 @@ export function CapabilityHubClient({
 
           {/* TAB 3: Extensions */}
           {activeTab === 'extensions' && (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
-                <p className="text-xs text-muted-foreground">{t('capabilities.extensions.desc')}</p>
-              </div>
-              {filteredPlugins.length === 0 ? (
-                <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
-                  {t('capabilities.empty')}
+            <div className="space-y-6">
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold">{t('capabilities.extensions.tenantHeading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.extensions.tenantDesc')}</p>
+                  </div>
+                  {canManageCapabilities && (uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs"
+                      onClick={() => setEditorState({ open: true, kind: 'extension', resourceId: null })}
+                    >
+                      <Plus className="size-3.5" />
+                      {t('capabilities.editor.newExtBtn')}
+                    </Button>
+                  )}
                 </div>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {filteredPlugins.map((entry) => {
-                    const { plugin: pl, allowedPanelsCount } = entry;
-                    return (
+                {tenantExtItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed p-5 text-xs text-muted-foreground">
+                    {uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions
+                      ? t('capabilities.extensions.tenantEmpty')
+                      : t('capabilities.extensions.tenantCeilingOff')}
+                  </div>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {tenantExtItems.map((ext) => (
                       <div
-                        key={pl.id}
+                        key={ext.resourceId}
                         role="button"
                         tabIndex={0}
-                        onClick={() => setSelectedDetail({ kind: 'extension', item: entry })}
+                        onClick={() => setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId })}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            setSelectedDetail({ kind: 'extension', item: entry });
+                            setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId });
                           }
                         }}
                         className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="text-sm font-semibold">{pl.name}</div>
-                            <div className="font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                            <div className="text-sm font-semibold">
+                              {ext.spec ? resolveLocalizedText(ext.spec.display_name, locale) : ext.resourceId}
+                            </div>
+                            <div className="font-mono text-[11px] text-muted-foreground">
+                              {ext.resourceId} · {ext.spec?.surface ?? 'declarative'}
+                            </div>
                           </div>
-                          <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass('discoverable'))}>
-                            {stateLabel('discoverable')}
+                          <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass(ext.catalogState))}>
+                            {t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}
                           </Badge>
                         </div>
-                        {pl.description && <p className="text-xs text-muted-foreground">{pl.description}</p>}
+                        {ext.spec && (
+                          <p className="text-xs text-muted-foreground">
+                            {resolveLocalizedText(ext.spec.description, locale)}
+                          </p>
+                        )}
                         <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
-                          <Badge variant="secondary">skills: {pl.skills?.length ?? 0}</Badge>
-                          <Badge variant="secondary">
-                            renderers: {Object.keys(pl.toolResultRenderers ?? {}).length + (pl.artifactRenderers?.length ?? 0)}
+                          <Badge variant="secondary" className="font-mono">
+                            {ext.activeRevisionId ?? ext.latestRevisionId}
                           </Badge>
-                          <Badge variant="secondary">panels: {allowedPanelsCount}</Badge>
+                          <Badge variant="outline">declarative</Badge>
                           <span className="ml-auto text-[11px] font-medium text-primary">
-                            {t('capabilities.detail.viewDetail')}
+                            {canManageCapabilities ? t('capabilities.editor.manageLink') : t('capabilities.detail.viewDetail')}
                           </span>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
+                  <p className="text-xs text-muted-foreground">{t('capabilities.extensions.desc')}</p>
                 </div>
-              )}
-            </section>
+                {filteredPlugins.length === 0 ? (
+                  <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+                    {t('capabilities.empty')}
+                  </div>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {filteredPlugins.map((entry) => {
+                      const { plugin: pl, allowedPanelsCount } = entry;
+                      return (
+                        <div
+                          key={pl.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedDetail({ kind: 'extension', item: entry })}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedDetail({ kind: 'extension', item: entry });
+                            }
+                          }}
+                          className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-sm font-semibold">{pl.name}</div>
+                              <div className="font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                            </div>
+                            <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass('discoverable'))}>
+                              {stateLabel('discoverable')}
+                            </Badge>
+                          </div>
+                          {pl.description && <p className="text-xs text-muted-foreground">{pl.description}</p>}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
+                            <Badge variant="secondary">skills: {pl.skills?.length ?? 0}</Badge>
+                            <Badge variant="secondary">
+                              renderers: {Object.keys(pl.toolResultRenderers ?? {}).length + (pl.artifactRenderers?.length ?? 0)}
+                            </Badge>
+                            <Badge variant="secondary">panels: {allowedPanelsCount}</Badge>
+                            <span className="ml-auto text-[11px] font-medium text-primary">
+                              {t('capabilities.detail.viewDetail')}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
           )}
+          <TenantCapabilityEditorDialog
+            open={editorState.open}
+            tenantId={sessionInfo.session?.tenantId ?? ''}
+            kind={editorState.kind}
+            resourceId={editorState.resourceId}
+            csrf={sessionInfo.csrfToken ?? ''}
+            canManage={canManageCapabilities}
+            onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
+            onChanged={loadCatalog}
+          />
           <CapabilityDetailDialog
             selected={selectedDetail}
             onClose={() => setSelectedDetail(null)}

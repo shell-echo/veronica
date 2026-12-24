@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText } from '@/plugins/registry';
-import { apiJson } from '@/lib/studioApi';
+import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +36,10 @@ interface EntitlementDoc {
   allowed_skill_packages: string[];
   allowed_module_ids: string[];
   allow_tenant_custom_modules: boolean;
+  allow_tenant_custom_skills?: boolean;
+  max_tenant_custom_skills?: number;
+  allow_tenant_custom_extensions?: boolean;
+  max_tenant_custom_extensions?: number;
   allowed_ui_skills: string[];
   allowed_ui_extensions: string[];
   updated_by: string;
@@ -75,6 +79,9 @@ interface ApplicationProfileDoc {
   allowed_ui_skills: string[];
   default_ui_skill_id: string | null;
   allowed_ui_extensions: string[];
+  allowed_tenant_skills?: string[];
+  default_tenant_skill_id?: string | null;
+  allowed_tenant_extensions?: string[];
   updated_by: string;
   updated_at: number;
   reason: string;
@@ -90,6 +97,10 @@ interface TenantApplicationsResponse {
     allowed_sandbox_profiles: string[];
     max_sandbox_connections: number;
     allow_tenant_custom_modules: boolean;
+    allow_tenant_custom_skills?: boolean;
+    max_tenant_custom_skills?: number;
+    allow_tenant_custom_extensions?: boolean;
+    max_tenant_custom_extensions?: number;
     allowed_ui_skills: string[];
     allowed_ui_extensions: string[];
   };
@@ -135,6 +146,10 @@ export function PlatformEntitlementsPanel({
   const [allowedSkillPackages, setAllowedSkillPackages] = useState<string[]>([]);
   const [allowedModules, setAllowedModules] = useState<string[]>([]);
   const [allowCustomModules, setAllowCustomModules] = useState(false);
+  const [allowCustomSkills, setAllowCustomSkills] = useState(false);
+  const [maxCustomSkills, setMaxCustomSkills] = useState('20');
+  const [allowCustomExtensions, setAllowCustomExtensions] = useState(false);
+  const [maxCustomExtensions, setMaxCustomExtensions] = useState('20');
   const [allowedUiSkills, setAllowedUiSkills] = useState<string[]>([]);
   const [allowedUiExtensions, setAllowedUiExtensions] = useState<string[]>([]);
   const [reason, setReason] = useState('');
@@ -150,17 +165,26 @@ export function PlatformEntitlementsPanel({
     if (!target) return;
     // P1-10: Abort prior tenant fetch, increment sequence, and clear loadedTenantId synchronously
     // so stale responses from Tenant A can NEVER overwrite Tenant B's form or submit cross-tenant!
-    abortRef.current?.abort();
+    safeAbort(abortRef.current);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const seq = ++loadSeqRef.current;
     setLoadedTenantId(null);
     setLoading(true);
     setError(null);
-    const res = await apiJson<EntitlementResponse>(
-      `/api/platform/tenants/${encodeURIComponent(target)}/capabilities/entitlements`,
-      { signal: ctrl.signal },
-    );
+    let res;
+    try {
+      res = await apiJson<EntitlementResponse>(
+        `/api/platform/tenants/${encodeURIComponent(target)}/capabilities/entitlements`,
+        { signal: ctrl.signal },
+      );
+    } catch (err) {
+      if (ctrl.signal.aborted || seq !== loadSeqRef.current) return;
+      setLoading(false);
+      setLoadedTenantId(null);
+      setError(err instanceof Error ? err.message : t('admin.capabilities.loadError'));
+      return;
+    }
     if (ctrl.signal.aborted || seq !== loadSeqRef.current) return;
     setLoading(false);
     if (!res.ok) {
@@ -184,6 +208,10 @@ export function PlatformEntitlementsPanel({
     setAllowedSkillPackages(ent.allowed_skill_packages ?? []);
     setAllowedModules(ent.allowed_module_ids ?? []);
     setAllowCustomModules(ent.allow_tenant_custom_modules);
+    setAllowCustomSkills(Boolean(ent.allow_tenant_custom_skills));
+    setMaxCustomSkills(String(ent.max_tenant_custom_skills ?? 0));
+    setAllowCustomExtensions(Boolean(ent.allow_tenant_custom_extensions));
+    setMaxCustomExtensions(String(ent.max_tenant_custom_extensions ?? 0));
     setAllowedUiSkills(ent.allowed_ui_skills ?? []);
     setAllowedUiExtensions(ent.allowed_ui_extensions ?? []);
     setReason('');
@@ -196,7 +224,7 @@ export function PlatformEntitlementsPanel({
       setLoadedTenantId(null);
     }
     return () => {
-      abortRef.current?.abort();
+      safeAbort(abortRef.current);
     };
   }, [selectedTenant, loadEntitlement]);
 
@@ -210,6 +238,8 @@ export function PlatformEntitlementsPanel({
     setError(null);
     setNotice(null);
     const maxConnNum = Math.max(0, Math.min(100, Number.parseInt(maxSandboxConnections, 10) || 0));
+    const maxSkillsNum = Math.max(0, Math.min(100, Number.parseInt(maxCustomSkills, 10) || 0));
+    const maxExtsNum = Math.max(0, Math.min(100, Number.parseInt(maxCustomExtensions, 10) || 0));
     const saveSeq = loadSeqRef.current;
     const res = await apiJson<{ entitlement: EntitlementDoc }>(
       `/api/platform/tenants/${encodeURIComponent(target)}/capabilities/entitlements`,
@@ -224,6 +254,10 @@ export function PlatformEntitlementsPanel({
           allowed_skill_packages: allowedSkillPackages,
           allowed_module_ids: allowedModules,
           allow_tenant_custom_modules: allowCustomModules,
+          allow_tenant_custom_skills: allowCustomSkills,
+          max_tenant_custom_skills: allowCustomSkills ? maxSkillsNum : 0,
+          allow_tenant_custom_extensions: allowCustomExtensions,
+          max_tenant_custom_extensions: allowCustomExtensions ? maxExtsNum : 0,
           allowed_ui_skills: allowedUiSkills,
           allowed_ui_extensions: allowedUiExtensions,
           reason: reason.trim() || 'platform capability entitlement update',
@@ -270,11 +304,11 @@ export function PlatformEntitlementsPanel({
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="flex items-center gap-2 text-base">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <Sliders className="size-4 text-primary" />
                 {t('admin.capabilities.targetTenant')}
               </CardTitle>
-              <CardDescription>{t('admin.capabilities.strictDenyHint')}</CardDescription>
+              <CardDescription className="text-xs">{t('admin.capabilities.strictDenyHint')}</CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={provisioned ? 'default' : 'outline'}>
@@ -421,6 +455,63 @@ export function PlatformEntitlementsPanel({
                   disabled={!canWrite}
                   onCheckedChange={setAllowCustomModules}
                 />
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="space-y-2 rounded-lg border p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium">{t('admin.capabilities.allowCustomSkills')}</span>
+                    <Switch
+                      checked={allowCustomSkills}
+                      disabled={!canWrite}
+                      onCheckedChange={(checked) => {
+                        setAllowCustomSkills(checked);
+                        if (checked && (Number.parseInt(maxCustomSkills, 10) || 0) <= 0) {
+                          setMaxCustomSkills('20');
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[11px] text-muted-foreground">{t('admin.capabilities.maxQuota')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      disabled={!canWrite || !allowCustomSkills}
+                      value={maxCustomSkills}
+                      onChange={(e) => setMaxCustomSkills(e.target.value)}
+                      className="h-7 w-20 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-lg border p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium">{t('admin.capabilities.allowCustomExtensions')}</span>
+                    <Switch
+                      checked={allowCustomExtensions}
+                      disabled={!canWrite}
+                      onCheckedChange={(checked) => {
+                        setAllowCustomExtensions(checked);
+                        if (checked && (Number.parseInt(maxCustomExtensions, 10) || 0) <= 0) {
+                          setMaxCustomExtensions('20');
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label className="text-[11px] text-muted-foreground">{t('admin.capabilities.maxQuota')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      disabled={!canWrite || !allowCustomExtensions}
+                      value={maxCustomExtensions}
+                      onChange={(e) => setMaxCustomExtensions(e.target.value)}
+                      className="h-7 w-20 text-xs"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -609,6 +700,9 @@ export function TenantApplicationsPanel({
   const [data, setData] = useState<TenantApplicationsResponse | null>(null);
   const [catalogModules, setCatalogModules] = useState<string[]>([]);
   const [catalogSkills, setCatalogSkills] = useState<string[]>([]);
+  const [tenantSkillDefs, setTenantSkillDefs] = useState<Array<{ resource_id: string; state: string; slash_command: string | null }>>([]);
+  const [tenantExtDefs, setTenantExtDefs] = useState<Array<{ resource_id: string; state: string }>>([]);
+  const [tenantDefsLoaded, setTenantDefsLoaded] = useState(false);
 
   const [editingVersion, setEditingVersion] = useState(0);
   const [appId, setAppId] = useState('');
@@ -621,11 +715,14 @@ export function TenantApplicationsPanel({
   const [defaultUiSkill, setDefaultUiSkill] = useState('');
   const [defaultSandboxConnId, setDefaultSandboxConnId] = useState<string | null>(null);
   const [selectedUiExtensions, setSelectedUiExtensions] = useState<string[]>([]);
+  const [selectedTenantSkills, setSelectedTenantSkills] = useState<string[]>([]);
+  const [defaultTenantSkill, setDefaultTenantSkill] = useState('');
+  const [selectedTenantExtensions, setSelectedTenantExtensions] = useState<string[]>([]);
 
   const loadApplications = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const [appRes, catRes] = await Promise.all([
+    const [appRes, catRes, defsRes] = await Promise.all([
       apiJson<TenantApplicationsResponse>('/api/tenant/applications'),
       apiJson<{
         sections?: {
@@ -633,6 +730,11 @@ export function TenantApplicationsPanel({
           skills?: { governed_packages?: Array<{ name: string }> };
         };
       }>('/api/tenant/capabilities/catalog'),
+      apiJson<{
+        definitions?: Array<{
+          definition: { kind: string; resource_id: string; state: string; slash_command: string | null };
+        }>;
+      }>('/api/tenant/capabilities/definitions'),
     ]);
     setLoading(false);
     if (!appRes.ok) {
@@ -643,6 +745,14 @@ export function TenantApplicationsPanel({
     if (catRes.ok) {
       setCatalogModules((catRes.data.sections?.tools_and_integrations?.entries ?? []).map((m) => m.id));
       setCatalogSkills((catRes.data.sections?.skills?.governed_packages ?? []).map((s) => s.name));
+    }
+    if (defsRes.ok) {
+      const defs = (defsRes.data.definitions ?? []).map((d) => d.definition);
+      setTenantSkillDefs(defs.filter((d) => d.kind === 'skill' && d.state !== 'archived'));
+      setTenantExtDefs(defs.filter((d) => d.kind === 'extension' && d.state !== 'archived'));
+      setTenantDefsLoaded(true);
+    } else {
+      setTenantDefsLoaded(false);
     }
   }, [t]);
 
@@ -662,9 +772,16 @@ export function TenantApplicationsPanel({
     setDefaultUiSkill('');
     setDefaultSandboxConnId(null);
     setSelectedUiExtensions([]);
+    setSelectedTenantSkills([]);
+    setDefaultTenantSkill('');
+    setSelectedTenantExtensions([]);
   };
 
   const startEdit = (app: ApplicationProfileDoc) => {
+    const validSkillSet = tenantDefsLoaded ? new Set(tenantSkillDefs.map((s) => s.resource_id)) : null;
+    const validExtSet = tenantDefsLoaded ? new Set(tenantExtDefs.map((e) => e.resource_id)) : null;
+    const prunedSkills = (app.allowed_tenant_skills ?? []).filter((id) => !validSkillSet || validSkillSet.has(id));
+    const prunedExts = (app.allowed_tenant_extensions ?? []).filter((id) => !validExtSet || validExtSet.has(id));
     setEditingVersion(app.version);
     setAppId(app.app_id);
     setDisplayName(app.display_name);
@@ -676,6 +793,13 @@ export function TenantApplicationsPanel({
     setDefaultUiSkill(app.default_ui_skill_id ?? '');
     setDefaultSandboxConnId(app.default_sandbox_connection_id ?? null);
     setSelectedUiExtensions(app.allowed_ui_extensions);
+    setSelectedTenantSkills(prunedSkills);
+    setDefaultTenantSkill(
+      app.default_tenant_skill_id && prunedSkills.includes(app.default_tenant_skill_id)
+        ? app.default_tenant_skill_id
+        : '',
+    );
+    setSelectedTenantExtensions(prunedExts);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -684,6 +808,15 @@ export function TenantApplicationsPanel({
     setSaving(true);
     setError(null);
     setNotice(null);
+    const validSkillSet = tenantDefsLoaded ? new Set(tenantSkillDefs.map((s) => s.resource_id)) : null;
+    const validExtSet = tenantDefsLoaded ? new Set(tenantExtDefs.map((e) => e.resource_id)) : null;
+    const cleanTenantSkills = selectedTenantSkills.filter((id) => !validSkillSet || validSkillSet.has(id));
+    const cleanTenantExts = selectedTenantExtensions.filter((id) => !validExtSet || validExtSet.has(id));
+    const resolvedDefaultUi = defaultUiSkill && selectedUiSkills.includes(defaultUiSkill) ? defaultUiSkill : null;
+    const resolvedDefaultTenant =
+      !resolvedDefaultUi && defaultTenantSkill && cleanTenantSkills.includes(defaultTenantSkill)
+        ? defaultTenantSkill
+        : null;
     const res = await apiJson<{ application: ApplicationProfileDoc }>('/api/tenant/applications', {
       method: 'POST',
       csrfToken: csrf,
@@ -697,8 +830,11 @@ export function TenantApplicationsPanel({
         allowed_module_ids: selectedModules,
         allowed_skill_packages: selectedSkills,
         allowed_ui_skills: selectedUiSkills,
-        default_ui_skill_id: defaultUiSkill && selectedUiSkills.includes(defaultUiSkill) ? defaultUiSkill : null,
+        default_ui_skill_id: resolvedDefaultUi,
         allowed_ui_extensions: selectedUiExtensions,
+        allowed_tenant_skills: ent?.allow_tenant_custom_skills ? cleanTenantSkills : [],
+        default_tenant_skill_id: ent?.allow_tenant_custom_skills ? resolvedDefaultTenant : null,
+        allowed_tenant_extensions: ent?.allow_tenant_custom_extensions ? cleanTenantExts : [],
       },
     });
     setSaving(false);
@@ -815,6 +951,12 @@ export function TenantApplicationsPanel({
                 <Badge variant="secondary">modules: {app.allowed_module_ids.length}</Badge>
                 <Badge variant="secondary">ui skills: {app.allowed_ui_skills.length}</Badge>
                 <Badge variant="secondary">extensions: {app.allowed_ui_extensions.length}</Badge>
+                {(app.allowed_tenant_skills?.length ?? 0) > 0 && (
+                  <Badge variant="outline">tenant skills: {app.allowed_tenant_skills?.length}</Badge>
+                )}
+                {(app.allowed_tenant_extensions?.length ?? 0) > 0 && (
+                  <Badge variant="outline">tenant ext: {app.allowed_tenant_extensions?.length}</Badge>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
                 {app.state === 'active' && (
@@ -1006,6 +1148,62 @@ export function TenantApplicationsPanel({
                             onChange={() => setSelectedSkills((prev) => toggleInList(prev, sk))}
                           />
                           <span className="truncate font-mono text-[11px]">{sk}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {ent?.allow_tenant_custom_skills && tenantSkillDefs.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.applications.tenantSkillsHeading')}</span>
+                    <div className="grid gap-1">
+                      {tenantSkillDefs.map((sk) => (
+                        <label key={sk.resource_id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedTenantSkills.includes(sk.resource_id)}
+                            onChange={() => setSelectedTenantSkills((prev) => toggleInList(prev, sk.resource_id))}
+                          />
+                          <span className="truncate font-mono text-[11px]">{sk.resource_id}</span>
+                          {sk.slash_command && (
+                            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{sk.slash_command}</span>
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                    {selectedTenantSkills.length > 0 && !defaultUiSkill && (
+                      <div className="pt-1">
+                        <NativeSelect
+                          value={defaultTenantSkill}
+                          onChange={(e) => setDefaultTenantSkill(e.target.value)}
+                          className="h-7 w-full text-xs"
+                        >
+                          <option value="">{t('admin.applications.noDefaultTenantSkill')}</option>
+                          {selectedTenantSkills.map((sid) => (
+                            <option key={sid} value={sid}>
+                              {sid}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {ent?.allow_tenant_custom_extensions && tenantExtDefs.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium">{t('admin.applications.tenantExtensionsHeading')}</span>
+                    <div className="grid gap-1">
+                      {tenantExtDefs.map((ext) => (
+                        <label key={ext.resource_id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={selectedTenantExtensions.includes(ext.resource_id)}
+                            onChange={() => setSelectedTenantExtensions((prev) => toggleInList(prev, ext.resource_id))}
+                          />
+                          <span className="truncate font-mono text-[11px]">{ext.resource_id}</span>
+                          <span className="ml-auto text-[10px] text-muted-foreground">{ext.state}</span>
                         </label>
                       ))}
                     </div>

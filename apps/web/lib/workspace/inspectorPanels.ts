@@ -159,9 +159,16 @@ export interface CapabilityUiPolicy {
   allowed_sandbox_profiles: string[];
   max_sandbox_connections: number;
   allow_tenant_custom_modules: boolean;
+  allow_tenant_custom_skills?: boolean;
+  max_tenant_custom_skills?: number;
+  allow_tenant_custom_extensions?: boolean;
+  max_tenant_custom_extensions?: number;
   allowed_ui_skills: string[];
   default_ui_skill_id: string | null;
   allowed_ui_extensions: string[];
+  allowed_tenant_skills?: string[];
+  default_tenant_skill_id?: string | null;
+  allowed_tenant_extensions?: string[];
   default_sandbox_connection_id: string | null;
   application: { app_id: string; display_name: string; version: number } | null;
 }

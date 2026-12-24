@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { safeAbort } from '@/lib/studioApi';
 import katex from 'katex';
 import { deliveryPath, type Delivery } from '@/lib/workspace/artifacts';
 import { readVerified } from '@/lib/workspace/closedPreview';
@@ -60,7 +61,7 @@ export function InlineImage({ session, file, alt }: { session: string; file: Del
       url = URL.createObjectURL(new Blob([data], { type: file.media_type }));
       setImage(url);
     }).catch(() => { if (!controller.signal.aborted) setImage(''); });
-    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
+    return () => { safeAbort(controller); if (url) URL.revokeObjectURL(url); };
   }, [session, file.revision_id, file.media_type, file.sha256]);
   return image ? <img className="h-auto max-w-full object-contain" src={image} alt={alt} /> : <span>{alt}</span>;
 }

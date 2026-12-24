@@ -82,7 +82,7 @@ export function SkillIntakeBar({
       {!collapsed && (
         <div className="mt-2 space-y-1.5">
           {questions.map((q) => {
-            const picked = answers[q.id] ?? [];
+            const picked = Object.prototype.hasOwnProperty.call(answers, q.id) ? answers[q.id] : [];
             return (
               <div key={q.id} className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="shrink-0 font-medium text-muted-foreground">

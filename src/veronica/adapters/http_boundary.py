@@ -44,6 +44,7 @@ from veronica.adapters.sandbox_state_store import (
     SandboxStateConflictError,
 )
 from veronica.adapters.capability_policy_store import CapabilityPolicyConflictError
+from veronica.adapters.capability_catalog_store import CapabilityCatalogConflictError
 from veronica.adapters.signature_boundary import (
     HmacSignatureAdapter,
     InMemoryNonceStore,
@@ -412,6 +413,8 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
         if isinstance(exc, CapabilityPolicyConflictError):
             return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
+        if isinstance(exc, CapabilityCatalogConflictError):
+            return HttpAdapterResponse.json_response(409, {'error': exc.code, 'detail': exc.detail})
         if isinstance(exc, ValueError):
             msg = str(exc)
             if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
@@ -754,6 +757,47 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2], app_id=app_id_q),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'capabilities'
+                and parts[4] == 'definitions'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(
+                    req.path.split('?', 1)[1] if '?' in req.path else '',
+                    keep_blank_values=True,
+                )
+                kind_vals = qs.get('kind')
+                if kind_vals is not None:
+                    if len(kind_vals) != 1 or not kind_vals[0].strip():
+                        raise ValueError('capability-catalog-invalid-kind')
+                    kind_q: Optional[str] = kind_vals[0].strip()
+                else:
+                    kind_q = None
+                inc_raw = (qs.get('include_archived') or ['false'])[0].strip().lower()
+                include_archived = inc_raw in ('1', 'true', 'yes')
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.list_tenant_capability_definitions(
+                        c_tenant, c_principal, parts[2], kind=kind_q, include_archived=include_archived,
+                    ),
+                )
+            if (
+                len(parts) == 7
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'capabilities'
+                and parts[4] == 'definitions'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_tenant_capability_definition(c_tenant, c_principal, parts[2], parts[5], parts[6]),
                 )
             if (
                 len(parts) == 5
@@ -1545,6 +1589,25 @@ class MultiTenantAsgiAdapter:
                     200,
                     self._runtime.transition_tenant_application_state(c_tenant, c_principal, parts[2], parts[4], payload),
                 )
+            if (
+                len(parts) == 8
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'capabilities'
+                and parts[4] == 'definitions'
+                and parts[7] in ('draft', 'publish', 'disable', 'archive')
+            ):
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                action = parts[7]
+                if action == 'draft':
+                    res = self._runtime.save_tenant_capability_draft(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                elif action == 'publish':
+                    res = self._runtime.publish_tenant_capability_revision(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                elif action == 'disable':
+                    res = self._runtime.disable_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                else:
+                    res = self._runtime.archive_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                return HttpAdapterResponse.json_response(200, res)
             if (
                 len(parts) == 5
                 and parts[0] == 'v1'

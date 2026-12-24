@@ -133,6 +133,22 @@ from veronica.adapters.capability_policy_store import (
     PostgresCapabilityPolicyStore,
     SqliteCapabilityPolicyStore,
 )
+from veronica.capability_catalog import (
+    CapabilityCatalogPort,
+    CapabilityKey,
+    RevisionRef,
+    assemble_tenant_skill_turn_prompt,
+    validate_digest,
+    validate_resource_id,
+    validate_revision_id,
+)
+from veronica.adapters.capability_catalog_store import (
+    CapabilityCatalogConflictError,
+    PostgresCapabilityCatalogStore,
+    SqliteCapabilityCatalogStore,
+    TenantCatalogExtensionSource,
+    TenantCatalogSkillSource,
+)
 from veronica.adapters.tool_result_store import InlineBoundedResultRef, ToolResultStore
 from veronica.computer_store import ComputerTimelineStore
 from veronica.computer_replay import (
@@ -325,7 +341,7 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if len(parts) >= 4 and parts[3] == 'applications':
         return True
-    if len(parts) == 5 and parts[3] == 'capabilities' and parts[4] == 'catalog':
+    if len(parts) >= 5 and parts[3] == 'capabilities' and parts[4] in ('catalog', 'definitions'):
         return True
     if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan', 'computer', 'context'):
         return True
@@ -339,6 +355,7 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
                 doc.get('stream') is True
                 or doc.get('enable_sandbox_tools') is True
                 or doc.get('enable_planner') is True
+                or doc.get('skill_invocation') is not None
             ):
                 return True
         except Exception:
@@ -461,6 +478,7 @@ class MultiTenantPlatformRuntime:
         require_registered_tenant: Optional[bool] = None,
         platform_state_store: Optional[PlatformStateStorePort] = None,
         capability_policy_store: Optional[CapabilityPolicyStorePort] = None,
+        capability_catalog_store: Optional[CapabilityCatalogPort] = None,
         enforce_capability_entitlements: Optional[bool] = None,
         max_cached_agent_runners: Optional[int] = None,
         model_compat_map: Optional[Dict[str, ModelCompatibility]] = None,
@@ -540,6 +558,16 @@ class MultiTenantPlatformRuntime:
         else:
             self._capability_policy_store = None
             self._owns_capability_policy_store = True
+        self._capability_catalog_lock = threading.Lock()
+        self._capability_catalog_db_path = self.data_dir / 'capability_catalog.sqlite'
+        if capability_catalog_store is not None:
+            if not isinstance(capability_catalog_store, CapabilityCatalogPort):
+                raise ValueError('multitenant-invalid-capability-catalog-store')
+            self._capability_catalog_store: Optional[CapabilityCatalogPort] = capability_catalog_store
+            self._owns_capability_catalog_store = False
+        else:
+            self._capability_catalog_store = None
+            self._owns_capability_catalog_store = True
         self._enforce_capability_entitlements: bool = False
         if type(delivery_batch_limit) is not int or not 1 <= delivery_batch_limit <= 64:
             raise ValueError('invalid-delivery-limit')
@@ -4501,6 +4529,21 @@ class MultiTenantPlatformRuntime:
             self._owns_capability_policy_store = True
             return self._capability_policy_store
 
+    def _get_capability_catalog_store(self, *, create: bool = False) -> Optional[CapabilityCatalogPort]:
+        """Lazily open the Versioned Capability Catalog store (SQLite WAL or PostgreSQL 18)."""
+        with self._capability_catalog_lock:
+            if self._capability_catalog_store is not None:
+                return self._capability_catalog_store
+            if self._agent_postgres_dsn:
+                self._capability_catalog_store = PostgresCapabilityCatalogStore(self._agent_postgres_dsn)
+                self._owns_capability_catalog_store = True
+                return self._capability_catalog_store
+            if not create and not self._capability_catalog_db_path.is_file():
+                return None
+            self._capability_catalog_store = SqliteCapabilityCatalogStore(self._capability_catalog_db_path)
+            self._owns_capability_catalog_store = True
+            return self._capability_catalog_store
+
     def _is_platform_module(self, module_id: str) -> bool:
         mod_path = self._modules_root / module_id
         return mod_path.exists() and not mod_path.is_symlink()
@@ -4699,6 +4742,27 @@ class MultiTenantPlatformRuntime:
             raise ValueError('capability-policy-invalid-expected-version')
         reason = str(payload.get('reason') or '').strip()
         with self._lease_operation():
+            # Verify referenced tenant custom capabilities exist in this tenant and are not archived (tombstoned).
+            raw_t_skills = payload.get('allowed_tenant_skills') or []
+            raw_t_exts = payload.get('allowed_tenant_extensions') or []
+            if raw_t_skills or raw_t_exts:
+                cat_store = self._get_capability_catalog_store(create=False)
+                if cat_store is None:
+                    raise ValueError('application-references-unknown-tenant-capability')
+                for rid in raw_t_skills:
+                    rid_clean = validate_resource_id(rid, 'allowed_tenant_skills')
+                    defn = cat_store.get_definition(t_tenant, 'skill', rid_clean)
+                    if defn is None:
+                        raise ValueError(f'application-references-unknown-tenant-skill:{rid_clean}')
+                    if defn.state == 'archived':
+                        raise CapabilityCatalogConflictError('capability-tombstoned', f'skill:{rid_clean}')
+                for rid in raw_t_exts:
+                    rid_clean = validate_resource_id(rid, 'allowed_tenant_extensions')
+                    defn = cat_store.get_definition(t_tenant, 'extension', rid_clean)
+                    if defn is None:
+                        raise ValueError(f'application-references-unknown-tenant-extension:{rid_clean}')
+                    if defn.state == 'archived':
+                        raise CapabilityCatalogConflictError('capability-tombstoned', f'extension:{rid_clean}')
             store = self._get_capability_policy_store(create=True)
             assert store is not None
             updated = store.put_application_profile(
@@ -4772,6 +4836,442 @@ class MultiTenantPlatformRuntime:
             'application': updated.to_dict(),
             'maturity': _honest_maturity(),
         }
+
+    # ------------------------------------------------------------------
+    # Tenant Versioned Capability Catalog CRUD (Hot-Update Skills & Declarative Extensions)
+    # ------------------------------------------------------------------
+
+    def _require_tenant_custom_ceiling(
+        self,
+        tenant_id: str,
+        kind: str,
+    ) -> int:
+        """Enforce strict default-deny platform ceiling before creating or publishing tenant capabilities."""
+        eff = self._resolve_effective_capability_policy(tenant_id)
+        if kind == 'skill':
+            if not eff.allow_tenant_custom_skills:
+                raise PermissionError('tenant-custom-skills-disabled')
+            return eff.max_tenant_custom_skills
+        if kind == 'extension':
+            if not eff.allow_tenant_custom_extensions:
+                raise PermissionError('tenant-custom-extensions-disabled')
+            return eff.max_tenant_custom_extensions
+        raise ValueError(f'capability-catalog-unsupported-tenant-kind:{kind}')
+
+    def list_tenant_capability_definitions(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        kind: Optional[str] = None,
+        include_archived: bool = False,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._effective_tenant_rbac(t_tenant)
+        can_manage = True
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            can_manage = 'capability:manage' in perms
+            if not (can_manage or 'capability:read' in perms):
+                raise PermissionError('rbac-permission-denied:capability:read')
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        store = self._get_capability_catalog_store(create=False)
+        items: List[Dict[str, Any]] = []
+        if store is not None:
+            defs = store.list_definitions(
+                t_tenant,
+                kind=kind,  # type: ignore[arg-type]
+                include_archived=(include_archived and can_manage),
+            )
+            for defn in defs:
+                if not can_manage and defn.state != 'active':
+                    continue
+                if defn.key.kind == 'skill' and not eff.allow_tenant_custom_skills and not can_manage:
+                    continue
+                if defn.key.kind == 'extension' and not eff.allow_tenant_custom_extensions and not can_manage:
+                    continue
+                active_rev = (
+                    store.get_revision(t_tenant, defn.key.kind, defn.key.resource_id, defn.active_revision_id)
+                    if defn.active_revision_id is not None
+                    else None
+                )
+                # P1-2: Never expose unpublished draft revisions (or draft revision IDs) to read-only callers!
+                if can_manage:
+                    latest_rev = store.get_revision(t_tenant, defn.key.kind, defn.key.resource_id, defn.latest_revision_id)
+                    def_dict = defn.to_dict()
+                else:
+                    latest_rev = None
+                    def_dict = {**defn.to_dict(), 'latest_revision_id': defn.active_revision_id}
+                items.append({
+                    'definition': def_dict,
+                    'latest_revision': latest_rev.to_dict() if latest_rev is not None else None,
+                    'active_revision': active_rev.to_dict() if active_rev is not None else None,
+                })
+        return {
+            'tenant_id': t_tenant,
+            'can_manage': can_manage,
+            'ceilings': {
+                'allow_tenant_custom_skills': eff.allow_tenant_custom_skills,
+                'max_tenant_custom_skills': eff.max_tenant_custom_skills,
+                'allow_tenant_custom_extensions': eff.allow_tenant_custom_extensions,
+                'max_tenant_custom_extensions': eff.max_tenant_custom_extensions,
+            },
+            'definitions': items,
+            'maturity': _honest_maturity(),
+        }
+
+    def get_tenant_capability_definition(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        kind: str,
+        resource_id: str,
+    ) -> dict:
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._effective_tenant_rbac(t_tenant)
+        can_manage = True
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            can_manage = 'capability:manage' in perms
+            if not (can_manage or 'capability:read' in perms):
+                raise PermissionError('rbac-permission-denied:capability:read')
+        rid = validate_resource_id(resource_id, 'resource_id')
+        eff = self._resolve_effective_capability_policy(t_tenant)
+        store = self._get_capability_catalog_store(create=False)
+        if store is None:
+            raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+        defn = store.get_definition(t_tenant, kind, rid)  # type: ignore[arg-type]
+        if defn is None or (not can_manage and defn.state != 'active'):
+            raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+        # P1-3: Enforce live platform entitlement ceiling on read-only detail fetches too!
+        if not can_manage:
+            if defn.key.kind == 'skill' and not eff.allow_tenant_custom_skills:
+                raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+            if defn.key.kind == 'extension' and not eff.allow_tenant_custom_extensions:
+                raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+        revisions = (
+            store.list_revisions(t_tenant, defn.key.kind, rid)
+            if can_manage
+            else (
+                [r]
+                if defn.active_revision_id
+                and (r := store.get_revision(t_tenant, defn.key.kind, rid, defn.active_revision_id)) is not None
+                else []
+            )
+        )
+        def_dict = defn.to_dict() if can_manage else {**defn.to_dict(), 'latest_revision_id': defn.active_revision_id}
+        return {
+            'tenant_id': t_tenant,
+            'definition': def_dict,
+            'revisions': [r.to_dict() for r in revisions],
+            'maturity': _honest_maturity(),
+        }
+
+    def save_tenant_capability_draft(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        kind: str,
+        resource_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'capability:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('capability-draft-payload-must-be-object')
+        rid = validate_resource_id(resource_id, 'resource_id')
+        max_quota = self._require_tenant_custom_ceiling(t_tenant, kind)
+        exp_gen = payload.get('expected_generation', 0)
+        spec = payload.get('spec')
+        change_note = str(payload.get('change_note') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_catalog_store(create=True)
+            assert store is not None
+            defn, rev = store.save_draft(
+                tenant_id=t_tenant,
+                kind=kind,  # type: ignore[arg-type]
+                resource_id=rid,
+                expected_generation=exp_gen,
+                spec=spec,  # type: ignore[arg-type]
+                actor=f'principal:{caller_principal_id}',
+                change_note=change_note,
+                max_quota=max_quota,
+            )
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.capability.draft_saved',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload={
+                        'kind': defn.key.kind,
+                        'resource_id': defn.key.resource_id,
+                        'generation': defn.generation,
+                        'revision_id': rev.ref.revision_id,
+                        'digest': rev.ref.digest,
+                    },
+                )
+        return {
+            'tenant_id': t_tenant,
+            'definition': defn.to_dict(),
+            'revision': rev.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def publish_tenant_capability_revision(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        kind: str,
+        resource_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'capability:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('capability-publish-payload-must-be-object')
+        rid = validate_resource_id(resource_id, 'resource_id')
+        self._require_tenant_custom_ceiling(t_tenant, kind)
+        exp_gen = payload.get('expected_generation')
+        revision_id = payload.get('revision_id')
+        reason = str(payload.get('reason') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_catalog_store(create=False)
+            if store is None:
+                raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+            try:
+                defn, rev = store.publish_revision(
+                    tenant_id=t_tenant,
+                    kind=kind,  # type: ignore[arg-type]
+                    resource_id=rid,
+                    expected_generation=exp_gen,  # type: ignore[arg-type]
+                    revision_id=revision_id,  # type: ignore[arg-type]
+                    actor=f'principal:{caller_principal_id}',
+                    reason=reason,
+                )
+            except KeyError as exc:
+                raise ControlPlaneNotFoundError(str(exc)) from exc
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.capability.published',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload={
+                        'kind': defn.key.kind,
+                        'resource_id': defn.key.resource_id,
+                        'generation': defn.generation,
+                        'active_revision_id': rev.ref.revision_id,
+                        'digest': rev.ref.digest,
+                        'reason': reason,
+                    },
+                )
+        return {
+            'tenant_id': t_tenant,
+            'definition': defn.to_dict(),
+            'revision': rev.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def disable_tenant_capability(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        kind: str,
+        resource_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'capability:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('capability-disable-payload-must-be-object')
+        rid = validate_resource_id(resource_id, 'resource_id')
+        exp_gen = payload.get('expected_generation')
+        reason = str(payload.get('reason') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_catalog_store(create=False)
+            if store is None:
+                raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+            try:
+                defn = store.disable_capability(
+                    tenant_id=t_tenant,
+                    kind=kind,  # type: ignore[arg-type]
+                    resource_id=rid,
+                    expected_generation=exp_gen,  # type: ignore[arg-type]
+                    actor=f'principal:{caller_principal_id}',
+                    reason=reason,
+                )
+            except KeyError as exc:
+                raise ControlPlaneNotFoundError(str(exc)) from exc
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.capability.disabled',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload=defn.to_dict(),
+                )
+        return {
+            'tenant_id': t_tenant,
+            'definition': defn.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def archive_tenant_capability(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        kind: str,
+        resource_id: str,
+        payload: dict,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'capability:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('capability-archive-payload-must-be-object')
+        rid = validate_resource_id(resource_id, 'resource_id')
+        exp_gen = payload.get('expected_generation')
+        reason = str(payload.get('reason') or '').strip()
+        with self._lease_operation():
+            store = self._get_capability_catalog_store(create=False)
+            if store is None:
+                raise ControlPlaneNotFoundError(f'capability-not-found:{kind}:{rid}')
+            try:
+                defn = store.archive_capability(
+                    tenant_id=t_tenant,
+                    kind=kind,  # type: ignore[arg-type]
+                    resource_id=rid,
+                    expected_generation=exp_gen,  # type: ignore[arg-type]
+                    actor=f'principal:{caller_principal_id}',
+                    reason=reason,
+                )
+            except KeyError as exc:
+                raise ControlPlaneNotFoundError(str(exc)) from exc
+            cp = self._get_control_plane_store(create=False)
+            if cp is not None:
+                cp.append_audit_event(
+                    tenant_id=t_tenant,
+                    actor_principal_id=caller_principal_id,
+                    action='tenant.capability.archived',
+                    request_digest=_cp_canonical_digest(payload),
+                    payload=defn.to_dict(),
+                )
+        return {
+            'tenant_id': t_tenant,
+            'definition': defn.to_dict(),
+            'maturity': _honest_maturity(),
+        }
+
+    def _resolve_session_turn_message_and_skill(
+        self,
+        target_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        payload: Mapping[str, Any],
+    ) -> Tuple[Any, Optional[Dict[str, Any]]]:
+        """Server-side authorization and safe prompt assembly for tenant declarative skills.
+
+        When `payload['skill_invocation']` is supplied, the server:
+        1. Re-reads live tenant entitlement + session-bound Application Profile snapshot.
+        2. Verifies strict default-deny `eff.allows_tenant_skill(resource_id)`.
+        3. Verifies the skill is currently `active` and matches the requested revision/digest
+           (preventing stale/revoked execution).
+        4. Loads the immutable revision via `TenantCatalogSkillSource` and assembles the prompt
+           inside untrusted guidance delimiters (never system instructions, never granting tools).
+        """
+        raw_inv = payload.get('skill_invocation')
+        if raw_inv is None:
+            return payload.get('message'), None
+        if not isinstance(raw_inv, Mapping):
+            raise ValueError('skill-invocation-invalid')
+        owner = raw_inv.get('owner')
+        if owner != 'tenant':
+            raise ValueError(f'skill-invocation-unsupported-owner:{owner}')
+        rid = validate_resource_id(raw_inv.get('resource_id'), 'skill_invocation.resource_id')
+        rev_id = validate_revision_id(raw_inv.get('revision_id'), 'skill_invocation.revision_id')
+        digest = validate_digest(raw_inv.get('digest'), 'skill_invocation.digest')
+
+        eff = self._resolve_effective_capability_policy(target_tenant_id, session_id=session_id)
+        if not eff.allows_tenant_skill(rid):
+            raise PermissionError(f'tenant-skill-not-allowed:{rid}')
+
+        store = self._get_capability_catalog_store(create=False)
+        if store is None:
+            raise PermissionError(f'tenant-skill-not-active:{rid}')
+        active_pair = store.get_active_revision(target_tenant_id, 'skill', rid)
+        if active_pair is None:
+            raise PermissionError(f'tenant-skill-not-active:{rid}')
+        _defn, active_rev = active_pair
+        if active_rev.ref.revision_id != rev_id or active_rev.ref.digest != digest:
+            raise CapabilityCatalogConflictError(
+                'tenant-skill-revision-stale',
+                f'requested={rev_id},active={active_rev.ref.revision_id}',
+            )
+
+        source = TenantCatalogSkillSource(store)
+        ref = RevisionRef(
+            key=CapabilityKey(kind='skill', owner='tenant', tenant_id=target_tenant_id, resource_id=rid),
+            revision_id=rev_id,
+            digest=digest,
+        )
+        loaded_rev = source.load(ref)
+
+        raw_msg = payload.get('message')
+        if not isinstance(raw_msg, str) or not raw_msg.strip():
+            raise ValueError('skill-invocation-message-required')
+        assembled_prompt, audit_meta = assemble_tenant_skill_turn_prompt(
+            loaded_rev,
+            user_input=raw_msg,
+            answers=raw_inv.get('answers'),  # type: ignore[arg-type]
+            locale=str(raw_inv.get('locale') or 'zh-CN'),
+            custom_note=str(raw_inv.get('custom_note') or ''),
+        )
+        return assembled_prompt, audit_meta
+
+    def _record_tenant_skill_invocation_audit(
+        self,
+        target_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        audit_meta: Optional[Dict[str, Any]],
+    ) -> None:
+        if audit_meta is None:
+            return
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None:
+            cp.append_audit_event(
+                tenant_id=target_tenant_id,
+                actor_principal_id=caller_principal_id,
+                action='tenant.skill.invoked',
+                request_digest=_cp_canonical_digest({
+                    'session_id': session_id,
+                    'skill': audit_meta,
+                }),
+                payload={'session_id': session_id, **audit_meta},
+            )
 
     @staticmethod
     def _canonical_endpoint_origin(endpoint_url: str) -> str:
@@ -5322,10 +5822,11 @@ class MultiTenantPlatformRuntime:
             can_read_modules = 'module:read' in perms
             can_invoke_modules = 'module:invoke' in perms
             can_tools = can_read_modules or can_invoke_modules
-            can_skills = 'agent:turn:execute' in perms or 'agent:grant:read' in perms
+            can_skills = 'agent:turn:execute' in perms or 'agent:grant:read' in perms or 'capability:read' in perms or 'capability:manage' in perms
             can_sandboxes = 'sandbox:catalog:discover' in perms or 'agent:grant:read' in perms
             can_manage_sandboxes = 'sandbox:provider:manage' in perms
-            if not (can_tools or can_skills or can_sandboxes):
+            can_read_capabilities = 'capability:read' in perms or 'capability:manage' in perms or can_skills
+            if not (can_tools or can_skills or can_sandboxes or can_read_capabilities):
                 raise PermissionError('rbac-permission-denied:capabilities:catalog')
         else:
             can_read_modules = True
@@ -5334,6 +5835,7 @@ class MultiTenantPlatformRuntime:
             can_skills = True
             can_sandboxes = True
             can_manage_sandboxes = True
+            can_read_capabilities = True
 
         # 1. Sandboxes section (strictly local projections + TTL-checked health snapshots; ZERO sync remote probes)
         health_stale_ttl_seconds = 300.0
@@ -5550,17 +6052,66 @@ class MultiTenantPlatformRuntime:
                     'catalog_state': s_state,
                     'missing_dependencies': missing_deps,
                 })
+            # Active tenant-owned declarative skills (strictly intersected with TenantCustomCeiling and AppProfile)
+            tenant_skill_entries: List[Dict[str, Any]] = []
+            if eff.allow_tenant_custom_skills:
+                cat_store = self._get_capability_catalog_store(create=False)
+                if cat_store is not None:
+                    admitted_mod_ids = {
+                        str(e['id'])
+                        for e in tools_section.get('entries', [])
+                        if e.get('catalog_state') == 'dependencies_satisfied'
+                    }
+                    available_all_tools = available_skill_tools | admitted_mod_ids
+                    for defn, rev in cat_store.list_active_revisions(t_tenant, kind='skill'):
+                        if not eff.allows_tenant_skill(defn.key.resource_id):
+                            continue
+                        reqs = list(rev.spec.get('required_tools') or [])
+                        missing_deps = [str(r) for r in reqs if str(r) not in available_all_tools]
+                        tenant_skill_entries.append({
+                            'resource_id': defn.key.resource_id,
+                            'owner': 'tenant',
+                            'state': defn.state,
+                            'generation': defn.generation,
+                            'revision_id': rev.ref.revision_id,
+                            'digest': rev.ref.digest,
+                            'provenance': rev.provenance.to_dict(),
+                            'spec': rev.spec,
+                            'missing_dependencies': missing_deps,
+                            'catalog_state': 'requires_config_or_approval' if missing_deps else 'dependencies_satisfied',
+                        })
             skills_section = {
                 'authorized': True,
                 'separation_policy': 'strict_backend_package_only',
                 'governed_packages': pkg_entries,
+                'tenant_skills': tenant_skill_entries,
             }
         else:
             skills_section = {
                 'authorized': False,
                 'separation_policy': 'strict_backend_package_only',
                 'governed_packages': [],
+                'tenant_skills': [],
             }
+
+        tenant_ext_entries: List[Dict[str, Any]] = []
+        if can_read_capabilities and eff.allow_tenant_custom_extensions:
+            cat_store = self._get_capability_catalog_store(create=False)
+            if cat_store is not None:
+                for defn, rev in cat_store.list_active_revisions(t_tenant, kind='extension'):
+                    if not eff.allows_tenant_extension(defn.key.resource_id):
+                        continue
+                    tenant_ext_entries.append({
+                        'resource_id': defn.key.resource_id,
+                        'owner': 'tenant',
+                        'state': defn.state,
+                        'generation': defn.generation,
+                        'revision_id': rev.ref.revision_id,
+                        'digest': rev.ref.digest,
+                        'provenance': rev.provenance.to_dict(),
+                        'spec': rev.spec,
+                        'catalog_state': 'dependencies_satisfied',
+                    })
 
         return {
             'tenant_id': t_tenant,
@@ -5576,7 +6127,8 @@ class MultiTenantPlatformRuntime:
                 'extensions': {
                     'authorized': True,
                     'source_kind': 'studio_plugin_registry',
-                    'note': 'UI extensions are registered client-side in StudioPlugin registry and filtered by ui_policy.',
+                    'tenant_extensions': tenant_ext_entries,
+                    'note': 'UI extensions combine static StudioPlugin entries and published tenant declarative views filtered by ui_policy.',
                 },
             },
             'maturity': _honest_maturity(),
@@ -8926,6 +9478,9 @@ class MultiTenantPlatformRuntime:
         if type(temperature) is bool or not isinstance(temperature, (int, float)):
             raise ValueError('agent-turn-temperature-invalid')
 
+        effective_user_message, skill_invocation_meta = self._resolve_session_turn_message_and_skill(
+            target_tenant_id, caller_principal_id, session_id, payload
+        )
         tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
         )
@@ -8946,7 +9501,11 @@ class MultiTenantPlatformRuntime:
                 auto_route=payload.get('auto_route', False),
                 task_tag=payload.get('task_tag'),
                 input_modalities=payload.get('input_modalities'),
-                prompt_chars=self._extract_prompt_chars(payload),
+                prompt_chars=(
+                    len(effective_user_message)
+                    if isinstance(effective_user_message, str)
+                    else self._extract_prompt_chars(payload)
+                ),
                 selection_strategy=payload.get('selection_strategy'),
                 required_tier=payload.get('required_tier'),
                 min_context_window=payload.get('min_context_window'),
@@ -8970,13 +9529,16 @@ class MultiTenantPlatformRuntime:
                                                           if pinned_route else (resolved_model,))
                     projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
                     runtime_date_ctx = self._build_runtime_date_context(payload)
+                    self._record_tenant_skill_invocation_audit(
+                        target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
+                    )
                     res = runner.execute_session_turn(
                         caller_tenant_id=caller_tenant_id,
                         caller_principal_id=caller_principal_id,
                         session_id=session_id,
                         work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
                         model=resolved_model,
-                        user_message=payload.get('message'),  # type: ignore[arg-type]
+                        user_message=effective_user_message,  # type: ignore[arg-type]
                         max_tokens=max_tokens,
                         temperature=float(temperature),
                         tools=tool_defs,
@@ -8998,6 +9560,8 @@ class MultiTenantPlatformRuntime:
         out = {**res, 'maturity': _honest_maturity()}
         if resolution_meta is not None:
             out['model_resolution'] = resolution_meta
+        if skill_invocation_meta is not None:
+            out['skill_invocation'] = skill_invocation_meta
         return out
 
     def get_agent_session_tree(
@@ -9118,6 +9682,9 @@ class MultiTenantPlatformRuntime:
         if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
             raise ValueError('invalid-identifier:run_id')
 
+        effective_user_message, _skill_invocation_meta = self._resolve_session_turn_message_and_skill(
+            target_tenant_id, caller_principal_id, session_id, payload
+        )
         tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
         )
@@ -9149,7 +9716,11 @@ class MultiTenantPlatformRuntime:
                     auto_route=payload.get('auto_route', False),
                     task_tag=payload.get('task_tag'),
                     input_modalities=payload.get('input_modalities'),
-                    prompt_chars=self._extract_prompt_chars(payload),
+                    prompt_chars=(
+                        len(effective_user_message)
+                        if isinstance(effective_user_message, str)
+                        else self._extract_prompt_chars(payload)
+                    ),
                     selection_strategy=payload.get('selection_strategy'),
                     required_tier=payload.get('required_tier'),
                     min_context_window=payload.get('min_context_window'),
@@ -9173,13 +9744,16 @@ class MultiTenantPlatformRuntime:
                                                       if pinned_route else (resolved_model,))
                 projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
                 runtime_date_ctx = self._build_runtime_date_context(payload)
+                self._record_tenant_skill_invocation_audit(
+                    target_tenant_id, caller_principal_id, session_id, _skill_invocation_meta
+                )
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
                     session_id=session_id,
                     work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
                     model=resolved_model,
-                    user_message=payload.get('message'),  # type: ignore[arg-type]
+                    user_message=effective_user_message,  # type: ignore[arg-type]
                     max_tokens=max_tokens,
                     temperature=float(temperature),
                     tools=tool_defs,
@@ -11054,6 +11628,15 @@ class MultiTenantPlatformRuntime:
                 cap_store.close()
             except Exception:
                 pass
+        with self._capability_catalog_lock:
+            cat_store = self._capability_catalog_store if self._owns_capability_catalog_store else None
+            if self._owns_capability_catalog_store:
+                self._capability_catalog_store = None
+        if cat_store is not None:
+            try:
+                cat_store.close()
+            except Exception:
+                pass
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -11491,6 +12074,12 @@ def build_openapi_schema() -> dict:
         },
         '/v1/tenants/{tenant_id}/applications/{app_id}/state': _op('/v1/tenants/{tenant_id}/applications/{app_id}/state', 'post', 'Enable or disable an Application Capability Profile with version CAS (Sig v2)', responses=auth_responses),
         '/v1/tenants/{tenant_id}/capabilities/catalog': _op('/v1/tenants/{tenant_id}/capabilities/catalog', 'get', 'Read-only tenant/application capability catalog with optional app_id narrowing and ui_policy projection (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions': _op('/v1/tenants/{tenant_id}/capabilities/definitions', 'get', 'List tenant-owned versioned capability definitions (declarative skills & extensions) (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}': _op('/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}', 'get', 'Inspect a tenant capability definition and immutable revision history (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/draft': _op('/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/draft', 'post', 'Create or update a draft revision of a tenant capability with CAS generation (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/publish': _op('/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/publish', 'post', 'Publish or rollback a tenant capability to an immutable revision via CAS (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/disable': _op('/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/disable', 'post', 'Immediately disable a tenant capability via CAS (Sig v2)', responses=auth_responses),
+        '/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/archive': _op('/v1/tenants/{tenant_id}/capabilities/definitions/{kind}/{resource_id}/archive', 'post', 'Permanently archive (tombstone) a tenant capability via CAS (Sig v2)', responses=auth_responses),
         '/v1/platform/tenants/{tenant_id}/budget/reservations': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations', 'get', 'List BP03R1 budget reservations for a tenant (filterable by state and grant_id)'),
         '/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze': _plat_op('/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze', 'post', 'Freeze or unfreeze a BP03 grant budget fail-closed with audit trail', request_body_schema='GrantFreezeRequest'),
         '/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile': _plat_op('/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile', 'post', 'Reconcile and settle an unresolved BP03R1 budget reservation with verified settlement evidence', request_body_schema='BudgetReconcileRequest'),
@@ -12428,6 +13017,8 @@ def _make_multitenant_handler(
                 self._send_json(409, {'error': exc.code, 'detail': exc.detail})
             elif isinstance(exc, CapabilityPolicyConflictError):
                 self._send_json(409, {'error': exc.code, 'detail': exc.detail})
+            elif isinstance(exc, CapabilityCatalogConflictError):
+                self._send_json(409, {'error': exc.code, 'detail': exc.detail})
             elif isinstance(exc, ValueError):
                 msg = str(exc)
                 if 'agent-session-cas-conflict' in msg or msg in ('upload-request-conflict', 'upload-chunk-conflict'):
@@ -12715,6 +13306,51 @@ def _make_multitenant_handler(
                     self._send_json(
                         200,
                         runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2], app_id=app_id_q),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/capabilities/definitions[?kind=...&include_archived=...]
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'capabilities'
+                    and parts[4] == 'definitions'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(
+                        self.path.split('?', 1)[1] if '?' in self.path else '',
+                        keep_blank_values=True,
+                    )
+                    kind_vals = qs.get('kind')
+                    if kind_vals is not None:
+                        if len(kind_vals) != 1 or not kind_vals[0].strip():
+                            raise ValueError('capability-catalog-invalid-kind')
+                        kind_q: Optional[str] = kind_vals[0].strip()
+                    else:
+                        kind_q = None
+                    inc_raw = (qs.get('include_archived') or ['false'])[0].strip().lower()
+                    include_archived = inc_raw in ('1', 'true', 'yes')
+                    self._send_json(
+                        200,
+                        runtime.list_tenant_capability_definitions(
+                            c_tenant, c_principal, parts[2], kind=kind_q, include_archived=include_archived,
+                        ),
+                    )
+                    return
+                # /v1/tenants/<tenant_id>/capabilities/definitions/<kind>/<resource_id>
+                if (
+                    len(parts) == 7
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'capabilities'
+                    and parts[4] == 'definitions'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    self._send_json(
+                        200,
+                        runtime.get_tenant_capability_definition(c_tenant, c_principal, parts[2], parts[5], parts[6]),
                     )
                     return
                 # /v1/tenants/<tenant_id>/sandbox/capabilities
@@ -13465,6 +14101,27 @@ def _make_multitenant_handler(
                         200,
                         runtime.transition_tenant_application_state(c_tenant, c_principal, parts[2], parts[4], payload),
                     )
+                    return
+                # /v1/tenants/<tenant_id>/capabilities/definitions/<kind>/<resource_id>/(draft|publish|disable|archive)
+                if (
+                    len(parts) == 8
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'capabilities'
+                    and parts[4] == 'definitions'
+                    and parts[7] in ('draft', 'publish', 'disable', 'archive')
+                ):
+                    c_tenant, c_principal = self._require_caller_headers()
+                    action = parts[7]
+                    if action == 'draft':
+                        res = runtime.save_tenant_capability_draft(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                    elif action == 'publish':
+                        res = runtime.publish_tenant_capability_revision(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                    elif action == 'disable':
+                        res = runtime.disable_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                    else:
+                        res = runtime.archive_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
+                    self._send_json(200, res)
                     return
                 # /v1/tenants/<tenant_id>/sandbox/connections
                 if (

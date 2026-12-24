@@ -12,7 +12,7 @@ import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 
 import { IsolatedPreview } from './IsolatedPreview';
 import { closedDocument } from '@/lib/workspace/closedPreview';
-import { apiJson } from '@/lib/studioApi';
+import { apiJson, safeAbort } from '@/lib/studioApi';
 import { deliveryPath, type Delivery } from '@/lib/workspace/artifacts';
 import { ArtifactDeliveryCard } from './ArtifactDeliveryCard';
 
@@ -215,7 +215,7 @@ function DeliveryPreview({ session, file }: { session: string; file: Delivery })
         ? await closedDocument(session, res.data.metadata, res.data.content, controller.signal) : res.data.content;
       if (!controller.signal.aborted) setPage({ ...res.data, content });
     }).catch(() => { if (!controller.signal.aborted) setPage(null); });
-    return () => controller.abort();
+    return () => safeAbort(controller);
   }, [session, file.revision_id]);
   if (page === undefined) return <p role="status">{zh ? '加载预览中…' : 'Loading preview…'}</p>;
   if (!page) return <p role="alert">{zh ? '预览不可用，请刷新交付目录。' : 'Preview unavailable. Refresh the catalog.'}</p>;

@@ -86,7 +86,7 @@ import {
 import { stopSteps, withInterruptions, type InterruptedTurn } from '@/lib/workspace/turnPresentation';
 import { assistantOutput, presentMessage } from '@/lib/workspace/assistantOutput';
 import { ToolExecutionTrace } from './ToolExecutionTrace';
-import { apiJson, consumeSseStream, type SessionInfoResponse } from '@/lib/studioApi';
+import { apiJson, consumeSseStream, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -144,9 +144,16 @@ import { sourceIndex } from '@/lib/workspace/sources';
 import { currentDeliveries, readSnapshot, reconcileBranch, deliveryPath, type Catalog, type Delivery } from '@/lib/workspace/artifacts';
 import { ArtifactsPanel } from './ArtifactsPanel';
 import { BranchTreeGraph, type BranchTreeEntry } from './BranchTreeGraph';
+import { DeclarativeExtensionRenderer } from './DeclarativeExtensionRenderer';
 import { PlanProgressCard, type SessionPlanState } from './PlanProgressCard';
 import { SandboxPanel } from './SandboxPanel';
 import { SkillLaunchpad } from './SkillHubPanel';
+import {
+  mergeEntitledSkillsWithTenantSkills,
+  type ActiveTenantExtensionEntry,
+  type ActiveTenantSkillEntry,
+  type TenantSkillInvocationPayload,
+} from '@/lib/capabilities/runtimeCatalog';
 import {
   ExecutionTimelineBar,
   FollowUpBar,
@@ -214,6 +221,7 @@ interface PendingHitlRequest {
   tools: string[];
   gatedTools: string[];
   grantId: string;
+  skillInvocation?: TenantSkillInvocationPayload;
 }
 
 interface TenantRoutingExplain {
@@ -382,6 +390,10 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   const [activeAppId, setActiveAppId] = useState<string>('');
   const [capabilityPolicyStatus, setCapabilityPolicyStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [capabilityUiPolicy, setCapabilityUiPolicy] = useState<CapabilityUiPolicy | null>(null);
+  const [activeTenantSkills, setActiveTenantSkills] = useState<ActiveTenantSkillEntry[]>([]);
+  const [activeTenantExtensions, setActiveTenantExtensions] = useState<ActiveTenantExtensionEntry[]>([]);
+  const [catalogRefreshSeq, setCatalogRefreshSeq] = useState(0);
+  const activeTenantSkillRevRef = useRef<string | null>(null);
   const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string[]>>({});
   const [dismissedIntentForPrompt, setDismissedIntentForPrompt] = useState('');
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
@@ -560,10 +572,11 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
   const entitledSkills = useMemo(() => {
     // P1-08: Strict fail-closed while policy is loading or errored (never expose unentitled skills)
     if (capabilityPolicyStatus !== 'ready' || !capabilityUiPolicy) return [];
-    if (!capabilityUiPolicy.enforced) return studioConfig.skills;
-    const allowed = new Set(capabilityUiPolicy.allowed_ui_skills);
-    return studioConfig.skills.filter((s) => allowed.has(s.id));
-  }, [capabilityPolicyStatus, capabilityUiPolicy]);
+    const systemAllowed = capabilityUiPolicy.enforced
+      ? studioConfig.skills.filter((s) => capabilityUiPolicy.allowed_ui_skills.includes(s.id))
+      : studioConfig.skills;
+    return mergeEntitledSkillsWithTenantSkills(systemAllowed, activeTenantSkills);
+  }, [capabilityPolicyStatus, capabilityUiPolicy, activeTenantSkills]);
 
   const panelPluginIdByPanelId = useMemo(() => {
     const map = new Map<string, string>();
@@ -581,7 +594,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     const allowedExtSet = capabilityUiPolicy.enforced
       ? new Set(capabilityUiPolicy.allowed_ui_extensions)
       : null;
-    return studioConfig.workspacePanels.filter((panel) => {
+    const staticPanels = studioConfig.workspacePanels.filter((panel) => {
       if (sessionInfo.rbacEnabled && !perms.has(panel.permission) && !platformPerms.has(panel.permission)) {
         return false;
       }
@@ -591,7 +604,34 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       }
       return true;
     });
-  }, [sessionInfo.rbacEnabled, perms, platformPerms, capabilityPolicyStatus, capabilityUiPolicy, panelPluginIdByPanelId]);
+    const dynamicPanels = activeTenantExtensions
+      .filter((ext) => ext.spec.surface === 'inspector_panel')
+      .map((ext) => ({
+        id: `tenant_ext:${ext.resource_id}:${ext.revision_id}`,
+        label: ext.spec.display_name,
+        permission: 'capability:read',
+        placement: ext.spec.placement ?? 'overflow',
+        keepAlive: false,
+        render: ({ locale: panelLocale }: { sessionId: string; activeSkill: WorkspaceSkill | null; locale: 'en' | 'zh-CN' }) => (
+          <div className="p-3">
+            <DeclarativeExtensionRenderer
+              spec={ext.spec}
+              locale={panelLocale}
+              revisionLabel={ext.revision_id}
+            />
+          </div>
+        ),
+      }));
+    return [...staticPanels, ...dynamicPanels];
+  }, [
+    sessionInfo.rbacEnabled,
+    perms,
+    platformPerms,
+    capabilityPolicyStatus,
+    capabilityUiPolicy,
+    panelPluginIdByPanelId,
+    activeTenantExtensions,
+  ]);
 
   const canObserveSandbox =
     !sessionInfo.rbacEnabled || perms.has('sandbox:observe') || perms.has('sandbox:use') || platformPerms.has('sandbox:observe');
@@ -615,17 +655,41 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     if (capabilityPolicyStatus !== 'ready' || !capabilityUiPolicy) {
       return { ...studioConfig, toolResultRenderers: {}, artifactRenderers: [] };
     }
-    if (!capabilityUiPolicy.enforced) return studioConfig;
-    const allowedExts = new Set(capabilityUiPolicy.allowed_ui_extensions);
     const filteredToolRenderers: typeof studioConfig.toolResultRenderers = {};
     const filteredArtifactRenderers: typeof studioConfig.artifactRenderers = [];
-    for (const pl of studioConfig.plugins) {
-      if (!allowedExts.has(pl.id)) continue;
-      if (pl.toolResultRenderers) {
-        Object.assign(filteredToolRenderers, pl.toolResultRenderers);
+    if (!capabilityUiPolicy.enforced) {
+      Object.assign(filteredToolRenderers, studioConfig.toolResultRenderers);
+      filteredArtifactRenderers.push(...studioConfig.artifactRenderers);
+    } else {
+      const allowedExts = new Set(capabilityUiPolicy.allowed_ui_extensions);
+      for (const pl of studioConfig.plugins) {
+        if (!allowedExts.has(pl.id)) continue;
+        if (pl.toolResultRenderers) {
+          Object.assign(filteredToolRenderers, pl.toolResultRenderers);
+        }
+        if (pl.artifactRenderers) {
+          filteredArtifactRenderers.push(...pl.artifactRenderers);
+        }
       }
-      if (pl.artifactRenderers) {
-        filteredArtifactRenderers.push(...pl.artifactRenderers);
+    }
+    // Merge tenant declarative tool result cards fail-closed (never shadow static renderers)
+    for (const ext of activeTenantExtensions) {
+      if (ext.spec.surface !== 'tool_result_card') continue;
+      for (const toolName of ext.spec.target_tool_names ?? []) {
+        if (filteredToolRenderers[toolName]) continue;
+        filteredToolRenderers[toolName] = {
+          id: `tenant_ext:${ext.resource_id}:${ext.revision_id}`,
+          validate: (payload: unknown) => payload !== null && typeof payload === 'object',
+          render: ({ payload }) => (
+            <DeclarativeExtensionRenderer
+              spec={ext.spec}
+              locale={locale}
+              payload={payload}
+              revisionLabel={ext.revision_id}
+              compact
+            />
+          ),
+        };
       }
     }
     return {
@@ -633,7 +697,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       toolResultRenderers: filteredToolRenderers,
       artifactRenderers: filteredArtifactRenderers,
     };
-  }, [capabilityPolicyStatus, capabilityUiPolicy]);
+  }, [capabilityPolicyStatus, capabilityUiPolicy, activeTenantExtensions, locale]);
 
   // Keep inspectorTab synchronized with authorized layout; close env drawer immediately if sandbox disabled
   useEffect(() => {
@@ -663,7 +727,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       .catch(() => {});
     return () => {
       cancelled = true;
-      ctrl.abort();
+      safeAbort(ctrl);
     };
   }, [inspectorLayout.sandboxAllowed, storageIdentity, activeAppId]);
 
@@ -1443,13 +1507,16 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       setSelectedSessionId('');
     }
     const requestedSkillId = params.get('skill')?.trim();
-    if (!requestedSkillId) return;
-    requestedUrlSkillIdRef.current = requestedSkillId;
+    const requestedTenantSkillId = params.get('tenant_skill')?.trim();
+    const targetSkillId = requestedTenantSkillId ? `tenant:${requestedTenantSkillId}` : requestedSkillId;
+    if (!targetSkillId) return;
+    requestedUrlSkillIdRef.current = targetSkillId;
     blankDraftModeRef.current = true;
     setSelectedSessionId('');
     try {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete('skill');
+      cleanUrl.searchParams.delete('tenant_skill');
       window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
     } catch {
       // ignore history API errors
@@ -1463,24 +1530,49 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
     // P1-08/09: Synchronously clear stale policy & mark loading on identity or app scope change
     setCapabilityPolicyStatus('loading');
     setCapabilityUiPolicy(null);
+    setActiveTenantSkills([]);
+    setActiveTenantExtensions([]);
     const qs = activeAppId ? `?app_id=${encodeURIComponent(activeAppId)}` : '';
     void apiJson<{
       ui_policy?: CapabilityUiPolicy;
+      sections?: {
+        skills?: { tenant_skills?: ActiveTenantSkillEntry[] };
+        extensions?: { tenant_extensions?: ActiveTenantExtensionEntry[] };
+      };
     }>(`/api/tenant/capabilities/catalog${qs}`, { signal: ctrl.signal })
       .then((res) => {
         if (cancelled || ctrl.signal.aborted) return;
         if (res.ok && res.data.ui_policy) {
           const pol = res.data.ui_policy;
+          const tSkills = res.data.sections?.skills?.tenant_skills ?? [];
+          const tExts = res.data.sections?.extensions?.tenant_extensions ?? [];
           setCapabilityUiPolicy(pol);
+          setActiveTenantSkills(tSkills);
+          setActiveTenantExtensions(tExts);
           setCapabilityPolicyStatus('ready');
-          const allowedSet = pol.enforced ? new Set(pol.allowed_ui_skills) : null;
-          setActiveSkillId((cur) => (cur && allowedSet && !allowedSet.has(cur) ? null : cur));
+          const allowedSystem = pol.enforced
+            ? studioConfig.skills.filter((s) => pol.allowed_ui_skills.includes(s.id))
+            : studioConfig.skills;
+          const mergedCatalog = mergeEntitledSkillsWithTenantSkills(allowedSystem, tSkills);
+          const mergedIds = new Set(mergedCatalog.map((s) => s.id));
+          setActiveSkillId((cur) => {
+            if (!cur || !mergedIds.has(cur)) {
+              activeTenantSkillRevRef.current = null;
+              return null;
+            }
+            const refreshed = mergedCatalog.find((s) => s.id === cur);
+            const nextRev = refreshed?.tenantRuntime?.revisionId ?? null;
+            if (activeTenantSkillRevRef.current && nextRev && activeTenantSkillRevRef.current !== nextRev) {
+              // P2-5: Clear stale intake answers when a tenant skill refreshes to a new published revision!
+              setIntakeAnswers({});
+            }
+            activeTenantSkillRevRef.current = nextRev;
+            return cur;
+          });
           if (requestedUrlSkillIdRef.current) {
             const reqId = requestedUrlSkillIdRef.current;
             requestedUrlSkillIdRef.current = null;
-            const matched = studioConfig.skills.find(
-              (s) => s.id === reqId && (!allowedSet || allowedSet.has(s.id)),
-            );
+            const matched = mergedCatalog.find((s) => s.id === reqId);
             if (matched) {
               setActiveSkillId(matched.id);
               setIntakeAnswers({});
@@ -1490,11 +1582,16 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
               pendingUrlSkillRef.current = matched;
               setTimeout(() => composerRef.current?.focus(), 0);
             }
-          } else if (pol.default_ui_skill_id && (!allowedSet || allowedSet.has(pol.default_ui_skill_id))) {
+          } else if (pol.default_ui_skill_id && mergedIds.has(pol.default_ui_skill_id)) {
             setActiveSkillId((cur) => cur ?? pol.default_ui_skill_id);
+          } else if (pol.default_tenant_skill_id && mergedIds.has(`tenant:${pol.default_tenant_skill_id}`)) {
+            const defaultTid = `tenant:${pol.default_tenant_skill_id}`;
+            setActiveSkillId((cur) => cur ?? defaultTid);
           }
         } else {
           setCapabilityUiPolicy(null);
+          setActiveTenantSkills([]);
+          setActiveTenantExtensions([]);
           setCapabilityPolicyStatus('error');
           setActiveSkillId(null);
         }
@@ -1502,15 +1599,17 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       .catch(() => {
         if (!cancelled && !ctrl.signal.aborted) {
           setCapabilityUiPolicy(null);
+          setActiveTenantSkills([]);
+          setActiveTenantExtensions([]);
           setCapabilityPolicyStatus('error');
           setActiveSkillId(null);
         }
       });
     return () => {
       cancelled = true;
-      ctrl.abort();
+      safeAbort(ctrl);
     };
-  }, [storageIdentity, activeAppId]);
+  }, [storageIdentity, activeAppId, catalogRefreshSeq]);
 
   // Apply skill routing taskTag & admitted recommended tools once sidebar metadata arrives
   useEffect(() => {
@@ -1542,7 +1641,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
 
   const toggleIntakeAnswer = useCallback((questionId: string, optionValue: string, multiSelect?: boolean) => {
     setIntakeAnswers((prev) => {
-      const current = prev[questionId] ?? [];
+      const current = Object.prototype.hasOwnProperty.call(prev, questionId) ? prev[questionId] : [];
       if (multiSelect) {
         const next = current.includes(optionValue)
           ? current.filter((v) => v !== optionValue)
@@ -1848,6 +1947,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       hitlApproved = false,
       taskTag = '',
       continuing = false,
+      skillInvocation?: TenantSkillInvocationPayload,
     ) => {
       if (!targetSessionId || streaming || compactingContext) return;
       ++loadSequence.current;
@@ -1919,6 +2019,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                 ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
                 : { model }),
               message: userPrompt,
+              ...(skillInvocation ? { skill_invocation: skillInvocation } : {}),
               work_order_id: order,
               max_tokens: effectiveMaxTokens,
               run_id: runId,
@@ -1958,22 +2059,36 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
           const rawErr = String(errBody.error ?? '');
+          if (
+            (res.status === 409 && rawErr.includes('tenant-skill-revision-stale')) ||
+            (res.status === 403 && rawErr.includes('tenant-skill-'))
+          ) {
+            setCatalogRefreshSeq((n) => n + 1);
+          }
           const friendlyErr =
-            res.status === 403 && rawErr.includes('hitl')
+            res.status === 409 && rawErr.includes('tenant-skill-revision-stale')
               ? locale === 'zh-CN'
-                ? '此操作需要人工批准后才能继续执行。'
-                : 'This turn requires human approval before execution.'
-              : res.status === 429
+                ? '该技能已发布新版本，已自动刷新至最新版本，请重新发送。'
+                : 'A newer revision of this skill was published. The catalog has been refreshed — please send again.'
+              : res.status === 403 && rawErr.includes('tenant-skill-')
                 ? locale === 'zh-CN'
-                  ? '当前并发流数量已达上限，请稍后重试。'
-                  : 'Too many active streams. Please retry in a moment.'
-                : res.status >= 500
+                  ? '该租户技能已停用或不在当前应用允许范围内。'
+                  : 'This tenant skill has been disabled or is not permitted for the active application.'
+                : res.status === 403 && rawErr.includes('hitl')
                   ? locale === 'zh-CN'
-                    ? '后端服务暂时不可用，请稍后重试。'
-                    : 'Backend service is temporarily unavailable. Please retry.'
-                  : locale === 'zh-CN'
-                    ? `请求未能提交（状态 ${res.status}），请检查权限或模型配置后重试。`
-                    : `Request was rejected (${res.status}). Please check permissions or model configuration.`;
+                    ? '此操作需要人工批准后才能继续执行。'
+                    : 'This turn requires human approval before execution.'
+                  : res.status === 429
+                    ? locale === 'zh-CN'
+                      ? '当前并发流数量已达上限，请稍后重试。'
+                      : 'Too many active streams. Please retry in a moment.'
+                    : res.status >= 500
+                      ? locale === 'zh-CN'
+                        ? '后端服务暂时不可用，请稍后重试。'
+                        : 'Backend service is temporarily unavailable. Please retry.'
+                      : locale === 'zh-CN'
+                        ? `请求未能提交（状态 ${res.status}），请检查权限或模型配置后重试。`
+                        : `Request was rejected (${res.status}). Please check permissions or model configuration.`;
           setSessionDetail((prev) =>
             prev ? { ...prev, messages: prev.messages?.filter((message) => message !== pendingMessage) } : prev,
           );
@@ -2325,15 +2440,11 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       if (!trimmed || streaming || submittingRef.current || pendingHitl || !canExecute) return;
       submittingRef.current = true;
       try {
-        // Resolve slash command inline if user typed `/brief ...` directly
+        // Resolve slash command inline across both system and runtime tenant skills
         let resolvedSkill = overrideSkill !== undefined ? overrideSkill : activeSkill;
         let effectiveIntake = intakeAnswers;
         let userBody = trimmed;
-        const rawSlashMatch = matchSkillBySlashCommand(studioConfig, trimmed);
-        const slashMatch =
-          rawSlashMatch && entitledSkills.some((s) => s.id === rawSlashMatch.skill.id)
-            ? rawSlashMatch
-            : null;
+        const slashMatch = matchSkillBySlashCommand({ ...studioConfig, skills: entitledSkills }, trimmed);
         if (slashMatch) {
           if (slashMatch.skill.id !== activeSkill?.id) {
             effectiveIntake = {};
@@ -2348,12 +2459,28 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         const customSkillNote = resolvedSkill
           ? loadSkillCustomNote(sessionInfo.session?.tenantId ?? '', currentPrincipalId, resolvedSkill.id)
           : '';
-        const finalPrompt = resolvedSkill
-          ? [
-              buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale),
-              customSkillNote ? `\n\n[User Custom Preferences for ${resolvedSkill.slashCommand}]\n${customSkillNote}` : '',
-            ].join('')
-          : userBody;
+        // Server-side prompt assembly for runtime tenant skills (P0-1: untrusted guidance stays server-governed)
+        let skillInvocation: TenantSkillInvocationPayload | undefined;
+        let finalPrompt: string;
+        if (resolvedSkill?.tenantRuntime) {
+          finalPrompt = userBody;
+          skillInvocation = {
+            owner: 'tenant',
+            resource_id: resolvedSkill.tenantRuntime.resourceId,
+            revision_id: resolvedSkill.tenantRuntime.revisionId,
+            digest: resolvedSkill.tenantRuntime.digest,
+            answers: Object.keys(effectiveIntake).length > 0 ? effectiveIntake : undefined,
+            locale,
+            custom_note: customSkillNote || undefined,
+          };
+        } else {
+          finalPrompt = resolvedSkill
+            ? [
+                buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale),
+                customSkillNote ? `\n\n[User Custom Preferences for ${resolvedSkill.slashCommand}]\n${customSkillNote}` : '',
+              ].join('')
+            : userBody;
+        }
 
         const model =
           (resolvedSkill?.routingHint?.preferAutoRoute ? AUTO_ROUTE_MODEL : selectedModel) ||
@@ -2394,6 +2521,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
             tools: [...effectiveTools],
             gatedTools,
             grantId: currentGrant?.grant_id ?? activeGrants[0]?.grant_id ?? '--',
+            skillInvocation,
           });
           return;
         }
@@ -2407,7 +2535,16 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
         }
 
         const autoApproved = approvalPolicy === 'auto' && candidateTools.length > 0;
-        await executeStreamingTurn(targetSessionId, finalPrompt, model, effectiveTools, autoApproved, taskTag, continuing);
+        await executeStreamingTurn(
+          targetSessionId,
+          finalPrompt,
+          model,
+          effectiveTools,
+          autoApproved,
+          taskTag,
+          continuing,
+          skillInvocation,
+        );
       } finally {
         submittingRef.current = false;
       }
@@ -2587,7 +2724,16 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
       },
       ...prev.slice(0, 15),
     ]);
-    await executeStreamingTurn(targetSessionId, req.prompt, req.model, req.tools, true, req.taskTag, req.continuing);
+    await executeStreamingTurn(
+      targetSessionId,
+      req.prompt,
+      req.model,
+      req.tools,
+      true,
+      req.taskTag,
+      req.continuing,
+      req.skillInvocation,
+    );
   };
 
   const rejectHitl = () => {
@@ -2898,7 +3044,7 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h1
-                    className="truncate text-sm font-semibold tracking-tight"
+                    className="min-w-[4.5rem] truncate text-sm font-semibold tracking-tight"
                     title={selectedSessionId || undefined}
                   >
                     {(groupedConversation[0]?.kind === 'interrupted' ? groupedConversation[0].prompt
@@ -2907,9 +3053,14 @@ export function WorkspaceClient({ sessionInfo, onRefreshSession, onLogout }: Wor
                       t('workspace.newChatButton')}
                   </h1>
                   {activeSkill && (
-                    <Badge variant="default" className="hidden gap-1 font-mono text-[10px] @[480px]:inline-flex">
-                      <Sparkles className="size-2.5" />
-                      {resolveLocalizedText(activeSkill.name, locale)} ({activeSkill.slashCommand})
+                    <Badge
+                      variant="default"
+                      className="hidden max-w-[13rem] shrink gap-1 truncate font-mono text-[10px] @[480px]:inline-flex"
+                    >
+                      <Sparkles className="size-2.5 shrink-0" />
+                      <span className="truncate">
+                        {resolveLocalizedText(activeSkill.name, locale)} ({activeSkill.slashCommand})
+                      </span>
                     </Badge>
                   )}
                 </div>

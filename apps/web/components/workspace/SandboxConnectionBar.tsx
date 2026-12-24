@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cpu, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
-import { apiJson } from '@/lib/studioApi';
+import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -62,7 +62,7 @@ export function SandboxConnectionBar({
   const abortRef = useRef<AbortController | null>(null);
 
   const loadState = useCallback(async () => {
-    abortRef.current?.abort();
+    safeAbort(abortRef.current);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     try {
@@ -114,7 +114,7 @@ export function SandboxConnectionBar({
     setFrozenOps([]);
     setFeedback(null);
     void loadState();
-    return () => abortRef.current?.abort();
+    return () => safeAbort(abortRef.current);
   }, [loadState]);
 
   const handleAttachOrSwitch = async (reset = false) => {

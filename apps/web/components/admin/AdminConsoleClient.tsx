@@ -704,9 +704,9 @@ export function AdminConsoleClient({
             />
             <Separator orientation="vertical" className="hidden h-4 lg:block" />
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
+              <span className="block truncate text-sm font-medium tracking-tight text-muted-foreground">
                 {currentMeta.title}
-              </h1>
+              </span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -721,7 +721,10 @@ export function AdminConsoleClient({
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 xl:px-8">
           <div className="mx-auto max-w-6xl space-y-5">
-            <p className="text-xs leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+            <div className="space-y-1">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">{currentMeta.title}</h1>
+              <p className="text-sm leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+            </div>
 
             {error && (
               <Alert variant="destructive">

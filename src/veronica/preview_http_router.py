@@ -30,6 +30,12 @@ from veronica.preview_service import (
     PreviewPreconditionRequiredError,
     PreviewService,
 )
+from veronica.preview_share_service import (
+    PreviewShareService,
+    ShareAuthRequiredError,
+    SharePasscodeRequiredError,
+    ShareRateLimitedError,
+)
 
 MAX_PREVIEW_EDIT_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB max HTTP body for preview edit / save-as
 
@@ -54,6 +60,17 @@ def is_preview_or_storage_route(parts: Sequence[str]) -> bool:
     )
 
 
+def is_public_share_route(parts: Sequence[str]) -> bool:
+    """Return True if path segments belong to `/v1/public/shares/<token>/...`."""
+    return (
+        len(parts) >= 4
+        and parts[0] == 'v1'
+        and parts[1] == 'public'
+        and parts[2] == 'shares'
+        and bool(parts[3])
+    )
+
+
 def preview_max_body_bytes(method: str, path: str, default_max: int) -> int:
     m = method.upper()
     path_only = path.split('?', 1)[0]
@@ -64,20 +81,37 @@ def preview_max_body_bytes(method: str, path: str, default_max: int) -> int:
 
 
 def preview_extra_signed_headers(path: str, headers: Mapping[str, str]) -> Tuple[str, ...]:
-    """Return extra headers that MUST be covered by Sig v2 on preview & storage routes.
+    """Return extra headers that MUST be covered by Sig v2 on preview, storage, and public share routes.
 
-    Enforces binding of `Range`, `If-Range`, `If-Match`, `If-None-Match`, and
-    `X-Veronica-Idempotency-Key` whenever present so an intermediary cannot tamper with
-    byte ranges, preconditions, or idempotency keys after signing.
+    Enforces binding of `Range`, `If-Range`, `If-Match`, `If-None-Match`,
+    `X-Veronica-Idempotency-Key`, and public share visitor/passcode headers whenever present
+    so an intermediary cannot tamper with byte ranges, preconditions, visitor identity, or
+    passcode verification state after signing.
     """
     path_only = path.split('?', 1)[0]
     parts = [p for p in path_only.split('/') if p]
-    if not is_preview_or_storage_route(parts):
+    if is_preview_or_storage_route(parts):
+        candidates = ('Range', 'If-Range', 'If-Match', 'If-None-Match', 'X-Veronica-Idempotency-Key')
+        mandatory: Tuple[str, ...] = ()
+    elif is_public_share_route(parts):
+        mandatory = ('X-Veronica-Share-Access',)
+        candidates = (
+            'Range',
+            'If-Range',
+            'If-Match',
+            'If-None-Match',
+            'X-Veronica-Share-Passcode',
+            'X-Veronica-Share-Passcode-Verified',
+            'X-Veronica-Visitor-Tenant-Id',
+            'X-Veronica-Visitor-Principal-Id',
+            'X-Veronica-Visitor-Session-Id',
+        )
+    else:
         return ()
     lower_keys = {k.lower(): k for k in headers.keys()}
-    required: List[str] = []
-    for canonical in ('Range', 'If-Range', 'If-Match', 'If-None-Match', 'X-Veronica-Idempotency-Key'):
-        if canonical.lower() in lower_keys:
+    required: List[str] = list(mandatory)
+    for canonical in candidates:
+        if canonical.lower() in lower_keys and canonical not in required:
             required.append(canonical)
     return tuple(required)
 
@@ -95,7 +129,13 @@ def _json_result(status_code: int, payload: Mapping[str, Any], *, extra_headers:
 
 
 def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResult:
-    if isinstance(exc, TenantSuspendedError):
+    if isinstance(exc, ShareAuthRequiredError):
+        status, doc = 401, {'error': str(exc)}
+    elif isinstance(exc, SharePasscodeRequiredError):
+        status, doc = 403, {'error': str(exc)}
+    elif isinstance(exc, ShareRateLimitedError):
+        status, doc = 429, {'error': str(exc)}
+    elif isinstance(exc, TenantSuspendedError):
         status, doc = 423, {'error': str(exc)}
     elif isinstance(exc, TenantArchivedError):
         status, doc = 410, {'error': str(exc)}
@@ -202,6 +242,14 @@ def dispatch_preview_http_request(
             perms = policy.permissions_for(tenant_id=target_tenant, principal_id=caller_principal)
             if not {'capability:manage', 'sandbox:provider:manage', 'application:manage'}.intersection(perms):
                 raise PreviewForbiddenError('preview-governance-manage-forbidden')
+
+        def _can_manage_cross_principal_shares() -> bool:
+            # Fail closed: when RBAC is unconfigured, callers may only inspect/revoke their OWN shares
+            policy = runtime._effective_tenant_rbac(target_tenant)
+            if policy is None:
+                return False
+            perms = policy.permissions_for(tenant_id=target_tenant, principal_id=caller_principal)
+            return bool({'capability:manage', 'sandbox:provider:manage', 'application:manage'}.intersection(perms))
 
         def _require_storage_read() -> None:
             policy = runtime._effective_tenant_rbac(target_tenant)
@@ -412,6 +460,56 @@ def dispatch_preview_http_request(
                     ),
                 )
 
+            # ── Governed Task & Artifact Sharing Control Plane ───────────────
+            # POST / GET /preview/shares
+            if len(parts) == 5 and parts[4] == 'shares':
+                share_svc: PreviewShareService = runtime.preview_share_service
+                if m == 'POST':
+                    payload = _parse_json_object(raw_body)
+                    created = share_svc.create_share(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        payload=payload,
+                    )
+                    return _json_result(201, created)
+                if m == 'GET':
+                    session_id = (qs.get('session_id') or [''])[0].strip() or None
+                    limit = int((qs.get('limit') or ['100'])[0] or '100')
+                    items = share_svc.list_shares(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        session_id=session_id,
+                        is_admin=_can_manage_cross_principal_shares(),
+                        limit=limit,
+                    )
+                    return _json_result(200, {'items': items})
+                return _json_result(405, {'error': 'method-not-allowed'})
+
+            # GET /preview/shares/<share_id>
+            if len(parts) == 6 and parts[4] == 'shares' and m == 'GET':
+                share_svc = runtime.preview_share_service
+                summary = share_svc.get_share_summary(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    share_id=parts[5],
+                    is_admin=_can_manage_cross_principal_shares(),
+                )
+                return _json_result(200, summary)
+
+            # POST /preview/shares/<share_id>/revoke
+            if len(parts) == 7 and parts[4] == 'shares' and parts[6] == 'revoke' and m == 'POST':
+                share_svc = runtime.preview_share_service
+                payload = _parse_json_object(raw_body)
+                reason = str(payload.get('reason') or 'owner-revoked')
+                revoked = share_svc.revoke_share(
+                    tenant_id=target_tenant,
+                    share_id=parts[5],
+                    actor_principal_id=caller_principal,
+                    is_admin=_can_manage_cross_principal_shares(),
+                    reason=reason,
+                )
+                return _json_result(200, revoked)
+
             return _json_result(404, {'error': 'preview-route-not-found'})
 
         # ── /v1/tenants/<t>/storage/... ──────────────────────────────────────
@@ -523,3 +621,190 @@ def dispatch_preview_http_request(
         return None
     except Exception as exc:
         return _error_result(exc, head_only=head_only)
+
+
+_PUBLIC_SHARE_SECURITY_HEADERS: Tuple[Tuple[str, str], ...] = (
+    ('referrer-policy', 'no-referrer'),
+    ('x-robots-tag', 'noindex, nofollow'),
+)
+
+
+def dispatch_public_share_http_request(
+    runtime: Any,
+    *,
+    method: str,
+    path: str,
+    headers: Mapping[str, str],
+    raw_body: bytes,
+) -> Optional[PreviewHttpResult]:
+    """Dispatch isolated read-only `/v1/public/shares/<token>/...` routes.
+
+    Visitor authentication is optional and passed via Sig v2-bound headers
+    (`X-Veronica-Visitor-Tenant-Id`, `X-Veronica-Visitor-Principal-Id`).
+    Passcode unlock state is passed via Sig v2-bound `X-Veronica-Share-Passcode-Verified: 1`
+    or `X-Veronica-Share-Passcode`.
+    """
+    m = method.upper()
+    path_only = path.split('?', 1)[0]
+    parts = [p for p in path_only.split('/') if p]
+    if not is_public_share_route(parts):
+        return None
+
+    token = parts[3]
+    head_only = m == 'HEAD'
+    qs = urlparse.parse_qs(path.split('?', 1)[1] if '?' in path else '', keep_blank_values=True)
+
+    visitor_tenant = (_header_get(headers, 'X-Veronica-Visitor-Tenant-Id') or '').strip() or None
+    visitor_principal = (_header_get(headers, 'X-Veronica-Visitor-Principal-Id') or '').strip() or None
+    visitor_session_id = (_header_get(headers, 'X-Veronica-Visitor-Session-Id') or '').strip() or None
+    passcode_header = (_header_get(headers, 'X-Veronica-Share-Passcode') or '').strip() or None
+    passcode_verified = (_header_get(headers, 'X-Veronica-Share-Passcode-Verified') or '').strip() == '1'
+
+    try:
+        if (_header_get(headers, 'X-Veronica-Share-Access') or '').strip() != 'public':
+            raise PreviewForbiddenError('share-access-surface-header-required')
+        share_svc: PreviewShareService = runtime.preview_share_service
+
+        # GET /v1/public/shares/<token>
+        if len(parts) == 4 and m == 'GET':
+            view = share_svc.get_public_share_view(
+                token=token,
+                visitor_tenant_id=visitor_tenant,
+                visitor_principal_id=visitor_principal,
+                visitor_session_id=visitor_session_id,
+                passcode=passcode_header,
+                passcode_verified=passcode_verified,
+            )
+            return _json_result(200, view, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+
+        # POST /v1/public/shares/<token>/unlock
+        if len(parts) == 5 and parts[4] == 'unlock' and m == 'POST':
+            payload = _parse_json_object(raw_body)
+            passcode = str(payload.get('passcode') or passcode_header or '')
+            res = share_svc.verify_share_passcode(
+                token=token,
+                passcode=passcode,
+                visitor_tenant_id=visitor_tenant,
+                visitor_principal_id=visitor_principal,
+            )
+            return _json_result(200, res, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+
+        # /v1/public/shares/<token>/items/<item_id>/...
+        if len(parts) >= 7 and parts[4] == 'items':
+            item_id = parts[5]
+            sub = parts[6]
+
+            # GET /items/<item_id>/descriptor
+            if len(parts) == 7 and sub == 'descriptor' and m == 'GET':
+                desc = share_svc.get_shared_item_descriptor(
+                    token=token,
+                    item_id=item_id,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return _json_result(200, desc, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+
+            # GET|HEAD /items/<item_id>/content
+            if len(parts) == 7 and sub == 'content' and m in ('GET', 'HEAD'):
+                dl_flag = (qs.get('download') or ['0'])[0].strip().lower() in ('1', 'true', 'yes')
+                stream = share_svc.open_shared_item_stream(
+                    token=token,
+                    item_id=item_id,
+                    method=m,
+                    range_header=_header_get(headers, 'Range'),
+                    if_range=_header_get(headers, 'If-Range'),
+                    if_match=_header_get(headers, 'If-Match'),
+                    if_none_match=_header_get(headers, 'If-None-Match'),
+                    download=dl_flag,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return PreviewHttpResult(
+                    status_code=stream.status_code,
+                    headers=stream.headers + _PUBLIC_SHARE_SECURITY_HEADERS,
+                    stream=stream,
+                )
+
+            # GET /items/<item_id>/pages/<page>
+            if len(parts) == 8 and sub == 'pages' and m == 'GET':
+                page_idx = int(parts[7])
+                ct, raw, meta = share_svc.get_shared_item_page(
+                    token=token,
+                    item_id=item_id,
+                    page_index=page_idx,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', ct),
+                        ('content-length', str(len(raw))),
+                        ('etag', str(meta['etag'])),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ) + _PUBLIC_SHARE_SECURITY_HEADERS,
+                    body=raw,
+                )
+
+            # GET /items/<item_id>/sheets/<sheet>
+            if len(parts) == 8 and sub == 'sheets' and m == 'GET':
+                sheet_idx = int(parts[7])
+                offset = int((qs.get('offset') or ['0'])[0] or '0')
+                limit = int((qs.get('limit') or ['200'])[0] or '200')
+                sheet = share_svc.get_shared_item_sheet(
+                    token=token,
+                    item_id=item_id,
+                    sheet_index=sheet_idx,
+                    offset=offset,
+                    limit=limit,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return _json_result(200, sheet, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+
+            # GET /items/<item_id>/poster
+            if len(parts) == 7 and sub == 'poster' and m == 'GET':
+                ct, raw, etag = share_svc.get_shared_item_poster(
+                    token=token,
+                    item_id=item_id,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', ct),
+                        ('content-length', str(len(raw))),
+                        ('etag', etag),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ) + _PUBLIC_SHARE_SECURITY_HEADERS,
+                    body=raw,
+                )
+
+        return _json_result(404, {'error': 'share-not-found'}, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+    except Exception as exc:
+        err = _error_result(exc, head_only=head_only)
+        return PreviewHttpResult(
+            status_code=err.status_code,
+            headers=err.headers + _PUBLIC_SHARE_SECURITY_HEADERS,
+            body=err.body,
+        )

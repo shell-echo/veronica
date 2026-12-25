@@ -295,6 +295,65 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)',
     'CREATE INDEX IF NOT EXISTS idx_idem_scope ON edit_idempotency (tenant_id, scope_id)',
     'CREATE INDEX IF NOT EXISTS idx_range_lease_scope ON preview_range_leases (tenant_id, scope_id, source_key)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_grants (
+        share_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        app_id TEXT,
+        token_sha256 TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        visibility TEXT NOT NULL,
+        allowed_principals_json TEXT NOT NULL DEFAULT '[]',
+        passcode_hash TEXT,
+        passcode_salt TEXT,
+        passcode_failures INTEGER NOT NULL DEFAULT 0,
+        passcode_locked_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+        state TEXT NOT NULL,
+        allow_download INTEGER NOT NULL DEFAULT 0,
+        allow_interactive_html INTEGER NOT NULL DEFAULT 0,
+        include_sanitized_transcript INTEGER NOT NULL DEFAULT 0,
+        max_views INTEGER,
+        view_count INTEGER NOT NULL DEFAULT 0,
+        last_view_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+        policy_version INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        expires_at DOUBLE PRECISION NOT NULL,
+        revoked_by TEXT,
+        revoked_at DOUBLE PRECISION,
+        revoked_reason TEXT NOT NULL DEFAULT '',
+        transcript_sealed BYTEA
+    )
+    """,
+    'ALTER TABLE preview_share_grants ADD COLUMN IF NOT EXISTS last_view_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_items (
+        share_id TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        sort_order INTEGER NOT NULL,
+        source_kind TEXT NOT NULL,
+        source_revision_id TEXT,
+        descriptor_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        format TEXT NOT NULL,
+        byte_length BIGINT NOT NULL,
+        allow_download INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (share_id, item_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_view_leases (
+        share_id TEXT NOT NULL,
+        visitor_key TEXT NOT NULL,
+        expires_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (share_id, visitor_key)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_share_tenant_session ON preview_share_grants (tenant_id, session_id)',
+    'CREATE INDEX IF NOT EXISTS idx_share_tenant_state ON preview_share_grants (tenant_id, state)',
+    'CREATE INDEX IF NOT EXISTS idx_share_items_rev ON preview_share_items (source_revision_id)',
 )
 
 

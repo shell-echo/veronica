@@ -245,9 +245,11 @@ class PreviewService:
         action_authorizer: Optional[Callable[..., bool]] = None,
         app_id_resolver: Optional[Callable[..., Optional[str]]] = None,
         interactive_html_approver: Optional[Callable[..., bool]] = None,
+        defer_startup_replay: bool = False,
     ) -> None:
         self._owns_pg_conn = False
         self._pg_conn: Optional[Any] = pg_conn
+        self._session_erasure_listeners: List[Callable[[str, str, str], None]] = []
         if self._pg_conn is None and postgres_dsn:
             self._pg_conn = PostgresPreviewConnection(postgres_dsn)
             self._owns_pg_conn = True
@@ -420,8 +422,9 @@ class PreviewService:
 
         # Register physical descriptor & idempotency purge hook alongside chunk/cache purge
         self.keys.add_cleanup_hook(self._purge_erased_scope_records)
-        # BP03R2 startup recovery: replay all persisted erasure dispositions before serving requests
-        self.keys.replay_erasure_dispositions()
+        # BP03R2 startup recovery: replay persisted erasure dispositions after all hooks are registered
+        if not defer_startup_replay:
+            self.keys.replay_erasure_dispositions()
 
     @property
     def storage_backend(self) -> str:
@@ -672,12 +675,26 @@ class PreviewService:
             actor_principal_id=principal_id,
             reason=reason,
         )
+        # Immediately revoke active external share Range leases so policy tightening takes effect on the very next chunk
+        self.revoke_active_share_leases(tenant_id)
         return self.get_preview_policy(
             tenant_id=tenant_id,
             principal_id=principal_id,
             app_id=app_id,
             can_manage=True,
         )
+
+    def revoke_active_share_leases(self, tenant_id: str) -> None:
+        """Immediately revoke all in-flight external share Range leases for `tenant_id` across replicas."""
+        with self._lock:
+            for lease in self._active_leases.values():
+                if lease['tenant_id'] == tenant_id and str(lease.get('scope_id', '')).startswith('share:'):
+                    lease['revoked'] = True
+            with self._db:
+                self._db.execute(
+                    "UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id LIKE 'share:%'",
+                    (tenant_id,),
+                )
 
     def probe_storage_connection(
         self,
@@ -1382,12 +1399,16 @@ class PreviewService:
 
         # Re-check delivery revision is still live & on active branch
         if source.kind == 'delivery_revision' and self._delivery_validator is not None:
-            if not self._delivery_validator(
-                tenant_id=tenant_id,
-                principal_id=principal_id,
-                session_id=source.session_id,
-                revision_id=source.revision_id,
-            ):
+            try:
+                active = self._delivery_validator(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=source.session_id,
+                    revision_id=source.revision_id,
+                )
+            except Exception as exc:
+                raise PreviewForbiddenError('preview-delivery-no-longer-active') from exc
+            if not active:
                 raise PreviewForbiddenError('preview-delivery-no-longer-active')
 
         return row, doc, source
@@ -2551,6 +2572,24 @@ class PreviewService:
             tenant_id=tenant_id, session_id=session_id, actor_principal_id=actor_principal_id, reason=reason
         )
 
+    def add_session_erasure_listener(self, listener: Callable[[str, str, str], None]) -> None:
+        """Register a durable BP03R2 cascade hook invoked inside `keys.erase_scope` for session scopes.
+
+        Running inside `SessionGenerationKeyStore`'s obligation executor ensures any cascade failure
+        persists as `cleanup_pending` (never falsely reporting `verified_erased=True`) and retries
+        automatically via `keys.retry_pending_cleanups()`.
+        """
+        with self._lock:
+            if listener in self._session_erasure_listeners:
+                return
+            self._session_erasure_listeners.append(listener)
+
+            def _obligation_hook(tenant_id: str, scope_id: str, _erased_gen: int) -> None:
+                if scope_id.startswith('session:'):
+                    listener(tenant_id, scope_id[len('session:'):], 'bp03r2-session-erasure')
+
+            self.keys.add_cleanup_hook(_obligation_hook)
+
     def erase_session_previews_internal(
         self,
         *,
@@ -2586,7 +2625,11 @@ class PreviewService:
             source_ref=session_id,
             auth_decision='allowed',
             outcome=status.get('state', 'access_blocked'),
-            detail={'reason': reason[:160], 'verified_erased': status.get('verified_erased', False)},
+            detail={
+                'reason': reason[:160],
+                'verified_erased': status.get('verified_erased', False),
+                'pending_obligations': status.get('pending_obligations', 0),
+            },
         )
         return status
 

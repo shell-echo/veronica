@@ -15,6 +15,12 @@ import {
   type StorageConnectionRecord,
   type TenantPreviewPolicyData,
 } from './contract';
+import {
+  parsePublicShareView,
+  type PublicShareView,
+  type ShareGrantSummary,
+  type ShareVisibility,
+} from './shareContract';
 
 export interface SheetPagePayload {
   sheet_name: string;
@@ -96,18 +102,26 @@ export async function resolvePreviewDescriptor(
   }
 }
 
-export async function fetchPreviewSheet(
-  descriptorId: string,
-  sheetIndex: number,
+export async function fetchPreviewSheetByUrl(
+  sheetUrl: string,
   options?: { offset?: number; limit?: number; signal?: AbortSignal },
 ) {
   const qs = new URLSearchParams();
   if (options?.offset !== undefined) qs.set('offset', String(options.offset));
   if (options?.limit !== undefined) qs.set('limit', String(options.limit));
-  const query = qs.toString() ? `?${qs.toString()}` : '';
-  return apiJson<SheetPagePayload>(
-    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/sheets/${sheetIndex}${query}`,
-    { signal: options?.signal },
+  const sep = sheetUrl.includes('?') ? '&' : '?';
+  const target = qs.toString() ? `${sheetUrl}${sep}${qs.toString()}` : sheetUrl;
+  return apiJson<SheetPagePayload>(target, { signal: options?.signal });
+}
+
+export async function fetchPreviewSheet(
+  descriptorId: string,
+  sheetIndex: number,
+  options?: { offset?: number; limit?: number; signal?: AbortSignal },
+) {
+  return fetchPreviewSheetByUrl(
+    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/sheets/${sheetIndex}`,
+    options,
   );
 }
 
@@ -233,4 +247,121 @@ export async function browseStorageConnection(
   }>(`/api/tenant/storage/connections/${encodeURIComponent(connectionId)}/browse${query}`, {
     signal: options?.signal,
   });
+}
+
+// ── Governed Task & Artifact Sharing API ──────────────────────────────────────
+
+export interface CreateSharePayload {
+  session_id: string;
+  title: string;
+  description?: string;
+  visibility: ShareVisibility;
+  items: PreviewSource[];
+  expires_in_seconds?: number;
+  allow_download?: boolean;
+  include_sanitized_transcript?: boolean;
+  passcode?: string;
+  allowed_principals?: string[];
+  max_views?: number | null;
+  app_id?: string;
+}
+
+export async function createPreviewShare(
+  payload: CreateSharePayload,
+  options?: { csrfToken?: string; signal?: AbortSignal },
+) {
+  return apiJson<ShareGrantSummary>('/api/tenant/preview/shares', {
+    method: 'POST',
+    csrfToken: options?.csrfToken,
+    signal: options?.signal,
+    body: {
+      schema_version: 1,
+      ...payload,
+    },
+  });
+}
+
+export async function listPreviewShares(options?: { sessionId?: string; limit?: number; signal?: AbortSignal }) {
+  const qs = new URLSearchParams();
+  if (options?.sessionId) qs.set('session_id', options.sessionId);
+  if (options?.limit) qs.set('limit', String(options.limit));
+  const query = qs.toString() ? `?${qs.toString()}` : '';
+  return apiJson<{ items: ShareGrantSummary[] }>(`/api/tenant/preview/shares${query}`, {
+    signal: options?.signal,
+  });
+}
+
+export async function revokePreviewShare(
+  shareId: string,
+  options?: { reason?: string; csrfToken?: string; signal?: AbortSignal },
+) {
+  return apiJson<{ ok: boolean; share_id: string; state: string }>(
+    `/api/tenant/preview/shares/${encodeURIComponent(shareId)}/revoke`,
+    {
+      method: 'POST',
+      csrfToken: options?.csrfToken,
+      signal: options?.signal,
+      body: { reason: options?.reason || 'owner-revoked' },
+    },
+  );
+}
+
+export async function fetchPublicShareView(
+  token: string,
+  options?: { signal?: AbortSignal },
+): Promise<{ ok: true; view: PublicShareView } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<unknown>(`/api/share/${encodeURIComponent(token)}`, {
+    method: 'GET',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `share-${res.status}` };
+  }
+  try {
+    return { ok: true, view: parsePublicShareView(res.data) };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : 'share-view-invalid',
+    };
+  }
+}
+
+export async function unlockPublicShare(
+  token: string,
+  passcode: string,
+  options?: { signal?: AbortSignal },
+) {
+  return apiJson<{ ok: boolean; share_id: string; unlocked: boolean }>(
+    `/api/share/${encodeURIComponent(token)}/unlock`,
+    {
+      method: 'POST',
+      signal: options?.signal,
+      body: { passcode },
+    },
+  );
+}
+
+export async function fetchSharedItemDescriptor(
+  token: string,
+  itemId: string,
+  options?: { signal?: AbortSignal },
+): Promise<{ ok: true; descriptor: PreviewDescriptor } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<unknown>(
+    `/api/share/${encodeURIComponent(token)}/items/${encodeURIComponent(itemId)}/descriptor`,
+    { method: 'GET', signal: options?.signal },
+  );
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `share-item-${res.status}` };
+  }
+  try {
+    return { ok: true, descriptor: parsePreviewDescriptor(res.data) };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : 'share-descriptor-invalid',
+    };
+  }
 }

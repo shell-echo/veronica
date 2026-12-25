@@ -5,6 +5,7 @@ import {
   resolveEffectiveIsolationTier,
   PreviewContractValidationError,
 } from '../lib/preview/contract.ts';
+import { parsePublicShareView } from '../lib/preview/shareContract.ts';
 import { resolvePreviewRenderer } from '../lib/preview/registry.ts';
 import { previewServer } from '../scripts/preview-server.ts';
 import { closedDocument } from '../lib/workspace/closedPreview.ts';
@@ -273,5 +274,129 @@ test('closedDocument enforces asset count and raw byte budgets', async () => {
   await assert.rejects(
     () => closedDocument('sess1', { ...baseDelivery, assets: manyAssets }, '<html></html>', ctrl.signal, { maxRawBytes: 25 }),
     /closed-preview-raw-byte-budget-exceeded/,
+  );
+});
+
+test('share_snapshot descriptor accepts /api/share/ relative URLs and rejects external URLs', () => {
+  const tok = 'vshr_' + 'A'.repeat(43);
+  const sharedDesc = parsePreviewDescriptor(
+    validDescriptor({
+      descriptor_id: 'sitem_abc123',
+      filename: 'report.md',
+      source: { kind: 'share_snapshot', share_id: 'shr_1', item_id: 'sitem_abc123' },
+      representation: {
+        representation_id: 'rep_share_1',
+        role: 'source',
+        format: 'markdown',
+        mime_type: 'text/markdown',
+        transport_kind: 'inline',
+        isolation_tier: 'trusted_ui',
+        byte_length: 20,
+        version_token: 'v1',
+        etag: '"opaque-share-etag"',
+        content_digest: 'sha256:scoped',
+        truncated: false,
+        max_preview_bytes: 1024,
+        sheet_names: [],
+        outline: [],
+        media_metadata: {},
+        capabilities: [],
+      },
+      allowed_actions: {
+        read: true,
+        probe: false,
+        convert: false,
+        render: true,
+        edit_in_place: false,
+        save_as_new_revision: false,
+        save_as_copy: false,
+        download: false,
+        interactive_html: false,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: [],
+        max_edit_bytes: 0,
+        requires_baseline_version: true,
+        supports_conditional_overwrite: false,
+        readonly_reason: 'shared-snapshot-readonly',
+      },
+      content_url: `/api/share/${tok}/items/sitem_abc123/content`,
+      inline_text: '# Hello Share',
+    }),
+  );
+  assert.equal(sharedDesc.source.kind, 'share_snapshot');
+  assert.equal(sharedDesc.edit_capability.edit_mode, 'none');
+
+  assert.throws(
+    () =>
+      parsePreviewDescriptor({
+        ...sharedDesc,
+        content_url: 'https://s3.amazonaws.com/bucket/leaked-presigned-url',
+      }),
+    PreviewContractValidationError,
+  );
+});
+
+test('parsePublicShareView validates fail-closed schema, visibility, and transcript roles', () => {
+  const tok = 'vshr_' + 'A'.repeat(43);
+  const valid = parsePublicShareView({
+    schema_version: 1,
+    share_id: 'shr_1',
+    title: 'Q4 Deliverable',
+    description: 'Read-only snapshot',
+    visibility: 'public_link',
+    requires_passcode: false,
+    unlocked: true,
+    expires_at: 1900000000,
+    allow_download: false,
+    items: [
+      {
+        item_id: 'sitem_1',
+        filename: 'report.md',
+        format: 'markdown',
+        byte_length: 42,
+        allow_download: false,
+        descriptor_url: `/api/share/${tok}/items/sitem_1/descriptor`,
+      },
+    ],
+    transcript: [
+      { index: 0, role: 'user', content: 'Summarize Q4', truncated: false },
+      { index: 1, role: 'assistant', content: 'Done.', truncated: false },
+    ],
+  });
+  assert.equal(valid.items.length, 1);
+  assert.equal(valid.transcript?.length, 2);
+
+  // External descriptor_url rejected fail-closed
+  assert.throws(
+    () =>
+      parsePublicShareView({
+        ...valid,
+        items: [{ ...valid.items[0], descriptor_url: 'https://evil.example/item' }],
+      }),
+    PreviewContractValidationError,
+  );
+
+  // Unknown schema_version rejected
+  assert.throws(
+    () => parsePublicShareView({ ...valid, schema_version: 2 }),
+    PreviewContractValidationError,
+  );
+
+  // Unknown visibility rejected
+  assert.throws(
+    () => parsePublicShareView({ ...valid, visibility: 'everyone_write' }),
+    PreviewContractValidationError,
+  );
+
+  // Disallowed transcript role (system/tool) rejected fail-closed
+  assert.throws(
+    () =>
+      parsePublicShareView({
+        ...valid,
+        transcript: [{ index: 0, role: 'system', content: 'leaked prompt', truncated: false }],
+      }),
+    PreviewContractValidationError,
   );
 });

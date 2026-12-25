@@ -491,14 +491,39 @@ class SessionGenerationKeyStore:
                 'SELECT tenant_id, scope_id, erased_below_generation FROM session_generations WHERE erased_below_generation > 0'
             ).fetchall()
         replayed = 0
+        replay_failed = 0
         for r in rows:
+            tid = str(r['tenant_id'])
+            sid = str(r['scope_id'])
+            gen = int(r['erased_below_generation'])
             try:
-                self._run_cleanup_hooks(r['tenant_id'], r['scope_id'], int(r['erased_below_generation']))
-            except Exception:
-                pass
+                self._run_cleanup_hooks(tid, sid, gen)
+            except Exception as exc:
+                replay_failed += 1
+                now = time.time()
+                err_msg = str(exc)[:200]
+                ob_id = f'eob_replay_{uuid4().hex}'
+                with self._lock:
+                    with self._conn:
+                        self._conn.execute(
+                            """
+                            INSERT INTO erasure_obligations
+                                (obligation_id, tenant_id, scope_id, erased_generation, state, attempts, last_error, reason, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, 'cleanup_pending', 1, ?, 'startup-replay-failure', ?, ?)
+                            """,
+                            (ob_id, tid, sid, gen, err_msg, now, now),
+                        )
+                        self._conn.execute(
+                            "UPDATE session_generations SET erasure_state = 'cleanup_pending', updated_at = ? WHERE tenant_id = ? AND scope_id = ?",
+                            (now, tid, sid),
+                        )
             replayed += 1
         retry_res = self.retry_pending_cleanups()
-        return {'dispositions_replayed': replayed, **retry_res}
+        return {
+            'dispositions_replayed': replayed,
+            'replay_failed': replay_failed,
+            **retry_res,
+        }
 
     def erasure_status(self, tenant_id: str, scope_id: str) -> Dict[str, Any]:
         with self._lock:

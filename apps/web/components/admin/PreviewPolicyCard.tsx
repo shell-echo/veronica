@@ -380,6 +380,98 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
               </div>
             </div>
 
+            {/* External Task & Artifact Sharing Governance */}
+            <div className="space-y-2.5 rounded-xl border border-border/70 bg-muted/15 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-medium">
+                  {zh ? '任务与产物对外分享治理（默认关闭）' : 'Task & Artifact External Sharing Governance (Fail-Closed)'}
+                </div>
+                <Badge variant="outline" className="text-[10px]">
+                  BP03R2 / BP03R3
+                </Badge>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '允许对外分享' : 'Allow External Share'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '开启租户内/受邀人分享' : 'Enable tenant & invited shares'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage}
+                    checked={Boolean(draft.allow_external_share)}
+                    onCheckedChange={(v) =>
+                      setDraft((p) =>
+                        p
+                          ? {
+                              ...p,
+                              allow_external_share: Boolean(v),
+                              allow_public_link_share: Boolean(v) ? Boolean(p.allow_public_link_share) : false,
+                            }
+                          : p,
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '允许公开链接' : 'Allow Public Links'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '匿名持高熵链接只读预览' : 'Anonymous read-only high-entropy link'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage || !draft.allow_external_share}
+                    checked={Boolean(draft.allow_external_share && draft.allow_public_link_share)}
+                    onCheckedChange={(v) =>
+                      setDraft((p) => (p ? { ...p, allow_public_link_share: Boolean(v) } : p))
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '允许分享访客下载' : 'Allow Share Download'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '默认仅在线只读预览' : 'Read-only preview only by default'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage || !draft.allow_external_share}
+                    checked={Boolean(draft.allow_share_download)}
+                    onCheckedChange={(v) =>
+                      setDraft((p) => (p ? { ...p, allow_share_download: Boolean(v) } : p))
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1 rounded-lg border bg-background/70 px-3 py-2">
+                  <Label className="text-[11px]">{zh ? '分享最长有效期（小时）' : 'Max Share TTL (hours)'}</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={720}
+                    disabled={!effectiveCanManage}
+                    value={Math.max(1, Math.round((draft.max_share_ttl_seconds ?? 7 * 86400) / 3600))}
+                    onChange={(e) =>
+                      setDraft((p) =>
+                        p
+                          ? {
+                              ...p,
+                              max_share_ttl_seconds:
+                                Math.max(1, Math.min(720, Number(e.target.value) || 1)) * 3600,
+                            }
+                          : p,
+                      )
+                    }
+                    className="h-7 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Per-Format Matrix */}
             <div className="overflow-x-auto rounded-xl border">
               <table className="w-full text-left text-xs">

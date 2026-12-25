@@ -1,0 +1,472 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  ExternalLink,
+  Link2,
+  Loader2,
+  Lock,
+  Share2,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { NativeSelect } from '@/components/ui/select';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  createPreviewShare,
+  listPreviewShares,
+  revokePreviewShare,
+} from '@/lib/preview/api';
+import type { PreviewSource } from '@/lib/preview/contract';
+import type { ShareGrantSummary, ShareVisibility } from '@/lib/preview/shareContract';
+import type { Delivery } from '@/lib/workspace/artifacts';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+
+export interface TaskShareDialogProps {
+  open: boolean;
+  onClose: () => void;
+  sessionId: string;
+  files: Delivery[];
+  csrfToken?: string;
+}
+
+export function TaskShareDialog({
+  open,
+  onClose,
+  sessionId,
+  files,
+  csrfToken,
+}: TaskShareDialogProps) {
+  const { locale } = useI18n();
+  const zh = locale === 'zh-CN';
+
+  const availableFiles = files.filter((f) => f.status === 'available');
+  const [selectedRevisions, setSelectedRevisions] = useState<string[]>(() =>
+    availableFiles.map((f) => f.revision_id),
+  );
+  const [title, setTitle] = useState(zh ? '任务产物只读分享' : 'Task Artifacts Read-Only Share');
+  const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<ShareVisibility>('tenant_internal');
+  const [invitedText, setInvitedText] = useState('');
+  const [ttlHours, setTtlHours] = useState(24);
+  const [passcode, setPasscode] = useState('');
+  const [maxViews, setMaxViews] = useState('');
+  const [allowDownload, setAllowDownload] = useState(false);
+  const [includeTranscript, setIncludeTranscript] = useState(false);
+
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createdUrl, setCreatedUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const [shares, setShares] = useState<ShareGrantSummary[]>([]);
+  const [loadingShares, setLoadingShares] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setSelectedRevisions(availableFiles.map((f) => f.revision_id));
+      setError(null);
+      setCreatedUrl(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, sessionId]);
+
+  const loadExistingShares = useCallback(async () => {
+    if (!open || !sessionId) return;
+    setLoadingShares(true);
+    const res = await listPreviewShares({ sessionId });
+    setLoadingShares(false);
+    if (res.ok && Array.isArray(res.data.items)) {
+      setShares(res.data.items);
+    }
+  }, [open, sessionId]);
+
+  useEffect(() => {
+    void loadExistingShares();
+  }, [loadExistingShares]);
+
+  if (!open) return null;
+
+  const toggleRevision = (revId: string) => {
+    setSelectedRevisions((prev) =>
+      prev.includes(revId) ? prev.filter((id) => id !== revId) : [...prev, revId],
+    );
+  };
+
+  const handleCreate = async () => {
+    if (creating) return;
+    const sources: PreviewSource[] = selectedRevisions.map((revision_id) => ({
+      kind: 'delivery_revision',
+      session_id: sessionId,
+      revision_id,
+    }));
+    if (sources.length === 0) {
+      setError(zh ? '请至少选择一个可分享的交付产物。' : 'Select at least one delivered artifact to share.');
+      return;
+    }
+
+    const invited =
+      visibility === 'invited_principals'
+        ? invitedText
+            .split(/[\n,;]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
+    if (visibility === 'invited_principals' && invited.length === 0) {
+      setError(
+        zh
+          ? '受邀人模式至少需要一个主体标识（格式：tenant_id:principal_id）。'
+          : 'Invited mode requires at least one principal (format: tenant_id:principal_id).',
+      );
+      return;
+    }
+
+    const parsedMaxViews = maxViews.trim() ? Number.parseInt(maxViews.trim(), 10) : null;
+    if (parsedMaxViews !== null && (!Number.isFinite(parsedMaxViews) || parsedMaxViews < 1)) {
+      setError(zh ? '最大访问次数必须为正整数。' : 'Max views must be a positive integer.');
+      return;
+    }
+
+    setCreating(true);
+    setError(null);
+    setCreatedUrl(null);
+    const res = await createPreviewShare(
+      {
+        session_id: sessionId,
+        title: title.trim() || (zh ? '任务产物只读分享' : 'Shared Task Output'),
+        description: description.trim(),
+        visibility,
+        items: sources,
+        expires_in_seconds: Math.max(300, Math.min(30 * 86400, Math.round(ttlHours * 3600))),
+        allow_download: allowDownload,
+        include_sanitized_transcript: includeTranscript,
+        ...(passcode.trim() ? { passcode: passcode.trim() } : {}),
+        ...(invited.length > 0 ? { allowed_principals: invited } : {}),
+        ...(parsedMaxViews !== null ? { max_views: parsedMaxViews } : {}),
+      },
+      { csrfToken },
+    );
+    setCreating(false);
+
+    if (!res.ok) {
+      setError(
+        res.error?.includes('disabled')
+          ? zh
+            ? `租户策略未开启此分享模式（${res.error}），请联系管理员在“策略与治理 -> 预览策略”中开启。`
+            : `Sharing is disabled by tenant policy (${res.error}). Ask an admin to enable it in Preview Policy.`
+          : `${zh ? '创建分享失败' : 'Failed to create share'}: ${res.error || res.status}`,
+      );
+      return;
+    }
+
+    const sharePath = res.data.share_url || (res.data.share_token ? `/share/${encodeURIComponent(res.data.share_token)}` : '');
+    const absUrl =
+      typeof window !== 'undefined' && sharePath
+        ? `${window.location.origin}${sharePath}`
+        : sharePath;
+    setCreatedUrl(absUrl);
+    setPasscode('');
+    await loadExistingShares();
+  };
+
+  const handleCopy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRevoke = async (shareId: string) => {
+    setRevokingId(shareId);
+    const res = await revokePreviewShare(shareId, { csrfToken, reason: 'owner-revoked-from-ui' });
+    setRevokingId(null);
+    if (!res.ok) {
+      setError(`${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`);
+      return;
+    }
+    await loadExistingShares();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={zh ? '分享任务与产物' : 'Share Task & Artifacts'}
+    >
+      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border bg-background shadow-xl">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Share2 className="size-4 text-primary" />
+            <h2 className="text-sm font-semibold">
+              {zh ? '受控对外分享（只读隔离快照）' : 'Governed Task & Artifact Share'}
+            </h2>
+          </div>
+          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose}>
+            <X className="size-4" />
+          </Button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          <Alert className="border-violet-500/30 bg-violet-500/5 py-2">
+            <ShieldCheck className="size-3.5 text-violet-600 dark:text-violet-400" />
+            <AlertDescription className="text-[11.5px] leading-relaxed">
+              {zh
+                ? '每次分享会创建独立只读快照与独立加密密钥，不暴露原始会话 ID、沙箱路径或存储凭据；撤销或擦除原会话后外链立即失效。'
+                : 'Each share creates an isolated read-only snapshot with its own key—never exposing session IDs, sandbox paths, or credentials. Revocation or session erasure invalidates access immediately.'}
+            </AlertDescription>
+          </Alert>
+
+          {error && (
+            <Alert variant="destructive" className="py-2">
+              <AlertCircle className="size-3.5" />
+              <AlertDescription className="text-xs">{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {createdUrl && (
+            <div className="space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">
+              <div className="flex items-center justify-between text-[11.5px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1">
+                  <Link2 className="size-3.5" />
+                  {zh ? '分享链接已创建（仅展示一次，请立即复制保存）' : 'Share link created (shown ONCE — copy now)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input readOnly value={createdUrl} className="h-8 bg-background font-mono text-[11px]" />
+                <Button type="button" size="sm" variant="secondary" className="h-8 gap-1" onClick={() => void handleCopy(createdUrl)}>
+                  {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                  {copied ? (zh ? '已复制' : 'Copied') : zh ? '复制' : 'Copy'}
+                </Button>
+                <Button asChild size="icon-sm" variant="outline" className="size-8">
+                  <a href={createdUrl} target="_blank" rel="noreferrer noopener" title={zh ? '新标签打开' : 'Open'}>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Create Share Form */}
+          <div className="space-y-3 rounded-xl border p-3.5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-[11px]">{zh ? '分享标题' : 'Share Title'}</Label>
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  maxLength={120}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">{zh ? '访问范围' : 'Visibility'}</Label>
+                <NativeSelect
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as ShareVisibility)}
+                  className="h-8 text-xs"
+                >
+                  <option value="tenant_internal">{zh ? '同租户成员登录可见' : 'Tenant Internal (Auth Required)'}</option>
+                  <option value="invited_principals">{zh ? '指定受邀人可见' : 'Invited Principals Only'}</option>
+                  <option value="public_link">{zh ? '公开只读链接（匿名可访问）' : 'Public Read-Only Link'}</option>
+                </NativeSelect>
+              </div>
+            </div>
+
+            {visibility === 'invited_principals' && (
+              <div className="space-y-1">
+                <Label className="text-[11px]">
+                  {zh ? '受邀主体列表（每行或逗号分隔：tenant_id:principal_id）' : 'Invited Principals (tenant_id:principal_id)'}
+                </Label>
+                <Input
+                  value={invitedText}
+                  onChange={(e) => setInvitedText(e.target.value)}
+                  placeholder="tenant-a:alice@example.com, tenant-b:bob@example.com"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <Label className="text-[11px]">{zh ? '分享说明（可选）' : 'Description (optional)'}</Label>
+              <Input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                maxLength={500}
+                placeholder={zh ? '简要描述本次交付成果…' : 'Brief summary for recipients…'}
+                className="h-8 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[11px]">
+                {zh ? `选择要分享的交付产物（已选 ${selectedRevisions.length}/${availableFiles.length}）` : `Select Artifacts (${selectedRevisions.length}/${availableFiles.length})`}
+              </Label>
+              <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border bg-muted/20 p-2">
+                {availableFiles.length === 0 ? (
+                  <div className="py-2 text-center text-[11px] text-muted-foreground">
+                    {zh ? '当前会话暂无可分享的已交付产物。' : 'No delivered artifacts available in this session.'}
+                  </div>
+                ) : (
+                  availableFiles.map((f) => {
+                    const checked = selectedRevisions.includes(f.revision_id);
+                    return (
+                      <label
+                        key={f.revision_id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-accent/60"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleRevision(f.revision_id)}
+                            className="size-3.5 accent-primary"
+                          />
+                          <span className="truncate font-medium">{f.filename}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                          {f.revision_id.slice(0, 12)}
+                        </span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-[11px]">{zh ? '有效期（小时）' : 'TTL (hours)'}</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={ttlHours}
+                  onChange={(e) => setTtlHours(Math.max(1, Number(e.target.value) || 1))}
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">{zh ? '访问密码（可选，4-64位）' : 'Passcode (optional)'}</Label>
+                <Input
+                  type="password"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder={zh ? '留空则无需密码' : 'Optional passcode'}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">{zh ? '最大访问次数（可选）' : 'Max Views (optional)'}</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100000}
+                  value={maxViews}
+                  onChange={(e) => setMaxViews(e.target.value)}
+                  placeholder={zh ? '不限制' : 'Unlimited'}
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-lg border bg-muted/15 px-2.5 py-2">
+                <span className="text-[11px]">{zh ? '允许访客下载原件' : 'Allow Download'}</span>
+                <Switch checked={allowDownload} onCheckedChange={(v) => setAllowDownload(Boolean(v))} />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border bg-muted/15 px-2.5 py-2">
+                <span className="text-[11px]">{zh ? '附带脱敏任务对话摘要' : 'Include Sanitized Transcript'}</span>
+                <Switch checked={includeTranscript} onCheckedChange={(v) => setIncludeTranscript(Boolean(v))} />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                disabled={creating || selectedRevisions.length === 0}
+                onClick={() => void handleCreate()}
+              >
+                {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
+                {creating ? (zh ? '正在创建快照…' : 'Creating Snapshot…') : zh ? '生成只读分享链接' : 'Create Read-Only Share'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Existing Shares for This Session */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-muted-foreground">
+                {zh ? '当前会话的分享记录' : 'Existing Shares for This Session'}
+              </span>
+              {loadingShares && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+            </div>
+            {shares.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-3 text-center text-[11px] text-muted-foreground">
+                {zh ? '暂无分享记录。' : 'No shares created for this session yet.'}
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {shares.map((s) => (
+                  <div
+                    key={s.share_id}
+                    className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate font-medium">{s.title}</span>
+                        <Badge
+                          variant={s.state === 'active' ? 'default' : 'secondary'}
+                          className="h-4 px-1.5 text-[9.5px]"
+                        >
+                          {s.state}
+                        </Badge>
+                        <Badge variant="outline" className="h-4 px-1.5 text-[9.5px]">
+                          {s.visibility}
+                        </Badge>
+                        {s.has_passcode && <Lock className="size-3 text-muted-foreground" />}
+                      </div>
+                      <div className="font-mono text-[10px] text-muted-foreground">
+                        {zh
+                          ? `产物 ${s.item_count} · 浏览 ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`
+                          : `Items ${s.item_count} · Views ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`}
+                      </div>
+                    </div>
+                    {s.state === 'active' && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="xs"
+                        className="h-7 gap-1 text-[11px]"
+                        disabled={revokingId === s.share_id}
+                        onClick={() => void handleRevoke(s.share_id)}
+                      >
+                        <Trash2 className="size-3" />
+                        {zh ? '撤销' : 'Revoke'}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

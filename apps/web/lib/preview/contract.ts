@@ -13,6 +13,7 @@ export const PREVIEW_SOURCE_KINDS = [
   'snippet',
   'object_storage',
   'cloud_fs',
+  'share_snapshot',
 ] as const;
 export type PreviewSourceKind = (typeof PREVIEW_SOURCE_KINDS)[number];
 
@@ -123,6 +124,12 @@ export type PreviewSource =
       tenant_id: string;
       connection_id: string;
       relative_path: string;
+    }
+  | {
+      schema_version?: number;
+      kind: 'share_snapshot';
+      share_id: string;
+      item_id: string;
     };
 
 export interface AllowedActions {
@@ -237,6 +244,11 @@ export interface TenantPreviewPolicyData {
   allow_interactive_html: boolean;
   allow_external_save_as: boolean;
   allow_raw_pdf_inline: boolean;
+  allow_external_share?: boolean;
+  allow_public_link_share?: boolean;
+  allow_share_download?: boolean;
+  max_share_ttl_seconds?: number;
+  max_active_shares_per_tenant?: number;
   formats: Record<PreviewFormat, FormatPolicyRule>;
 }
 
@@ -306,7 +318,12 @@ function assertBool(val: unknown, field: string): boolean {
 }
 
 function assertRelativeApiUrl(val: unknown, field: string): string {
-  if (typeof val !== 'string' || !val.startsWith('/api/tenant/') || val.includes('..') || /[\r\n]/.test(val)) {
+  if (
+    typeof val !== 'string' ||
+    (!val.startsWith('/api/tenant/') && !val.startsWith('/api/share/')) ||
+    val.includes('..') ||
+    /[\r\n]/.test(val)
+  ) {
     throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
   }
   return val;
@@ -358,6 +375,13 @@ function parseStrictSource(sourceObj: Record<string, unknown>): PreviewSource {
       ...(typeof sourceObj.version_id === 'string' && sourceObj.version_id.trim()
         ? { version_id: sourceObj.version_id.trim() }
         : {}),
+    };
+  }
+  if (sourceKind === 'share_snapshot') {
+    return {
+      kind: 'share_snapshot',
+      share_id: reqStr('share_id'),
+      item_id: reqStr('item_id'),
     };
   }
   return {

@@ -1,0 +1,1770 @@
+"""Governed Task & Artifact External Sharing orchestrator over Veronica PreviewService.
+
+Security & Sovereignty Architecture:
+  - Every share grant creates an independent read-only snapshot scope (`share:<share_id>`)
+    with its own BP03R2 per-generation encryption key (`SessionGenerationKeyStore`) and
+    opaque representation IDs / ETags.
+  - External visitors NEVER receive origin `tenant_id`, `session_id`, `principal_id`,
+    sandbox paths, or raw object storage URLs; descriptors expose only `/api/share/<token>/...`.
+  - Share tokens are 256-bit high-entropy values (`vshr_...`) hashed with SHA-256 at rest
+    and returned in plaintext ONLY ONCE on creation.
+  - Optional passcodes are hashed with per-share PBKDF2-HMAC-SHA256 (200k iterations) with
+    anti-brute-force lockout.
+  - Cascading revocation: revoking a share, erasing the origin session, suspending/archiving
+    the tenant, disabling sharing policy, or withdrawing a pinned delivery revision
+    immediately blocks external access, terminates in-flight Range leases, and destroys
+    the share's generation key.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import threading
+import time
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from urllib import parse as urlparse
+from uuid import uuid4
+
+from veronica.preview_contract import (
+    CURRENT_PREVIEW_SCHEMA_VERSION,
+    HARD_MAX_INLINE_BYTES,
+    AllowedActions,
+    EditCapability,
+    PreviewContractError,
+    PreviewSource,
+    Representation,
+)
+from veronica.preview_formats import (
+    check_content_safety,
+    default_representation_profile,
+    detect_real_format,
+    parse_delimited_table,
+)
+from veronica.preview_worker_service import CONVERTER_VERSION
+from veronica.preview_service import (
+    PreparedRangeStream,
+    PreviewForbiddenError,
+    PreviewMethodNotAllowedError,
+    PreviewNotFoundError,
+    PreviewPreconditionFailedError,
+    PreviewService,
+    _SAFE_INLINE_STREAM_FORMATS,
+    _if_match_satisfies,
+    _if_none_match_matches,
+)
+from veronica.preview_share_contract import (
+    ShareGrantCreateRequest,
+    sanitize_task_transcript,
+    validate_share_token,
+)
+from veronica.computer_replay import parse_http_byte_range
+
+
+_PBKDF2_ITERS = 200_000
+_MAX_PASSCODE_FAILURES = 5
+_PASSCODE_LOCKOUT_SECONDS = 300.0
+_MAX_VIEWS_ITEM_GRACE_SECONDS = 300.0
+
+
+class ShareAuthRequiredError(PermissionError):
+    """Raised when an internal or invited share requires an authenticated Studio session."""
+
+
+class SharePasscodeRequiredError(PermissionError):
+    """Raised when a passcode-protected share has not been unlocked."""
+
+
+class ShareRateLimitedError(RuntimeError):
+    """Raised when a passcode brute-force lockout or rate limit is triggered."""
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
+
+def _hash_passcode(passcode: str) -> Tuple[str, str]:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac('sha256', passcode.encode('utf-8'), salt.encode('ascii'), _PBKDF2_ITERS)
+    return dk.hex(), salt
+
+
+def _verify_passcode(passcode: str, expected_hash: str, salt: str) -> bool:
+    dk = hashlib.pbkdf2_hmac('sha256', passcode.encode('utf-8'), salt.encode('ascii'), _PBKDF2_ITERS).hex()
+    return hmac.compare_digest(dk, expected_hash)
+
+
+class PreviewShareService:
+    """Authoritative control plane & isolated visitor plane for read-only task/artifact shares."""
+
+    def __init__(
+        self,
+        preview_service: PreviewService,
+        *,
+        transcript_resolver: Optional[Callable[..., Sequence[Mapping[str, Any]]]] = None,
+        tenant_active_checker: Optional[Callable[[str], bool]] = None,
+    ) -> None:
+        self._preview = preview_service
+        self._transcript_resolver = transcript_resolver
+        self._tenant_active_checker = tenant_active_checker
+        # P2-01: Share PreviewService's RLock because both services share the same SQLite/PG handle
+        self._lock = preview_service._lock
+        self._db = preview_service._db
+        if preview_service._pg_conn is None:
+            self._init_sqlite_schema()
+
+    def _init_sqlite_schema(self) -> None:
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_share_grants (
+                        share_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        session_id TEXT NOT NULL,
+                        app_id TEXT,
+                        token_sha256 TEXT UNIQUE NOT NULL,
+                        title TEXT NOT NULL,
+                        description TEXT NOT NULL DEFAULT '',
+                        visibility TEXT NOT NULL,
+                        allowed_principals_json TEXT NOT NULL DEFAULT '[]',
+                        passcode_hash TEXT,
+                        passcode_salt TEXT,
+                        passcode_failures INTEGER NOT NULL DEFAULT 0,
+                        passcode_locked_until REAL NOT NULL DEFAULT 0,
+                        state TEXT NOT NULL,
+                        allow_download INTEGER NOT NULL DEFAULT 0,
+                        allow_interactive_html INTEGER NOT NULL DEFAULT 0,
+                        include_sanitized_transcript INTEGER NOT NULL DEFAULT 0,
+                        max_views INTEGER,
+                        view_count INTEGER NOT NULL DEFAULT 0,
+                        last_view_at REAL NOT NULL DEFAULT 0,
+                        policy_version INTEGER NOT NULL DEFAULT 0,
+                        created_by TEXT NOT NULL,
+                        created_at REAL NOT NULL,
+                        expires_at REAL NOT NULL,
+                        revoked_by TEXT,
+                        revoked_at REAL,
+                        revoked_reason TEXT NOT NULL DEFAULT '',
+                        transcript_sealed BLOB
+                    )
+                    """
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_share_items (
+                        share_id TEXT NOT NULL,
+                        item_id TEXT NOT NULL,
+                        sort_order INTEGER NOT NULL,
+                        source_kind TEXT NOT NULL,
+                        source_revision_id TEXT,
+                        descriptor_id TEXT NOT NULL,
+                        filename TEXT NOT NULL,
+                        format TEXT NOT NULL,
+                        byte_length INTEGER NOT NULL,
+                        allow_download INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY (share_id, item_id)
+                    )
+                    """
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_share_view_leases (
+                        share_id TEXT NOT NULL,
+                        visitor_key TEXT NOT NULL,
+                        expires_at REAL NOT NULL,
+                        PRIMARY KEY (share_id, visitor_key)
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_share_tenant_session ON preview_share_grants (tenant_id, session_id)'
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_share_tenant_state ON preview_share_grants (tenant_id, state)'
+                )
+                cols = {r[1] for r in self._db.execute('PRAGMA table_info(preview_share_grants)').fetchall()}
+                if 'last_view_at' not in cols:
+                    self._db.execute('ALTER TABLE preview_share_grants ADD COLUMN last_view_at REAL NOT NULL DEFAULT 0')
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_share_items_rev ON preview_share_items (source_revision_id)'
+                )
+
+    # ── Control Plane: Create, List, Inspect & Revoke Share Grants ───────────
+
+    def create_share(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        payload: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        """Snapshot approved task deliverables & optional sanitized transcript into an isolated share scope."""
+        req = ShareGrantCreateRequest.from_payload(payload, tenant_id=tenant_id)
+        session_probe_src = PreviewSource(kind='sandbox_file', session_id=req.session_id, path='/__share__')
+        effective_app_id = self._preview._resolve_authoritative_app_id(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            source=session_probe_src,
+            requested_app_id=None,
+        )
+        # Verify caller owns / has live read & export authorization on the origin session
+        self._preview._require_auth(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action='export',
+            source=session_probe_src,
+            app_id=effective_app_id,
+        )
+        origin_scope = f'session:{req.session_id}'
+        if self._preview.keys.is_erased(tenant_id, origin_scope):
+            raise PreviewForbiddenError('share-origin-session-erased')
+
+        # Enforce tenant/app sharing policy (fail-closed by default!)
+        policy, policy_src, policy_ver, tenant_rec, app_rec = self._preview.governance.resolve_effective_policy(
+            tenant_id, app_id=effective_app_id
+        )
+        policy_fp = self._preview._build_policy_fingerprint(policy_src, tenant_rec, app_rec)
+        if not policy.allow_external_share:
+            raise PreviewForbiddenError('preview-policy-external-share-disabled')
+        if req.visibility == 'public_link' and not policy.allow_public_link_share:
+            raise PreviewForbiddenError('preview-policy-public-link-share-disabled')
+        if req.expires_in_seconds > policy.max_share_ttl_seconds:
+            raise PreviewContractError('share-ttl-exceeds-policy-limit', str(policy.max_share_ttl_seconds))
+
+        now = time.time()
+        share_id = 'shr_' + uuid4().hex
+        share_scope = f'share:{share_id}'
+        share_token = 'vshr_' + secrets.token_urlsafe(32)
+        token_digest = _hash_token(share_token)
+        expires_at = now + float(req.expires_in_seconds)
+
+        passcode_hash: Optional[str] = None
+        passcode_salt: Optional[str] = None
+        if req.passcode is not None:
+            passcode_hash, passcode_salt = _hash_passcode(req.passcode)
+
+        effective_download_grant = bool(req.allow_download and policy.allow_share_download)
+
+        # Crash-safe reservation: persist `state='creating'` row and enforce tenant quota atomically
+        # BEFORE minting any `share:<share_id>` key or encrypted snapshot chunks so even a mid-create
+        # process crash remains discoverable by `cascade_revoke_for_session`.
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                active_cnt = int(
+                    self._db.execute(
+                        "SELECT COUNT(*) FROM preview_share_grants WHERE tenant_id = ? AND state IN ('active', 'creating') AND expires_at > ?",
+                        (tenant_id, now),
+                    ).fetchone()[0]
+                )
+                if active_cnt >= policy.max_active_shares_per_tenant:
+                    self._db.rollback()
+                    raise PreviewForbiddenError('share-active-quota-exceeded')
+                self._db.execute(
+                    """
+                    INSERT INTO preview_share_grants (
+                        share_id, tenant_id, session_id, app_id, token_sha256,
+                        title, description, visibility, allowed_principals_json,
+                        passcode_hash, passcode_salt, passcode_failures, passcode_locked_until,
+                        state, allow_download, allow_interactive_html, include_sanitized_transcript,
+                        max_views, view_count, last_view_at, policy_version, created_by, created_at, expires_at,
+                        revoked_by, revoked_at, revoked_reason, transcript_sealed
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 'creating', ?, ?, 0, ?, 0, 0, ?, ?, ?, ?, NULL, NULL, '', NULL)
+                    """,
+                    (
+                        share_id,
+                        tenant_id,
+                        req.session_id,
+                        effective_app_id,
+                        token_digest,
+                        req.title,
+                        req.description,
+                        req.visibility,
+                        json.dumps(list(req.allowed_principals), separators=(',', ':')),
+                        passcode_hash,
+                        passcode_salt,
+                        int(effective_download_grant),
+                        int(req.allow_interactive_html),
+                        req.max_views,
+                        policy_ver,
+                        principal_id,
+                        now,
+                        expires_at,
+                    ),
+                )
+                self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+
+        # Resolve, BP03R3-scan, and immutably snapshot each shared item under `share:<share_id>`
+        created_items: List[Dict[str, Any]] = []
+        created_descriptors: List[Tuple[str, Dict[str, Any], bytes, str, str, str, Optional[str]]] = []
+        try:
+            share_gen = self._preview.keys.current_generation(tenant_id, share_scope)
+            for sort_idx, src in enumerate(req.items):
+                self._preview._require_auth(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    action='read',
+                    source=src,
+                    app_id=effective_app_id,
+                )
+                snapshot = self._preview._resolve_snapshot(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    source=src,
+                    max_bytes=policy.max_file_bytes,
+                )
+                raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+                det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
+                fmt = det.format
+                fmt_rule = policy.rule_for(fmt)
+                if not fmt_rule.allow_preview:
+                    raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
+
+                subject_tag = f'share|{tenant_id}|{share_id}|{share_gen}|{sort_idx}|{snapshot.version_token}'
+                scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+
+                # Strict BP03R3 gate: external/public shares MUST pass content safety inspection cleanly!
+                if req.visibility in ('invited_principals', 'public_link'):
+                    if scan_outcome != 'passed' or not det.safe_for_preview:
+                        raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+                else:
+                    if scan_outcome == 'failed' or not det.safe_for_preview:
+                        raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+
+                item_id = 'sitem_' + uuid4().hex[:16]
+                src_key = f'share_snapshot:{share_id}:{item_id}'
+                chunk_info = self._preview.derived.put_chunked_object(
+                    tenant_id=tenant_id,
+                    scope_id=share_scope,
+                    generation=share_gen,
+                    object_key=src_key,
+                    data=raw,
+                    metadata={
+                        'filename': snapshot.filename,
+                        'format': fmt,
+                        'mime_type': det.mime_type,
+                        'source_version': snapshot.version_token,
+                    },
+                )
+                chunk_object_id = chunk_info['object_id']
+
+                # Scoped opaque validators (completely isolated from origin session ETags/IDs!)
+                opaque_tag = self._preview.keys.derive_scope_hmac(
+                    tenant_id,
+                    share_scope,
+                    share_gen,
+                    f'share-rep|{item_id}|{snapshot.version_token}|{snapshot.sha256}|{policy_ver}',
+                )
+                scoped_digest = self._preview.keys.derive_scope_hmac(
+                    tenant_id, share_scope, share_gen, f'digest|{snapshot.sha256}'
+                )
+                descriptor_id = 'psdesc_' + uuid4().hex
+                rep_id = 'psrep_' + opaque_tag[:24]
+                opaque_etag = f'"{opaque_tag[:32]}"'
+
+                transport_kind, isolation_tier, _ = default_representation_profile(fmt)
+                item_interactive = False
+                if (
+                    fmt == 'html'
+                    and not snapshot.truncated
+                    and req.allow_interactive_html
+                    and policy.allow_interactive_html
+                    and scan_outcome == 'passed'
+                    and req.visibility != 'public_link'
+                    and self._preview._interactive_html_approver is not None
+                ):
+                    item_interactive = bool(
+                        self._preview._interactive_html_approver(
+                            tenant_id=tenant_id,
+                            principal_id=principal_id,
+                            source=src,
+                            closure_digest=closure_digest or snapshot.sha256,
+                        )
+                    )
+
+                if fmt in ('html', 'svg'):
+                    if snapshot.truncated:
+                        isolation_tier = 'trusted_ui'
+                        item_interactive = False
+                    elif fmt == 'html' and item_interactive:
+                        isolation_tier = 'isolated_origin_iframe'
+                    else:
+                        isolation_tier = 'static_sandbox_iframe'
+
+                # Optional derived conversion (PDF/Office/Video/Audio) isolated under `share:<share_id>`
+                derived_cache_key: Optional[str] = None
+                derived_payload: Optional[Dict[str, Any]] = None
+                converter_id: Optional[str] = None
+                converter_ver: Optional[str] = None
+                degraded_reason: Optional[str] = None
+                page_count: Optional[int] = None
+                sheet_names: Tuple[str, ...] = ()
+                outline: List[Dict[str, Any]] = []
+                media_meta: Dict[str, Any] = dict(det.media_metadata)
+                capability_mode = getattr(self._preview.worker, 'capability_mode', 'minimal_local')
+
+                needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
+                if needs_conversion:
+                    derived_cache_key = self._preview.derived.build_cache_key(
+                        tenant_id=tenant_id,
+                        scope_id=share_scope,
+                        session_generation=share_gen,
+                        source_kind='share_snapshot',
+                        immutable_source_version=snapshot.version_token,
+                        content_and_closure_digest=closure_digest or snapshot.sha256,
+                        converter_id=f'worker-{fmt}',
+                        converter_version=CONVERTER_VERSION,
+                        font_locale_profile='C.UTF-8',
+                        output_spec=f'pages:{policy.max_pages}',
+                        policy_version=policy_ver,
+                        auth_projection=f'share:{req.visibility}:dl:{int(effective_download_grant)}',
+                    )
+                    try:
+                        conv_res = self._preview.worker.probe_and_convert(
+                            tenant_id=tenant_id,
+                            session_id=share_scope,
+                            job_id='psjob_' + uuid4().hex,
+                            attempt=1,
+                            source_version=snapshot.version_token,
+                            policy_version=policy_ver,
+                            filename=snapshot.filename,
+                            data=raw,
+                            detected_format=fmt,
+                            max_pages=policy.max_pages,
+                        )
+                    except Exception as exc:
+                        conv_res = {'ok': False, 'error': str(exc)[:120]}
+                    if conv_res.get('ok'):
+                        self._preview.derived.put_derived_payload(
+                            cache_key=derived_cache_key,
+                            tenant_id=tenant_id,
+                            scope_id=share_scope,
+                            generation=share_gen,
+                            source_key=src_key,
+                            source_version_token=snapshot.version_token,
+                            payload=conv_res,
+                        )
+                        derived_payload = conv_res
+                        converter_id = conv_res.get('converter_id')
+                        converter_ver = conv_res.get('converter_version')
+                        capability_mode = str(conv_res.get('capability_mode') or capability_mode)
+                        degraded_reason = conv_res.get('degraded_reason')
+                        if isinstance(conv_res.get('page_count'), int):
+                            page_count = int(conv_res['page_count'])
+                        if isinstance(conv_res.get('sheet_names'), list):
+                            sheet_names = tuple(str(s) for s in conv_res['sheet_names'])
+                        if isinstance(conv_res.get('outline'), list):
+                            outline = list(conv_res['outline'])
+                        if isinstance(conv_res.get('media_metadata'), dict):
+                            media_meta.update(conv_res['media_metadata'])
+                    else:
+                        degraded_reason = str(conv_res.get('error') or 'conversion-failed')
+
+                inline_text: Optional[str] = None
+                truncated_rep = snapshot.truncated
+                if det.is_text:
+                    if len(raw) <= HARD_MAX_INLINE_BYTES:
+                        inline_text = raw.decode('utf-8-sig', errors='replace')
+                    else:
+                        inline_text = raw[:HARD_MAX_INLINE_BYTES].decode('utf-8-sig', errors='replace')
+                        truncated_rep = True
+                        if fmt in ('html', 'svg'):
+                            isolation_tier = 'trusted_ui'
+                            item_interactive = False
+
+                if fmt in ('csv', 'tsv') and not sheet_names:
+                    sheet_names = ('Sheet1',)
+
+                item_can_download = bool(
+                    effective_download_grant and fmt_rule.allow_download and not snapshot.truncated and scan_outcome != 'failed'
+                )
+                allowed_actions = AllowedActions(
+                    read=True,
+                    probe=True,
+                    convert=False,
+                    render=True,
+                    edit_in_place=False,
+                    save_as_new_revision=False,
+                    save_as_copy=False,
+                    download=item_can_download,
+                    interactive_html=item_interactive,
+                )
+                # P1-06: Scope-bind version_token so descriptors never leak origin revision IDs or raw digests
+                share_version_token = (
+                    'sv1:'
+                    + self._preview.keys.derive_scope_hmac(
+                        tenant_id, share_scope, share_gen, f'ver|{item_id}|{snapshot.version_token}'
+                    )[:32]
+                )
+                edit_cap = EditCapability(
+                    edit_mode='none',
+                    save_modes=(),
+                    max_edit_bytes=0,
+                    requires_cas=True,
+                    version_token=share_version_token,
+                    readonly_reason='shared-snapshot-readonly',
+                )
+                rep = Representation(
+                    representation_id=rep_id,
+                    role='derived' if derived_payload is not None else 'source',
+                    format=fmt,
+                    mime_type=det.mime_type,
+                    transport_kind=transport_kind,
+                    isolation_tier=isolation_tier,
+                    byte_length=len(raw),
+                    version_token=share_version_token,
+                    etag=opaque_etag,
+                    content_digest=scoped_digest,
+                    truncated=truncated_rep,
+                    size_limit_bytes=policy.max_file_bytes,
+                    page_count=page_count,
+                    sheet_names=sheet_names,
+                    media_metadata=media_meta,
+                    closure_digest=closure_digest or None,
+                    converter_id=converter_id,
+                    converter_version=converter_ver,
+                    degraded_reason=degraded_reason,
+                )
+
+                # URLs are templated with `{share_token}` and dynamically materialized with caller's token at read time
+                share_source = PreviewSource(kind='share_snapshot', share_id=share_id, item_id=item_id)
+                desc_doc: Dict[str, Any] = {
+                    'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+                    'descriptor_id': descriptor_id,
+                    'filename': snapshot.filename,
+                    'source': share_source.to_dict(),
+                    'representation': rep.to_dict(),
+                    'allowed_actions': allowed_actions.to_dict(),
+                    'edit_capability': edit_cap.to_dict(),
+                    'inline_text': inline_text,
+                    'outline': outline,
+                    'content_url': f'/api/share/{{token}}/items/{item_id}/content',
+                    'download_url': f'/api/share/{{token}}/items/{item_id}/content?download=1',
+                    'pages_url_template': (
+                        f'/api/share/{{token}}/items/{item_id}/pages/{{page}}'
+                        if (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))
+                        else None
+                    ),
+                    'sheets_url_template': (
+                        f'/api/share/{{token}}/items/{item_id}/sheets/{{sheet}}'
+                        if (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))
+                        else None
+                    ),
+                    'poster_url': (
+                        f'/api/share/{{token}}/items/{item_id}/poster'
+                        if (derived_payload and derived_payload.get('poster_png_base64'))
+                        else None
+                    ),
+                    'job': None,
+                    'policy_version': policy_ver,
+                    'session_generation': share_gen,
+                    'capability_mode': capability_mode,
+                    'degraded_reason': rep.degraded_reason,
+                    '_scan_outcome': scan_outcome,
+                }
+                desc_aad = f'descriptor|{tenant_id}|{share_scope}|{share_scope}|{share_gen}|{descriptor_id}'.encode('utf-8')
+                desc_sealed = self._preview.keys.seal(
+                    tenant_id,
+                    share_scope,
+                    share_gen,
+                    aad=desc_aad,
+                    plaintext=json.dumps(desc_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                )
+                created_descriptors.append(
+                    (descriptor_id, desc_doc, desc_sealed, src_key, chunk_object_id, opaque_etag, derived_cache_key)
+                )
+                created_items.append({
+                    'item_id': item_id,
+                    'sort_order': sort_idx,
+                    'source_kind': src.kind,
+                    'source_revision_id': src.revision_id if src.kind == 'delivery_revision' else None,
+                    'descriptor_id': descriptor_id,
+                    'filename': snapshot.filename,
+                    'format': fmt,
+                    'byte_length': len(raw),
+                    'allow_download': item_can_download,
+                })
+
+            # Optional sanitized read-only transcript sealed under `share:<share_id>` key
+            transcript_sealed: Optional[bytes] = None
+            if req.include_sanitized_transcript and self._transcript_resolver is not None:
+                raw_msgs = self._transcript_resolver(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=req.session_id,
+                )
+                sanitized = sanitize_task_transcript(
+                    raw_msgs,
+                    redact_tokens=(tenant_id, principal_id, req.session_id),
+                )
+                t_aad = f'share-transcript|{tenant_id}|{share_id}|{share_gen}'.encode('utf-8')
+                transcript_sealed = self._preview.keys.seal(
+                    tenant_id,
+                    share_scope,
+                    share_gen,
+                    aad=t_aad,
+                    plaintext=json.dumps(sanitized, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                )
+
+            with self._lock:
+                self._db.execute('BEGIN IMMEDIATE')
+                try:
+                    # Atomically activate the reserved `creating` row; if concurrent session erasure
+                    # already transitioned it to `cascaded_revoked`, abort activation cleanly.
+                    cur_act = self._db.execute(
+                        """
+                        UPDATE preview_share_grants
+                        SET state = 'active',
+                            include_sanitized_transcript = ?,
+                            transcript_sealed = ?
+                        WHERE tenant_id = ? AND share_id = ? AND state = 'creating'
+                        """,
+                        (int(transcript_sealed is not None), transcript_sealed, tenant_id, share_id),
+                    )
+                    if cur_act.rowcount != 1:
+                        self._db.rollback()
+                        raise PreviewForbiddenError('share-origin-session-erased')
+
+                    for d_id, d_doc, d_sealed, s_key, c_obj_id, o_etag, d_ck in created_descriptors:
+                        self._db.execute(
+                            """
+                            INSERT INTO preview_descriptors (
+                                descriptor_id, tenant_id, principal_id, scope_id, session_generation,
+                                source_key, source_version_token, chunk_object_id, opaque_etag,
+                                descriptor_sealed, derived_cache_key, app_id, policy_version,
+                                policy_fingerprint, connection_version, invalidated, created_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+                            """,
+                            (
+                                d_id,
+                                tenant_id,
+                                share_scope,
+                                share_scope,
+                                share_gen,
+                                s_key,
+                                str(d_doc['representation']['version_token']),
+                                c_obj_id,
+                                o_etag,
+                                d_sealed,
+                                d_ck,
+                                effective_app_id,
+                                policy_ver,
+                                policy_fp,
+                                now,
+                            ),
+                        )
+                    for item in created_items:
+                        self._db.execute(
+                            """
+                            INSERT INTO preview_share_items (
+                                share_id, item_id, sort_order, source_kind, source_revision_id,
+                                descriptor_id, filename, format, byte_length, allow_download
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                share_id,
+                                item['item_id'],
+                                item['sort_order'],
+                                item['source_kind'],
+                                item['source_revision_id'],
+                                item['descriptor_id'],
+                                item['filename'],
+                                item['format'],
+                                item['byte_length'],
+                                int(item['allow_download']),
+                            ),
+                        )
+                    self._db.commit()
+                except BaseException:
+                    if self._db.in_transaction:
+                        self._db.rollback()
+                    raise
+        except BaseException:
+            # Mark reserved row revoked and destroy any partial share key & blobs on creation failure
+            try:
+                with self._lock:
+                    with self._db:
+                        self._db.execute(
+                            """
+                            UPDATE preview_share_grants
+                            SET state = 'cascaded_revoked', revoked_by = 'system:create-rollback',
+                                revoked_at = ?, revoked_reason = 'share-create-rollback', transcript_sealed = NULL
+                            WHERE tenant_id = ? AND share_id = ? AND state = 'creating'
+                            """,
+                            (time.time(), tenant_id, share_id),
+                        )
+            except Exception:
+                pass
+            try:
+                self._preview.keys.erase_scope(tenant_id, share_scope, reason='share-create-rollback')
+            except Exception:
+                pass
+            raise
+
+        # P1-04: Two-phase erasure fence (outside DB tx to preserve lock ordering).
+        # If origin session was erased concurrently while create_share was snapshotting,
+        # immediately revoke the newly committed grant and destroy its share key.
+        if self._preview.keys.is_erased(tenant_id, origin_scope):
+            self.revoke_share(
+                tenant_id=tenant_id,
+                share_id=share_id,
+                actor_principal_id='system:cascade-erasure',
+                is_admin=True,
+                reason='concurrent-origin-session-erasure',
+                cascaded=True,
+            )
+            raise PreviewForbiddenError('share-origin-session-erased')
+
+        self._preview.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action='preview.share.created',
+            source_kind='session',
+            source_ref=req.session_id,
+            target_ref=share_id,
+            auth_decision='allowed',
+            outcome='ok',
+            detail={
+                'visibility': req.visibility,
+                'item_count': len(created_items),
+                'has_passcode': passcode_hash is not None,
+                'allow_download': effective_download_grant,
+                'expires_at': expires_at,
+            },
+        )
+        summary = self.get_share_summary(tenant_id=tenant_id, share_id=share_id, principal_id=principal_id, is_admin=True)
+        # Return plaintext share token ONLY ONCE upon creation
+        summary['share_token'] = share_token
+        summary['share_url'] = f'/share/{share_token}'
+        return summary
+
+    def _row_to_summary(self, row: Mapping[str, Any], item_count: int) -> Dict[str, Any]:
+        state = str(row['state'])
+        if state == 'active' and time.time() >= float(row['expires_at']):
+            state = 'expired'
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'share_id': str(row['share_id']),
+            'session_id': str(row['session_id']),
+            'title': str(row['title']),
+            'description': str(row['description']),
+            'visibility': str(row['visibility']),
+            'state': state,
+            'has_passcode': bool(row['passcode_hash']),
+            'allow_download': bool(row['allow_download']),
+            'allow_interactive_html': bool(row['allow_interactive_html']),
+            'include_sanitized_transcript': bool(row['include_sanitized_transcript']),
+            'max_views': int(row['max_views']) if row['max_views'] is not None else None,
+            'view_count': int(row['view_count']),
+            'item_count': int(item_count),
+            'created_by': str(row['created_by']),
+            'created_at': float(row['created_at']),
+            'expires_at': float(row['expires_at']),
+            'revoked_at': float(row['revoked_at']) if row['revoked_at'] is not None else None,
+            'revoked_reason': str(row['revoked_reason'] or ''),
+        }
+
+    def list_shares(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        session_id: Optional[str] = None,
+        is_admin: bool = False,
+        limit: int = 100,
+    ) -> List[Dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 200))
+        with self._lock:
+            if session_id and is_admin:
+                rows = self._db.execute(
+                    "SELECT * FROM preview_share_grants WHERE tenant_id = ? AND session_id = ? AND state != 'creating' ORDER BY created_at DESC LIMIT ?",
+                    (tenant_id, session_id, safe_limit),
+                ).fetchall()
+            elif session_id:
+                rows = self._db.execute(
+                    "SELECT * FROM preview_share_grants WHERE tenant_id = ? AND session_id = ? AND created_by = ? AND state != 'creating' ORDER BY created_at DESC LIMIT ?",
+                    (tenant_id, session_id, principal_id, safe_limit),
+                ).fetchall()
+            elif is_admin:
+                rows = self._db.execute(
+                    "SELECT * FROM preview_share_grants WHERE tenant_id = ? AND state != 'creating' ORDER BY created_at DESC LIMIT ?",
+                    (tenant_id, safe_limit),
+                ).fetchall()
+            else:
+                rows = self._db.execute(
+                    "SELECT * FROM preview_share_grants WHERE tenant_id = ? AND created_by = ? AND state != 'creating' ORDER BY created_at DESC LIMIT ?",
+                    (tenant_id, principal_id, safe_limit),
+                ).fetchall()
+            out: List[Dict[str, Any]] = []
+            for r in rows:
+                cnt = int(
+                    self._db.execute(
+                        'SELECT COUNT(*) FROM preview_share_items WHERE share_id = ?',
+                        (r['share_id'],),
+                    ).fetchone()[0]
+                )
+                out.append(self._row_to_summary(r, cnt))
+            return out
+
+    def get_share_summary(
+        self,
+        *,
+        tenant_id: str,
+        share_id: str,
+        principal_id: str,
+        is_admin: bool = False,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            row = self._db.execute(
+                'SELECT * FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
+                (tenant_id, share_id),
+            ).fetchone()
+            if row is None:
+                raise PreviewNotFoundError('share-not-found')
+            if not is_admin and str(row['created_by']) != principal_id:
+                raise PreviewForbiddenError('share-owner-or-admin-required')
+            cnt = int(
+                self._db.execute(
+                    'SELECT COUNT(*) FROM preview_share_items WHERE share_id = ?',
+                    (share_id,),
+                ).fetchone()[0]
+            )
+            return self._row_to_summary(row, cnt)
+
+    def revoke_share(
+        self,
+        *,
+        tenant_id: str,
+        share_id: str,
+        actor_principal_id: str,
+        is_admin: bool = False,
+        reason: str = 'revoked-by-owner',
+        cascaded: bool = False,
+    ) -> Dict[str, Any]:
+        """Immediately revoke a share grant, terminate active Range leases, and destroy share generation keys."""
+        now = time.time()
+        clean_reason = str(reason or 'revoked').strip()[:200]
+        target_state = 'cascaded_revoked' if cascaded else 'revoked'
+        with self._lock:
+            row = self._db.execute(
+                'SELECT * FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
+                (tenant_id, share_id),
+            ).fetchone()
+            if row is None:
+                raise PreviewNotFoundError('share-not-found')
+            if not cascaded and not is_admin and str(row['created_by']) != actor_principal_id:
+                raise PreviewForbiddenError('share-owner-or-admin-required')
+            with self._db:
+                self._db.execute(
+                    """
+                    UPDATE preview_share_grants
+                    SET state = ?, revoked_by = ?, revoked_at = ?, revoked_reason = ?, transcript_sealed = NULL
+                    WHERE tenant_id = ? AND share_id = ?
+                    """,
+                    (target_state, actor_principal_id, now, clean_reason, tenant_id, share_id),
+                )
+                self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
+        share_scope = f'share:{share_id}'
+        with self._preview._lock:
+            for lease in self._preview._active_leases.values():
+                if lease['tenant_id'] == tenant_id and lease['scope_id'] == share_scope:
+                    lease['revoked'] = True
+            with self._preview._db:
+                self._preview._db.execute(
+                    'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, share_scope),
+                )
+                self._preview._db.execute(
+                    'UPDATE preview_descriptors SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, share_scope),
+                )
+        erasure_status = self._preview.keys.erase_scope(tenant_id, share_scope, reason=clean_reason)
+        self._preview.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='preview.share.revoked',
+            source_kind='share',
+            source_ref=share_id,
+            auth_decision='allowed',
+            outcome=erasure_status.get('state', 'access_blocked'),
+            detail={'cascaded': cascaded, 'reason': clean_reason},
+        )
+        res = self.get_share_summary(tenant_id=tenant_id, share_id=share_id, principal_id=actor_principal_id, is_admin=True)
+        res['erasure_state'] = erasure_status.get('state')
+        res['verified_erased'] = bool(erasure_status.get('verified_erased', False))
+        return res
+
+    def cascade_revoke_for_session(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        reason: str = 'origin-session-erased',
+    ) -> int:
+        """Cascade-revoke and key-destroy EVERY share (including expired/revoked) bound to an erased session."""
+        with self._lock:
+            # P1-03: Include ALL states (active, expired, revoked) so no independent share key ever survives erasure
+            rows = self._db.execute(
+                'SELECT share_id FROM preview_share_grants WHERE tenant_id = ? AND session_id = ?',
+                (tenant_id, session_id),
+            ).fetchall()
+        count = 0
+        errors: List[str] = []
+        for r in rows:
+            sid = str(r['share_id'])
+            try:
+                revoked = self.revoke_share(
+                    tenant_id=tenant_id,
+                    share_id=sid,
+                    actor_principal_id='system:cascade-erasure',
+                    is_admin=True,
+                    reason=reason,
+                    cascaded=True,
+                )
+                # P1-03: Propagate child share cleanup_pending up to parent session erasure obligation
+                if not revoked.get('verified_erased', False):
+                    errors.append(f'{sid}:child_{revoked.get("erasure_state") or "cleanup_pending"}')
+                else:
+                    count += 1
+            except Exception as exc:
+                errors.append(f'{sid}:{type(exc).__name__}')
+        if errors:
+            raise RuntimeError(f'share-cascade-erasure-incomplete:{",".join(errors[:5])}')
+        return count
+
+    # ── Visitor Plane: Isolated Read-Only Access, Unlock & Range Streaming ───
+
+    @staticmethod
+    def _visitor_key(
+        visitor_tenant_id: Optional[str],
+        visitor_principal_id: Optional[str],
+        visitor_session_id: Optional[str],
+    ) -> str:
+        if visitor_tenant_id and visitor_principal_id:
+            return f'auth:{visitor_tenant_id}:{visitor_principal_id}:{visitor_session_id or ""}'
+        return f'anon:{visitor_session_id or "default"}'
+
+    def _resolve_active_grant(
+        self,
+        *,
+        token: str,
+        visitor_tenant_id: Optional[str],
+        visitor_principal_id: Optional[str],
+        visitor_session_id: Optional[str] = None,
+        require_counted_view: bool = False,
+    ) -> Tuple[Any, Any]:
+        """Validate token, live expiry, tenant lifecycle, policy, visibility, max_views, and delivery liveness."""
+        try:
+            clean_token = validate_share_token(token)
+        except PreviewContractError as exc:
+            raise PreviewNotFoundError('share-not-found') from exc
+        token_digest = _hash_token(clean_token)
+        with self._lock:
+            row = self._db.execute(
+                'SELECT * FROM preview_share_grants WHERE token_sha256 = ?',
+                (token_digest,),
+            ).fetchone()
+        if row is None or str(row['state']) != 'active':
+            raise PreviewNotFoundError('share-not-found')
+
+        tenant_id = str(row['tenant_id'])
+        share_id = str(row['share_id'])
+        share_scope = f'share:{share_id}'
+        now = time.time()
+
+        # 1. Expiry check
+        if now >= float(row['expires_at']):
+            with self._lock:
+                with self._db:
+                    self._db.execute(
+                        "UPDATE preview_share_grants SET state = 'expired' WHERE share_id = ? AND state = 'active'",
+                        (share_id,),
+                    )
+                    self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
+            raise PreviewNotFoundError('share-not-found')
+
+        # 1b. P1-02: Enforce visitor-bound counted-view lease & grace window for ALL max_views-capped shares
+        if require_counted_view and row['max_views'] is not None:
+            max_v = int(row['max_views'])
+            cur_v = int(row['view_count'] or 0)
+            if cur_v <= 0 or cur_v > max_v:
+                raise PreviewNotFoundError('share-not-found')
+            vkey = self._visitor_key(visitor_tenant_id, visitor_principal_id, visitor_session_id)
+            with self._lock:
+                vrow = self._db.execute(
+                    'SELECT expires_at FROM preview_share_view_leases WHERE share_id = ? AND visitor_key = ?',
+                    (share_id, vkey),
+                ).fetchone()
+            if vrow is None or now >= float(vrow['expires_at']):
+                raise PreviewNotFoundError('share-not-found')
+
+        def _terminate_active_range_leases() -> None:
+            with self._preview._lock:
+                for lease in self._preview._active_leases.values():
+                    if lease['tenant_id'] == tenant_id and lease['scope_id'] == share_scope:
+                        lease['revoked'] = True
+                with self._preview._db:
+                    self._preview._db.execute(
+                        'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ?',
+                        (tenant_id, share_scope),
+                    )
+
+        # 2. Live tenant lifecycle check (suspended/archived -> immediately abort streams + uniform 404 anti-oracle)
+        if self._tenant_active_checker is not None:
+            try:
+                if not self._tenant_active_checker(tenant_id):
+                    _terminate_active_range_leases()
+                    raise PreviewNotFoundError('share-not-found')
+            except PreviewNotFoundError:
+                raise
+            except Exception as exc:
+                _terminate_active_range_leases()
+                raise PreviewNotFoundError('share-not-found') from exc
+
+        # 3. Live erasure barrier check (origin session OR share scope)
+        if self._preview.keys.is_erased(tenant_id, share_scope) or self._preview.keys.is_erased(
+            tenant_id, f"session:{row['session_id']}"
+        ):
+            self.revoke_share(
+                tenant_id=tenant_id,
+                share_id=share_id,
+                actor_principal_id='system:cascade-erasure',
+                is_admin=True,
+                reason='origin-scope-erased',
+                cascaded=True,
+            )
+            raise PreviewNotFoundError('share-not-found')
+
+        # 4. Live tenant/app policy check (admin disabling sharing blocks immediately & aborts active streams!)
+        live_policy, _, _, _, _ = self._preview.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        if not live_policy.allow_external_share:
+            _terminate_active_range_leases()
+            raise PreviewNotFoundError('share-not-found')
+        visibility = str(row['visibility'])
+        if visibility == 'public_link' and not live_policy.allow_public_link_share:
+            _terminate_active_range_leases()
+            raise PreviewNotFoundError('share-not-found')
+
+        # 5. Visibility access control
+        if visibility == 'tenant_internal':
+            if not visitor_tenant_id or not visitor_principal_id:
+                raise ShareAuthRequiredError('share-auth-required')
+            if visitor_tenant_id != tenant_id:
+                raise PreviewNotFoundError('share-not-found')
+        elif visibility == 'invited_principals':
+            if not visitor_tenant_id or not visitor_principal_id:
+                raise ShareAuthRequiredError('share-auth-required')
+            allowed = set(json.loads(str(row['allowed_principals_json'] or '[]')))
+            if f'{visitor_tenant_id}:{visitor_principal_id}' not in allowed:
+                raise PreviewNotFoundError('share-not-found')
+
+        # 6. Live delivery revision withdrawal check:
+        # Only confirmed withdrawal (`ok is False`) permanently revokes & destroys share keys;
+        # transient runtime/storage exceptions fail closed for this request without destructive key erasure.
+        if self._preview._delivery_validator is not None:
+            with self._lock:
+                rev_rows = self._db.execute(
+                    "SELECT source_revision_id FROM preview_share_items WHERE share_id = ? AND source_kind = 'delivery_revision' AND source_revision_id IS NOT NULL",
+                    (share_id,),
+                ).fetchall()
+            for rr in rev_rows:
+                rev_id = str(rr['source_revision_id'])
+                try:
+                    ok = self._preview._delivery_validator(
+                        tenant_id=tenant_id,
+                        principal_id=str(row['created_by']),
+                        session_id=str(row['session_id']),
+                        revision_id=rev_id,
+                    )
+                except Exception as exc:
+                    raise PreviewNotFoundError('share-not-found') from exc
+                if not ok:
+                    self.revoke_share(
+                        tenant_id=tenant_id,
+                        share_id=share_id,
+                        actor_principal_id='system:delivery-withdrawn',
+                        is_admin=True,
+                        reason=f'delivery-withdrawn:{rev_id}',
+                        cascaded=True,
+                    )
+                    raise PreviewNotFoundError('share-not-found')
+
+        return row, live_policy
+
+    def _check_passcode(self, row: Any, *, passcode: Optional[str], passcode_verified: bool) -> bool:
+        if not row['passcode_hash']:
+            return True
+        if passcode_verified:
+            return True
+        if not passcode:
+            return False
+        share_id = str(row['share_id'])
+        # P1-05: Check fresh lockout state inside transaction BEFORE running PBKDF2
+        now = time.time()
+        with self._lock:
+            fresh = self._db.execute(
+                'SELECT passcode_hash, passcode_salt, passcode_locked_until FROM preview_share_grants WHERE share_id = ?',
+                (share_id,),
+            ).fetchone()
+        if fresh is None or not fresh['passcode_hash']:
+            raise PreviewNotFoundError('share-not-found')
+        if float(fresh['passcode_locked_until'] or 0.0) > now:
+            raise ShareRateLimitedError('share-passcode-locked')
+
+        matched = _verify_passcode(
+            passcode.strip(), str(fresh['passcode_hash']), str(fresh['passcode_salt'] or '')
+        )
+
+        # Re-check lockout atomically inside BEGIN IMMEDIATE so a racing success can NEVER clear a concurrent lockout
+        now_post = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                cur_row = self._db.execute(
+                    'SELECT passcode_failures, passcode_locked_until FROM preview_share_grants WHERE share_id = ?',
+                    (share_id,),
+                ).fetchone()
+                if cur_row is None:
+                    self._db.rollback()
+                    raise PreviewNotFoundError('share-not-found')
+                if float(cur_row['passcode_locked_until'] or 0.0) > now_post:
+                    self._db.rollback()
+                    raise ShareRateLimitedError('share-passcode-locked')
+                if matched:
+                    self._db.execute(
+                        'UPDATE preview_share_grants SET passcode_failures = 0, passcode_locked_until = 0 WHERE share_id = ? AND passcode_locked_until <= ?',
+                        (share_id, now_post),
+                    )
+                    self._db.commit()
+                    return True
+                self._db.execute(
+                    """
+                    UPDATE preview_share_grants
+                    SET passcode_failures = passcode_failures + 1,
+                        passcode_locked_until = CASE
+                            WHEN passcode_failures + 1 >= ? THEN ?
+                            ELSE passcode_locked_until
+                        END
+                    WHERE share_id = ?
+                    """,
+                    (_MAX_PASSCODE_FAILURES, now_post + _PASSCODE_LOCKOUT_SECONDS, share_id),
+                )
+                after = self._db.execute(
+                    'SELECT passcode_failures FROM preview_share_grants WHERE share_id = ?',
+                    (share_id,),
+                ).fetchone()
+                self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+            next_fail = int(after['passcode_failures']) if after is not None else _MAX_PASSCODE_FAILURES
+        if next_fail >= _MAX_PASSCODE_FAILURES:
+            raise ShareRateLimitedError('share-passcode-locked')
+        return False
+
+    def verify_share_passcode(
+        self,
+        *,
+        token: str,
+        passcode: str,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        row, _ = self._resolve_active_grant(
+            token=token,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+        )
+        if not row['passcode_hash']:
+            return {'ok': True, 'share_id': str(row['share_id']), 'unlocked': True}
+        ok = self._check_passcode(row, passcode=passcode, passcode_verified=False)
+        if not ok:
+            raise SharePasscodeRequiredError('share-invalid-passcode')
+        return {'ok': True, 'share_id': str(row['share_id']), 'unlocked': True}
+
+    def get_public_share_view(
+        self,
+        *,
+        token: str,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        row, live_policy = self._resolve_active_grant(
+            token=token,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+        )
+        share_id = str(row['share_id'])
+        tenant_id = str(row['tenant_id'])
+        requires_passcode = bool(row['passcode_hash'])
+        unlocked = self._check_passcode(row, passcode=passcode, passcode_verified=passcode_verified)
+
+        if not unlocked:
+            return {
+                'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+                'share_id': share_id,
+                'title': str(row['title']),
+                'description': str(row['description']),
+                'visibility': str(row['visibility']),
+                'requires_passcode': True,
+                'unlocked': False,
+                'expires_at': float(row['expires_at']),
+                'allow_download': False,
+                'items': [],
+                'transcript': None,
+            }
+
+        # P1-02: Always atomically check & increment view_count against max_views cap
+        # and issue a bounded visitor-scoped view lease for item sub-resource fetches.
+        view_ts = time.time()
+        vkey = self._visitor_key(visitor_tenant_id, visitor_principal_id, visitor_session_id)
+        lease_exp = min(float(row['expires_at']), view_ts + _MAX_VIEWS_ITEM_GRACE_SECONDS)
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                cur = self._db.execute(
+                    """
+                    UPDATE preview_share_grants
+                    SET view_count = view_count + 1, last_view_at = ?
+                    WHERE share_id = ? AND state = 'active' AND (max_views IS NULL OR view_count < max_views)
+                    """,
+                    (view_ts, share_id),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    raise PreviewNotFoundError('share-not-found')
+                if row['max_views'] is not None:
+                    self._db.execute(
+                        'DELETE FROM preview_share_view_leases WHERE share_id = ? AND expires_at <= ?',
+                        (share_id, view_ts),
+                    )
+                    self._db.execute(
+                        """
+                        INSERT INTO preview_share_view_leases (share_id, visitor_key, expires_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(share_id, visitor_key) DO UPDATE SET expires_at = excluded.expires_at
+                        """,
+                        (share_id, vkey, lease_exp),
+                    )
+                self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+
+        clean_tok = validate_share_token(token)
+        with self._lock:
+            item_rows = self._db.execute(
+                'SELECT * FROM preview_share_items WHERE share_id = ? ORDER BY sort_order ASC',
+                (share_id,),
+            ).fetchall()
+
+        # P1-07: Enforce live per-format allow_preview and allow_download dynamically
+        items: List[Dict[str, Any]] = []
+        for ir in item_rows:
+            fmt = str(ir['format'])
+            fmt_rule = live_policy.rule_for(fmt)
+            if not fmt_rule.allow_preview:
+                continue
+            iid = str(ir['item_id'])
+            items.append({
+                'item_id': iid,
+                'filename': str(ir['filename']),
+                'format': fmt,
+                'byte_length': int(ir['byte_length']),
+                'allow_download': (
+                    bool(ir['allow_download']) and bool(live_policy.allow_share_download) and bool(fmt_rule.allow_download)
+                ),
+                'descriptor_url': f'/api/share/{urlparse.quote(clean_tok, safe="")}/items/{iid}/descriptor',
+            })
+
+        transcript: Optional[List[Dict[str, Any]]] = None
+        if row['transcript_sealed'] is not None:
+            share_scope = f'share:{share_id}'
+            share_gen = self._preview.keys.current_generation(tenant_id, share_scope)
+            t_aad = f'share-transcript|{tenant_id}|{share_id}|{share_gen}'.encode('utf-8')
+            try:
+                plain_t = self._preview.keys.unseal(
+                    tenant_id, share_scope, share_gen, aad=t_aad, ciphertext=bytes(row['transcript_sealed'])
+                )
+                transcript = json.loads(plain_t.decode('utf-8'))
+            except Exception:
+                transcript = None
+
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'share_id': share_id,
+            'title': str(row['title']),
+            'description': str(row['description']),
+            'visibility': str(row['visibility']),
+            'requires_passcode': requires_passcode,
+            'unlocked': True,
+            'expires_at': float(row['expires_at']),
+            'allow_download': bool(row['allow_download']) and bool(live_policy.allow_share_download),
+            'items': items,
+            'transcript': transcript,
+        }
+
+    def _load_share_item_descriptor(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        visitor_tenant_id: Optional[str],
+        visitor_principal_id: Optional[str],
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str],
+        passcode_verified: bool,
+    ) -> Tuple[Any, Any, Dict[str, Any], str]:
+        row, live_policy = self._resolve_active_grant(
+            token=token,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            require_counted_view=True,
+        )
+        if not self._check_passcode(row, passcode=passcode, passcode_verified=passcode_verified):
+            raise SharePasscodeRequiredError('share-passcode-required')
+        share_id = str(row['share_id'])
+        tenant_id = str(row['tenant_id'])
+        share_scope = f'share:{share_id}'
+        with self._lock:
+            item_row = self._db.execute(
+                'SELECT * FROM preview_share_items WHERE share_id = ? AND item_id = ?',
+                (share_id, item_id),
+            ).fetchone()
+            if item_row is None:
+                raise PreviewNotFoundError('share-not-found')
+            desc_row = self._db.execute(
+                'SELECT * FROM preview_descriptors WHERE descriptor_id = ? AND tenant_id = ? AND scope_id = ?',
+                (item_row['descriptor_id'], tenant_id, share_scope),
+            ).fetchone()
+        if desc_row is None or int(desc_row['invalidated']) != 0:
+            raise PreviewNotFoundError('share-not-found')
+        gen = int(desc_row['session_generation'])
+        if self._preview.keys.is_erased(tenant_id, share_scope, gen):
+            raise PreviewNotFoundError('share-not-found')
+        desc_aad = f'descriptor|{tenant_id}|{share_scope}|{share_scope}|{gen}|{desc_row["descriptor_id"]}'.encode('utf-8')
+        try:
+            plain = self._preview.keys.unseal(
+                tenant_id, share_scope, gen, aad=desc_aad, ciphertext=bytes(desc_row['descriptor_sealed'])
+            )
+            doc = json.loads(plain.decode('utf-8'))
+        except Exception as exc:
+            raise PreviewNotFoundError('share-not-found') from exc
+
+        # P1-07: Enforce live per-format preview & download policy intersection dynamically
+        fmt = str(doc['representation']['format'])
+        fmt_rule = live_policy.rule_for(fmt)
+        if not fmt_rule.allow_preview:
+            raise PreviewNotFoundError('share-not-found')
+        if not live_policy.allow_share_download or not fmt_rule.allow_download:
+            doc['allowed_actions']['download'] = False
+        if not live_policy.allow_interactive_html:
+            doc['allowed_actions']['interactive_html'] = False
+            if doc['representation'].get('isolation_tier') == 'isolated_origin_iframe':
+                doc['representation']['isolation_tier'] = 'static_sandbox_iframe'
+
+        return row, desc_row, doc, validate_share_token(token)
+
+    @staticmethod
+    def _materialize_share_urls(doc: Mapping[str, Any], token: str) -> Dict[str, Any]:
+        quoted = urlparse.quote(token, safe='')
+        out = {k: v for k, v in doc.items() if not str(k).startswith('_')}
+        for k in ('content_url', 'download_url', 'pages_url_template', 'sheets_url_template', 'poster_url'):
+            val = out.get(k)
+            if isinstance(val, str):
+                out[k] = val.replace('{token}', quoted)
+        return out
+
+    def get_shared_item_descriptor(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        _, _, doc, clean_tok = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        return self._materialize_share_urls(doc, clean_tok)
+
+    def open_shared_item_stream(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        method: str,
+        range_header: Optional[str] = None,
+        if_range: Optional[str] = None,
+        if_match: Optional[str] = None,
+        if_none_match: Optional[str] = None,
+        download: bool = False,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> PreparedRangeStream:
+        m = method.upper()
+        if m not in ('GET', 'HEAD'):
+            raise PreviewMethodNotAllowedError('preview-method-not-allowed')
+
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        actions = doc.get('allowed_actions') or {}
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+
+        if download:
+            if not actions.get('download') or scan_outcome == 'failed':
+                raise PreviewForbiddenError('share-download-forbidden')
+        else:
+            if not actions.get('render') or scan_outcome == 'failed':
+                raise PreviewForbiddenError('share-render-forbidden')
+            # Never stream HTML/SVG/Office/PDF inline on Studio origin from public share endpoint!
+            if fmt not in _SAFE_INLINE_STREAM_FORMATS:
+                raise PreviewForbiddenError('share-inline-content-forbidden-for-format')
+
+        tenant_id = str(grant_row['tenant_id'])
+        share_scope = str(desc_row['scope_id'])
+        gen = int(desc_row['session_generation'])
+        obj_id = str(desc_row['chunk_object_id'])
+        src_key = str(desc_row['source_key'])
+        etag = str(desc_row['opaque_etag'])
+        total_size = int(rep['byte_length'])
+        mime_type = str(rep['mime_type'])
+        filename = str(doc['filename'])
+
+        if if_match is not None and str(if_match).strip():
+            if not _if_match_satisfies(if_match, etag):
+                raise PreviewPreconditionFailedError('preview-if-match-failed', status_code=412)
+        if if_none_match is not None and str(if_none_match).strip():
+            if _if_none_match_matches(if_none_match, etag):
+                return PreparedRangeStream(
+                    status_code=304,
+                    headers=(
+                        ('etag', etag),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                        ('referrer-policy', 'no-referrer'),
+                        ('x-robots-tag', 'noindex, nofollow'),
+                    ),
+                    chunks=None,
+                    head_only=True,
+                )
+
+        base_headers: List[Tuple[str, str]] = [
+            ('content-type', 'application/octet-stream' if download else mime_type),
+            ('accept-ranges', 'bytes'),
+            ('etag', etag),
+            ('cache-control', 'no-store, private'),
+            ('x-content-type-options', 'nosniff'),
+            ('cross-origin-resource-policy', 'same-origin'),
+            ('referrer-policy', 'no-referrer'),
+            ('x-robots-tag', 'noindex, nofollow'),
+        ]
+        if download:
+            quoted_name = urlparse.quote(filename, safe='')
+            base_headers.append(('content-disposition', f"attachment; filename*=UTF-8''{quoted_name}"))
+        else:
+            base_headers.append(('content-disposition', 'inline'))
+
+        if m == 'HEAD':
+            base_headers.append(('content-length', str(total_size)))
+            return PreparedRangeStream(status_code=200, headers=tuple(base_headers), chunks=None, head_only=True)
+
+        kind, r_start, r_end = parse_http_byte_range(range_header, total_size, if_range=if_range, etag=etag)
+        if kind == 'unsatisfiable':
+            return PreparedRangeStream(
+                status_code=416,
+                headers=(
+                    ('content-range', f'bytes */{total_size}'),
+                    ('content-length', '0'),
+                    ('etag', etag),
+                    ('cache-control', 'no-store, private'),
+                    ('x-content-type-options', 'nosniff'),
+                    ('referrer-policy', 'no-referrer'),
+                ),
+                chunks=iter(()),
+                head_only=False,
+            )
+
+        length = 0 if total_size == 0 else max(0, (r_end - r_start) + 1)
+        base_headers.append(('content-length', str(length)))
+        if kind == 'partial':
+            base_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
+        if total_size == 0:
+            return PreparedRangeStream(status_code=200, headers=tuple(base_headers), chunks=iter(()), head_only=False)
+
+        lease_id = 'slease_' + uuid4().hex
+        now_l = time.time()
+        with self._preview._lock:
+            self._preview._active_leases[lease_id] = {
+                'lease_id': lease_id,
+                'tenant_id': tenant_id,
+                'scope_id': share_scope,
+                'source_key': src_key,
+                'revoked': False,
+            }
+            with self._preview._db:
+                self._preview._db.execute(
+                    """
+                    INSERT INTO preview_range_leases
+                        (lease_id, tenant_id, scope_id, source_key, session_generation, revoked, expires_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                    """,
+                    (lease_id, tenant_id, share_scope, src_key, gen, min(now_l + 3600.0, float(grant_row['expires_at'])), now_l),
+                )
+
+        def _release_lease() -> None:
+            with self._preview._lock:
+                self._preview._active_leases.pop(lease_id, None)
+                try:
+                    with self._preview._db:
+                        self._preview._db.execute('DELETE FROM preview_range_leases WHERE lease_id = ?', (lease_id,))
+                except Exception:
+                    pass
+
+        def _guarded_gen():
+            last_ts = time.monotonic()
+            last_b = 0
+
+            def _lease_check(emitted_bytes: int) -> None:
+                nonlocal last_ts, last_b
+                with self._preview._lock:
+                    cur = self._preview._active_leases.get(lease_id)
+                    if cur is None or cur.get('revoked'):
+                        raise PreviewForbiddenError('share-stream-lease-revoked')
+                    # Primary-key DB lease check on every chunk so cross-replica revocations abort immediately
+                    lrow = self._preview._db.execute(
+                        'SELECT revoked, expires_at FROM preview_range_leases WHERE lease_id = ?',
+                        (lease_id,),
+                    ).fetchone()
+                if lrow is None or int(lrow['revoked']) != 0 or time.time() >= float(lrow['expires_at']):
+                    raise PreviewForbiddenError('share-stream-lease-revoked')
+                now_m = time.monotonic()
+                if (now_m - last_ts) >= self._preview._stream_recheck_interval or (
+                    emitted_bytes - last_b
+                ) >= self._preview._stream_recheck_bytes:
+                    last_ts = now_m
+                    last_b = emitted_bytes
+                    _, live_pol = self._resolve_active_grant(
+                        token=token,
+                        visitor_tenant_id=visitor_tenant_id,
+                        visitor_principal_id=visitor_principal_id,
+                        visitor_session_id=visitor_session_id,
+                        require_counted_view=True,
+                    )
+                    # P1-07: Re-check per-format preview & download permissions mid-stream
+                    live_fmt_rule = live_pol.rule_for(fmt)
+                    if not live_fmt_rule.allow_preview:
+                        raise PreviewForbiddenError('share-stream-policy-preview-disabled')
+                    if download and (not live_pol.allow_share_download or not live_fmt_rule.allow_download):
+                        raise PreviewForbiddenError('share-stream-policy-download-disabled')
+
+            try:
+                yield from self._preview.derived.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=share_scope,
+                    generation=gen,
+                    object_id=obj_id,
+                    start=r_start,
+                    end=r_end,
+                    lease_check=_lease_check,
+                )
+            finally:
+                _release_lease()
+
+        return PreparedRangeStream(
+            status_code=206 if kind == 'partial' else 200,
+            headers=tuple(base_headers),
+            chunks=_guarded_gen(),
+            head_only=False,
+            lease_id=lease_id,
+            _on_close=_release_lease,
+        )
+
+    def get_shared_item_page(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        page_index: int,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Tuple[str, bytes, Dict[str, Any]]:
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        cache_key = desc_row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-pages-unavailable')
+        derived = self._preview.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=str(grant_row['tenant_id']),
+            scope_id=str(desc_row['scope_id']),
+            generation=int(desc_row['session_generation']),
+        )
+        if derived is None:
+            raise PreviewNotFoundError('preview-pages-unavailable')
+        rendered_pages = derived.get('rendered_pages') or []
+        if rendered_pages:
+            if page_index < 1 or page_index > len(rendered_pages):
+                raise PreviewNotFoundError('preview-page-out-of-range')
+            pg = rendered_pages[page_index - 1]
+            return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'page': page_index, 'etag': desc_row['opaque_etag']}
+        text_pages = derived.get('text_pages') or []
+        if text_pages:
+            if page_index < 1 or page_index > len(text_pages):
+                raise PreviewNotFoundError('preview-page-out-of-range')
+            payload = json.dumps(
+                {'page': page_index, 'total_pages': len(text_pages), 'content': text_pages[page_index - 1]},
+                ensure_ascii=False,
+            ).encode('utf-8')
+            return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag']}
+        raise PreviewNotFoundError('preview-pages-unavailable')
+
+    def get_shared_item_sheet(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        sheet_index: int,
+        offset: int = 0,
+        limit: int = 200,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        fmt = doc['representation']['format']
+        safe_offset = max(0, int(offset))
+        safe_limit = max(1, min(int(limit), 500))
+        tenant_id = str(grant_row['tenant_id'])
+        if fmt in ('csv', 'tsv'):
+            if sheet_index != 0:
+                raise PreviewNotFoundError('preview-sheet-not-found')
+            raw = (
+                b''.join(
+                    self._preview.derived.read_verified_range(
+                        tenant_id=tenant_id,
+                        scope_id=str(desc_row['scope_id']),
+                        generation=int(desc_row['session_generation']),
+                        object_id=str(desc_row['chunk_object_id']),
+                        start=0,
+                        end=max(0, int(doc['representation']['byte_length']) - 1),
+                    )
+                )
+                if int(doc['representation']['byte_length']) > 0
+                else b''
+            )
+            return parse_delimited_table(
+                raw.decode('utf-8-sig', errors='replace'),
+                delimiter='\t' if fmt == 'tsv' else ',',
+                offset=safe_offset,
+                limit=safe_limit,
+            )
+        cache_key = desc_row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-sheets-unavailable')
+        derived = self._preview.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=tenant_id,
+            scope_id=str(desc_row['scope_id']),
+            generation=int(desc_row['session_generation']),
+        )
+        sheets = (derived or {}).get('sheets') or []
+        if sheet_index < 0 or sheet_index >= len(sheets):
+            raise PreviewNotFoundError('preview-sheet-not-found')
+        sheet = dict(sheets[sheet_index])
+        rows = sheet.get('rows') or []
+        sheet['rows'] = rows[safe_offset:safe_offset + safe_limit]
+        sheet['offset'] = safe_offset
+        sheet['limit'] = safe_limit
+        return sheet
+
+    def get_shared_item_poster(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Tuple[str, bytes, str]:
+        grant_row, desc_row, _, _ = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        cache_key = desc_row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-poster-unavailable')
+        derived = self._preview.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=str(grant_row['tenant_id']),
+            scope_id=str(desc_row['scope_id']),
+            generation=int(desc_row['session_generation']),
+        )
+        b64 = (derived or {}).get('poster_png_base64')
+        if not b64:
+            raise PreviewNotFoundError('preview-poster-unavailable')
+        return 'image/png', base64.b64decode(b64, validate=True), str(desc_row['opaque_etag'])

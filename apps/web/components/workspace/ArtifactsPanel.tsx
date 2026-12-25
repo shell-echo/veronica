@@ -17,6 +17,7 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
+  Share2,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 
 import { IsolatedPreview } from './IsolatedPreview';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { TaskShareDialog } from '@/components/share/TaskShareDialog';
 import { resolvePreviewDescriptor } from '@/lib/preview/api';
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { closedDocument } from '@/lib/workspace/closedPreview';
@@ -522,6 +524,7 @@ export function ArtifactsPanel({
   const zh = useI18n().locale === 'zh-CN';
   const [selectedTurnKey, setSelectedTurnKey] = useState<string>('all');
   const [viewKind, setViewKind] = useState<'files' | 'snippets'>('files');
+  const [shareOpen, setShareOpen] = useState(false);
 
   const activeFile = files.find((f) => f.revision_id === snippets.selectedId) ?? null;
   const snippetSelected = snippets.artifacts.some((a) => a.id === snippets.selectedId);
@@ -584,40 +587,65 @@ export function ArtifactsPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      {showKindToggle && (
-        <div className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border/70 bg-muted/45 p-0.5 text-[11px]">
-          <button
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        {showKindToggle ? (
+          <div className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border/70 bg-muted/45 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                setViewKind('files');
+                if (snippetSelected) snippets.onSelect('');
+              }}
+              className={cn(
+                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                !showSnippets
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {zh ? `产物文件 (${files.length})` : `Files (${files.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewKind('snippets');
+                snippets.onSelect(snippets.artifacts[0]?.id ?? '');
+              }}
+              className={cn(
+                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                showSnippets
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {zh ? `代码片段 (${snippets.artifacts.length})` : `Snippets (${snippets.artifacts.length})`}
+            </button>
+          </div>
+        ) : (
+          <div />
+        )}
+
+        {files.some((f) => f.status === 'available') && (
+          <Button
             type="button"
-            onClick={() => {
-              setViewKind('files');
-              if (snippetSelected) snippets.onSelect('');
-            }}
-            className={cn(
-              'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-              !showSnippets
-                ? 'bg-background text-foreground shadow-2xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
+            variant="outline"
+            size="xs"
+            className="h-6 gap-1 px-2 text-[11px]"
+            onClick={() => setShareOpen(true)}
           >
-            {zh ? `产物文件 (${files.length})` : `Files (${files.length})`}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setViewKind('snippets');
-              snippets.onSelect(snippets.artifacts[0]?.id ?? '');
-            }}
-            className={cn(
-              'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-              showSnippets
-                ? 'bg-background text-foreground shadow-2xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {zh ? `代码片段 (${snippets.artifacts.length})` : `Snippets (${snippets.artifacts.length})`}
-          </button>
-        </div>
-      )}
+            <Share2 className="size-3" />
+            <span>{zh ? '对外分享' : 'Share'}</span>
+          </Button>
+        )}
+      </div>
+
+      <TaskShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        sessionId={session}
+        files={files}
+        csrfToken={csrfToken}
+      />
 
       {showSnippets ? (
         <SnippetsPanel {...snippets} />

@@ -261,3 +261,140 @@ export async function veronicaPlatformRequest<T = unknown>(
     headers: res.headers,
   };
 }
+
+export interface PublicShareVisitorContext {
+  visitorTenantId?: string | null;
+  visitorPrincipalId?: string | null;
+  visitorSessionId?: string | null;
+  passcodeVerified?: boolean;
+}
+
+function buildPublicShareBoundHeaders(
+  ctx: PublicShareVisitorContext | undefined,
+  extra?: {
+    range?: string | null;
+    ifRange?: string | null;
+    ifMatch?: string | null;
+    ifNoneMatch?: string | null;
+  },
+): Record<string, string> {
+  const bound: Record<string, string> = {
+    'X-Veronica-Share-Access': 'public',
+  };
+  if (ctx?.visitorTenantId && ctx?.visitorPrincipalId) {
+    bound['X-Veronica-Visitor-Tenant-Id'] = ctx.visitorTenantId.trim();
+    bound['X-Veronica-Visitor-Principal-Id'] = ctx.visitorPrincipalId.trim();
+  }
+  if (ctx?.visitorSessionId) {
+    bound['X-Veronica-Visitor-Session-Id'] = ctx.visitorSessionId.trim();
+  }
+  if (ctx?.passcodeVerified) {
+    bound['X-Veronica-Share-Passcode-Verified'] = '1';
+  }
+  if (extra?.range) bound.Range = extra.range.trim();
+  if (extra?.ifRange) bound['If-Range'] = extra.ifRange.trim();
+  if (extra?.ifMatch) bound['If-Match'] = extra.ifMatch.trim();
+  if (extra?.ifNoneMatch) bound['If-None-Match'] = extra.ifNoneMatch.trim();
+  return bound;
+}
+
+/**
+ * Signed Sig v2 request for isolated `/v1/public/shares/<token>/...` JSON endpoints.
+ * Decoupled from tenant caller headers; binds optional visitor identity and passcode state.
+ */
+export async function veronicaPublicShareRequest<T = unknown>(
+  method: 'GET' | 'POST',
+  token: string,
+  subPathWithQuery: string,
+  body?: unknown,
+  options?: {
+    signal?: AbortSignal;
+    visitor?: PublicShareVisitorContext;
+  },
+): Promise<VeronicaUpstreamResult<T>> {
+  const suffix = subPathWithQuery ? (subPathWithQuery.startsWith('/') || subPathWithQuery.startsWith('?') ? subPathWithQuery : `/${subPathWithQuery}`) : '';
+  const upstreamPath = `/v1/public/shares/${encodeURIComponent(token)}${suffix}`;
+  const rawBody = body !== undefined && body !== null ? JSON.stringify(body) : '';
+  const bodyBuf = Buffer.from(rawBody, 'utf8');
+
+  const boundHeaders = buildPublicShareBoundHeaders(options?.visitor);
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: 'application/json',
+  };
+  if (rawBody) {
+    headers['Content-Type'] = 'application/json; charset=utf-8';
+  }
+
+  const res = await fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method,
+    headers,
+    body: rawBody || undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+
+  return {
+    status: res.status,
+    ok: res.ok,
+    data: (await parseJsonSafe(res)) as T,
+    headers: res.headers,
+  };
+}
+
+/**
+ * Zero-buffer Sig v2 streaming proxy for `/v1/public/shares/<token>/items/...` resources.
+ */
+export async function veronicaPublicShareStreamRequest(
+  method: 'GET' | 'HEAD',
+  token: string,
+  subPathWithQuery: string,
+  options?: {
+    signal?: AbortSignal;
+    visitor?: PublicShareVisitorContext;
+    range?: string | null;
+    ifRange?: string | null;
+    ifMatch?: string | null;
+    ifNoneMatch?: string | null;
+    accept?: string;
+  },
+): Promise<Response> {
+  const suffix = subPathWithQuery.startsWith('/') ? subPathWithQuery : `/${subPathWithQuery}`;
+  const upstreamPath = `/v1/public/shares/${encodeURIComponent(token)}${suffix}`;
+  const bodyBuf = Buffer.alloc(0);
+
+  const boundHeaders = buildPublicShareBoundHeaders(options?.visitor, {
+    range: options?.range,
+    ifRange: options?.ifRange,
+    ifMatch: options?.ifMatch,
+    ifNoneMatch: options?.ifNoneMatch,
+  });
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: options?.accept || '*/*',
+    'Accept-Encoding': 'identity',
+  };
+
+  return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method,
+    headers,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+}

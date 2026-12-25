@@ -77,3 +77,21 @@ flowchart LR
 2. **保存后提示「已保存，预览暂不可用」**：原件写回已安全提交，可检查转换服务 `/healthz` 状态或策略中该格式的安全扫描规则与页数/体积上限。
 3. **擦除后处于 `cleanup_pending`**：访问已在毫秒级彻底阻断，排查共享存储卷写权限后触发清理重试即可迁移至 `verified_erased`。
 4. **启动或转换失败报错 `preview-remote-worker-misconfigured` / `preview-aesgcm-backend-unavailable` / `preview-shared-postgres-adapter-required`**：均为 fail-closed 安全护栏，说明当前部署开启了强隔离/加密/多副本要求但对应依赖或共享适配器尚未就绪，切勿回退至非隔离模式绕过。
+
+## 七、租户/用户任务与产物对外分享能力（`PreviewShareService`）
+
+在独立预览服务底座之上，Veronica 提供企业级受控只读对外分享层：
+
+1. **独立快照作用域与密钥隔离（`scope_id = share:<share_id>`）**：
+   - 每次创建分享在 `PreviewShareService` 中固化选定的交付物、对话片段或受权存储对象为独立只读快照，绑定独立的 BP03R2 代际密钥与作用域不透明 ETag / 描述符标识。
+   - 访客接口（`/v1/public/shares/<token>/...` 与 Next.js 独立 BFF `/api/share/[token]/[[...path]]`）绝不返回原始 `tenant_id`、`session_id`、`principal_id`、沙箱路径或底层对象存储直链，并强制禁用编辑（`edit_mode = none`、`save_modes = []`）。
+2. **默认 fail-closed 策略与三档可见性**：
+   - 租户/应用预览策略默认关闭对外分享（`allow_external_share = false`、`allow_public_link_share = false`、`allow_share_download = false`），需管理员在控制平面显式开启。
+   - 支持三档可见性：`tenant_internal`（同租户已登录成员）、`invited_principals`（显式 `tenant_id:principal_id` 受邀名单）、`public_link`（256-bit 高熵只读链接 `vshr_...`，服务端仅落库 SHA-256 哈希，明文仅创建时返回一次）。
+   - 支持可选访问密码（每分享独立盐值 PBKDF2-HMAC-SHA256 200,000 次迭代 + 5 次失败自动锁定，BFF 签发限定路径的 `HttpOnly` / `SameSite=Strict` 短期解锁 Cookie）、原子访问次数上限（`max_views`）与服务端脱敏任务对话摘要。
+   - 公开与受邀访客路由统一返回 `404 share-not-found` 防枚举，并附加 `Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex, nofollow` 与 `Cache-Control: no-store, private`。
+3. **级联撤权与安全复核**：
+   - 主动撤销、原会话 BP03R2 擦除或钉选的 `delivery_revision` 确认撤回时，立即阻断外部读取、终止在途 Range 租约并不可逆销毁分享专属代际密钥（级联失败持久化为可重试 `cleanup_pending` 义务并在启动恢复阶段重放）。
+   - 租户临时暂停或管理员收紧/关闭分享策略时，立即阻断外部读取并终止在途 Range 租约（属于可逆治理拦截，不提前销毁未擦除租户的底层快照密钥，待恢复策略或租户状态后再按现行策略复核）。
+   - 独立只读分享页（`/share/[token]`）直接复用统一 `<PreviewHost />` 与独立跨站 Frame 沙箱，支持多格式分页/表格/媒体流式拖动播放。
+   - **治理边界说明**：分享契约（`preview_share_contract.py` 与 `shareContract.ts`）当前作为应用与适配器边界的受控候选能力运行在已批准预览底座之上，默认策略全关（fail-closed）；正式上游 Blueprint/Contract 提升仍按仓库治理流程单独推进。

@@ -1683,6 +1683,24 @@ class PreviewSystemEndToEndTests(unittest.TestCase):
         finally:
             svc_rec.close()
 
+    def test_platform_runtime_capability_policy_lookup_never_closes_preview_service(self) -> None:
+        from veronica.adapters.rbac_boundary import StaticTenantRbacPolicy
+        from veronica.tenant_runtime import MultiTenantPlatformRuntime
+
+        with tempfile.TemporaryDirectory() as tmp:
+            policy = StaticTenantRbacPolicy({'acme': {'alice': ['tenant_admin', 'agent_operator']}})
+            rt = MultiTenantPlatformRuntime(data_dir=Path(tmp), rbac_policy=policy)
+            try:
+                svc1 = rt.preview_service
+                # Trigger capability policy store lookup (called during resolve_preview app_id resolution)
+                rt._get_capability_policy_store(create=False)
+                self.assertIs(rt.preview_service, svc1)
+                # Key store SQLite connection must remain open and usable
+                self.assertFalse(svc1.keys.is_erased('acme', 'session:sess-regression'))
+                self.assertEqual(svc1.keys.current_generation('acme', 'session:sess-regression'), 1)
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

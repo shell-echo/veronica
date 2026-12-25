@@ -33,6 +33,7 @@ PREVIEW_SOURCE_KINDS: Tuple[str, ...] = (
     'snippet',
     'object_storage',
     'cloud_fs',
+    'share_snapshot',
 )
 
 PREVIEW_FORMATS: Tuple[str, ...] = (
@@ -366,6 +367,9 @@ class PreviewSource:
     version_id: Optional[str] = None
     # cloud_fs
     relative_path: Optional[str] = None
+    # share_snapshot (read-only isolated external share projection)
+    share_id: Optional[str] = None
+    item_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {
@@ -386,6 +390,8 @@ class PreviewSource:
             'object_key',
             'version_id',
             'relative_path',
+            'share_id',
+            'item_id',
         ):
             val = getattr(self, key)
             if val is not None:
@@ -456,6 +462,16 @@ class PreviewSource:
                 bucket=bucket,
                 object_key=object_key,
                 version_id=version_id,
+            )
+
+        if kind == 'share_snapshot':
+            share_id = _require_id(payload.get('share_id'), 'share_id')
+            item_id = _require_id(payload.get('item_id'), 'item_id')
+            return cls(
+                schema_version=sv,
+                kind=kind,
+                share_id=share_id,
+                item_id=item_id,
             )
 
         # cloud_fs
@@ -882,6 +898,12 @@ def _default_format_rules() -> Dict[str, FormatPolicyRule]:
     return rules
 
 
+DEFAULT_MAX_SHARE_TTL_SECONDS = 7 * 86400
+HARD_MAX_SHARE_TTL_SECONDS = 30 * 86400
+DEFAULT_MAX_ACTIVE_SHARES = 500
+HARD_MAX_ACTIVE_SHARES = 10_000
+
+
 @dataclass(frozen=True)
 class TenantPreviewPolicy:
     """Tenant default or application override preview/edit governance policy."""
@@ -893,6 +915,11 @@ class TenantPreviewPolicy:
     allow_interactive_html: bool = False
     allow_external_save_as: bool = False
     allow_raw_pdf_inline: bool = False
+    allow_external_share: bool = False
+    allow_public_link_share: bool = False
+    allow_share_download: bool = False
+    max_share_ttl_seconds: int = DEFAULT_MAX_SHARE_TTL_SECONDS
+    max_active_shares_per_tenant: int = DEFAULT_MAX_ACTIVE_SHARES
     formats: Mapping[str, FormatPolicyRule] = field(default_factory=_default_format_rules)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -904,6 +931,11 @@ class TenantPreviewPolicy:
             'allow_interactive_html': self.allow_interactive_html,
             'allow_external_save_as': self.allow_external_save_as,
             'allow_raw_pdf_inline': self.allow_raw_pdf_inline,
+            'allow_external_share': self.allow_external_share,
+            'allow_public_link_share': self.allow_public_link_share,
+            'allow_share_download': self.allow_share_download,
+            'max_share_ttl_seconds': self.max_share_ttl_seconds,
+            'max_active_shares_per_tenant': self.max_active_shares_per_tenant,
             'formats': {k: self.formats[k].to_dict() for k in PREVIEW_FORMATS if k in self.formats},
         }
 
@@ -958,6 +990,32 @@ class TenantPreviewPolicy:
             payload.get('allow_raw_pdf_inline', seed.allow_raw_pdf_inline),
             'allow_raw_pdf_inline',
         )
+        allow_external_share = _require_bool(
+            payload.get('allow_external_share', seed.allow_external_share),
+            'allow_external_share',
+        )
+        allow_public_link_share = _require_bool(
+            payload.get('allow_public_link_share', seed.allow_public_link_share),
+            'allow_public_link_share',
+        )
+        if allow_public_link_share and not allow_external_share:
+            raise PreviewContractError('preview-policy-public-share-requires-external-share')
+        allow_share_download = _require_bool(
+            payload.get('allow_share_download', seed.allow_share_download),
+            'allow_share_download',
+        )
+        max_share_ttl_seconds = _require_int_range(
+            payload.get('max_share_ttl_seconds', seed.max_share_ttl_seconds),
+            60,
+            HARD_MAX_SHARE_TTL_SECONDS,
+            'max_share_ttl_seconds',
+        )
+        max_active_shares_per_tenant = _require_int_range(
+            payload.get('max_active_shares_per_tenant', seed.max_active_shares_per_tenant),
+            1,
+            HARD_MAX_ACTIVE_SHARES,
+            'max_active_shares_per_tenant',
+        )
 
         rules: Dict[str, FormatPolicyRule] = dict(seed.formats)
         raw_formats = payload.get('formats')
@@ -976,6 +1034,11 @@ class TenantPreviewPolicy:
             allow_interactive_html=allow_interactive_html,
             allow_external_save_as=allow_external_save_as,
             allow_raw_pdf_inline=allow_raw_pdf_inline,
+            allow_external_share=allow_external_share,
+            allow_public_link_share=allow_public_link_share,
+            allow_share_download=allow_share_download,
+            max_share_ttl_seconds=max_share_ttl_seconds,
+            max_active_shares_per_tenant=max_active_shares_per_tenant,
             formats=rules,
         )
 

@@ -63,7 +63,9 @@ from veronica.multi_process_topology import (
 from veronica.computer_replay import parse_http_byte_range, stream_file_range
 from veronica.preview_http_router import (
     dispatch_preview_http_request,
+    dispatch_public_share_http_request,
     is_preview_or_storage_route,
+    is_public_share_route,
     preview_extra_signed_headers,
     preview_max_body_bytes,
 )
@@ -325,12 +327,15 @@ class MultiTenantAsgiAdapter:
         *,
         bind_caller_headers: bool = True,
         force_v2: bool = False,
+        require_verifier: bool = False,
     ) -> None:
         base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
         preview_extra = preview_extra_signed_headers(req.path, headers)
         extra = tuple(dict.fromkeys(base_extra + preview_extra))
         normalize_unique_headers(req.headers, extra_single_names=extra, err_cls=SignatureVerificationError)
         if self._signature_verifier is None:
+            if require_verifier:
+                raise SignatureVerificationError('public-share-signature-verifier-required')
             return
         require_v2 = force_v2 or is_v2_required_route(req.method, req.path, raw_body)
         extract_v2_signing_context(
@@ -458,6 +463,47 @@ class MultiTenantAsgiAdapter:
         method = req.method.upper()
         path_only = req.path.split('?', 1)[0]
         parts = [p for p in path_only.split('/') if p]
+        if is_public_share_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(
+                    req, headers, req.body, bind_caller_headers=False, force_v2=True, require_verifier=True
+                )
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            res = dispatch_public_share_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                headers=headers,
+                raw_body=req.body,
+            )
+            if res is not None:
+                if res.stream is not None and method != 'HEAD':
+                    if not allow_streaming:
+                        try:
+                            collected = b''.join(res.stream.chunks) if res.stream.chunks is not None else b''
+                        finally:
+                            res.stream.close()
+                        return HttpAdapterResponse(
+                            status_code=res.status_code,
+                            headers=res.headers,
+                            body=collected,
+                        )
+                    return HttpAdapterResponse(
+                        status_code=res.status_code,
+                        headers=res.headers,
+                        body=b'',
+                        _range_stream=res.stream,
+                    )
+                if res.stream is not None:
+                    res.stream.close()
+                return HttpAdapterResponse(
+                    status_code=res.status_code,
+                    headers=res.headers,
+                    body=b'' if method == 'HEAD' else res.body,
+                )
         if is_preview_or_storage_route(parts):
             headers = req.header_map()
             try:

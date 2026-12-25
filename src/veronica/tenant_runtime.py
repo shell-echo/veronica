@@ -164,11 +164,14 @@ from veronica.computer_replay import (
 )
 from veronica.preview_http_router import (
     dispatch_preview_http_request,
+    dispatch_public_share_http_request,
     is_preview_or_storage_route,
+    is_public_share_route,
     preview_extra_signed_headers,
     preview_max_body_bytes,
 )
 from veronica.preview_service import PreviewPreconditionFailedError, PreviewService
+from veronica.preview_share_service import PreviewShareService
 from veronica.adapters.context_store import ContextStore
 from veronica.context_insights import Trace, branch_view, merge_state
 from veronica.context_compaction import (
@@ -598,6 +601,7 @@ class MultiTenantPlatformRuntime:
         self._tool_results = ToolResultStore(self.data_dir)
         self._preview_service_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
+        self._preview_share_service: Optional[PreviewShareService] = None
 
         self._computer_stores_lock = threading.RLock()
         self._computer_stores: Dict[str, ComputerTimelineStore] = {}
@@ -3880,12 +3884,67 @@ class MultiTenantPlatformRuntime:
                         try:
                             ks = SessionGenerationKeyStore(ks_path, pg_conn=pg_c)
                             ks.erase_scope(tenant_id, f'session:{session_id}', reason='session-teardown-fallback-pg')
+                            try:
+                                sh_rows = pg_c.execute(
+                                    'SELECT share_id FROM preview_share_grants WHERE tenant_id = ? AND session_id = ?',
+                                    (tenant_id, session_id),
+                                ).fetchall()
+                                for sr in sh_rows:
+                                    s_id = str(sr['share_id'])
+                                    pg_c.execute(
+                                        "UPDATE preview_share_grants SET state = 'cascaded_revoked', revoked_by = 'system:erasure-fallback', revoked_at = ?, revoked_reason = 'session-teardown-fallback-pg', transcript_sealed = NULL WHERE tenant_id = ? AND share_id = ?",
+                                        (time.time(), tenant_id, s_id),
+                                    )
+                                    ks.erase_scope(tenant_id, f'share:{s_id}', reason='session-teardown-fallback-pg')
+                                pg_c.commit()
+                            except Exception as share_fb_exc:
+                                preview_erasure_error = f'preview-share-erasure-fallback-pg-failed:{type(share_fb_exc).__name__}'
+                                import logging
+                                logging.getLogger('veronica.erasure').error(
+                                    'preview share fallback erasure failed tenant=%s session=%s err=%s',
+                                    tenant_id,
+                                    session_id,
+                                    type(share_fb_exc).__name__,
+                                )
                         finally:
                             pg_c.close()
                     elif ks_path.exists():
                         ks = SessionGenerationKeyStore(ks_path)
                         try:
                             ks.erase_scope(tenant_id, f'session:{session_id}', reason='session-teardown-fallback')
+                            desc_db_path = ks_path.parent / 'descriptors.sqlite'
+                            if desc_db_path.exists():
+                                try:
+                                    p_conn = sqlite3.connect(str(desc_db_path), timeout=5.0)
+                                    p_conn.row_factory = sqlite3.Row
+                                    try:
+                                        tbl = p_conn.execute(
+                                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preview_share_grants'"
+                                        ).fetchone()
+                                        if tbl is not None:
+                                            sh_rows = p_conn.execute(
+                                                'SELECT share_id FROM preview_share_grants WHERE tenant_id = ? AND session_id = ?',
+                                                (tenant_id, session_id),
+                                            ).fetchall()
+                                            for sr in sh_rows:
+                                                s_id = str(sr['share_id'])
+                                                p_conn.execute(
+                                                    "UPDATE preview_share_grants SET state = 'cascaded_revoked', revoked_by = 'system:erasure-fallback', revoked_at = ?, revoked_reason = 'session-teardown-fallback', transcript_sealed = NULL WHERE tenant_id = ? AND share_id = ?",
+                                                    (time.time(), tenant_id, s_id),
+                                                )
+                                                ks.erase_scope(tenant_id, f'share:{s_id}', reason='session-teardown-fallback')
+                                            p_conn.commit()
+                                    finally:
+                                        p_conn.close()
+                                except Exception as share_fb_exc:
+                                    preview_erasure_error = f'preview-share-erasure-fallback-failed:{type(share_fb_exc).__name__}'
+                                    import logging
+                                    logging.getLogger('veronica.erasure').error(
+                                        'preview share fallback erasure failed tenant=%s session=%s err=%s',
+                                        tenant_id,
+                                        session_id,
+                                        type(share_fb_exc).__name__,
+                                    )
                         finally:
                             ks.close()
                     else:
@@ -4576,14 +4635,6 @@ class MultiTenantPlatformRuntime:
 
     def _get_capability_policy_store(self, *, create: bool = False) -> Optional[CapabilityPolicyStorePort]:
         """Lazily open the Capability Policy store (SQLite WAL or PostgreSQL 18)."""
-        with self._preview_service_lock:
-            prev_svc = self._preview_service
-            self._preview_service = None
-        if prev_svc is not None:
-            try:
-                prev_svc.close()
-            except Exception:
-                pass
         with self._capability_policy_lock:
             if self._capability_policy_store is not None:
                 return self._capability_policy_store
@@ -9479,19 +9530,30 @@ class MultiTenantPlatformRuntime:
                 session_id: str,
                 revision_id: str,
             ) -> bool:
-                # P0-10: Re-verify delivery revision is still on active branch, available, and unexpired
+                # Re-verify delivery revision is still on active branch, available, and unexpired.
+                # Only confirmed absence (`FileNotFoundError`) or explicit non-available/expired status
+                # returns False; arbitrary KeyError or malformed/transient errors raise RuntimeError so
+                # callers fail closed for the current request without irreversibly destroying share keys.
                 try:
                     meta = self.session_artifacts(tenant_id, principal_id, tenant_id, session_id, revision_id)
-                    if not isinstance(meta, dict):
-                        return False
-                    if meta.get('status') != 'available':
-                        return False
-                    exp = meta.get('expires')
-                    if isinstance(exp, (int, float)) and time.time() >= float(exp):
-                        return False
-                    return True
-                except Exception:
+                except FileNotFoundError:
                     return False
+                except Exception as exc:
+                    raise RuntimeError('delivery-validation-inconclusive') from exc
+                if not isinstance(meta, dict):
+                    raise RuntimeError('delivery-validation-inconclusive')
+                status_val = meta.get('status')
+                if status_val == 'available':
+                    exp = meta.get('expires')
+                    if exp is not None:
+                        if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+                            raise RuntimeError('delivery-validation-inconclusive')
+                        if time.time() >= float(exp):
+                            return False
+                    return True
+                if status_val in ('revoked', 'withdrawn', 'expired', 'deleted', 'denied'):
+                    return False
+                raise RuntimeError('delivery-validation-inconclusive')
 
             def _publish_delivery(
                 *,
@@ -9608,8 +9670,49 @@ class MultiTenantPlatformRuntime:
                 action_authorizer=_authorize_preview_action,
                 app_id_resolver=_resolve_authoritative_app,
                 interactive_html_approver=_approve_interactive_html,
+                defer_startup_replay=True,
             )
+            self._preview_service.add_session_erasure_listener(
+                lambda tid, sid, rsn: self.preview_share_service.cascade_revoke_for_session(
+                    tenant_id=tid, session_id=sid, reason=rsn
+                )
+            )
+            # P1-03: Replay persisted erasure dispositions ONLY AFTER share-cascade hook is registered
+            self._preview_service.keys.replay_erasure_dispositions()
             return self._preview_service
+
+    @property
+    def preview_share_service(self) -> PreviewShareService:
+        with self._preview_service_lock:
+            if self._preview_share_service is not None:
+                return self._preview_share_service
+            prev = self.preview_service
+
+            def _resolve_transcript(
+                *, tenant_id: str, principal_id: str, session_id: str
+            ) -> Sequence[Mapping[str, Any]]:
+                with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                    sess = runner.get_session(
+                        caller_tenant_id=tenant_id,
+                        caller_principal_id=principal_id,
+                        session_id=session_id,
+                    )
+                return list(sess.get('messages') or [])
+
+            def _is_tenant_active(tenant_id: str) -> bool:
+                try:
+                    # P1-01: Treat suspended AND archived tenants as inactive for external sharing
+                    self._enforce_tenant_lifecycle(tenant_id, is_write=True)
+                    return True
+                except (TenantSuspendedError, TenantArchivedError):
+                    return False
+
+            self._preview_share_service = PreviewShareService(
+                prev,
+                transcript_resolver=_resolve_transcript,
+                tenant_active_checker=_is_tenant_active,
+            )
+            return self._preview_share_service
 
     def _delivery(self, caller, principal, tenant, sid):
         # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured
@@ -10928,6 +11031,12 @@ class MultiTenantPlatformRuntime:
                 reason=payload.get('reason'),  # type: ignore[arg-type]
                 request_digest=_cp_canonical_digest({'target_state': target_state, **payload}),
             )
+        if target_state in ('suspended', 'archived'):
+            # Immediately terminate in-flight external share Range leases across replicas
+            try:
+                self.preview_service.revoke_active_share_leases(tenant_id)
+            except Exception:
+                pass
         return {'tenant': rec, 'maturity': _honest_maturity()}
 
     def platform_get_platform_rbac_policy(self, actor_principal_id: str) -> dict:
@@ -12214,6 +12323,7 @@ class MultiTenantPlatformRuntime:
         with self._preview_service_lock:
             prev_svc = self._preview_service
             self._preview_service = None
+            self._preview_share_service = None
         if prev_svc is not None:
             try:
                 prev_svc.close()
@@ -13553,13 +13663,23 @@ def _make_multitenant_handler(
             self.end_headers()
             self.wfile.write(raw)
 
-        def _verify_hmac_if_required(self, method: str, raw_body: bytes, *, bind_caller_headers: bool = True) -> None:
+        def _verify_hmac_if_required(
+            self,
+            method: str,
+            raw_body: bytes,
+            *,
+            bind_caller_headers: bool = True,
+            force_v2: bool = False,
+            require_verifier: bool = False,
+        ) -> None:
             if hmac_verifier is None:
+                if require_verifier:
+                    raise _AuthHeaderMissingError('public-share-signature-verifier-required')
                 return
             base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
             preview_extra = preview_extra_signed_headers(self.path, self.headers)
             extra = tuple(dict.fromkeys(base_extra + preview_extra))
-            require_v2 = is_v2_required_route(method, self.path, raw_body)
+            require_v2 = force_v2 or is_v2_required_route(method, self.path, raw_body)
             try:
                 hmac_verifier.verify(
                     method,
@@ -13575,19 +13695,31 @@ def _make_multitenant_handler(
         def _try_dispatch_preview_route(self, method: str, raw_body: bytes) -> bool:
             path_only = self.path.split('?', 1)[0]
             parts = [p for p in path_only.split('/') if p]
-            if not is_preview_or_storage_route(parts):
+            if is_public_share_route(parts):
+                self._verify_hmac_if_required(
+                    method, raw_body, bind_caller_headers=False, force_v2=True, require_verifier=True
+                )
+                result = dispatch_public_share_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    headers={k: v for k, v in self.headers.items()},
+                    raw_body=raw_body,
+                )
+            elif is_preview_or_storage_route(parts):
+                self._verify_hmac_if_required(method, raw_body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers()
+                result = dispatch_preview_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    headers={k: v for k, v in self.headers.items()},
+                    raw_body=raw_body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+            else:
                 return False
-            self._verify_hmac_if_required(method, raw_body)
-            c_tenant, c_principal = self._require_caller_headers()
-            result = dispatch_preview_http_request(
-                runtime,
-                method=method,
-                path=self.path,
-                headers={k: v for k, v in self.headers.items()},
-                raw_body=raw_body,
-                caller_tenant=c_tenant,
-                caller_principal=c_principal,
-            )
             if result is None:
                 return False
             metrics.record_response(result.status_code)

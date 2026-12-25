@@ -31,6 +31,7 @@ import {
   Save,
   SaveAll,
   Search,
+  Share2,
   ShieldCheck,
   Terminal,
   X,
@@ -50,7 +51,7 @@ import { cn } from '@/lib/utils';
 import { detectMonacoLanguage, parseCsvPreview, utf8ByteLength } from '@/lib/workspace/filePreview';
 import {
   fetchPreviewDescriptor,
-  fetchPreviewSheet,
+  fetchPreviewSheetByUrl,
   generateIdempotencyKey,
   savePreviewEdit,
   type SheetPagePayload,
@@ -152,6 +153,13 @@ function SourceBadge({ source, zh }: { source: PreviewSource; zh: boolean }) {
         <Badge variant="outline" className="h-4 gap-1 border-amber-500/40 bg-amber-500/10 px-1.5 text-[9.5px] font-normal text-amber-700 dark:text-amber-300">
           <HardDrive className="size-2.5" />
           {zh ? '云文件系统' : 'Cloud FS'}
+        </Badge>
+      );
+    case 'share_snapshot':
+      return (
+        <Badge variant="outline" className="h-4 gap-1 border-violet-500/40 bg-violet-500/10 px-1.5 text-[9.5px] font-normal text-violet-700 dark:text-violet-300">
+          <Share2 className="size-2.5" />
+          {zh ? '只读分享快照' : 'Shared Snapshot'}
         </Badge>
       );
   }
@@ -325,14 +333,15 @@ export function PreviewHost({
     }
     if (!['pdf', 'docx', 'pptx', 'odt', 'odp'].includes(fmt)) return;
 
-    const ctrl = new AbortController();
+    let cancelled = false;
     let createdBlobUrl: string | null = null;
     setPageLoading(true);
     const url = descriptor.pages_url_template.replace('{page}', String(currentPage));
 
-    fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal })
+    // Do not forward AbortSignal to window.fetch (Next.js 16 dev overlay surfaces aborted fetch reasons)
+    fetch(url, { credentials: 'same-origin', cache: 'no-store' })
       .then(async (res) => {
-        if (ctrl.signal.aborted) return;
+        if (cancelled) return;
         if (!res.ok) {
           setPageContent(null);
           return;
@@ -340,25 +349,25 @@ export function PreviewHost({
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         if (ct.startsWith('image/')) {
           const blob = await res.blob();
-          if (ctrl.signal.aborted) return;
+          if (cancelled) return;
           createdBlobUrl = URL.createObjectURL(blob);
           setPageContent({ kind: 'image', url: createdBlobUrl });
         } else {
           const doc = (await res.json()) as { title?: string; text?: string };
-          if (!ctrl.signal.aborted) {
+          if (!cancelled) {
             setPageContent({ kind: 'text', title: doc.title, text: doc.text || '' });
           }
         }
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setPageContent(null);
+        if (!cancelled) setPageContent(null);
       })
       .finally(() => {
-        if (!ctrl.signal.aborted) setPageLoading(false);
+        if (!cancelled) setPageLoading(false);
       });
 
     return () => {
-      ctrl.abort();
+      cancelled = true;
       if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
     };
   }, [scopeKey, descriptor.pages_url_template, currentPage, fmt, selection.allowRender]);
@@ -371,23 +380,25 @@ export function PreviewHost({
     }
     if (!['xlsx', 'ods', 'csv', 'tsv'].includes(fmt)) return;
 
-    const ctrl = new AbortController();
+    let cancelled = false;
     setSheetLoading(true);
-    fetchPreviewSheet(descriptor.descriptor_id, activeSheetIdx, {
+    const sheetUrl = descriptor.sheets_url_template.replace('{sheet}', String(activeSheetIdx));
+    fetchPreviewSheetByUrl(sheetUrl, {
       offset: sheetOffset,
       limit: 200,
-      signal: ctrl.signal,
     })
       .then((res) => {
-        if (ctrl.signal.aborted) return;
+        if (cancelled) return;
         if (res.ok) setSheetData(res.data);
         else setSheetData(null);
       })
       .finally(() => {
-        if (!ctrl.signal.aborted) setSheetLoading(false);
+        if (!cancelled) setSheetLoading(false);
       });
 
-    return () => ctrl.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [scopeKey, descriptor.descriptor_id, descriptor.sheets_url_template, activeSheetIdx, sheetOffset, fmt, selection.allowRender]);
 
   const isDirty = editing && draft !== inlineText;

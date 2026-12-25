@@ -2,13 +2,14 @@
 
 import React from 'react';
 import { StudioShell } from '@/components/navigation/StudioShell';
-import { CapabilityHubClient } from '@/components/capabilities/CapabilityHubClient';
+import { WorkspaceClient } from '@/components/workspace/WorkspaceClient';
 
 export default function CapabilitiesPage() {
   return (
-    <StudioShell viewportLock hideHeaderAccountMenu>
+    <StudioShell viewportLock hideHeaderAccountMenu insetSidebar>
       {({ sessionInfo, refreshSession, logout }) => (
-        <CapabilityHubClient
+        <WorkspaceClient
+          initialView="capabilities"
           sessionInfo={sessionInfo}
           onRefreshSession={refreshSession}
           onLogout={logout}

@@ -5,6 +5,7 @@ import { TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } fr
 import {
   CheckCircle2,
   Circle,
+  CircleDot,
   Loader2,
   AlertTriangle,
   ListChecks,
@@ -45,6 +46,8 @@ export interface PlanProgressCardProps {
   compactedMessages?: number;
   inline?: boolean;
   defaultCollapsed?: boolean;
+  /** True only while this exact plan revision is actively executing right now. */
+  active?: boolean;
 }
 
 export function PlanProgressCard({
@@ -52,6 +55,7 @@ export function PlanProgressCard({
   compactedMessages = 0,
   inline = false,
   defaultCollapsed = false,
+  active = false,
 }: PlanProgressCardProps) {
   const { t } = useI18n();
 
@@ -139,7 +143,11 @@ export function PlanProgressCard({
               {step.status === 'done' ? (
                 <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : step.status === 'in_progress' ? (
-                <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+                active ? (
+                  <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+                ) : (
+                  <CircleDot className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                )
               ) : step.status === 'blocked' ? (
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
               ) : step.status === 'skipped' ? (

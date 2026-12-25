@@ -5,9 +5,13 @@ import Link from 'next/link';
 import {
   AlertCircle,
   ArrowLeft,
+  BarChart3,
   Blocks,
   Box,
+  Code2,
   ExternalLink,
+  FileText,
+  FolderArchive,
   Plus,
   Puzzle,
   RefreshCw,
@@ -18,7 +22,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
-import { resolveLocalizedText } from '@/plugins/registry';
+import { resolveLocalizedText, type SkillCategory } from '@/plugins/registry';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -27,6 +31,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import {
   SidebarContent,
   SidebarFooter,
@@ -153,10 +159,40 @@ function stateBadgeClass(state: CatalogState): string {
   }
 }
 
+function categoryIconVisual(cat: SkillCategory | undefined): {
+  icon: React.ReactNode;
+  tint: string;
+} {
+  switch (cat) {
+    case 'document':
+      return { icon: <FileText className="size-4" />, tint: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/20' };
+    case 'research':
+      return { icon: <Search className="size-4" />, tint: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' };
+    case 'engineering':
+      return { icon: <Code2 className="size-4" />, tint: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' };
+    case 'data':
+      return { icon: <BarChart3 className="size-4" />, tint: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/20' };
+    case 'governance':
+      return { icon: <ShieldCheck className="size-4" />, tint: 'bg-violet-500/12 text-violet-600 dark:text-violet-400 border-violet-500/20' };
+    default:
+      return { icon: <Sparkles className="size-4" />, tint: 'bg-primary/10 text-primary border-primary/20' };
+  }
+}
+
 export interface CapabilityHubClientProps {
   sessionInfo: SessionInfoResponse;
-  onRefreshSession: () => Promise<void>;
-  onLogout: () => Promise<void>;
+  onRefreshSession?: () => Promise<void>;
+  onLogout?: () => Promise<void>;
+  /** When embedded inside Workspace's inset card, omit duplicate sidebar chrome and render a compact breadcrumb header. */
+  embedded?: boolean;
+  /** Controlled initial app scope when embedded inside Workspace. */
+  initialAppId?: string;
+  /** Leading control (e.g. Workspace SidebarTrigger) rendered inside the embedded inset header. */
+  headerLeading?: React.ReactNode;
+  /** Notify parent Workspace to refresh live tenant skills & extensions after a mutation. */
+  onCatalogMutated?: () => void;
+  /** Activate a skill directly inside Workspace chat without full-page navigation. */
+  onUseSkillInWorkspace?: (skillId: string, isTenantSkill: boolean) => void;
 }
 
 /**
@@ -173,13 +209,21 @@ export function CapabilityHubClient({
   sessionInfo,
   onRefreshSession,
   onLogout,
+  embedded = false,
+  initialAppId,
+  headerLeading,
+  onCatalogMutated,
+  onUseSkillInWorkspace,
 }: CapabilityHubClientProps) {
   const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<HubTab>('tools');
   const [statusFilter, setStatusFilter] = useState<'all' | CatalogState>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'platform' | 'tenant'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
+  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [selectedAppId, setSelectedAppId] = useState<string>('');
+  const [selectedAppId, setSelectedAppId] = useState<string>(initialAppId ?? '');
   const [availableApps, setAvailableApps] = useState<Array<{ app_id: string; display_name: string; state: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -218,10 +262,14 @@ export function CapabilityHubClient({
   activeScopeRef.current = scopeKey;
 
   useEffect(() => {
+    if (initialAppId !== undefined) {
+      setSelectedAppId(initialAppId);
+      return;
+    }
     if (typeof window === 'undefined') return;
     const raw = new URLSearchParams(window.location.search).get('app')?.trim() || '';
     if (raw) setSelectedAppId(raw);
-  }, []);
+  }, [initialAppId]);
 
   const loadCatalog = useCallback(async () => {
     safeAbort(abortControllerRef.current);
@@ -329,6 +377,55 @@ export function CapabilityHubClient({
     );
   }, [catalog, catalogReady, matchesState, matchesText]);
 
+  const handleQuickToggleTenantCapability = useCallback(
+    async (item: {
+      kind: TenantCapabilityKind;
+      resourceId: string;
+      state: string;
+      generation: number;
+      activeRevisionId: string | null;
+      latestRevisionId: string;
+    }) => {
+      if (!canManageCapabilities || item.state === 'archived' || togglingKey) return;
+      const opKey = `${item.kind}:${item.resourceId}`;
+      setTogglingKey(opKey);
+      setError(null);
+      try {
+        if (item.state === 'active') {
+          const res = await apiJson(
+            `/api/tenant/capabilities/definitions/${encodeURIComponent(item.kind)}/${encodeURIComponent(item.resourceId)}/disable`,
+            {
+              method: 'POST',
+              csrfToken: sessionInfo.csrfToken ?? '',
+              body: { expected_generation: item.generation, reason: 'quick toggle disable in capability hub' },
+            },
+          );
+          if (!res.ok) setError(res.error || t('capabilities.editor.actionFailed'));
+        } else {
+          const targetRev = item.activeRevisionId ?? item.latestRevisionId;
+          const res = await apiJson(
+            `/api/tenant/capabilities/definitions/${encodeURIComponent(item.kind)}/${encodeURIComponent(item.resourceId)}/publish`,
+            {
+              method: 'POST',
+              csrfToken: sessionInfo.csrfToken ?? '',
+              body: {
+                expected_generation: item.generation,
+                revision_id: targetRev,
+                reason: 'quick toggle publish in capability hub',
+              },
+            },
+          );
+          if (!res.ok) setError(res.error || t('capabilities.editor.publishFailed'));
+        }
+        await loadCatalog();
+        onCatalogMutated?.();
+      } finally {
+        setTogglingKey(null);
+      }
+    },
+    [canManageCapabilities, togglingKey, sessionInfo.csrfToken, loadCatalog, onCatalogMutated, t],
+  );
+
   const tenantSkillItems = useMemo(() => {
     if (!catalogReady) return [];
     const activeById = new Map((catalog.sections.skills.tenant_skills ?? []).map((s) => [s.resource_id, s]));
@@ -336,6 +433,7 @@ export function CapabilityHubClient({
       return (catalog.sections.skills.tenant_skills ?? [])
         .filter((s) =>
           matchesState(s.catalog_state) &&
+          (categoryFilter === 'all' || s.spec.category === categoryFilter) &&
           matchesText(
             s.resource_id,
             s.spec.slash_command,
@@ -348,6 +446,7 @@ export function CapabilityHubClient({
         .map((s) => ({
           resourceId: s.resource_id,
           state: s.state as string,
+          generation: s.generation,
           activeRevisionId: s.revision_id,
           latestRevisionId: s.revision_id,
           spec: s.spec,
@@ -367,6 +466,7 @@ export function CapabilityHubClient({
         return {
           resourceId: item.definition.resource_id,
           state: item.definition.state,
+          generation: item.definition.generation,
           activeRevisionId: item.definition.active_revision_id,
           latestRevisionId: item.definition.latest_revision_id,
           spec,
@@ -376,6 +476,7 @@ export function CapabilityHubClient({
       })
       .filter((entry) =>
         matchesState(entry.catalogState) &&
+        (categoryFilter === 'all' || entry.spec?.category === categoryFilter) &&
         matchesText(
           entry.resourceId,
           entry.spec?.slash_command,
@@ -385,7 +486,7 @@ export function CapabilityHubClient({
           entry.spec?.description?.['zh-CN'],
         ),
       );
-  }, [catalog, catalogReady, selectedAppId, tenantDefs, matchesState, matchesText]);
+  }, [catalog, catalogReady, selectedAppId, tenantDefs, matchesState, matchesText, categoryFilter]);
 
   const tenantExtItems = useMemo(() => {
     if (!catalogReady) return [];
@@ -405,6 +506,7 @@ export function CapabilityHubClient({
         .map((e) => ({
           resourceId: e.resource_id,
           state: e.state as string,
+          generation: e.generation,
           activeRevisionId: e.revision_id,
           latestRevisionId: e.revision_id,
           spec: e.spec,
@@ -420,6 +522,7 @@ export function CapabilityHubClient({
         return {
           resourceId: item.definition.resource_id,
           state: item.definition.state,
+          generation: item.definition.generation,
           activeRevisionId: item.definition.active_revision_id,
           latestRevisionId: item.definition.latest_revision_id,
           spec,
@@ -452,6 +555,7 @@ export function CapabilityHubClient({
     const allowedSet = uiPolicy.enforced ? new Set(uiPolicy.allowed_ui_skills) : null;
     return studioConfig.skills.filter((sk) => {
       if (allowedSet && !allowedSet.has(sk.id)) return false;
+      if (categoryFilter !== 'all' && sk.category !== categoryFilter) return false;
       const title = resolveLocalizedText(sk.name, locale);
       const summary = resolveLocalizedText(sk.description, locale);
       return (
@@ -459,7 +563,7 @@ export function CapabilityHubClient({
         matchesText(sk.id, sk.slashCommand, title, summary, sk.category)
       );
     });
-  }, [catalogReady, uiPolicy, locale, matchesState, matchesText]);
+  }, [catalogReady, uiPolicy, locale, matchesState, matchesText, categoryFilter]);
 
   const filteredPlugins = useMemo(() => {
     if (!catalogReady || !uiPolicy) return [];
@@ -493,98 +597,52 @@ export function CapabilityHubClient({
     { id: 'extensions', label: t('capabilities.tab.extensions'), icon: <Puzzle className="size-4" /> },
   ];
 
-  return (
-    <div className="flex h-full min-h-0 w-full flex-1 bg-sidebar">
-      {/* Left Navigation Sidebar (shadcn sidebar-08 inset style) */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-sidebar p-2 md:flex">
-        <SidebarHeader className="px-1">
-          <div className="flex items-center gap-2 px-2 py-1 text-xs font-semibold text-sidebar-foreground">
-            <Blocks className="size-4 text-primary" />
-            <span>{t('capabilities.title')}</span>
+  const mainContent = (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-6 sm:px-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t('capabilities.title')}</h1>
+            <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300">
+              {t('capabilities.readOnlyBadge')}
+            </Badge>
           </div>
-        </SidebarHeader>
-
-        <SidebarContent className="px-1">
-          <SidebarMenu>
-            {tabs.map((tab) => (
-              <SidebarMenuItem key={tab.id}>
-                <SidebarMenuButton isActive={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-
-          <div className="mt-4 border-t border-sidebar-border/60 pt-3">
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link href={selectedAppId ? `/workspace?app=${encodeURIComponent(selectedAppId)}` : '/workspace'}>
-                    <ArrowLeft className="size-4" />
-                    <span>{t('capabilities.backToWorkspace')}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </div>
-        </SidebarContent>
-
-        <SidebarFooter className="mt-auto border-t border-sidebar-border/60 px-1 pt-2 pb-0.5">
-          <UserAccountMenu
-            sessionInfo={sessionInfo}
-            variant="sidebar"
-            onRefreshSession={onRefreshSession}
-            onLogout={onLogout}
-          />
-        </SidebarFooter>
-      </aside>
-
-      {/* Main Inset Content Surface */}
-      <SidebarInset className="m-0 min-h-0 flex-1 overflow-y-auto md:m-2 md:rounded-xl md:border md:shadow-xs">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-6 sm:px-8">
-          {/* Header */}
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-semibold tracking-tight">{t('capabilities.title')}</h1>
-                <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300">
-                  {t('capabilities.readOnlyBadge')}
-                </Badge>
-              </div>
-              <p className="max-w-2xl text-sm text-muted-foreground">{t('capabilities.subtitle')}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {(availableApps.length > 0 || selectedAppId) && (
-                <NativeSelect
-                  value={selectedAppId}
-                  onChange={(e) => setSelectedAppId(e.target.value)}
-                  className="h-8 w-48 text-xs"
-                >
-                  <option value="">{t('capabilities.appScopeAll')}</option>
-                  {availableApps.map((app) => (
-                    <option key={app.app_id} value={app.app_id}>
-                      {app.display_name} ({app.app_id})
-                    </option>
-                  ))}
-                  {selectedAppId && !availableApps.some((a) => a.app_id === selectedAppId) && (
-                    <option value={selectedAppId}>{selectedAppId}</option>
-                  )}
-                </NativeSelect>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void loadCatalog()}
-                disabled={loading}
-                className="gap-1.5"
+          <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{t('capabilities.subtitle')}</p>
+        </div>
+        {!embedded && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(availableApps.length > 0 || selectedAppId) && (
+              <NativeSelect
+                value={selectedAppId}
+                onChange={(e) => setSelectedAppId(e.target.value)}
+                className="h-8 w-48 text-xs"
               >
-                <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-                <span>{t('common.refresh')}</span>
-              </Button>
-            </div>
+                <option value="">{t('capabilities.appScopeAll')}</option>
+                {availableApps.map((app) => (
+                  <option key={app.app_id} value={app.app_id}>
+                    {app.display_name} ({app.app_id})
+                  </option>
+                ))}
+                {selectedAppId && !availableApps.some((a) => a.app_id === selectedAppId) && (
+                  <option value={selectedAppId}>{selectedAppId}</option>
+                )}
+              </NativeSelect>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadCatalog()}
+              disabled={loading}
+              className="gap-1.5"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>{t('common.refresh')}</span>
+            </Button>
           </div>
+        )}
+      </div>
 
           {/* Primary 3-Tab Switcher + Search + Status Filters */}
           <div className="flex flex-col gap-3">
@@ -632,11 +690,58 @@ export function CapabilityHubClient({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t('capabilities.searchPlaceholder')}
+                  placeholder={t(`capabilities.searchPlaceholder.${activeTab}` as Parameters<typeof t>[0])}
                   className="h-8 pl-8 text-xs"
                 />
               </div>
             </div>
+
+            {(activeTab === 'skills' || activeTab === 'extensions') && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                <div className="inline-flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs">
+                  {(
+                    [
+                      ['all', t('capabilities.source.all')],
+                      ['tenant', t('capabilities.source.tenant')],
+                      ['platform', t('capabilities.source.platform')],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setSourceFilter(val)}
+                      className={cn(
+                        'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                        sourceFilter === val
+                          ? 'bg-background text-foreground shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {activeTab === 'skills' && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(
+                      ['all', 'document', 'research', 'engineering', 'data', 'governance', 'custom'] as const
+                    ).map((cat) => (
+                      <Button
+                        key={cat}
+                        type="button"
+                        size="xs"
+                        variant={categoryFilter === cat ? 'secondary' : 'ghost'}
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() => setCategoryFilter(cat)}
+                      >
+                        {t(`capabilities.category.${cat}` as Parameters<typeof t>[0])}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {error && (
@@ -884,9 +989,10 @@ export function CapabilityHubClient({
             </div>
           )}
 
-          {/* TAB 2: Skills (Strictly separated Backend SkillPackageRevision vs Frontend WorkspaceSkill) */}
+          {/* TAB 2: Skills (Strictly separated Tenant Declarative Skills, Backend SkillPackageRevision & Platform UI Templates) */}
           {activeTab === 'skills' && (
             <div className="space-y-6">
+              {sourceFilter !== 'platform' && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -913,7 +1019,11 @@ export function CapabilityHubClient({
                   </div>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {tenantSkillItems.map((sk) => (
+                    {tenantSkillItems.map((sk) => {
+                      const vis = categoryIconVisual(sk.spec?.category);
+                      const isLive = sk.state === 'active';
+                      const opKey = `skill:${sk.resourceId}`;
+                      return (
                       <div
                         key={sk.resourceId}
                         role="button"
@@ -927,51 +1037,90 @@ export function CapabilityHubClient({
                         }}
                         className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
-                        <div className="space-y-1.5">
+                        <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-sm font-semibold">
-                              {sk.spec ? resolveLocalizedText(sk.spec.display_name, locale) : sk.resourceId}
-                            </span>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {sk.spec?.slash_command || sk.resourceId}
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
+                                {vis.icon}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold">
+                                  {sk.spec ? resolveLocalizedText(sk.spec.display_name, locale) : sk.resourceId}
+                                </div>
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                  {sk.spec?.slash_command || sk.resourceId} · {sk.activeRevisionId ?? sk.latestRevisionId}
+                                </div>
+                              </div>
+                            </div>
+                            <Badge variant="outline" className="shrink-0 text-[10px]">
+                              {t('capabilities.source.tenant')}
                             </Badge>
                           </div>
                           {sk.spec && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                               {resolveLocalizedText(sk.spec.description, locale)}
                             </p>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <Badge variant="outline" className={cn('text-[10px]', stateBadgeClass(sk.catalogState))}>
-                              {t(`capabilities.editor.state.${sk.state}` as Parameters<typeof t>[0])}
-                            </Badge>
-                            <Badge variant="secondary" className="font-mono text-[10px]">
-                              {sk.activeRevisionId ?? sk.latestRevisionId}
-                            </Badge>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {canManageCapabilities && (
-                              <span className="text-xs text-muted-foreground">{t('capabilities.editor.manageLink')}</span>
-                            )}
-                            {sk.state === 'active' && (
-                              <Link
-                                href={`/workspace?tenant_skill=${encodeURIComponent(sk.resourceId)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="text-xs font-medium text-primary hover:underline"
-                              >
-                                {t('capabilities.skills.openInWorkspace')}
-                              </Link>
+                        <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className={cn('size-1.5 rounded-full', isLive ? 'bg-emerald-500' : 'bg-amber-500')} />
+                            {t(`capabilities.editor.state.${sk.state}` as Parameters<typeof t>[0])}
+                          </span>
+                          <div className="flex items-center gap-2.5">
+                            {sk.state === 'active' &&
+                              (onUseSkillInWorkspace ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onUseSkillInWorkspace(sk.resourceId, true);
+                                  }}
+                                  className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                                >
+                                  {t('capabilities.skills.openInWorkspace')}
+                                </button>
+                              ) : (
+                                <Link
+                                  href={`/workspace?tenant_skill=${encodeURIComponent(sk.resourceId)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="text-xs font-medium text-primary hover:underline"
+                                >
+                                  {t('capabilities.skills.openInWorkspace')}
+                                </Link>
+                              ))}
+                            {canManageCapabilities && !selectedAppId && sk.state !== 'archived' && (
+                              <div onClick={(e) => e.stopPropagation()}>
+                                <Switch
+                                  size="sm"
+                                  checked={isLive}
+                                  disabled={togglingKey === opKey}
+                                  aria-label={isLive ? t('capabilities.inlineToggle.enabled') : t('capabilities.inlineToggle.disabled')}
+                                  onCheckedChange={() =>
+                                    void handleQuickToggleTenantCapability({
+                                      kind: 'skill',
+                                      resourceId: sk.resourceId,
+                                      state: sk.state,
+                                      generation: sk.generation,
+                                      activeRevisionId: sk.activeRevisionId,
+                                      latestRevisionId: sk.latestRevisionId,
+                                    })
+                                  }
+                                />
+                              </div>
                             )}
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
+              )}
 
+              {sourceFilter !== 'tenant' && (
+              <>
               <section className="space-y-3">
                 <div>
                   <h2 className="text-base font-semibold">{t('capabilities.skills.governedHeading')}</h2>
@@ -1052,7 +1201,9 @@ export function CapabilityHubClient({
                   </div>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {filteredUiTemplates.map((sk) => (
+                    {filteredUiTemplates.map((sk) => {
+                      const vis = categoryIconVisual(sk.category);
+                      return (
                       <div
                         key={sk.id}
                         role="button"
@@ -1066,41 +1217,69 @@ export function CapabilityHubClient({
                         }}
                         className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold">{resolveLocalizedText(sk.name, locale)}</span>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {sk.slashCommand}
+                        <div className="space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
+                                {vis.icon}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold">{resolveLocalizedText(sk.name, locale)}</div>
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">{sk.slashCommand}</div>
+                              </div>
+                            </div>
+                            <Badge variant="secondary" className="shrink-0 text-[10px]">
+                              {t('capabilities.source.platform')}
                             </Badge>
                           </div>
-                          <p className="text-xs text-muted-foreground">{resolveLocalizedText(sk.description, locale)}</p>
+                          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                            {resolveLocalizedText(sk.description, locale)}
+                          </p>
                         </div>
-                        <div className="flex items-center justify-between pt-1">
-                          <Badge variant="secondary" className="text-[10px]">
-                            {sk.category}
-                          </Badge>
+                        <div className="flex items-center justify-between border-t border-border/50 pt-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className="size-1.5 rounded-full bg-emerald-500" />
+                            {t(`capabilities.category.${sk.category}` as Parameters<typeof t>[0])}
+                          </span>
                           <div className="flex items-center gap-2.5">
                             <span className="text-xs text-muted-foreground">{t('capabilities.detail.editOrDetail')}</span>
-                            <Link
-                              href={`/workspace?skill=${encodeURIComponent(sk.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-xs font-medium text-primary hover:underline"
-                            >
-                              {t('capabilities.skills.openInWorkspace')}
-                            </Link>
+                            {onUseSkillInWorkspace ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onUseSkillInWorkspace(sk.id, false);
+                                }}
+                                className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                              >
+                                {t('capabilities.skills.openInWorkspace')}
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/workspace?skill=${encodeURIComponent(sk.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="text-xs font-medium text-primary hover:underline"
+                              >
+                                {t('capabilities.skills.openInWorkspace')}
+                              </Link>
+                            )}
                           </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
+              </>
+              )}
             </div>
           )}
 
           {/* TAB 3: Extensions */}
           {activeTab === 'extensions' && (
             <div className="space-y-6">
+              {sourceFilter !== 'platform' && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1127,7 +1306,10 @@ export function CapabilityHubClient({
                   </div>
                 ) : (
                   <div className="grid gap-3 md:grid-cols-2">
-                    {tenantExtItems.map((ext) => (
+                    {tenantExtItems.map((ext) => {
+                      const isLive = ext.state === 'active';
+                      const opKey = `extension:${ext.resourceId}`;
+                      return (
                       <div
                         key={ext.resourceId}
                         role="button"
@@ -1139,41 +1321,71 @@ export function CapabilityHubClient({
                             setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId });
                           }
                         }}
-                        className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-semibold">
-                              {ext.spec ? resolveLocalizedText(ext.spec.display_name, locale) : ext.resourceId}
-                            </div>
-                            <div className="font-mono text-[11px] text-muted-foreground">
-                              {ext.resourceId} · {ext.spec?.surface ?? 'declarative'}
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+                              <Puzzle className="size-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-semibold">
+                                {ext.spec ? resolveLocalizedText(ext.spec.display_name, locale) : ext.resourceId}
+                              </div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                {ext.resourceId} · {ext.spec?.surface ?? 'declarative'} · {ext.activeRevisionId ?? ext.latestRevisionId}
+                              </div>
                             </div>
                           </div>
-                          <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass(ext.catalogState))}>
-                            {t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}
+                          <Badge variant="outline" className="shrink-0 text-[10px]">
+                            {t('capabilities.source.tenant')}
                           </Badge>
                         </div>
                         {ext.spec && (
-                          <p className="text-xs text-muted-foreground">
+                          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                             {resolveLocalizedText(ext.spec.description, locale)}
                           </p>
                         )}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
-                          <Badge variant="secondary" className="font-mono">
-                            {ext.activeRevisionId ?? ext.latestRevisionId}
-                          </Badge>
-                          <Badge variant="outline">declarative</Badge>
-                          <span className="ml-auto text-[11px] font-medium text-primary">
-                            {canManageCapabilities ? t('capabilities.editor.manageLink') : t('capabilities.detail.viewDetail')}
+                        <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className={cn('size-1.5 rounded-full', isLive ? 'bg-emerald-500' : 'bg-amber-500')} />
+                            {t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}
                           </span>
+                          <div className="flex items-center gap-2.5">
+                            <span className="text-[11px] font-medium text-primary">
+                              {canManageCapabilities ? t('capabilities.editor.manageLink') : t('capabilities.detail.viewDetail')}
+                            </span>
+                            {canManageCapabilities && !selectedAppId && ext.state !== 'archived' && (
+                              <div onClick={(e) => e.stopPropagation()}>
+                                <Switch
+                                  size="sm"
+                                  checked={isLive}
+                                  disabled={togglingKey === opKey}
+                                  aria-label={isLive ? t('capabilities.inlineToggle.enabled') : t('capabilities.inlineToggle.disabled')}
+                                  onCheckedChange={() =>
+                                    void handleQuickToggleTenantCapability({
+                                      kind: 'extension',
+                                      resourceId: ext.resourceId,
+                                      state: ext.state,
+                                      generation: ext.generation,
+                                      activeRevisionId: ext.activeRevisionId,
+                                      latestRevisionId: ext.latestRevisionId,
+                                    })
+                                  }
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
+              )}
 
+              {sourceFilter !== 'tenant' && (
               <section className="space-y-3">
                 <div>
                   <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
@@ -1227,6 +1439,7 @@ export function CapabilityHubClient({
                   </div>
                 )}
               </section>
+              )}
             </div>
           )}
           <TenantCapabilityEditorDialog
@@ -1237,7 +1450,10 @@ export function CapabilityHubClient({
             csrf={sessionInfo.csrfToken ?? ''}
             canManage={canManageCapabilities}
             onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
-            onChanged={loadCatalog}
+            onChanged={async () => {
+              await loadCatalog();
+              onCatalogMutated?.();
+            }}
           />
           <CapabilityDetailDialog
             selected={selectedDetail}
@@ -1249,9 +1465,124 @@ export function CapabilityHubClient({
             authorizedPerms={authorizedPerms}
             canManageModules={canManageModules}
             canManageSandboxes={canManageSandboxes}
-            onMutated={loadCatalog}
+            onMutated={async () => {
+              await loadCatalog();
+              onCatalogMutated?.();
+            }}
+            onUseSkillInWorkspace={
+              onUseSkillInWorkspace ? (skillId) => onUseSkillInWorkspace(skillId, false) : undefined
+            }
           />
         </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/60 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            {headerLeading}
+            <Separator orientation="vertical" className="h-4" />
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="shrink-0">{t('shell.nav.workspace')}</span>
+              <span aria-hidden="true" className="text-border">/</span>
+              <span className="truncate font-medium text-foreground/90">{t('capabilities.title')}</span>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {(availableApps.length > 0 || selectedAppId) && (
+              <NativeSelect
+                value={selectedAppId}
+                onChange={(e) => setSelectedAppId(e.target.value)}
+                className="h-7 w-44 text-xs"
+              >
+                <option value="">{t('capabilities.appScopeAll')}</option>
+                {availableApps.map((app) => (
+                  <option key={app.app_id} value={app.app_id}>
+                    {app.display_name} ({app.app_id})
+                  </option>
+                ))}
+                {selectedAppId && !availableApps.some((a) => a.app_id === selectedAppId) && (
+                  <option value={selectedAppId}>{selectedAppId}</option>
+                )}
+              </NativeSelect>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => void loadCatalog()}
+              disabled={loading}
+              className="h-7 gap-1.5 px-2.5 text-xs"
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+              <span>{t('common.refresh')}</span>
+            </Button>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">{mainContent}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 w-full flex-1 bg-sidebar">
+      {/* Left Navigation Sidebar (shadcn sidebar-08 inset style) */}
+      <aside className="hidden w-60 shrink-0 flex-col bg-sidebar p-2 md:flex">
+        <SidebarHeader className="px-1">
+          <div className="flex items-center gap-2 px-2 py-1 text-xs font-semibold text-sidebar-foreground">
+            <Blocks className="size-4 text-primary" />
+            <span>{t('capabilities.title')}</span>
+          </div>
+        </SidebarHeader>
+
+        <SidebarContent className="px-1">
+          <SidebarMenu>
+            {tabs.map((tab) => (
+              <SidebarMenuItem key={tab.id}>
+                <SidebarMenuButton isActive={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+
+          <div className="mt-4 border-t border-sidebar-border/60 pt-3">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href={selectedAppId ? `/library?app=${encodeURIComponent(selectedAppId)}` : '/library'}>
+                    <FolderArchive className="size-4" />
+                    <span>{t('library.navLabel')}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href={selectedAppId ? `/workspace?app=${encodeURIComponent(selectedAppId)}` : '/workspace'}>
+                    <ArrowLeft className="size-4" />
+                    <span>{t('capabilities.backToWorkspace')}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </div>
+        </SidebarContent>
+
+        <SidebarFooter className="mt-auto border-t border-sidebar-border/60 px-1 pt-2 pb-0.5">
+          <UserAccountMenu
+            sessionInfo={sessionInfo}
+            variant="sidebar"
+            onRefreshSession={onRefreshSession}
+            onLogout={onLogout}
+          />
+        </SidebarFooter>
+      </aside>
+
+      {/* Main Inset Content Surface */}
+      <SidebarInset className="m-0 min-h-0 flex-1 overflow-y-auto md:m-2 md:rounded-xl md:border md:shadow-xs">
+        {mainContent}
       </SidebarInset>
     </div>
   );

@@ -24,39 +24,45 @@
   --border: oklch(0.915 0 0);
   --input: oklch(0.915 0 0);
   --ring: oklch(0.708 0 0);
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(0.968 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-border: oklch(0.915 0 0);
-  --sidebar-accent: oklch(0.955 0 0);
+  --sidebar-border: oklch(0.905 0 0);
+  --sidebar-accent: oklch(0.93 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
+  --scrollbar-thumb: oklch(0 0 0 / 15%);
+  --scrollbar-thumb-hover: oklch(0 0 0 / 28%);
+  --scrollbar-thumb-active: oklch(0 0 0 / 40%);
 }
 
 .dark {
   color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.175 0 0);
+  --card: oklch(0.19 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.175 0 0);
+  --popover: oklch(0.19 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.245 0 0);
+  --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.235 0 0);
+  --muted: oklch(0.245 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.245 0 0);
+  --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.62 0.21 25);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.28 0 0);
-  --input: oklch(0.28 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --sidebar: oklch(0.165 0 0);
+  --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-accent: oklch(0.235 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
+  --scrollbar-thumb: oklch(1 0 0 / 13%);
+  --scrollbar-thumb-hover: oklch(1 0 0 / 26%);
+  --scrollbar-thumb-active: oklch(1 0 0 / 38%);
 }
 
 @theme inline {
@@ -127,6 +133,45 @@
   select[data-slot="select"] option {
     background-color: var(--popover);
     color: var(--popover-foreground);
+  }
+
+  /* Cross-platform sleek scrollbars (consistent thin translucent pill on Windows, macOS & Linux) */
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+    border: 1.5px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
   }
 }
 

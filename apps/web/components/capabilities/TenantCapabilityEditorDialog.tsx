@@ -12,11 +12,18 @@ import {
   Save,
   Sparkles,
   Puzzle,
+  Wand2,
   X,
 } from 'lucide-react';
 import type { SkillCategory } from '@/plugins/registry';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import {
+  SKILL_DRAFT_PRESETS,
+  generateSkillDraftFromScenario,
+  type GeneratedSkillDraft,
+  type SkillPresetKey,
+} from '@/lib/capabilities/skillDraftGenerator';
 import {
   type CapabilityDefinitionDoc,
   type CapabilityRevisionDoc,
@@ -117,6 +124,22 @@ export function TenantCapabilityEditorDialog({
   const [starterPromptEn, setStarterPromptEn] = useState('');
   const [requiredToolsRaw, setRequiredToolsRaw] = useState('');
   const [keywordsRaw, setKeywordsRaw] = useState('');
+  const [quickGenInput, setQuickGenInput] = useState('');
+
+  const applyGeneratedDraft = useCallback((draft: GeneratedSkillDraft) => {
+    setRidInput(draft.resourceId);
+    setSlashCommand(draft.slashCommand);
+    setCategory(draft.category);
+    setNameZh(draft.nameZh);
+    setNameEn(draft.nameEn);
+    setDescZh(draft.descZh);
+    setDescEn(draft.descEn);
+    setMethodology(draft.methodology);
+    setOutputHint(draft.outputHint);
+    setStarterPromptZh(draft.starterZh);
+    setStarterPromptEn(draft.starterEn);
+    setKeywordsRaw(draft.keywords);
+  }, []);
 
   // Extension-specific state
   const [surface, setSurface] = useState<'inspector_panel' | 'tool_result_card'>('inspector_panel');
@@ -609,7 +632,11 @@ export function TenantCapabilityEditorDialog({
       aria-modal="true"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl"
+        className={
+          kind === 'extension'
+            ? 'flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl'
+            : 'flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl'
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -807,7 +834,55 @@ export function TenantCapabilityEditorDialog({
               })}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className={kind === 'extension' ? 'grid gap-5 lg:grid-cols-[1.15fr_0.85fr]' : 'space-y-4'}>
+              <div className="space-y-4">
+              {isCreate && kind === 'skill' && canManage && (
+                <div className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/[0.04] p-3.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Wand2 className="size-3.5 text-primary" />
+                    <span>{t('capabilities.editor.quickGenHeading')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      value={quickGenInput}
+                      onChange={(e) => setQuickGenInput(e.target.value)}
+                      placeholder={t('capabilities.editor.quickGenPlaceholder')}
+                      className="h-8 min-w-[200px] flex-1 bg-background text-xs"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && quickGenInput.trim()) {
+                          e.preventDefault();
+                          applyGeneratedDraft(generateSkillDraftFromScenario(quickGenInput));
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 gap-1 text-xs"
+                      disabled={!quickGenInput.trim()}
+                      onClick={() => applyGeneratedDraft(generateSkillDraftFromScenario(quickGenInput))}
+                    >
+                      <Wand2 className="size-3.5" />
+                      {t('capabilities.editor.quickGenBtn')}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span>{t('capabilities.editor.quickGenPresets')}</span>
+                    {(['contract', 'weekly', 'arch', 'competitor'] as SkillPresetKey[]).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => applyGeneratedDraft(SKILL_DRAFT_PRESETS[key])}
+                        className="cursor-pointer rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+                      >
+                        {t(`capabilities.editor.preset.${key}` as Parameters<typeof t>[0])}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label className="text-xs">{t('capabilities.editor.resourceId')}</Label>
@@ -1075,13 +1150,6 @@ export function TenantCapabilityEditorDialog({
                       className="text-xs"
                     />
                   </div>
-
-                  {previewExtSpec && (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs text-muted-foreground">{t('capabilities.editor.livePreview')}</Label>
-                      <DeclarativeExtensionRenderer spec={previewExtSpec} locale={locale} revisionLabel="preview" compact />
-                    </div>
-                  )}
                 </>
               )}
 
@@ -1094,6 +1162,14 @@ export function TenantCapabilityEditorDialog({
                     placeholder={t('capabilities.editor.changeNotePlaceholder')}
                     className="h-8 text-xs"
                   />
+                </div>
+              )}
+              </div>
+
+              {kind === 'extension' && previewExtSpec && (
+                <div className="space-y-2 lg:sticky lg:top-0 lg:self-start">
+                  <Label className="text-xs font-medium text-muted-foreground">{t('capabilities.editor.livePreview')}</Label>
+                  <DeclarativeExtensionRenderer spec={previewExtSpec} locale={locale} revisionLabel="preview" />
                 </div>
               )}
             </div>

@@ -26,7 +26,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import secrets
 import shutil
@@ -102,6 +102,12 @@ from veronica.sandbox_contract import (
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
+from veronica.sandbox_interaction import (
+    SandboxInteractionPolicy,
+    TENANT_DEFAULT_SCOPE_KEY,
+    list_interaction_presets,
+    scope_key_for_app,
+)
 from veronica.adapters.sandbox_egress_boundary import (
     LogicalSecretRegistry,
     SafeEgressPolicy,
@@ -156,6 +162,13 @@ from veronica.computer_replay import (
     parse_http_byte_range,
     stream_file_range,
 )
+from veronica.preview_http_router import (
+    dispatch_preview_http_request,
+    is_preview_or_storage_route,
+    preview_extra_signed_headers,
+    preview_max_body_bytes,
+)
+from veronica.preview_service import PreviewPreconditionFailedError, PreviewService
 from veronica.adapters.context_store import ContextStore
 from veronica.context_insights import Trace, branch_view, merge_state
 from veronica.context_compaction import (
@@ -338,6 +351,8 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
     ):
         return True
     if len(parts) >= 5 and parts[3] == 'sandbox':
+        return True
+    if is_preview_or_storage_route(parts):
         return True
     if len(parts) >= 4 and parts[3] == 'applications':
         return True
@@ -581,6 +596,8 @@ class MultiTenantPlatformRuntime:
         self._delivery_task_rules = dict(delivery_task_rules or {})
         self._uploads = UploadStore(self.data_dir)
         self._tool_results = ToolResultStore(self.data_dir)
+        self._preview_service_lock = threading.RLock()
+        self._preview_service: Optional[PreviewService] = None
 
         self._computer_stores_lock = threading.RLock()
         self._computer_stores: Dict[str, ComputerTimelineStore] = {}
@@ -3837,10 +3854,52 @@ class MultiTenantPlatformRuntime:
 
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
         """BP03R2 cleanup: purge Computer timeline/assets, revoke persisted leases & grants, destroy workspace."""
+        preview_erasure_error: Optional[str] = None
         with self._session_control_lock(tenant_id, session_id):
             self._uploads.erase(tenant_id, session_id)
             self._tool_results.erase(tenant_id, session_id)
-            ArtifactDelivery.erase(self.data_dir, tenant_id, session_id)
+            shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
+            ArtifactDelivery.erase(Path(shared_del_dir) if shared_del_dir else self.data_dir, tenant_id, session_id)
+            # P0-04: Always record durable preview erasure even if preview_service was not yet initialized on this replica
+            try:
+                self.preview_service.erase_session_previews_internal(
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    actor_principal_id='system:erasure',
+                    reason='session-teardown',
+                )
+            except Exception as primary_exc:
+                # Fall back to direct key-store erasure barrier (PostgreSQL when configured, else SQLite)
+                try:
+                    from veronica.adapters.preview_derived_store import SessionGenerationKeyStore
+                    from veronica.adapters.preview_postgres_store import PostgresPreviewConnection
+                    shared_prev = os.environ.get('VERONICA_SHARED_PREVIEW_DIR', '').strip()
+                    ks_path = (Path(shared_prev) if shared_prev else self.data_dir) / 'preview_service' / 'keys.sqlite'
+                    if self._agent_postgres_dsn:
+                        pg_c = PostgresPreviewConnection(self._agent_postgres_dsn)
+                        try:
+                            ks = SessionGenerationKeyStore(ks_path, pg_conn=pg_c)
+                            ks.erase_scope(tenant_id, f'session:{session_id}', reason='session-teardown-fallback-pg')
+                        finally:
+                            pg_c.close()
+                    elif ks_path.exists():
+                        ks = SessionGenerationKeyStore(ks_path)
+                        try:
+                            ks.erase_scope(tenant_id, f'session:{session_id}', reason='session-teardown-fallback')
+                        finally:
+                            ks.close()
+                    else:
+                        preview_erasure_error = f'preview-erasure-primary-failed:{type(primary_exc).__name__}'
+                except Exception as fallback_exc:
+                    preview_erasure_error = f'preview-erasure-double-failure:{type(primary_exc).__name__}:{type(fallback_exc).__name__}'
+                    import logging
+                    logging.getLogger('veronica.erasure').error(
+                        'preview session erasure barrier failed tenant=%s session=%s primary=%s fallback=%s',
+                        tenant_id,
+                        session_id,
+                        type(primary_exc).__name__,
+                        type(fallback_exc).__name__,
+                    )
         key = (tenant_id, session_id)
         ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
         with self._sandbox_grants_lock:
@@ -3864,6 +3923,9 @@ class MultiTenantPlatformRuntime:
 
         pending_refs: List[Dict[str, Any]] = [{'kind': 'local_asset', 'id': p} for p in failed_disk_paths]
         last_err = 'local-asset-unlink-failed' if failed_disk_paths else ''
+        if preview_erasure_error:
+            pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}'})
+            last_err = preview_erasure_error
 
         if not self._sandbox_provider.is_configured():
             for rid in tracked_recording_ids:
@@ -4514,6 +4576,14 @@ class MultiTenantPlatformRuntime:
 
     def _get_capability_policy_store(self, *, create: bool = False) -> Optional[CapabilityPolicyStorePort]:
         """Lazily open the Capability Policy store (SQLite WAL or PostgreSQL 18)."""
+        with self._preview_service_lock:
+            prev_svc = self._preview_service
+            self._preview_service = None
+        if prev_svc is not None:
+            try:
+                prev_svc.close()
+            except Exception:
+                pass
         with self._capability_policy_lock:
             if self._capability_policy_store is not None:
                 return self._capability_policy_store
@@ -5414,6 +5484,7 @@ class MultiTenantPlatformRuntime:
         purpose: str,
         auth_mode: str,
         secret_value: str,
+        allowed_endpoints: Optional[Sequence[str]] = None,
     ) -> Dict[str, Any]:
         """Deployment-bootstrap helper registering a bound logical secret (never exposed as tenant write API)."""
         return self._secret_registry.register_secret(
@@ -5423,6 +5494,7 @@ class MultiTenantPlatformRuntime:
             purpose=purpose,
             auth_mode=auth_mode,
             secret_value=secret_value,
+            allowed_endpoints=allowed_endpoints,
         )
 
     def list_tenant_sandbox_secrets(
@@ -5492,6 +5564,204 @@ class MultiTenantPlatformRuntime:
             'can_manage': can_manage,
             'maturity': _honest_maturity(),
         }
+
+    def _resolve_sandbox_interaction_policy(
+        self,
+        tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
+    ) -> Tuple[SandboxInteractionPolicy, str, int, Optional[dict], Optional[dict]]:
+        """Resolve effective interaction policy: app override -> tenant default -> built-in balanced.
+
+        Storage errors propagate explicitly; inheritance occurs ONLY when the app scope row is
+        absent or explicitly marked `inherited=True`.
+        """
+        t_tenant = _validate_identifier(tenant_id, 'tenant_id')
+        app_scope_key, clean_app_id = scope_key_for_app(app_id)
+        store = self._get_sandbox_state_store(create=False)
+        tenant_rec = (
+            store.get_interaction_policy(tenant_id=t_tenant, scope_key=TENANT_DEFAULT_SCOPE_KEY)
+            if store is not None
+            else None
+        )
+        app_rec = (
+            store.get_interaction_policy(tenant_id=t_tenant, scope_key=app_scope_key)
+            if (store is not None and clean_app_id is not None)
+            else None
+        )
+        if clean_app_id is not None:
+            scope_version = int(app_rec['version']) if app_rec is not None else 0
+            if app_rec is not None and not app_rec.get('inherited') and isinstance(app_rec.get('policy'), dict):
+                return (
+                    SandboxInteractionPolicy.from_payload(app_rec['policy']),
+                    'app_override',
+                    scope_version,
+                    tenant_rec,
+                    app_rec,
+                )
+        else:
+            scope_version = int(tenant_rec['version']) if tenant_rec is not None else 0
+
+        if tenant_rec is not None and not tenant_rec.get('inherited') and isinstance(tenant_rec.get('policy'), dict):
+            return (
+                SandboxInteractionPolicy.from_payload(tenant_rec['policy']),
+                'tenant_default',
+                scope_version,
+                tenant_rec,
+                app_rec,
+            )
+        return (
+            SandboxInteractionPolicy.default(),
+            'system_default',
+            scope_version,
+            tenant_rec,
+            app_rec,
+        )
+
+    def _project_interaction_record(self, rec: Optional[dict], *, can_manage: bool) -> Optional[dict]:
+        if rec is None:
+            return None
+        out = {
+            'scope_key': rec['scope_key'],
+            'version': rec['version'],
+            'schema_version': rec['schema_version'],
+            'inherited': bool(rec.get('inherited')),
+            'policy': rec.get('policy'),
+            'updated_at': rec.get('updated_at'),
+        }
+        if can_manage:
+            out['updated_by'] = rec.get('updated_by', '')
+            out['reason'] = rec.get('reason', '')
+        return out
+
+    def get_tenant_sandbox_interaction_policy(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        c_tenant = _validate_identifier(caller_tenant_id, 'caller_tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        if c_tenant != t_tenant:
+            raise PermissionError('tenant-isolation-violation')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=False)
+        policy = self._rbac_policy
+        if policy is not None:
+            perms = policy.permissions_for(tenant_id=t_tenant, principal_id=c_principal)
+            if not ({'sandbox:provider:manage', 'sandbox:catalog:discover', 'agent:grant:read'} & perms):
+                raise PermissionError('rbac-permission-denied:sandbox:catalog:discover')
+            can_manage = 'sandbox:provider:manage' in perms
+        else:
+            can_manage = True
+
+        _, clean_app_id = scope_key_for_app(app_id)
+        if clean_app_id is not None:
+            cp_store = self._get_capability_policy_store(create=False)
+            app_profile = cp_store.get_application_profile(t_tenant, clean_app_id) if cp_store is not None else None
+            if app_profile is None:
+                raise ControlPlaneNotFoundError(f'application-profile-not-found:{clean_app_id}')
+
+        eff_policy, source, scope_version, tenant_rec, app_rec = self._resolve_sandbox_interaction_policy(
+            t_tenant, app_id=clean_app_id,
+        )
+        return {
+            'tenant_id': t_tenant,
+            'app_id': clean_app_id,
+            'can_manage': can_manage,
+            'source': source,
+            'scope_version': scope_version,
+            'inherited': bool(clean_app_id is not None and (app_rec is None or app_rec.get('inherited'))),
+            'effective': eff_policy.to_dict(),
+            'tenant_policy': self._project_interaction_record(tenant_rec, can_manage=can_manage),
+            'app_policy': self._project_interaction_record(app_rec, can_manage=can_manage),
+            'presets': list_interaction_presets(),
+            'maturity': _honest_maturity(),
+        }
+
+    def put_tenant_sandbox_interaction_policy(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: dict,
+        *,
+        query_app_id: Optional[str] = None,
+    ) -> dict:
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:provider:manage')
+        self._enforce_tenant_lifecycle(t_tenant, is_write=True)
+        if not isinstance(payload, dict):
+            raise ValueError('sandbox-interaction-payload-must-be-object')
+
+        # Single authoritative app_id check: reject blank values and query/body conflicts
+        body_has_app = 'app_id' in payload and payload.get('app_id') is not None
+        raw_body_app = payload.get('app_id') if body_has_app else None
+        if body_has_app and (not isinstance(raw_body_app, str) or not raw_body_app.strip()):
+            raise ValueError('sandbox-interaction-invalid-app-id')
+        if query_app_id is not None and (not isinstance(query_app_id, str) or not query_app_id.strip()):
+            raise ValueError('sandbox-interaction-invalid-app-id')
+        if body_has_app and query_app_id is not None and raw_body_app.strip() != query_app_id.strip():
+            raise ValueError('sandbox-interaction-conflicting-app-id')
+        raw_app_id = raw_body_app.strip() if body_has_app else (query_app_id.strip() if query_app_id is not None else None)
+        scope_key, clean_app_id = scope_key_for_app(raw_app_id)
+
+        if clean_app_id is not None:
+            cp_store = self._get_capability_policy_store(create=False)
+            app_profile = cp_store.get_application_profile(t_tenant, clean_app_id) if cp_store is not None else None
+            if app_profile is None:
+                raise ControlPlaneNotFoundError(f'application-profile-not-found:{clean_app_id}')
+
+        exp_ver = payload.get('expected_version')
+        if exp_ver is not None and (type(exp_ver) is not int or exp_ver < 0):
+            raise ValueError('sandbox-interaction-invalid-expected-version')
+
+        inherit_flag = payload.get('inherit', False)
+        if type(inherit_flag) is not bool:
+            raise ValueError('sandbox-interaction-invalid-bool:inherit')
+        if inherit_flag and clean_app_id is None:
+            raise ValueError('sandbox-interaction-tenant-cannot-inherit')
+
+        raw_reason = payload.get('reason', '')
+        if not isinstance(raw_reason, str):
+            raise ValueError('sandbox-interaction-invalid-reason')
+        reason = raw_reason.strip()[:240]
+
+        policy_input = payload.get('policy') if isinstance(payload.get('policy'), dict) else payload
+        store = self._get_sandbox_state_store(create=True)
+        assert store is not None
+        updated_rec = store.upsert_interaction_policy(
+            tenant_id=t_tenant,
+            scope_key=scope_key,
+            policy=None if inherit_flag else policy_input,
+            expected_version=exp_ver,
+            inherited=inherit_flag,
+            updated_by=f'principal:{caller_principal_id}',
+            reason=reason,
+        )
+
+        cp = self._get_control_plane_store(create=False)
+        if cp is not None:
+            cp.append_audit_event(
+                tenant_id=t_tenant,
+                actor_principal_id=caller_principal_id,
+                action='tenant.sandbox.interaction_policy.updated',
+                request_digest=_cp_canonical_digest(payload),
+                payload={
+                    'scope_key': scope_key,
+                    'app_id': clean_app_id,
+                    'version': updated_rec['version'],
+                    'inherited': updated_rec['inherited'],
+                    'policy': updated_rec['policy'],
+                    'reason': reason,
+                },
+            )
+
+        return self.get_tenant_sandbox_interaction_policy(
+            caller_tenant_id, caller_principal_id, t_tenant, app_id=clean_app_id,
+        )
 
     def upsert_tenant_sandbox_connection(
         self,
@@ -9040,8 +9310,311 @@ class MultiTenantPlatformRuntime:
         return self._uploads.dispatch((tenant, sid, principal), parts[7:], payload, execute,
                                       self._session_control_lock(tenant, sid), authorize, delete=delete)
 
+    @property
+    def preview_service(self) -> PreviewService:
+        with self._preview_service_lock:
+            if self._preview_service is not None:
+                return self._preview_service
+            shared_dir = os.environ.get('VERONICA_SHARED_PREVIEW_DIR', '').strip()
+            base_dir = Path(shared_dir) if shared_dir else self.data_dir
+
+            def _authorize_preview_action(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                action: str,
+                source: Any = None,
+                app_id: Optional[str] = None,
+            ) -> bool:
+                is_write = action in ('edit_in_place', 'save_as_new_revision', 'save_as_copy', 'export', 'erase_session')
+                self._enforce_tenant_lifecycle(tenant_id, is_write=is_write)
+                policy = self._effective_tenant_rbac(tenant_id)
+                perms = policy.permissions_for(tenant_id=tenant_id, principal_id=principal_id) if policy is not None else None
+
+                # P0-06: Positive default-deny RBAC check (empty permission set ALWAYS fails closed!)
+                if perms is not None:
+                    if not perms:
+                        return False
+                    if action in ('erase_session', 'erasure_status'):
+                        if not {'agent:turn:execute', 'agent:grant:write', 'capability:manage', 'sandbox:provider:manage'}.intersection(perms):
+                            return False
+                    elif action in ('edit_in_place', 'save_as_new_revision', 'save_as_copy', 'export'):
+                        if not {'sandbox:files:write', 'agent:turn:execute', 'capability:manage'}.intersection(perms):
+                            return False
+                    else:
+                        # read / probe / convert / render / download / storage_browse require explicit positive permission
+                        if not {'agent:turn:execute', 'agent:grant:write', 'sandbox:use', 'capability:manage', 'sandbox:provider:manage'}.intersection(perms):
+                            return False
+
+                # P0-02: Session-scoped actions (including erase_session & erasure_status) MUST verify session ownership
+                if source is not None and getattr(source, 'session_id', None):
+                    sid = str(source.session_id)
+                    if action in ('erase_session', 'erasure_status'):
+                        self._require_session_for_sandbox(
+                            tenant_id,
+                            principal_id,
+                            tenant_id,
+                            sid,
+                            is_write=(action == 'erase_session'),
+                            require_active_grant=False,
+                        )
+                        return True
+                    sbx_perm = 'sandbox:files:write' if (source.kind == 'sandbox_file' and is_write) else ('sandbox:use' if source.kind == 'sandbox_file' else None)
+                    req_prof = 'files' if source.kind == 'sandbox_file' else None
+                    self._require_session_for_sandbox(
+                        tenant_id,
+                        principal_id,
+                        tenant_id,
+                        sid,
+                        is_write=is_write,
+                        require_active_grant=(source.kind in ('delivery_revision', 'snippet') or is_write),
+                        sandbox_permission=sbx_perm,
+                        required_profile=req_prof,
+                    )
+                return True
+
+            def _resolve_authoritative_app(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                source: Any,
+                requested_app_id: Optional[str],
+            ) -> Optional[str]:
+                # NEW-P0-01: Read authoritative session->application binding from capability policy store and fail closed on errors
+                if source is not None and getattr(source, 'session_id', None):
+                    sid = str(source.session_id)
+                    cap_store = self._get_capability_policy_store(create=False)
+                    if cap_store is not None:
+                        bound_app = cap_store.get_session_application(tenant_id, sid)
+                        if isinstance(bound_app, str) and bound_app.strip():
+                            return bound_app.strip()
+                    # Verify session exists and belongs to caller; never silently trust client app_id on lookup failure
+                    with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                        sess = runner.get_session(
+                            caller_tenant_id=tenant_id,
+                            caller_principal_id=principal_id,
+                            session_id=sid,
+                        )
+                    meta_app = sess.get('app_id') or (sess.get('metadata') or {}).get('app_id')
+                    if isinstance(meta_app, str) and meta_app.strip():
+                        return meta_app.strip()
+                    return None
+                return requested_app_id
+
+            def _resolve_sandbox(*, tenant_id: str, principal_id: str, session_id: str, path: str, max_bytes: int) -> dict:
+                res = self.read_session_sandbox_file(
+                    tenant_id, principal_id, tenant_id, session_id, path=path, max_bytes=max_bytes
+                )
+                fdoc = res['file']
+                raw_b64 = fdoc.get('content_base64')
+                if isinstance(raw_b64, str) and raw_b64:
+                    raw = base64.b64decode(raw_b64.encode('ascii'), validate=True)
+                else:
+                    raw = str(fdoc.get('content') or '').encode('utf-8')
+                digest = hashlib.sha256(raw).hexdigest()
+                return {
+                    'raw_bytes': raw,
+                    'version_token': f'sbx:{digest[:32]}:{len(raw)}',
+                    'truncated': bool(fdoc.get('truncated', False)),
+                    'supports_in_place_write': True,
+                    'metadata': {'path': path},
+                }
+
+            def _write_sandbox(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                session_id: str,
+                path: str,
+                data: bytes,
+                expected_version_token: Optional[str],
+                create_only: bool,
+            ) -> dict:
+                t_tenant, sid = self._require_session_for_sandbox(
+                    tenant_id,
+                    principal_id,
+                    tenant_id,
+                    session_id,
+                    is_write=True,
+                    require_active_grant=True,
+                    sandbox_permission='sandbox:files:write',
+                    required_profile='files',
+                )
+                norm_path = normalize_sandbox_workspace_path(path)
+                ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+                # P0-08: Perform baseline CAS check / exclusive creation INSIDE provider flock critical section
+                try:
+                    self._sandbox_provider.write_workspace_file(
+                        ws_id,
+                        norm_path,
+                        data,
+                        expected_version_token=expected_version_token,
+                        create_only=create_only,
+                    )
+                except SandboxBoundaryError as exc:
+                    if exc.status_code in (409, 412):
+                        raise PreviewPreconditionFailedError(exc.error_code, status_code=exc.status_code) from exc
+                    raise
+                digest = hashlib.sha256(data).hexdigest()
+                return {'version_token': f'sbx:{digest[:32]}:{len(data)}', 'sha256': digest}
+
+            def _resolve_delivery(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                session_id: str,
+                revision_id: str,
+                asset_id: Optional[str],
+            ) -> Tuple[Dict[str, Any], bytes]:
+                action = 'assets' if asset_id else 'content'
+                meta, raw = self.session_artifacts(
+                    tenant_id, principal_id, tenant_id, session_id, revision_id, action, asset_id
+                )
+                return dict(meta), raw
+
+            def _validate_delivery_active(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                session_id: str,
+                revision_id: str,
+            ) -> bool:
+                # P0-10: Re-verify delivery revision is still on active branch, available, and unexpired
+                try:
+                    meta = self.session_artifacts(tenant_id, principal_id, tenant_id, session_id, revision_id)
+                    if not isinstance(meta, dict):
+                        return False
+                    if meta.get('status') != 'available':
+                        return False
+                    exp = meta.get('expires')
+                    if isinstance(exp, (int, float)) and time.time() >= float(exp):
+                        return False
+                    return True
+                except Exception:
+                    return False
+
+            def _publish_delivery(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                session_id: str,
+                filename: str,
+                data: bytes,
+                idempotency_key: str,
+                source_revision_id: Optional[str],
+                source_sha256: str,
+                title: str,
+                description: str,
+            ) -> Dict[str, Any]:
+                t_tenant, sid = self._require_session_for_sandbox(
+                    tenant_id,
+                    principal_id,
+                    tenant_id,
+                    session_id,
+                    is_write=True,
+                    require_active_grant=True,
+                    sandbox_permission='sandbox:files:write',
+                    required_profile='files',
+                )
+                # P0-09: Verify active branch lineage and stage in a unique non-colliding path under /mnt/user-data/outputs/
+                delivery = self._delivery(tenant_id, principal_id, t_tenant, sid)
+                with self._lease_agent_runner(tenant_id, principal_id, t_tenant) as runner:
+                    sess = runner.get_session(
+                        caller_tenant_id=tenant_id, caller_principal_id=principal_id, session_id=sid
+                    )
+                rows = delivery.catalog(sess.get('messages') or [])
+                src_row = next(
+                    (r for r in rows if r.get('revision_id') == source_revision_id and r.get('status') == 'available'),
+                    None,
+                )
+                if not source_revision_id or src_row is None:
+                    raise PermissionError('delivery-source-revision-not-active')
+
+                raw_name = PurePosixPath(str(filename or 'edited.txt')).name
+                safe_name = ''.join(ch for ch in raw_name if ch not in '/\\\x00' and ord(ch) >= 32).strip()
+                if not safe_name or safe_name in ('.', '..'):
+                    safe_name = 'edited.txt'
+                stage_tag = hashlib.sha256(idempotency_key.encode('utf-8')).hexdigest()[:12]
+                out_path = f'/mnt/user-data/outputs/.preview-rev-{stage_tag}/{safe_name}'
+                ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+                self._sandbox_provider.write_workspace_file(ws_id, out_path, data, create_only=False)
+
+                def _exec(**kwargs: Any) -> Dict[str, Any]:
+                    return {'exec': self._sandbox_provider.exec_in_workspace(ws_id, **kwargs)}
+
+                published = delivery.publish(
+                    out_path,
+                    _exec,
+                    key=f'preview-edit:{idempotency_key}',
+                    expected_sha256=hashlib.sha256(data).hexdigest(),
+                    title=title,
+                    description=f'{description} (source_revision={source_revision_id}; source_sha256={source_sha256[:16]})',
+                    turn_id=str(src_row.get('turn_id') or ''),
+                    call_id=str(src_row.get('call_id') or ''),
+                    previous_revision=source_revision_id,
+                )
+                if published.get('status') != 'available':
+                    raise PermissionError(f"delivery-publish-rejected:{published.get('reason') or 'ineligible'}")
+                # Bind the published revision immediately to the active session branch entry
+                delivery.catalog(sess.get('messages') or [])
+                return published
+
+            def _resolve_snippet(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                session_id: str,
+                branch_id: Optional[str],
+                message_id: str,
+                snippet_index: int,
+            ) -> Tuple[str, str, str]:
+                with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                    sess = runner.get_session(
+                        caller_tenant_id=tenant_id, caller_principal_id=principal_id, session_id=session_id
+                    )
+                if branch_id and sess.get('active_leaf_id') and branch_id != sess.get('active_leaf_id'):
+                    raise PermissionError('snippet-branch-mismatch')
+                messages = sess.get('messages') or []
+                for msg in messages:
+                    mid = str(msg.get('entry_id') or msg.get('id') or msg.get('turn_id') or '')
+                    if mid == message_id:
+                        content = str(msg.get('content') or '')
+                        lang, code = PreviewService.extract_snippet_from_text(content, snippet_index)
+                        return lang, code, hashlib.sha256(content.encode('utf-8')).hexdigest()
+                raise FileNotFoundError('snippet-message-not-found')
+
+            def _approve_interactive_html(
+                *,
+                tenant_id: str,
+                principal_id: str,
+                source: Any,
+                closure_digest: str,
+            ) -> bool:
+                if self._preview_policy is None:
+                    return False
+                rev_or_ref = getattr(source, 'revision_id', None) or getattr(source, 'path', None) or ''
+                return self._preview_policy(tenant_id, principal_id, rev_or_ref, closure_digest) is True
+
+            self._preview_service = PreviewService(
+                base_dir,
+                postgres_dsn=self._agent_postgres_dsn,
+                secret_registry=self._secret_registry,
+                sandbox_resolver=_resolve_sandbox,
+                sandbox_writer=_write_sandbox,
+                delivery_resolver=_resolve_delivery,
+                delivery_validator=_validate_delivery_active,
+                delivery_publisher=_publish_delivery,
+                snippet_resolver=_resolve_snippet,
+                action_authorizer=_authorize_preview_action,
+                app_id_resolver=_resolve_authoritative_app,
+                interactive_html_approver=_approve_interactive_html,
+            )
+            return self._preview_service
+
     def _delivery(self, caller, principal, tenant, sid):
-        if self._agent_postgres_dsn is not None:
+        # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured
+        shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
+        if self._agent_postgres_dsn is not None and not shared_del_dir:
             raise PermissionError('shared-delivery-store-unavailable')
 
         def authorize():
@@ -9053,7 +9626,8 @@ class MultiTenantPlatformRuntime:
             self._require_session_for_sandbox(caller, principal, tenant, sid,
                                               is_write=False, require_active_grant=True)
             return True
-        return ArtifactDelivery(self.data_dir, (tenant, principal, sid), authorize, rules=self._delivery_rules)
+        root = Path(shared_del_dir) if shared_del_dir else self.data_dir
+        return ArtifactDelivery(root, (tenant, principal, sid), authorize, rules=self._delivery_rules)
 
     def session_artifacts(self, caller, principal, tenant, sid, revision=None, action=None, asset_id=None):
         delivery = self._delivery(caller, principal, tenant, sid)
@@ -9187,11 +9761,17 @@ class MultiTenantPlatformRuntime:
 
         research = self._research.get(target_tenant_id)
 
-        def builtin(name, fields, description):
+        def builtin(name, fields, description, field_descriptions=None):
             if explicit_allow_set is None or name in explicit_allow_set:
+                props = {}
+                for key in fields:
+                    prop = dict(type='string')
+                    if field_descriptions and key in field_descriptions:
+                        prop['description'] = field_descriptions[key]
+                    props[key] = prop
                 tool_defs.append(LlmToolDefinition(name=name, description=description,
                     parameters_json=json.dumps(dict(type='object', required=fields, additionalProperties=False,
-                        properties={key: dict(type='string') for key in fields}))))
+                        properties=props))))
                 seen_names.add(name)
 
         if enable_planner and self._delegation_parent and self._agent_postgres_dsn is None:
@@ -9200,8 +9780,14 @@ class MultiTenantPlatformRuntime:
 
         if enable_planner or eff_sandbox_enabled:
             builtin('ask_clarification', ['goal', 'audience', 'format'],
-                    'Before ambiguous or large work, ask three short questions about goal, audience and format. '
-                    'Call alone. Wait for a fresh user turn before proceeding.')
+                    'Use ONLY when a request is genuinely ambiguous and cannot be executed directly with sensible defaults. '
+                    'Ask three concise QUESTIONS to the user in the user language (do NOT write assumed statements, and do NOT call this when required live data or tools are unavailable). '
+                    'Call alone and wait for a fresh user turn before proceeding.',
+                    field_descriptions={
+                        'goal': 'A short question asking the user to clarify the exact goal or scope.',
+                        'audience': 'A short question asking who the deliverable is for or what depth is expected.',
+                        'format': 'A short question asking the preferred output format or structure.',
+                    })
         def research_policy():
             if not eff_sandbox_enabled or not research or not research[0]:
                 return None
@@ -9432,6 +10018,12 @@ class MultiTenantPlatformRuntime:
             **({'activate': delivery.activate} if delivery else {}),
             'ensure_capability': _fenced_ensure_cap,
             'capture_frame': _fenced_capture_frame,
+            'get_interaction_policy': lambda: (
+                self._resolve_sandbox_interaction_policy(
+                    t_tenant,
+                    app_id=self._resolve_effective_capability_policy(t_tenant, session_id=sid).app_id,
+                )[0].to_driver_dict()
+            ),
             'stop_recording': lambda reason='sensitive_gate': self._stop_recording_for_control_takeover(
                 target_tenant_id, session_id, reason=reason
             ),
@@ -11619,6 +12211,14 @@ class MultiTenantPlatformRuntime:
                 cs.close()
             except Exception:
                 pass
+        with self._preview_service_lock:
+            prev_svc = self._preview_service
+            self._preview_service = None
+        if prev_svc is not None:
+            try:
+                prev_svc.close()
+            except Exception:
+                pass
         with self._capability_policy_lock:
             cap_store = self._capability_policy_store if self._owns_capability_policy_store else None
             if self._owns_capability_policy_store:
@@ -12956,7 +13556,9 @@ def _make_multitenant_handler(
         def _verify_hmac_if_required(self, method: str, raw_body: bytes, *, bind_caller_headers: bool = True) -> None:
             if hmac_verifier is None:
                 return
-            extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+            base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+            preview_extra = preview_extra_signed_headers(self.path, self.headers)
+            extra = tuple(dict.fromkeys(base_extra + preview_extra))
             require_v2 = is_v2_required_route(method, self.path, raw_body)
             try:
                 hmac_verifier.verify(
@@ -12969,6 +13571,46 @@ def _make_multitenant_handler(
                 )
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
+
+        def _try_dispatch_preview_route(self, method: str, raw_body: bytes) -> bool:
+            path_only = self.path.split('?', 1)[0]
+            parts = [p for p in path_only.split('/') if p]
+            if not is_preview_or_storage_route(parts):
+                return False
+            self._verify_hmac_if_required(method, raw_body)
+            c_tenant, c_principal = self._require_caller_headers()
+            result = dispatch_preview_http_request(
+                runtime,
+                method=method,
+                path=self.path,
+                headers={k: v for k, v in self.headers.items()},
+                raw_body=raw_body,
+                caller_tenant=c_tenant,
+                caller_principal=c_principal,
+            )
+            if result is None:
+                return False
+            metrics.record_response(result.status_code)
+            try:
+                self.send_response(result.status_code)
+                for hk, hv in result.headers:
+                    self.send_header(hk, hv)
+                self.end_headers()
+                if method.upper() == 'HEAD':
+                    return True
+                if result.stream is not None and result.stream.chunks is not None:
+                    for chunk in result.stream.chunks:
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                    return True
+                if result.body:
+                    self.wfile.write(result.body)
+                return True
+            except (BrokenPipeError, ConnectionResetError, PermissionError):
+                return True
+            finally:
+                if result.stream is not None:
+                    result.stream.close()
 
         def _verify_platform_request(self, method: str, raw_body: bytes) -> str:
             if hmac_verifier is None:
@@ -13046,6 +13688,8 @@ def _make_multitenant_handler(
 
         def do_HEAD(self) -> None:
             try:
+                if self._try_dispatch_preview_route('HEAD', b''):
+                    return
                 path_only = self.path.split('?', 1)[0]
                 parts = [p for p in path_only.split('/') if p]
                 if (
@@ -13111,6 +13755,8 @@ def _make_multitenant_handler(
 
         def do_GET(self) -> None:
             try:
+                if self._try_dispatch_preview_route('GET', b''):
+                    return
                 path_only = self.path.split('?', 1)[0]
                 if path_only.startswith('/v1/platform/'):
                     actor = self._verify_platform_request('GET', b'')
@@ -13244,6 +13890,31 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     self._send_json(200, runtime.list_tenant_sandbox_connections(c_tenant, c_principal, parts[2]))
+                    return
+                # /v1/tenants/<tenant_id>/sandbox/interaction-policy[?app_id=...]
+                if (
+                    len(parts) == 5
+                    and parts[0] == 'v1'
+                    and parts[1] == 'tenants'
+                    and parts[3] == 'sandbox'
+                    and parts[4] == 'interaction-policy'
+                ):
+                    self._verify_hmac_if_required('GET', b'')
+                    c_tenant, c_principal = self._require_caller_headers()
+                    qs = urlparse.parse_qs(
+                        self.path.split('?', 1)[1] if '?' in self.path else '',
+                        keep_blank_values=True,
+                    )
+                    app_vals = qs.get('app_id')
+                    q_app_id = None
+                    if app_vals is not None:
+                        if len(app_vals) != 1 or not app_vals[0].strip():
+                            raise ValueError('sandbox-interaction-invalid-app-id')
+                        q_app_id = app_vals[0].strip()
+                    self._send_json(
+                        200,
+                        runtime.get_tenant_sandbox_interaction_policy(c_tenant, c_principal, parts[2], app_id=q_app_id),
+                    )
                     return
                 # /v1/tenants/<tenant_id>/sandbox/secrets
                 if (
@@ -13753,10 +14424,17 @@ def _make_multitenant_handler(
             if length < 0:
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
-            if length > MAX_BODY_BYTES:
+            max_allowed = preview_max_body_bytes('POST', self.path, MAX_BODY_BYTES)
+            if length > max_allowed:
                 self._send_json(413, {'error': 'request-body-too-large'})
                 return
             raw_body = self.rfile.read(length) if length > 0 else b''
+            try:
+                if self._try_dispatch_preview_route('POST', raw_body):
+                    return
+            except Exception as exc:
+                self._send_exception(exc)
+                return
             path_only = self.path.split('?', 1)[0]
             if path_only.startswith('/v1/platform/'):
                 try:
@@ -14388,10 +15066,102 @@ def _make_multitenant_handler(
                 self._send_exception(exc)
 
         def do_PATCH(self) -> None:
+            path_only = self.path.split('?', 1)[0]
+            parts = [p for p in path_only.split('/') if p]
+            if is_preview_or_storage_route(parts):
+                raw_len = self.headers.get('Content-Length', '0')
+                try:
+                    length = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
+                if length < 0 or length > MAX_BODY_BYTES:
+                    self._send_json(413 if length > MAX_BODY_BYTES else 400, {'error': 'request-body-too-large'})
+                    return
+                raw_body = self.rfile.read(length) if length > 0 else b''
+                try:
+                    if self._try_dispatch_preview_route('PATCH', raw_body):
+                        return
+                except Exception as exc:
+                    self._send_exception(exc)
+                    return
             self._handle_platform_mutation('PATCH')
 
         def do_PUT(self) -> None:
-            self._handle_platform_mutation('PUT')
+            path_only = self.path.split('?', 1)[0]
+            if path_only.startswith('/v1/platform/'):
+                self._handle_platform_mutation('PUT')
+                return
+            parts = [p for p in path_only.split('/') if p]
+            if is_preview_or_storage_route(parts):
+                raw_len = self.headers.get('Content-Length', '0')
+                try:
+                    length = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
+                max_allowed = preview_max_body_bytes('PUT', self.path, MAX_BODY_BYTES)
+                if length < 0 or length > max_allowed:
+                    self._send_json(413 if length > max_allowed else 400, {'error': 'request-body-too-large'})
+                    return
+                raw_body = self.rfile.read(length) if length > 0 else b''
+                try:
+                    if self._try_dispatch_preview_route('PUT', raw_body):
+                        return
+                except Exception as exc:
+                    self._send_exception(exc)
+                    return
+            is_interaction_put = (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'interaction-policy'
+            )
+            if not is_interaction_put:
+                self._send_json(405, {'error': 'method-not-allowed', 'method': 'PUT'})
+                return
+            raw_len = self.headers.get('Content-Length', '0')
+            try:
+                length = int(raw_len)
+            except (TypeError, ValueError):
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json(
+                    413 if length > MAX_BODY_BYTES else 400,
+                    {'error': 'request-body-too-large' if length > MAX_BODY_BYTES else 'invalid-content-length'},
+                )
+                return
+            raw_body = self.rfile.read(length) if length > 0 else b''
+            try:
+                self._verify_hmac_if_required('PUT', raw_body)
+                c_tenant, c_principal = self._require_caller_headers()
+                payload: dict = {}
+                if raw_body:
+                    try:
+                        parsed = json.loads(raw_body.decode('utf-8'))
+                    except Exception as exc:
+                        raise ValueError('invalid-json-body') from exc
+                    if not isinstance(parsed, dict):
+                        raise ValueError('json-body-must-be-object')
+                    payload = parsed
+                qs = urlparse.parse_qs(
+                    self.path.split('?', 1)[1] if '?' in self.path else '',
+                    keep_blank_values=True,
+                )
+                app_vals = qs.get('app_id')
+                q_app_id = None
+                if app_vals is not None:
+                    if len(app_vals) != 1 or not app_vals[0].strip():
+                        raise ValueError('sandbox-interaction-invalid-app-id')
+                    q_app_id = app_vals[0].strip()
+                res = runtime.put_tenant_sandbox_interaction_policy(
+                    c_tenant, c_principal, parts[2], payload, query_app_id=q_app_id,
+                )
+                self._send_json(200, res)
+            except Exception as exc:
+                self._send_exception(exc)
 
         def do_DELETE(self) -> None:
             path_only = self.path.split('?', 1)[0]
@@ -14399,6 +15169,23 @@ def _make_multitenant_handler(
                 self._handle_platform_mutation('DELETE')
                 return
             parts = [p for p in path_only.split('/') if p]
+            if is_preview_or_storage_route(parts):
+                raw_len = self.headers.get('Content-Length', '0')
+                try:
+                    length = int(raw_len)
+                except (TypeError, ValueError):
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
+                if length < 0 or length > MAX_BODY_BYTES:
+                    self._send_json(413 if length > MAX_BODY_BYTES else 400, {'error': 'request-body-too-large'})
+                    return
+                raw_body = self.rfile.read(length) if length > 0 else b''
+                try:
+                    if self._try_dispatch_preview_route('DELETE', raw_body):
+                        return
+                except Exception as exc:
+                    self._send_exception(exc)
+                    return
             is_session_delete = (
                 len(parts) == 6
                 and parts[0] == 'v1'

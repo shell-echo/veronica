@@ -16,7 +16,11 @@ import {
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { LiveActionHUD } from './LiveActionHUD';
-import { ActivityStageOverlay, type ActivityOverlayData } from './ActivityStageOverlay';
+import {
+  ActivityStageOverlay,
+  type ActivityOverlayData,
+  type ActivityTerminalLogEntry,
+} from './ActivityStageOverlay';
 import { isOverlaySurface, type LiveHudAction } from '@/lib/workspace/visualSession';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -72,8 +76,10 @@ export interface ComputerLiveViewerProps {
   capturingFrame: boolean;
   hasFrameSlot?: boolean;
   surfaceLabel?: string;
+  hideHeader?: boolean;
   busy?: boolean;
   liveAction?: LiveHudAction | null;
+  liveLogEntries?: ActivityTerminalLogEntry[];
   onOpenFile?: (path: string) => void;
   onOpenTerminal?: () => void;
   onOpenVideo?: () => void;
@@ -116,8 +122,10 @@ export function ComputerLiveViewer({
   capturingFrame,
   hasFrameSlot = false,
   surfaceLabel,
+  hideHeader = false,
   busy = false,
   liveAction = null,
+  liveLogEntries = [],
   onOpenFile,
   onOpenTerminal,
   onOpenVideo,
@@ -322,6 +330,24 @@ export function ComputerLiveViewer({
     }
   };
 
+  const liveOverlayData: ActivityOverlayData | null =
+    liveAction &&
+    liveAction.phase !== 'human_required' &&
+    isOverlaySurface(liveAction.surface)
+      ? {
+          id: liveAction.actionId,
+          surface: liveAction.surface,
+          title: liveAction.label,
+          status: liveAction.phase,
+          command: liveAction.command,
+          code: liveAction.code,
+          path: liveAction.path,
+          stdout: liveAction.stdout,
+          stderr: liveAction.stderr,
+          exitCode: liveAction.exitCode,
+        }
+      : null;
+
   // Render active live stream via official zero-CDN `<sandbox-viewer>`
   if (activeConnection) {
     const proto = activeConnection.protocol_profile;
@@ -356,6 +382,7 @@ export function ComputerLiveViewer({
         data-live-mode={activeConnection.access_mode}
         className="flex h-full min-h-0 flex-col overflow-hidden bg-zinc-950 text-zinc-100"
       >
+        {!hideHeader && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/85 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px]">
             {isTerminal ? (
@@ -451,68 +478,59 @@ export function ComputerLiveViewer({
             </Button>
           </div>
         </div>
+        )}
 
         <div className="relative flex min-h-0 flex-1 flex-col bg-zinc-950">
-          <div
-            ref={viewerMountRef}
-            onClick={() => {
-              if (isControl) {
-                viewerElRef.current?.focusInput();
-              }
-            }}
-            className="relative min-h-0 flex-1 w-full overflow-hidden"
-          />
-
-          {(() => {
-            const liveOverlayData: ActivityOverlayData | null =
-              !isTerminal &&
-              liveAction &&
-              liveAction.phase !== 'human_required' &&
-              isOverlaySurface(liveAction.surface)
-                ? {
-                    id: liveAction.actionId,
-                    surface: liveAction.surface,
-                    title: liveAction.label,
-                    status: liveAction.phase,
-                    command: liveAction.command,
-                    code: liveAction.code,
-                    path: liveAction.path,
-                    stdout: liveAction.stdout,
-                    stderr: liveAction.stderr,
-                    exitCode: liveAction.exitCode,
-                  }
-                : null;
-            return (
-              <>
-                <ActivityStageOverlay
-                  activity={liveOverlayData}
-                  suppressed={humanControlActive}
-                  mode="live"
-                  onOpenFile={onOpenFile}
-                />
-                {!liveOverlayData && (
-                  <LiveActionHUD action={liveAction} humanControlActive={humanControlActive} />
-                )}
-              </>
-            );
-          })()}
-
-          {connState === 'failed' && !isTerminal && hasFrameSlot && (
-            <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                className="h-7 gap-1.5 px-3 text-[10.5px] shadow-lg"
+          <div className={cn('relative min-h-0 flex-1 w-full', !isFullscreen && 'p-2')}>
+            <div
+              className={cn(
+                'relative h-full w-full overflow-hidden bg-black',
+                !isFullscreen && 'rounded-xl border border-zinc-800/80 shadow-xs',
+              )}
+            >
+              <div
+                ref={viewerMountRef}
                 onClick={() => {
-                  onDisconnectConnection();
-                  onCaptureFrame();
+                  if (isControl) {
+                    viewerElRef.current?.focusInput();
+                  }
                 }}
-              >
-                <Camera className="size-3" />
-                {t('workspace.computer.captureFrame')}
-              </Button>
+                className="relative h-full w-full overflow-hidden"
+              />
+
+              {!isTerminal && (
+                <LiveActionHUD action={liveAction} humanControlActive={humanControlActive} />
+              )}
+
+              {connState === 'failed' && !isTerminal && hasFrameSlot && (
+                <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 -translate-x-1/2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="secondary"
+                    className="h-7 gap-1.5 px-3 text-[10.5px] shadow-lg"
+                    onClick={() => {
+                      onDisconnectConnection();
+                      onCaptureFrame();
+                    }}
+                  >
+                    <Camera className="size-3" />
+                    {t('workspace.computer.captureFrame')}
+                  </Button>
+                </div>
+              )}
             </div>
+          </div>
+
+          {!isTerminal && (
+            <ActivityStageOverlay
+              activity={liveOverlayData}
+              alwaysVisible={!humanControlActive}
+              logEntries={liveLogEntries}
+              suppressed={humanControlActive}
+              mode="live"
+              onOpenFile={onOpenFile}
+            />
           )}
 
           {!isTerminal && isControl && showTextBar && (
@@ -543,6 +561,7 @@ export function ComputerLiveViewer({
             </form>
           )}
 
+          {(isControl || isTerminal) && (
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-800/80 bg-zinc-900/85 px-3 py-1.5 text-[10px]">
             <span className={cn('truncate', isControl ? 'text-amber-300' : 'text-zinc-400')}>
               {isTerminal
@@ -570,6 +589,7 @@ export function ComputerLiveViewer({
               {protocolBadgeLabel}
             </span>
           </div>
+          )}
         </div>
       </div>
     );
@@ -583,14 +603,15 @@ export function ComputerLiveViewer({
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/70 px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
+      {!hideHeader && (
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/85 px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px]">
           <Radio className={cn('size-3', autoRefreshFrame && !humanControlActive ? 'animate-pulse text-emerald-400' : 'text-emerald-500/80')} />
-          <span className="truncate font-medium text-zinc-200">
+          <span className="truncate font-semibold text-zinc-100">
             {surfaceLabel || t('workspace.computer.liveScreenTitle')}
           </span>
           {latestFrame?.width && latestFrame?.height ? (
-            <span className="font-mono text-[10px] text-zinc-400">
+            <span className="font-mono text-[9.5px] text-zinc-400">
               {latestFrame.width}×{latestFrame.height}
             </span>
           ) : null}
@@ -620,6 +641,7 @@ export function ComputerLiveViewer({
           </div>
         )}
       </div>
+      )}
 
       {frameUrl ? (
         <div
@@ -635,9 +657,10 @@ export function ComputerLiveViewer({
               onFrameInput({ kind: 'key', text: e.key });
             }
           }}
-          className="relative flex min-h-0 flex-1 flex-col bg-black focus:outline-none"
+          className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 focus:outline-none"
         >
-          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          <div className="relative flex min-h-0 flex-1 flex-col p-2">
+            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
             <img
               ref={frameImgRef}
               src={frameUrl}
@@ -683,7 +706,7 @@ export function ComputerLiveViewer({
                 onFrameInput({ kind: 'wheel', x: pt.x, y: pt.y, deltaY: Math.round(e.deltaY) });
               }}
               className={cn(
-                'h-full w-full select-none object-contain',
+                'h-full w-full select-none rounded-xl object-contain',
                 humanControlActive && onFrameInput && 'cursor-default',
               )}
             />
@@ -694,7 +717,17 @@ export function ComputerLiveViewer({
                 className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 size-5 animate-ping rounded-full border-2 border-amber-400/90"
               />
             )}
+            </div>
           </div>
+          <ActivityStageOverlay
+            activity={liveOverlayData}
+            alwaysVisible={!humanControlActive}
+            logEntries={liveLogEntries}
+            suppressed={humanControlActive}
+            mode="live"
+            onOpenFile={onOpenFile}
+          />
+          {humanControlActive && (
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-800/80 bg-zinc-900/85 px-3 py-1.5 text-[10px]">
             <span className={cn('truncate', humanControlActive && onFrameInput ? 'text-amber-300' : 'text-zinc-400')}>
               {humanControlActive && onFrameInput
@@ -721,46 +754,59 @@ export function ComputerLiveViewer({
               )}
             </div>
           </div>
+          )}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <div className="flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400">
-            <TerminalIcon className="size-5" />
-          </div>
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-zinc-200">{t('workspace.computer.readyTitle')}</div>
-            <p className="max-w-[260px] text-[11px] leading-relaxed text-zinc-400">{t('workspace.computer.noFrameYet')}</p>
-          </div>
-          {(onOpenTerminal || onOpenVideo) && (
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-              {onOpenTerminal && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="secondary"
-                  className="h-7 gap-1.5 px-3 text-[11px]"
-                  disabled={busy}
-                  onClick={onOpenTerminal}
-                >
-                  <TerminalIcon className="size-3.5" />
-                  {t('workspace.computer.liveTerminal')}
-                </Button>
-              )}
-              {onOpenVideo && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="h-7 gap-1.5 border-zinc-700 bg-zinc-900 px-3 text-[11px] text-zinc-200 hover:bg-zinc-800"
-                  disabled={busy}
-                  onClick={onOpenVideo}
-                >
-                  <Video className="size-3.5" />
-                  {t('workspace.computer.liveVideo')}
-                </Button>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950">
+          <div className="flex min-h-0 flex-1 flex-col p-2">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-zinc-800/80 bg-black px-6 text-center">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-400">
+                <Monitor className="size-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-medium text-zinc-200">{t('workspace.computer.readyTitle')}</div>
+                <p className="max-w-[260px] text-[11px] leading-relaxed text-zinc-400">{t('workspace.computer.noFrameYet')}</p>
+              </div>
+              {(onOpenTerminal || onOpenVideo) && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                  {onOpenTerminal && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="secondary"
+                      className="h-7 gap-1.5 px-3 text-[11px]"
+                      disabled={busy}
+                      onClick={onOpenTerminal}
+                    >
+                      <TerminalIcon className="size-3.5" />
+                      {t('workspace.computer.liveTerminal')}
+                    </Button>
+                  )}
+                  {onOpenVideo && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      className="h-7 gap-1.5 border-zinc-700 bg-zinc-900 px-3 text-[11px] text-zinc-200 hover:bg-zinc-800"
+                      disabled={busy}
+                      onClick={onOpenVideo}
+                    >
+                      <Video className="size-3.5" />
+                      {t('workspace.computer.liveVideo')}
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
-          )}
+          </div>
+          <ActivityStageOverlay
+            activity={liveOverlayData}
+            alwaysVisible={!humanControlActive}
+            logEntries={liveLogEntries}
+            suppressed={humanControlActive}
+            mode="live"
+            onOpenFile={onOpenFile}
+          />
         </div>
       )}
     </div>

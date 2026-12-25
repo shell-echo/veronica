@@ -12101,7 +12101,7 @@ var RFB = class _RFB extends EventTargetMixin {
         Error2("Got data while disconnected");
         break;
       case "connected":
-        while (true) {
+        while (this._rfbConnectionState === "connected") {
           if (this._flushing) {
             break;
           }
@@ -13224,7 +13224,14 @@ var RFB = class _RFB extends EventTargetMixin {
       ));
     } else {
       length = Math.abs(length);
+      if (length < 4) {
+        if (length > 0) {
+          this._sock.rQskipBytes(length);
+        }
+        return this._fail("Invalid extended clipboard length: " + length);
+      }
       const flags = this._sock.rQshift32();
+      let remaining = length - 4;
       let formats = flags & 65535;
       let actions = flags & 4278190080;
       let isCaps = !!(actions & extendedClipboardActionCaps);
@@ -13235,8 +13242,14 @@ var RFB = class _RFB extends EventTargetMixin {
           let index = 1 << i;
           if (formats & index) {
             this._clipboardServerCapabilitiesFormats[index] = true;
-            this._sock.rQshift32();
+            if (remaining >= 4) {
+              this._sock.rQshift32();
+              remaining -= 4;
+            }
           }
+        }
+        if (remaining > 0) {
+          this._sock.rQskipBytes(remaining);
         }
         for (let i = 24; i <= 31; i++) {
           let index = 1 << i;
@@ -13251,6 +13264,9 @@ var RFB = class _RFB extends EventTargetMixin {
         ];
         _RFB.messages.extendedClipboardCaps(this._sock, clientActions, { extendedClipboardFormatText: 0 });
       } else if (actions === extendedClipboardActionRequest) {
+        if (remaining > 0) {
+          this._sock.rQskipBytes(remaining);
+        }
         if (this._viewOnly) {
           return true;
         }
@@ -13260,6 +13276,9 @@ var RFB = class _RFB extends EventTargetMixin {
           }
         }
       } else if (actions === extendedClipboardActionPeek) {
+        if (remaining > 0) {
+          this._sock.rQskipBytes(remaining);
+        }
         if (this._viewOnly) {
           return true;
         }
@@ -13271,6 +13290,9 @@ var RFB = class _RFB extends EventTargetMixin {
           }
         }
       } else if (actions === extendedClipboardActionNotify) {
+        if (remaining > 0) {
+          this._sock.rQskipBytes(remaining);
+        }
         if (this._viewOnly) {
           return true;
         }
@@ -13280,14 +13302,14 @@ var RFB = class _RFB extends EventTargetMixin {
           }
         }
       } else if (actions === extendedClipboardActionProvide) {
-        if (this._viewOnly) {
-          return true;
-        }
-        if (!(formats & extendedClipboardFormatText)) {
+        if (this._viewOnly || !(formats & extendedClipboardFormatText)) {
+          if (remaining > 0) {
+            this._sock.rQskipBytes(remaining);
+          }
           return true;
         }
         this._clipboardText = null;
-        let zlibStream = this._sock.rQshiftBytes(length - 4);
+        let zlibStream = this._sock.rQshiftBytes(remaining);
         let streamInflator = new Inflate();
         let textData = null;
         streamInflator.setInput(zlibStream);
@@ -13425,7 +13447,7 @@ var RFB = class _RFB extends EventTargetMixin {
       default:
         this._fail("Unexpected server message (type " + msgType + ")");
         Debug("sock.rQpeekBytes(30): " + this._sock.rQpeekBytes(30));
-        return true;
+        return false;
     }
   }
   _framebufferUpdate() {

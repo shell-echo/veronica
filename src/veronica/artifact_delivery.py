@@ -120,7 +120,7 @@ class ArtifactDelivery:
                     blobs.delete(asset['asset_id'])
                 blobs.delete(row['revision_id'])
 
-    def publish(self, path, execute, *, key, expected_sha256=None, title='', description='', turn_id='', call_id='', execution_id=''):
+    def publish(self, path, execute, *, key, expected_sha256=None, title='', description='', turn_id='', call_id='', execution_id='', previous_revision=None):
         path = output_path(path)
         if not isinstance(key, str) or not key:
             raise ValueError('invalid-idempotency-key')
@@ -131,7 +131,10 @@ class ArtifactDelivery:
         if expected_sha256 is not None and digest != expected_sha256:
             raise ValueError('source_changed')
         media, representation, resources, assets = accept(path, data, execute, self.rules)
-        payload = _digest([path, digest, title, description, expected_sha256, resources, asdict(self.rules), turn_id, call_id])
+        payload_parts = [path, digest, title, description, expected_sha256, resources, asdict(self.rules), turn_id, call_id]
+        if previous_revision is not None:
+            payload_parts.append(previous_revision)
+        payload = _digest(payload_parts)
         request = _digest([self.owner, key])
         with self.transaction() as db:
             if self.task:
@@ -156,15 +159,25 @@ class ArtifactDelivery:
                     blobs.put(asset_id, raw)
                     manifest.append(dict(asset_id=asset_id, relative=relative, media_type=mime,
                                          sha256=hashlib.sha256(raw).hexdigest(), byte_length=len(raw)))
-                candidates = db.execute('SELECT document, entry FROM deliveries WHERE json_extract(document, ?) = ? '
-                                        'ORDER BY rowid DESC', ('$.path', path))
                 prev = None
-                for doc, entry in candidates:
-                    candidate = json.loads(doc)
-                    if (entry in self.active_entries or (not turn_id and not candidate['turn_id'])
+                if previous_revision is not None:
+                    prev_row = db.execute('SELECT document, entry FROM deliveries WHERE revision=?', (previous_revision,)).fetchone()
+                    if not prev_row:
+                        raise KeyError('delivery-not-found')
+                    candidate = json.loads(prev_row[0])
+                    if not (prev_row[1] in self.active_entries or (not turn_id and not candidate['turn_id'])
                             or candidate['revision_id'] in self.pending_revisions):
-                        prev = candidate
-                        break
+                        raise PermissionError('delivery-previous-not-active')
+                    prev = candidate
+                else:
+                    candidates = db.execute('SELECT document, entry FROM deliveries WHERE json_extract(document, ?) = ? '
+                                            'ORDER BY rowid DESC', ('$.path', path))
+                    for doc, entry in candidates:
+                        candidate = json.loads(doc)
+                        if (entry in self.active_entries or (not turn_id and not candidate['turn_id'])
+                                or candidate['revision_id'] in self.pending_revisions):
+                            prev = candidate
+                            break
                 if prev and _subject(prev) != prev['subject']:
                     raise PermissionError('delivery-head-drift')
                 tenant, _, session = self.owner

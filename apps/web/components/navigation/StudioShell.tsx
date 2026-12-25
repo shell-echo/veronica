@@ -22,6 +22,8 @@ interface StudioShellProps {
   viewportLock?: boolean;
   /** Hide the top-right account trigger when the page renders UserAccountMenu in its own SidebarFooter. */
   hideHeaderAccountMenu?: boolean;
+  /** Use full-viewport shadcn/ui sidebar-08 inset layout without a global top navbar when authenticated. */
+  insetSidebar?: boolean;
   children: (ctx: {
     sessionInfo: SessionInfoResponse;
     refreshSession: () => Promise<void>;
@@ -29,7 +31,12 @@ interface StudioShellProps {
   }) => React.ReactNode;
 }
 
-export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = false, children }: StudioShellProps) {
+export function StudioShell({
+  viewportLock = false,
+  hideHeaderAccountMenu = false,
+  insetSidebar = false,
+  children,
+}: StudioShellProps) {
   const pathname = usePathname();
   const { locale, toggleLocale, t } = useI18n();
   const { theme, cycleTheme } = useTheme();
@@ -84,15 +91,18 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
   };
 
   const lockViewport = viewportLock && sessionInfo.authenticated;
+  const showTopBar = !insetSidebar;
 
   return (
     <div
       className={cn(
         'flex min-h-screen flex-col bg-background text-foreground',
         lockViewport && 'h-dvh min-h-0 overflow-hidden',
+        !showTopBar && 'bg-sidebar',
       )}
     >
-      {/* Top Bar */}
+      {/* Top Bar (shown on login screen & standalone routes without full-height sidebar-08 shell) */}
+      {showTopBar && (
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div
           className={cn(
@@ -101,7 +111,7 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-5">
-            <Link href="/workspace" className="flex shrink-0 items-center gap-2.5">
+            <Link href="/chat" className="flex shrink-0 items-center gap-2.5">
               {studioConfig.branding.logoImageUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -127,7 +137,11 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
                 <Separator orientation="vertical" className="hidden h-5 md:block" />
                 <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
                   {studioConfig.navigation.map((item) => {
-                    const active = pathname === item.href || Boolean(pathname?.startsWith(`${item.href}/`));
+                    const active =
+                      pathname === item.href ||
+                      Boolean(pathname?.startsWith(`${item.href}/`)) ||
+                      (item.id === 'workspace' &&
+                        (pathname === '/capabilities' || pathname === '/library'));
                     const allPerms = new Set([
                       ...(sessionInfo.tenantPermissions ?? []),
                       ...(sessionInfo.platformPermissions ?? []),
@@ -273,6 +287,7 @@ export function StudioShell({ viewportLock = false, hideHeaderAccountMenu = fals
           </div>
         </div>
       </header>
+      )}
 
       {/* Main Content */}
       <main className={cn('min-w-0 flex-1', lockViewport && 'flex min-h-0 flex-col overflow-hidden')}>

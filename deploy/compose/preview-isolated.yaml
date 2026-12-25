@@ -1,0 +1,156 @@
+# Veronica Preview & Edit Stack — Tier 2: Local Full Isolation Mode
+#
+# Enforces all three trust boundaries locally:
+#   Boundary 1: Veronica Control Plane (`--require-hmac`, `VERONICA_PREVIEW_WORKER_MODE=remote_required`)
+#               + Studio BFF + MinIO S3-compatible fixture
+#   Boundary 2: Stateless Cookieless Frame Site on a SEPARATE registrable HTTPS site
+#               (e.g. https://preview-frame.veronica-usercontent.test:31443 vs
+#                     https://studio.veronica.test:30443)
+#   Boundary 3: Isolated Conversion & Media Probing Worker on an internal-only Docker
+#               network (`internal: true`) with overridden ENTRYPOINT, read-only rootfs,
+#               dropped capabilities, zero storage credentials, and ephemeral per-task tmpfs.
+
+services:
+  veronica-control:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --modules-root
+      - /app/modules
+      - --require-hmac
+    networks:
+      - control_net
+      - worker_internal_net
+      - storage_fixture_net
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?VERONICA_INTERSERVICE_SECRET required}
+      VERONICA_PREVIEW_WORKER_MODE: remote_required
+      VERONICA_PREVIEW_WORKER_URL: http://veronica-preview-worker:8091
+      VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+      VERONICA_SHARED_PREVIEW_DIR: /var/lib/veronica/shared_preview
+    volumes:
+      - preview_isolated_data:/var/lib/veronica
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  veronica-web-studio:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN: ${PREVIEW_SITE_ORIGIN:-https://preview-frame.veronica-usercontent.test:31443}
+    depends_on:
+      - veronica-control
+      - veronica-cookieless-frame
+    networks:
+      - control_net
+    environment:
+      NODE_ENV: production
+      VERONICA_API_BASE_URL: http://veronica-control:8080
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?VERONICA_INTERSERVICE_SECRET required}
+      STUDIO_SESSION_SECRET: ${STUDIO_SESSION_SECRET:?STUDIO_SESSION_SECRET required}
+      NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN: ${PREVIEW_SITE_ORIGIN:-https://preview-frame.veronica-usercontent.test:31443}
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Boundary 2: Stateless Cookieless Frame Site (distinct registrable HTTPS site, zero control-plane access)
+  veronica-cookieless-frame:
+    image: node:26-alpine
+    working_dir: /srv/frame
+    command: ["node", "preview-server.ts"]
+    networks:
+      - frame_public_net
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_SITE_ORIGIN:-https://studio.veronica.test:30443}
+      PREVIEW_REQUIRE_HTTPS_STUDIO: "1"
+      PREVIEW_BIND_HOST: 0.0.0.0
+      PREVIEW_EXPECTED_HOST: ${PREVIEW_EXPECTED_HOST:-preview-frame.veronica-usercontent.test:31443}
+      PORT: "31443"
+      PREVIEW_TLS_CERT_FILE: /run/certs/preview.crt
+      PREVIEW_TLS_KEY_FILE: /run/certs/preview.key
+    volumes:
+      - ../../apps/web/scripts/preview-server.ts:/srv/frame/preview-server.ts:ro
+      - ${PREVIEW_CERTS_DIR:-./certs}:/run/certs:ro
+    ports:
+      - "127.0.0.1:31443:31443"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # Boundary 3: Isolated Conversion & Probing Worker (dedicated image with LibreOffice/Poppler/FFmpeg; zero internet)
+  veronica-preview-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.preview-worker
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - worker_internal_net
+    environment:
+      PREVIEW_WORKER_HOST: 0.0.0.0
+      PREVIEW_WORKER_PORT: "8091"
+      VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 1024m
+    security_opt:
+      - no-new-privileges:true
+
+  # Local S3-compatible Object Storage test fixture
+  minio-fixture:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    networks:
+      - storage_fixture_net
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-veronica-dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-veronica-dev-secret-key}
+    volumes:
+      - minio_fixture_data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+
+networks:
+  control_net:
+  frame_public_net:
+  worker_internal_net:
+    internal: true
+  storage_fixture_net:
+    internal: true
+
+volumes:
+  preview_isolated_data:
+  minio_fixture_data:

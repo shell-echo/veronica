@@ -16,7 +16,34 @@ export const dynamic = 'force-dynamic';
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 const MAX_PROXY_BODY_BYTES = 1024 * 1024;
+const MAX_PREVIEW_EDIT_BODY_BYTES = 2 * 1024 * 1024;
 const SAFE_HEADER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const SAFE_IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
+const SAFE_IF_MATCH_RE = /^(?:\*|(?:(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}"(?:\s*,\s*(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}")*)|[A-Za-z0-9._:~+=-]{4,256})$/;
+const SAFE_INLINE_PREVIEW_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/x-icon',
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
+  'video/quicktime',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/ogg',
+  'audio/flac',
+  'audio/mp4',
+  'audio/webm',
+  'text/plain',
+  'text/markdown',
+  'text/csv',
+  'text/tab-separated-values',
+  'application/json',
+  'application/yaml',
+]);
 
 async function handle(request: Request, context: RouteContext) {
   const guard = requireAuthenticatedRequest(request);
@@ -35,10 +62,16 @@ async function handle(request: Request, context: RouteContext) {
   const subPathWithQuery = `/${segments.map(encodeURIComponent).join('/')}${url.search}`;
 
   const method = request.method.toUpperCase();
+  const isPreviewEditRoute =
+    segments.length === 4 &&
+    segments[0] === 'preview' &&
+    segments[1] === 'descriptors' &&
+    (segments[3] === 'edit' || segments[3] === 'save-as');
+  const maxBodyBytes = isPreviewEditRoute ? MAX_PREVIEW_EDIT_BODY_BYTES : MAX_PROXY_BODY_BYTES;
   let body: unknown = undefined;
   if (!['GET', 'HEAD'].includes(method)) {
     const rawText = await request.text();
-    if (Buffer.byteLength(rawText, 'utf8') > MAX_PROXY_BODY_BYTES) {
+    if (Buffer.byteLength(rawText, 'utf8') > maxBodyBytes) {
       return Response.json({ error: 'request-body-too-large' }, { status: 413 });
     }
     if (rawText.trim()) {
@@ -81,6 +114,27 @@ async function handle(request: Request, context: RouteContext) {
     }
     extraHeaders['X-Veronica-Work-Order-Id'] = woHeader;
   }
+  const idemHeader = request.headers.get('x-veronica-idempotency-key')?.trim();
+  if (idemHeader) {
+    if (!SAFE_IDEMPOTENCY_RE.test(idemHeader)) {
+      return Response.json({ error: 'invalid-idempotency-key-header' }, { status: 400 });
+    }
+    extraHeaders['X-Veronica-Idempotency-Key'] = idemHeader;
+  }
+  const ifMatchHeader = request.headers.get('if-match')?.trim();
+  if (ifMatchHeader && segments[0] === 'preview') {
+    if (!SAFE_IF_MATCH_RE.test(ifMatchHeader)) {
+      return Response.json({ error: 'invalid-if-match-header' }, { status: 400 });
+    }
+    extraHeaders['If-Match'] = ifMatchHeader;
+  }
+
+  const isPreviewStreamRoute =
+    (method === 'GET' || method === 'HEAD') &&
+    segments[0] === 'preview' &&
+    segments[1] === 'descriptors' &&
+    ((segments.length === 4 && (segments[3] === 'content' || segments[3] === 'poster')) ||
+      (segments.length === 5 && segments[3] === 'pages'));
 
   const isBinaryComputerAsset =
     method === 'GET' &&
@@ -100,6 +154,85 @@ async function handle(request: Request, context: RouteContext) {
     segments[6] === 'video';
 
   try {
+    if (isPreviewStreamRoute) {
+      const upstreamRes = await veronicaTenantStreamRequest(
+        identity,
+        method as 'GET' | 'HEAD',
+        subPathWithQuery,
+        {
+          signal: request.signal,
+          range: request.headers.get('range'),
+          ifRange: request.headers.get('if-range'),
+          ifMatch: request.headers.get('if-match'),
+          ifNoneMatch: request.headers.get('if-none-match'),
+          accept: '*/*',
+          extraHeaders,
+        },
+      );
+      if (upstreamRes.status >= 400 && upstreamRes.status !== 416) {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore body cancel error
+        }
+        const safeErrHeaders = {
+          'Cache-Control': 'no-store, private',
+          'X-Content-Type-Options': 'nosniff',
+          'Cross-Origin-Resource-Policy': 'same-origin',
+        };
+        return method === 'HEAD'
+          ? new Response(null, { status: upstreamRes.status, headers: safeErrHeaders })
+          : Response.json({ error: 'preview-stream-unavailable' }, { status: upstreamRes.status, headers: safeErrHeaders });
+      }
+      // P0-01 Defense-in-Depth: NEVER forward untrusted HTML/SVG/XHTML/Office inline on Studio same-origin
+      const upDisp = (upstreamRes.headers.get('content-disposition') ?? '').trim().toLowerCase();
+      const upMime = (upstreamRes.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+      if (
+        (upstreamRes.status === 200 || upstreamRes.status === 206) &&
+        !upDisp.startsWith('attachment;') &&
+        upMime &&
+        !SAFE_INLINE_PREVIEW_MIMES.has(upMime)
+      ) {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return Response.json(
+          { error: 'preview-inline-media-type-blocked' },
+          {
+            status: 502,
+            headers: {
+              'Cache-Control': 'no-store, private',
+              'X-Content-Type-Options': 'nosniff',
+              'Cross-Origin-Resource-Policy': 'same-origin',
+            },
+          },
+        );
+      }
+      const outHeaders = new Headers();
+      for (const hName of [
+        'content-type',
+        'content-length',
+        'content-range',
+        'accept-ranges',
+        'etag',
+        'content-disposition',
+      ]) {
+        const val = upstreamRes.headers.get(hName);
+        if (val && !/[\r\n]/.test(val)) outHeaders.set(hName, val);
+      }
+      outHeaders.set('Cache-Control', 'no-store, private');
+      outHeaders.set('X-Content-Type-Options', 'nosniff');
+      outHeaders.set('Cross-Origin-Resource-Policy', 'same-origin');
+      return new Response(
+        method === 'HEAD' || upstreamRes.status === 416 || upstreamRes.status === 304 ? null : upstreamRes.body,
+        {
+          status: upstreamRes.status,
+          headers: outHeaders,
+        },
+      );
+    }
     if (method === 'GET' && segments[0] === 'agent' && segments[1] === 'sessions' && segments[3] === 'artifacts' &&
         ((segments.length === 6 && segments[5] === 'content') || (segments.length === 7 && segments[5] === 'assets'))) {
       const res = await veronicaTenantStreamRequest(identity, 'GET', subPathWithQuery, {
@@ -207,4 +340,6 @@ async function handle(request: Request, context: RouteContext) {
 export const GET = handle;
 export const HEAD = handle;
 export const POST = handle;
+export const PUT = handle;
+export const PATCH = handle;
 export const DELETE = handle;

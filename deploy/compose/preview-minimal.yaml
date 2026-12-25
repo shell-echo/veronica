@@ -1,0 +1,70 @@
+# Veronica Preview & Edit Stack — Tier 1: Local Minimal Mode
+#
+# Runs Veronica control plane + Web Studio with zero heavy external conversion binaries
+# (`VERONICA_PREVIEW_WORKER_MODE=minimal_local` strictly disables host binary discovery).
+# Enforces Sig v2 HMAC authentication via `--require-hmac`.
+#
+# Usage:
+#   STUDIO_SESSION_SECRET='dev-session-secret-at-least-16-chars' \
+#   VERONICA_INTERSERVICE_SECRET='dev-interservice-secret-16-chars' \
+#   docker compose -f deploy/compose/preview-minimal.yaml up --build
+
+services:
+  veronica-control:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --modules-root
+      - /app/modules
+      - --require-hmac
+    environment:
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?VERONICA_INTERSERVICE_SECRET required}
+      VERONICA_PREVIEW_WORKER_MODE: minimal_local
+      VERONICA_SHARED_PREVIEW_DIR: /var/lib/veronica/shared_preview
+    volumes:
+      - preview_minimal_data:/var/lib/veronica
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  veronica-web-studio:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN: ""
+    depends_on:
+      - veronica-control
+    environment:
+      NODE_ENV: production
+      VERONICA_API_BASE_URL: http://veronica-control:8080
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?VERONICA_INTERSERVICE_SECRET required}
+      STUDIO_SESSION_SECRET: ${STUDIO_SESSION_SECRET:?STUDIO_SESSION_SECRET required}
+      STUDIO_ENABLE_LOCAL_DEV_AUTH: "1"
+      STUDIO_ALLOW_INSECURE_HTTP_COOKIE: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  preview_minimal_data:

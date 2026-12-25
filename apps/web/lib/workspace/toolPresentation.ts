@@ -137,7 +137,7 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
     case 'activate_skill':
       return isZh ? '加载技能规范' : 'Activate Skill';
     case 'artifact_lookup':
-      return isZh ? '检索历史制品' : 'Lookup Artifact';
+      return isZh ? '检索历史产物' : 'Lookup Artifact';
     case 'sandbox_view_image':
       return isZh ? '检查视觉截图' : 'Inspect Screenshot';
     case 'ask_clarification':
@@ -535,6 +535,26 @@ export function formatToolResultHuman(
     };
   }
 
+  if (toolName === 'ask_clarification') {
+    const q =
+      obj.questions && typeof obj.questions === 'object' && !Array.isArray(obj.questions)
+        ? (obj.questions as Record<string, unknown>)
+        : null;
+    const count = q ? Object.values(q).filter((v) => typeof v === 'string' && v.trim()).length : 0;
+    return {
+      status: 'success',
+      summary: isZh
+        ? `等待确认 ${count || 3} 项任务细节`
+        : `Waiting to confirm ${count || 3} task details`,
+      detailText: q
+        ? Object.entries(q)
+            .filter(([, v]) => typeof v === 'string' && v.trim())
+            .map(([k, v]) => `${k}: ${String(v).trim()}`)
+            .join('\n')
+        : undefined,
+    };
+  }
+
   if (!ok) {
     const errText = typeof obj.error === 'string' ? obj.error : isZh ? '工具调用失败' : 'Tool call failed';
     return {
@@ -559,6 +579,34 @@ export function formatToolResultHuman(
     summary: conciseFields.length > 0 ? conciseFields.join(' · ') : isZh ? '执行完成' : 'Completed',
     detailText: JSON.stringify(obj, null, 2),
   };
+}
+
+export interface ClarificationPromptState {
+  goal: string;
+  audience: string;
+  format: string;
+}
+
+export function extractClarificationFromSteps(steps: ExecutionStepItem[]): ClarificationPromptState | null {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const step = steps[i];
+    if (step.toolName !== 'ask_clarification' || step.status === 'error') continue;
+    const raw = step.rawPayload;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const q =
+      rec.questions && typeof rec.questions === 'object' && !Array.isArray(rec.questions)
+        ? (rec.questions as Record<string, unknown>)
+        : null;
+    if (!q) continue;
+    const goal = typeof q.goal === 'string' ? q.goal.trim() : '';
+    const audience = typeof q.audience === 'string' ? q.audience.trim() : '';
+    const format = typeof q.format === 'string' ? q.format.trim() : '';
+    if (goal || audience || format) {
+      return { goal, audience, format };
+    }
+  }
+  return null;
 }
 
 export function extractPlanFromSteps(steps: ExecutionStepItem[]): TurnPlanState | null {

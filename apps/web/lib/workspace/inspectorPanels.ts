@@ -178,6 +178,10 @@ export type WorkspaceInspectorTabId = BuiltinInspectorTabId | `panel:${string}`;
 
 export interface WorkspaceInspectorLayout {
   sandboxAllowed: boolean;
+  /** True when tenant/app policy + RBAC allow opening a Sandbox view on demand. */
+  sandboxCapable: boolean;
+  /** True when tenant/app policy + RBAC allow computer observation / screen replay on demand. */
+  capableScreen: boolean;
   canMountScreen: boolean;
   canMountFiles: boolean;
   canMountSandbox: boolean;
@@ -189,11 +193,14 @@ export interface WorkspaceInspectorLayout {
 
 /**
  * Derive Workspace Canvas tabs, default selection, and Sandbox mount permissions strictly
- * from server-authoritative `CapabilityUiPolicy` + RBAC + authorized extension panels.
+ * from server-authoritative `CapabilityUiPolicy` + RBAC + authorized extension panels + on-demand usage.
  *
  * Fail-closed invariants:
  *  - While policy is loading or errored, Sandbox tabs and panels NEVER mount.
  *  - Zero-sandbox tenants/apps get a neutral Workspace Canvas (`Artifacts · Tools · Tree` + primary plugins).
+ *  - Even when Sandbox is entitled, when `sandboxDemanded` is `false` (no active sandbox session,
+ *    no sandbox tool activity, no sandbox-requiring skill, and not explicitly opened), Sandbox tabs
+ *    stay hidden so the right sidebar remains a clean, extensible capability canvas.
  *  - Files-only sandboxes never mount `screen` or trigger Computer observation polling.
  */
 export function resolveWorkspaceInspectorLayout(params: {
@@ -202,6 +209,10 @@ export function resolveWorkspaceInspectorLayout(params: {
   authorizedPluginPanels: readonly WorkspaceInspectorPanel[];
   canObserveSandbox?: boolean;
   canUseSandboxFiles?: boolean;
+  /** Whether the active conversation/skill/user explicitly demands a Sandbox view (defaults to true). */
+  sandboxDemanded?: boolean;
+  /** Optional minimal intent context: panels declaring `match()` promote to primaryTabs only when matched (> 0). */
+  matchContext?: WorkspaceInspectorMatchContext;
 }): WorkspaceInspectorLayout {
   const {
     policyStatus,
@@ -209,27 +220,44 @@ export function resolveWorkspaceInspectorLayout(params: {
     authorizedPluginPanels,
     canObserveSandbox = true,
     canUseSandboxFiles = true,
+    sandboxDemanded = true,
+    matchContext,
   } = params;
 
   const isReady = policyStatus === 'ready' && uiPolicy !== null;
   const sandboxAllowed = isReady && (!uiPolicy.enforced || uiPolicy.sandbox_enabled === true);
   const profiles = new Set(uiPolicy?.allowed_sandbox_profiles ?? []);
 
-  const canMountScreen =
+  const capableScreen =
     sandboxAllowed &&
     canObserveSandbox &&
     (!uiPolicy.enforced || profiles.has(SANDBOX_OBSERVATION_PROFILE_REF));
-  const canMountFiles =
+  const capableFiles =
     sandboxAllowed &&
     canUseSandboxFiles &&
     (!uiPolicy.enforced || profiles.has(SANDBOX_FILES_PROFILE_REF));
+  const sandboxCapable = capableScreen || capableFiles;
+
+  const canMountScreen = capableScreen && sandboxDemanded;
+  const canMountFiles = capableFiles && sandboxDemanded;
   const canMountSandbox = canMountScreen || canMountFiles;
 
+  const isPanelPromotedToPrimary = (panel: WorkspaceInspectorPanel): boolean => {
+    if (panel.placement !== 'primary') return false;
+    if (typeof panel.match !== 'function' || !matchContext) return true;
+    try {
+      const score = panel.match(matchContext);
+      return typeof score === 'number' && Number.isFinite(score) && score > 0;
+    } catch {
+      return false;
+    }
+  };
+
   const primaryPlugins: WorkspaceInspectorTabId[] = authorizedPluginPanels
-    .filter((p) => p.placement === 'primary')
+    .filter((p) => isPanelPromotedToPrimary(p))
     .map((p) => `panel:${p.id}` as WorkspaceInspectorTabId);
   const overflowPlugins: WorkspaceInspectorTabId[] = authorizedPluginPanels
-    .filter((p) => p.placement !== 'primary')
+    .filter((p) => !isPanelPromotedToPrimary(p))
     .map((p) => `panel:${p.id}` as WorkspaceInspectorTabId);
 
   let primaryTabs: WorkspaceInspectorTabId[];
@@ -256,6 +284,8 @@ export function resolveWorkspaceInspectorLayout(params: {
 
   return {
     sandboxAllowed,
+    sandboxCapable,
+    capableScreen,
     canMountScreen,
     canMountFiles,
     canMountSandbox,

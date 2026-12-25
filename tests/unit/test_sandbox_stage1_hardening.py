@@ -91,7 +91,15 @@ class _FakeSandboxProvider:
             raise SandboxBoundaryError(404, 'sandbox-workspace-not-found')
         return {'path': path, 'content': 'hello'}
 
-    def write_workspace_file(self, workspace_id: str, path: str, content: bytes) -> dict:
+    def write_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        content: bytes,
+        *,
+        expected_version_token=None,
+        create_only: bool = False,
+    ) -> dict:
         if workspace_id not in self.workspaces:
             raise SandboxBoundaryError(404, 'sandbox-workspace-not-found')
         return {'path': path, 'bytes_written': len(content)}

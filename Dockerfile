@@ -24,8 +24,8 @@ COPY extensions/skills /app/extensions/skills
 COPY plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md /app/plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md
 
 RUN useradd --create-home --uid 10001 veronica \
-    && mkdir -p /var/lib/veronica /etc/veronica \
-    && chown -R veronica:veronica /var/lib/veronica
+    && mkdir -p /var/lib/veronica /etc/veronica /mnt/shared-preview \
+    && chown -R veronica:veronica /var/lib/veronica /mnt/shared-preview
 
 USER veronica
 

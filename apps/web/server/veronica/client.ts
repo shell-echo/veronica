@@ -168,6 +168,9 @@ export async function veronicaTenantStreamRequest(
     signal?: AbortSignal;
     range?: string | null;
     ifRange?: string | null;
+    ifMatch?: string | null;
+    ifNoneMatch?: string | null;
+    accept?: string;
     extraHeaders?: Record<string, string>;
   },
 ): Promise<Response> {
@@ -186,6 +189,12 @@ export async function veronicaTenantStreamRequest(
     'X-Veronica-Tenant-Id': identity.tenantId,
     'X-Veronica-Principal-Id': identity.principalId,
   };
+  // Bind range & precondition headers BEFORE Sig v2 signing so intermediaries cannot tamper with them
+  if (options?.range) boundHeaders.Range = options.range.trim();
+  if (options?.ifRange) boundHeaders['If-Range'] = options.ifRange.trim();
+  if (options?.ifMatch) boundHeaders['If-Match'] = options.ifMatch.trim();
+  if (options?.ifNoneMatch) boundHeaders['If-None-Match'] = options.ifNoneMatch.trim();
+
   const signedHeaders = signVeronicaV2Headers(getSigner(), {
     method,
     path: upstreamPath,
@@ -195,11 +204,9 @@ export async function veronicaTenantStreamRequest(
 
   const headers: Record<string, string> = {
     ...signedHeaders,
-    Accept: 'video/webm, application/octet-stream, application/json',
+    Accept: options?.accept || 'video/webm, application/octet-stream, application/json',
     'Accept-Encoding': 'identity',
   };
-  if (options?.range) headers.Range = options.range;
-  if (options?.ifRange) headers['If-Range'] = options.ifRange;
 
   return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
     method,

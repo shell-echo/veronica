@@ -22,7 +22,18 @@ import {
   type ActivitySurface,
   type ReplaySpeed,
 } from '@/lib/workspace/visualSession';
-import { ActivityStageOverlay, type ActivityOverlayData } from './ActivityStageOverlay';
+import {
+  ActivityStageOverlay,
+  type ActivityOverlayData,
+  type ActivityTerminalLogEntry,
+} from './ActivityStageOverlay';
+import {
+  ReplayScrubberBar,
+  ReplaySpeedMenu,
+  type ScrubberHoverPreview,
+  type ScrubberTaskNotch,
+} from './ReplayScrubberBar';
+import type { TaskTimelineMarker } from '@/lib/workspace/turnScope';
 
 export interface ReplayVideoSegment {
   kind: 'video';
@@ -52,6 +63,7 @@ export type ReplaySegment = ReplayVideoSegment | ReplayGapSegment;
 
 export interface ReplayChapter {
   event_id: string;
+  call_id?: string;
   seq: number;
   recording_id: string;
   offset_ms: number;
@@ -83,6 +95,25 @@ export interface ComputerReplayManifest {
   chapters: ReplayChapter[];
 }
 
+export interface VideoReplayHeaderMeta {
+  title: string;
+  surface: ActivitySurface;
+  clockText: string;
+  resolutionText?: string;
+}
+
+export interface VideoReplaySeekRequest {
+  offsetMs: number;
+  autoPlay: boolean;
+  seq: number;
+}
+
+export interface VideoReplayRange {
+  startMs: number;
+  endMs: number;
+  label: string;
+}
+
 export interface VideoReplayPlayerProps {
   manifest: ComputerReplayManifest;
   onReturnToLive: () => void;
@@ -92,6 +123,20 @@ export interface VideoReplayPlayerProps {
   autoPlay?: boolean;
   /** Inherit the selected replay speed from the outer scrubber bar. */
   initialSpeed?: ReplaySpeed;
+  /** Omit the internal top bar when the parent renders a unified single-row Manus-style status header. */
+  hideHeader?: boolean;
+  /** Report current chapter title, surface, and clock to the parent header. */
+  onHeaderMetaChange?: (meta: VideoReplayHeaderMeta) => void;
+  /** External single-consumption seek request (e.g. clicking a step or task replay). */
+  seekRequest?: VideoReplaySeekRequest | null;
+  /** Optional bounded task replay range [startMs, endMs]; playback stops cleanly at endMs. */
+  playbackRange?: VideoReplayRange | null;
+  /** Called when user manually scrubs outside the bounded task range or clears range mode. */
+  onClearPlaybackRange?: () => void;
+  /** Optional ordered per-turn markers rendered as crisp task dividers on the scrubber. */
+  taskMarkers?: readonly TaskTimelineMarker[];
+  /** Optional map of event_id -> closest preceding snapshot asset_id for hover previews. */
+  snapshotAssetByEventId?: Readonly<Record<string, string>>;
 }
 
 function resolveChapterSurface(ch: ReplayChapter): ActivitySurface {
@@ -172,6 +217,13 @@ export function VideoReplayPlayer({
   initialOffsetMs = 0,
   autoPlay = false,
   initialSpeed = 1,
+  hideHeader = false,
+  onHeaderMetaChange,
+  seekRequest = null,
+  playbackRange = null,
+  onClearPlaybackRange,
+  taskMarkers = [],
+  snapshotAssetByEventId,
 }: VideoReplayPlayerProps) {
   const { locale, t } = useI18n();
   const isZh = locale === 'zh-CN';
@@ -192,6 +244,9 @@ export function VideoReplayPlayer({
   const speedRef = useRef<ReplaySpeed>(initialSpeed);
   const manifestSegmentsRef = useRef<ReplaySegment[]>(manifest.segments);
   manifestSegmentsRef.current = manifest.segments;
+  const playbackRangeRef = useRef<VideoReplayRange | null>(playbackRange);
+  playbackRangeRef.current = playbackRange;
+  const lastConsumedSeekSeqRef = useRef<number>(0);
 
   const [segIdx, setSegIdx] = useState<number>(initialSegIdx);
   const [positionMs, setPositionMs] = useState<number>(initialOffsetMs);
@@ -218,6 +273,43 @@ export function VideoReplayPlayer({
     : isZh
       ? '任务连续录屏回放'
       : 'Continuous Task Recording';
+
+  const clockText = `${formatClock(positionMs)} / ${formatClock(totalDurationMs)}`;
+  const resolutionText =
+    activeSeg?.kind === 'video' && activeSeg.width && activeSeg.height
+      ? `${activeSeg.width}×${activeSeg.height}`
+      : undefined;
+
+  useEffect(() => {
+    onHeaderMetaChange?.({
+      title: activeChapterTitle,
+      surface: activeChapterSurface,
+      clockText,
+      resolutionText,
+    });
+  }, [onHeaderMetaChange, activeChapterTitle, activeChapterSurface, clockText, resolutionText]);
+
+  const replayLogEntries = useMemo<ActivityTerminalLogEntry[]>(() => {
+    const reached = manifest.chapters.filter((ch) => ch.offset_ms <= positionMs + 150);
+    return reached.slice(-24).map((ch) => {
+      const surface = resolveChapterSurface(ch);
+      const isCurrent = activeChapter?.event_id === ch.event_id;
+      const title = formatReplayChapterTitle(ch, locale);
+      const detail = ch.command
+        ? `$ ${ch.command}`
+        : ch.path
+          ? `${title} (${ch.path})`
+          : title;
+      return {
+        id: `${ch.event_id}-${ch.offset_ms}`,
+        timeLabel: formatClock(ch.offset_ms),
+        tag: surface,
+        text: detail,
+        isActive: isCurrent,
+        isError: ch.status === 'failed' || (typeof ch.exit_code === 'number' && ch.exit_code !== 0),
+      };
+    });
+  }, [manifest.chapters, positionMs, activeChapter, locale]);
 
   // Smoothly activate the translucent Shell / Code / File stage overlay only while the playback
   // cursor is inside a non-browser chapter's active window (gracefully fading back to full Chrome video after).
@@ -260,10 +352,47 @@ export function VideoReplayPlayer({
     let rafId = 0;
     let cancelled = false;
 
+    const stopRaf = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const syncFromVideo = () => {
-      if (cancelled) return;
-      const localMs = Math.max(0, Math.round((v.currentTime || 0) * 1000));
-      setPositionMs(Math.min(totalDurationMs, activeSegStartMs + localMs));
+      if (cancelled || v.seeking) return;
+      const localMs = Math.max(0, (v.currentTime || 0) * 1000);
+      const nextGlobalMs = Math.min(totalDurationMs, activeSegStartMs + localMs);
+      const range = playbackRangeRef.current;
+      if (range && nextGlobalMs >= range.endMs - 60) {
+        pendingSeekRef.current = null;
+        stopRaf();
+        if (!v.paused) {
+          v.pause();
+        }
+        setPlaying(false);
+        setBuffering(false);
+        setPositionMs(Math.min(totalDurationMs, range.endMs));
+        return;
+      }
+      setPositionMs((prev) => (Math.abs(prev - nextGlobalMs) < 0.5 ? prev : nextGlobalMs));
+    };
+
+    const startRaf = () => {
+      if (cancelled || rafId || v.paused || v.ended) return;
+      const tick = () => {
+        if (cancelled || v.paused || v.ended) {
+          rafId = 0;
+          return;
+        }
+        syncFromVideo();
+        if (!cancelled && !v.paused && !v.ended) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+        }
+      };
+      rafId = window.requestAnimationFrame(tick);
     };
 
     const flushPendingSeekAndPlay = () => {
@@ -272,10 +401,17 @@ export function VideoReplayPlayer({
       pendingSeekRef.current = null;
       const maxSec =
         Number.isFinite(v.duration) && v.duration > 0 ? v.duration : activeSegDurationMs / 1000;
-      if (pending.localSec > 0.01) {
-        v.currentTime = Math.max(0, Math.min(pending.localSec, maxSec));
+      const range = playbackRangeRef.current;
+      let targetLocalSec = Math.max(0, Math.min(pending.localSec, maxSec));
+      if (range) {
+        const rangeEndLocalSec = Math.max(0, (range.endMs - activeSegStartMs) / 1000);
+        targetLocalSec = Math.min(targetLocalSec, rangeEndLocalSec);
       }
-      if (pending.autoPlay) {
+      if (targetLocalSec > 0.01 || Math.abs((v.currentTime || 0) - targetLocalSec) > 0.05) {
+        v.currentTime = targetLocalSec;
+      }
+      const targetGlobalMs = activeSegStartMs + Math.round(targetLocalSec * 1000);
+      if (pending.autoPlay && (!range || targetGlobalMs < range.endMs - 80)) {
         setPlaying(true);
         void v.play().catch(() => {
           if (!cancelled) {
@@ -283,17 +419,30 @@ export function VideoReplayPlayer({
             setBuffering(false);
           }
         });
+      } else {
+        setPlaying(false);
+        setBuffering(false);
       }
     };
 
     const onTimeUpdate = () => syncFromVideo();
-    const onSeeked = () => syncFromVideo();
-    const onPlay = () => setPlaying(true);
+    const onSeeked = () => {
+      syncFromVideo();
+      if (!v.paused && !v.ended) {
+        startRaf();
+      }
+    };
+    const onPlay = () => {
+      setPlaying(true);
+      startRaf();
+    };
     const onPlaying = () => {
       setPlaying(true);
       setBuffering(false);
+      startRaf();
     };
     const onWaiting = () => {
+      stopRaf();
       if (!v.paused) setBuffering(true);
     };
     const onCanPlay = () => {
@@ -301,17 +450,26 @@ export function VideoReplayPlayer({
       flushPendingSeekAndPlay();
     };
     const onPause = () => {
+      stopRaf();
       setPlaying(false);
       setBuffering(false);
     };
     const onEnded = () => {
+      stopRaf();
       setBuffering(false);
       const segs = manifestSegmentsRef.current;
+      const range = playbackRangeRef.current;
       const nextIdx = segIdx + 1;
-      if (nextIdx < segs.length) {
+      const nextSeg = nextIdx < segs.length ? segs[nextIdx] : null;
+      if (range && (!nextSeg || nextSeg.start_ms >= range.endMs - 60)) {
+        pendingSeekRef.current = null;
+        setPlaying(false);
+        setPositionMs(Math.min(totalDurationMs, range.endMs));
+        return;
+      }
+      if (nextSeg) {
         setSegIdx(nextIdx);
-        const nextSeg = segs[nextIdx];
-        if (nextSeg && nextSeg.kind === 'video') {
+        if (nextSeg.kind === 'video') {
           pendingSeekRef.current = { localSec: 0, autoPlay: true };
         }
       } else {
@@ -325,6 +483,7 @@ export function VideoReplayPlayer({
       flushPendingSeekAndPlay();
     };
     const onError = () => {
+      stopRaf();
       setVideoErr(isZh ? '视频片段加载失败，请重试或切换时间线查看' : 'Failed to load video segment');
       setPlaying(false);
       setBuffering(false);
@@ -359,27 +518,14 @@ export function VideoReplayPlayer({
       }
     }
 
-    // Use requestVideoFrameCallback when available for smooth frame-accurate scrubber sync
-    const vWithRvfc = v as unknown as {
-      requestVideoFrameCallback?: (cb: () => void) => number;
-      cancelVideoFrameCallback?: (id: number) => void;
-    };
-    const rvfc = typeof vWithRvfc.requestVideoFrameCallback === 'function' ? vWithRvfc.requestVideoFrameCallback : null;
-    const cancelRvfc =
-      typeof vWithRvfc.cancelVideoFrameCallback === 'function' ? vWithRvfc.cancelVideoFrameCallback : null;
-
-    const scheduleFrame = () => {
-      if (cancelled || !rvfc) return;
-      rafId = rvfc.call(v, () => {
-        syncFromVideo();
-        scheduleFrame();
-      });
-    };
-    if (rvfc) scheduleFrame();
+    // Start 60fps animation clock immediately if video is already playing
+    if (!v.paused && !v.ended) {
+      startRaf();
+    }
 
     return () => {
       cancelled = true;
-      if (rafId && cancelRvfc) cancelRvfc.call(v, rafId);
+      stopRaf();
       v.removeEventListener('timeupdate', onTimeUpdate);
       v.removeEventListener('seeked', onSeeked);
       v.removeEventListener('play', onPlay);
@@ -410,9 +556,16 @@ export function VideoReplayPlayer({
       const localSec = Math.max(0, (clamped - targetSeg.start_ms) / 1000);
       const shouldPlay = keepPlaying ?? playing;
       if (foundIdx === segIdx && videoRef.current && videoRef.current.readyState >= 1) {
-        videoRef.current.currentTime = localSec;
+        const v = videoRef.current;
+        if (Math.abs((v.currentTime || 0) - localSec) > 0.02) {
+          v.currentTime = localSec;
+        }
         if (shouldPlay) {
-          void videoRef.current.play().catch(() => setPlaying(false));
+          setPlaying(true);
+          void v.play().catch(() => setPlaying(false));
+        } else {
+          v.pause();
+          setPlaying(false);
         }
       } else {
         pendingSeekRef.current = { localSec, autoPlay: shouldPlay };
@@ -422,11 +575,24 @@ export function VideoReplayPlayer({
     [manifest.segments, totalDurationMs, segIdx, playing],
   );
 
+  // Consume external single-shot seek requests (e.g. clicking a step or per-turn Replay button)
+  useEffect(() => {
+    if (!seekRequest || seekRequest.seq === lastConsumedSeekSeqRef.current) return;
+    lastConsumedSeekSeqRef.current = seekRequest.seq;
+    seekToGlobalMs(seekRequest.offsetMs, seekRequest.autoPlay);
+  }, [seekRequest, seekToGlobalMs]);
+
   const handleTogglePlay = () => {
     if (!activeSeg) return;
+    const range = playbackRangeRef.current;
     if (activeSeg.kind === 'gap') {
-      // Skip privacy gap directly to next video segment
+      // Skip privacy gap directly to next video segment unless it crosses playbackRange.endMs
       const nextVideoIdx = manifest.segments.findIndex((s, i) => i > segIdx && s.kind === 'video');
+      const nextVideoSeg = nextVideoIdx >= 0 ? manifest.segments[nextVideoIdx] : null;
+      if (range && (!nextVideoSeg || nextVideoSeg.start_ms >= range.endMs - 60)) {
+        seekToGlobalMs(range.startMs, true);
+        return;
+      }
       if (nextVideoIdx >= 0) {
         pendingSeekRef.current = { localSec: 0, autoPlay: true };
         setSegIdx(nextVideoIdx);
@@ -440,8 +606,10 @@ export function VideoReplayPlayer({
       setBuffering(false);
       v.pause();
     } else {
-      if (positionMs >= totalDurationMs - 200) {
-        seekToGlobalMs(0, true);
+      const boundEnd = range ? range.endMs : totalDurationMs;
+      const boundStart = range ? range.startMs : 0;
+      if (positionMs >= boundEnd - 200 || (range && positionMs < boundStart - 100)) {
+        seekToGlobalMs(boundStart, true);
       } else {
         setPlaying(true);
         void v.play().catch(() => {
@@ -451,6 +619,53 @@ export function VideoReplayPlayer({
       }
     }
   };
+
+  const scrubberTaskNotches = useMemo<ScrubberTaskNotch[]>(() => {
+    const notches: ScrubberTaskNotch[] = [];
+    for (const m of taskMarkers) {
+      if (m.startMs === null) continue;
+      notches.push({
+        id: `task-notch-${m.turnNumber}-${m.startMs}`,
+        position: m.startMs,
+        label: m.label,
+        shortLabel: m.shortLabel,
+      });
+    }
+    return notches;
+  }, [taskMarkers]);
+
+  const resolveHoverPreview = useCallback(
+    (hoverMs: number): ScrubberHoverPreview | null => {
+      const ch = findActiveChapter(manifest.chapters, hoverMs);
+      const matchedTask = taskMarkers.find(
+        (m) => m.startMs !== null && m.endMs !== null && hoverMs >= m.startMs - 400 && hoverMs <= m.endMs + 400,
+      );
+      let assetId = ch?.asset_id || (ch?.event_id ? snapshotAssetByEventId?.[ch.event_id] : '') || '';
+      if (!assetId && ch) {
+        const chIdx = manifest.chapters.findIndex((c) => c.event_id === ch.event_id);
+        for (let i = chIdx; i >= 0; i -= 1) {
+          const cand = manifest.chapters[i];
+          const aid = cand.asset_id || (cand.event_id ? snapshotAssetByEventId?.[cand.event_id] : '') || '';
+          if (aid) {
+            assetId = aid;
+            break;
+          }
+        }
+      }
+      const snapshotUrl =
+        assetId && manifest.session_id
+          ? `/api/tenant/agent/sessions/${encodeURIComponent(manifest.session_id)}/computer/assets/${encodeURIComponent(assetId)}`
+          : null;
+      return {
+        timeLabel: formatClock(hoverMs),
+        title: ch ? formatReplayChapterTitle(ch, locale) : isZh ? '任务录屏' : 'Task recording',
+        taskLabel: matchedTask?.shortLabel,
+        snapshotUrl,
+        commandSnippet: ch?.command || (ch?.path ? `file ${ch.path}` : null),
+      };
+    },
+    [manifest.chapters, manifest.session_id, taskMarkers, snapshotAssetByEventId, locale, isZh],
+  );
 
   const handleStepChapter = (delta: -1 | 1) => {
     if (manifest.chapters.length === 0) return;
@@ -467,7 +682,8 @@ export function VideoReplayPlayer({
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-100"
       data-testid="video-replay-player"
     >
-      {/* Top Replay Header */}
+      {/* Top Replay Header (omitted when parent owns the unified Row 2 status bar) */}
+      {!hideHeader && (
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/85 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
           <Badge variant="warning" className="h-4 gap-1 px-1.5 text-[9px]">
@@ -481,19 +697,15 @@ export function VideoReplayPlayer({
           <span className="truncate font-medium text-zinc-100">{activeChapterTitle}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] text-zinc-400">
-          {activeSeg?.kind === 'video' && activeSeg.width && activeSeg.height ? (
-            <span>
-              {activeSeg.width}×{activeSeg.height}
-            </span>
-          ) : null}
-          <span>
-            {formatClock(positionMs)} / {formatClock(totalDurationMs)}
-          </span>
+          {resolutionText ? <span>{resolutionText}</span> : null}
+          <span>{clockText}</span>
         </div>
       </div>
+      )}
 
       {/* Main Video Stage or Privacy Gap Interstitial */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center bg-black">
+      <div className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 p-2">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
         {activeSeg?.kind === 'video' ? (
           <video
             key={activeSeg.recording_id}
@@ -503,7 +715,7 @@ export function VideoReplayPlayer({
             playsInline
             muted
             onClick={handleTogglePlay}
-            className="h-full w-full cursor-pointer object-contain"
+            className="h-full w-full cursor-pointer rounded-xl object-contain"
             data-testid="video-replay-element"
           />
         ) : activeSeg?.kind === 'gap' ? (
@@ -535,21 +747,17 @@ export function VideoReplayPlayer({
             {videoErr}
           </div>
         )}
-
-        {/* Seamless Shell / Python / File Stage Overlay synchronized to video.currentTime */}
-        <ActivityStageOverlay activity={activeOverlayData} mode="replay" onOpenFile={onOpenFile} />
-
-        {/* Synced Chapter Overlay Pill (shown during Browser/Desktop segments when full overlay is not open) */}
-        {activeSeg?.kind === 'video' && activeChapter && !activeOverlayData && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center">
-            <div className="inline-flex max-w-[90%] items-center gap-1.5 rounded-full border border-zinc-700/70 bg-zinc-950/82 px-3 py-1 text-[11px] text-zinc-100 shadow-lg backdrop-blur-md">
-              <span className={cn('size-1.5 shrink-0 rounded-full', surfaceDotClass(activeChapterSurface))} />
-              <span className="font-mono text-[10px] text-sky-400">{formatClock(activeChapter.offset_ms)}</span>
-              <span className="truncate">{activeChapterTitle}</span>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
+
+      {/* Persistent Docked Bottom Terminal Panel synchronized to video.currentTime (never obscures video or jumps height) */}
+      <ActivityStageOverlay
+        activity={activeOverlayData}
+        alwaysVisible
+        logEntries={replayLogEntries}
+        mode="replay"
+        onOpenFile={onOpenFile}
+      />
 
       {/* Expandable Chapter List */}
       {showChapters && manifest.chapters.length > 0 && (
@@ -620,70 +828,32 @@ export function VideoReplayPlayer({
             <SkipForward className="size-3" />
           </Button>
 
-          <button
-            type="button"
-            onClick={() => {
-              const speeds: ReplaySpeed[] = [1, 1.5, 2, 4];
-              setSpeed((cur) => speeds[(speeds.indexOf(cur) + 1) % speeds.length] ?? 1);
-            }}
-            className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded px-1 font-mono text-[10px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
-            data-testid="video-replay-speed-btn"
-          >
-            {speed}x
-          </button>
+          <ReplaySpeedMenu
+            speed={speed}
+            onChange={setSpeed}
+            locale={locale}
+            testId="video-replay-speed-btn"
+          />
 
-          {/* Progress Scrubber with Color-Coded Activity Bands & Chapter Dots */}
-          <div className="relative flex min-w-0 flex-1 items-center">
-            {/* Subtle multi-surface activity bands (Sky=Browser, Emerald=Shell, Violet=Python, Amber=File) */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-zinc-800/90"
-            >
-              {manifest.chapters.slice(0, 40).map((ch) => {
-                const startPct = Math.max(0, Math.min(100, (ch.offset_ms / totalDurationMs) * 100));
-                const endMs = Math.max(ch.offset_ms + 300, ch.end_offset_ms ?? ch.offset_ms + 800);
-                const widthPct = Math.max(0.8, Math.min(100 - startPct, ((endMs - ch.offset_ms) / totalDurationMs) * 100));
-                const chSurface = resolveChapterSurface(ch);
-                return (
-                  <span
-                    key={`band-${ch.event_id}-${ch.offset_ms}`}
-                    style={{ left: `${startPct}%`, width: `${widthPct}%` }}
-                    className={cn('absolute inset-y-0', surfaceBandClass(chSurface))}
-                  />
-                );
-              })}
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={totalDurationMs}
-              step={100}
-              value={Math.min(positionMs, totalDurationMs)}
-              onChange={(e) => seekToGlobalMs(Number(e.target.value))}
-              className="relative z-10 h-1.5 w-full cursor-pointer accent-sky-400"
-              data-testid="video-replay-scrubber"
-            />
-            {manifest.chapters.slice(0, 30).map((ch) => {
-              const leftPct = Math.max(0, Math.min(100, (ch.offset_ms / totalDurationMs) * 100));
-              const chSurface = resolveChapterSurface(ch);
-              const chTitle = formatReplayChapterTitle(ch, locale);
-              return (
-                <button
-                  key={`dot-${ch.event_id}-${ch.offset_ms}`}
-                  type="button"
-                  onClick={() =>
-                    seekToGlobalMs(isOverlaySurface(chSurface) ? ch.offset_ms : Math.max(0, ch.offset_ms - 200))
-                  }
-                  title={`${formatClock(ch.offset_ms)} · ${chTitle}`}
-                  style={{ left: `${leftPct}%` }}
-                  className={cn(
-                    'absolute top-1/2 z-20 size-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full transition-transform hover:scale-150',
-                    surfaceDotClass(chSurface),
-                  )}
-                />
-              );
-            })}
-          </div>
+          {/* Sleek Custom Scrubber with Task Boundary Notches & Hover Snapshot Preview */}
+          <ReplayScrubberBar
+            min={0}
+            max={totalDurationMs}
+            value={Math.min(positionMs, totalDurationMs)}
+            activeRange={
+              playbackRange ? { start: playbackRange.startMs, end: playbackRange.endMs } : null
+            }
+            taskNotches={scrubberTaskNotches}
+            resolveHoverPreview={resolveHoverPreview}
+            ariaLabel={isZh ? '回放时间轴' : 'Replay timeline'}
+            testId="video-replay-scrubber"
+            onChange={(nextMs) => {
+              if (playbackRange && (nextMs < playbackRange.startMs - 250 || nextMs > playbackRange.endMs + 250)) {
+                onClearPlaybackRange?.();
+              }
+              seekToGlobalMs(nextMs);
+            }}
+          />
 
           {manifest.chapters.length > 0 && (
             <button

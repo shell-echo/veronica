@@ -1,0 +1,473 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  ShieldAlert,
+} from 'lucide-react';
+import { apiJson } from '@/lib/studioApi';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import {
+  PREVIEW_FORMATS,
+  type FormatPolicyRule,
+  type PreviewFormat,
+  type TenantPreviewPolicyData,
+} from '@/lib/preview/contract';
+import type { PreviewPolicyResponse } from '@/lib/preview/api';
+
+const EDITABLE_FORMATS = new Set<PreviewFormat>([
+  'code',
+  'text',
+  'markdown',
+  'html',
+  'svg',
+  'json',
+  'yaml',
+  'csv',
+  'tsv',
+]);
+
+interface TenantAppLite {
+  app_id: string;
+  display_name?: string;
+  state?: string;
+}
+
+export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage: boolean }) {
+  const { locale } = useI18n();
+  const zh = locale === 'zh-CN';
+
+  const [apps, setApps] = useState<TenantAppLite[]>([]);
+  const [selectedAppId, setSelectedAppId] = useState('');
+  const [serverData, setServerData] = useState<PreviewPolicyResponse | null>(null);
+  const [draft, setDraft] = useState<TenantPreviewPolicyData | null>(null);
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const activeScopeRef = useRef<string>(selectedAppId);
+  activeScopeRef.current = selectedAppId;
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const loadApps = useCallback(async () => {
+    const res = await apiJson<{ applications?: TenantAppLite[] }>('/api/tenant/applications');
+    if (res.ok && Array.isArray(res.data.applications)) {
+      setApps(res.data.applications.filter((a) => a.state !== 'archived'));
+    }
+  }, []);
+
+  const loadPolicy = useCallback(
+    async (appId: string) => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      const mySeq = ++reqSeqRef.current;
+      setLoading(true);
+      setError(null);
+      setServerData(null);
+      setDraft(null);
+      const qs = appId ? `?app_id=${encodeURIComponent(appId)}` : '';
+      const res = await apiJson<PreviewPolicyResponse>(`/api/tenant/preview/policy${qs}`, {
+        signal: ctrl.signal,
+      });
+      if (ctrl.signal.aborted || mySeq !== reqSeqRef.current) return;
+      setLoading(false);
+      if (!res.ok || !res.data?.effective) {
+        setError(res.error || (zh ? '加载预览策略失败' : 'Failed to load preview policy'));
+        return;
+      }
+      setServerData(res.data);
+      setDraft(structuredClone(res.data.effective));
+    },
+    [zh],
+  );
+
+  useEffect(() => {
+    void loadApps();
+    return () => abortRef.current?.abort();
+  }, [loadApps]);
+
+  useEffect(() => {
+    setNotice(null);
+    setReason('');
+    setSaving(false);
+    void loadPolicy(selectedAppId);
+  }, [selectedAppId, loadPolicy]);
+
+  const effectiveCanManage = Boolean(canManage && (serverData?.can_manage ?? true));
+
+  const updateFormatRule = (fmt: PreviewFormat, key: keyof FormatPolicyRule, val: boolean) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        formats: {
+          ...prev.formats,
+          [fmt]: {
+            ...prev.formats[fmt],
+            [key]: val,
+          },
+        },
+      };
+    });
+    setNotice(null);
+  };
+
+  const handleSave = async () => {
+    if (!effectiveCanManage || !draft || !serverData || saving) return;
+    const submitScope = selectedAppId;
+    // P1-14: Ensure loaded scope matches currently selected scope before submitting
+    if ((serverData.app_id ?? '') !== submitScope) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const body: Record<string, unknown> = {
+      expected_version: serverData?.scope_version ?? 0,
+      policy: draft,
+      reason: reason.trim(),
+    };
+    if (submitScope) body.app_id = submitScope;
+
+    const res = await apiJson<PreviewPolicyResponse>('/api/tenant/preview/policy', {
+      method: 'PUT',
+      csrfToken: csrf,
+      body,
+    });
+    // NEW-P1-08: Discard stale save response if user switched scopes while PUT was in flight
+    if (activeScopeRef.current !== submitScope) return;
+    setSaving(false);
+    if (!res.ok) {
+      if (res.status === 409) {
+        setError(
+          zh
+            ? '策略版本冲突（409）：已重新拉取最新配置，请确认后重试。'
+            : 'Policy version conflict (409): reloaded latest configuration, please review and retry.',
+        );
+        void loadPolicy(submitScope);
+        return;
+      }
+      setError(`${zh ? '保存失败' : 'Save failed'} (${res.status}): ${res.error ?? ''}`);
+      return;
+    }
+    setServerData(res.data);
+    setDraft(structuredClone(res.data.effective));
+    setReason('');
+    setNotice(zh ? '预览与编辑策略已保存并立即生效。' : 'Preview & edit policy saved and applied.');
+  };
+
+  const handleResetInherit = async () => {
+    if (!effectiveCanManage || !selectedAppId || saving) return;
+    const submitScope = selectedAppId;
+    if (serverData && (serverData.app_id ?? '') !== submitScope) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const res = await apiJson<PreviewPolicyResponse>('/api/tenant/preview/policy', {
+      method: 'PUT',
+      csrfToken: csrf,
+      body: {
+        app_id: submitScope,
+        inherit: true,
+        expected_version: serverData?.scope_version ?? 0,
+        reason: reason.trim() || 'inherit-tenant-default',
+      },
+    });
+    if (activeScopeRef.current !== submitScope) return;
+    setSaving(false);
+    if (!res.ok) {
+      setError(`${zh ? '恢复继承失败' : 'Revert failed'} (${res.status}): ${res.error ?? ''}`);
+      if (res.status === 409) void loadPolicy(selectedAppId);
+      return;
+    }
+    setServerData(res.data);
+    setDraft(structuredClone(res.data.effective));
+    setReason('');
+    setNotice(zh ? '已恢复继承租户默认预览策略。' : 'Reverted application to inherit tenant default policy.');
+  };
+
+  return (
+    <Card data-testid="preview-policy-card">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+              <Eye className="size-4 text-primary" />
+              <span>{zh ? '预览与在线编辑策略配置' : 'Preview & Online Edit Policy'}</span>
+              {serverData && (
+                <Badge variant={serverData.source === 'app_override' ? 'default' : 'secondary'} className="text-[10px]">
+                  {serverData.source === 'app_override'
+                    ? zh
+                      ? '应用覆盖'
+                      : 'App Override'
+                    : serverData.source === 'tenant_default'
+                      ? zh
+                        ? '租户默认'
+                        : 'Tenant Default'
+                      : zh
+                        ? '系统默认'
+                        : 'System Default'}
+                </Badge>
+              )}
+              {serverData && (
+                <span className="font-mono text-[10px] font-normal text-muted-foreground">
+                  v{serverData.scope_version}
+                </span>
+              )}
+            </CardTitle>
+            <CardDescription className="text-xs leading-relaxed">
+              {zh
+                ? '按租户默认与应用级（app_id）覆盖控制各格式的预览、在线编辑与下载开关、文件体积与页数预算、独立跨站交互 HTML 及外部存储另存开关。'
+                : 'Configure tenant defaults and app-level overrides for per-format preview/edit/download permissions, size/page ceilings, interactive HTML, and external save-as.'}
+            </CardDescription>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <NativeSelect
+              aria-label={zh ? '策略作用域' : 'Policy scope'}
+              value={selectedAppId}
+              onChange={(e) => setSelectedAppId(e.target.value)}
+              className="h-7 w-44 text-xs"
+            >
+              <option value="">{zh ? '租户默认策略' : 'Tenant Default'}</option>
+              {apps.map((app) => (
+                <option key={app.app_id} value={app.app_id}>
+                  {zh ? `应用：${app.display_name || app.app_id}` : `App: ${app.display_name || app.app_id}`}
+                </option>
+              ))}
+            </NativeSelect>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7"
+              disabled={loading}
+              onClick={() => void loadPolicy(selectedAppId)}
+            >
+              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {error && (
+          <Alert variant="destructive" className="py-2">
+            <AlertCircle className="size-3.5" />
+            <AlertDescription className="text-xs">{error}</AlertDescription>
+          </Alert>
+        )}
+        {notice && (
+          <Alert className="border-emerald-500/30 bg-emerald-500/10 py-2 text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="size-3.5" />
+            <AlertDescription className="text-xs">{notice}</AlertDescription>
+          </Alert>
+        )}
+
+        {draft && (
+          <>
+            {/* Budgets & High-Risk Governance Toggles */}
+            <div className="grid gap-3 rounded-xl border border-border/70 bg-muted/20 p-3.5 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-[11.5px]">{zh ? '单文件预览上限 (MiB)' : 'Max Preview File (MiB)'}</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={512}
+                  disabled={!effectiveCanManage}
+                  value={Math.max(1, Math.round(draft.max_file_bytes / (1024 * 1024)))}
+                  onChange={(e) =>
+                    setDraft((p) =>
+                      p ? { ...p, max_file_bytes: Math.max(1, Math.min(512, Number(e.target.value) || 1)) * 1024 * 1024 } : p,
+                    )
+                  }
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11.5px]">{zh ? '在线编辑上限 (KiB)' : 'Max Edit Payload (KiB)'}</Label>
+                <Input
+                  type="number"
+                  min={4}
+                  max={4096}
+                  disabled={!effectiveCanManage}
+                  value={Math.max(4, Math.round(draft.max_edit_bytes / 1024))}
+                  onChange={(e) =>
+                    setDraft((p) =>
+                      p ? { ...p, max_edit_bytes: Math.max(4, Math.min(4096, Number(e.target.value) || 4)) * 1024 } : p,
+                    )
+                  }
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-[11.5px]">{zh ? '文档/PDF 最大渲染页数' : 'Max Rendered Pages'}</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={500}
+                  disabled={!effectiveCanManage}
+                  value={draft.max_pages}
+                  onChange={(e) =>
+                    setDraft((p) =>
+                      p ? { ...p, max_pages: Math.max(1, Math.min(500, Number(e.target.value) || 1)) } : p,
+                    )
+                  }
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-[11.5px] font-medium">
+                    <ShieldAlert className="size-3 text-amber-500" />
+                    {zh ? '受控交互 HTML' : 'Interactive HTML'}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {zh ? '需独立跨站 HTTPS Frame 站点' : 'Requires dedicated cross-site HTTPS origin'}
+                  </div>
+                </div>
+                <Switch
+                  disabled={!effectiveCanManage}
+                  checked={draft.allow_interactive_html}
+                  onCheckedChange={(v) => setDraft((p) => (p ? { ...p, allow_interactive_html: Boolean(v) } : p))}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-medium">{zh ? '允许另存至外部存储' : 'Allow External Save-As'}</div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {zh ? '另存副本至对象存储 / 云盘（受 BP03R2 约束）' : 'Copy to Object Storage / Cloud FS (BP03R2)'}
+                  </div>
+                </div>
+                <Switch
+                  disabled={!effectiveCanManage}
+                  checked={draft.allow_external_save_as}
+                  onCheckedChange={(v) => setDraft((p) => (p ? { ...p, allow_external_save_as: Boolean(v) } : p))}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-medium">{zh ? 'PDF 原始直读开关' : 'Allow Raw PDF Inline'}</div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {zh ? '默认关闭，优先隔离分页图渲染' : 'Default off; isolated page raster preferred'}
+                  </div>
+                </div>
+                <Switch
+                  disabled={!effectiveCanManage}
+                  checked={draft.allow_raw_pdf_inline}
+                  onCheckedChange={(v) => setDraft((p) => (p ? { ...p, allow_raw_pdf_inline: Boolean(v) } : p))}
+                />
+              </div>
+            </div>
+
+            {/* Per-Format Matrix */}
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b bg-muted/40 text-[11px] text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">{zh ? '格式' : 'Format'}</th>
+                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许预览' : 'Preview'}</th>
+                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许在线编辑' : 'Online Edit'}</th>
+                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许下载' : 'Download'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {PREVIEW_FORMATS.map((fmt) => {
+                    const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
+                    const supportsEdit = EDITABLE_FORMATS.has(fmt);
+                    return (
+                      <tr key={fmt} className="hover:bg-muted/25">
+                        <td className="px-3 py-1.5 font-mono text-[11px] font-medium uppercase">{fmt}</td>
+                        <td className="px-3 py-1.5 text-center">
+                          <Switch
+                            disabled={!effectiveCanManage}
+                            checked={rule.allow_preview}
+                            onCheckedChange={(v) => updateFormatRule(fmt, 'allow_preview', Boolean(v))}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 text-center">
+                          {supportsEdit ? (
+                            <Switch
+                              disabled={!effectiveCanManage}
+                              checked={rule.allow_edit}
+                              onCheckedChange={(v) => updateFormatRule(fmt, 'allow_edit', Boolean(v))}
+                            />
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground">{zh ? '只读' : 'Read-only'}</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-center">
+                          <Switch
+                            disabled={!effectiveCanManage}
+                            checked={rule.allow_download}
+                            onCheckedChange={(v) => updateFormatRule(fmt, 'allow_download', Boolean(v))}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {effectiveCanManage && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                <Input
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder={zh ? '审计原因（可选）' : 'Audit reason (optional)'}
+                  className="h-8 max-w-sm flex-1 text-xs"
+                />
+                <div className="flex items-center gap-2">
+                  {selectedAppId && serverData?.source === 'app_override' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs"
+                      disabled={saving}
+                      onClick={() => void handleResetInherit()}
+                    >
+                      <RotateCcw className="size-3.5" />
+                      {zh ? '恢复继承租户默认' : 'Inherit Tenant Default'}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    disabled={saving}
+                    onClick={() => void handleSave()}
+                  >
+                    <Save className="size-3.5" />
+                    {saving ? (zh ? '保存中…' : 'Saving…') : zh ? '保存策略' : 'Save Policy'}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

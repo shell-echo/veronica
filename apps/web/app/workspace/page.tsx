@@ -6,7 +6,7 @@ import { WorkspaceClient } from '@/components/workspace/WorkspaceClient';
 
 export default function WorkspacePage() {
   return (
-    <StudioShell viewportLock hideHeaderAccountMenu>
+    <StudioShell viewportLock hideHeaderAccountMenu insetSidebar>
       {({ sessionInfo, refreshSession, logout }) => (
         <WorkspaceClient
           sessionInfo={sessionInfo}

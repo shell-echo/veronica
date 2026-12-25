@@ -3,12 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Code2,
   ExternalLink,
   FileCode2,
   Loader2,
-  Maximize2,
-  Minimize2,
   Terminal as TerminalIcon,
   XCircle,
 } from 'lucide-react';
@@ -31,258 +31,277 @@ export interface ActivityOverlayData {
   timeLabel?: string;
 }
 
+export interface ActivityTerminalLogEntry {
+  id: string;
+  timeLabel: string;
+  tag: string;
+  text: string;
+  isActive?: boolean;
+  isError?: boolean;
+}
+
 export interface ActivityStageOverlayProps {
-  /** Active shell/code/file activity to showcase smoothly over the desktop/browser canvas; null smoothly glides out. */
+  /** Active shell/code/file activity rendered in a docked bottom terminal pane below the screen. */
   activity: ActivityOverlayData | null;
-  /** Suppress overlay completely during active human remote control. */
+  /** Keep the bottom terminal pane permanently mounted (e.g. during replay) so the split never jumps. */
+  alwaysVisible?: boolean;
+  /** Chronological activity log rendered when `alwaysVisible` is true and no shell/script is active. */
+  logEntries?: ActivityTerminalLogEntry[];
+  /** Suppress panel completely during active human remote control. */
   suppressed?: boolean;
   /** Mode badge context ('live' vs 'replay'). */
   mode: 'live' | 'replay';
   /** Optional handler to open the referenced file in the Files preview tab. */
   onOpenFile?: (path: string) => void;
+  /** Optional extra content appended inside the terminal body (e.g. plan snapshot or raw event details). */
+  extraBody?: React.ReactNode;
 }
 
 /**
- * Smooth translucent Terminal / Code / File stage overlay rendered above the
- * continuous Desktop/Chrome RFB stream or Seekable WebM `<video>`.
- *
- * Keeping the underlying Desktop/Chrome stream mounted while cross-fading this
- * frosted glass sheet eliminates hard-cuts, black flashes, and reconnect delays
- * during composite Browser <-> Shell/Python/File tasks (both live and replay).
+ * Docked bottom Terminal / Script Activity Panel mounted directly beneath the
+ * Desktop/Browser live stream or Video Replay canvas (never overlays or blurs
+ * the screen above it).
  */
 export function ActivityStageOverlay({
   activity,
+  alwaysVisible = false,
+  logEntries = [],
   suppressed = false,
   mode,
   onOpenFile,
+  extraBody,
 }: ActivityStageOverlayProps) {
   const { locale } = useI18n();
   const isZh = locale === 'zh-CN';
-  const [minimized, setMinimized] = useState(false);
-  // Retain last non-null activity briefly during CSS exit transition so content fades smoothly instead of flashing empty
-  const retainedRef = useRef<ActivityOverlayData | null>(null);
-  if (activity) {
-    retainedRef.current = activity;
-  }
-  const display = activity ?? retainedRef.current;
+  const [collapsed, setCollapsed] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset minimized state when leaving overlay or moving to a different activity step
+  const lastLogId = logEntries.length > 0 ? logEntries[logEntries.length - 1]?.id : '';
+
+  // Auto-scroll terminal output to bottom as live stdout/stderr or replay log advances
   useEffect(() => {
-    setMinimized(false);
-  }, [activity?.id]);
+    const el = bodyRef.current;
+    if (!el || collapsed) return;
+    el.scrollTop = el.scrollHeight;
+  }, [activity?.id, activity?.stdout, activity?.stderr, lastLogId, collapsed]);
 
-  const visible = Boolean(activity) && !suppressed;
-  if (!display) return null;
+  if (suppressed || (!activity && !alwaysVisible)) return null;
 
-  const surface = display.surface;
-  const accent =
-    surface === 'code'
-      ? {
-          badge: 'border-violet-400/40 bg-violet-500/15 text-violet-200',
-          border: 'border-violet-500/30',
-          dot: 'bg-violet-400',
-          icon: Code2,
-          name: 'Python',
-        }
+  const surface = activity?.surface ?? 'shell';
+  const SurfaceIcon =
+    activity && surface === 'code'
+      ? Code2
+      : activity && surface === 'file'
+        ? FileCode2
+        : TerminalIcon;
+  const surfaceTag = activity
+    ? surface === 'code'
+      ? 'python'
       : surface === 'file'
-        ? {
-            badge: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
-            border: 'border-amber-500/30',
-            dot: 'bg-amber-400',
-            icon: FileCode2,
-            name: isZh ? '文件' : 'File',
-          }
-        : {
-            badge: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
-            border: 'border-emerald-500/30',
-            dot: 'bg-emerald-400',
-            icon: TerminalIcon,
-            name: 'Shell',
-          };
-  const SurfaceIcon = accent.icon;
+        ? 'file'
+        : 'shell'
+    : 'console';
+  const headerTitle = activity
+    ? activity.title
+    : mode === 'replay'
+      ? isZh
+        ? '执行终端日志'
+        : 'Execution Terminal Log'
+      : isZh
+        ? '沙箱终端'
+        : 'Sandbox Terminal';
 
   return (
-    <>
-      {/* Subtle frosted backdrop dimming the Desktop/Chrome canvas behind the terminal card */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute inset-0 z-10 bg-zinc-950/55 backdrop-blur-[2px] transition-opacity duration-300 ease-out motion-reduce:transition-none',
-          visible && !minimized ? 'opacity-100' : 'opacity-0',
-        )}
-      />
-
-      {/* Full Floating Terminal / Code / File Card */}
-      <div
-        data-testid="activity-stage-overlay"
-        data-surface={surface}
-        data-visible={visible && !minimized ? 'true' : 'false'}
-        className={cn(
-          'absolute inset-x-3 inset-y-3 z-20 flex items-center justify-center p-1 sm:inset-x-6 sm:inset-y-5 transition-all duration-300 ease-out motion-reduce:transition-none',
-          visible && !minimized
-            ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
-            : 'pointer-events-none translate-y-3 scale-[0.97] opacity-0',
-        )}
-      >
-        <div
-          className={cn(
-            'flex max-h-full w-full max-w-[760px] flex-col overflow-hidden rounded-xl border bg-zinc-950/94 shadow-2xl ring-1 ring-white/5 backdrop-blur-md',
-            accent.border,
+    <section
+      data-testid="activity-stage-overlay"
+      data-surface={surface}
+      data-visible={collapsed ? 'collapsed' : 'true'}
+      aria-label={isZh ? '实时终端输出' : 'Live Terminal Output'}
+      className={cn(
+        'flex shrink-0 flex-col border-t border-zinc-800/90 bg-[#09090b] text-zinc-200 transition-[height] duration-150',
+        collapsed ? 'h-8' : 'h-[36%] min-h-[136px] max-h-[268px]',
+      )}
+    >
+      {/* Sleek Terminal Header Bar */}
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/85 px-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-medium text-zinc-300">
+            <SurfaceIcon className="size-3 text-emerald-400" />
+            <span>{surfaceTag}</span>
+          </span>
+          <span className="text-zinc-700">/</span>
+          <span className="truncate text-[11px] font-medium text-zinc-200">{headerTitle}</span>
+          {activity?.timeLabel && (
+            <span className="hidden shrink-0 font-mono text-[10px] text-zinc-500 @[540px]:inline">
+              {activity.timeLabel}
+            </span>
           )}
-        >
-          {/* Window Chrome Header */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/95 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium',
-                  accent.badge,
-                )}
-              >
-                <SurfaceIcon className="size-3" />
-                <span>{accent.name}</span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {activity ? (
+            activity.status === 'running' ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400">
+                <Loader2 className="size-2.5 animate-spin motion-reduce:animate-none" />
+                <span>{mode === 'live' ? (isZh ? '运行中' : 'running') : (isZh ? '执行' : 'active')}</span>
               </span>
-              <span className="truncate text-xs font-medium text-zinc-100">{display.title}</span>
-              {display.timeLabel && (
-                <span className="hidden shrink-0 font-mono text-[10px] text-zinc-500 @[640px]:inline">
-                  {display.timeLabel}
+            ) : activity.status === 'failed' ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-rose-400">
+                <XCircle className="size-2.5" />
+                <span>
+                  {typeof activity.exitCode === 'number'
+                    ? `exit ${activity.exitCode}`
+                    : isZh
+                      ? '失败'
+                      : 'failed'}
                 </span>
-              )}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              {display.status === 'running' ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/12 px-2 py-0.5 text-[10px] text-sky-200">
-                  <Loader2 className="size-2.5 animate-spin motion-reduce:animate-none" />
-                  <span>{mode === 'live' ? (isZh ? '执行中' : 'Running') : (isZh ? '执行' : 'Active')}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400">
+                <CheckCircle2 className="size-2.5 text-emerald-500/80" />
+                <span>
+                  {typeof activity.exitCode === 'number'
+                    ? `exit ${activity.exitCode}`
+                    : isZh
+                      ? '完成'
+                      : 'done'}
                 </span>
-              ) : display.status === 'failed' ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] text-rose-200">
-                  <XCircle className="size-2.5" />
-                  <span>
-                    {typeof display.exitCode === 'number'
-                      ? `exit ${display.exitCode}`
-                      : isZh
-                        ? '失败'
-                        : 'Failed'}
-                  </span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
-                  <CheckCircle2 className="size-2.5" />
-                  <span>
-                    {typeof display.exitCode === 'number'
-                      ? `exit ${display.exitCode}`
-                      : isZh
-                        ? '已完成'
-                        : 'Done'}
-                  </span>
-                </span>
-              )}
+              </span>
+            )
+          ) : (
+            <span className="font-mono text-[10px] text-zinc-500">
+              {logEntries.length > 0
+                ? isZh
+                  ? `${logEntries.length} 条记录`
+                  : `${logEntries.length} events`
+                : isZh
+                  ? '同步就绪'
+                  : 'synced'}
+            </span>
+          )}
 
-              {display.path && onOpenFile && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  className="h-6 gap-1 px-1.5 text-[10px] text-amber-200 hover:bg-zinc-800 hover:text-amber-100"
-                  onClick={() => onOpenFile(display.path!)}
-                  title={isZh ? '在文件页签中查看该文件' : 'Open file in Files tab'}
-                >
-                  <ExternalLink className="size-3" />
-                  <span className="hidden @[600px]:inline">{isZh ? '查看文件' : 'Open'}</span>
-                </Button>
-              )}
+          {activity?.path && onOpenFile && (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              className="h-5 gap-1 px-1.5 text-[10px] text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              onClick={() => onOpenFile(activity.path!)}
+              title={isZh ? '在文件页签中打开' : 'Open in Files tab'}
+            >
+              <ExternalLink className="size-2.5" />
+              <span className="hidden @[520px]:inline">{isZh ? '打开文件' : 'Open'}</span>
+            </Button>
+          )}
 
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="h-6 gap-1 px-1.5 text-[10px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                onClick={() => setMinimized(true)}
-                title={isZh ? '收起以查看底层桌面画面' : 'Minimize to inspect Desktop behind'}
-              >
-                <Minimize2 className="size-3" />
-                <span className="hidden @[600px]:inline">{isZh ? '看桌面' : 'Desktop'}</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Terminal / Code / File Body */}
-          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 font-mono text-[11.5px] leading-relaxed">
-            {display.command && (
-              <div className="rounded-lg border border-zinc-800/90 bg-zinc-900/80 px-3 py-2 text-zinc-100">
-                <span className="mr-2 select-none text-emerald-400">$</span>
-                <span className="whitespace-pre-wrap break-all">{display.command}</span>
-              </div>
-            )}
-
-            {display.code && (
-              <div className="overflow-hidden rounded-lg border border-zinc-800/90 bg-zinc-900/75">
-                <div className="flex items-center justify-between border-b border-zinc-800/80 px-3 py-1 text-[10px] text-violet-300/90">
-                  <span>python3</span>
-                </div>
-                <pre className="max-h-48 overflow-auto px-3 py-2 text-[11px] whitespace-pre-wrap break-words text-zinc-200">
-                  {display.code}
-                </pre>
-              </div>
-            )}
-
-            {display.path && (
-              <div className="flex items-center gap-2 rounded-lg border border-amber-500/25 bg-amber-500/8 px-3 py-2 text-[11px] text-amber-100">
-                <FileCode2 className="size-3.5 shrink-0 text-amber-300" />
-                <span className="truncate">{display.path}</span>
-              </div>
-            )}
-
-            {display.stdout && (
-              <div className="overflow-hidden rounded-lg border border-zinc-800/80 bg-black/70">
-                <div className="border-b border-zinc-800/70 px-3 py-1 text-[10px] text-zinc-400">
-                  {isZh ? '输出 (stdout)' : 'Output (stdout)'}
-                </div>
-                <pre className="max-h-52 overflow-auto px-3 py-2 text-[11px] whitespace-pre-wrap break-words text-emerald-200/95">
-                  {display.stdout}
-                </pre>
-              </div>
-            )}
-
-            {display.stderr && (
-              <div className="overflow-hidden rounded-lg border border-rose-500/30 bg-rose-950/30">
-                <div className="border-b border-rose-500/20 px-3 py-1 text-[10px] text-rose-300">stderr</div>
-                <pre className="max-h-40 overflow-auto px-3 py-2 text-[11px] whitespace-pre-wrap break-words text-rose-200">
-                  {display.stderr}
-                </pre>
-              </div>
-            )}
-
-            {!display.stdout && !display.stderr && display.status === 'running' && (
-              <div className="flex items-center gap-2 px-1 py-0.5 text-[11px] text-zinc-400">
-                <span className={cn('inline-block h-3.5 w-1.5 animate-pulse rounded-xs', accent.dot)} />
-                <span>{isZh ? '正在沙箱容器内运行，底层桌面保持同步连接…' : 'Running inside sandbox — desktop stream stays live underneath…'}</span>
-              </div>
-            )}
-          </div>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="size-5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            onClick={() => setCollapsed((v) => !v)}
+            title={collapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
+            aria-label={collapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
+          >
+            {collapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          </Button>
         </div>
       </div>
 
-      {/* Minimized Re-Expand Pill */}
-      {visible && minimized && (
-        <div className="absolute inset-x-3 bottom-3 z-20 flex justify-center">
-          <button
-            type="button"
-            onClick={() => setMinimized(false)}
-            className={cn(
-              'inline-flex max-w-[92%] cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium shadow-lg backdrop-blur-md transition-colors hover:bg-zinc-900',
-              accent.border,
-              'bg-zinc-950/90 text-zinc-100',
-            )}
-          >
-            <SurfaceIcon className="size-3.5 shrink-0" />
-            <span className="truncate">{display.title}</span>
-            <Maximize2 className="size-3 shrink-0 opacity-75" />
-          </button>
+      {/* Authentic Monospace Terminal Stream Body */}
+      {!collapsed && (
+        <div
+          ref={bodyRef}
+          className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2.5 font-mono text-[11.5px] leading-[1.6]"
+        >
+          {activity ? (
+            <>
+              {activity.command && (
+                <div className="whitespace-pre-wrap break-all text-zinc-100">
+                  <span className="mr-1.5 select-none text-emerald-400">$</span>
+                  <span>{activity.command}</span>
+                </div>
+              )}
+
+              {activity.code && (
+                <div className="space-y-0.5">
+                  <div className="select-none text-zinc-400">
+                    <span className="mr-1.5 text-emerald-400">$</span>
+                    <span>python3 - &lt;&lt;&apos;PY&apos;</span>
+                  </div>
+                  <pre className="whitespace-pre-wrap break-words border-l border-zinc-800 pl-2.5 text-[11px] text-zinc-300">
+                    {activity.code}
+                  </pre>
+                </div>
+              )}
+
+              {activity.path && !activity.command && !activity.code && (
+                <div className="whitespace-pre-wrap break-all text-zinc-200">
+                  <span className="mr-1.5 select-none text-emerald-400">$</span>
+                  <span className="text-zinc-400">file </span>
+                  <span>{activity.path}</span>
+                </div>
+              )}
+
+              {activity.stdout && (
+                <pre className="whitespace-pre-wrap break-words text-[11px] text-zinc-300">
+                  {activity.stdout}
+                </pre>
+              )}
+
+              {activity.stderr && (
+                <pre className="whitespace-pre-wrap break-words text-[11px] text-rose-300/90">
+                  {activity.stderr}
+                </pre>
+              )}
+
+              {!activity.stdout && !activity.stderr && activity.status === 'running' && (
+                <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                  <span className="inline-block h-3.5 w-1.5 animate-pulse bg-emerald-400/80" />
+                  <span>{isZh ? '等待命令输出…' : 'Waiting for output…'}</span>
+                </div>
+              )}
+            </>
+          ) : logEntries.length > 0 ? (
+            <div className="space-y-1">
+              {logEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={cn(
+                    'flex items-start gap-2 rounded px-1.5 py-0.5 text-[11px]',
+                    entry.isActive ? 'bg-zinc-900/90 text-zinc-100' : 'text-zinc-400',
+                  )}
+                >
+                  <span className="shrink-0 text-zinc-500">[{entry.timeLabel}]</span>
+                  <span
+                    className={cn(
+                      'shrink-0',
+                      entry.isError ? 'text-rose-400' : entry.isActive ? 'text-emerald-400' : 'text-zinc-500',
+                    )}
+                  >
+                    {entry.tag}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{entry.text}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+              <span className="select-none text-emerald-400">$</span>
+              <span>
+                {mode === 'live'
+                  ? isZh
+                    ? '等待终端命令…'
+                    : 'Waiting for shell commands…'
+                  : isZh
+                    ? '等待回放事件…'
+                    : 'Waiting for replay events…'}
+              </span>
+            </div>
+          )}
+          {extraBody}
         </div>
       )}
-    </>
+    </section>
   );
 }

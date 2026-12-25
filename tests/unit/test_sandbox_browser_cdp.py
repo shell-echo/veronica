@@ -83,6 +83,88 @@ class SandboxBrowserCdpTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_browser_action_args({'kind': 'press', 'key': 'F12'})
 
+    def test_validate_browser_screenshot_action_args(self) -> None:
+        png = validate_browser_action_args({
+            'tab_id': 'tab_1',
+            'kind': 'screenshot',
+            'full_page': True,
+            'output_path': '/mnt/user-data/outputs/yiban_fullpage.png',
+        })
+        self.assertEqual(png['action']['kind'], 'screenshot')
+        self.assertTrue(png['action']['full_page'])
+        self.assertEqual(png['action']['output_path'], '/mnt/user-data/outputs/yiban_fullpage.png')
+        self.assertEqual(png['action']['format'], 'png')
+        self.assertEqual(png['timeout_ms'], 20000)
+
+        webp = validate_browser_action_args({
+            'kind': 'screenshot',
+            'output_path': '/mnt/user-data/workspace/shot.webp',
+            'quality': 80,
+        })
+        self.assertEqual(webp['action']['format'], 'webp')
+        self.assertEqual(webp['action']['quality'], 80)
+
+        jpg = validate_browser_action_args({
+            'kind': 'screenshot',
+            'output_path': '/mnt/user-data/outputs/shot.jpg',
+        })
+        self.assertEqual(jpg['action']['format'], 'jpeg')
+
+        clamped_low = validate_browser_action_args({'kind': 'screenshot', 'quality': 10})
+        self.assertEqual(clamped_low['action']['quality'], 40)
+        clamped_high = validate_browser_action_args({'kind': 'screenshot', 'quality': 100})
+        self.assertEqual(clamped_high['action']['quality'], 95)
+
+        for bad in (
+            {'kind': 'screenshot', 'output_path': '/etc/passwd'},
+            {'kind': 'screenshot', 'output_path': '/mnt/user-data/outputs/../../etc/passwd'},
+            {'kind': 'screenshot', 'output_path': '/tmp/outside.png'},
+            {'kind': 'screenshot', 'format': 'svg'},
+            {'kind': 'screenshot', 'quality': 'high'},
+        ):
+            with self.assertRaises(ValueError, msg=f'should reject {bad}'):
+                validate_browser_action_args(bad)
+
+    def test_browser_screenshot_executor_surfaces_metadata(self) -> None:
+        payload = {
+            'ok': True,
+            'status': 'succeeded',
+            'tab_id': 'tab_1',
+            'screenshot': {
+                'path': '/mnt/user-data/outputs/yiban_fullpage.png',
+                'format': 'png',
+                'full_page': True,
+                'width': 1280,
+                'height': 4200,
+                'byte_length': 482190,
+                'sha256': 'a' * 64,
+            },
+            'snapshot': {
+                'snapshot_id': 'snap_2',
+                'url': 'https://yiban.io/',
+                'title': 'Yiban',
+                'elements': [],
+                'visible_text': 'Yiban Home',
+            },
+        }
+        executor = build_autonomous_tool_dispatcher(
+            sandbox_ops={
+                'ensure_capability': lambda **kw: {'ensured': {'capability': 'full'}},
+                'exec': lambda **kw: {'exec': {'result': {'exit_code': 0, 'stdout': json.dumps(payload)}}},
+            },
+            on_plan_update=lambda p: p,
+            fallback_executor=lambda *a: {},
+            enable_sandbox=True,
+        )
+        res = executor(
+            'sandbox_browser_action',
+            {'kind': 'screenshot', 'full_page': True, 'output_path': '/mnt/user-data/outputs/yiban_fullpage.png'},
+        )
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['path'], '/mnt/user-data/outputs/yiban_fullpage.png')
+        self.assertEqual(res['sha256'], 'a' * 64)
+        self.assertEqual(res['screenshot']['height'], 4200)
+
     def test_unavailable_full_slot_does_not_run_in_standalone_browser(self) -> None:
         def reject(**kw):
             self.assertEqual(kw['capability'], 'full')

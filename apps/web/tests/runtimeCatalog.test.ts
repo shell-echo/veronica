@@ -6,6 +6,10 @@ import {
   tenantSkillEntryToWorkspaceSkill,
   type ActiveTenantSkillEntry,
 } from '../lib/capabilities/runtimeCatalog.ts';
+import {
+  SKILL_DRAFT_PRESETS,
+  generateSkillDraftFromScenario,
+} from '../lib/capabilities/skillDraftGenerator.ts';
 import type { WorkspaceSkill } from '../plugins/registry.ts';
 
 function makeTenantSkill(resourceId: string, slashCommand: string): ActiveTenantSkillEntry {
@@ -84,5 +88,17 @@ describe('runtimeCatalog', () => {
       merged.map((s) => s.id),
       ['skill.template.brief', 'tenant:contract-review'],
     );
+  });
+
+  it('generates policy-compliant skill drafts from natural language scenarios and avoids reserved slash commands', () => {
+    const zhDraft = generateSkillDraftFromScenario('根据周会记录自动输出高管周报');
+    assert.equal(zhDraft.category, 'document');
+    assert.match(zhDraft.resourceId, /^[a-z0-9][a-z0-9._-]{0,63}$/);
+    assert.match(zhDraft.slashCommand, /^\/[a-z0-9][a-z0-9_-]{0,31}$/);
+    assert.ok(zhDraft.methodology.includes('周会记录'));
+
+    const reservedAttempt = generateSkillDraftFromScenario('audit');
+    assert.notEqual(reservedAttempt.slashCommand, '/audit');
+    assert.equal(SKILL_DRAFT_PRESETS.contract.category, 'governance');
   });
 });

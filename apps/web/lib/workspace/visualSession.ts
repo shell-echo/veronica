@@ -2,7 +2,8 @@ import type { Locale } from '../i18n/index.ts';
 
 export type FollowPolicy = 'auto' | 'pinned';
 export type ReplayMode = 'video' | 'event_timeline' | 'step_only';
-export type ReplaySpeed = 1 | 1.5 | 2 | 4;
+export type ReplaySpeed = 0.5 | 1 | 1.5 | 2 | 4;
+export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [0.5, 1, 1.5, 2, 4];
 export type ActivitySurface = 'browser' | 'shell' | 'code' | 'file' | 'system';
 
 export type LiveHudPhase = 'running' | 'completed' | 'failed' | 'human_required';

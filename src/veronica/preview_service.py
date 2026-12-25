@@ -1,0 +1,2608 @@
+"""Unified Multi-Format Preview & Edit Application Service.
+
+Zero external dependencies (Python 3.14+ stdlib only).
+
+Hardened orchestration invariants:
+  - Per-operation authorization (read / probe / convert / render / download / edit / export / erase).
+  - Never serves untrusted HTML/SVG/Office/unapproved PDF inline on Studio same-origin.
+  - All descriptor payloads (including `inline_text`) are encrypted per `(tenant_id, scope_id, generation)`
+    and physically purged on BP03R2 erasure along with idempotency receipts.
+  - Persistent erasure barrier blocks implicit regeneration after session erasure.
+  - Atomic idempotency reservation (`in_progress -> committed | failed`) prevents concurrent duplicate writes.
+  - Persistent monotonic source-version table prevents late conversion resurrection.
+  - Strict RFC 9110 single-range streaming (`If-Match`, `If-None-Match`, `If-Range`, `HEAD`, `200/206/304/412/416`)
+    with explicitly closable revocable stream leases.
+"""
+
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import sqlite3
+import threading
+import time
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
+from urllib import parse as urlparse
+from uuid import uuid4
+
+from veronica.adapters.preview_derived_store import (
+    EncryptedChunkedDerivedStore,
+    SessionGenerationKeyStore,
+)
+from veronica.adapters.preview_postgres_store import (
+    PostgresPreviewConnection,
+    SharedPostgresPreviewProxy,
+)
+from veronica.adapters.sandbox_boundary import MAX_FILE_WRITE_BYTES as SANDBOX_MAX_FILE_WRITE_BYTES
+from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
+from veronica.adapters.storage_backends import (
+    CloudFsAdapter,
+    ObjectStorageAdapter,
+    StorageConflictError,
+    StoragePreconditionRequiredError,
+)
+from veronica.adapters.storage_connection_store import PreviewGovernanceStore
+from veronica.computer_replay import parse_http_byte_range
+from veronica.preview_contract import (
+    CURRENT_PREVIEW_SCHEMA_VERSION,
+    AllowedActions,
+    DEFAULT_EDIT_MODE_BY_FORMAT,
+    EditCapability,
+    EditRequest,
+    EditResult,
+    HARD_MAX_INLINE_BYTES,
+    PreviewContractError,
+    PreviewJob,
+    PreviewSource,
+    Representation,
+    SourceSnapshot,
+)
+from veronica.preview_formats import (
+    check_content_safety,
+    default_representation_profile,
+    detect_real_format,
+    parse_delimited_table,
+)
+from veronica.preview_worker_service import (
+    CONVERTER_VERSION,
+    IsolatedLocalConversionWorker,
+    RemotePreviewWorkerClient,
+)
+
+
+_FENCED_CODE_RE = re.compile(r'```([A-Za-z0-9_.+-]*)\n(.*?)```', re.DOTALL)
+_SNIPPET_EXT_MAP: Mapping[str, str] = {
+    'python': 'py', 'py': 'py', 'typescript': 'ts', 'ts': 'ts', 'tsx': 'tsx',
+    'javascript': 'js', 'js': 'js', 'jsx': 'jsx', 'json': 'json', 'yaml': 'yaml',
+    'yml': 'yaml', 'html': 'html', 'svg': 'svg', 'markdown': 'md', 'md': 'md',
+    'csv': 'csv', 'tsv': 'tsv', 'sql': 'sql', 'bash': 'sh', 'sh': 'sh',
+    'go': 'go', 'rust': 'rs', 'css': 'css', 'xml': 'xml', 'txt': 'txt',
+}
+# Formats allowed to be served inline on Studio same-origin content endpoint.
+# HTML/SVG/Office/Binary MUST NEVER be served inline on Studio origin!
+_SAFE_INLINE_STREAM_FORMATS = frozenset(('image', 'video', 'audio', 'code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv'))
+
+
+class PreviewForbiddenError(PermissionError):
+    """Fail-closed authorization error (HTTP 403); hides resource existence, size, and validators."""
+
+
+class PreviewNotFoundError(FileNotFoundError):
+    """Resource not found (HTTP 404)."""
+
+
+class PreviewPreconditionFailedError(ValueError):
+    """HTTP 412 Precondition Failed or 409 Conflict."""
+
+    def __init__(self, code: str, *, status_code: int = 412, current_version_token: Optional[str] = None) -> None:
+        self.code = code
+        self.status_code = status_code
+        self.current_version_token = current_version_token
+        super().__init__(code)
+
+
+class PreviewPreconditionRequiredError(ValueError):
+    """HTTP 428 Precondition Required when baseline version token is omitted on overwrite."""
+
+
+class PreviewMethodNotAllowedError(ValueError):
+    """HTTP 405 Method Not Allowed (e.g. attempting in-place overwrite on immutable delivery)."""
+
+
+@dataclass
+class PreparedRangeStream:
+    """Prepared RFC 9110 streaming response with explicit lease cleanup."""
+
+    status_code: int
+    headers: Tuple[Tuple[str, str], ...]
+    chunks: Optional[Iterator[bytes]] = None
+    head_only: bool = False
+    lease_id: Optional[str] = None
+    _on_close: Optional[Callable[[], None]] = None
+
+    def close(self) -> None:
+        if self.chunks is not None:
+            close_fn = getattr(self.chunks, 'close', None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except Exception:
+                    pass
+        if self._on_close is not None:
+            cb = self._on_close
+            self._on_close = None
+            try:
+                cb()
+            except Exception:
+                pass
+
+
+def _source_key(source: PreviewSource) -> str:
+    if source.kind == 'sandbox_file':
+        return f'sandbox:{source.session_id}:{source.path}'
+    if source.kind == 'delivery_revision':
+        return f'delivery:{source.session_id}:{source.revision_id}:{source.asset_id or ""}'
+    if source.kind == 'snippet':
+        return f'snippet:{source.session_id}:{source.branch_id or ""}:{source.message_id}:{source.snippet_index or 0}'
+    if source.kind == 'object_storage':
+        return f'obj:{source.tenant_id}:{source.connection_id}:{source.bucket or ""}:{source.object_key}'
+    return f'cfs:{source.tenant_id}:{source.connection_id}:{source.relative_path}'
+
+
+def _scope_id_for_source(source: PreviewSource, principal_id: str) -> str:
+    if source.session_id:
+        return f'session:{source.session_id}'
+    return f'storage:{principal_id}:{source.connection_id or "default"}'
+
+
+def _parse_etag_list(header_val: str) -> Tuple[bool, List[Tuple[bool, str]]]:
+    """Parse RFC 9110 entity-tag list (`*` or comma-separated `W/"..."` / `"..."`)."""
+    raw = str(header_val or '').strip()
+    if raw == '*':
+        return True, []
+    tags: List[Tuple[bool, str]] = []
+    pos = 0
+    n = len(raw)
+    while pos < n:
+        while pos < n and raw[pos] in ' \t':
+            pos += 1
+        if pos >= n:
+            break
+        if tags:
+            # P1-12: Strictly require a comma separator between entity-tags
+            if raw[pos] != ',':
+                return False, []
+            pos += 1
+            while pos < n and raw[pos] in ' \t':
+                pos += 1
+            if pos >= n:
+                return False, []
+        weak = False
+        if raw[pos:pos + 2] in ('W/', 'w/'):
+            weak = True
+            pos += 2
+        if pos >= n or raw[pos] != '"':
+            return False, []
+        end = raw.find('"', pos + 1)
+        if end < 0:
+            return False, []
+        tags.append((weak, raw[pos:end + 1]))
+        pos = end + 1
+    return False, tags
+
+
+def _if_match_satisfies(header_val: str, current_etag: str) -> bool:
+    """RFC 9110 §13.1.1 If-Match requires strong comparison."""
+    is_star, tags = _parse_etag_list(header_val)
+    if is_star:
+        return True
+    if not tags:
+        return False
+    for weak, tag in tags:
+        if not weak and tag == current_etag:
+            return True
+    return False
+
+
+def _if_none_match_matches(header_val: str, current_etag: str) -> bool:
+    """RFC 9110 §13.1.2 If-None-Match uses weak comparison."""
+    is_star, tags = _parse_etag_list(header_val)
+    if is_star:
+        return True
+    for _, tag in tags:
+        if tag == current_etag:
+            return True
+    return False
+
+
+class PreviewService:
+    """Authoritative Preview & Edit orchestrator backed by Veronica's narrow ports."""
+
+    def __init__(
+        self,
+        data_dir: Path,
+        *,
+        postgres_dsn: Optional[str] = None,
+        pg_conn: Optional[Any] = None,
+        secret_registry: Optional[LogicalSecretRegistry] = None,
+        object_storage_adapter: Optional[ObjectStorageAdapter] = None,
+        cloud_fs_adapter: Optional[CloudFsAdapter] = None,
+        conversion_worker: Optional[Any] = None,
+        chunk_size: int = 256 * 1024,
+        stream_recheck_interval_seconds: float = 2.0,
+        stream_recheck_byte_threshold: int = 256 * 1024,
+        sandbox_resolver: Optional[Callable[..., Any]] = None,
+        sandbox_writer: Optional[Callable[..., Dict[str, Any]]] = None,
+        delivery_resolver: Optional[Callable[..., Tuple[Dict[str, Any], bytes]]] = None,
+        delivery_validator: Optional[Callable[..., bool]] = None,
+        delivery_publisher: Optional[Callable[..., Dict[str, Any]]] = None,
+        snippet_resolver: Optional[Callable[..., Tuple[str, str, str]]] = None,
+        action_authorizer: Optional[Callable[..., bool]] = None,
+        app_id_resolver: Optional[Callable[..., Optional[str]]] = None,
+        interactive_html_approver: Optional[Callable[..., bool]] = None,
+    ) -> None:
+        self._owns_pg_conn = False
+        self._pg_conn: Optional[Any] = pg_conn
+        if self._pg_conn is None and postgres_dsn:
+            self._pg_conn = PostgresPreviewConnection(postgres_dsn)
+            self._owns_pg_conn = True
+
+        if os.environ.get('VERONICA_PREVIEW_REQUIRE_SHARED_PG', '').strip() == '1' and self._pg_conn is None:
+            raise RuntimeError(
+                'preview-shared-postgres-adapter-required: SQLite WAL preview stores are forbidden in multi-replica production mode'
+            )
+
+        self._root = Path(data_dir).resolve() / 'preview_service'
+        self._root.mkdir(parents=True, mode=0o700, exist_ok=True)
+
+        pg_proxy = SharedPostgresPreviewProxy(self._pg_conn) if self._pg_conn is not None else None
+        self.secret_registry = secret_registry or LogicalSecretRegistry()
+        self.governance = PreviewGovernanceStore(self._root / 'governance.sqlite', postgres_dsn=postgres_dsn, pg_conn=pg_proxy)
+        self.keys = SessionGenerationKeyStore(self._root / 'keys.sqlite', pg_conn=pg_proxy)
+        self.derived = EncryptedChunkedDerivedStore(
+            self._root / 'derived',
+            self.keys,
+            chunk_size=chunk_size,
+            pg_conn=pg_proxy,
+        )
+        self.object_storage = object_storage_adapter or ObjectStorageAdapter(
+            secret_registry=self.secret_registry,
+        )
+        self.cloud_fs = cloud_fs_adapter or CloudFsAdapter()
+
+        # P0-13: Never silently run host external conversion binaries inside the control plane.
+        if conversion_worker is not None:
+            self.worker: Any = conversion_worker
+        else:
+            worker_mode = os.environ.get('VERONICA_PREVIEW_WORKER_MODE', '').strip().lower()
+            worker_url = os.environ.get('VERONICA_PREVIEW_WORKER_URL', '').strip()
+            worker_secret = os.environ.get('VERONICA_PREVIEW_WORKER_SECRET', '').strip()
+            if worker_mode not in ('', 'minimal_local', 'remote_required', 'local_full_dev'):
+                raise RuntimeError(f'preview-invalid-worker-mode:{worker_mode}')
+            if worker_mode == 'remote_required' or worker_url:
+                if not worker_url or len(worker_secret) < 16:
+                    raise RuntimeError('preview-remote-worker-misconfigured')
+                self.worker = RemotePreviewWorkerClient(base_url=worker_url, shared_secret=worker_secret)
+            elif worker_mode == 'local_full_dev':
+                self.worker = IsolatedLocalConversionWorker(force_minimal=False)
+            else:
+                # Default safe mode: pure-Python minimal_local (no host LibreOffice/Poppler/FFmpeg discovery)
+                self.worker = IsolatedLocalConversionWorker(force_minimal=True)
+
+        self._stream_recheck_interval = max(0.05, float(stream_recheck_interval_seconds))
+        self._stream_recheck_bytes = max(4096, int(stream_recheck_byte_threshold))
+
+        self._sandbox_resolver = sandbox_resolver
+        self._sandbox_writer = sandbox_writer
+        self._delivery_resolver = delivery_resolver
+        self._delivery_validator = delivery_validator
+        self._delivery_publisher = delivery_publisher
+        self._snippet_resolver = snippet_resolver
+        self._action_authorizer = action_authorizer
+        self._app_id_resolver = app_id_resolver
+        self._interactive_html_approver = interactive_html_approver
+
+        self._lock = threading.RLock()
+        self._active_leases: Dict[str, Dict[str, Any]] = {}
+        self._bg_threads: List[threading.Thread] = []
+
+        if pg_proxy is not None:
+            self._db: Any = pg_proxy
+        else:
+            self._db = sqlite3.connect(str(self._root / 'descriptors.sqlite'), timeout=30.0, check_same_thread=False)
+            self._db.row_factory = sqlite3.Row
+            self._db.execute('PRAGMA journal_mode=WAL')
+            self._db.execute('PRAGMA synchronous=FULL')
+            self._db.execute('PRAGMA busy_timeout=30000')
+            # NEW-P0-05: Detect & purge legacy plaintext descriptor/idempotency schemas before serving
+            legacy_purged = False
+            desc_cols = {r['name'] for r in self._db.execute('PRAGMA table_info(preview_descriptors)').fetchall()}
+            idem_cols = {r['name'] for r in self._db.execute('PRAGMA table_info(edit_idempotency)').fetchall()}
+            with self._db:
+                if desc_cols and ('descriptor_json' in desc_cols or 'descriptor_sealed' not in desc_cols):
+                    self._db.execute('DROP TABLE preview_descriptors')
+                    desc_cols = set()
+                    legacy_purged = True
+                if idem_cols and ('result_json' in idem_cols or 'receipt_json' not in idem_cols or 'scope_id' not in idem_cols):
+                    self._db.execute('DROP TABLE edit_idempotency')
+                    idem_cols = set()
+                    legacy_purged = True
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_descriptors (
+                        descriptor_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        session_generation INTEGER NOT NULL,
+                        source_key TEXT NOT NULL,
+                        source_version_token TEXT NOT NULL,
+                        chunk_object_id TEXT NOT NULL,
+                        opaque_etag TEXT NOT NULL,
+                        descriptor_sealed BLOB NOT NULL,
+                        derived_cache_key TEXT,
+                        app_id TEXT,
+                        policy_version INTEGER NOT NULL DEFAULT 0,
+                        policy_fingerprint TEXT NOT NULL DEFAULT '',
+                        connection_version INTEGER NOT NULL DEFAULT 0,
+                        invalidated INTEGER NOT NULL DEFAULT 0,
+                        created_at REAL NOT NULL
+                    )
+                    """
+                )
+                if desc_cols and 'policy_fingerprint' not in desc_cols:
+                    self._db.execute("ALTER TABLE preview_descriptors ADD COLUMN policy_fingerprint TEXT NOT NULL DEFAULT ''")
+                if desc_cols and 'connection_version' not in desc_cols:
+                    self._db.execute('ALTER TABLE preview_descriptors ADD COLUMN connection_version INTEGER NOT NULL DEFAULT 0')
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS source_versions (
+                        tenant_id TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        source_key TEXT NOT NULL,
+                        version_token TEXT NOT NULL,
+                        seq INTEGER NOT NULL DEFAULT 1,
+                        updated_at REAL NOT NULL,
+                        PRIMARY KEY (tenant_id, scope_id, source_key)
+                    )
+                    """
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS edit_idempotency (
+                        tenant_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        idempotency_key TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        request_digest TEXT NOT NULL,
+                        state TEXT NOT NULL,
+                        attempt_token TEXT NOT NULL DEFAULT '',
+                        receipt_json TEXT NOT NULL DEFAULT '{}',
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL,
+                        PRIMARY KEY (tenant_id, principal_id, idempotency_key)
+                    )
+                    """
+                )
+                if idem_cols and 'attempt_token' not in idem_cols:
+                    self._db.execute("ALTER TABLE edit_idempotency ADD COLUMN attempt_token TEXT NOT NULL DEFAULT ''")
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_range_leases (
+                        lease_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        source_key TEXT NOT NULL,
+                        session_generation INTEGER NOT NULL,
+                        revoked INTEGER NOT NULL DEFAULT 0,
+                        expires_at REAL NOT NULL,
+                        created_at REAL NOT NULL
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)'
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_idem_scope ON edit_idempotency (tenant_id, scope_id)'
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_range_lease_scope ON preview_range_leases (tenant_id, scope_id, source_key)'
+                )
+            if legacy_purged:
+                self._db.execute('VACUUM')
+                self._db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+
+        # Register physical descriptor & idempotency purge hook alongside chunk/cache purge
+        self.keys.add_cleanup_hook(self._purge_erased_scope_records)
+        # BP03R2 startup recovery: replay all persisted erasure dispositions before serving requests
+        self.keys.replay_erasure_dispositions()
+
+    @property
+    def storage_backend(self) -> str:
+        return 'postgresql' if self._pg_conn is not None else 'sqlite'
+
+    def _purge_erased_scope_records(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
+        """Physically remove encrypted descriptors, source versions, leases & idempotency receipts for an erased scope."""
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    'DELETE FROM preview_descriptors WHERE tenant_id = ? AND scope_id = ? AND session_generation <= ?',
+                    (tenant_id, scope_id, erased_generation),
+                )
+                self._db.execute(
+                    'DELETE FROM edit_idempotency WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+                self._db.execute(
+                    'DELETE FROM source_versions WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+                self._db.execute(
+                    'DELETE FROM preview_range_leases WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+            if self._pg_conn is None:
+                # P0-03: Surface SQLite WAL checkpoint failures so erasure obligation stays cleanup_pending for retry
+                chk = self._db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+                if chk is not None and int(chk[0]) != 0:
+                    raise RuntimeError('preview-descriptors-wal-checkpoint-busy')
+
+    def close(self) -> None:
+        with self._lock:
+            self._active_leases.clear()
+            if self._pg_conn is None:
+                self._db.close()
+        self.derived.close()
+        self.keys.close()
+        self.governance.close()
+        if self._owns_pg_conn and self._pg_conn is not None:
+            self._pg_conn.close()
+            self._pg_conn = None
+
+    # ── Persistent Source Version Registry (Prevents Late Conversion Resurrection) ──
+
+    def _record_source_version(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        source_key: str,
+        version_token: str,
+    ) -> int:
+        now = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._db.execute(
+                    'SELECT version_token, seq FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                ).fetchone()
+                if row is None:
+                    seq = 1
+                    self._db.execute(
+                        'INSERT INTO source_versions (tenant_id, scope_id, source_key, version_token, seq, updated_at) VALUES (?, ?, ?, ?, 1, ?)',
+                        (tenant_id, scope_id, source_key, version_token, now),
+                    )
+                elif str(row['version_token']) == version_token:
+                    seq = int(row['seq'])
+                else:
+                    seq = int(row['seq']) + 1
+                    self._db.execute(
+                        'UPDATE source_versions SET version_token = ?, seq = ?, updated_at = ? WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                        (version_token, seq, now, tenant_id, scope_id, source_key),
+                    )
+                self._db.commit()
+                return seq
+            except BaseException:
+                self._db.rollback()
+                raise
+
+    def _is_source_version_current(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        source_key: str,
+        version_token: str,
+        generation: int,
+        *,
+        expected_seq: Optional[int] = None,
+    ) -> bool:
+        if self.keys.is_erased(tenant_id, scope_id, generation):
+            return False
+        with self._lock:
+            row = self._db.execute(
+                'SELECT version_token, seq FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                (tenant_id, scope_id, source_key),
+            ).fetchone()
+        if row is None or str(row['version_token']) != version_token:
+            return False
+        if expected_seq is not None and int(row['seq']) != expected_seq:
+            return False
+        return True
+
+    # ── Authorization Helper ─────────────────────────────────────────────────
+
+    def _authorize(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        action: str,
+        source: Optional[PreviewSource] = None,
+        app_id: Optional[str] = None,
+    ) -> bool:
+        if self._action_authorizer is None:
+            return True
+        try:
+            return bool(
+                self._action_authorizer(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    action=action,
+                    source=source,
+                    app_id=app_id,
+                )
+            )
+        except PermissionError:
+            return False
+
+    def _require_auth(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        action: str,
+        source: Optional[PreviewSource] = None,
+        app_id: Optional[str] = None,
+    ) -> None:
+        if not self._authorize(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action=action,
+            source=source,
+            app_id=app_id,
+        ):
+            raise PreviewForbiddenError(f'preview-forbidden:{action}')
+
+    @staticmethod
+    def _build_policy_fingerprint(
+        policy_source: str,
+        tenant_rec: Optional[Mapping[str, Any]],
+        app_rec: Optional[Mapping[str, Any]],
+    ) -> str:
+        """NEW-P0-02: Bind tenant version, app version, and inheritance state so tenant edits invalidate inherited apps."""
+        t_ver = int(tenant_rec['version']) if tenant_rec is not None else 0
+        a_ver = int(app_rec['version']) if app_rec is not None else 0
+        inh = int(bool(app_rec['inherited'])) if app_rec is not None else 1
+        return f'src={policy_source}|t={t_ver}|a={a_ver}|inh={inh}'
+
+    def _resolve_authoritative_app_id(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        source: PreviewSource,
+        requested_app_id: Optional[str],
+    ) -> Optional[str]:
+        """Resolve authoritative app_id server-side when bound to a session (never trust client app_id for sessions)."""
+        if self._app_id_resolver is not None:
+            server_app = self._app_id_resolver(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                source=source,
+                requested_app_id=requested_app_id,
+            )
+            # NEW-P0-01: For session-scoped sources, authoritative resolver result (including None) always wins
+            if getattr(source, 'session_id', None):
+                return server_app
+            if server_app is not None:
+                return server_app
+        return requested_app_id
+
+    # ── Policy & Storage Connection Governance Facades ───────────────────────
+
+    def get_preview_policy(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        app_id: Optional[str] = None,
+        can_manage: bool = False,
+    ) -> Dict[str, Any]:
+        eff, source, scope_ver, tenant_rec, app_rec = self.governance.resolve_effective_policy(
+            tenant_id, app_id=app_id
+        )
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'tenant_id': tenant_id,
+            'app_id': app_id,
+            'can_manage': bool(can_manage),
+            'source': source,
+            'scope_version': scope_ver,
+            'inherited': bool(app_rec['inherited']) if app_rec is not None else (app_id is not None),
+            'effective': eff.to_dict(),
+            'tenant_policy': (
+                {
+                    'version': tenant_rec['version'],
+                    'updated_by': tenant_rec['updated_by'],
+                    'updated_at': tenant_rec['updated_at'],
+                    'reason': tenant_rec['reason'],
+                }
+                if tenant_rec
+                else None
+            ),
+            'app_policy': (
+                {
+                    'version': app_rec['version'],
+                    'inherited': app_rec['inherited'],
+                    'updated_by': app_rec['updated_by'],
+                    'updated_at': app_rec['updated_at'],
+                    'reason': app_rec['reason'],
+                }
+                if app_rec
+                else None
+            ),
+        }
+
+    def put_preview_policy(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        payload: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        app_id = payload.get('app_id')
+        if app_id is not None and not str(app_id).strip():
+            app_id = None
+        expected_version = payload.get('expected_version', 0)
+        inherit = bool(payload.get('inherit', False))
+        reason = str(payload.get('reason') or '')
+        policy_obj = payload.get('policy')
+        self.governance.upsert_policy(
+            tenant_id=tenant_id,
+            app_id=app_id,
+            expected_version=expected_version,
+            policy_payload=policy_obj if not inherit else None,
+            inherit=inherit,
+            actor_principal_id=principal_id,
+            reason=reason,
+        )
+        return self.get_preview_policy(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            app_id=app_id,
+            can_manage=True,
+        )
+
+    def probe_storage_connection(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        connection_id: str,
+    ) -> Dict[str, Any]:
+        spec = self.governance.get_connection(tenant_id, connection_id)
+        probed_version = spec.version
+        probed_digest = self.governance.connection_config_digest(spec)
+        if spec.backend_kind == 'object_storage':
+            probe_res = self.object_storage.probe(spec)
+        else:
+            probe_res = self.cloud_fs.probe(spec)
+        updated = self.governance.record_probe_result(
+            tenant_id=tenant_id,
+            connection_id=connection_id,
+            probe_result=probe_res,
+            actor_principal_id=principal_id,
+            expected_version=probed_version,
+            expected_config_digest=probed_digest,
+            auto_verify=True,
+        )
+        return {'connection': updated, 'probe': probe_res}
+
+    def browse_storage_connection(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        connection_id: str,
+        bucket: Optional[str] = None,
+        prefix: str = '',
+    ) -> Dict[str, Any]:
+        self._require_auth(tenant_id=tenant_id, principal_id=principal_id, action='storage_browse')
+        spec = self.governance.get_connection(tenant_id, connection_id)
+        if spec.tenant_id != tenant_id:
+            raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+        if not spec.can_read():
+            raise PreviewForbiddenError('storage-connection-not-readable')
+        if spec.backend_kind == 'object_storage':
+            entries = self.object_storage.list_entries(spec, bucket=bucket, prefix=prefix)
+        else:
+            entries = self.cloud_fs.list_entries(spec, prefix=prefix)
+        return {
+            'connection_id': connection_id,
+            'backend_kind': spec.backend_kind,
+            'bucket': bucket or (spec.allowed_buckets[0] if spec.allowed_buckets else None),
+            'prefix': prefix,
+            'entries': entries,
+        }
+
+    # ── Source Snapshot Resolution ───────────────────────────────────────────
+
+    def _resolve_snapshot(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        source: PreviewSource,
+        max_bytes: int,
+    ) -> SourceSnapshot:
+        if source.kind == 'object_storage':
+            if source.tenant_id != tenant_id:
+                raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+            conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            return self.object_storage.read_snapshot(conn, source, max_bytes=max_bytes)
+
+        if source.kind == 'cloud_fs':
+            if source.tenant_id != tenant_id:
+                raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+            conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            return self.cloud_fs.read_snapshot(conn, source, max_bytes=max_bytes)
+
+        if source.kind == 'sandbox_file':
+            if self._sandbox_resolver is None:
+                raise PreviewForbiddenError('sandbox-resolver-unavailable')
+            snap = self._sandbox_resolver(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                session_id=source.session_id,
+                path=source.path,
+                max_bytes=max_bytes,
+            )
+            if isinstance(snap, SourceSnapshot):
+                return snap
+            raw = snap['raw_bytes']
+            digest = hashlib.sha256(raw).hexdigest()
+            vt = str(snap.get('version_token') or f'sbx:{digest[:32]}:{len(raw)}')
+            return SourceSnapshot(
+                source=source,
+                filename=PurePosixPath(source.path or 'file').name,
+                declared_mime=snap.get('declared_mime'),
+                byte_length=len(raw),
+                version_token=vt,
+                sha256=digest,
+                raw_bytes=raw,
+                truncated=bool(snap.get('truncated', False)),
+                supports_in_place_write=bool(snap.get('supports_in_place_write', True)),
+                immutable_source=False,
+                metadata=dict(snap.get('metadata') or {}),
+            )
+
+        if source.kind == 'delivery_revision':
+            if self._delivery_resolver is None:
+                raise PreviewForbiddenError('delivery-resolver-unavailable')
+            meta, raw = self._delivery_resolver(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                session_id=source.session_id,
+                revision_id=source.revision_id,
+                asset_id=source.asset_id,
+            )
+            if len(raw) > max_bytes:
+                raise ValueError('preview-file-exceeds-policy-limit')
+            digest = hashlib.sha256(raw).hexdigest()
+            return SourceSnapshot(
+                source=source,
+                filename=str(meta.get('filename') or 'artifact'),
+                declared_mime=meta.get('media_type'),
+                byte_length=len(raw),
+                version_token=f'rev:{source.revision_id}:{digest[:24]}',
+                sha256=digest,
+                raw_bytes=raw,
+                truncated=False,
+                supports_in_place_write=False,
+                immutable_source=True,
+                metadata=dict(meta),
+            )
+
+        if self._snippet_resolver is None:
+            raise PreviewForbiddenError('snippet-resolver-unavailable')
+        lang, content_str, msg_digest = self._snippet_resolver(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            session_id=source.session_id,
+            branch_id=source.branch_id,
+            message_id=source.message_id,
+            snippet_index=source.snippet_index or 0,
+        )
+        raw = content_str.encode('utf-8')
+        ext = _SNIPPET_EXT_MAP.get(lang.lower(), 'txt')
+        digest = hashlib.sha256(raw).hexdigest()
+        return SourceSnapshot(
+            source=source,
+            filename=f'snippet-{source.message_id}-{source.snippet_index or 0}.{ext}',
+            declared_mime=None,
+            byte_length=len(raw),
+            version_token=f'snip:{msg_digest[:16]}:{digest[:16]}',
+            sha256=digest,
+            raw_bytes=raw,
+            truncated=False,
+            supports_in_place_write=False,
+            immutable_source=True,
+            metadata={'language': lang},
+        )
+
+    @staticmethod
+    def extract_snippet_from_text(message_text: str, snippet_index: int) -> Tuple[str, str]:
+        matches = list(_FENCED_CODE_RE.finditer(message_text or ''))
+        if snippet_index < 0 or snippet_index >= len(matches):
+            raise PreviewNotFoundError('snippet-not-found')
+        m = matches[snippet_index]
+        lang = (m.group(1) or 'txt').strip().lower()
+        return lang, m.group(2)
+
+    # ── Resolve / Create Unified Preview Descriptor ──────────────────────────
+
+    def resolve_preview(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        source_payload: Mapping[str, Any],
+        app_id: Optional[str] = None,
+        async_conversion: bool = False,
+    ) -> Dict[str, Any]:
+        """Resolve any PreviewSource into an authorized, encrypted, scope-bound PreviewDescriptor."""
+        source = PreviewSource.from_payload(source_payload)
+        effective_app_id = self._resolve_authoritative_app_id(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            source=source,
+            requested_app_id=app_id,
+        )
+        self._require_auth(
+            tenant_id=tenant_id, principal_id=principal_id, action='read', source=source, app_id=effective_app_id
+        )
+
+        scope_id = _scope_id_for_source(source, principal_id)
+        if self.keys.is_erased(tenant_id, scope_id):
+            raise PreviewForbiddenError('preview-scope-erased')
+        gen = self.keys.current_generation(tenant_id, scope_id)
+
+        policy, policy_src, policy_ver, tenant_rec, app_rec = self.governance.resolve_effective_policy(
+            tenant_id, app_id=effective_app_id
+        )
+        policy_fp = self._build_policy_fingerprint(policy_src, tenant_rec, app_rec)
+        conn_version = 0
+        if source.kind in ('object_storage', 'cloud_fs'):
+            conn_version = int(self.governance.get_connection(tenant_id, source.connection_id or '').version)
+        snapshot = self._resolve_snapshot(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            source=source,
+            max_bytes=policy.max_file_bytes,
+        )
+        raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+
+        # 1. Real format detection
+        self._require_auth(
+            tenant_id=tenant_id, principal_id=principal_id, action='probe', source=source, app_id=effective_app_id
+        )
+        det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
+        fmt = det.format
+        fmt_rule = policy.rule_for(fmt)
+
+        # 2. Tri-state BP03R3 content safety inspection (passed | unresolved | failed)
+        subject_tag = f'{tenant_id}|{scope_id}|{gen}|{_source_key(source)}|{snapshot.version_token}'
+        scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+
+        # Static isolated render allowed when scan is not 'failed' (HTML/SVG/Office/PDF stay in strict sandbox/derived UI);
+        # interactive HTML & raw PDF inline strictly require scan_outcome == 'passed'.
+        static_safe = det.safe_for_preview and scan_outcome != 'failed'
+        if fmt in ('code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv'):
+            static_safe = det.safe_for_preview and scan_outcome == 'passed'
+
+        can_preview = (
+            fmt_rule.allow_preview
+            and static_safe
+            and self._authorize(
+                tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
+            )
+        )
+        can_download = (
+            fmt_rule.allow_download
+            and scan_outcome != 'failed'
+            and not snapshot.truncated
+            and self._authorize(
+                tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
+            )
+        )
+        # P0-01: If neither preview nor download is authorized, fail closed immediately without storing bytes
+        if not can_preview and not can_download:
+            raise PreviewForbiddenError('preview-and-download-forbidden')
+
+        # 3. Record persistent source version with monotonic seq & store immutable encrypted chunked snapshot
+        src_key = _source_key(source)
+        snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
+
+        chunk_info = self.derived.put_chunked_object(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            object_key=src_key,
+            data=raw,
+            metadata={
+                'filename': snapshot.filename,
+                'format': fmt,
+                'mime_type': det.mime_type,
+                'source_version': snapshot.version_token,
+            },
+        )
+        chunk_object_id = chunk_info['object_id']
+
+        # 4. Scope-bound opaque representation ID, ETag, and scoped digest (prevents cross-session probing)
+        opaque_tag = self.keys.derive_scope_hmac(
+            tenant_id,
+            scope_id,
+            gen,
+            f'rep|{src_key}|{snapshot.version_token}|{snapshot.sha256}|{policy_ver}',
+        )
+        scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{snapshot.sha256}')
+        descriptor_id = 'pdesc_' + uuid4().hex
+        rep_id = 'prep_' + opaque_tag[:24]
+        opaque_etag = f'"{opaque_tag[:32]}"'
+
+        transport_kind, isolation_tier, base_edit_mode = default_representation_profile(fmt)
+        interactive_permitted = False
+        if fmt == 'html' and not snapshot.truncated and policy.allow_interactive_html and scan_outcome == 'passed':
+            if self._interactive_html_approver is not None:
+                interactive_permitted = bool(
+                    self._interactive_html_approver(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        source=source,
+                        closure_digest=closure_digest or snapshot.sha256,
+                    )
+                )
+            elif source.kind in ('delivery_revision', 'sandbox_file'):
+                interactive_permitted = bool(closure_digest) and scan_reason == 'inspected'
+
+        if fmt in ('html', 'svg'):
+            if snapshot.truncated:
+                isolation_tier = 'trusted_ui'
+                interactive_permitted = False
+            elif fmt == 'html' and interactive_permitted:
+                isolation_tier = 'isolated_origin_iframe'
+            else:
+                isolation_tier = 'static_sandbox_iframe'
+
+        # 5. Derived conversion / probing (with atomic version + generation anti-resurrection guard)
+        derived_cache_key: Optional[str] = None
+        derived_payload: Optional[Dict[str, Any]] = None
+        job_obj: Optional[PreviewJob] = None
+        converter_id: Optional[str] = None
+        converter_ver: Optional[str] = None
+        degraded_reason: Optional[str] = None
+        page_count: Optional[int] = None
+        sheet_names: Tuple[str, ...] = ()
+        outline: List[Dict[str, Any]] = []
+        media_meta: Dict[str, Any] = dict(det.media_metadata)
+        capability_mode = getattr(self.worker, 'capability_mode', 'minimal_local')
+
+        needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
+        pending_async_job: Optional[Dict[str, Any]] = None
+        if needs_conversion and can_preview:
+            self._require_auth(
+                tenant_id=tenant_id, principal_id=principal_id, action='convert', source=source, app_id=effective_app_id
+            )
+            derived_cache_key = self.derived.build_cache_key(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                session_generation=gen,
+                source_kind=source.kind,
+                immutable_source_version=snapshot.version_token,
+                content_and_closure_digest=closure_digest or snapshot.sha256,
+                converter_id=f'worker-{fmt}',
+                converter_version=CONVERTER_VERSION,
+                font_locale_profile='C.UTF-8',
+                output_spec=f'pages:{policy.max_pages}',
+                policy_version=policy_ver,
+                auth_projection=f'dl:{int(can_download)}',
+            )
+            cached = self.derived.get_derived_payload(
+                cache_key=derived_cache_key,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=gen,
+            )
+            if cached is not None:
+                derived_payload = cached
+            else:
+                now = time.time()
+                job_id = 'pjob_' + uuid4().hex
+                job_obj = PreviewJob(
+                    job_id=job_id,
+                    descriptor_id=descriptor_id,
+                    state='running',
+                    attempt=1,
+                    converter_id=f'worker-{fmt}',
+                    source_version_token=snapshot.version_token,
+                    policy_version=policy_ver,
+                    session_generation=gen,
+                    created_at=now,
+                    updated_at=now,
+                    capability_mode=capability_mode,
+                )
+                self.derived.create_job(job_obj, tenant_id=tenant_id, scope_id=scope_id, source_key=src_key)
+                if async_conversion:
+                    # Async mode: issue running descriptor immediately and run conversion in background with anti-resurrection guard
+                    pending_async_job: Optional[Dict[str, Any]] = {
+                        'job_id': job_id,
+                        'cache_key': derived_cache_key,
+                        'raw': raw,
+                        'filename': snapshot.filename,
+                        'fmt': fmt,
+                        'max_pages': policy.max_pages,
+                        'session_id': source.session_id or scope_id,
+                    }
+                else:
+                    pending_async_job = None
+                    try:
+                        conv_res = self.worker.probe_and_convert(
+                            tenant_id=tenant_id,
+                            session_id=source.session_id or scope_id,
+                            job_id=job_id,
+                            attempt=1,
+                            source_version=snapshot.version_token,
+                            policy_version=policy_ver,
+                            filename=snapshot.filename,
+                            data=raw,
+                            detected_format=fmt,
+                            max_pages=policy.max_pages,
+                        )
+                    except Exception as exc:
+                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
+                        conv_res = {'ok': False, 'error': str(exc)[:120]}
+
+                    if conv_res.get('ok'):
+                        def _still_current() -> bool:
+                            cur_job = self.derived.get_job(tenant_id, job_id)
+                            if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
+                                return False
+                            return self._is_source_version_current(
+                                tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
+                            )
+
+                        stored = self.derived.put_derived_payload(
+                            cache_key=derived_cache_key,
+                            tenant_id=tenant_id,
+                            scope_id=scope_id,
+                            generation=gen,
+                            source_key=src_key,
+                            source_version_token=snapshot.version_token,
+                            payload=conv_res,
+                            current_version_check=_still_current,
+                        )
+                        if not stored:
+                            self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                            raise PreviewForbiddenError('preview-stale-or-erased-during-conversion')
+                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                        derived_payload = conv_res
+                    else:
+                        job_obj = self.derived.update_job_state(
+                            tenant_id, job_id, 'failed', error_code=str(conv_res.get('error') or 'conversion-failed')
+                        )
+                        degraded_reason = str(conv_res.get('error') or 'conversion-failed')
+        else:
+            pending_async_job = None
+
+        if derived_payload is not None:
+            converter_id = derived_payload.get('converter_id')
+            converter_ver = derived_payload.get('converter_version')
+            capability_mode = str(derived_payload.get('capability_mode') or capability_mode)
+            degraded_reason = derived_payload.get('degraded_reason')
+            if isinstance(derived_payload.get('page_count'), int):
+                page_count = int(derived_payload['page_count'])
+            if isinstance(derived_payload.get('sheet_names'), list):
+                sheet_names = tuple(str(s) for s in derived_payload['sheet_names'])
+            if isinstance(derived_payload.get('outline'), list):
+                outline = list(derived_payload['outline'])
+            if isinstance(derived_payload.get('media_metadata'), dict):
+                media_meta.update(derived_payload['media_metadata'])
+
+        # 6. Compute inline representation & truncation BEFORE EditCapability (NEW-P1-12)
+        inline_text: Optional[str] = None
+        truncated_rep = snapshot.truncated
+        if det.is_text and can_preview:
+            if len(raw) <= HARD_MAX_INLINE_BYTES:
+                inline_text = raw.decode('utf-8-sig', errors='replace')
+            else:
+                inline_text = raw[:HARD_MAX_INLINE_BYTES].decode('utf-8-sig', errors='replace')
+                truncated_rep = True
+                if fmt in ('html', 'svg'):
+                    isolation_tier = 'trusted_ui'
+                    interactive_permitted = False
+
+        # 7. Compute effective EditCapability (intersecting policy, truncation, source write cap & authorization)
+        effective_max_edit_bytes = policy.max_edit_bytes
+        if source.kind in ('sandbox_file', 'delivery_revision'):
+            effective_max_edit_bytes = min(effective_max_edit_bytes, SANDBOX_MAX_FILE_WRITE_BYTES)
+
+        edit_mode = (
+            base_edit_mode
+            if (fmt_rule.allow_edit and can_preview and not truncated_rep and len(raw) <= effective_max_edit_bytes)
+            else 'none'
+        )
+        save_modes: List[str] = []
+        readonly_reason: Optional[str] = None
+
+        if base_edit_mode == 'none':
+            readonly_reason = 'format-readonly'
+        elif not fmt_rule.allow_edit:
+            readonly_reason = 'policy-edit-disabled'
+        elif truncated_rep:
+            readonly_reason = 'truncated-preview-readonly'
+        elif len(raw) > effective_max_edit_bytes:
+            readonly_reason = 'exceeds-edit-size-limit'
+
+        if edit_mode != 'none':
+            if snapshot.immutable_source:
+                if source.kind == 'delivery_revision' and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
+                ):
+                    save_modes.append('save_as_new_revision')
+                if self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
+                ):
+                    save_modes.append('save_as_copy')
+                readonly_reason = 'immutable-source-save-as-only'
+            else:
+                if snapshot.supports_in_place_write and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
+                ):
+                    save_modes.append('in_place_overwrite')
+                else:
+                    readonly_reason = 'backend-in-place-overwrite-unavailable'
+                if self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
+                ):
+                    save_modes.append('save_as_copy')
+            if not save_modes:
+                edit_mode = 'none'
+                readonly_reason = readonly_reason or 'no-permitted-save-mode'
+
+        allowed_actions = AllowedActions(
+            read=can_preview or can_download,
+            probe=True,
+            convert=needs_conversion and can_preview,
+            render=can_preview,
+            edit_in_place='in_place_overwrite' in save_modes,
+            save_as_new_revision='save_as_new_revision' in save_modes,
+            save_as_copy='save_as_copy' in save_modes,
+            download=can_download,
+            interactive_html=interactive_permitted,
+        )
+        edit_cap = EditCapability(
+            edit_mode=edit_mode,
+            save_modes=tuple(save_modes),
+            max_edit_bytes=effective_max_edit_bytes,
+            requires_cas=True,
+            version_token=snapshot.version_token,
+            readonly_reason=readonly_reason if edit_mode == 'none' or not allowed_actions.edit_in_place else None,
+        )
+
+        if fmt in ('csv', 'tsv') and not sheet_names:
+            sheet_names = ('Sheet1',)
+
+        rep = Representation(
+            representation_id=rep_id,
+            role='derived' if derived_payload is not None else 'source',
+            format=fmt,
+            mime_type=det.mime_type,
+            transport_kind=transport_kind,
+            isolation_tier=isolation_tier,
+            byte_length=len(raw),
+            version_token=snapshot.version_token,
+            etag=opaque_etag,
+            content_digest=scoped_digest,
+            truncated=truncated_rep,
+            size_limit_bytes=policy.max_file_bytes,
+            page_count=page_count,
+            sheet_names=sheet_names,
+            media_metadata=media_meta,
+            closure_digest=closure_digest or None,
+            converter_id=converter_id,
+            converter_version=converter_ver,
+            degraded_reason=degraded_reason or (None if can_preview else (scan_reason if scan_outcome == 'failed' else det.safety_reason)),
+        )
+
+        base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
+        descriptor_doc: Dict[str, Any] = {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'descriptor_id': descriptor_id,
+            'filename': snapshot.filename,
+            'source': snapshot.source.to_dict(),
+            'representation': rep.to_dict(),
+            'allowed_actions': allowed_actions.to_dict(),
+            'edit_capability': edit_cap.to_dict(),
+            'inline_text': inline_text,
+            'outline': outline,
+            'content_url': f'{base_api}/content',
+            'download_url': f'{base_api}/content?download=1',
+            'pages_url_template': f'{base_api}/pages/{{page}}' if (can_preview and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))) else None,
+            'sheets_url_template': f'{base_api}/sheets/{{sheet}}' if (can_preview and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))) else None,
+            'poster_url': f'{base_api}/poster' if (can_preview and derived_payload and derived_payload.get('poster_png_base64')) else None,
+            'job': job_obj.to_dict() if job_obj else None,
+            'policy_version': policy_ver,
+            'session_generation': gen,
+            'capability_mode': capability_mode,
+            'degraded_reason': rep.degraded_reason,
+            '_scan_outcome': scan_outcome,
+            '_raw_sha256': snapshot.sha256,
+        }
+
+        # Encrypt descriptor payload under per-generation key (P0-03) and check current version atomically (P0-12)
+        desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{gen}|{descriptor_id}'.encode('utf-8')
+        desc_sealed = self.keys.seal(
+            tenant_id,
+            scope_id,
+            gen,
+            aad=desc_aad,
+            plaintext=json.dumps(descriptor_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+        )
+        with self._lock:
+            if not self._is_source_version_current(
+                tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
+            ):
+                raise PreviewForbiddenError('preview-stale-or-erased-before-publish')
+            with self._db:
+                self._db.execute(
+                    """
+                    INSERT INTO preview_descriptors (
+                        descriptor_id, tenant_id, principal_id, scope_id, session_generation,
+                        source_key, source_version_token, chunk_object_id, opaque_etag,
+                        descriptor_sealed, derived_cache_key, app_id, policy_version,
+                        policy_fingerprint, connection_version, invalidated, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        descriptor_id,
+                        tenant_id,
+                        principal_id,
+                        scope_id,
+                        gen,
+                        src_key,
+                        snapshot.version_token,
+                        chunk_object_id,
+                        opaque_etag,
+                        desc_sealed,
+                        derived_cache_key,
+                        effective_app_id,
+                        policy_ver,
+                        policy_fp,
+                        conn_version,
+                        time.time(),
+                    ),
+                )
+
+        if pending_async_job is not None:
+            self._spawn_async_conversion_job(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                scope_id=scope_id,
+                generation=gen,
+                src_key=src_key,
+                source_version=snapshot.version_token,
+                snap_seq=snap_seq,
+                policy_ver=policy_ver,
+                descriptor_id=descriptor_id,
+                descriptor_doc=dict(descriptor_doc),
+                job_spec=pending_async_job,
+            )
+
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action='preview.resolved',
+            source_kind=source.kind,
+            source_ref=src_key,
+            after_version=snapshot.version_token,
+            auth_decision='allowed',
+            scan_decision=f'{scan_outcome}:{scan_reason}',
+            outcome='ok' if can_preview else 'restricted',
+            detail={'format': fmt, 'isolation_tier': isolation_tier, 'descriptor_id': descriptor_id},
+        )
+        return self._public_descriptor(descriptor_doc)
+
+    @staticmethod
+    def _public_descriptor(doc: Mapping[str, Any]) -> Dict[str, Any]:
+        return {k: v for k, v in doc.items() if not str(k).startswith('_')}
+
+    # ── Descriptor Lookup & Complete Live Re-Authorization (P0-10 & P2-01) ───
+
+    def _load_authorized_descriptor(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        action: str = 'read',
+    ) -> Tuple[sqlite3.Row, Dict[str, Any], PreviewSource]:
+        """Load encrypted descriptor & re-verify tenant, principal, generation, live policy, storage & delivery branch."""
+        with self._lock:
+            row = self._db.execute(
+                'SELECT * FROM preview_descriptors WHERE descriptor_id = ?',
+                (descriptor_id,),
+            ).fetchone()
+        # P2-01: Uniform external denial error code hides descriptor existence
+        if row is None or row['tenant_id'] != tenant_id or row['principal_id'] != principal_id:
+            raise PreviewForbiddenError('preview-descriptor-unavailable')
+        if int(row['invalidated']) != 0:
+            raise PreviewForbiddenError('preview-descriptor-unavailable')
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        if self.keys.is_erased(tenant_id, scope_id, gen):
+            raise PreviewForbiddenError('preview-descriptor-unavailable')
+
+        desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{gen}|{descriptor_id}'.encode('utf-8')
+        try:
+            plain = self.keys.unseal(tenant_id, scope_id, gen, aad=desc_aad, ciphertext=bytes(row['descriptor_sealed']))
+            doc = json.loads(plain.decode('utf-8'))
+        except Exception as exc:
+            raise PreviewForbiddenError('preview-descriptor-unavailable') from exc
+
+        source = PreviewSource.from_payload(doc['source'])
+        app_id = row['app_id']
+
+        # Re-check live action authorization
+        self._require_auth(
+            tenant_id=tenant_id, principal_id=principal_id, action=action, source=source, app_id=app_id
+        )
+
+        # Re-check live policy fingerprint (NEW-P0-02: fail closed if stored fingerprint is empty or mismatched)
+        _, live_src, live_policy_ver, live_t_rec, live_a_rec = self.governance.resolve_effective_policy(
+            tenant_id, app_id=app_id
+        )
+        live_fp = self._build_policy_fingerprint(live_src, live_t_rec, live_a_rec)
+        stored_fp = str(row['policy_fingerprint'] or '')
+        if live_policy_ver != int(row['policy_version']) or not stored_fp or live_fp != stored_fp:
+            raise PreviewForbiddenError('preview-policy-changed-re-resolve-required')
+
+        # Re-check external storage connection is still active/draining and unchanged in security config
+        if source.kind in ('object_storage', 'cloud_fs'):
+            conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            if not conn.can_read():
+                raise PreviewForbiddenError('preview-storage-connection-revoked')
+            if int(row['connection_version'] or 0) != int(conn.version):
+                raise PreviewForbiddenError('preview-storage-connection-changed-re-resolve-required')
+
+        # Re-check delivery revision is still live & on active branch
+        if source.kind == 'delivery_revision' and self._delivery_validator is not None:
+            if not self._delivery_validator(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                session_id=source.session_id,
+                revision_id=source.revision_id,
+            ):
+                raise PreviewForbiddenError('preview-delivery-no-longer-active')
+
+        return row, doc, source
+
+    def get_descriptor(self, *, tenant_id: str, principal_id: str, descriptor_id: str) -> Dict[str, Any]:
+        _, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='read'
+        )
+        return self._public_descriptor(doc)
+
+    def get_job(self, *, tenant_id: str, principal_id: str, job_id: str) -> Dict[str, Any]:
+        job = self.derived.get_job(tenant_id, job_id)
+        if job is None:
+            raise PreviewNotFoundError('preview-job-not-found')
+        self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=job.descriptor_id, action='read'
+        )
+        return job.to_dict()
+
+    def _spawn_async_conversion_job(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        scope_id: str,
+        generation: int,
+        src_key: str,
+        source_version: str,
+        snap_seq: int,
+        policy_ver: int,
+        descriptor_id: str,
+        descriptor_doc: Dict[str, Any],
+        job_spec: Mapping[str, Any],
+    ) -> None:
+        job_id = str(job_spec['job_id'])
+        cache_key = str(job_spec['cache_key'])
+
+        def _worker_run() -> None:
+            try:
+                conv_res = self.worker.probe_and_convert(
+                    tenant_id=tenant_id,
+                    session_id=str(job_spec['session_id']),
+                    job_id=job_id,
+                    attempt=1,
+                    source_version=source_version,
+                    policy_version=policy_ver,
+                    filename=str(job_spec['filename']),
+                    data=bytes(job_spec['raw']),
+                    detected_format=str(job_spec['fmt']),
+                    max_pages=int(job_spec['max_pages']),
+                )
+            except Exception as exc:
+                self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
+                return
+
+            if not conv_res.get('ok'):
+                self.derived.update_job_state(
+                    tenant_id, job_id, 'failed', error_code=str(conv_res.get('error') or 'conversion-failed')[:120]
+                )
+                return
+
+            def _still_current() -> bool:
+                cur_job = self.derived.get_job(tenant_id, job_id)
+                if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
+                    return False
+                return self._is_source_version_current(
+                    tenant_id, scope_id, src_key, source_version, generation, expected_seq=snap_seq
+                )
+
+            stored = self.derived.put_derived_payload(
+                cache_key=cache_key,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=generation,
+                source_key=src_key,
+                source_version_token=source_version,
+                payload=conv_res,
+                current_version_check=_still_current,
+            )
+            if not stored:
+                self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                return
+
+            final_job = self.derived.update_job_state(tenant_id, job_id, 'completed')
+            if final_job is None or final_job.state != 'completed':
+                return
+
+            # Refresh encrypted descriptor metadata with completed pages/sheets/poster/job state
+            updated_doc = dict(descriptor_doc)
+            rep_d = dict(updated_doc['representation'])
+            rep_d['role'] = 'derived'
+            if conv_res.get('converter_id'):
+                rep_d['converter_id'] = conv_res['converter_id']
+            if conv_res.get('converter_version'):
+                rep_d['converter_version'] = conv_res['converter_version']
+            if isinstance(conv_res.get('page_count'), int):
+                rep_d['page_count'] = int(conv_res['page_count'])
+            if isinstance(conv_res.get('sheet_names'), list):
+                rep_d['sheet_names'] = [str(s) for s in conv_res['sheet_names']]
+            if isinstance(conv_res.get('media_metadata'), dict):
+                mm = dict(rep_d.get('media_metadata') or {})
+                mm.update(conv_res['media_metadata'])
+                rep_d['media_metadata'] = mm
+            if isinstance(conv_res.get('outline'), list):
+                updated_doc['outline'] = list(conv_res['outline'])
+            if conv_res.get('poster_png_base64'):
+                base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
+                updated_doc['poster_url'] = f'{base_api}/poster'
+            updated_doc['representation'] = rep_d
+            updated_doc['job'] = final_job.to_dict()
+            desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{generation}|{descriptor_id}'.encode('utf-8')
+            try:
+                sealed = self.keys.seal(
+                    tenant_id,
+                    scope_id,
+                    generation,
+                    aad=desc_aad,
+                    plaintext=json.dumps(updated_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                )
+                # Avoid lock-order inversion: check derived job state BEFORE acquiring self._lock
+                cur_job_pre = self.derived.get_job(tenant_id, job_id)
+                if cur_job_pre is not None and cur_job_pre.state in ('cancelled', 'revoked'):
+                    return
+                with self._lock:
+                    if not self._is_source_version_current(
+                        tenant_id, scope_id, src_key, source_version, generation, expected_seq=snap_seq
+                    ):
+                        return
+                    with self._db:
+                        self._db.execute(
+                            'UPDATE preview_descriptors SET descriptor_sealed = ? WHERE descriptor_id = ? AND invalidated = 0',
+                            (sealed, descriptor_id),
+                        )
+            except Exception:
+                return
+
+        t = threading.Thread(target=_worker_run, name=f'veronica-preview-job-{job_id[-8:]}', daemon=True)
+        t.start()
+
+    def _propagate_worker_cancel(self, tenant_id: str, job_ids: Sequence[str]) -> None:
+        cancel_fn = getattr(self.worker, 'cancel_job', None)
+        if not callable(cancel_fn):
+            return
+        for jid in job_ids:
+            try:
+                cancel_fn(tenant_id=tenant_id, job_id=str(jid))
+            except Exception:
+                pass
+
+    def cancel_job(self, *, tenant_id: str, principal_id: str, job_id: str) -> Dict[str, Any]:
+        job = self.derived.get_job(tenant_id, job_id)
+        if job is None:
+            raise PreviewNotFoundError('preview-job-not-found')
+        self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=job.descriptor_id, action='read'
+        )
+        updated = self.derived.update_job_state(tenant_id, job_id, 'cancelled', error_code='cancelled-by-user')
+        self._propagate_worker_cancel(tenant_id, (job_id,))
+        return (updated or job).to_dict()
+
+    # ── RFC 9110 Single-Range Streaming with Safe Inline Guard & Lease Cleanup ─
+
+    def open_content_stream(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        method: str,
+        range_header: Optional[str] = None,
+        if_range: Optional[str] = None,
+        if_match: Optional[str] = None,
+        if_none_match: Optional[str] = None,
+        download: bool = False,
+    ) -> PreparedRangeStream:
+        """Strictly execute: Authorize -> Format/Isolation Guard -> Preconditions -> RFC 9110 Range."""
+        m = method.upper()
+        if m not in ('GET', 'HEAD'):
+            raise PreviewMethodNotAllowedError('preview-method-not-allowed')
+
+        # 1. Authorize FIRST (hides size & validators on denial)
+        row, doc, source = self._load_authorized_descriptor(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            descriptor_id=descriptor_id,
+            action='download' if download else 'render',
+        )
+        actions = doc.get('allowed_actions') or {}
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+
+        if download:
+            if not actions.get('download') or scan_outcome == 'failed':
+                raise PreviewForbiddenError('preview-download-forbidden')
+        else:
+            # P0-01: Enforce render permission & prevent same-origin inline HTML/SVG/Office/unapproved PDF bypass!
+            if not actions.get('render') or scan_outcome == 'failed':
+                raise PreviewForbiddenError('preview-render-forbidden')
+            if fmt == 'pdf':
+                policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+                if not (policy.allow_raw_pdf_inline and scan_outcome == 'passed'):
+                    raise PreviewForbiddenError('preview-raw-pdf-inline-forbidden')
+            elif fmt not in _SAFE_INLINE_STREAM_FORMATS:
+                raise PreviewForbiddenError('preview-inline-content-forbidden-for-format')
+
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        obj_id = str(row['chunk_object_id'])
+        src_key = str(row['source_key'])
+        etag = str(row['opaque_etag'])
+        total_size = int(rep['byte_length'])
+        mime_type = str(rep['mime_type'])
+        filename = str(doc['filename'])
+
+        # 2. RFC 9110 Preconditions (If-Match -> 412; If-None-Match -> 304)
+        if if_match is not None and str(if_match).strip():
+            if not _if_match_satisfies(if_match, etag):
+                raise PreviewPreconditionFailedError('preview-if-match-failed', status_code=412)
+        if if_none_match is not None and str(if_none_match).strip():
+            if _if_none_match_matches(if_none_match, etag):
+                return PreparedRangeStream(
+                    status_code=304,
+                    headers=(
+                        ('etag', etag),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ),
+                    chunks=None,
+                    head_only=True,
+                )
+
+        # 3. Safe response headers
+        base_headers: List[Tuple[str, str]] = [
+            ('content-type', 'application/octet-stream' if download else mime_type),
+            ('accept-ranges', 'bytes'),
+            ('etag', etag),
+            ('cache-control', 'no-store, private'),
+            ('x-content-type-options', 'nosniff'),
+            ('cross-origin-resource-policy', 'same-origin'),
+        ]
+        if download:
+            quoted_name = urlparse.quote(filename, safe='')
+            base_headers.append(('content-disposition', f"attachment; filename*=UTF-8''{quoted_name}"))
+        else:
+            base_headers.append(('content-disposition', 'inline'))
+
+        if m == 'HEAD':
+            base_headers.append(('content-length', str(total_size)))
+            return PreparedRangeStream(status_code=200, headers=tuple(base_headers), chunks=None, head_only=True)
+
+        # 4. Single-range parsing
+        kind, r_start, r_end = parse_http_byte_range(
+            range_header, total_size, if_range=if_range, etag=etag
+        )
+        if kind == 'unsatisfiable':
+            return PreparedRangeStream(
+                status_code=416,
+                headers=(
+                    ('content-range', f'bytes */{total_size}'),
+                    ('content-length', '0'),
+                    ('etag', etag),
+                    ('cache-control', 'no-store, private'),
+                    ('x-content-type-options', 'nosniff'),
+                    ('cross-origin-resource-policy', 'same-origin'),
+                ),
+                chunks=iter(()),
+                head_only=False,
+            )
+
+        length = 0 if total_size == 0 else max(0, (r_end - r_start) + 1)
+        base_headers.append(('content-length', str(length)))
+        if kind == 'partial':
+            base_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
+
+        if total_size == 0:
+            return PreparedRangeStream(status_code=200, headers=tuple(base_headers), chunks=iter(()), head_only=False)
+
+        lease_id = 'lease_' + uuid4().hex
+        now_lease = time.time()
+        lease_entry = {
+            'lease_id': lease_id,
+            'tenant_id': tenant_id,
+            'principal_id': principal_id,
+            'scope_id': scope_id,
+            'source_key': src_key,
+            'descriptor_id': descriptor_id,
+            'generation': gen,
+            'revoked': False,
+        }
+        with self._lock:
+            self._active_leases[lease_id] = lease_entry
+            with self._db:
+                self._db.execute(
+                    """
+                    INSERT INTO preview_range_leases
+                        (lease_id, tenant_id, scope_id, source_key, session_generation, revoked, expires_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+                    """,
+                    (lease_id, tenant_id, scope_id, src_key, gen, now_lease + 3600.0, now_lease),
+                )
+
+        def _release_lease() -> None:
+            with self._lock:
+                self._active_leases.pop(lease_id, None)
+                try:
+                    with self._db:
+                        self._db.execute('DELETE FROM preview_range_leases WHERE lease_id = ?', (lease_id,))
+                except Exception:
+                    pass
+
+        def _guarded_generator() -> Iterator[bytes]:
+            last_check_ts = time.monotonic()
+            last_check_bytes = 0
+
+            def _lease_check(emitted_bytes: int) -> None:
+                nonlocal last_check_ts, last_check_bytes
+                with self._lock:
+                    cur = self._active_leases.get(lease_id)
+                    if cur is None or cur.get('revoked'):
+                        raise PermissionError('stream-lease-revoked')
+                now_m = time.monotonic()
+                if (now_m - last_check_ts) >= self._stream_recheck_interval or (emitted_bytes - last_check_bytes) >= self._stream_recheck_bytes:
+                    last_check_ts = now_m
+                    last_check_bytes = emitted_bytes
+                    # Check durable cross-replica lease revocation table
+                    with self._lock:
+                        lrow = self._db.execute(
+                            'SELECT revoked, expires_at FROM preview_range_leases WHERE lease_id = ?',
+                            (lease_id,),
+                        ).fetchone()
+                    if lrow is None or int(lrow['revoked']) != 0 or time.time() >= float(lrow['expires_at']):
+                        raise PermissionError('stream-lease-revoked')
+                    self._load_authorized_descriptor(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        descriptor_id=descriptor_id,
+                        action='download' if download else 'render',
+                    )
+
+            try:
+                yield from self.derived.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=gen,
+                    object_id=obj_id,
+                    start=r_start,
+                    end=r_end,
+                    lease_check=_lease_check,
+                )
+            finally:
+                _release_lease()
+
+        return PreparedRangeStream(
+            status_code=206 if kind == 'partial' else 200,
+            headers=tuple(base_headers),
+            chunks=_guarded_generator(),
+            head_only=False,
+            lease_id=lease_id,
+            _on_close=_release_lease,
+        )
+
+    # ── Paginated Sub-Resources (All Enforce render Permission) ──────────────
+
+    def get_page_resource(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        page_index: int,
+    ) -> Tuple[str, bytes, Dict[str, Any]]:
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
+        )
+        if not doc.get('allowed_actions', {}).get('render'):
+            raise PreviewForbiddenError('preview-render-forbidden')
+        if page_index < 1:
+            raise PreviewNotFoundError('preview-page-not-found')
+        cache_key = row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-pages-unavailable')
+        derived = self.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+        )
+        if not derived:
+            raise PreviewNotFoundError('preview-pages-expired')
+        for pg in derived.get('rendered_pages') or []:
+            if int(pg.get('page') or 0) == page_index and pg.get('data_base64'):
+                return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'etag': str(row['opaque_etag']), 'page': page_index}
+        for tp in derived.get('text_pages') or []:
+            if int(tp.get('page') or 0) == page_index:
+                return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
+        raise PreviewNotFoundError('preview-page-not-found')
+
+    def get_sheet_resource(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        sheet_index: int,
+        offset: int = 0,
+        limit: int = 200,
+    ) -> Dict[str, Any]:
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
+        )
+        if not doc.get('allowed_actions', {}).get('render'):
+            raise PreviewForbiddenError('preview-render-forbidden')
+        fmt = doc['representation']['format']
+        safe_offset = max(0, int(offset))
+        safe_limit = max(1, min(int(limit), 500))
+
+        if fmt in ('csv', 'tsv'):
+            if sheet_index != 0:
+                raise PreviewNotFoundError('preview-sheet-not-found')
+            raw = b''.join(
+                self.derived.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=str(row['scope_id']),
+                    generation=int(row['session_generation']),
+                    object_id=str(row['chunk_object_id']),
+                    start=0,
+                    end=max(0, int(doc['representation']['byte_length']) - 1),
+                )
+            ) if int(doc['representation']['byte_length']) > 0 else b''
+            return parse_delimited_table(
+                raw.decode('utf-8-sig', errors='replace'),
+                delimiter='\t' if fmt == 'tsv' else ',',
+                offset=safe_offset,
+                limit=safe_limit,
+            )
+
+        cache_key = row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-sheets-unavailable')
+        derived = self.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+        )
+        sheets = (derived or {}).get('sheets') or []
+        if sheet_index < 0 or sheet_index >= len(sheets):
+            raise PreviewNotFoundError('preview-sheet-not-found')
+        sheet = dict(sheets[sheet_index])
+        rows = sheet.get('rows') or []
+        sheet['rows'] = rows[safe_offset:safe_offset + safe_limit]
+        sheet['offset'] = safe_offset
+        sheet['limit'] = safe_limit
+        return sheet
+
+    def get_poster_resource(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Tuple[str, bytes, str]:
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
+        )
+        if not doc.get('allowed_actions', {}).get('render'):
+            raise PreviewForbiddenError('preview-render-forbidden')
+        cache_key = row['derived_cache_key']
+        if not cache_key:
+            raise PreviewNotFoundError('preview-poster-unavailable')
+        derived = self.derived.get_derived_payload(
+            cache_key=cache_key,
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+        )
+        b64 = (derived or {}).get('poster_png_base64')
+        if not b64:
+            raise PreviewNotFoundError('preview-poster-unavailable')
+        return 'image/png', base64.b64decode(b64, validate=True), str(row['opaque_etag'])
+
+    # ── Online Editing, Atomic Idempotency Reservation, CAS & Post-Save Loop ─
+
+    def _revoke_source_leases(self, tenant_id: str, scope_id: str, source_key: str) -> int:
+        count = 0
+        with self._lock:
+            for lease in self._active_leases.values():
+                if lease['tenant_id'] == tenant_id and lease['scope_id'] == scope_id and lease['source_key'] == source_key:
+                    lease['revoked'] = True
+                    count += 1
+            with self._db:
+                cur = self._db.execute(
+                    'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                )
+                if cur.rowcount and cur.rowcount > count:
+                    count = int(cur.rowcount)
+        return count
+
+    def _invalidate_source_state(self, tenant_id: str, scope_id: str, source_key: str, *, new_version_token: str) -> None:
+        self._revoke_source_leases(tenant_id, scope_id, source_key)
+        cancelled_jobs = self.derived.cancel_for_source(tenant_id, scope_id, source_key)
+        if cancelled_jobs:
+            self._propagate_worker_cancel(tenant_id, cancelled_jobs)
+        self.derived.invalidate_scope_source(tenant_id=tenant_id, scope_id=scope_id, source_key=source_key)
+        self._record_source_version(tenant_id, scope_id, source_key, new_version_token)
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    'UPDATE preview_descriptors SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                )
+
+    def _reserve_idempotency(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        scope_id: str,
+        idempotency_key: str,
+        request_digest: str,
+    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """Atomically reserve an idempotency slot with a per-attempt token (zero cross-store lock inversion)."""
+        # Check erasure barrier BEFORE starting BEGIN IMMEDIATE / PG advisory write tx to guarantee lock order
+        if self.keys.is_erased(tenant_id, scope_id):
+            raise PreviewForbiddenError('preview-scope-erased')
+        now = time.time()
+        attempt_token = uuid4().hex
+        existing_scope: Optional[str] = None
+        replay_receipt: Optional[Dict[str, Any]] = None
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._db.execute(
+                    'SELECT scope_id, request_digest, state, receipt_json FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
+                    (tenant_id, principal_id, idempotency_key),
+                ).fetchone()
+                if row is not None:
+                    existing_scope = str(row['scope_id'])
+                    if row['request_digest'] != request_digest:
+                        self._db.rollback()
+                        raise PreviewPreconditionFailedError('preview-edit-idempotency-conflict', status_code=409)
+                    state = str(row['state'])
+                    if state == 'in_progress':
+                        self._db.rollback()
+                        raise PreviewPreconditionFailedError('preview-edit-in-progress', status_code=409)
+                    if state == 'needs_reconciliation':
+                        self._db.rollback()
+                        raise PreviewPreconditionFailedError('preview-edit-needs-reconciliation', status_code=409)
+                    if state == 'committed':
+                        self._db.rollback()
+                        replay_receipt = json.loads(row['receipt_json'])
+                        replay_receipt['idempotent_replay'] = True
+                    elif state == 'failed':
+                        # Conditionally claim failed -> in_progress with a fresh per-attempt fencing token
+                        cur = self._db.execute(
+                            "UPDATE edit_idempotency SET state = 'in_progress', attempt_token = ?, updated_at = ? WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ? AND state = 'failed'",
+                            (attempt_token, now, tenant_id, principal_id, idempotency_key),
+                        )
+                        if cur.rowcount != 1:
+                            self._db.rollback()
+                            raise PreviewPreconditionFailedError('preview-edit-in-progress', status_code=409)
+                        self._db.commit()
+                    else:
+                        self._db.rollback()
+                        raise PreviewPreconditionFailedError(f'preview-edit-idempotency-state:{state}', status_code=409)
+                else:
+                    self._db.execute(
+                        """
+                        INSERT INTO edit_idempotency
+                            (tenant_id, principal_id, idempotency_key, scope_id, request_digest, state, attempt_token, receipt_json, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, 'in_progress', ?, '{}', ?, ?)
+                        """,
+                        (tenant_id, principal_id, idempotency_key, scope_id, request_digest, attempt_token, now, now),
+                    )
+                    self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+
+        if existing_scope and existing_scope != scope_id and self.keys.is_erased(tenant_id, existing_scope):
+            raise PreviewForbiddenError('preview-scope-erased')
+        return replay_receipt, attempt_token
+
+    def _finalize_idempotency(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        idempotency_key: str,
+        attempt_token: str,
+        state: str,
+        receipt: Optional[Mapping[str, Any]] = None,
+    ) -> None:
+        # P0-03: Conditional on state='in_progress' AND matching attempt_token so stale requests never clobber retries/reconciliations
+        minimal = {k: v for k, v in (receipt or {}).items() if k not in ('descriptor', 'inline_text', 'content_utf8')}
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    "UPDATE edit_idempotency SET state = ?, receipt_json = ?, updated_at = ? WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ? AND state = 'in_progress' AND attempt_token = ?",
+                    (
+                        state,
+                        json.dumps(minimal, sort_keys=True, separators=(',', ':')),
+                        time.time(),
+                        tenant_id,
+                        principal_id,
+                        idempotency_key,
+                        attempt_token,
+                    ),
+                )
+
+    def apply_edit(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        payload: Mapping[str, Any],
+        header_if_match: Optional[str] = None,
+        header_idempotency: Optional[str] = None,
+        force_save_as: bool = False,
+    ) -> Dict[str, Any]:
+        """Execute CAS-guarded in-place overwrite, save-as new revision, or cross-source save-as copy."""
+        # P1-12: Reject conflicting body expected_version_token vs If-Match header
+        if (
+            isinstance(payload, Mapping)
+            and payload.get('expected_version_token') is not None
+            and header_if_match is not None
+            and str(header_if_match).strip()
+        ):
+            hdr_clean = str(header_if_match).strip().strip('"')
+            if str(payload['expected_version_token']).strip() != hdr_clean:
+                raise PreviewContractError('preview-conflicting-expected-version-header-and-body')
+
+        req = EditRequest.from_payload(
+            payload,
+            header_if_match=header_if_match,
+            header_idempotency=header_idempotency,
+        )
+        if force_save_as and req.save_mode == 'in_place_overwrite':
+            raise PreviewContractError('preview-save-as-cannot-overwrite-in-place')
+
+        req_digest = hashlib.sha256(
+            json.dumps(
+                {
+                    'descriptor_id': descriptor_id,
+                    'save_mode': req.save_mode,
+                    'content_sha256': hashlib.sha256(req.content_utf8.encode('utf-8')).hexdigest(),
+                    'expected_version_token': req.expected_version_token,
+                    'target_source': req.target_source.to_dict() if req.target_source else None,
+                    'title': req.title,
+                    'description': req.description,
+                },
+                sort_keys=True,
+                separators=(',', ':'),
+            ).encode('utf-8')
+        ).hexdigest()
+
+        # Check for committed replay first (verified against erasure barrier & current tenant/principal)
+        with self._lock:
+            existing_idem = self._db.execute(
+                'SELECT scope_id, request_digest, state, receipt_json FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
+                (tenant_id, principal_id, req.idempotency_key),
+            ).fetchone()
+        if existing_idem is not None:
+            if existing_idem['request_digest'] != req_digest:
+                raise PreviewPreconditionFailedError('preview-edit-idempotency-conflict', status_code=409)
+            if self.keys.is_erased(tenant_id, str(existing_idem['scope_id'])):
+                raise PreviewForbiddenError('preview-scope-erased')
+            if str(existing_idem['state']) == 'in_progress':
+                raise PreviewPreconditionFailedError('preview-edit-in-progress', status_code=409)
+            if str(existing_idem['state']) == 'needs_reconciliation':
+                raise PreviewPreconditionFailedError('preview-edit-needs-reconciliation', status_code=409)
+            if str(existing_idem['state']) == 'committed':
+                receipt = json.loads(existing_idem['receipt_json'])
+                # P0-03: Re-authorize replay against the actual target/source context (never bare read)
+                t_src_dict = receipt.get('target_source')
+                replay_src = PreviewSource.from_payload(t_src_dict) if isinstance(t_src_dict, Mapping) else None
+                replay_app = self._resolve_authoritative_app_id(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    source=replay_src,
+                    requested_app_id=None,
+                ) if replay_src is not None else None
+                self._require_auth(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    action='read',
+                    source=replay_src,
+                    app_id=replay_app,
+                )
+                receipt['idempotent_replay'] = True
+                return receipt
+
+        action_name = {
+            'in_place_overwrite': 'edit_in_place',
+            'save_as_new_revision': 'save_as_new_revision',
+            'save_as_copy': 'save_as_copy',
+        }[req.save_mode]
+
+        row, doc, source = self._load_authorized_descriptor(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            descriptor_id=descriptor_id,
+            action=action_name,
+        )
+        app_id = row['app_id']
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        src_key = str(row['source_key'])
+        before_version = str(row['source_version_token'])
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        edit_cap = doc.get('edit_capability') or {}
+
+        # P1-06: Strictly enforce descriptor-issued edit_mode and save_modes intersection
+        if source.kind == 'delivery_revision' and req.save_mode == 'in_place_overwrite':
+            raise PreviewMethodNotAllowedError('preview-immutable-delivery-cannot-overwrite-in-place')
+        if req.save_mode == 'save_as_new_revision' and source.kind != 'delivery_revision':
+            raise PreviewMethodNotAllowedError('preview-save-as-new-revision-requires-delivery-source')
+        if rep.get('truncated'):
+            raise PreviewPreconditionFailedError('preview-cannot-write-truncated-content', status_code=409)
+        if DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') == 'none' or edit_cap.get('edit_mode') == 'none':
+            raise PreviewMethodNotAllowedError('preview-format-readonly')
+        if req.save_mode not in (edit_cap.get('save_modes') or ()):
+            raise PreviewForbiddenError('preview-save-mode-not-granted')
+
+        policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=app_id)
+        if not policy.rule_for(fmt).allow_edit:
+            raise PreviewForbiddenError('preview-policy-edit-disabled')
+
+        data = req.content_utf8.encode('utf-8')
+        effective_edit_cap = min(policy.max_edit_bytes, int(edit_cap.get('max_edit_bytes') or policy.max_edit_bytes))
+        if req.save_mode == 'in_place_overwrite' and source.kind == 'sandbox_file':
+            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+        if req.save_mode == 'save_as_new_revision':
+            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+        if req.save_mode == 'save_as_copy' and req.target_source and req.target_source.kind == 'sandbox_file':
+            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+        if len(data) > effective_edit_cap:
+            raise PreviewContractError('preview-edit-exceeds-policy-limit')
+
+        # Validate target filename & format (P1-06: for save_as_copy use target filename & target format policy)
+        target_filename = doc['filename']
+        if req.save_mode == 'save_as_copy' and req.target_source is not None:
+            t_path = req.target_source.path or req.target_source.object_key or req.target_source.relative_path or target_filename
+            target_filename = PurePosixPath(t_path).name or target_filename
+
+        new_det = detect_real_format(target_filename, data)
+        if not new_det.is_text or not new_det.safe_for_preview:
+            raise PreviewContractError('preview-edit-unsafe-or-invalid-format', new_det.safety_reason)
+        if not policy.rule_for(new_det.format).allow_edit:
+            raise PreviewForbiddenError('preview-target-format-edit-disabled')
+
+        # BP03R3 content check BEFORE writing (failed or unresolved on strict text blocks write)
+        scan_outcome, scan_reason, _ = check_content_safety(
+            data, new_det.format, subject=f'edit|{tenant_id}|{principal_id}|{src_key}'
+        )
+        strict_write_ok = scan_outcome == 'passed' or (
+            new_det.format in ('html', 'svg') and scan_outcome == 'unresolved' and scan_reason == 'unverified-resource'
+        )
+        if not strict_write_ok:
+            self.governance.append_audit(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                action='preview.edit.rejected',
+                source_kind=source.kind,
+                source_ref=src_key,
+                before_version=before_version,
+                auth_decision='allowed',
+                scan_decision=f'{scan_outcome}:{scan_reason}',
+                outcome='blocked',
+                detail={'save_mode': req.save_mode},
+            )
+            raise PreviewForbiddenError(f'preview-edit-bp03r3-blocked:{scan_reason}')
+
+        # Pre-validate mandatory baseline before reserving idempotency
+        if req.save_mode == 'in_place_overwrite' and not req.expected_version_token:
+            raise PreviewPreconditionRequiredError('preview-overwrite-requires-expected-version')
+
+        # Atomically reserve idempotency slot with per-attempt fencing token before any external write side effect (P0-11)
+        replayed, attempt_token = self._reserve_idempotency(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            scope_id=scope_id,
+            idempotency_key=req.idempotency_key,
+            request_digest=req_digest,
+        )
+        if replayed is not None:
+            return replayed
+
+        new_version_token = ''
+        new_revision_id: Optional[str] = None
+        target_source_obj = source
+        source_revision_id = source.revision_id if source.kind == 'delivery_revision' else None
+        raw_src_sha = str(doc.get('_raw_sha256') or rep['content_digest'])
+
+        try:
+            # ── Mode A: In-Place Overwrite with Mandatory CAS ────────────────
+            if req.save_mode == 'in_place_overwrite':
+                if req.expected_version_token != before_version:
+                    raise PreviewPreconditionFailedError(
+                        'preview-cas-version-mismatch', status_code=409, current_version_token=before_version
+                    )
+                if source.kind == 'object_storage':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    try:
+                        w_res = self.object_storage.write_conditional(
+                            conn,
+                            source,
+                            data,
+                            expected_version_token=req.expected_version_token,
+                            create_only=False,
+                            content_type=new_det.mime_type,
+                        )
+                    except StoragePreconditionRequiredError as exc:
+                        raise PreviewPreconditionRequiredError(str(exc)) from exc
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                    # P1-09: Always refresh latest writable object (clear stale historical version_id)
+                    target_source_obj = PreviewSource(
+                        kind='object_storage',
+                        tenant_id=source.tenant_id,
+                        connection_id=source.connection_id,
+                        bucket=w_res.get('bucket') or source.bucket,
+                        object_key=w_res.get('object_key') or source.object_key,
+                        version_id=None,
+                    )
+                elif source.kind == 'cloud_fs':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    try:
+                        w_res = self.cloud_fs.write_conditional(
+                            conn,
+                            source,
+                            data,
+                            expected_version_token=req.expected_version_token,
+                            create_only=False,
+                            content_type=new_det.mime_type,
+                        )
+                    except StoragePreconditionRequiredError as exc:
+                        raise PreviewPreconditionRequiredError(str(exc)) from exc
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                elif source.kind == 'sandbox_file':
+                    if self._sandbox_writer is None:
+                        raise PreviewForbiddenError('sandbox-writer-unavailable')
+                    w_res = self._sandbox_writer(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        session_id=source.session_id,
+                        path=source.path,
+                        data=data,
+                        expected_version_token=req.expected_version_token,
+                        create_only=False,
+                    )
+                    new_version_token = str(
+                        w_res.get('version_token') or f'sbx:{hashlib.sha256(data).hexdigest()[:32]}:{len(data)}'
+                    )
+                else:
+                    raise PreviewMethodNotAllowedError('preview-source-not-writable-in-place')
+
+                self._invalidate_source_state(tenant_id, scope_id, src_key, new_version_token=new_version_token)
+
+            # ── Mode B: Save As New Delivery Revision ────────────────────────
+            elif req.save_mode == 'save_as_new_revision':
+                if self._delivery_publisher is None:
+                    raise PreviewForbiddenError('delivery-publisher-unavailable')
+                pub_res = self._delivery_publisher(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=source.session_id,
+                    filename=doc['filename'],
+                    data=data,
+                    idempotency_key=req.idempotency_key,
+                    source_revision_id=source_revision_id,
+                    source_sha256=raw_src_sha,
+                    title=req.title or doc['filename'],
+                    description=req.description or f'Edited from {source_revision_id or doc["filename"]}',
+                )
+                new_revision_id = str(pub_res['revision_id'])
+                new_version_token = f'rev:{new_revision_id}:{hashlib.sha256(data).hexdigest()[:24]}'
+                target_source_obj = PreviewSource(
+                    kind='delivery_revision',
+                    session_id=source.session_id,
+                    revision_id=new_revision_id,
+                )
+
+            # ── Mode C: Save As Copy (Create-Only Cross-Source Export) ───────
+            else:
+                assert req.target_source is not None
+                target_source_obj = req.target_source
+                if target_source_obj.kind in ('object_storage', 'cloud_fs') and not policy.allow_external_save_as:
+                    raise PreviewForbiddenError('preview-policy-external-save-as-disabled')
+                self._require_auth(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    action='export',
+                    source=target_source_obj,
+                    app_id=app_id,
+                )
+                if target_source_obj.kind == 'object_storage':
+                    if target_source_obj.tenant_id != tenant_id:
+                        raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+                    conn = self.governance.get_connection(tenant_id, target_source_obj.connection_id or '')
+                    try:
+                        w_res = self.object_storage.write_conditional(
+                            conn, target_source_obj, data, expected_version_token=None, create_only=True, content_type=new_det.mime_type
+                        )
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                elif target_source_obj.kind == 'cloud_fs':
+                    if target_source_obj.tenant_id != tenant_id:
+                        raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+                    conn = self.governance.get_connection(tenant_id, target_source_obj.connection_id or '')
+                    try:
+                        w_res = self.cloud_fs.write_conditional(
+                            conn, target_source_obj, data, expected_version_token=None, create_only=True, content_type=new_det.mime_type
+                        )
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                elif target_source_obj.kind == 'sandbox_file':
+                    if self._sandbox_writer is None:
+                        raise PreviewForbiddenError('sandbox-writer-unavailable')
+                    # P1-06: Re-resolve target session's authoritative app & verify target format edit policy
+                    target_app_id = self._resolve_authoritative_app_id(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        source=target_source_obj,
+                        requested_app_id=app_id,
+                    )
+                    target_policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=target_app_id)
+                    if not target_policy.rule_for(new_det.format).allow_edit:
+                        raise PreviewForbiddenError('preview-target-app-policy-edit-disabled')
+                    w_res = self._sandbox_writer(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        session_id=target_source_obj.session_id,
+                        path=target_source_obj.path,
+                        data=data,
+                        expected_version_token=None,
+                        create_only=True,
+                    )
+                    new_version_token = str(
+                        w_res.get('version_token') or f'sbx:{hashlib.sha256(data).hexdigest()[:32]}:{len(data)}'
+                    )
+                else:
+                    raise PreviewContractError('preview-save-as-copy-invalid-target-kind')
+        except (PreviewPreconditionFailedError, PreviewForbiddenError, PreviewContractError, PreviewMethodNotAllowedError, PreviewNotFoundError, StorageConflictError):
+            # Clean deterministic pre-commit failure -> safe to mark failed & allow retry
+            self._finalize_idempotency(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                idempotency_key=req.idempotency_key,
+                attempt_token=attempt_token,
+                state='failed',
+            )
+            raise
+        except BaseException:
+            # NEW-P1-04: Ambiguous/unknown storage or transport failure -> do NOT blindly allow duplicate commit
+            self._finalize_idempotency(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                idempotency_key=req.idempotency_key,
+                attempt_token=attempt_token,
+                state='needs_reconciliation',
+            )
+            raise
+
+        # P1-23: Always scope-bind fallback ETag & digest (never leak raw SHA-256 prefix on refresh failure)
+        raw_new_sha = hashlib.sha256(data).hexdigest()
+        scoped_new_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{raw_new_sha}')
+        fallback_etag = f'"{self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f"etag|{new_version_token}|{raw_new_sha}")[:32]}"'
+
+        new_descriptor_id = descriptor_id
+        new_etag = fallback_etag
+        refresh_status = 'refreshed'
+        preview_error: Optional[str] = None
+        new_descriptor_doc: Optional[Dict[str, Any]] = None
+        try:
+            new_descriptor_doc = self.resolve_preview(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                source_payload=target_source_obj.to_dict(),
+                app_id=app_id,
+            )
+            new_descriptor_id = str(new_descriptor_doc['descriptor_id'])
+            new_etag = str(new_descriptor_doc['representation']['etag'])
+            new_version_token = str(new_descriptor_doc['representation']['version_token'])
+        except Exception as exc:
+            refresh_status = 'unavailable'
+            preview_error = str(exc)[:160]
+
+        result = EditResult(
+            ok=True,
+            save_mode=req.save_mode,
+            descriptor_id=new_descriptor_id,
+            new_version_token=new_version_token,
+            new_etag=new_etag,
+            content_digest=scoped_new_digest,
+            byte_length=len(data),
+            preview_refresh_status=refresh_status,
+            preview_error=preview_error,
+            new_revision_id=new_revision_id,
+            source_revision_id=source_revision_id,
+            target_source=target_source_obj.to_dict(),
+            idempotent_replay=False,
+        ).to_dict()
+
+        # Persist minimal non-content receipt (P0-03)
+        self._finalize_idempotency(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            idempotency_key=req.idempotency_key,
+            attempt_token=attempt_token,
+            state='committed',
+            receipt=result,
+        )
+        if new_descriptor_doc is not None:
+            result['descriptor'] = new_descriptor_doc
+
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action=f'preview.edit.{req.save_mode}',
+            source_kind=source.kind,
+            source_ref=src_key,
+            target_ref=_source_key(target_source_obj),
+            before_version=before_version,
+            after_version=new_version_token,
+            auth_decision='allowed',
+            scan_decision=f'{scan_outcome}:{scan_reason}',
+            outcome='ok',
+            detail={
+                'preview_refresh_status': refresh_status,
+                'source_revision_id': source_revision_id,
+                'new_revision_id': new_revision_id,
+            },
+        )
+        return result
+
+    # ── Governed Idempotency Reconciliation (`needs_reconciliation` Recovery) ─
+
+    def list_pending_reconciliations(self, *, tenant_id: str, limit: int = 100) -> List[Dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 500))
+        with self._lock:
+            rows = self._db.execute(
+                """
+                SELECT tenant_id, principal_id, idempotency_key, scope_id, request_digest, state, created_at, updated_at
+                FROM edit_idempotency
+                WHERE tenant_id = ? AND state IN ('needs_reconciliation', 'in_progress')
+                ORDER BY updated_at DESC
+                LIMIT ?
+                """,
+                (tenant_id, safe_limit),
+            ).fetchall()
+        return [
+            {
+                'tenant_id': r['tenant_id'],
+                'principal_id': r['principal_id'],
+                'idempotency_key': r['idempotency_key'],
+                'scope_id': r['scope_id'],
+                'request_digest': r['request_digest'],
+                'state': r['state'],
+                'created_at': float(r['created_at']),
+                'updated_at': float(r['updated_at']),
+            }
+            for r in rows
+        ]
+
+    def reconcile_edit_idempotency(
+        self,
+        *,
+        tenant_id: str,
+        target_principal_id: str,
+        idempotency_key: str,
+        resolution: str,
+        actor_principal_id: str,
+        reason: str = '',
+        stale_in_progress_seconds: float = 300.0,
+    ) -> Dict[str, Any]:
+        """Explicit admin reconciliation for uncertain (`needs_reconciliation` / timed-out `in_progress`) edits."""
+        if resolution not in ('mark_failed_retryable', 'mark_aborted'):
+            raise PreviewContractError(f'preview-invalid-reconciliation-resolution:{resolution}')
+        next_state = 'failed' if resolution == 'mark_failed_retryable' else 'aborted'
+        now = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._db.execute(
+                    'SELECT scope_id, state, updated_at FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
+                    (tenant_id, target_principal_id, idempotency_key),
+                ).fetchone()
+                if row is None:
+                    self._db.rollback()
+                    raise PreviewNotFoundError('preview-idempotency-not-found')
+                cur_state = str(row['state'])
+                if cur_state == 'in_progress' and (now - float(row['updated_at'])) < float(stale_in_progress_seconds):
+                    self._db.rollback()
+                    raise PreviewPreconditionFailedError('preview-idempotency-still-active-in-progress', status_code=409)
+                if cur_state not in ('needs_reconciliation', 'in_progress'):
+                    self._db.rollback()
+                    raise PreviewPreconditionFailedError(f'preview-idempotency-not-reconcilable:{cur_state}', status_code=409)
+                cur = self._db.execute(
+                    'UPDATE edit_idempotency SET state = ?, updated_at = ? WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ? AND state = ?',
+                    (next_state, now, tenant_id, target_principal_id, idempotency_key, cur_state),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    raise PreviewPreconditionFailedError('preview-idempotency-concurrent-state-change', status_code=409)
+                self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='preview.edit.reconciled',
+            source_kind='idempotency',
+            source_ref=idempotency_key,
+            before_version=cur_state,
+            after_version=next_state,
+            auth_decision='allowed',
+            outcome='ok',
+            detail={'target_principal_id': target_principal_id, 'resolution': resolution, 'reason': str(reason or '')[:160]},
+        )
+        return {
+            'ok': True,
+            'tenant_id': tenant_id,
+            'principal_id': target_principal_id,
+            'idempotency_key': idempotency_key,
+            'previous_state': cur_state,
+            'state': next_state,
+        }
+
+    # ── BP03R2 Erasure & Revocation Closure (User-Authorized vs Internal) ────
+
+    def erase_session_previews(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        actor_principal_id: str,
+        reason: str = 'bp03r2-session-erasure',
+    ) -> Dict[str, Any]:
+        """User/API-triggered erasure: enforces session ownership / erasure authorization (P0-02)."""
+        self._require_auth(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='erase_session',
+            source=PreviewSource(kind='sandbox_file', session_id=session_id, path='/__session__'),
+        )
+        return self.erase_session_previews_internal(
+            tenant_id=tenant_id, session_id=session_id, actor_principal_id=actor_principal_id, reason=reason
+        )
+
+    def erase_session_previews_internal(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        actor_principal_id: str = 'system:erasure',
+        reason: str = 'bp03r2-session-erasure',
+    ) -> Dict[str, Any]:
+        """System-internal erasure invoked from session teardown / compliance deletion."""
+        scope_id = f'session:{session_id}'
+        cancelled_jobs = self.derived.cancel_for_scope(tenant_id, scope_id, reason=reason)
+        if cancelled_jobs:
+            self._propagate_worker_cancel(tenant_id, cancelled_jobs)
+        with self._lock:
+            for lease in self._active_leases.values():
+                if lease['tenant_id'] == tenant_id and lease['scope_id'] == scope_id:
+                    lease['revoked'] = True
+            with self._db:
+                self._db.execute(
+                    'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+                self._db.execute(
+                    'UPDATE preview_descriptors SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+        status = self.keys.erase_scope(tenant_id, scope_id, reason=reason)
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='preview.session.erased',
+            source_kind='session',
+            source_ref=session_id,
+            auth_decision='allowed',
+            outcome=status.get('state', 'access_blocked'),
+            detail={'reason': reason[:160], 'verified_erased': status.get('verified_erased', False)},
+        )
+        return status
+
+    def get_session_erasure_status(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        actor_principal_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Query erasure status; enforces session ownership / audit permission when called via API (P0-02)."""
+        if actor_principal_id is not None:
+            self._require_auth(
+                tenant_id=tenant_id,
+                principal_id=actor_principal_id,
+                action='erasure_status',
+                source=PreviewSource(kind='sandbox_file', session_id=session_id, path='/__session__'),
+            )
+        return self.keys.erasure_status(tenant_id, f'session:{session_id}')

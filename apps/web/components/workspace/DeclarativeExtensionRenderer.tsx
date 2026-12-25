@@ -9,12 +9,12 @@ import {
 } from '@/lib/capabilities/runtimeCatalog';
 import { cn } from '@/lib/utils';
 
-const ACCENT_BORDER: Record<DeclarativeExtensionSpec['view_spec']['accent'], string> = {
-  neutral: 'border-border/80 bg-card/70',
-  indigo: 'border-indigo-500/30 bg-indigo-500/[0.04]',
-  emerald: 'border-emerald-500/30 bg-emerald-500/[0.04]',
-  amber: 'border-amber-500/30 bg-amber-500/[0.04]',
-  rose: 'border-rose-500/30 bg-rose-500/[0.04]',
+const ACCENT_DOT: Record<DeclarativeExtensionSpec['view_spec']['accent'], string> = {
+  neutral: 'bg-muted-foreground/45',
+  indigo: 'bg-indigo-400/75 dark:bg-indigo-300/70',
+  emerald: 'bg-emerald-500/75 dark:bg-emerald-400/70',
+  amber: 'bg-amber-500/75 dark:bg-amber-400/70',
+  rose: 'bg-rose-500/75 dark:bg-rose-400/70',
 };
 
 function formatMetricValue(val: string | number | boolean | null, fmt: 'text' | 'number' | 'percent' | 'badge'): string {
@@ -50,18 +50,25 @@ export function DeclarativeExtensionRenderer({
   return (
     <div
       className={cn(
-        'rounded-xl border transition-colors',
-        ACCENT_BORDER[view.accent] ?? ACCENT_BORDER.neutral,
-        compact ? 'p-3 space-y-2.5' : 'p-4 space-y-3',
+        'rounded-xl border border-border/80 bg-card/80 transition-colors',
+        compact ? 'space-y-2.5 p-3' : 'space-y-3 p-4',
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-foreground">{title}</div>
+          <div className="flex items-center gap-2">
+            {view.accent !== 'neutral' && (
+              <span
+                aria-hidden="true"
+                className={cn('size-1.5 shrink-0 rounded-full', ACCENT_DOT[view.accent] ?? ACCENT_DOT.neutral)}
+              />
+            )}
+            <div className="truncate text-sm font-medium tracking-tight text-foreground">{title}</div>
+          </div>
           {subtitle && <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>}
         </div>
         {revisionLabel && (
-          <span className="shrink-0 rounded border border-border/70 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <span className="shrink-0 rounded-md border border-border/70 bg-muted/45 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             {revisionLabel}
           </span>
         )}
@@ -70,16 +77,19 @@ export function DeclarativeExtensionRenderer({
       <div className="space-y-2.5">
         {view.blocks.map((block, idx) => {
           if (block.type === 'status_banner') {
-            const toneStyle =
+            const iconTone =
               block.tone === 'success'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                ? 'text-emerald-600 dark:text-emerald-400/85'
                 : block.tone === 'warning'
-                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                  : 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+                  ? 'text-amber-600 dark:text-amber-400/85'
+                  : 'text-muted-foreground';
             const Icon = block.tone === 'success' ? CheckCircle2 : block.tone === 'warning' ? AlertTriangle : Info;
             return (
-              <div key={idx} className={cn('flex items-start gap-2 rounded-lg border px-3 py-2 text-xs', toneStyle)}>
-                <Icon className="mt-0.5 size-3.5 shrink-0" />
+              <div
+                key={idx}
+                className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/45 px-3 py-2 text-xs text-foreground/90"
+              >
+                <Icon className={cn('mt-0.5 size-3.5 shrink-0', iconTone)} />
                 <span className="leading-relaxed">{resolveLocalizedText(block.text, locale)}</span>
               </div>
             );
@@ -88,7 +98,7 @@ export function DeclarativeExtensionRenderer({
           if (block.type === 'markdown_note') {
             const bTitle = resolveLocalizedText(block.title, locale);
             return (
-              <div key={idx} className="rounded-lg border border-border/60 bg-background/70 p-3">
+              <div key={idx} className="rounded-lg border border-border/60 bg-background/50 p-3">
                 {bTitle && <div className="mb-1 text-xs font-medium text-foreground">{bTitle}</div>}
                 <p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
                   {resolveLocalizedText(block.body, locale)}
@@ -100,17 +110,17 @@ export function DeclarativeExtensionRenderer({
           if (block.type === 'checklist') {
             const bTitle = resolveLocalizedText(block.title, locale);
             return (
-              <div key={idx} className="rounded-lg border border-border/60 bg-background/70 p-3">
+              <div key={idx} className="rounded-lg border border-border/60 bg-background/50 p-3">
                 {bTitle && (
-                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <ListChecks className="size-3.5 text-primary" />
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <ListChecks className="size-3.5 text-muted-foreground" />
                     {bTitle}
                   </div>
                 )}
-                <ul className="space-y-1">
+                <ul className="space-y-1.5">
                   {block.items.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
-                      <span className="mt-1 size-1.5 shrink-0 rounded-full bg-primary/70" />
+                    <li key={i} className="flex items-start gap-2 text-xs leading-relaxed text-foreground/80">
+                      <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground/55" />
                       <span>{resolveLocalizedText(item, locale)}</span>
                     </li>
                   ))}
@@ -125,11 +135,11 @@ export function DeclarativeExtensionRenderer({
                 {block.items.map((item, i) => {
                   const val = extractSafeFieldPath(payload, item.field_path);
                   return (
-                    <div key={i} className="rounded-lg border border-border/60 bg-background/80 px-2.5 py-2">
+                    <div key={i} className="rounded-lg border border-border/60 bg-background/50 px-3 py-2">
                       <div className="truncate text-[10px] text-muted-foreground">
                         {resolveLocalizedText(item.label, locale)}
                       </div>
-                      <div className="mt-0.5 truncate font-mono text-xs font-semibold text-foreground">
+                      <div className="mt-0.5 truncate font-mono text-xs font-medium text-foreground">
                         {formatMetricValue(val, item.format)}
                       </div>
                     </div>
@@ -142,15 +152,15 @@ export function DeclarativeExtensionRenderer({
           if (block.type === 'key_value') {
             const bTitle = resolveLocalizedText(block.title, locale);
             return (
-              <div key={idx} className="rounded-lg border border-border/60 bg-background/70 p-3">
+              <div key={idx} className="rounded-lg border border-border/60 bg-background/50 p-3">
                 {bTitle && <div className="mb-1.5 text-xs font-medium text-foreground">{bTitle}</div>}
-                <dl className="grid grid-cols-[minmax(90px,auto)_1fr] gap-x-3 gap-y-1 text-xs">
+                <dl className="grid grid-cols-[minmax(90px,auto)_1fr] gap-x-3 gap-y-1.5 text-xs">
                   {block.fields.map((f, i) => {
                     const val = extractSafeFieldPath(payload, f.field_path);
                     return (
                       <React.Fragment key={i}>
                         <dt className="text-muted-foreground">{resolveLocalizedText(f.label, locale)}</dt>
-                        <dd className="break-all font-mono text-foreground">{val === null ? '—' : String(val)}</dd>
+                        <dd className="break-all font-mono text-foreground/90">{val === null ? '—' : String(val)}</dd>
                       </React.Fragment>
                     );
                   })}

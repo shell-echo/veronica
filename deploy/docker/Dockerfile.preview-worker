@@ -1,0 +1,39 @@
+# Boundary-3 Isolated Preview Conversion & Media Probing Worker.
+# Completely isolated from the Veronica control plane:
+#   - Zero control-plane DB credentials, zero storage/KMS secrets, zero outbound internet (deployed on internal network)
+#   - Includes libreoffice-nogui, poppler-utils (pdftoppm), ffmpeg/ffprobe, and DejaVu fonts for deterministic rendering
+#   - Runs as unprivileged non-root UID 10002 with read-only root filesystem and bounded /tmp tmpfs
+
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src:/app/spec/contract/source_inputs \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    HOME=/tmp/worker-home
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libreoffice-nogui \
+      poppler-utils \
+      ffmpeg \
+      fonts-dejavu-core \
+      fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10002 veronica-worker \
+    && mkdir -p /app/src/veronica /tmp/worker-home \
+    && chown -R veronica-worker:veronica-worker /tmp/worker-home
+
+WORKDIR /app
+
+COPY src/veronica /app/src/veronica
+COPY spec/contract/source_inputs /app/spec/contract/source_inputs
+
+USER veronica-worker
+
+EXPOSE 8091
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/healthz', timeout=3)"]
+
+ENTRYPOINT ["python", "-B", "-m", "veronica.preview_worker_service"]

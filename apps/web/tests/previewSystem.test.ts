@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parsePreviewDescriptor,
+  resolveEffectiveIsolationTier,
+  PreviewContractValidationError,
+} from '../lib/preview/contract.ts';
+import { resolvePreviewRenderer } from '../lib/preview/registry.ts';
+import { previewServer } from '../scripts/preview-server.ts';
+import { closedDocument } from '../lib/workspace/closedPreview.ts';
+import { signVeronicaV2Headers } from '../server/veronica/signer.ts';
+
+function validDescriptor(overrides: Record<string, unknown> = {}) {
+  return {
+    schema_version: 1,
+    descriptor_id: 'pdesc_1234567890',
+    filename: 'report.html',
+    source: { kind: 'sandbox_file', session_id: 'sess-1', path: '/mnt/user-data/workspace/report.html' },
+    representation: {
+      representation_id: 'prep_abc12345',
+      role: 'source',
+      format: 'html',
+      mime_type: 'text/html; charset=utf-8',
+      transport_kind: 'inline',
+      isolation_tier: 'isolated_origin_iframe',
+      byte_length: 120,
+      version_token: 'sbx:1234567890abcdef',
+      etag: '"opaque1234567890"',
+      content_digest: 'a'.repeat(64),
+      truncated: false,
+      size_limit_bytes: 1024 * 1024,
+      page_count: null,
+      sheet_names: [],
+      media_metadata: {},
+      closure_digest: 'b'.repeat(64),
+      converter_id: null,
+      converter_version: null,
+      degraded_reason: null,
+    },
+    allowed_actions: {
+      read: true,
+      probe: true,
+      convert: false,
+      render: true,
+      edit_in_place: true,
+      save_as_new_revision: false,
+      save_as_copy: true,
+      download: true,
+      interactive_html: true,
+    },
+    edit_capability: {
+      edit_mode: 'source_only',
+      save_modes: ['in_place_overwrite', 'save_as_copy'],
+      max_edit_bytes: 1024 * 1024,
+      requires_cas: true,
+      version_token: 'sbx:1234567890abcdef',
+      readonly_reason: null,
+    },
+    inline_text: '<html><body>ok</body></html>',
+    content_url: '/api/tenant/preview/descriptors/pdesc_1234567890/content',
+    download_url: '/api/tenant/preview/descriptors/pdesc_1234567890/content?download=1',
+    policy_version: 1,
+    session_generation: 1,
+    capability_mode: 'minimal_local',
+    ...overrides,
+  };
+}
+
+test('contract parser fails closed on unknown schema_version, weak ETag, external URL, and immutable overwrite', () => {
+  const ok = parsePreviewDescriptor(validDescriptor());
+  assert.equal(ok.representation.format, 'html');
+
+  // Higher schema version rejected
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ schema_version: 2 })),
+    PreviewContractValidationError,
+  );
+
+  // Weak ETag rejected
+  assert.throws(
+    () =>
+      parsePreviewDescriptor(
+        validDescriptor({
+          representation: { ...(validDescriptor().representation as object), etag: 'W/"weak"' },
+        }),
+      ),
+    PreviewContractValidationError,
+  );
+
+  // Direct S3/external URL rejected (only /api/tenant/ relative paths permitted)
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ content_url: 'https://s3.amazonaws.com/bucket/key' })),
+    PreviewContractValidationError,
+  );
+
+  // Immutable delivery_revision cannot advertise in_place_overwrite
+  assert.throws(
+    () =>
+      parsePreviewDescriptor(
+        validDescriptor({
+          source: { kind: 'delivery_revision', session_id: 'sess-1', revision_id: 'rev_1' },
+        }),
+      ),
+    PreviewContractValidationError,
+  );
+
+  // Missing required discriminated-union source fields fail closed (P2-05)
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ source: { kind: 'sandbox_file', session_id: 'sess-1' } })),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ source: { kind: 'object_storage', tenant_id: 't1', connection_id: 'c1' } })),
+    PreviewContractValidationError,
+  );
+});
+
+test('effective isolation tier and renderer registry strictly narrow privileges', () => {
+  const desc = parsePreviewDescriptor(validDescriptor());
+
+  // With dedicated cross-site HTTPS origin + credentialless -> interactive allowed
+  const intTier = resolveEffectiveIsolationTier(desc, {
+    hasDedicatedCrossSiteOrigin: true,
+    supportsCredentiallessIframe: true,
+  });
+  assert.equal(intTier, 'isolated_origin_iframe');
+
+  // Without dedicated origin -> automatically downgrades to static_sandbox_iframe
+  const downgraded = resolveEffectiveIsolationTier(desc, {
+    hasDedicatedCrossSiteOrigin: false,
+    supportsCredentiallessIframe: true,
+  });
+  assert.equal(downgraded, 'static_sandbox_iframe');
+
+  // SVG renderer enforces max static_sandbox_iframe even if server requested more
+  const svgDesc = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'icon.svg',
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'svg',
+        isolation_tier: 'isolated_origin_iframe',
+      },
+    }),
+  );
+  const sel = resolvePreviewRenderer(svgDesc, {
+    hasDedicatedCrossSiteOrigin: true,
+    supportsCredentiallessIframe: true,
+  });
+  assert.equal(sel.effectiveIsolationTier, 'static_sandbox_iframe');
+});
+
+test('dedicated cookieless frame server enforces cross-site registrable domain, Host match, /healthz, protocol v2 only, and zero cookies', async () => {
+  // Rejects same-hostname AND same-registrable-site configurations (P1-04)
+  assert.throws(() =>
+    previewServer('https://studio.veronica.test', { expectedHost: 'studio.veronica.test:3101' }),
+  );
+  assert.throws(() =>
+    previewServer('https://studio.veronica.test', { expectedHost: 'preview.veronica.test:3101' }),
+  );
+
+  const server = previewServer('https://studio.veronica.test', {
+    expectedHost: 'preview-frame.veronica-usercontent.test:3101',
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const port = (server.address() as { port: number }).port;
+    const base = `http://127.0.0.1:${port}`;
+
+    // Healthz succeeds regardless of Host for Kubernetes readiness probes (P1-19)
+    const hz = await fetch(`${base}/healthz`);
+    assert.equal(hz.status, 200);
+
+    // Mismatched Host header on /frame -> 421
+    const badHost = await fetch(`${base}/frame`);
+    assert.equal(badHost.status, 421);
+
+    const srvOpen = previewServer('https://studio.veronica.test');
+    await new Promise<void>((resolve) => srvOpen.listen(0, '127.0.0.1', resolve));
+    try {
+      const p2 = (srvOpen.address() as { port: number }).port;
+      const frame = await fetch(`http://127.0.0.1:${p2}/frame`);
+      assert.equal(frame.status, 200);
+      assert.equal(frame.headers.get('cross-origin-resource-policy'), 'cross-origin');
+      assert.equal(frame.headers.get('referrer-policy'), 'no-referrer');
+      const html = await frame.text();
+      assert.ok(html.includes('veronica-preview-ready'));
+      assert.ok(html.includes('veronica-preview-mounted'));
+      assert.ok(html.includes('EXPECTED_CHALLENGE'));
+      // Legacy raw-string payload branch must be removed (P1-05)
+      assert.ok(!html.includes("typeof data === 'string'"));
+
+      // Arbitrary proxy path rejected with 403
+      assert.equal((await fetch(`http://127.0.0.1:${p2}/proxy?url=http://example.com`)).status, 403);
+      assert.equal((await fetch(`http://127.0.0.1:${p2}/frame`, { method: 'POST' })).status, 403);
+    } finally {
+      srvOpen.close();
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('React 19 renders boolean credentialless attribute onto isolated iframe (P1-03)', async () => {
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const html = renderToStaticMarkup(
+    React.createElement('iframe', {
+      title: 'isolated',
+      sandbox: 'allow-scripts',
+      ...({ credentialless: true } as Record<string, unknown>),
+    }),
+  );
+  assert.ok(html.includes('credentialless=""'), `expected credentialless attribute in ${html}`);
+});
+
+test('Sig v2 binds Range, If-Range, and If-Match inside X-Veronica-Signed-Headers', () => {
+  const hdrs = signVeronicaV2Headers(
+    { mode: 'hmac', secret: 'test-secret-at-least-16-chars' },
+    {
+      method: 'GET',
+      path: '/v1/tenants/acme/preview/descriptors/pdesc_1/content',
+      body: Buffer.alloc(0),
+      boundHeaders: {
+        'X-Veronica-Tenant-Id': 'acme',
+        'X-Veronica-Principal-Id': 'alice',
+        Range: 'bytes=0-1023',
+        'If-Range': '"etag123"',
+        'If-Match': '"etag123"',
+      },
+      nowSeconds: 1700000000,
+      nonce: '0123456789abcdef0123456789abcdef',
+    },
+  );
+  const signedList = (hdrs['X-Veronica-Signed-Headers'] || '').split(',');
+  assert.ok(signedList.includes('range'));
+  assert.ok(signedList.includes('if-range'));
+  assert.ok(signedList.includes('if-match'));
+  assert.ok(signedList.includes('x-veronica-tenant-id'));
+});
+
+test('closedDocument enforces asset count and raw byte budgets', async () => {
+  const ctrl = new AbortController();
+  const baseDelivery = {
+    delivery_id: 'del_1',
+    artifact_id: 'art_1',
+    revision_id: 'rev_1',
+    sha256: 'a'.repeat(64),
+    entry_id: 'e1',
+    filename: 'index.html',
+    byte_length: 20,
+    media_type: 'text/html',
+    representation: 'utf8-html',
+    expires: Math.floor(Date.now() / 1000) + 3600,
+    status: 'available' as const,
+    acceptance: 'passed' as const,
+  };
+
+  // Exceeding asset count budget fails closed before fetching
+  const manyAssets = Array.from({ length: 5 }, (_, i) => ({
+    asset_id: `a${i}`,
+    relative: `f${i}.css`,
+    media_type: 'text/css',
+    sha256: 'b'.repeat(64),
+    byte_length: 10,
+  }));
+  await assert.rejects(
+    () => closedDocument('sess1', { ...baseDelivery, assets: manyAssets }, '<html></html>', ctrl.signal, { maxAssets: 3 }),
+    /closed-preview-asset-count-exceeded/,
+  );
+
+  // Exceeding total raw byte budget fails closed
+  await assert.rejects(
+    () => closedDocument('sess1', { ...baseDelivery, assets: manyAssets }, '<html></html>', ctrl.signal, { maxRawBytes: 25 }),
+    /closed-preview-raw-byte-budget-exceeded/,
+  );
+});

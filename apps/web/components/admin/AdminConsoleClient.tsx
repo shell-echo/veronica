@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Shield,
@@ -16,6 +16,8 @@ import {
   Activity,
   Sliders,
   AppWindow,
+  Eye,
+  X,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -32,6 +34,7 @@ import { Separator } from '@/components/ui/separator';
 import {
   SidebarContent,
   SidebarFooter,
+  SidebarHeader,
   SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
@@ -40,13 +43,21 @@ import {
 } from '@/components/ui/sidebar';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { SidebarBrandHeader } from '@/components/navigation/SidebarBrandHeader';
+import { SidebarSecondaryNav } from '@/components/navigation/SidebarSecondaryNav';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
+import {
+  DEFAULT_LEFT_RAIL_WIDTH,
+  resolveSyncedLeftRailWidth,
+} from '@/lib/workspace/layoutStorage';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
 import {
   PlatformEntitlementsPanel,
   TenantApplicationsPanel,
   TenantSandboxConnectionsPanel,
 } from '@/components/admin/CapabilityGovernancePanel';
+import { PreviewPolicyCard } from '@/components/admin/PreviewPolicyCard';
+import { StorageConnectionsPanel } from '@/components/admin/StorageConnectionsPanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -116,6 +127,8 @@ interface ModelProviderRecord {
   };
 }
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 type AdminTab =
   | 'platform-tenants'
   | 'platform-capabilities'
@@ -126,6 +139,7 @@ type AdminTab =
   | 'tenant-grants'
   | 'tenant-modules'
   | 'tenant-sandboxes'
+  | 'tenant-preview'
   | 'tenant-applications'
   | 'tenant-audit';
 
@@ -140,6 +154,38 @@ export function AdminConsoleClient({
 }) {
   const { locale, t } = useI18n();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const layoutStorageKey = `veronica_ws_layout:${sessionInfo.session?.tenantId ?? 'anon'}:${sessionInfo.session?.principalId || 'anon'}`;
+  const [leftRailWidth, setLeftRailWidth] = useState<number>(DEFAULT_LEFT_RAIL_WIDTH);
+
+  useIsomorphicLayoutEffect(() => {
+    const syncWidth = () => {
+      const measured = containerRef.current?.getBoundingClientRect().width ?? window.innerWidth;
+      setLeftRailWidth(
+        resolveSyncedLeftRailWidth({
+          storageKey: layoutStorageKey,
+          containerWidth: Number.isFinite(measured) && measured > 0 ? Math.round(measured) : 0,
+        }),
+      );
+    };
+    syncWidth();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      observer = new ResizeObserver(() => syncWidth());
+      observer.observe(containerRef.current);
+    }
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === layoutStorageKey) syncWidth();
+    };
+    window.addEventListener('resize', syncWidth);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', syncWidth);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [layoutStorageKey]);
   const csrf = sessionInfo.csrfToken ?? '';
   const pPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
   const tPerms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
@@ -547,7 +593,10 @@ export function AdminConsoleClient({
       <SidebarMenuButton
         isActive={tab === id}
         disabled={!allowed}
-        onClick={() => setTab(id)}
+        onClick={() => {
+          setTab(id);
+          setMobileDrawerOpen(false);
+        }}
         className={cn(
           'h-8 cursor-pointer gap-2.5 text-[13px]',
           !allowed && 'cursor-not-allowed opacity-45',
@@ -603,6 +652,10 @@ export function AdminConsoleClient({
       title: t('admin.sandboxes.title'),
       desc: t('admin.sandboxes.desc'),
     },
+    'tenant-preview': {
+      title: t('admin.preview.title'),
+      desc: t('admin.preview.desc'),
+    },
     'tenant-applications': {
       title: t('admin.applications.title'),
       desc: t('admin.applications.desc'),
@@ -627,21 +680,52 @@ export function AdminConsoleClient({
         : String(value);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-sidebar lg:flex-row">
-      {/* Left Control Plane Sidebar (shadcn sidebar-08 pattern + bottom-left UserAccountMenu) */}
+    <div ref={containerRef} className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-sidebar lg:flex-row">
+      {/* Mobile Left Drawer Backdrop */}
+      {mobileDrawerOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileDrawerOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Left Control Plane Sidebar (shadcn/ui sidebar-08 inset pattern, width-synced with Workspace) */}
       <aside
         data-variant="inset"
+        style={{ '--resized-width': `${leftRailWidth}px` } as React.CSSProperties}
         className={cn(
-          'peer flex shrink-0 flex-col border-b bg-sidebar p-2 lg:h-full lg:min-h-0 lg:w-[252px] lg:border-r-0 lg:border-b-0',
+          'peer fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:h-full lg:min-h-0 lg:w-[var(--resized-width)] lg:translate-x-0 lg:border-r-0 lg:shadow-none',
+          mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
           !sidebarOpen && 'lg:hidden',
         )}
       >
+        <SidebarHeader className="px-1">
+          <SidebarBrandHeader
+            scope="admin"
+            sessionInfo={sessionInfo}
+            trailing={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-7 shrink-0 lg:hidden"
+                onClick={() => setMobileDrawerOpen(false)}
+                title={t('common.close')}
+                aria-label={t('common.close')}
+              >
+                <X className="size-3.5" />
+              </Button>
+            }
+          />
+        </SidebarHeader>
+
         <SidebarContent className="space-y-4 px-1 pt-1">
           <div className="space-y-1">
             <div className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
               {t('admin.section.platform')}
             </div>
-            <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
+            <SidebarMenu className="flex flex-col gap-0.5">
               {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
               {navBtn('platform-capabilities', t('admin.tab.capabilities'), Sliders, pPerms.has('platform:capability:read'))}
               {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
@@ -662,10 +746,11 @@ export function AdminConsoleClient({
             <div className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
               {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
             </div>
-            <SidebarMenu className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5">
+            <SidebarMenu className="flex flex-col gap-0.5">
               {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
               {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
               {navBtn('tenant-sandboxes', t('admin.tab.sandboxes'), Cpu, !sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage') || tPerms.has('sandbox:catalog:discover'))}
+              {navBtn('tenant-preview', t('admin.tab.preview'), Eye, !sessionInfo.rbacEnabled || tPerms.has('capability:read') || tPerms.has('capability:manage') || tPerms.has('sandbox:provider:manage'))}
               {navBtn('tenant-applications', t('admin.tab.applications'), AppWindow, !sessionInfo.rbacEnabled || tPerms.has('application:read') || tPerms.has('application:manage'))}
               {navBtn(
                 'tenant-audit',
@@ -677,7 +762,9 @@ export function AdminConsoleClient({
           </div>
         </SidebarContent>
 
-        <SidebarFooter className="mt-auto hidden border-t border-sidebar-border/60 px-1 pt-2 pb-0.5 lg:flex">
+        <SidebarSecondaryNav scope="admin" sessionInfo={sessionInfo} />
+
+        <SidebarFooter className="border-t border-sidebar-border/60 px-1 pt-2 pb-0.5">
           <UserAccountMenu
             sessionInfo={sessionInfo}
             variant="sidebar"
@@ -694,19 +781,25 @@ export function AdminConsoleClient({
           !sidebarOpen && 'lg:ml-2',
         )}
       >
-        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/60 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/60 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger
+              type="button"
+              className="-ml-1 lg:hidden"
+              aria-label={locale === 'zh-CN' ? '切换导航栏' : 'Toggle sidebar'}
+              onClick={() => setMobileDrawerOpen((v) => !v)}
+            />
             <SidebarTrigger
               type="button"
               className="-ml-1 hidden lg:inline-flex"
               aria-label={locale === 'zh-CN' ? '切换导航栏' : 'Toggle sidebar'}
               onClick={() => setSidebarOpen((v) => !v)}
             />
-            <Separator orientation="vertical" className="hidden h-4 lg:block" />
-            <div className="min-w-0">
-              <span className="block truncate text-sm font-medium tracking-tight text-muted-foreground">
-                {currentMeta.title}
-              </span>
+            <Separator orientation="vertical" className="h-4" />
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="shrink-0">{t('shell.nav.admin')}</span>
+              <span aria-hidden="true" className="text-border">/</span>
+              <span className="truncate font-medium text-foreground/90">{currentMeta.title}</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -722,8 +815,8 @@ export function AdminConsoleClient({
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 xl:px-8">
           <div className="mx-auto max-w-6xl space-y-5">
             <div className="space-y-1">
-              <h1 className="text-xl font-semibold tracking-tight text-foreground">{currentMeta.title}</h1>
-              <p className="text-sm leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+              <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{currentMeta.title}</h1>
+              <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
             </div>
 
             {error && (
@@ -1572,6 +1665,30 @@ export function AdminConsoleClient({
             csrf={csrf}
             canManage={!sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage')}
           />
+        )}
+
+        {/* TENANT: PREVIEW & EXTERNAL STORAGE GOVERNANCE */}
+        {tab === 'tenant-preview' && (
+          <div className="space-y-5">
+            <PreviewPolicyCard
+              csrf={csrf}
+              canManage={
+                !sessionInfo.rbacEnabled ||
+                tPerms.has('capability:manage') ||
+                tPerms.has('sandbox:provider:manage') ||
+                tPerms.has('application:manage')
+              }
+            />
+            <StorageConnectionsPanel
+              csrf={csrf}
+              canManage={
+                !sessionInfo.rbacEnabled ||
+                tPerms.has('capability:manage') ||
+                tPerms.has('sandbox:provider:manage') ||
+                tPerms.has('application:manage')
+              }
+            />
+          </div>
         )}
 
         {/* TENANT: APPLICATIONS */}

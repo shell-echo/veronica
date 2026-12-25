@@ -354,6 +354,9 @@ class SandboxProviderPort(Protocol):
         workspace_id: str,
         path: str,
         content_bytes: bytes,
+        *,
+        expected_version_token: Optional[str] = None,
+        create_only: bool = False,
     ) -> Dict[str, Any]: ...
 
 
@@ -592,6 +595,9 @@ class UnconfiguredSandboxAdapter:
         workspace_id: str,
         path: str,
         content_bytes: bytes,
+        *,
+        expected_version_token: Optional[str] = None,
+        create_only: bool = False,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -1228,6 +1234,9 @@ class ShellEchoSandboxAdapter:
         workspace_id: str,
         path: str,
         content_bytes: bytes,
+        *,
+        expected_version_token: Optional[str] = None,
+        create_only: bool = False,
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         norm_path = normalize_sandbox_workspace_path(path)
@@ -1241,12 +1250,14 @@ class ShellEchoSandboxAdapter:
         chunks = [raw[i : i + _WRITE_CHUNK_RAW_BYTES] for i in range(0, len(raw), _WRITE_CHUNK_RAW_BYTES)] or [b'']
         tmp_suffix = secrets.token_hex(8)
         tmp_path = f'{norm_path}.vrn-tmp-{tmp_suffix}'
+        expected_sha256 = hashlib.sha256(raw).hexdigest()
+        expected_len = str(len(raw))
         py_script = '\n'.join([
-            'import base64, errno, fcntl, os, stat, sys',
+            'import base64, errno, fcntl, hashlib, os, stat, sys',
             'lock_fd = os.open("/mnt/user-data", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)',
             'fcntl.flock(lock_fd, fcntl.LOCK_EX)',
             'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
-            'p, tmp_p, mode, b64, commit = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]',
+            'p, tmp_p, mode, b64, commit, exp_vt, c_only, exp_sha, exp_len = sys.argv[1:10]',
             'parent = os.path.dirname(p)',
             'base_name = os.path.basename(p)',
             'tmp_name = os.path.basename(tmp_p)',
@@ -1267,14 +1278,50 @@ class ShellEchoSandboxAdapter:
             '        fd = os.open(tmp_name, os.O_WRONLY | os.O_APPEND | nofollow, dir_fd=dir_fd)',
             '    with os.fdopen(fd, "wb") as fh:',
             '        fh.write(base64.b64decode(b64))',
+            '        fh.flush()',
+            '        os.fsync(fh.fileno())',
             '    if commit == "1":',
-            '        try:',
-            '            st = os.lstat(base_name, dir_fd=dir_fd)',
-            '            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
-            '                sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
-            '        except FileNotFoundError:',
-            '            pass',
-            '        os.replace(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
+            '        vfd = os.open(tmp_name, os.O_RDONLY | nofollow, dir_fd=dir_fd)',
+            '        with os.fdopen(vfd, "rb") as vfh:',
+            '            staged_bytes = vfh.read(int(exp_len) + 1)',
+            '        if len(staged_bytes) != int(exp_len) or hashlib.sha256(staged_bytes).hexdigest() != exp_sha:',
+            '            os.unlink(tmp_name, dir_fd=dir_fd)',
+            '            sys.stderr.write("sandbox-staged-integrity-mismatch\\n"); sys.exit(19)',
+            '        if c_only == "1":',
+            '            try:',
+            '                os.link(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
+            '            except FileExistsError:',
+            '                os.unlink(tmp_name, dir_fd=dir_fd)',
+            '                sys.stderr.write("sandbox-target-already-exists\\n"); sys.exit(17)',
+            '            os.unlink(tmp_name, dir_fd=dir_fd)',
+            '            os.fsync(dir_fd)',
+            '        else:',
+            '            if exp_vt:',
+            '                try:',
+            '                    rfd = os.open(base_name, os.O_RDONLY | nofollow, dir_fd=dir_fd)',
+            '                except FileNotFoundError:',
+            '                    os.unlink(tmp_name, dir_fd=dir_fd)',
+            '                    sys.stderr.write("sandbox-cas-target-missing\\n"); sys.exit(18)',
+            '                with os.fdopen(rfd, "rb") as rfh:',
+            '                    st_r = os.fstat(rfd)',
+            '                    if not stat.S_ISREG(st_r.st_mode) or st_r.st_nlink != 1:',
+            '                        os.unlink(tmp_name, dir_fd=dir_fd)',
+            '                        sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
+            '                    cur = rfh.read(16 * 1024 * 1024 + 1)',
+            '                cur_vt = "sbx:" + hashlib.sha256(cur).hexdigest()[:32] + ":" + str(len(cur))',
+            '                if cur_vt != exp_vt:',
+            '                    os.unlink(tmp_name, dir_fd=dir_fd)',
+            '                    sys.stderr.write("sandbox-cas-version-mismatch\\n"); sys.exit(18)',
+            '            else:',
+            '                try:',
+            '                    st = os.lstat(base_name, dir_fd=dir_fd)',
+            '                    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
+            '                        os.unlink(tmp_name, dir_fd=dir_fd)',
+            '                        sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
+            '                except FileNotFoundError:',
+            '                    pass',
+            '            os.replace(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
+            '            os.fsync(dir_fd)',
             'finally:',
             '    os.close(dir_fd)',
         ])
@@ -1285,11 +1332,18 @@ class ShellEchoSandboxAdapter:
             b64 = base64.b64encode(chunk).decode('ascii')
             cmd = (
                 f'python3 -c {shlex.quote(py_script)} '
-                f'{shlex.quote(norm_path)} {shlex.quote(tmp_path)} {mode} {shlex.quote(b64)} {commit_flag}'
+                f'{shlex.quote(norm_path)} {shlex.quote(tmp_path)} {mode} {shlex.quote(b64)} {commit_flag} '
+                f'{shlex.quote(expected_version_token or "")} {"1" if create_only else "0"} '
+                f'{shlex.quote(expected_sha256)} {shlex.quote(expected_len)}'
             )
             exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
             raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
-            if int(raw_res.get('exit_code', 1)) != 0:
+            rc = int(raw_res.get('exit_code', 1))
+            if rc == 17:
+                raise SandboxBoundaryError(409, 'sandbox-target-already-exists', 'target file already exists')
+            if rc == 18:
+                raise SandboxBoundaryError(412, 'sandbox-cas-version-mismatch', 'baseline version mismatch')
+            if rc != 0:
                 raise SandboxBoundaryError(
                     502, 'sandbox-write-file-failed', str(raw_res.get('stderr') or 'write file failed')
                 )

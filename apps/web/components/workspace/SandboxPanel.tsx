@@ -49,8 +49,10 @@ import {
 } from '@/lib/workspace/toolPresentation';
 import {
   buildReplayTimeline,
+  classifyActivitySurface,
   resolveReplayPosition,
   shouldAutoFollowVisualTool,
+  type ActivitySurface,
   type FollowPolicy,
   type LiveHudAction,
   type ReplaySpeed,
@@ -75,7 +77,32 @@ import {
   type FrameSnapshotInfo,
   type LiveConnectionGrant,
 } from '@/components/workspace/ComputerLiveViewer';
-import { VideoReplayPlayer, type ComputerReplayManifest } from '@/components/workspace/VideoReplayPlayer';
+import {
+  ActivityStageOverlay,
+  type ActivityOverlayData,
+  type ActivityTerminalLogEntry,
+} from '@/components/workspace/ActivityStageOverlay';
+import {
+  VideoReplayPlayer,
+  type ComputerReplayManifest,
+  type VideoReplayHeaderMeta,
+  type VideoReplayRange,
+  type VideoReplaySeekRequest,
+} from '@/components/workspace/VideoReplayPlayer';
+import {
+  ReplayScrubberBar,
+  ReplaySpeedMenu,
+  type ScrubberHoverPreview,
+  type ScrubberTaskNotch,
+} from '@/components/workspace/ReplayScrubberBar';
+import { SandboxFilesExplorer } from '@/components/workspace/SandboxFilesExplorer';
+import {
+  buildSessionTaskMarkers,
+  resolveSingleStepSeekTarget,
+  resolveTurnReplayScope,
+  type SessionTurnMeta,
+  type TurnReplayScope,
+} from '@/lib/workspace/turnScope';
 import {
   canHotSwitchConnectionMode,
   selectBrowserLiveProtocol,
@@ -202,8 +229,20 @@ interface SandboxFilePreview {
   content_base64: string;
 }
 
+export interface ComputerFocusRequest {
+  sessionId: string;
+  mode: 'step' | 'turn';
+  callId?: string;
+  callIds?: string[];
+  toolName?: string;
+  turnLabel?: string;
+  autoPlay?: boolean;
+  seq: number;
+}
+
 export interface SandboxPanelProps {
   sessionId: string;
+  tenantId?: string;
   csrfToken: string;
   canExecute: boolean;
   isErased: boolean;
@@ -213,7 +252,9 @@ export interface SandboxPanelProps {
   onRequestSurfaceChange?: (surface: 'screen' | 'files') => void;
   showEnvDrawer?: boolean;
   onToggleEnvDrawer?: (open: boolean) => void;
-  focusStep?: { callId?: string; toolName?: string; seq: number } | null;
+  focusStep?: ComputerFocusRequest | null;
+  onFocusStepConsumed?: (seq: number) => void;
+  turnMetas?: readonly SessionTurnMeta[];
   liveAction?: LiveHudAction | null;
   agentStreaming?: boolean;
   onEnsureSession?: () => Promise<string | null>;
@@ -224,6 +265,7 @@ export interface SandboxPanelProps {
     attached: boolean;
     connected: boolean;
     humanControl: boolean;
+    latestFrameAssetId?: string | null;
     networkPolicyRef?: string;
     networkPolicyMode?: string;
   }) => void;
@@ -289,8 +331,56 @@ function formatEventTime(ts: number): string {
   }
 }
 
+function describeComputerActivity(
+  surface: ActivitySurface | 'desktop',
+  isZh: boolean,
+  mode: 'streaming' | 'replay' | 'idle',
+): string {
+  if (mode === 'replay') {
+    switch (surface) {
+      case 'browser':
+        return isZh ? '回放 · 浏览器' : 'Replay · Browser';
+      case 'shell':
+        return isZh ? '回放 · 终端' : 'Replay · Terminal';
+      case 'code':
+        return isZh ? '回放 · 代码' : 'Replay · Code';
+      case 'file':
+        return isZh ? '回放 · 文件' : 'Replay · Files';
+      default:
+        return isZh ? '回放 · 电脑' : 'Replay · Computer';
+    }
+  }
+  if (mode === 'streaming') {
+    switch (surface) {
+      case 'browser':
+        return isZh ? 'Veronica 正在使用浏览器' : 'Veronica is using Browser';
+      case 'shell':
+        return isZh ? 'Veronica 正在使用终端' : 'Veronica is using Terminal';
+      case 'code':
+        return isZh ? 'Veronica 正在运行代码' : 'Veronica is running Code';
+      case 'file':
+        return isZh ? 'Veronica 正在编辑文件' : 'Veronica is editing Files';
+      default:
+        return isZh ? 'Veronica 正在使用电脑' : 'Veronica is using Computer';
+    }
+  }
+  switch (surface) {
+    case 'browser':
+      return isZh ? '使用浏览器' : 'Used Browser';
+    case 'shell':
+      return isZh ? '使用终端' : 'Used Terminal';
+    case 'code':
+      return isZh ? '运行代码' : 'Ran Code';
+    case 'file':
+      return isZh ? '编辑文件' : 'Edited Files';
+    default:
+      return isZh ? '电脑活动' : 'Computer';
+  }
+}
+
 export function SandboxPanel({
   sessionId,
+  tenantId,
   csrfToken,
   canExecute,
   isErased,
@@ -301,6 +391,8 @@ export function SandboxPanel({
   showEnvDrawer: controlledEnvDrawer,
   onToggleEnvDrawer,
   focusStep,
+  onFocusStepConsumed,
+  turnMetas = [],
   liveAction = null,
   agentStreaming = false,
   onEnsureSession,
@@ -311,6 +403,12 @@ export function SandboxPanel({
 }: SandboxPanelProps) {
   const { locale, t } = useI18n();
   const [viewMode, setViewMode] = useState<'live' | 'replay'>('live');
+  const [videoReplayMeta, setVideoReplayMeta] = useState<VideoReplayHeaderMeta | null>(null);
+  const [replayManifestState, setReplayManifestState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [timelineLoaded, setTimelineLoaded] = useState(false);
+  const [activeTurnScope, setActiveTurnScope] = useState<TurnReplayScope | null>(null);
+  const [videoSeekReq, setVideoSeekReq] = useState<VideoReplaySeekRequest | null>(null);
+  const videoSeekSeqRef = useRef(0);
   const [internalEnvDrawer, setInternalEnvDrawer] = useState(false);
   const showEnvDrawer = controlledEnvDrawer ?? internalEnvDrawer;
   const setShowEnvDrawer = useCallback(
@@ -385,7 +483,11 @@ export function SandboxPanel({
   const [replayIndex, setReplayIndex] = useState<number>(0);
   const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
   const [replaySpeed, setReplaySpeed] = useState<ReplaySpeed>(1);
-  const [, setReplayPositionMs] = useState<number>(0);
+  const [replayPositionMs, setReplayPositionMs] = useState<number>(0);
+  const replayPositionMsRef = useRef<number>(0);
+  replayPositionMsRef.current = replayPositionMs;
+  const [filesRefreshVersion, setFilesRefreshVersion] = useState<number>(0);
+  const [revealFilePath, setRevealFilePath] = useState<string | null>(null);
   const lastConsumedFocusSeqRef = useRef<number>(-1);
   const autoFollowConnectInFlightRef = useRef<boolean>(false);
   const autoFollowPollRef = useRef<{ actionId: string; attempts: number }>({ actionId: '', attempts: 0 });
@@ -518,6 +620,7 @@ export function SandboxPanel({
       if (!targetSession || isErased) {
         setTimelineEvents([]);
         setReplayIndex(0);
+        setTimelineLoaded(true);
         return;
       }
       setTimelineLoading(true);
@@ -536,6 +639,7 @@ export function SandboxPanel({
             setReplayIndex(0);
           }
         }
+        setTimelineLoaded(true);
       } finally {
         if (reqSeq === timelineSeqRef.current && activeSessionRef.current === targetSession) {
           setTimelineLoading(false);
@@ -557,14 +661,19 @@ export function SandboxPanel({
     const reqSeq = ++manifestSeqRef.current;
     if (!targetSession || isErased) {
       setReplayManifest(null);
+      setReplayManifestState('ready');
       return;
     }
+    setReplayManifestState((prev) => (prev === 'ready' ? 'ready' : 'loading'));
     const res = await apiJson<ComputerReplayManifest>(
       `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/replay`,
     );
     if (reqSeq !== manifestSeqRef.current || activeSessionRef.current !== targetSession) return;
     if (res.ok && res.data && typeof res.data.mode === 'string') {
       setReplayManifest(res.data);
+      setReplayManifestState('ready');
+    } else {
+      setReplayManifestState('error');
     }
   }, [sessionId, isErased]);
 
@@ -617,9 +726,14 @@ export function SandboxPanel({
     [sessionId, isErased],
   );
 
-  // Reset session-scoped ephemeral viewer state on session change (and revoke leaked live connection on old session)
+  // Reset session-scoped ephemeral viewer state on session change (and revoke leaked live connection on old session).
+  // Keeps static tenant capabilities, health, and UI layout intact so task switching never flashes.
   useEffect(() => {
     manifestSeqRef.current += 1;
+    setAttached(false);
+    setWorkspaceId('');
+    setWorkspace(null);
+    setObsBySlot({});
     setGrants([]);
     setEmbeddedGrantId(null);
     setActiveConnection(null);
@@ -627,14 +741,23 @@ export function SandboxPanel({
     setLatestFrame(null);
     setAutoRefreshFrame(false);
     setTimelineEvents([]);
+    setTimelineLoaded(false);
     setReplayManifest(null);
+    setReplayManifestState('idle');
+    setActiveTurnScope(null);
+    setVideoSeekReq(null);
     setReplayIndex(0);
+    setReplayPositionMs(0);
     setReplayPlaying(false);
     setViewMode('live');
     setScreenMode('timeline');
     setShowEnvDrawer(false);
     setExecOutput(null);
+    setFileEntries([]);
     setFilePreview(null);
+    setRevealFilePath(null);
+    setErrorMsg(null);
+    setUploadStatus(null);
     frameEtagRef.current = '';
     void loadSandboxState();
     void loadReplayManifest();
@@ -673,10 +796,11 @@ export function SandboxPanel({
       attached,
       connected: Boolean(health?.configured && health?.reachable),
       humanControl: Boolean(activeControlLease),
+      latestFrameAssetId: latestFrame?.asset_id ?? null,
       networkPolicyRef: workspace?.network_policy_ref,
       networkPolicyMode: matched?.mode,
     });
-  }, [attached, health?.configured, health?.reachable, activeControlLease, workspace?.network_policy_ref, networkPolicies, onStatusSummary]);
+  }, [attached, health?.configured, health?.reachable, activeControlLease, latestFrame?.asset_id, workspace?.network_policy_ref, networkPolicies, onStatusSummary]);
 
   // Deduplicated meaningful timeline steps for clean Manus-style scrubbing (skip bare tool.started when matching completion exists, and hide viewer connection noise)
   const displayTimelineEvents = useMemo(() => {
@@ -688,7 +812,7 @@ export function SandboxPanel({
       }
     }
     const meaningful = timelineEvents.filter((ev) => {
-      if (ev.kind === 'connection.opened' || ev.kind === 'connection.closed') return false;
+      if (ev.kind.startsWith('connection.')) return false;
       if (ev.kind === 'tool.started') {
         const cid = typeof ev.payload?.call_id === 'string' ? ev.payload.call_id : '';
         if (cid && completedCallIds.has(cid)) return false;
@@ -698,35 +822,105 @@ export function SandboxPanel({
     return meaningful.length > 0 ? meaningful : timelineEvents;
   }, [timelineEvents]);
 
-  // Jump Computer screen to a specific step when clicked in the center chat trace (single-consumption by seq)
+  // Jump Computer screen to a specific step or bounded turn replay when clicked in center chat.
+  // Parent owns pending request & clears it via onFocusStepConsumed(seq) so re-mounting never replays stale requests.
   useEffect(() => {
-    if (!focusStep || displayTimelineEvents.length === 0) return;
+    if (!focusStep || focusStep.sessionId !== sessionId) return;
     if (focusStep.seq === lastConsumedFocusSeqRef.current) return;
-    let targetIdx = -1;
-    if (focusStep.callId) {
-      for (let i = displayTimelineEvents.length - 1; i >= 0; i -= 1) {
-        if (displayTimelineEvents[i].payload?.call_id === focusStep.callId) {
-          targetIdx = i;
-          break;
+
+    const hasVideoManifest = Boolean(replayManifest?.mode === 'video' && replayManifest.segments.length > 0);
+    const manifestSettled = replayManifestState === 'ready' || replayManifestState === 'error';
+    const chapters = hasVideoManifest ? replayManifest?.chapters ?? [] : [];
+
+    if (focusStep.mode === 'turn') {
+      const scope = resolveTurnReplayScope({
+        turnLabel: focusStep.turnLabel || (locale === 'zh-CN' ? '当前任务' : 'Selected task'),
+        callIds: focusStep.callIds ?? [],
+        chapters,
+        timelineEvents: displayTimelineEvents,
+        videoDurationMs: replayManifest?.duration_ms,
+      });
+
+      // If video manifest matched directly, seek immediately; otherwise wait until both manifest & timeline settle.
+      if (scope && hasVideoManifest && scope.rangeStartMs !== null && scope.rangeEndMs !== null) {
+        lastConsumedFocusSeqRef.current = focusStep.seq;
+        onFocusStepConsumed?.(focusStep.seq);
+        setActiveTurnScope(scope);
+        setFollowPolicy('pinned');
+        setViewMode('replay');
+        setReplayPlaying(Boolean(focusStep.autoPlay));
+        setVideoSeekReq({
+          offsetMs: scope.rangeStartMs,
+          autoPlay: Boolean(focusStep.autoPlay),
+          seq: ++videoSeekSeqRef.current,
+        });
+        if (scope.startEventIndex !== null) {
+          setReplayIndex(scope.startEventIndex);
         }
+        return;
       }
-    }
-    if (targetIdx < 0 && focusStep.toolName) {
-      for (let i = displayTimelineEvents.length - 1; i >= 0; i -= 1) {
-        if (displayTimelineEvents[i].payload?.tool_name === focusStep.toolName) {
-          targetIdx = i;
-          break;
-        }
-      }
-    }
-    if (targetIdx >= 0) {
+
+      if (!manifestSettled || !timelineLoaded) return;
+
       lastConsumedFocusSeqRef.current = focusStep.seq;
+      onFocusStepConsumed?.(focusStep.seq);
+      if (scope && scope.startEventIndex !== null) {
+        setActiveTurnScope(scope);
+        setFollowPolicy('pinned');
+        setReplayIndex(scope.startEventIndex);
+        setViewMode('replay');
+        setReplayPlaying(Boolean(focusStep.autoPlay));
+      }
+      return;
+    }
+
+    // Single-step jump (never substitutes another turn's call with same toolName when callId is specified)
+    const target = resolveSingleStepSeekTarget({
+      callId: focusStep.callId,
+      toolName: focusStep.toolName,
+      chapters,
+      timelineEvents: displayTimelineEvents,
+    });
+
+    if (hasVideoManifest && target.offsetMs !== null) {
+      lastConsumedFocusSeqRef.current = focusStep.seq;
+      onFocusStepConsumed?.(focusStep.seq);
+      setActiveTurnScope(null);
       setFollowPolicy('pinned');
       setReplayPlaying(false);
-      setReplayIndex(targetIdx);
+      setViewMode('replay');
+      setVideoSeekReq({
+        offsetMs: target.offsetMs,
+        autoPlay: false,
+        seq: ++videoSeekSeqRef.current,
+      });
+      if (target.eventIndex !== null) {
+        setReplayIndex(target.eventIndex);
+      }
+      return;
+    }
+
+    if (!manifestSettled || !timelineLoaded) return;
+
+    lastConsumedFocusSeqRef.current = focusStep.seq;
+    onFocusStepConsumed?.(focusStep.seq);
+    if (target.eventIndex !== null) {
+      setActiveTurnScope(null);
+      setFollowPolicy('pinned');
+      setReplayPlaying(false);
+      setReplayIndex(target.eventIndex);
       setViewMode('replay');
     }
-  }, [focusStep, displayTimelineEvents]);
+  }, [
+    focusStep,
+    sessionId,
+    locale,
+    replayManifest,
+    replayManifestState,
+    timelineLoaded,
+    displayTimelineEvents,
+    onFocusStepConsumed,
+  ]);
 
   // Real-time paced replay timeline (compact idle compression + chapters)
   const replayTimeline = useMemo(
@@ -1008,26 +1202,42 @@ export function SandboxPanel({
     }
   }, [screenMode, desktopSlot, browserSlot]);
 
-  // Read-Only Real-Time Paced Replay Clock (replaces fixed 1s slideshow interval)
+  // Read-Only Real-Time Paced Replay Clock (enforces bounded turn range when activeTurnScope is set)
   useEffect(() => {
     if (!replayPlaying || replayTimeline.entries.length <= 1 || replayTimeline.totalDurationMs <= 0) return;
-    const startOffset = replayTimeline.entries[Math.min(replayIndex, replayTimeline.entries.length - 1)]?.offsetMs ?? 0;
+    const boundedStartIdx =
+      activeTurnScope && activeTurnScope.startEventIndex !== null
+        ? Math.max(0, Math.min(activeTurnScope.startEventIndex, replayTimeline.entries.length - 1))
+        : 0;
+    const boundedEndIdx =
+      activeTurnScope && activeTurnScope.endEventIndex !== null
+        ? Math.min(activeTurnScope.endEventIndex, replayTimeline.entries.length - 1)
+        : replayTimeline.entries.length - 1;
+    const boundedStartMs = replayTimeline.entries[boundedStartIdx]?.offsetMs ?? 0;
+    const boundedEndMs =
+      replayTimeline.entries[boundedEndIdx]?.offsetMs ?? replayTimeline.totalDurationMs;
+    const curPos = replayPositionMsRef.current;
+    const clampedIdx = Math.max(boundedStartIdx, Math.min(replayIndex, boundedEndIdx));
+    const idxOffset = replayTimeline.entries[clampedIdx]?.offsetMs ?? boundedStartMs;
+    const startOffset =
+      curPos >= boundedStartMs && curPos < boundedEndMs - 10 ? curPos : idxOffset;
     const startedAt = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const elapsed = (now - startedAt) * replaySpeed;
       const nextPos = startOffset + elapsed;
-      if (nextPos >= replayTimeline.totalDurationMs) {
-        setReplayPositionMs(replayTimeline.totalDurationMs);
-        setReplayIndex(replayTimeline.entries.length - 1);
+      if (nextPos >= boundedEndMs) {
+        setReplayPositionMs(boundedEndMs);
+        setReplayIndex(boundedEndIdx);
         setReplayPlaying(false);
         return;
       }
       setReplayPositionMs(nextPos);
       const entry = resolveReplayPosition(replayTimeline, nextPos);
       if (entry) {
-        setReplayIndex((prev) => (prev === entry.index ? prev : entry.index));
+        const nextIdx = Math.min(entry.index, boundedEndIdx);
+        setReplayIndex((prev) => (prev === nextIdx ? prev : nextIdx));
       }
       rafId = window.requestAnimationFrame(tick);
     };
@@ -1036,7 +1246,7 @@ export function SandboxPanel({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [replayPlaying, replaySpeed, replayTimeline]);
+  }, [replayPlaying, replaySpeed, replayTimeline, activeTurnScope]);
 
   // Auto-follow live visual screen (full -> product-rfb.v1) when agent runs visual/browser tools
   useEffect(() => {
@@ -1144,6 +1354,7 @@ export function SandboxPanel({
     }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/connections`, {
       method: 'POST',
       csrfToken,
+      headers: mode === 'control' ? { [HITL_APPROVED_HEADER]: '1' } : undefined,
       body: {
         slot,
         protocol_profile: protocolProfile,
@@ -1199,6 +1410,9 @@ export function SandboxPanel({
   ): Promise<boolean> => {
     const targetSession = sessionId;
     if (!targetSession || !canExecute || isErased || !conn.connection_id) return false;
+    if (nextMode === 'view' && opts?.releaseLease) {
+      activeControlLeaseIdRef.current = null;
+    }
     setBusyAction(`mode:${nextMode}`);
     setErrorMsg(null);
     const res = await apiJson<{
@@ -1214,6 +1428,7 @@ export function SandboxPanel({
       {
         method: 'POST',
         csrfToken,
+        headers: nextMode === 'control' ? { [HITL_APPROVED_HEADER]: '1' } : undefined,
         body: {
           access_mode: nextMode,
           control_lease_id: opts?.controlLeaseId,
@@ -1274,6 +1489,21 @@ export function SandboxPanel({
     if (!targetSession || !canExecute || isErased) return;
     setErrorMsg(null);
     if (activeControlLease) {
+      const returnToActivityStream = async (keepLiveRfbView: boolean) => {
+        setFollowPolicy('auto');
+        setReplayPlaying(false);
+        setViewMode('live');
+        if (keepLiveRfbView) {
+          return;
+        }
+        if (activeConnection) {
+          await handleDisconnectConnection();
+        }
+        if (displayTimelineEvents.length > 0) {
+          setScreenMode('timeline');
+        }
+      };
+
       // Zero-disconnect 0ms handback on active RFB stream for the same slot
       if (
         activeConnection &&
@@ -1283,7 +1513,12 @@ export function SandboxPanel({
         const switched = await handleHotSwitchConnectionMode(activeConnection, 'view', {
           releaseLease: true,
         });
-        if (switched) return;
+        if (switched) {
+          // Keep seamless 0ms view-only RFB stream while agent is actively streaming;
+          // otherwise return cleanly to the unified Activity Stream.
+          await returnToActivityStream(Boolean(agentStreaming || displayTimelineEvents.length === 0));
+          return;
+        }
       }
 
       setBusyAction('release-control');
@@ -1302,35 +1537,43 @@ export function SandboxPanel({
         return;
       }
       onControlReleased?.();
-      if (activeConnection?.access_mode === 'control') {
-        const prevSlot = activeConnection.slot;
-        const prevProfile = activeConnection.protocol_profile;
-        await handleDisconnectConnection();
-        if (
-          (screenMode === 'terminal' && prevProfile === 'product-terminal.v1') ||
-          (screenMode === 'desktop' && (prevProfile === 'product-rfb.v1' || prevProfile === 'product-desktop.v1')) ||
-          (screenMode === 'browser' && (prevProfile === 'product-browser-live.v1' || prevProfile === 'product-rfb.v1'))
-        ) {
-          void handleOpenLiveConnection(prevSlot, prevProfile, 'view');
-        }
-      }
+      await returnToActivityStream(false);
       return;
     }
 
     // Zero-disconnect 0ms takeover on an already-connected RFB stream
     if (activeConnection && canHotSwitchConnectionMode(activeConnection.protocol_profile)) {
+      if (screenMode === 'timeline') {
+        setScreenMode(desktopSlot ? 'desktop' : browserSlot ? 'browser' : 'desktop');
+      }
       const switched = await handleHotSwitchConnectionMode(activeConnection, 'control', {
         takeover: true,
       });
       if (switched) return;
     }
 
-    const targetSlot =
+    const preferredTakeoverMode: 'desktop' | 'browser' | 'terminal' =
       screenMode === 'desktop' && desktopSlot
-        ? desktopSlot
+        ? 'desktop'
         : screenMode === 'browser' && browserSlot
-          ? browserSlot
-          : activeConnection?.slot || terminalSlot || liveVisualSlot || 'coding';
+          ? 'browser'
+          : screenMode === 'terminal' && terminalSlot
+            ? 'terminal'
+            : desktopSlot
+              ? 'desktop'
+              : browserSlot
+                ? 'browser'
+                : 'terminal';
+    setScreenMode(preferredTakeoverMode);
+
+    const targetSlot =
+      preferredTakeoverMode === 'terminal' && terminalSlot
+        ? terminalSlot
+        : preferredTakeoverMode === 'desktop' && desktopSlot
+          ? desktopSlot
+          : preferredTakeoverMode === 'browser' && browserSlot
+            ? browserSlot
+            : activeConnection?.slot || terminalSlot || liveVisualSlot || 'coding';
     setBusyAction('acquire-control');
     const res = await apiJson<{
       control_lease?: { control_lease_id?: string; control_fence?: number };
@@ -1352,16 +1595,16 @@ export function SandboxPanel({
       control_fence: res.data.control_lease.control_fence,
     });
     setGrantAccessMode('control');
-    if (screenMode === 'terminal' && terminalSlot) {
+    if (preferredTakeoverMode === 'terminal' && terminalSlot) {
       if (activeConnection) await handleDisconnectConnection();
       void handleOpenLiveConnection(terminalSlot, 'product-terminal.v1', 'control', newLeaseId);
-    } else if (screenMode === 'desktop' && desktopSlot) {
+    } else if (preferredTakeoverMode === 'desktop' && desktopSlot) {
       const desktopProto = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
       if (desktopProto) {
         if (activeConnection) await handleDisconnectConnection();
         void handleOpenLiveConnection(desktopSlot, desktopProto, 'control', newLeaseId);
       }
-    } else if (screenMode === 'browser' && browserSlot) {
+    } else if (preferredTakeoverMode === 'browser' && browserSlot) {
       const browserProto = selectBrowserLiveProtocol(obsBySlot[browserSlot]);
       if (browserProto) {
         if (activeConnection) await handleDisconnectConnection();
@@ -2062,6 +2305,7 @@ export function SandboxPanel({
       content: nextContent,
       content_base64: nextB64,
     });
+    setFilesRefreshVersion((v) => v + 1);
     await loadFiles(currentDir);
     return { ok: true };
   };
@@ -2111,6 +2355,8 @@ export function SandboxPanel({
       if (!active()) return;
       const targetDir = '/mnt/user-data/uploads';
       setCurrentDir(targetDir);
+      setRevealFilePath(targetDir);
+      setFilesRefreshVersion((v) => v + 1);
       await loadFiles(targetDir);
       await loadSandboxState();
       for (let i = 0; i < 20 && active() && receipt.conversion === 'pending'; i++) {
@@ -2118,7 +2364,10 @@ export function SandboxPanel({
         if (!active()) return;
         receipt = await send('/' + receipt.upload_id + '/complete', {});
       }
-      if (active() && receipt.companion) await loadFiles(targetDir);
+      if (active() && receipt.companion) {
+        setFilesRefreshVersion((v) => v + 1);
+        await loadFiles(targetDir);
+      }
       if (active()) {
         const zh = locale === 'zh-CN';
         const labels: Record<string, string> = {
@@ -2215,6 +2464,7 @@ export function SandboxPanel({
       if (!filePath || !filePath.startsWith('/mnt/user-data/')) return;
       const dir = filePath.split('/').slice(0, -1).join('/') || '/mnt/user-data/workspace';
       setCurrentDir(dir);
+      setRevealFilePath(filePath);
       onRequestSurfaceChange?.('files');
       await loadFiles(dir);
       await handleOpenFile({
@@ -2287,6 +2537,214 @@ export function SandboxPanel({
       steps: rawPlan.steps as Array<{ id?: string; title?: string; status?: string; notes?: string }>,
     };
   }, [displayedEvent]);
+
+  const displayedOverlayActivity = useMemo<ActivityOverlayData | null>(() => {
+    if (!displayedEvent || !displayedFormatted) return null;
+    const payload = displayedEvent.payload ?? {};
+    const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : undefined;
+    const surface = classifyActivitySurface(toolName, displayedEvent.kind);
+    const outObj =
+      typeof payload.output === 'object' && payload.output !== null
+        ? (payload.output as Record<string, unknown>)
+        : null;
+    const exitCode =
+      typeof outObj?.exit_code === 'number'
+        ? outObj.exit_code
+        : typeof payload.exit_code === 'number'
+          ? payload.exit_code
+          : null;
+    const rawDetail = displayedFormatted.detailText?.trim() ?? '';
+    const rawSummary = displayedFormatted.summary?.trim() ?? '';
+    const combinedOutput = displayedPlan
+      ? undefined
+      : rawDetail && rawDetail !== rawSummary
+        ? [rawSummary, rawDetail].filter(Boolean).join('\n')
+        : rawSummary || undefined;
+    return {
+      id: displayedEvent.event_id,
+      surface,
+      title: displayedFormatted.title,
+      status:
+        displayedEvent.kind === 'tool.started' && (agentStreaming || viewMode === 'replay')
+          ? 'running'
+          : displayedFormatted.isError
+            ? 'failed'
+            : 'completed',
+      command:
+        typeof displayedArgs?.command === 'string' && displayedArgs.command.trim()
+          ? displayedArgs.command.trim()
+          : undefined,
+      code:
+        typeof displayedArgs?.code === 'string' && displayedArgs.code.trim()
+          ? displayedArgs.code.trim()
+          : undefined,
+      path: displayedFilePath || undefined,
+      stdout: displayedFormatted.isError ? undefined : combinedOutput,
+      stderr: displayedFormatted.isError ? combinedOutput : undefined,
+      exitCode,
+      timeLabel: formatEventTime(displayedEvent.created_at),
+    };
+  }, [displayedEvent, displayedFormatted, displayedArgs, displayedFilePath, displayedPlan, agentStreaming, viewMode]);
+
+  const sessionTaskMarkers = useMemo(
+    () =>
+      buildSessionTaskMarkers({
+        turnMetas,
+        chapters: replayManifest?.mode === 'video' ? replayManifest.chapters : [],
+        timelineEvents: displayTimelineEvents,
+        videoDurationMs: replayManifest?.duration_ms,
+      }),
+    [turnMetas, replayManifest, displayTimelineEvents],
+  );
+
+  const snapshotAssetByEventId = useMemo(() => {
+    const map: Record<string, string> = {};
+    let lastAsset = '';
+    for (const ev of timelineEvents) {
+      if (ev.asset_id) lastAsset = ev.asset_id;
+      if (ev.event_id && lastAsset) {
+        map[ev.event_id] = lastAsset;
+      }
+    }
+    return map;
+  }, [timelineEvents]);
+
+  const useContinuousFallbackScrubber = replayTimeline.totalDurationMs > 0;
+
+  const fallbackTaskNotches = useMemo<ScrubberTaskNotch[]>(() => {
+    const notches: ScrubberTaskNotch[] = [];
+    for (const m of sessionTaskMarkers) {
+      if (m.startEventIndex === null) continue;
+      const pos = useContinuousFallbackScrubber
+        ? (replayTimeline.entries[m.startEventIndex]?.offsetMs ?? 0)
+        : m.startEventIndex;
+      notches.push({
+        id: `ev-task-notch-${m.turnNumber}-${m.startEventIndex}`,
+        position: pos,
+        label: m.label,
+        shortLabel: m.shortLabel,
+      });
+    }
+    return notches;
+  }, [sessionTaskMarkers, useContinuousFallbackScrubber, replayTimeline.entries]);
+
+  const resolveFallbackHoverPreview = useCallback(
+    (hoverVal: number): ScrubberHoverPreview | null => {
+      const idx = useContinuousFallbackScrubber
+        ? (resolveReplayPosition(replayTimeline, hoverVal)?.index ?? 0)
+        : Math.max(0, Math.min(displayTimelineEvents.length - 1, Math.round(hoverVal)));
+      const ev = displayTimelineEvents[idx];
+      if (!ev) return null;
+      const info = humanizeTimelineEvent(ev);
+      const matchedTask = sessionTaskMarkers.find(
+        (m) =>
+          m.startEventIndex !== null &&
+          m.endEventIndex !== null &&
+          idx >= m.startEventIndex &&
+          idx <= m.endEventIndex,
+      );
+      let assetId = ev.asset_id || (ev.event_id ? snapshotAssetByEventId[ev.event_id] : '') || '';
+      if (!assetId) {
+        for (let i = idx; i >= 0; i -= 1) {
+          if (displayTimelineEvents[i]?.asset_id) {
+            assetId = displayTimelineEvents[i].asset_id!;
+            break;
+          }
+        }
+      }
+      const args =
+        ev.payload?.args && typeof ev.payload.args === 'object' && !Array.isArray(ev.payload.args)
+          ? (ev.payload.args as Record<string, unknown>)
+          : null;
+      const cmd = typeof args?.command === 'string' && args.command.trim() ? args.command.trim() : null;
+      return {
+        timeLabel: formatEventTime(ev.created_at) || `#${idx + 1}`,
+        title: info.title,
+        taskLabel: matchedTask?.shortLabel,
+        snapshotUrl:
+          assetId && sessionId
+            ? `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(assetId)}`
+            : null,
+        commandSnippet: cmd,
+      };
+    },
+    [
+      useContinuousFallbackScrubber,
+      replayTimeline,
+      displayTimelineEvents,
+      humanizeTimelineEvent,
+      sessionTaskMarkers,
+      snapshotAssetByEventId,
+      sessionId,
+    ],
+  );
+
+  const liveTerminalLogEntries = useMemo<ActivityTerminalLogEntry[]>(() => {
+    return displayTimelineEvents.slice(-24).map((ev, idx, arr) => {
+      const info = humanizeTimelineEvent(ev);
+      const payload = ev.payload ?? {};
+      const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : undefined;
+      const surface = classifyActivitySurface(toolName, ev.kind);
+      const args =
+        payload.args && typeof payload.args === 'object' && !Array.isArray(payload.args)
+          ? (payload.args as Record<string, unknown>)
+          : null;
+      const cmd = typeof args?.command === 'string' && args.command.trim() ? args.command.trim() : '';
+      return {
+        id: `${ev.event_id}-${ev.seq}`,
+        timeLabel: formatEventTime(ev.created_at) || `#${ev.seq}`,
+        tag: surface,
+        text: cmd ? `$ ${cmd}` : info.title,
+        isActive: idx === arr.length - 1,
+        isError: info.isError,
+      };
+    });
+  }, [displayTimelineEvents, humanizeTimelineEvent]);
+
+  const activeLiveAction =
+    liveAction && (!liveAction.sessionId || liveAction.sessionId === sessionId) ? liveAction : null;
+  const isVideoReplayActive = Boolean(
+    viewMode === 'replay' && replayManifest?.mode === 'video' && replayManifest.segments.length > 0,
+  );
+  const stageHeaderStatus = useMemo(() => {
+    const isZh = locale === 'zh-CN';
+    if (isVideoReplayActive) {
+      return {
+        primary: describeComputerActivity(videoReplayMeta?.surface ?? 'browser', isZh, 'replay'),
+        detail: videoReplayMeta?.title ?? '',
+        clock: videoReplayMeta?.clockText ?? '',
+        isReplay: true,
+      };
+    }
+    if (viewMode === 'live' && activeLiveAction) {
+      return {
+        primary: describeComputerActivity(activeLiveAction.surface, isZh, agentStreaming ? 'streaming' : 'idle'),
+        detail: activeLiveAction.command || activeLiveAction.label || '',
+        clock: '',
+        isReplay: false,
+      };
+    }
+    if (displayedOverlayActivity && displayedEvent) {
+      const detail =
+        displayedOverlayActivity.command ||
+        displayedOverlayActivity.path ||
+        displayedOverlayActivity.title ||
+        '';
+      const statusMode = viewMode === 'replay' ? 'replay' : agentStreaming ? 'streaming' : 'idle';
+      return {
+        primary: describeComputerActivity(displayedOverlayActivity.surface, isZh, statusMode),
+        detail,
+        clock: formatEventTime(displayedEvent.created_at),
+        isReplay: viewMode === 'replay',
+      };
+    }
+    return {
+      primary: isZh ? '电脑已就绪' : 'Computer ready',
+      detail: isZh ? '等待任务执行' : 'Waiting for task activity',
+      clock: '',
+      isReplay: false,
+    };
+  }, [locale, isVideoReplayActive, videoReplayMeta, viewMode, activeLiveAction, agentStreaming, displayedOverlayActivity, displayedEvent]);
 
   return (
     <div className="relative flex h-full min-h-0 flex-col text-xs">
@@ -2566,7 +3024,7 @@ export function SandboxPanel({
         <div
           className={cn(
             'relative flex min-h-0 flex-1 flex-col overflow-hidden',
-            !health?.configured || (!attached && displayTimelineEvents.length === 0)
+            !health?.configured || (!attached && displayTimelineEvents.length === 0 && !loading && timelineLoaded)
               ? 'bg-background text-foreground'
               : 'bg-zinc-950 text-zinc-100',
           )}
@@ -2588,6 +3046,13 @@ export function SandboxPanel({
                 </code>
               </div>
             </Empty>
+          ) : !attached && displayTimelineEvents.length === 0 && (loading || !timelineLoaded) && Boolean(sessionId && !isErased) ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-zinc-950 text-zinc-400">
+              <RefreshCw className="size-4 animate-spin text-zinc-500" />
+              <span className="text-[11px]">
+                {locale === 'zh-CN' ? '正在同步当前任务电脑状态…' : 'Syncing task computer state…'}
+              </span>
+            </div>
           ) : !attached && displayTimelineEvents.length === 0 ? (
             <Empty className="p-6">
               <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border/70 bg-card/85 p-6 shadow-xs">
@@ -2698,172 +3163,143 @@ export function SandboxPanel({
             </Empty>
           ) : (
             <>
-              {/* Unified Multi-Surface Switcher Bar (switch seamlessly between 执行流 / 终端 / 桌面 / 浏览器 + Takeover) */}
+              {/* Single Unified Manus-Style Stage Bar (Row 2): Dynamic natural-language status in normal mode; Desktop / Browser / Terminal only during active Human Takeover */}
               {attached && (
-                <div className="@container flex shrink-0 items-center justify-between gap-1.5 border-b border-zinc-800/90 bg-zinc-900/95 px-2 py-1.5">
-                  <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-                    {displayTimelineEvents.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleSwitchScreenMode('timeline')}
-                        className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors',
-                          screenMode === 'timeline' && !activeConnection
-                            ? 'bg-zinc-100 text-zinc-950'
-                            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                <div className="@container flex h-9 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-950/95 px-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+                    {!activeControlLease ? (
+                      <div className="flex min-w-0 items-center gap-2 text-[11.5px]">
+                        <span
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full',
+                            stageHeaderStatus.isReplay
+                              ? 'bg-amber-400'
+                              : agentStreaming
+                                ? 'animate-pulse bg-emerald-400'
+                                : 'bg-emerald-500/80',
+                          )}
+                        />
+                        <span className="shrink-0 whitespace-nowrap font-medium text-zinc-200">
+                          {stageHeaderStatus.primary}
+                        </span>
+                        {stageHeaderStatus.detail && (
+                          <span className="truncate text-[11px] text-zinc-400" title={stageHeaderStatus.detail}>
+                            {stageHeaderStatus.detail}
+                          </span>
                         )}
-                      >
-                        <History className="size-3.5" />
-                        <span>{locale === 'zh-CN' ? '执行流' : 'Activity'}</span>
-                      </button>
-                    )}
-                    {terminalSlot && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => void handleSwitchScreenMode('terminal')}
-                        title={`${locale === 'zh-CN' ? '终端' : 'Terminal'} (${terminalSlot})`}
-                        className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
-                          screenMode === 'terminal' || activeConnection?.protocol_profile === 'product-terminal.v1'
-                            ? 'bg-zinc-100 text-zinc-950'
-                            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                      </div>
+                    ) : (
+                      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+                        {desktopSlot && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleSwitchScreenMode('desktop')}
+                            className={cn(
+                              'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                              screenMode === 'desktop'
+                                ? 'bg-zinc-100 text-zinc-950'
+                                : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                            )}
+                          >
+                            <Monitor className="size-3.5" />
+                            <span>{locale === 'zh-CN' ? '桌面' : 'Desktop'}</span>
+                          </button>
                         )}
-                      >
-                        <SquareTerminal className="size-3.5" />
-                        <span>{locale === 'zh-CN' ? '终端' : 'Terminal'}</span>
-                      </button>
-                    )}
-                    {desktopSlot && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => void handleSwitchScreenMode('desktop')}
-                        title={`${locale === 'zh-CN' ? '桌面' : 'Desktop'} (${desktopSlot})`}
-                        className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
-                          screenMode === 'desktop'
-                            ? 'bg-zinc-100 text-zinc-950'
-                            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                        {browserSlot && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleSwitchScreenMode('browser')}
+                            className={cn(
+                              'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                              screenMode === 'browser'
+                                ? 'bg-zinc-100 text-zinc-950'
+                                : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                            )}
+                          >
+                            <Globe className="size-3.5" />
+                            <span>{locale === 'zh-CN' ? '浏览器' : 'Browser'}</span>
+                          </button>
                         )}
-                      >
-                        <Monitor className="size-3.5" />
-                        <span>{locale === 'zh-CN' ? '桌面' : 'Desktop'}</span>
-                        <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{desktopSlot}</span>
-                      </button>
-                    )}
-                    {browserSlot && (
-                      <button
-                        type="button"
-                        disabled={busyAction !== null}
-                        onClick={() => void handleSwitchScreenMode('browser')}
-                        title={`${locale === 'zh-CN' ? '浏览器' : 'Browser'} (${browserSlot})`}
-                        className={cn(
-                          'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium transition-colors disabled:opacity-50',
-                          screenMode === 'browser'
-                            ? 'bg-zinc-100 text-zinc-950'
-                            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                        {terminalSlot && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleSwitchScreenMode('terminal')}
+                            className={cn(
+                              'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[10.5px] font-medium transition-colors disabled:opacity-50',
+                              screenMode === 'terminal' || activeConnection?.protocol_profile === 'product-terminal.v1'
+                                ? 'bg-zinc-100 text-zinc-950'
+                                : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
+                            )}
+                          >
+                            <SquareTerminal className="size-3.5" />
+                            <span>{locale === 'zh-CN' ? '终端' : 'Terminal'}</span>
+                          </button>
                         )}
-                      >
-                        <Globe className="size-3.5" />
-                        <span>{locale === 'zh-CN' ? '浏览器' : 'Browser'}</span>
-                        <span className="hidden font-mono text-[9px] opacity-65 @[520px]:inline">·{browserSlot}</span>
-                      </button>
+                      </div>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFollowPolicy((p) => {
-                          const next: FollowPolicy = p === 'auto' ? 'pinned' : 'auto';
-                          if (next === 'auto') {
-                            setReplayPlaying(false);
-                            setViewMode('live');
-                          }
-                          return next;
-                        });
-                      }}
-                      title={
-                        followPolicy === 'auto'
-                          ? t('workspace.computer.followAutoHint')
-                          : t('workspace.computer.followPinnedHint')
-                      }
-                      data-testid="sandbox-follow-policy-toggle"
-                      className={cn(
-                        'inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition-colors',
-                        followPolicy === 'auto'
-                          ? 'border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25'
-                          : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200',
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'size-1.5 rounded-full',
-                          followPolicy === 'auto'
-                            ? agentStreaming
-                              ? 'animate-pulse bg-sky-400'
-                              : 'bg-sky-400'
-                            : 'bg-zinc-500',
-                        )}
-                      />
-                      <span>
-                        {followPolicy === 'auto'
-                          ? t('workspace.computer.followAuto')
-                          : t('workspace.computer.followPinned')}
+                    {!activeControlLease && viewMode === 'replay' && activeTurnScope && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTurnScope(null)}
+                        title={locale === 'zh-CN' ? '退出单任务范围，查看完整会话回放' : 'Exit task scope and view full session'}
+                        className="inline-flex h-5 max-w-[140px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 text-[10px] font-medium text-sky-300 transition-colors hover:bg-sky-500/20"
+                      >
+                        <span className="truncate">{activeTurnScope.turnLabel}</span>
+                        <X className="size-2.5 shrink-0" />
+                      </button>
+                    )}
+                    {!activeControlLease && stageHeaderStatus.clock && (
+                      <span className="hidden shrink-0 font-mono text-[10px] text-zinc-500 @[420px]:inline">
+                        {stageHeaderStatus.clock}
                       </span>
-                    </button>
+                    )}
+                    {!activeControlLease && !isVideoReplayActive && displayedFilePath && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        className="h-6 gap-1 px-1.5 text-[10px] text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                        onClick={() => void openSandboxFileInExplorer(displayedFilePath)}
+                        title={t('workspace.computer.openFileAction')}
+                      >
+                        <FileText className="size-3" />
+                      </Button>
+                    )}
 
-                  {canHumanControl && (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={activeControlLease ? 'secondary' : 'outline'}
-                      className={cn(
-                        'h-6 shrink-0 gap-1 px-2 text-[10px]',
-                        activeControlLease
-                          ? 'border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
-                          : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800',
-                      )}
-                      disabled={busyAction !== null}
-                      onClick={() => {
-                        setReplayPlaying(false);
-                        setViewMode('live');
-                        if (!activeControlLease && screenMode === 'timeline' && !activeConnection) {
-                          if (desktopSlot) {
-                            const proto = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
-                            setScreenMode('desktop');
-                            if (proto) {
-                              void handleOpenLiveConnection(desktopSlot, proto, 'control');
-                              return;
-                            }
-                          } else if (browserSlot) {
-                            const proto = selectBrowserLiveProtocol(obsBySlot[browserSlot]);
-                            setScreenMode('browser');
-                            if (proto) {
-                              void handleOpenLiveConnection(browserSlot, proto, 'control');
-                              return;
-                            }
-                          } else if (terminalSlot) {
-                            setScreenMode('terminal');
-                            void handleOpenLiveConnection(terminalSlot, 'product-terminal.v1', 'control');
-                            return;
-                          }
-                        }
-                        void handleToggleTakeover();
-                      }}
-                    >
-                      <Hand className="size-3" />
-                      {activeControlLease ? t('workspace.computer.releaseControl') : t('workspace.computer.takeOver')}
-                    </Button>
-                  )}
+                    {canHumanControl && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={activeControlLease ? 'secondary' : 'outline'}
+                        className={cn(
+                          'h-6 shrink-0 gap-1 px-2 text-[10px]',
+                          activeControlLease
+                            ? 'border-amber-500/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
+                            : 'border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:bg-zinc-800',
+                        )}
+                        disabled={busyAction !== null}
+                        onClick={() => {
+                          setReplayPlaying(false);
+                          setViewMode('live');
+                          void handleToggleTakeover();
+                        }}
+                      >
+                        <Hand className="size-3" />
+                        {activeControlLease ? t('workspace.computer.releaseControl') : t('workspace.computer.takeOver')}
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* Interactive Browser URL Bar (shown when viewing browser surface) */}
-              {attached && screenMode === 'browser' && browserSlot && viewMode === 'live' && (
+              {/* Interactive Browser URL Bar (shown only during active human takeover on browser surface) */}
+              {attached && activeControlLease && screenMode === 'browser' && browserSlot && viewMode === 'live' && (
                 <form
                   onSubmit={(e) => void handleNavigateBrowser(e)}
                   className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800/80 bg-zinc-900/60 px-2.5 py-1.5"
@@ -2911,20 +3347,27 @@ export function SandboxPanel({
                       humanControlActive={Boolean(activeControlLease)}
                       capturingFrame={capturingFrame || navigatingBrowser}
                       hasFrameSlot={Boolean(frameSlot)}
+                      hideHeader={!activeControlLease}
                       surfaceLabel={
-                        screenMode === 'desktop' && desktopSlot
-                          ? `${locale === 'zh-CN' ? '实时桌面' : 'Live Desktop'} (${desktopSlot})`
-                          : screenMode === 'browser' && browserSlot
-                            ? `${locale === 'zh-CN' ? '实时浏览器' : 'Live Browser'} (${browserSlot})`
-                            : undefined
+                        screenMode === 'terminal' || activeConnection?.protocol_profile === 'product-terminal.v1'
+                          ? `${locale === 'zh-CN' ? '实时终端' : 'Live Terminal'} (${activeConnection?.slot || terminalSlot || 'coding'})`
+                          : screenMode === 'desktop' && desktopSlot
+                            ? `${locale === 'zh-CN' ? '实时桌面' : 'Live Desktop'} (${desktopSlot})`
+                            : screenMode === 'browser' && browserSlot
+                              ? `${locale === 'zh-CN' ? '实时浏览器' : 'Live Browser'} (${browserSlot})`
+                              : undefined
                       }
                       busy={busyAction !== null}
                       liveAction={liveAction && (!liveAction.sessionId || liveAction.sessionId === sessionId) ? liveAction : null}
+                      liveLogEntries={liveTerminalLogEntries}
                       onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
                       onOpenTerminal={
-                        terminalSlot ? () => void handleSwitchScreenMode('terminal') : undefined
+                        activeControlLease && terminalSlot
+                          ? () => void handleSwitchScreenMode('terminal')
+                          : undefined
                       }
                       onOpenVideo={(() => {
+                        if (!activeControlLease) return undefined;
                         if (screenMode === 'desktop' && desktopSlot) {
                           const p = selectDesktopLiveProtocol(obsBySlot[desktopSlot]);
                           if (p) return () => void handleOpenLiveConnection(desktopSlot, p);
@@ -2984,15 +3427,31 @@ export function SandboxPanel({
                 )}
 
               {/* Continuous Seekable Video Replay Stage (Phase B: <video> master clock + chapter markers) */}
-              {viewMode === 'replay' &&
-                replayManifest?.mode === 'video' &&
-                replayManifest.segments.length > 0 && (
+              {isVideoReplayActive && replayManifest && (
                   <VideoReplayPlayer
                     manifest={replayManifest}
                     autoPlay={replayPlaying}
                     initialSpeed={replaySpeed}
+                    hideHeader
+                    onHeaderMetaChange={setVideoReplayMeta}
+                    seekRequest={videoSeekReq}
+                    playbackRange={
+                      activeTurnScope &&
+                      activeTurnScope.rangeStartMs !== null &&
+                      activeTurnScope.rangeEndMs !== null
+                        ? ({
+                            startMs: activeTurnScope.rangeStartMs,
+                            endMs: activeTurnScope.rangeEndMs,
+                            label: activeTurnScope.turnLabel,
+                          } satisfies VideoReplayRange)
+                        : null
+                    }
+                    onClearPlaybackRange={() => setActiveTurnScope(null)}
+                    taskMarkers={sessionTaskMarkers}
+                    snapshotAssetByEventId={snapshotAssetByEventId}
                     onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
                     onReturnToLive={() => {
+                      setActiveTurnScope(null);
                       setReplayPlaying(false);
                       setFollowPolicy('auto');
                       setViewMode('live');
@@ -3002,194 +3461,119 @@ export function SandboxPanel({
 
               {/* Auto-Following Active Step / Event Replay Stage (fallback when no video recording exists) */}
               {((screenMode === 'timeline' && !activeConnection && viewMode === 'live') ||
-                (viewMode === 'replay' &&
-                  !(replayManifest?.mode === 'video' && replayManifest.segments.length > 0))) &&
+                (viewMode === 'replay' && !isVideoReplayActive)) &&
                 displayedEvent &&
                 displayedFormatted && (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
-                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/80 px-3 py-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
-                      {viewMode === 'replay' ? (
-                        <Badge variant="warning" className="h-4 px-1.5 text-[9px]">
-                          {replayTimeline.mode === 'event_timeline'
-                            ? t('workspace.computer.replayModeTimeline')
-                            : t('workspace.computer.replayModeStep')}
-                        </Badge>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400">
-                          <span className="size-1.5 rounded-full bg-emerald-400" />
-                          {t('workspace.computer.liveFollowBadge')}
-                        </span>
-                      )}
-                      {viewMode === 'replay' &&
-                        (replayTimeline.entries[effectiveIdx]?.compressedIdleSeconds ?? 0) > 0 && (
-                          <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[9.5px] text-amber-300">
-                            {t('workspace.computer.replaySkippedWait', {
-                              sec: replayTimeline.entries[effectiveIdx]?.compressedIdleSeconds ?? 0,
-                            })}
-                          </span>
-                        )}
-                      <span className="truncate font-medium text-zinc-100">{displayedFormatted.title}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-zinc-500">
-                        {formatEventTime(displayedEvent.created_at)}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      {displayedFilePath && (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          className="h-6 gap-1 px-2 text-[10px] text-sky-300 hover:bg-zinc-800 hover:text-sky-200"
-                          onClick={() => void openSandboxFileInExplorer(displayedFilePath)}
-                        >
-                          <FileText className="size-3" />
-                          {t('workspace.computer.openFileAction')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
-                    {displayedKeyframeAssetId && sessionId && (
-                      <div className="overflow-hidden rounded-lg border border-zinc-800 bg-black">
-                        <img
-                          key={displayedKeyframeAssetId}
-                          src={`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(displayedKeyframeAssetId)}`}
-                          alt={`computer-frame-${displayedKeyframeAssetId}`}
-                          className="max-h-[min(60dvh,640px)] w-full object-contain transition-opacity duration-150 motion-reduce:transition-none"
-                        />
-                      </div>
-                    )}
-
-                    {/* Command / Code Input Block (looks like a clean terminal / editor window) */}
-                    {typeof displayedArgs?.command === 'string' && displayedArgs.command.trim() && (
-                      <div className="rounded-lg border border-zinc-800 bg-zinc-900/75 px-3 py-2 font-mono text-[11px] leading-relaxed">
-                        <span className="mr-1.5 select-none text-emerald-400">$</span>
-                        <span className="whitespace-pre-wrap break-all text-zinc-100">
-                          {displayedArgs.command.trim()}
-                        </span>
-                      </div>
-                    )}
-                    {typeof displayedArgs?.code === 'string' && displayedArgs.code.trim() && (
-                      <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/75">
-                        <div className="border-b border-zinc-800/80 px-3 py-1 font-mono text-[10px] text-zinc-400">
-                          python3
-                        </div>
-                        <pre className="max-h-52 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-sky-200/95 whitespace-pre-wrap break-words">
-                          {displayedArgs.code.trim()}
-                        </pre>
-                      </div>
-                    )}
-                    {displayedFilePath && (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-900/75 px-3 py-1.5 font-mono text-[11px] text-zinc-300">
-                        <span className="truncate">{displayedFilePath}</span>
-                      </div>
-                    )}
-
-                    {/* Structured Plan Checklist Snapshot inside AI Computer */}
-                    {displayedPlan && (
-                      <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="text-[11.5px] font-medium text-zinc-100">
-                            {displayedPlan.goal || t('workspace.plan.title')}
-                          </span>
-                          {displayedPlan.revision && displayedPlan.revision > 1 && (
-                            <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] text-sky-300">
-                              {t('workspace.plan.adaptedBadge', { rev: displayedPlan.revision })}
-                            </span>
-                          )}
-                        </div>
-                        {displayedPlan.revisionReason && (
-                          <div className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px] leading-snug text-sky-200/90">
-                            <span className="font-medium text-sky-300">{t('workspace.plan.adaptedReasonLabel')}</span>
-                            {displayedPlan.revisionReason}
+                  {/* Persistent 2-Pane Split Stage: Top Rounded Screen + Bottom Terminal Output Drawer */}
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <div className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 p-2">
+                      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
+                        {displayedKeyframeAssetId && sessionId ? (
+                          <img
+                            key={displayedKeyframeAssetId}
+                            src={`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(displayedKeyframeAssetId)}`}
+                            alt={`computer-frame-${displayedKeyframeAssetId}`}
+                            className="h-full w-full rounded-xl object-contain transition-opacity duration-150 motion-reduce:transition-none"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center gap-1.5 text-center text-xs text-zinc-500">
+                            <Monitor className="size-5 opacity-60" />
+                            <span>{locale === 'zh-CN' ? '当前步骤暂无画面帧' : 'No visual frame for this step yet'}</span>
                           </div>
                         )}
-                        <div className="space-y-1.5 pt-0.5">
-                          {displayedPlan.steps.map((st, sIdx) => {
-                            const status = st.status || 'pending';
-                            return (
-                              <div
-                                key={st.id || `plan-step-${sIdx}`}
-                                className="flex items-start gap-2 rounded-lg border border-zinc-800/80 bg-black/35 px-2.5 py-1.5 text-[11px]"
-                              >
-                                <span
-                                  className={cn(
-                                    'mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-semibold',
-                                    status === 'done'
-                                      ? 'bg-emerald-500/20 text-emerald-400'
-                                      : status === 'skipped'
-                                        ? 'bg-zinc-700/60 text-zinc-400'
-                                        : status === 'in_progress'
-                                          ? 'bg-sky-500/20 text-sky-300'
-                                          : status === 'blocked'
-                                            ? 'bg-amber-500/20 text-amber-300'
-                                            : 'bg-zinc-800 text-zinc-400',
-                                  )}
-                                >
-                                  {status === 'done'
-                                    ? '✓'
-                                    : status === 'skipped'
-                                      ? '–'
-                                      : status === 'in_progress'
-                                        ? '●'
-                                        : status === 'blocked'
-                                          ? '!'
-                                          : sIdx + 1}
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                  <div
-                                    className={cn(
-                                      'leading-snug',
-                                      status === 'skipped'
-                                        ? 'text-zinc-500 line-through'
-                                        : status === 'done'
-                                          ? 'text-zinc-200'
-                                          : 'text-zinc-100',
-                                    )}
-                                  >
-                                    {st.title || st.id}
-                                  </div>
-                                  {st.notes && (
-                                    <div className="mt-0.5 text-[10.5px] leading-snug text-zinc-400">{st.notes}</div>
-                                  )}
-                                </div>
+                      </div>
+                    </div>
+
+                    {/* Unified Bottom Terminal Panel (exact same component & chrome as VideoReplayPlayer) */}
+                    <ActivityStageOverlay
+                      activity={displayedOverlayActivity}
+                      alwaysVisible
+                      mode={viewMode}
+                      onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
+                      extraBody={
+                        <>
+                          {displayedPlan && (
+                            <div className="space-y-1.5 font-sans">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11.5px] font-medium text-zinc-100">
+                                <span>{displayedPlan.goal || t('workspace.plan.title')}</span>
+                                {displayedPlan.revision && displayedPlan.revision > 1 && (
+                                  <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                                    {t('workspace.plan.adaptedBadge', { rev: displayedPlan.revision })}
+                                  </span>
+                                )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                              {displayedPlan.revisionReason && (
+                                <div className="text-[11px] text-zinc-400">
+                                  {t('workspace.plan.adaptedReasonLabel')}
+                                  {displayedPlan.revisionReason}
+                                </div>
+                              )}
+                              <div className="space-y-1">
+                                {displayedPlan.steps.map((st, sIdx) => {
+                                  const status = st.status || 'pending';
+                                  return (
+                                    <div
+                                      key={st.id || `plan-step-${sIdx}`}
+                                      className="flex items-start gap-2 text-[11px]"
+                                    >
+                                      <span
+                                        className={cn(
+                                          'mt-0.5 shrink-0 font-mono text-[10.5px]',
+                                          status === 'done'
+                                            ? 'text-emerald-400'
+                                            : status === 'skipped'
+                                              ? 'text-zinc-500'
+                                              : status === 'in_progress'
+                                                ? 'text-zinc-100'
+                                                : status === 'blocked'
+                                                  ? 'text-amber-400'
+                                                  : 'text-zinc-500',
+                                        )}
+                                      >
+                                        {status === 'done'
+                                          ? '[✓]'
+                                          : status === 'skipped'
+                                            ? '[-]'
+                                            : status === 'in_progress'
+                                              ? '[●]'
+                                              : status === 'blocked'
+                                                ? '[!]'
+                                                : `[${sIdx + 1}]`}
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          'min-w-0 flex-1 leading-snug',
+                                          status === 'skipped'
+                                            ? 'text-zinc-500 line-through'
+                                            : status === 'done'
+                                              ? 'text-zinc-300'
+                                              : 'text-zinc-100',
+                                        )}
+                                      >
+                                        {st.title || st.id}
+                                        {st.notes ? ` — ${st.notes}` : ''}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
-                    {/* Clean Human Output */}
-                    {!displayedPlan && (
-                      <div
-                        className={cn(
-                          'text-xs leading-relaxed',
-                          displayedFormatted.isError ? 'text-amber-300' : 'text-zinc-300',
-                        )}
-                      >
-                        {displayedFormatted.summary}
-                      </div>
-                    )}
-                    {!displayedPlan && displayedFormatted.detailText && (
-                      <pre className="overflow-x-auto rounded-lg border border-zinc-800/90 bg-black/55 p-3 font-mono text-[11px] leading-relaxed text-zinc-200 whitespace-pre-wrap break-words">
-                        {displayedFormatted.detailText}
-                      </pre>
-                    )}
-
-                    {displayedEvent.payload && Object.keys(displayedEvent.payload).length > 0 && (
-                      <details className="pt-1">
-                        <summary className="cursor-pointer select-none text-[10px] text-zinc-500 hover:text-zinc-300">
-                          {t('workspace.computer.viewRawEvent')}
-                        </summary>
-                        <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg border border-zinc-800 bg-black/70 p-2.5 font-mono text-[10px] text-zinc-400">
-                          {JSON.stringify(displayedEvent.payload, null, 2)}
-                        </pre>
-                      </details>
-                    )}
+                          {displayedEvent.payload && Object.keys(displayedEvent.payload).length > 0 && (
+                            <details className="pt-0.5">
+                              <summary className="cursor-pointer select-none text-[10px] text-zinc-500 hover:text-zinc-300">
+                                {t('workspace.computer.viewRawEvent')}
+                              </summary>
+                              <pre className="mt-1 max-h-36 overflow-auto border-l border-zinc-800 pl-2.5 text-[10px] text-zinc-400">
+                                {JSON.stringify(displayedEvent.payload, null, 2)}
+                              </pre>
+                            </details>
+                          )}
+                        </>
+                      }
+                    />
                   </div>
                 </div>
               )}
@@ -3235,18 +3619,18 @@ export function SandboxPanel({
           )}
         </div>
 
-        {/* Docked Bottom Manus-Style Media Scrubber Bar (hidden when full VideoReplayPlayer scrubber is active) */}
+        {/* Docked Bottom Media Scrubber Bar (unified dark chrome matching VideoReplayPlayer) */}
         {(displayTimelineEvents.length > 0 || (replayManifest?.mode === 'video' && replayManifest.segments.length > 0)) &&
           !(viewMode === 'replay' && replayManifest?.mode === 'video' && replayManifest.segments.length > 0) && (
-          <div className="relative shrink-0 border-t border-border/80 bg-card/95 px-3 py-2">
+          <div className="relative shrink-0 border-t border-zinc-800 bg-zinc-900/95 px-2.5 py-2 text-zinc-300">
             {showTimelineList && (
-              <div className="absolute right-2 bottom-full left-2 z-30 mb-1.5 max-h-56 overflow-y-auto rounded-xl border bg-popover p-1.5 shadow-xl">
-                <div className="mb-1 flex items-center justify-between px-2 py-1 text-[10.5px] font-medium text-muted-foreground">
+              <div className="absolute right-2 bottom-full left-2 z-30 mb-1.5 max-h-56 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 text-zinc-200 shadow-xl">
+                <div className="mb-1 flex items-center justify-between px-2 py-1 text-[10.5px] font-medium text-zinc-400">
                   <span>{t('workspace.computer.timelineHistory', { count: displayTimelineEvents.length })}</span>
                   <button
                     type="button"
                     onClick={() => setShowTimelineList(false)}
-                    className="cursor-pointer rounded p-0.5 hover:bg-muted hover:text-foreground"
+                    className="cursor-pointer rounded p-0.5 hover:bg-zinc-800 hover:text-zinc-100"
                   >
                     <X className="size-3" />
                   </button>
@@ -3262,14 +3646,15 @@ export function SandboxPanel({
                         onClick={() => {
                           setReplayPlaying(false);
                           setReplayIndex(idx);
+                          setReplayPositionMs(replayTimeline.entries[idx]?.offsetMs ?? 0);
                           setViewMode(idx === displayTimelineEvents.length - 1 ? 'live' : 'replay');
                           setShowTimelineList(false);
                         }}
                         className={cn(
                           'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors',
                           active
-                            ? 'bg-primary/10 font-medium text-foreground'
-                            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                            ? 'bg-sky-500/15 font-medium text-sky-200'
+                            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100',
                         )}
                       >
                         <span className="truncate">
@@ -3291,13 +3676,15 @@ export function SandboxPanel({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                className="size-6"
+                className="size-6 text-zinc-300 hover:bg-zinc-800 hover:text-white"
                 disabled={effectiveIdx <= 0}
                 onClick={() => {
+                  const prev = Math.max(0, effectiveIdx - 1);
                   setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   setViewMode('replay');
-                  setReplayIndex(Math.max(0, effectiveIdx - 1));
+                  setReplayIndex(prev);
+                  setReplayPositionMs(replayTimeline.entries[prev]?.offsetMs ?? 0);
                 }}
               >
                 <SkipBack className="size-3" />
@@ -3311,9 +3698,12 @@ export function SandboxPanel({
                   if (!replayPlaying) {
                     setFollowPolicy('pinned');
                     setViewMode('replay');
-                    if (viewMode === 'live' || effectiveIdx >= displayTimelineEvents.length - 1) {
-                      setReplayIndex(0);
-                      setReplayPositionMs(0);
+                    const rangeStart = activeTurnScope?.startEventIndex ?? 0;
+                    const rangeEnd =
+                      activeTurnScope?.endEventIndex ?? Math.max(0, displayTimelineEvents.length - 1);
+                    if (viewMode === 'live' || effectiveIdx >= rangeEnd || effectiveIdx < rangeStart) {
+                      setReplayIndex(rangeStart);
+                      setReplayPositionMs(replayTimeline.entries[rangeStart]?.offsetMs ?? 0);
                     }
                     setReplayPlaying(true);
                   } else {
@@ -3327,51 +3717,85 @@ export function SandboxPanel({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                className="size-6"
+                className="size-6 text-zinc-300 hover:bg-zinc-800 hover:text-white"
                 disabled={effectiveIdx >= displayTimelineEvents.length - 1}
                 onClick={() => {
                   setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   const next = Math.min(displayTimelineEvents.length - 1, effectiveIdx + 1);
                   setReplayIndex(next);
+                  setReplayPositionMs(replayTimeline.entries[next]?.offsetMs ?? 0);
                   setViewMode('replay');
                 }}
               >
                 <SkipForward className="size-3" />
               </Button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const speeds: ReplaySpeed[] = [1, 1.5, 2, 4];
-                  setReplaySpeed((cur) => speeds[(speeds.indexOf(cur) + 1) % speeds.length] ?? 1);
-                }}
-                className="inline-flex h-5 shrink-0 cursor-pointer items-center rounded px-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title={locale === 'zh-CN' ? '切换回放倍速' : 'Toggle replay speed'}
-                data-testid="replay-speed-btn"
-              >
-                {replaySpeed}x
-              </button>
+              <ReplaySpeedMenu
+                speed={replaySpeed}
+                onChange={setReplaySpeed}
+                locale={locale}
+                testId="replay-speed-btn"
+              />
 
-              <input
-                type="range"
+              <ReplayScrubberBar
                 min={0}
-                max={Math.max(0, displayTimelineEvents.length - 1)}
-                value={effectiveIdx}
-                onChange={(e) => {
-                  const nextIdx = Number(e.target.value);
+                max={
+                  useContinuousFallbackScrubber
+                    ? replayTimeline.totalDurationMs
+                    : Math.max(0, displayTimelineEvents.length - 1)
+                }
+                value={
+                  useContinuousFallbackScrubber
+                    ? viewMode === 'live'
+                      ? replayTimeline.totalDurationMs
+                      : Math.min(replayPositionMs, replayTimeline.totalDurationMs)
+                    : effectiveIdx
+                }
+                activeRange={
+                  activeTurnScope &&
+                  activeTurnScope.startEventIndex !== null &&
+                  activeTurnScope.endEventIndex !== null
+                    ? useContinuousFallbackScrubber
+                      ? {
+                          start: replayTimeline.entries[activeTurnScope.startEventIndex]?.offsetMs ?? 0,
+                          end:
+                            replayTimeline.entries[activeTurnScope.endEventIndex]?.offsetMs ??
+                            replayTimeline.totalDurationMs,
+                        }
+                      : { start: activeTurnScope.startEventIndex, end: activeTurnScope.endEventIndex }
+                    : null
+                }
+                taskNotches={fallbackTaskNotches}
+                resolveHoverPreview={resolveFallbackHoverPreview}
+                ariaLabel={locale === 'zh-CN' ? '回放时间轴' : 'Replay timeline'}
+                onChange={(nextVal) => {
+                  const nextIdx = useContinuousFallbackScrubber
+                    ? (resolveReplayPosition(replayTimeline, nextVal)?.index ?? 0)
+                    : nextVal;
+                  if (
+                    activeTurnScope &&
+                    ((activeTurnScope.startEventIndex !== null && nextIdx < activeTurnScope.startEventIndex) ||
+                      (activeTurnScope.endEventIndex !== null && nextIdx > activeTurnScope.endEventIndex))
+                  ) {
+                    setActiveTurnScope(null);
+                  }
                   setFollowPolicy('pinned');
                   setReplayPlaying(false);
                   setReplayIndex(nextIdx);
+                  setReplayPositionMs(
+                    useContinuousFallbackScrubber
+                      ? nextVal
+                      : (replayTimeline.entries[nextIdx]?.offsetMs ?? 0),
+                  );
                   setViewMode('replay');
                 }}
-                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
               />
 
               <button
                 type="button"
                 onClick={() => setShowTimelineList((v) => !v)}
-                className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded px-1.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded px-1.5 font-mono text-[10px] text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
                 title={t('workspace.computer.timelineHistory', { count: displayTimelineEvents.length })}
               >
                 <span>
@@ -3383,19 +3807,21 @@ export function SandboxPanel({
               <button
                 type="button"
                 onClick={() => {
+                  setActiveTurnScope(null);
                   setReplayPlaying(false);
                   setFollowPolicy('auto');
                   setViewMode('live');
                   setReplayIndex(displayTimelineEvents.length - 1);
+                  setReplayPositionMs(replayTimeline.totalDurationMs);
                 }}
                 className={cn(
                   'inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-[10px] font-medium transition-colors',
                   viewMode === 'live'
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                    : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                    : 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800',
                 )}
               >
-                <span className={cn('size-1.5 rounded-full', viewMode === 'live' ? 'bg-emerald-500' : 'bg-muted-foreground')} />
+                <span className={cn('size-1.5 rounded-full', viewMode === 'live' ? 'bg-emerald-500' : 'bg-zinc-500')} />
                 {viewMode === 'replay' ? t('workspace.computer.returnToLive') : t('workspace.computer.jumpToLive')}
               </button>
             </div>
@@ -3403,134 +3829,29 @@ export function SandboxPanel({
         )}
       </div>
 
-      {/* FULL-HEIGHT FILES SURFACE */}
+      {/* FULL-HEIGHT FILES SURFACE (VS Code Split Explorer: Left Directory Tree + Right Preview/Editor) */}
       {activeSurface === 'files' && (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
-            <div className="flex flex-wrap gap-1">
-              {SANDBOX_ROOTS.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    setCurrentDir(r.path);
-                    setFilePreview(null);
-                  }}
-                  className={cn(
-                    'cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[10.5px] transition-colors',
-                    currentDir.startsWith(r.path)
-                      ? 'border-foreground/40 bg-primary text-primary-foreground'
-                      : 'border-border bg-background text-muted-foreground hover:bg-accent',
-                  )}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
-              {isConnected && sessionId && !isErased && canExecute && (
-                <>
-                  <input
-                    ref={uploadInputRef}
-                    type="file"
-                    className="hidden"
-                    onChange={(e) => void handleUploadFile(e)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-6 gap-1 px-2 text-[10px]"
-                    disabled={busyAction !== null}
-                    onClick={() => uploadInputRef.current?.click()}
-                  >
-                    <Upload className="size-2.5" />
-                    {t('workspace.sandbox.uploadFile')}
-                  </Button>
-                </>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-6"
-                disabled={filesLoading}
-                onClick={() => void loadFiles(currentDir)}
-              >
-                <RefreshCw className={cn('size-3', filesLoading && 'animate-spin')} />
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 font-mono text-[10.5px] text-muted-foreground">
-            {canGoUp && (
-              <button
-                type="button"
-                onClick={() => {
-                  const parent = currentDir.split('/').slice(0, -1).join('/') || '/mnt/user-data/workspace';
-                  setCurrentDir(parent);
-                }}
-                className="cursor-pointer rounded p-0.5 hover:bg-accent hover:text-foreground"
-              >
-                <ArrowUp className="size-3" />
-              </button>
-            )}
-            <span className="truncate">{currentDir}</span>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
-            {!isConnected ? (
-              <div className="rounded-xl border border-dashed p-5 text-center text-[11px] text-muted-foreground">
-                {t('workspace.sandbox.filesNeedSandbox')}
-              </div>
-            ) : fileEntries.length === 0 ? (
-              <div className="rounded-xl border border-dashed p-5 text-center text-[11px] text-muted-foreground">
-                {t('workspace.sandbox.filesEmpty')}
-              </div>
-            ) : (
-              <div className={cn('space-y-1 overflow-y-auto', filePreview ? 'max-h-36 shrink-0' : 'min-h-0 flex-1')}>
-                {fileEntries.map((entry) => (
-                  <button
-                    key={entry.path}
-                    type="button"
-                    onClick={() => void handleOpenFile(entry)}
-                    className={cn(
-                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors',
-                      filePreview?.path === entry.path
-                        ? 'border-primary/40 bg-primary/10'
-                        : 'border-transparent bg-card/70 hover:border-border hover:bg-accent/50',
-                    )}
-                  >
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      {entry.is_dir ? (
-                        <Folder className="size-3.5 shrink-0 text-amber-500" />
-                      ) : (
-                        <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                      )}
-                      <span className="truncate font-mono text-[11px] text-foreground">{entry.name}</span>
-                    </div>
-                    {!entry.is_dir && (
-                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                        {formatBytes(entry.size)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {filePreview && (
-              <FilePreviewPane
-                file={filePreview}
-                canEdit={Boolean(isConnected && sessionId && !isErased && canExecute)}
-                onSaveContent={handleSaveFilePreview}
-                onDownload={handleDownloadPreview}
-                onClose={() => setFilePreview(null)}
-                formatBytes={formatBytes}
-              />
-            )}
-          </div>
-        </div>
+        <SandboxFilesExplorer
+          sessionId={sessionId}
+          tenantId={tenantId}
+          csrfToken={csrfToken}
+          roots={SANDBOX_ROOTS}
+          isConnected={isConnected}
+          canEdit={canExecute}
+          isErased={isErased}
+          busyAction={busyAction}
+          filePreview={filePreview}
+          uploadInputRef={uploadInputRef}
+          onUploadFile={(e) => void handleUploadFile(e)}
+          onOpenFile={handleOpenFile}
+          onSaveFile={handleSaveFilePreview}
+          onDownloadFile={handleDownloadPreview}
+          onClosePreview={() => setFilePreview(null)}
+          onError={setErrorMsg}
+          refreshVersion={filesRefreshVersion + refreshTrigger}
+          revealPath={revealFilePath}
+          formatBytes={formatBytes}
+        />
       )}
     </div>
   );

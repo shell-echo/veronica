@@ -155,3 +155,109 @@ class ProgressTests(unittest.TestCase):
             self.assertEqual(d.action, 'allow')
             self.assertFalse(guard.handoff_required)
         self.assertGreater(guard.step_limit(24), 12)
+
+    def test_has_progress_tracks_verified_evidence(self):
+        guard = ToolExecutionGuard()
+        self.assertFalse(guard.has_progress)
+        guard.after_result('sandbox_list_files', {}, dict(ok=True, entries=[]))
+        # Empty listing still counts as listing evidence once
+        self.assertTrue(guard.has_progress)
+
+    def test_browser_screenshot_counts_as_verified_evidence_and_stagnation_nudges_delivery(self):
+        guard = ToolExecutionGuard()
+        initial_limit = guard.step_limit(24)
+        shot = {
+            'ok': True,
+            'path': '/mnt/user-data/outputs/yiban_fullpage.png',
+            'sha256': 'b' * 64,
+            'screenshot': {
+                'path': '/mnt/user-data/outputs/yiban_fullpage.png',
+                'sha256': 'b' * 64,
+                'full_page': True,
+            },
+            'url': 'https://yiban.io/',
+            'title': 'Yiban',
+            'visible_text': 'Yiban landing page',
+        }
+        d = guard.after_result('sandbox_browser_action', {'kind': 'screenshot', 'full_page': True}, shot)
+        self.assertEqual(d.action, 'allow')
+        self.assertTrue(guard.has_progress)
+        self.assertGreater(guard.step_limit(24), initial_limit)
+
+        # Repeating identical screenshot 8 times hits the wrap-up warning (window - 2) nudging present_files & update_plan
+        warn = None
+        for _ in range(9):
+            dec = guard.after_result('sandbox_browser_action', {'kind': 'screenshot', 'full_page': True}, shot)
+            if dec.action == 'warning':
+                warn = dec
+                break
+        self.assertIsNotNone(warn)
+        self.assertIn('present_files', warn.guidance)
+        self.assertIn('update_plan', warn.guidance)
+
+    def test_no_effective_progress_gracefully_synthesizes_when_progress_exists(self):
+        from dataclasses import replace
+        import json
+        from pathlib import Path
+        import tempfile
+        from veronica.adapters.llm_provider_boundary import DeterministicStubLlmAdapter, LlmMessage, LlmToolCall, LlmToolDefinition
+        from veronica.governed_agent_runner import GovernedAgentLlmRunner
+
+        class _RepeatAfterEvidenceLlm:
+            def __init__(self):
+                self.calls = []
+                self._stub = DeterministicStubLlmAdapter(provider_id='test-llm')
+
+            def complete(self, request):
+                self.calls.append(request)
+                base = self._stub.complete(replace(request, tools=()))
+                if not request.tools:
+                    return replace(base, content='Final summary based on verified index 3583.72.', finish_reason='stop', tool_calls=())
+                idx = len(self.calls)
+                return replace(
+                    base,
+                    content='',
+                    finish_reason='tool_calls',
+                    tool_calls=(
+                        LlmToolCall(
+                            call_id=f'call-{idx}',
+                            name='sandbox_exec',
+                            arguments_json=json.dumps({'command': f'fetch {idx}'}),
+                        ),
+                    ),
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            llm = _RepeatAfterEvidenceLlm()
+            runner = GovernedAgentLlmRunner(Path(tmp), 't1', llm)
+            try:
+                runner.issue_grant(
+                    grant_id='g1',
+                    principal_id='alice',
+                    allowed_models=('m1',),
+                    budget_token_limit=100000,
+                    max_tokens_per_call=2048,
+                )
+
+                def exec_tool(_name, _args):
+                    # First call returns real data (verified progress); subsequent calls return identical output
+                    return {'ok': True, 'stdout': 'SSE 3583.72 +0.14%'}
+
+                res = runner.execute_tool_loop(
+                    caller_tenant_id='t1',
+                    caller_principal_id='alice',
+                    grant_id='g1',
+                    work_order_id='wo-graceful',
+                    model='m1',
+                    messages=(LlmMessage(role='user', content='collect and summarize'),),
+                    tools=(LlmToolDefinition(name='sandbox_exec', description='exec', parameters_json='{"type":"object"}'),),
+                    allowed_tools=('sandbox_exec',),
+                    tool_executor=exec_tool,
+                    max_steps=20,
+                )
+                self.assertEqual(res['final_response']['finish_reason'], 'stop')
+                self.assertIn('3583.72', res['final_response']['content'])
+                # Final LLM call must have received empty tools (forced synthesis)
+                self.assertEqual(llm.calls[-1].tools, ())
+            finally:
+                runner.close()

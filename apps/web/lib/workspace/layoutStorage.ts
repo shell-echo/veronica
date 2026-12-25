@@ -54,6 +54,21 @@ export function computeResponsiveWorkspaceWidths(containerWidth: number): { left
   return { left, right };
 }
 
+/**
+ * Resolves the exact desktop left-sidebar width shared across Workspace and Control Plane
+ * so switching planes produces zero horizontal layout shift.
+ */
+export function resolveSyncedLeftRailWidth(params: {
+  storageKey: string;
+  containerWidth: number;
+}): number {
+  const saved = loadWorkspaceLayoutPrefs(params.storageKey);
+  if (saved?.leftCustom) {
+    return clampLeftPreference(saved.left);
+  }
+  return computeResponsiveWorkspaceWidths(params.containerWidth).left;
+}
+
 export function parseWorkspaceLayoutPrefs(raw: string | null): WorkspaceLayoutPrefs | null {
   if (!raw) return null;
   try {

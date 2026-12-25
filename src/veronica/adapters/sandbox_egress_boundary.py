@@ -26,8 +26,16 @@ from urllib import parse as urlparse
 _SAFE_SECRET_ID_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{2,63}\Z')
 _SAFE_SCOPE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}\Z')
 _FORBIDDEN_SECRET_PREFIXES = ('env://', 'file://', 'http://', 'https://', '/', '\\', '~')
-_VALID_PURPOSES = frozenset(('sandbox_api', 'sandbox_cleanup', 'sandbox_health', 'sandbox_blob'))
-_VALID_AUTH_MODES = frozenset(('bearer', 'hmac', 'mtls_client_cert', 'api_key_header'))
+_VALID_PURPOSES = frozenset((
+    'sandbox_api',
+    'sandbox_cleanup',
+    'sandbox_health',
+    'sandbox_blob',
+    'storage_object_access',
+    'storage_cloud_fs',
+    'preview_converter',
+))
+_VALID_AUTH_MODES = frozenset(('bearer', 'hmac', 'mtls_client_cert', 'api_key_header', 's3_sigv4', 'gcs_bearer'))
 
 _CGNAT_NET = ipaddress.ip_network('100.64.0.0/10')
 _NAT64_NET = ipaddress.ip_network('64:ff9b::/96')
@@ -57,38 +65,41 @@ class ResolvedEgressTarget:
     path_and_query: str
 
 
-def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address, *, allow_loopback: bool) -> bool:
+def _is_blocked_ip(
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    *,
+    allow_loopback: bool,
+    allow_private: bool = False,
+) -> bool:
     if isinstance(addr, ipaddress.IPv6Address):
         if addr.ipv4_mapped is not None:
-            return _is_blocked_ip(addr.ipv4_mapped, allow_loopback=allow_loopback)
+            return _is_blocked_ip(addr.ipv4_mapped, allow_loopback=allow_loopback, allow_private=allow_private)
         if addr in _NAT64_NET:
             embedded_v4 = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
-            return _is_blocked_ip(embedded_v4, allow_loopback=allow_loopback)
+            return _is_blocked_ip(embedded_v4, allow_loopback=allow_loopback, allow_private=allow_private)
+    # Cloud metadata services (IMDS) are ALWAYS blocked, even when private endpoints are approved.
     if addr in _CLOUD_METADATA_IPS:
         return True
     if addr.is_loopback:
         return not allow_loopback
-    if (
-        addr.is_private
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    ):
+    if addr.is_link_local or addr.is_multicast or addr.is_reserved or addr.is_unspecified:
         return True
     if isinstance(addr, ipaddress.IPv4Address) and addr in _CGNAT_NET:
-        return True
+        return not allow_private
+    if addr.is_private:
+        return not allow_private
     return False
 
 
 @dataclass(frozen=True)
 class SafeEgressPolicy:
-    """Explicit deployment-controlled egress policy for remote Sandbox HTTP calls."""
+    """Explicit deployment-controlled egress policy for remote Sandbox & Storage HTTP calls."""
 
     allowed_schemes: Tuple[str, ...] = ('https',)
     allowed_hosts: Tuple[str, ...] = ()
     allowed_ports: Tuple[int, ...] = (443,)
     allow_public_internet: bool = False
+    allow_private_endpoints: bool = False
     allow_loopback_hosts: Tuple[str, ...] = ()
     max_response_bytes: int = 2 * 1024 * 1024
     connect_timeout_seconds: float = 5.0
@@ -152,7 +163,11 @@ class SafeEgressPolicy:
             literal_ip = None
 
         if literal_ip is not None:
-            if _is_blocked_ip(literal_ip, allow_loopback=allow_loopback):
+            if _is_blocked_ip(
+                literal_ip,
+                allow_loopback=allow_loopback,
+                allow_private=self.allow_private_endpoints,
+            ):
                 raise SandboxEgressError('egress-ip-blocked', f'ip={literal_ip}')
             resolved_ips.append(str(literal_ip))
         else:
@@ -171,7 +186,11 @@ class SafeEgressPolicy:
                     addr = ipaddress.ip_address(ip_str)
                 except ValueError as exc:
                     raise SandboxEgressError('egress-dns-invalid-ip', ip_str) from exc
-                if _is_blocked_ip(addr, allow_loopback=allow_loopback):
+                if _is_blocked_ip(
+                    addr,
+                    allow_loopback=allow_loopback,
+                    allow_private=self.allow_private_endpoints,
+                ):
                     raise SandboxEgressError('egress-ip-blocked', f'host={host} resolved_ip={addr}')
                 if str(addr) not in resolved_ips:
                     resolved_ips.append(str(addr))
@@ -368,6 +387,17 @@ class _BoundSecretEntry:
     purpose: str
     auth_mode: str
     secret_value: str
+    allowed_endpoints: Tuple[str, ...] = ()
+
+
+def _normalize_endpoint_origin(url: str) -> str:
+    parsed = urlparse.urlsplit(str(url or '').strip())
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or '').strip().lower()
+    if not scheme or not host:
+        raise ValueError('sandbox-secret-invalid-endpoint')
+    port = parsed.port or (443 if scheme == 'https' else 80)
+    return f'{scheme}://{host}:{port}'
 
 
 class LogicalSecretRegistry:
@@ -391,6 +421,7 @@ class LogicalSecretRegistry:
         purpose: str,
         auth_mode: str,
         secret_value: str,
+        allowed_endpoints: Optional[Sequence[str]] = None,
     ) -> Dict[str, Any]:
         sid = validate_logical_secret_id(logical_secret_id)
         if not isinstance(tenant_id, str) or _SAFE_SCOPE_RE.fullmatch(tenant_id) is None:
@@ -403,6 +434,7 @@ class LogicalSecretRegistry:
             raise ValueError(f'sandbox-secret-invalid-auth-mode:{auth_mode}')
         if not isinstance(secret_value, str) or not secret_value:
             raise ValueError('sandbox-secret-empty-value')
+        norm_eps = tuple(dict.fromkeys(_normalize_endpoint_origin(ep) for ep in (allowed_endpoints or ()) if str(ep).strip()))
         entry = _BoundSecretEntry(
             logical_secret_id=sid,
             tenant_id=tenant_id,
@@ -410,6 +442,7 @@ class LogicalSecretRegistry:
             purpose=purpose,
             auth_mode=auth_mode,
             secret_value=secret_value,
+            allowed_endpoints=norm_eps,
         )
         with self._lock:
             self._entries[sid] = entry
@@ -432,6 +465,7 @@ class LogicalSecretRegistry:
             'service_identity': entry.service_identity,
             'purpose': entry.purpose,
             'auth_mode': entry.auth_mode,
+            'allowed_endpoints': list(entry.allowed_endpoints),
         }
 
     def list_secret_metadata(self, *, tenant_id: Optional[str] = None) -> list[Dict[str, Any]]:
@@ -458,6 +492,7 @@ class LogicalSecretRegistry:
         service_identity: str,
         purpose: str,
         auth_mode: str,
+        target_endpoint: Optional[str] = None,
     ) -> str:
         sid = validate_logical_secret_id(logical_secret_id)
         with self._lock:
@@ -471,4 +506,17 @@ class LogicalSecretRegistry:
             or entry.auth_mode != auth_mode
         ):
             raise PermissionError('sandbox-secret-binding-mismatch')
+        # Bind credential resolution to deployment-approved target endpoint(s)
+        if entry.allowed_endpoints:
+            if not target_endpoint:
+                raise PermissionError('sandbox-secret-endpoint-required')
+            try:
+                norm_target = _normalize_endpoint_origin(target_endpoint)
+            except ValueError as exc:
+                raise PermissionError('sandbox-secret-endpoint-invalid') from exc
+            if norm_target not in entry.allowed_endpoints:
+                raise PermissionError('sandbox-secret-endpoint-mismatch')
+        elif purpose == 'storage_object_access':
+            # Storage credentials MUST be explicitly bound to approved endpoint origins
+            raise PermissionError('storage-secret-missing-endpoint-binding')
         return entry.secret_value

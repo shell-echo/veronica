@@ -197,6 +197,23 @@ test('Workspace Canvas layout separates files-only vs full sandbox profiles and 
   assert.deepEqual(fullSbx.primaryTabs, ['screen', 'files', 'artifacts']);
   assert.equal(fullSbx.defaultTab, 'screen');
 
+  // On-demand hiding: entitled full sandbox with NO current demand stays hidden until needed!
+  const idleSbx = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: makePolicy({
+      sandbox_enabled: true,
+      allowed_sandbox_profiles: [SANDBOX_OBSERVATION_PROFILE_REF, SANDBOX_FILES_PROFILE_REF],
+    }),
+    authorizedPluginPanels: [makePanel('legal-checklist', { placement: 'primary' })],
+    sandboxDemanded: false,
+  });
+  assert.equal(idleSbx.sandboxCapable, true);
+  assert.equal(idleSbx.canMountSandbox, false);
+  assert.equal(idleSbx.canMountScreen, false);
+  assert.equal(idleSbx.canMountFiles, false);
+  assert.deepEqual(idleSbx.primaryTabs, ['artifacts', 'tools', 'tree', 'panel:legal-checklist']);
+  assert.equal(idleSbx.defaultTab, 'artifacts');
+
   // Mount key changes on app or entitlement version change
   const k1 = buildSandboxMountKey({
     tenantId: 'acme',
@@ -215,4 +232,37 @@ test('Workspace Canvas layout separates files-only vs full sandbox profiles and 
     authGen: 1,
   });
   assert.notEqual(k1, k2);
+});
+
+test('Intent-scoped primary plugin panels stay in overflow when unmatched and promote to primary when matched', () => {
+  const legalPanel = makePanel('legal-review', {
+    placement: 'primary',
+    match: (ctx) => (ctx.activeSkillCategory === 'governance' ? 100 : 0),
+  });
+  const policy = makePolicy({
+    sandbox_enabled: true,
+    allowed_sandbox_profiles: [SANDBOX_OBSERVATION_PROFILE_REF, SANDBOX_FILES_PROFILE_REF],
+  });
+
+  // Unrelated conversation (e.g. stock lookup with no governance skill) -> tucked in overflowTabs
+  const unmatched = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: policy,
+    authorizedPluginPanels: [legalPanel],
+    sandboxDemanded: true,
+    matchContext: buildMinimalInspectorMatchContext({ activeSkillCategory: null }),
+  });
+  assert.deepEqual(unmatched.primaryTabs, ['screen', 'files', 'artifacts']);
+  assert.ok(unmatched.overflowTabs.includes('panel:legal-review'));
+
+  // Matching governance conversation -> promoted directly into primaryTabs
+  const matched = resolveWorkspaceInspectorLayout({
+    policyStatus: 'ready',
+    uiPolicy: policy,
+    authorizedPluginPanels: [legalPanel],
+    sandboxDemanded: true,
+    matchContext: buildMinimalInspectorMatchContext({ activeSkillCategory: 'governance' }),
+  });
+  assert.deepEqual(matched.primaryTabs, ['screen', 'files', 'artifacts', 'panel:legal-review']);
+  assert.ok(!matched.overflowTabs.includes('panel:legal-review'));
 });

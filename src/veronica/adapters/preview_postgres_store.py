@@ -1,0 +1,634 @@
+"""Shared PostgreSQL preview state adapter over lazy Apache-2.0 `asyncpg`.
+
+Provides multi-replica persistence parity for the Veronica Dedicated Preview Service:
+  - Tenant/app preview policies & external storage connection governance (`preview_policies`,
+    `storage_connections`, `preview_audit_events`)
+  - BP03R2 per-session generation keys & durable erasure obligations (`session_generations`,
+    `generation_keys`, `erasure_obligations`)
+  - Encrypted chunked object manifests, scoped derived cache & jobs (`chunked_objects`,
+    `derived_cache`, `preview_jobs`)
+  - Encrypted descriptors, monotonic source versions, edit idempotency & cross-replica Range
+    stream leases (`preview_descriptors`, `source_versions`, `edit_idempotency`,
+    `preview_range_leases`)
+
+Zero mandatory external dependencies: `asyncpg` is imported lazily only when a PostgreSQL DSN
+is configured. Single-node deployments continue to run on pure-stdlib SQLite WAL.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import re
+import struct
+import threading
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from urllib import parse as urlparse
+
+
+def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
+    digest = hashlib.sha256(scope.encode('utf-8')).digest()
+    k1, k2 = struct.unpack('>ii', digest[:8])
+    return int(k1), int(k2)
+
+
+_SCHEMA_LOCK_KEYS = _advisory_lock_keys('veronica:preview:pg:schema:v1')
+_WRITE_TX_LOCK_KEYS = _advisory_lock_keys('veronica:preview:pg:write_tx:v1')
+
+_STATUS_ROWCOUNT_RE = re.compile(r'^(?:INSERT\s+\d+|UPDATE|DELETE)\s+(\d+)\Z')
+
+
+def validate_preview_postgres_dsn(dsn: str) -> str:
+    if not isinstance(dsn, str) or not dsn.strip():
+        raise ValueError('preview-postgres-invalid-dsn')
+    cleaned = dsn.strip()
+    parsed = urlparse.urlsplit(cleaned)
+    if parsed.scheme not in ('postgres', 'postgresql') or not parsed.hostname:
+        raise ValueError('preview-postgres-invalid-dsn')
+    return cleaned
+
+
+def translate_qmark_sql(sql: str) -> str:
+    """Safely convert `?` parameter placeholders outside SQL string literals into `$1, $2, ...`."""
+    out: List[str] = []
+    idx = 0
+    param_no = 0
+    n = len(sql)
+    in_single = False
+    while idx < n:
+        ch = sql[idx]
+        if in_single:
+            out.append(ch)
+            if ch == "'":
+                if idx + 1 < n and sql[idx + 1] == "'":
+                    out.append("'")
+                    idx += 2
+                    continue
+                in_single = False
+            idx += 1
+            continue
+        if ch == "'":
+            in_single = True
+            out.append(ch)
+            idx += 1
+            continue
+        if ch == '?':
+            param_no += 1
+            out.append(f'${param_no}')
+            idx += 1
+            continue
+        out.append(ch)
+        idx += 1
+    return ''.join(out)
+
+
+def parse_asyncpg_rowcount(status: Any) -> int:
+    if not isinstance(status, str):
+        return -1
+    m = _STATUS_ROWCOUNT_RE.match(status.strip())
+    if not m:
+        return -1
+    return int(m.group(1))
+
+
+PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS preview_policies (
+        tenant_id TEXT NOT NULL,
+        scope_key TEXT NOT NULL,
+        app_id TEXT,
+        version INTEGER NOT NULL,
+        inherited INTEGER NOT NULL DEFAULT 0,
+        policy_json TEXT NOT NULL,
+        updated_by TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS storage_connections (
+        tenant_id TEXT NOT NULL,
+        connection_id TEXT NOT NULL,
+        backend_kind TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        state TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        spec_json TEXT NOT NULL,
+        last_probe_json TEXT,
+        created_by TEXT NOT NULL,
+        updated_by TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, connection_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_audit_events (
+        seq BIGSERIAL PRIMARY KEY,
+        event_id TEXT UNIQUE NOT NULL,
+        tenant_id TEXT NOT NULL,
+        principal_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        source_kind TEXT NOT NULL DEFAULT '',
+        source_ref TEXT NOT NULL DEFAULT '',
+        target_ref TEXT NOT NULL DEFAULT '',
+        before_version TEXT NOT NULL DEFAULT '',
+        after_version TEXT NOT NULL DEFAULT '',
+        auth_decision TEXT NOT NULL DEFAULT '',
+        scan_decision TEXT NOT NULL DEFAULT '',
+        outcome TEXT NOT NULL DEFAULT '',
+        detail_json TEXT NOT NULL DEFAULT '{}',
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_preview_audit_tenant ON preview_audit_events (tenant_id, seq DESC)',
+    """
+    CREATE TABLE IF NOT EXISTS session_generations (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        current_generation INTEGER NOT NULL DEFAULT 1,
+        erasure_state TEXT NOT NULL DEFAULT 'active',
+        erased_below_generation INTEGER NOT NULL DEFAULT 0,
+        last_reason TEXT NOT NULL DEFAULT '',
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS generation_keys (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        key_material BYTEA,
+        destroyed INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL,
+        destroyed_at DOUBLE PRECISION,
+        PRIMARY KEY (tenant_id, scope_id, generation)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS erasure_obligations (
+        obligation_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        erased_generation INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS chunked_objects (
+        object_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        total_bytes BIGINT NOT NULL,
+        total_sha256 TEXT NOT NULL,
+        chunk_size INTEGER NOT NULL,
+        manifest_sealed BYTEA NOT NULL,
+        metadata_json TEXT NOT NULL,
+        invalidated INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS derived_cache (
+        cache_key TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        source_version_token TEXT NOT NULL,
+        payload_sealed BYTEA NOT NULL,
+        invalidated INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_jobs (
+        job_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        descriptor_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        attempt INTEGER NOT NULL,
+        converter_id TEXT NOT NULL,
+        source_version_token TEXT NOT NULL,
+        policy_version INTEGER NOT NULL,
+        session_generation INTEGER NOT NULL,
+        error_code TEXT,
+        capability_mode TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_chunked_scope ON chunked_objects (tenant_id, scope_id, generation)',
+    'CREATE INDEX IF NOT EXISTS idx_derived_scope ON derived_cache (tenant_id, scope_id, source_key)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_descriptors (
+        descriptor_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        principal_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        session_generation INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        source_version_token TEXT NOT NULL,
+        chunk_object_id TEXT NOT NULL,
+        opaque_etag TEXT NOT NULL,
+        descriptor_sealed BYTEA NOT NULL,
+        derived_cache_key TEXT,
+        app_id TEXT,
+        policy_version INTEGER NOT NULL DEFAULT 0,
+        policy_fingerprint TEXT NOT NULL DEFAULT '',
+        connection_version INTEGER NOT NULL DEFAULT 0,
+        invalidated INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS source_versions (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        version_token TEXT NOT NULL,
+        seq INTEGER NOT NULL DEFAULT 1,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_id, source_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS edit_idempotency (
+        tenant_id TEXT NOT NULL,
+        principal_id TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        request_digest TEXT NOT NULL,
+        state TEXT NOT NULL,
+        attempt_token TEXT NOT NULL DEFAULT '',
+        receipt_json TEXT NOT NULL DEFAULT '{}',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, principal_id, idempotency_key)
+    )
+    """,
+    "ALTER TABLE edit_idempotency ADD COLUMN IF NOT EXISTS attempt_token TEXT NOT NULL DEFAULT ''",
+    """
+    CREATE TABLE IF NOT EXISTS preview_range_leases (
+        lease_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        session_generation INTEGER NOT NULL,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        expires_at DOUBLE PRECISION NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)',
+    'CREATE INDEX IF NOT EXISTS idx_idem_scope ON edit_idempotency (tenant_id, scope_id)',
+    'CREATE INDEX IF NOT EXISTS idx_range_lease_scope ON preview_range_leases (tenant_id, scope_id, source_key)',
+)
+
+
+class _PgRow:
+    """sqlite3.Row-compatible mapping/sequence view over an asyncpg Record."""
+
+    __slots__ = ('_keys', '_values', '_map')
+
+    def __init__(self, keys: Sequence[str], values: Sequence[Any]) -> None:
+        self._keys = tuple(keys)
+        self._values = tuple(values)
+        self._map = {k: v for k, v in zip(self._keys, self._values)}
+
+    def __getitem__(self, key: Any) -> Any:
+        if isinstance(key, int):
+            return self._values[key]
+        return self._map[key]
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._map
+
+    def keys(self) -> Tuple[str, ...]:
+        return self._keys
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._map.get(key, default)
+
+    def __iter__(self) -> Iterable[Any]:
+        return iter(self._values)
+
+    def __len__(self) -> int:
+        return len(self._values)
+
+    def __repr__(self) -> str:
+        return f'_PgRow({self._map!r})'
+
+
+class _PgCursor:
+    """sqlite3.Cursor-compatible result wrapper returned by `PostgresPreviewConnection.execute`."""
+
+    __slots__ = ('_rows', 'rowcount')
+
+    def __init__(self, rows: Optional[List[_PgRow]] = None, rowcount: int = -1) -> None:
+        self._rows = rows if rows is not None else []
+        self.rowcount = rowcount
+
+    def fetchone(self) -> Optional[_PgRow]:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> List[_PgRow]:
+        return list(self._rows)
+
+
+def _record_to_row(rec: Any) -> _PgRow:
+    keys = list(rec.keys())
+    vals: List[Any] = []
+    for k in keys:
+        v = rec[k]
+        if isinstance(v, memoryview):
+            v = bytes(v)
+        vals.append(v)
+    return _PgRow(keys, vals)
+
+
+def _normalize_params(params: Sequence[Any]) -> Tuple[Any, ...]:
+    out: List[Any] = []
+    for p in params:
+        if isinstance(p, (bytearray, memoryview)):
+            out.append(bytes(p))
+        else:
+            out.append(p)
+    return tuple(out)
+
+
+class PostgresPreviewConnection:
+    """Thread-safe, sqlite3-compatible synchronous PostgreSQL connection adapter over `asyncpg`.
+
+    Uses PostgreSQL transaction-scoped advisory locks on `BEGIN IMMEDIATE` so multi-replica
+    CAS, generation rotation, and idempotency reservations serialize identically to SQLite WAL.
+    """
+
+    is_postgres: bool = True
+
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        connect_timeout: float = 10.0,
+        command_timeout: float = 30.0,
+        pool_factory: Optional[Any] = None,
+    ) -> None:
+        self._dsn = validate_preview_postgres_dsn(dsn)
+        self._connect_timeout = float(connect_timeout)
+        self._command_timeout = float(command_timeout)
+        self._pool_factory = pool_factory
+        if pool_factory is None:
+            try:
+                import asyncpg  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise RuntimeError('preview-postgres-store-requires-asyncpg') from exc
+            self._asyncpg = asyncpg
+        else:
+            self._asyncpg = None
+
+        self._lock = threading.RLock()
+        self._closed = False
+        self._loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self._run_loop, name='veronica-preview-pg', daemon=True)
+        self._thread.start()
+        self._pool: Any = None
+        # Thread-local transaction state so concurrent requests NEVER share or cross-commit/rollback transactions
+        self._tls = threading.local()
+        self._active_tx_slots: List[Any] = []
+
+        try:
+            self._run(self._init_pool_and_schema())
+        except BaseException:
+            self.close()
+            raise
+
+    def _run_loop(self) -> None:
+        asyncio.set_event_loop(self._loop)
+        self._loop.run_forever()
+
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
+        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        try:
+            return fut.result(timeout=self._command_timeout if timeout is None else timeout)
+        except Exception:
+            fut.cancel()
+            raise
+
+    async def _init_pool_and_schema(self) -> None:
+        if self._pool_factory is not None:
+            pool = await self._pool_factory(self._dsn)
+        else:
+            pool = await self._asyncpg.create_pool(
+                dsn=self._dsn,
+                min_size=1,
+                max_size=8,
+                timeout=self._connect_timeout,
+                command_timeout=self._command_timeout,
+            )
+        async with pool.acquire() as conn:
+            await conn.execute('SELECT pg_advisory_lock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
+            try:
+                for stmt in PREVIEW_POSTGRES_SCHEMA_STATEMENTS:
+                    await conn.execute(stmt)
+            finally:
+                await conn.execute('SELECT pg_advisory_unlock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
+        self._pool = pool
+
+    def _slot(self) -> Dict[str, Any]:
+        slot = getattr(self._tls, 'slot', None)
+        if slot is None:
+            slot = {'conn': None, 'tx': None, 'depth': 0, 'managed': False}
+            self._tls.slot = slot
+            with self._lock:
+                self._active_tx_slots.append(slot)
+        return slot
+
+    @property
+    def in_transaction(self) -> bool:
+        return self._slot()['tx'] is not None
+
+    async def _begin_async(self, slot: Dict[str, Any], *, immediate: bool) -> None:
+        if slot['tx'] is not None:
+            return
+        conn = await self._pool.acquire()
+        try:
+            tx = conn.transaction()
+            await tx.start()
+            if immediate:
+                await conn.execute(
+                    'SELECT pg_advisory_xact_lock($1, $2)',
+                    _WRITE_TX_LOCK_KEYS[0],
+                    _WRITE_TX_LOCK_KEYS[1],
+                )
+            slot['conn'] = conn
+            slot['tx'] = tx
+        except BaseException:
+            await self._pool.release(conn)
+            raise
+
+    async def _commit_async(self, slot: Dict[str, Any]) -> None:
+        tx = slot['tx']
+        conn = slot['conn']
+        slot['tx'] = None
+        slot['conn'] = None
+        slot['depth'] = 0
+        if tx is None or conn is None:
+            return
+        try:
+            await tx.commit()
+        finally:
+            await self._pool.release(conn)
+
+    async def _rollback_async(self, slot: Dict[str, Any]) -> None:
+        tx = slot['tx']
+        conn = slot['conn']
+        slot['tx'] = None
+        slot['conn'] = None
+        slot['depth'] = 0
+        if tx is None or conn is None:
+            return
+        try:
+            await tx.rollback()
+        finally:
+            await self._pool.release(conn)
+
+    def __enter__(self) -> 'PostgresPreviewConnection':
+        slot = self._slot()
+        if slot['tx'] is None:
+            self._run(self._begin_async(slot, immediate=False))
+            slot['depth'] = 1
+            slot['managed'] = True
+        else:
+            slot['depth'] += 1
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        slot = self._slot()
+        if slot['managed']:
+            slot['depth'] = max(0, int(slot['depth']) - 1)
+            if slot['depth'] == 0:
+                slot['managed'] = False
+                if exc_type is None:
+                    self._run(self._commit_async(slot))
+                else:
+                    self._run(self._rollback_async(slot))
+
+    def commit(self) -> None:
+        slot = self._slot()
+        slot['managed'] = False
+        self._run(self._commit_async(slot))
+
+    def rollback(self) -> None:
+        slot = self._slot()
+        slot['managed'] = False
+        self._run(self._rollback_async(slot))
+
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> _PgCursor:
+        stripped = sql.strip()
+        upper = stripped.upper()
+        slot = self._slot()
+        if upper.startswith('BEGIN'):
+            self._run(self._begin_async(slot, immediate=('IMMEDIATE' in upper or 'EXCLUSIVE' in upper)))
+            return _PgCursor([], 0)
+        if upper == 'COMMIT':
+            self.commit()
+            return _PgCursor([], 0)
+        if upper == 'ROLLBACK':
+            self.rollback()
+            return _PgCursor([], 0)
+        if upper.startswith('PRAGMA ') or upper == 'VACUUM':
+            # SQLite-only maintenance statements are intentional no-ops on PostgreSQL MVCC
+            return _PgCursor([], 0)
+
+        pg_sql = translate_qmark_sql(stripped)
+        norm_params = _normalize_params(params)
+        is_query = upper.startswith('SELECT') or upper.startswith('WITH') or ' RETURNING ' in upper
+        tx_conn = slot['conn']
+
+        async def _exec_op() -> _PgCursor:
+            if tx_conn is not None:
+                if is_query:
+                    recs = await tx_conn.fetch(pg_sql, *norm_params)
+                    rows = [_record_to_row(r) for r in recs]
+                    return _PgCursor(rows, len(rows))
+                status = await tx_conn.execute(pg_sql, *norm_params)
+                return _PgCursor([], parse_asyncpg_rowcount(status))
+            async with self._pool.acquire() as conn:
+                if is_query:
+                    recs = await conn.fetch(pg_sql, *norm_params)
+                    rows = [_record_to_row(r) for r in recs]
+                    return _PgCursor(rows, len(rows))
+                status = await conn.execute(pg_sql, *norm_params)
+                return _PgCursor([], parse_asyncpg_rowcount(status))
+
+        return self._run(_exec_op())
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            slots = list(self._active_tx_slots)
+            self._active_tx_slots.clear()
+        for slot in slots:
+            if slot.get('tx') is not None:
+                try:
+                    self._run(self._rollback_async(slot), timeout=5.0)
+                except Exception:
+                    pass
+        try:
+            if self._pool is not None:
+                self._run(self._pool.close(), timeout=5.0)
+                self._pool = None
+        except Exception:
+            pass
+        try:
+            self._loop.call_soon_threadsafe(self._loop.stop)
+            self._thread.join(timeout=2.0)
+        except Exception:
+            pass
+
+
+class SharedPostgresPreviewProxy:
+    """Non-owning view over a shared `PostgresPreviewConnection` so sub-stores do not close the shared pool."""
+
+    is_postgres: bool = True
+
+    def __init__(self, conn: PostgresPreviewConnection) -> None:
+        self._conn = conn
+
+    @property
+    def in_transaction(self) -> bool:
+        return self._conn.in_transaction
+
+    def __enter__(self) -> PostgresPreviewConnection:
+        return self._conn.__enter__()
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self._conn.__exit__(exc_type, exc, tb)
+
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> _PgCursor:
+        return self._conn.execute(sql, params)
+
+    def commit(self) -> None:
+        self._conn.commit()
+
+    def rollback(self) -> None:
+        self._conn.rollback()
+
+    def close(self) -> None:
+        # Shared pool is owned and closed by `PreviewService.close()`
+        return

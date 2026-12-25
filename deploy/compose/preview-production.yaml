@@ -1,0 +1,138 @@
+# Veronica Preview & Edit Stack — Tier 3: Production-Equivalent Topology Template
+#
+# Enforces:
+#   - Mandatory Ed25519 request signature verification (`--ed25519-pubkeys-file`)
+#   - Mandatory remote Boundary-3 conversion worker (`VERONICA_PREVIEW_WORKER_MODE=remote_required`)
+#   - Fail-closed AES-256-GCM envelope (`VERONICA_PREVIEW_USE_AESGCM=1`)
+#   - Fail-closed guard (`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`) preventing unsafe multi-replica
+#     deployment over shared-volume SQLite WAL until the PostgreSQL preview metadata adapter is provisioned.
+#
+# Honesty notice: Formal Veronica Gate approval (`PlatformIntegrationGate` / `ProductionApproval`)
+# has NOT been executed. Single-writer SQLite preview metadata stores MUST NOT be shared across
+# multiple control-plane hosts; set `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` to fail closed until
+# the shared PostgreSQL preview store adapter is attached.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    networks:
+      - control_data_net
+    environment:
+      POSTGRES_DB: veronica
+      POSTGRES_USER: veronica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+    volumes:
+      - veronica_pg_data:/var/lib/postgresql/data
+
+  veronica-control:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    depends_on:
+      - postgres
+      - veronica-preview-worker-1
+      - veronica-preview-worker-2
+    command:
+      - serve-asgi
+      - --data-dir
+      - /var/lib/veronica
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --modules-root
+      - /app/modules
+      - --ed25519-pubkeys-file
+      - /run/keys/public_keys.json
+    networks:
+      - control_net
+      - control_data_net
+      - worker_internal_net
+    environment:
+      VERONICA_POSTGRES_DSN: postgresql://veronica:${POSTGRES_PASSWORD}@postgres:5432/veronica
+      VERONICA_SHARED_PREVIEW_DIR: /mnt/shared-preview
+      VERONICA_PREVIEW_REQUIRE_SHARED_PG: "1"
+      VERONICA_PREVIEW_USE_AESGCM: "1"
+      VERONICA_PREVIEW_WORKER_MODE: remote_required
+      VERONICA_PREVIEW_WORKER_URL: http://veronica-preview-worker-1:8091
+      VERONICA_PREVIEW_WORKER_PEERS: http://veronica-preview-worker-1:8091,http://veronica-preview-worker-2:8091
+      VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+    volumes:
+      - control_data:/var/lib/veronica
+      - shared_preview_store:/mnt/shared-preview
+      - ${VERONICA_KEYS_DIR:?VERONICA_KEYS_DIR required}:/run/keys:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  veronica-preview-worker-1: &preview-worker-template
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.preview-worker
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - worker_internal_net
+    environment:
+      PREVIEW_WORKER_HOST: 0.0.0.0
+      PREVIEW_WORKER_PORT: "8091"
+      VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 1024m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  veronica-preview-worker-2:
+    <<: *preview-worker-template
+
+  veronica-cookieless-frame:
+    image: node:26-alpine
+    working_dir: /srv/frame
+    command: ["node", "preview-server.ts"]
+    deploy:
+      replicas: 2
+    networks:
+      - frame_public_net
+    environment:
+      STUDIO_ORIGIN: ${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN must be HTTPS e.g. https://studio.example.com}
+      PREVIEW_REQUIRE_HTTPS_STUDIO: "1"
+      PREVIEW_BIND_HOST: 0.0.0.0
+      PREVIEW_EXPECTED_HOST: ${PREVIEW_EXPECTED_HOST:?PREVIEW_EXPECTED_HOST must be separate site e.g. preview-sandbox.example-usercontent.com}
+      PORT: "3101"
+    volumes:
+      - ../../apps/web/scripts/preview-server.ts:/srv/frame/preview-server.ts:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  control_net:
+  control_data_net:
+    internal: true
+  worker_internal_net:
+    internal: true
+  frame_public_net:
+
+volumes:
+  veronica_pg_data:
+  control_data:
+  shared_preview_store:

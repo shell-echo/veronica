@@ -2449,6 +2449,31 @@ class GovernedAgentLlmRunner:
                         'guidance': post_dec.guidance,
                     })
                 elif post_dec.action == 'blocked':
+                    if (
+                        post_dec.reason == 'no-effective-progress'
+                        and guard.has_progress
+                        and not guard.handoff_required
+                        and step_idx < guard.step_limit(max_steps)
+                    ):
+                        guard.handoff_required = True
+                        wrapup_guidance = (
+                            '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                            'Immediately present a clear, complete final Markdown response based strictly '
+                            'on the verified data already collected above, and transparently note any items '
+                            'that could not be fetched. Never fabricate missing figures or sources.'
+                        )
+                        step_guard_warnings.append(wrapup_guidance)
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.warning',
+                            'step': step_idx,
+                            'turn_id': turn_id_for_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': post_dec.reason,
+                            'attempts': post_dec.attempts,
+                            'guidance': wrapup_guidance,
+                        })
+                        break
                     _emit_observer(event_observer, {
                         'kind': 'loop.blocked',
                         'step': step_idx,
@@ -3274,8 +3299,27 @@ class GovernedAgentLlmRunner:
                     )
                     seq += 1
 
-                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == guard.step_limit(steps_limit) and step_idx > 1
+                cur_step_limit = guard.step_limit(steps_limit)
+                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == cur_step_limit and step_idx > 1
+                is_delivery_nudge = (
+                    bool(tools)
+                    and not guard.handoff_required
+                    and not is_final_wrapup
+                    and steps_limit >= 6
+                    and step_idx == cur_step_limit - 2
+                    and step_idx > 1
+                )
                 step_tools = () if guard.handoff_required or is_final_wrapup else tools
+                if is_delivery_nudge:
+                    nudge_note = (
+                        '[System] Only 2 tool steps remain in this turn. '
+                        'Finalize deliverables into /mnt/user-data/outputs, call present_files to publish them, '
+                        'and update update_plan to reflect completed steps before finishing.'
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=nudge_note))
                 if is_final_wrapup:
                     wrapup_note = (
                         '[System] You have reached the final execution step for this turn. '
@@ -3830,6 +3874,47 @@ class GovernedAgentLlmRunner:
                         )
                         seq += 1
                     elif post_dec.action == 'blocked':
+                        if (
+                            post_dec.reason == 'no-effective-progress'
+                            and guard.has_progress
+                            and not guard.handoff_required
+                            and step_idx < guard.step_limit(steps_limit)
+                        ):
+                            guard.handoff_required = True
+                            wrapup_guidance = (
+                                '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                'Immediately present a clear, complete final Markdown response based strictly '
+                                'on the verified data already collected above, and transparently note any items '
+                                'that could not be fetched. Never fabricate missing figures or sources.'
+                            )
+                            step_guard_warnings.append(wrapup_guidance)
+                            _emit_observer(event_observer, {
+                                'kind': 'loop.warning',
+                                'run_id': eff_run_id,
+                                'step': step_idx,
+                                'turn_id': turn_id_claims,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': wrapup_guidance,
+                            })
+                            yield AgentEvent(
+                                event_type='loop_warning',
+                                turn_id=turn_id_claims,
+                                execution_id=exec_id_claims,
+                                seq=seq,
+                                payload={
+                                    'run_id': eff_run_id,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'reason': post_dec.reason,
+                                    'attempts': post_dec.attempts,
+                                    'guidance': wrapup_guidance,
+                                },
+                            )
+                            seq += 1
+                            break
                         _emit_observer(event_observer, {
                             'kind': 'loop.blocked',
                             'run_id': eff_run_id,

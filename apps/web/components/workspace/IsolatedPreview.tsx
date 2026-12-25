@@ -1,41 +1,215 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 
-function dedicatedSite() {
-  try {
-    const site = new URL(process.env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '');
-    if (!['https:'].includes(site.protocol) || site.username || site.password ||
-        site.hostname === window.location.hostname || site.search || site.hash || site.pathname !== '/') return '';
-    return site.origin;
-  } catch { return ''; }
+const HANDSHAKE_TIMEOUT_MS = 3000;
+
+function registrableSiteKey(hostname: string): string {
+  const parts = hostname.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
+  if (parts.length <= 2) return parts.join('.');
+  return parts.slice(-2).join('.');
 }
 
-export function IsolatedPreview({ html, title, permitted }: { html: string; title: string; permitted: boolean }) {
-  const ref = useRef<HTMLIFrameElement>(null);
-  const [src, setSrc] = useState('');
-  const [ready, setReady] = useState(false);
-  const safe = React.useMemo(() => buildSandboxedPreviewDoc(html), [html]);
-  useEffect(() => {
-    const site = permitted && dedicatedSite();
-    if (!site || !('credentialless' in HTMLIFrameElement.prototype)) return;
-    function receive(event: MessageEvent) {
-      if (event.source !== ref.current?.contentWindow || event.origin !== 'null' ||
-          event.data !== 'preview-ready' || !event.ports[0]) return;
-      event.ports[0].postMessage(safe);
-      event.ports[0].close();
-      window.removeEventListener('message', receive);
-      setReady(true);
+function contentFingerprint(text: string): string {
+  // Deterministic 64-bit split FNV-1a fingerprint so equal-length edits ALWAYS produce a fresh mount key
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193);
+    h2 = Math.imul(h2 ^ ((ch + i) & 0xffff), 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${text.length}`;
+}
+
+export function getDedicatedPreviewOrigin(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const site = new URL(process.env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '');
+    if (
+      site.protocol !== 'https:' ||
+      site.username ||
+      site.password ||
+      site.hostname.toLowerCase() === window.location.hostname.toLowerCase() ||
+      registrableSiteKey(site.hostname) === registrableSiteKey(window.location.hostname) ||
+      site.search ||
+      site.hash ||
+      site.pathname !== '/'
+    ) {
+      return '';
     }
-    window.addEventListener('message', receive);
-    setSrc(site + '/frame');
-    return () => window.removeEventListener('message', receive);
-  }, [safe, permitted]);
-  return <>
-    {(!ready || !permitted) && <iframe title={title} sandbox="" referrerPolicy="no-referrer"
-      srcDoc={safe} className="min-h-0 w-full flex-1 bg-white" />}
-    {src && permitted && <iframe ref={ref} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer"
-      {...{ credentialless: '' }} src={src} className={ready ? 'min-h-0 w-full flex-1 bg-white' : 'hidden'} />}
-  </>;
+    return site.origin;
+  } catch {
+    return '';
+  }
+}
+
+export function supportsCredentiallessIframe(): boolean {
+  return typeof HTMLIFrameElement !== 'undefined' && 'credentialless' in HTMLIFrameElement.prototype;
+}
+
+export interface IsolatedPreviewProps {
+  html: string;
+  title: string;
+  permitted: boolean;
+  /**
+   * Scope identity key (source + version + policy + principal + session).
+   * Any change destroys the old iframe, MessageChannel port, and timers cleanly.
+   */
+  scopeKey?: string;
+}
+
+/**
+ * Renders untrusted HTML/SVG safely:
+ * - Default & fallback: static `sandbox=""` iframe (`srcDoc`) with zero scripts and zero network.
+ * - Interactive mode (ONLY when explicitly permitted by server policy + dedicated cross-site
+ *   HTTPS origin + browser `credentialless` support): single-use MessageChannel handshake
+ *   verifying `event.source`, opaque origin `'null'`, protocol v2, and one-time challenge.
+ * - Never falls back to Shadow DOM or `allow-scripts allow-forms` on `srcDoc`.
+ */
+export function IsolatedPreview({ html, title, permitted, scopeKey = '' }: IsolatedPreviewProps) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [frameSrc, setFrameSrc] = useState('');
+  const [ready, setReady] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+
+  const safe = useMemo(() => buildSandboxedPreviewDoc(html), [html]);
+  const mountKey = useMemo(
+    () => `${scopeKey}:${permitted ? 'int' : 'static'}:${contentFingerprint(safe)}`,
+    [scopeKey, permitted, safe],
+  );
+
+  useEffect(() => {
+    setReady(false);
+    setTimedOut(false);
+    setFrameSrc('');
+
+    const site = permitted ? getDedicatedPreviewOrigin() : '';
+    if (!site || !supportsCredentiallessIframe()) {
+      return undefined;
+    }
+
+    let disposed = false;
+    let handshakeConsumed = false;
+    let mountConfirmed = false;
+    let activePort: MessagePort | null = null;
+
+    const cleanupPort = () => {
+      if (activePort) {
+        try {
+          activePort.onmessage = null;
+          activePort.close();
+        } catch {
+          // ignore
+        }
+        activePort = null;
+      }
+    };
+
+    // Timeout covers the ENTIRE handshake until `veronica-preview-mounted` is confirmed (P1-05)
+    const timer = window.setTimeout(() => {
+      if (!disposed && !mountConfirmed) {
+        setTimedOut(true);
+        setFrameSrc('');
+        cleanupPort();
+      }
+    }, HANDSHAKE_TIMEOUT_MS);
+
+    function onMessage(event: MessageEvent) {
+      if (disposed || handshakeConsumed) return;
+      const expectedWin = iframeRef.current?.contentWindow;
+      if (!expectedWin || event.source !== expectedWin) return;
+      // Sandboxed iframe without allow-same-origin MUST present opaque origin 'null'
+      if (event.origin !== 'null') return;
+      if (!event.ports || event.ports.length !== 1) return;
+
+      const port = event.ports[0];
+      const msg = event.data;
+
+      // Support Protocol v2 (challenge-bound) and strict single-use verification
+      const isV2Ready =
+        msg &&
+        typeof msg === 'object' &&
+        (msg as { type?: unknown }).type === 'veronica-preview-ready' &&
+        (msg as { protocol?: unknown }).protocol === 2 &&
+        typeof (msg as { challenge?: unknown }).challenge === 'string' &&
+        ((msg as { challenge: string }).challenge.length >= 16);
+
+      if (!isV2Ready) {
+        try {
+          port.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      handshakeConsumed = true;
+      window.removeEventListener('message', onMessage);
+      activePort = port;
+      const challenge = (msg as { challenge: string }).challenge;
+
+      port.onmessage = (ackEvent: MessageEvent) => {
+        if (disposed) return;
+        const ack = ackEvent.data as { type?: unknown; protocol?: unknown; challenge?: unknown } | null;
+        if (ack && ack.type === 'veronica-preview-mounted' && ack.protocol === 2 && ack.challenge === challenge) {
+          mountConfirmed = true;
+          window.clearTimeout(timer);
+          setReady(true);
+        }
+        cleanupPort();
+      };
+
+      try {
+        port.postMessage({
+          type: 'veronica-preview-payload',
+          protocol: 2,
+          challenge,
+          html: safe,
+        });
+      } catch {
+        cleanupPort();
+      }
+    }
+
+    window.addEventListener('message', onMessage);
+    setFrameSrc(`${site}/frame`);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMessage);
+      cleanupPort();
+      setReady(false);
+      setFrameSrc('');
+    };
+  }, [mountKey, permitted, safe]);
+
+  return (
+    <>
+      {(!ready || !permitted || timedOut) && (
+        <iframe
+          key={`static-${mountKey}`}
+          title={title}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          srcDoc={safe}
+          className="min-h-0 w-full flex-1 border-0 bg-white"
+        />
+      )}
+      {frameSrc && permitted && !timedOut && (
+        <iframe
+          key={`isolated-${mountKey}`}
+          ref={iframeRef}
+          title={title}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          {...({ credentialless: true } as Record<string, unknown>)}
+          src={frameSrc}
+          className={ready ? 'min-h-0 w-full flex-1 border-0 bg-white' : 'hidden'}
+        />
+      )}
+    </>
+  );
 }

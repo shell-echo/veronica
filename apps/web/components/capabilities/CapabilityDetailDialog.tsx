@@ -109,6 +109,7 @@ export function CapabilityDetailDialog({
   canManageModules,
   canManageSandboxes,
   onMutated,
+  onUseSkillInWorkspace,
 }: {
   selected: CapabilityDetailItem | null;
   onClose: () => void;
@@ -120,6 +121,7 @@ export function CapabilityDetailDialog({
   canManageModules: boolean;
   canManageSandboxes: boolean;
   onMutated: () => Promise<void>;
+  onUseSkillInWorkspace?: (skillId: string) => void;
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
@@ -656,16 +658,30 @@ export function CapabilityDetailDialog({
         )}
 
         <DialogFooter className="gap-2">
-          {selected.kind === 'ui_skill' && (
-            <Button asChild size="sm">
-              <Link
-                href={`/workspace?skill=${encodeURIComponent(selected.item.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+          {selected.kind === 'ui_skill' &&
+            (onUseSkillInWorkspace ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const id = selected.item.id;
+                  onClose();
+                  onUseSkillInWorkspace(id);
+                }}
               >
                 <Sparkles className="mr-1.5 size-3.5" />
                 {t('capabilities.skills.openInWorkspace')}
-              </Link>
-            </Button>
-          )}
+              </Button>
+            ) : (
+              <Button asChild size="sm">
+                <Link
+                  href={`/workspace?skill=${encodeURIComponent(selected.item.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                >
+                  <Sparkles className="mr-1.5 size-3.5" />
+                  {t('capabilities.skills.openInWorkspace')}
+                </Link>
+              </Button>
+            ))}
           <Button type="button" size="sm" variant="outline" onClick={onClose}>
             {t('common.close')}
           </Button>

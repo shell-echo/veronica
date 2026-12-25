@@ -1,0 +1,525 @@
+"""Framework-free HTTP router for Preview, Online Edit, Policy & Storage Connection APIs.
+
+Shared by both Python native `ThreadingHTTPServer` (`tenant_runtime.py`) and
+pure-stdlib ASGI 3.0 (`adapters/http_boundary.py`) so routing, Sig v2 header binding,
+RFC 9110 Range streaming, and error mapping stay 100% identical across transports.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
+from urllib import parse as urlparse
+
+from veronica.adapters.control_plane_boundary import (
+    TenantArchivedError,
+    TenantSuspendedError,
+)
+from veronica.adapters.storage_connection_store import (
+    PreviewGovernanceConflictError,
+    PreviewGovernanceNotFoundError,
+)
+from veronica.preview_contract import PreviewContractError
+from veronica.preview_service import (
+    PreparedRangeStream,
+    PreviewForbiddenError,
+    PreviewMethodNotAllowedError,
+    PreviewNotFoundError,
+    PreviewPreconditionFailedError,
+    PreviewPreconditionRequiredError,
+    PreviewService,
+)
+
+MAX_PREVIEW_EDIT_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB max HTTP body for preview edit / save-as
+
+
+@dataclass(frozen=True)
+class PreviewHttpResult:
+    """Normalized transport-agnostic response produced by the preview HTTP router."""
+
+    status_code: int
+    headers: Tuple[Tuple[str, str], ...]
+    body: bytes = b''
+    stream: Optional[PreparedRangeStream] = None
+
+
+def is_preview_or_storage_route(parts: Sequence[str]) -> bool:
+    """Return True if path segments belong to `/v1/tenants/<tenant_id>/(preview|storage)/...`."""
+    return (
+        len(parts) >= 4
+        and parts[0] == 'v1'
+        and parts[1] == 'tenants'
+        and parts[3] in ('preview', 'storage')
+    )
+
+
+def preview_max_body_bytes(method: str, path: str, default_max: int) -> int:
+    m = method.upper()
+    path_only = path.split('?', 1)[0]
+    parts = [p for p in path_only.split('/') if p]
+    if is_preview_or_storage_route(parts) and m in ('PUT', 'POST') and len(parts) == 7 and parts[3] == 'preview' and parts[4] == 'descriptors' and parts[6] in ('edit', 'save-as'):
+        return max(default_max, MAX_PREVIEW_EDIT_BODY_BYTES)
+    return default_max
+
+
+def preview_extra_signed_headers(path: str, headers: Mapping[str, str]) -> Tuple[str, ...]:
+    """Return extra headers that MUST be covered by Sig v2 on preview & storage routes.
+
+    Enforces binding of `Range`, `If-Range`, `If-Match`, `If-None-Match`, and
+    `X-Veronica-Idempotency-Key` whenever present so an intermediary cannot tamper with
+    byte ranges, preconditions, or idempotency keys after signing.
+    """
+    path_only = path.split('?', 1)[0]
+    parts = [p for p in path_only.split('/') if p]
+    if not is_preview_or_storage_route(parts):
+        return ()
+    lower_keys = {k.lower(): k for k in headers.keys()}
+    required: List[str] = []
+    for canonical in ('Range', 'If-Range', 'If-Match', 'If-None-Match', 'X-Veronica-Idempotency-Key'):
+        if canonical.lower() in lower_keys:
+            required.append(canonical)
+    return tuple(required)
+
+
+def _json_result(status_code: int, payload: Mapping[str, Any], *, extra_headers: Tuple[Tuple[str, str], ...] = ()) -> PreviewHttpResult:
+    raw = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    hdrs = (
+        ('content-type', 'application/json; charset=utf-8'),
+        ('content-length', str(len(raw))),
+        ('cache-control', 'no-store, private'),
+        ('x-content-type-options', 'nosniff'),
+        ('cross-origin-resource-policy', 'same-origin'),
+    ) + extra_headers
+    return PreviewHttpResult(status_code=status_code, headers=hdrs, body=raw)
+
+
+def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResult:
+    if isinstance(exc, TenantSuspendedError):
+        status, doc = 423, {'error': str(exc)}
+    elif isinstance(exc, TenantArchivedError):
+        status, doc = 410, {'error': str(exc)}
+    elif isinstance(exc, PreviewForbiddenError):
+        status, doc = 403, {'error': str(exc)}
+    elif isinstance(exc, PermissionError):
+        status, doc = 403, {'error': str(exc)}
+    elif isinstance(exc, (PreviewNotFoundError, PreviewGovernanceNotFoundError, FileNotFoundError, KeyError)):
+        status, doc = 404, {'error': str(exc)}
+    elif isinstance(exc, PreviewMethodNotAllowedError):
+        status, doc = 405, {'error': str(exc)}
+    elif isinstance(exc, PreviewPreconditionRequiredError):
+        status, doc = 428, {'error': str(exc)}
+    elif isinstance(exc, PreviewPreconditionFailedError):
+        status = exc.status_code
+        doc = {'error': exc.code}
+        if exc.current_version_token:
+            doc['current_version_token'] = exc.current_version_token
+    elif isinstance(exc, PreviewGovernanceConflictError):
+        status, doc = 409, {'error': str(exc)}
+    elif isinstance(exc, (PreviewContractError, ValueError)):
+        status, doc = 400, {'error': str(exc)}
+    else:
+        status, doc = 500, {'error': 'preview-internal-error'}
+
+    if head_only:
+        return PreviewHttpResult(
+            status_code=status,
+            headers=(
+                ('content-length', '0'),
+                ('cache-control', 'no-store, private'),
+                ('x-content-type-options', 'nosniff'),
+            ),
+            body=b'',
+        )
+    return _json_result(status, doc)
+
+
+def _header_get(headers: Mapping[str, str], name: str) -> Optional[str]:
+    low = name.lower()
+    for k, v in headers.items():
+        if k.lower() == low:
+            return v
+    return None
+
+
+def _parse_json_object(raw_body: bytes) -> Dict[str, Any]:
+    if not raw_body:
+        return {}
+    try:
+        parsed = json.loads(raw_body.decode('utf-8'))
+    except Exception as exc:
+        raise ValueError('invalid-json-body') from exc
+    if not isinstance(parsed, dict):
+        raise ValueError('json-body-must-be-object')
+    return parsed
+
+
+def dispatch_preview_http_request(
+    runtime: Any,
+    *,
+    method: str,
+    path: str,
+    headers: Mapping[str, str],
+    raw_body: bytes,
+    caller_tenant: str,
+    caller_principal: str,
+) -> Optional[PreviewHttpResult]:
+    """Dispatch `/v1/tenants/<tenant_id>/(preview|storage)/...` routes, or return None if unmatched."""
+    m = method.upper()
+    path_only = path.split('?', 1)[0]
+    parts = [p for p in path_only.split('/') if p]
+    if not is_preview_or_storage_route(parts):
+        return None
+
+    target_tenant = parts[2]
+    head_only = m == 'HEAD'
+    qs = urlparse.parse_qs(path.split('?', 1)[1] if '?' in path else '', keep_blank_values=True)
+
+    try:
+        # Strict tenant binding + active tenant lifecycle enforcement
+        if caller_tenant != target_tenant:
+            raise PreviewForbiddenError('preview-cross-tenant-forbidden')
+        runtime._enforce_tenant_lifecycle(target_tenant, is_write=(m not in ('GET', 'HEAD')))
+        svc: PreviewService = runtime.preview_service
+
+        # Helper to check management permission (tenant_admin / capability:manage / sandbox:provider:manage)
+        def _can_manage_preview() -> bool:
+            policy = runtime._effective_tenant_rbac(target_tenant)
+            if policy is None:
+                return True
+            perms = policy.permissions_for(tenant_id=target_tenant, principal_id=caller_principal)
+            return bool({'capability:manage', 'sandbox:provider:manage', 'application:manage'}.intersection(perms))
+
+        def _require_manage_preview() -> None:
+            if not _can_manage_preview():
+                raise PreviewForbiddenError('preview-governance-manage-forbidden')
+
+        def _require_explicit_admin_rbac() -> None:
+            # Fail closed on cross-principal governance operations (like reconciliation) when RBAC policy is absent
+            policy = runtime._effective_tenant_rbac(target_tenant)
+            if policy is None:
+                raise PreviewForbiddenError('preview-reconciliation-requires-explicit-rbac')
+            perms = policy.permissions_for(tenant_id=target_tenant, principal_id=caller_principal)
+            if not {'capability:manage', 'sandbox:provider:manage', 'application:manage'}.intersection(perms):
+                raise PreviewForbiddenError('preview-governance-manage-forbidden')
+
+        def _require_storage_read() -> None:
+            policy = runtime._effective_tenant_rbac(target_tenant)
+            if policy is None:
+                return
+            perms = policy.permissions_for(tenant_id=target_tenant, principal_id=caller_principal)
+            if not perms or not {'agent:turn:execute', 'agent:grant:write', 'sandbox:use', 'capability:read', 'capability:manage', 'sandbox:provider:manage'}.intersection(perms):
+                raise PreviewForbiddenError('storage-read-forbidden')
+
+        # P0-06: Redact admin-only connection internals for non-admin readers
+        def _project_connection_for_caller(conn_doc: Dict[str, Any]) -> Dict[str, Any]:
+            if _can_manage_preview():
+                return conn_doc
+            redacted = dict(conn_doc)
+            for sensitive in ('logical_secret_id', 'endpoint_url', 'mount_root_id'):
+                if sensitive in redacted and redacted[sensitive] is not None:
+                    redacted[sensitive] = '[redacted]'
+            return redacted
+
+        # ── /v1/tenants/<t>/preview/... ──────────────────────────────────────
+        if parts[3] == 'preview':
+            # GET / PUT /preview/policy
+            if len(parts) == 5 and parts[4] == 'policy':
+                app_id = (qs.get('app_id') or [''])[0].strip() or None
+                if m == 'GET':
+                    res = svc.get_preview_policy(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        app_id=app_id,
+                        can_manage=_can_manage_preview(),
+                    )
+                    return _json_result(200, res)
+                if m == 'PUT':
+                    _require_manage_preview()
+                    payload = _parse_json_object(raw_body)
+                    if app_id and 'app_id' not in payload:
+                        payload['app_id'] = app_id
+                    res = svc.put_preview_policy(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        payload=payload,
+                    )
+                    return _json_result(200, res)
+                return _json_result(405, {'error': 'method-not-allowed'})
+
+            # GET /preview/audit
+            if len(parts) == 5 and parts[4] == 'audit' and m == 'GET':
+                _require_manage_preview()
+                limit = int((qs.get('limit') or ['100'])[0] or '100')
+                return _json_result(200, {'items': svc.governance.list_audit_events(target_tenant, limit=limit)})
+
+            # GET /preview/reconciliations & POST /preview/reconciliations/<key>
+            if len(parts) == 5 and parts[4] == 'reconciliations' and m == 'GET':
+                _require_explicit_admin_rbac()
+                limit = int((qs.get('limit') or ['100'])[0] or '100')
+                return _json_result(200, {'items': svc.list_pending_reconciliations(tenant_id=target_tenant, limit=limit)})
+
+            if len(parts) == 6 and parts[4] == 'reconciliations' and m == 'POST':
+                _require_explicit_admin_rbac()
+                payload = _parse_json_object(raw_body)
+                rec = svc.reconcile_edit_idempotency(
+                    tenant_id=target_tenant,
+                    target_principal_id=str(payload.get('principal_id') or caller_principal),
+                    idempotency_key=parts[5],
+                    resolution=str(payload.get('resolution') or ''),
+                    actor_principal_id=caller_principal,
+                    reason=str(payload.get('reason') or ''),
+                )
+                return _json_result(200, rec)
+
+            # POST /preview/resolve
+            if len(parts) == 5 and parts[4] == 'resolve' and m == 'POST':
+                payload = _parse_json_object(raw_body)
+                source_obj = payload.get('source') if isinstance(payload.get('source'), Mapping) else payload
+                app_id = str(payload.get('app_id') or (qs.get('app_id') or [''])[0] or '').strip() or None
+                async_conv = bool(payload.get('async', False))
+                desc = svc.resolve_preview(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    source_payload=source_obj,
+                    app_id=app_id,
+                    async_conversion=async_conv,
+                )
+                return _json_result(202 if (async_conv and (desc.get('job') or {}).get('state') == 'running') else 200, desc)
+
+            # GET /preview/descriptors/<id>
+            if len(parts) == 6 and parts[4] == 'descriptors' and m == 'GET':
+                desc = svc.get_descriptor(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                )
+                return _json_result(200, desc)
+
+            # GET / HEAD /preview/descriptors/<id>/content
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'content' and m in ('GET', 'HEAD'):
+                dl_flag = (qs.get('download') or ['0'])[0].strip().lower() in ('1', 'true', 'yes')
+                stream = svc.open_content_stream(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    method=m,
+                    range_header=_header_get(headers, 'Range'),
+                    if_range=_header_get(headers, 'If-Range'),
+                    if_match=_header_get(headers, 'If-Match'),
+                    if_none_match=_header_get(headers, 'If-None-Match'),
+                    download=dl_flag,
+                )
+                return PreviewHttpResult(status_code=stream.status_code, headers=stream.headers, stream=stream)
+
+            # GET /preview/descriptors/<id>/pages/<page>
+            if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'pages' and m == 'GET':
+                page_idx = int(parts[7])
+                ct, raw, meta = svc.get_page_resource(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    page_index=page_idx,
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', ct),
+                        ('content-length', str(len(raw))),
+                        ('etag', str(meta['etag'])),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ),
+                    body=raw,
+                )
+
+            # GET /preview/descriptors/<id>/sheets/<sheet>
+            if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'sheets' and m == 'GET':
+                sheet_idx = int(parts[7])
+                offset = int((qs.get('offset') or ['0'])[0] or '0')
+                limit = int((qs.get('limit') or ['200'])[0] or '200')
+                sheet = svc.get_sheet_resource(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    sheet_index=sheet_idx,
+                    offset=offset,
+                    limit=limit,
+                )
+                return _json_result(200, sheet)
+
+            # GET /preview/descriptors/<id>/poster
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'poster' and m == 'GET':
+                ct, raw, etag = svc.get_poster_resource(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', ct),
+                        ('content-length', str(len(raw))),
+                        ('etag', etag),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ),
+                    body=raw,
+                )
+
+            # PUT /preview/descriptors/<id>/edit  &  POST /preview/descriptors/<id>/save-as
+            if len(parts) == 7 and parts[4] == 'descriptors' and (
+                (parts[6] == 'edit' and m == 'PUT') or (parts[6] == 'save-as' and m == 'POST')
+            ):
+                payload = _parse_json_object(raw_body)
+                res = svc.apply_edit(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    payload=payload,
+                    header_if_match=_header_get(headers, 'If-Match'),
+                    header_idempotency=_header_get(headers, 'X-Veronica-Idempotency-Key'),
+                    force_save_as=(parts[6] == 'save-as'),
+                )
+                return _json_result(200, res, extra_headers=(('etag', str(res['new_etag'])),))
+
+            # GET /preview/jobs/<job_id> & POST /preview/jobs/<job_id>/cancel
+            if len(parts) == 6 and parts[4] == 'jobs' and m == 'GET':
+                return _json_result(200, svc.get_job(tenant_id=target_tenant, principal_id=caller_principal, job_id=parts[5]))
+            if len(parts) == 7 and parts[4] == 'jobs' and parts[6] == 'cancel' and m == 'POST':
+                return _json_result(200, svc.cancel_job(tenant_id=target_tenant, principal_id=caller_principal, job_id=parts[5]))
+
+            # POST /preview/sessions/<session_id>/erase & GET /preview/erasure/<session_id>
+            if len(parts) == 7 and parts[4] == 'sessions' and parts[6] == 'erase' and m == 'POST':
+                payload = _parse_json_object(raw_body)
+                reason = str(payload.get('reason') or 'user-erasure')
+                status = svc.erase_session_previews(
+                    tenant_id=target_tenant,
+                    session_id=parts[5],
+                    actor_principal_id=caller_principal,
+                    reason=reason,
+                )
+                return _json_result(200, status)
+            if len(parts) == 6 and parts[4] == 'erasure' and m == 'GET':
+                return _json_result(
+                    200,
+                    svc.get_session_erasure_status(
+                        tenant_id=target_tenant,
+                        session_id=parts[5],
+                        actor_principal_id=caller_principal,
+                    ),
+                )
+
+            return _json_result(404, {'error': 'preview-route-not-found'})
+
+        # ── /v1/tenants/<t>/storage/... ──────────────────────────────────────
+        if parts[3] == 'storage':
+            # GET / POST /storage/connections
+            if len(parts) == 5 and parts[4] == 'connections':
+                if m == 'GET':
+                    _require_storage_read()
+                    inc = (qs.get('include_archived') or ['0'])[0].strip() == '1'
+                    can_mgr = _can_manage_preview()
+                    items = [
+                        _project_connection_for_caller(c)
+                        for c in svc.governance.list_connections(target_tenant, include_archived=inc and can_mgr)
+                    ]
+                    return _json_result(200, {
+                        'items': items,
+                        'can_manage': can_mgr,
+                        'secrets': svc.secret_registry.list_secret_metadata(tenant_id=target_tenant) if can_mgr else [],
+                    })
+                if m == 'POST':
+                    _require_manage_preview()
+                    payload = _parse_json_object(raw_body)
+                    reason = str(payload.get('reason') or '')
+                    created = svc.governance.create_connection(
+                        tenant_id=target_tenant,
+                        payload=payload,
+                        actor_principal_id=caller_principal,
+                        reason=reason,
+                    )
+                    return _json_result(201, created)
+                return _json_result(405, {'error': 'method-not-allowed'})
+
+            # GET / PATCH / DELETE /storage/connections/<id>
+            if len(parts) == 6 and parts[4] == 'connections':
+                conn_id = parts[5]
+                if m == 'GET':
+                    _require_storage_read()
+                    return _json_result(
+                        200,
+                        _project_connection_for_caller(svc.governance.get_connection_public(target_tenant, conn_id)),
+                    )
+                if m == 'PATCH':
+                    _require_manage_preview()
+                    payload = _parse_json_object(raw_body)
+                    expected_ver = payload.get('expected_version')
+                    updated = svc.governance.update_connection(
+                        tenant_id=target_tenant,
+                        connection_id=conn_id,
+                        expected_version=expected_ver,
+                        patch=payload,
+                        actor_principal_id=caller_principal,
+                        reason=str(payload.get('reason') or ''),
+                    )
+                    return _json_result(200, updated)
+                if m == 'DELETE':
+                    _require_manage_preview()
+                    payload = _parse_json_object(raw_body)
+                    expected_ver = payload.get('expected_version')
+                    archived = svc.governance.transition_connection(
+                        tenant_id=target_tenant,
+                        connection_id=conn_id,
+                        target_state='archived',
+                        expected_version=expected_ver,
+                        actor_principal_id=caller_principal,
+                        reason=str(payload.get('reason') or 'archived'),
+                    )
+                    return _json_result(200, archived)
+                return _json_result(405, {'error': 'method-not-allowed'})
+
+            # POST /storage/connections/<id>/probe
+            if len(parts) == 7 and parts[4] == 'connections' and parts[6] == 'probe' and m == 'POST':
+                _require_manage_preview()
+                return _json_result(200, svc.probe_storage_connection(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    connection_id=parts[5],
+                ))
+
+            # POST /storage/connections/<id>/transition
+            if len(parts) == 7 and parts[4] == 'connections' and parts[6] == 'transition' and m == 'POST':
+                _require_manage_preview()
+                payload = _parse_json_object(raw_body)
+                updated = svc.governance.transition_connection(
+                    tenant_id=target_tenant,
+                    connection_id=parts[5],
+                    target_state=str(payload.get('target_state') or ''),
+                    expected_version=payload.get('expected_version'),
+                    actor_principal_id=caller_principal,
+                    reason=str(payload.get('reason') or ''),
+                )
+                return _json_result(200, updated)
+
+            # GET /storage/connections/<id>/browse
+            if len(parts) == 7 and parts[4] == 'connections' and parts[6] == 'browse' and m == 'GET':
+                _require_storage_read()
+                bucket = (qs.get('bucket') or [''])[0].strip() or None
+                prefix = (qs.get('prefix') or [''])[0].strip()
+                res = svc.browse_storage_connection(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    connection_id=parts[5],
+                    bucket=bucket,
+                    prefix=prefix,
+                )
+                return _json_result(200, res)
+
+            return _json_result(404, {'error': 'storage-route-not-found'})
+
+        return None
+    except Exception as exc:
+        return _error_result(exc, head_only=head_only)

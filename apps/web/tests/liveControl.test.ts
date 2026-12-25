@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   canHotSwitchConnectionMode,
   chunkUtf8Text,
@@ -147,4 +149,25 @@ test('chunkUtf8Text splits CJK and emoji text cleanly within UTF-8 byte cap', ()
     assert.ok(new TextEncoder().encode(chunk).length <= 1024);
   }
   assert.equal(chunks.join(''), sample);
+});
+
+test('vendored RFB chunk drains ExtendedClipboard Provide bytes in viewOnly mode and stops on unknown messages', () => {
+  const rfbPath = path.resolve(import.meta.dirname, '../vendor/sandbox-viewer/chunks/rfb-4VMRJCJ2.js');
+  const src = fs.readFileSync(rfbPath, 'utf8');
+
+  assert.match(
+    src,
+    /actions === extendedClipboardActionProvide\) \{\s*if \(this\._viewOnly \|\| !\(formats & extendedClipboardFormatText\)\) \{\s*if \(remaining > 0\) \{\s*this\._sock\.rQskipBytes\(remaining\);/,
+    'ExtendedClipboard Provide must drain remaining payload bytes in viewOnly/non-text mode',
+  );
+  assert.match(
+    src,
+    /this\._fail\("Unexpected server message \(type " \+ msgType \+ "\)"\);\s*Debug\([^\n]+\);\s*return false;/,
+    'Unknown server message must return false to abort message parsing loop',
+  );
+  assert.match(
+    src,
+    /case "connected":\s*while \(this\._rfbConnectionState === "connected"\)/,
+    '_handleMessage must stop immediately once _rfbConnectionState leaves connected',
+  );
 });

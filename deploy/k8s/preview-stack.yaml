@@ -1,0 +1,211 @@
+# Kubernetes Production-Equivalent 3-Boundary Preview & Conversion Stack
+#
+# Enforces independent ServiceAccounts, Deployments, read-only root filesystems,
+# seccomp RuntimeDefault, dropped capabilities, and strict NetworkPolicies separating:
+#   1. veronica-control (Boundary 1)
+#   2. veronica-cookieless-frame (Boundary 2 — separate HTTPS site, zero egress)
+#   3. veronica-preview-worker (Boundary 3 — zero egress, ingress ONLY from veronica-control)
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: veronica-cookieless-frame
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: veronica-preview-worker
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: veronica-cookieless-frame
+  labels:
+    app: veronica-cookieless-frame
+    veronica.io/boundary: frame-site
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: veronica-cookieless-frame
+  template:
+    metadata:
+      labels:
+        app: veronica-cookieless-frame
+        veronica.io/boundary: frame-site
+    spec:
+      serviceAccountName: veronica-cookieless-frame
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: frame
+          image: ghcr.io/veronica/cookieless-frame:latest
+          ports:
+            - containerPort: 3101
+          env:
+            - name: PREVIEW_BIND_HOST
+              value: "0.0.0.0"
+            - name: PREVIEW_REQUIRE_HTTPS_STUDIO
+              value: "1"
+            - name: STUDIO_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: veronica-preview-config
+                  key: studio_origin
+            - name: PREVIEW_EXPECTED_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: veronica-preview-config
+                  key: preview_expected_host
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3101
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: veronica-preview-worker
+  labels:
+    app: veronica-preview-worker
+    veronica.io/boundary: conversion-worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: veronica-preview-worker
+  template:
+    metadata:
+      labels:
+        app: veronica-preview-worker
+        veronica.io/boundary: conversion-worker
+    spec:
+      serviceAccountName: veronica-preview-worker
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/veronica/preview-worker:latest
+          command: ["/opt/veronica-a3-venv/bin/python", "-B", "-m", "veronica.preview_worker_service"]
+          args: []
+          ports:
+            - containerPort: 8091
+          env:
+            - name: PREVIEW_WORKER_HOST
+              value: "0.0.0.0"
+            - name: PREVIEW_WORKER_PORT
+              value: "8091"
+            - name: VERONICA_PREVIEW_WORKER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: veronica-preview-worker-secret
+                  key: shared_secret
+          volumeMounts:
+            - name: task-tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8091
+      volumes:
+        - name: task-tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: veronica-preview-worker
+spec:
+  selector:
+    app: veronica-preview-worker
+  ports:
+    - port: 8091
+      targetPort: 8091
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: veronica-cookieless-frame
+spec:
+  selector:
+    app: veronica-cookieless-frame
+  ports:
+    - port: 3101
+      targetPort: 3101
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: preview-worker-deny-all-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: veronica-preview-worker
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: veronica-control
+      ports:
+        - protocol: TCP
+          port: 8091
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cookieless-frame-deny-all-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: veronica-cookieless-frame
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              veronica.io/role: ingress-gateway
+      ports:
+        - protocol: TCP
+          port: 3101
+  egress: []

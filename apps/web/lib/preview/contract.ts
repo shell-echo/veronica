@@ -1,0 +1,554 @@
+/**
+ * Pure TypeScript preview & edit contract mirroring `src/veronica/preview_contract.py`.
+ *
+ * Enforces fail-closed parsing for unknown enums, conflicting states, missing
+ * authorization projections, and unknown higher `schema_version`.
+ */
+
+export const CURRENT_PREVIEW_SCHEMA_VERSION = 1 as const;
+
+export const PREVIEW_SOURCE_KINDS = [
+  'sandbox_file',
+  'delivery_revision',
+  'snippet',
+  'object_storage',
+  'cloud_fs',
+] as const;
+export type PreviewSourceKind = (typeof PREVIEW_SOURCE_KINDS)[number];
+
+export const PREVIEW_FORMATS = [
+  'code',
+  'text',
+  'markdown',
+  'html',
+  'svg',
+  'json',
+  'yaml',
+  'csv',
+  'tsv',
+  'image',
+  'pdf',
+  'video',
+  'audio',
+  'docx',
+  'pptx',
+  'xlsx',
+  'odt',
+  'odp',
+  'ods',
+  'binary',
+] as const;
+export type PreviewFormat = (typeof PREVIEW_FORMATS)[number];
+
+export const TRANSPORT_KINDS = ['inline', 'range_stream', 'derived_artifact'] as const;
+export type TransportKind = (typeof TRANSPORT_KINDS)[number];
+
+export const ISOLATION_TIERS = [
+  'trusted_ui',
+  'media_element',
+  'static_sandbox_iframe',
+  'isolated_origin_iframe',
+] as const;
+export type IsolationTier = (typeof ISOLATION_TIERS)[number];
+
+export const EDIT_MODES = ['none', 'direct_text', 'structured_or_source', 'source_only'] as const;
+export type EditMode = (typeof EDIT_MODES)[number];
+
+export const SAVE_MODES = ['in_place_overwrite', 'save_as_new_revision', 'save_as_copy'] as const;
+export type SaveMode = (typeof SAVE_MODES)[number];
+
+export const PREVIEW_JOB_STATES = [
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+  'revoked',
+] as const;
+export type PreviewJobState = (typeof PREVIEW_JOB_STATES)[number];
+
+export const PREVIEW_REFRESH_STATES = ['refreshed', 'pending', 'unavailable', 'not_applicable'] as const;
+export type PreviewRefreshState = (typeof PREVIEW_REFRESH_STATES)[number];
+
+export const STORAGE_BACKEND_KINDS = ['object_storage', 'cloud_fs'] as const;
+export type StorageBackendKind = (typeof STORAGE_BACKEND_KINDS)[number];
+
+export const STORAGE_CONNECTION_STATES = [
+  'draft',
+  'verified',
+  'active',
+  'draining',
+  'disabled',
+  'archived',
+] as const;
+export type StorageConnectionState = (typeof STORAGE_CONNECTION_STATES)[number];
+
+export const STORAGE_ALLOWED_OPERATIONS = ['read', 'overwrite', 'create_copy'] as const;
+export type StorageAllowedOperation = (typeof STORAGE_ALLOWED_OPERATIONS)[number];
+
+export type PreviewSource =
+  | {
+      schema_version?: number;
+      kind: 'sandbox_file';
+      session_id: string;
+      path: string;
+    }
+  | {
+      schema_version?: number;
+      kind: 'delivery_revision';
+      session_id: string;
+      revision_id: string;
+      asset_id?: string;
+    }
+  | {
+      schema_version?: number;
+      kind: 'snippet';
+      session_id: string;
+      branch_id?: string;
+      message_id: string;
+      snippet_index?: number;
+    }
+  | {
+      schema_version?: number;
+      kind: 'object_storage';
+      tenant_id: string;
+      connection_id: string;
+      bucket?: string;
+      object_key: string;
+      version_id?: string;
+    }
+  | {
+      schema_version?: number;
+      kind: 'cloud_fs';
+      tenant_id: string;
+      connection_id: string;
+      relative_path: string;
+    };
+
+export interface AllowedActions {
+  read: boolean;
+  probe: boolean;
+  convert: boolean;
+  render: boolean;
+  edit_in_place: boolean;
+  save_as_new_revision: boolean;
+  save_as_copy: boolean;
+  download: boolean;
+  interactive_html: boolean;
+}
+
+export interface EditCapability {
+  edit_mode: EditMode;
+  save_modes: SaveMode[];
+  max_edit_bytes: number;
+  requires_cas: boolean;
+  version_token: string | null;
+  readonly_reason: string | null;
+}
+
+export interface PreviewRepresentation {
+  representation_id: string;
+  role: 'source' | 'derived';
+  format: PreviewFormat;
+  mime_type: string;
+  transport_kind: TransportKind;
+  isolation_tier: IsolationTier;
+  byte_length: number;
+  version_token: string;
+  etag: string;
+  content_digest: string;
+  truncated: boolean;
+  size_limit_bytes: number;
+  page_count: number | null;
+  sheet_names: string[];
+  media_metadata: Record<string, unknown>;
+  closure_digest: string | null;
+  converter_id: string | null;
+  converter_version: string | null;
+  degraded_reason: string | null;
+}
+
+export interface PreviewJobDescriptor {
+  schema_version: number;
+  job_id: string;
+  descriptor_id: string;
+  state: PreviewJobState;
+  attempt: number;
+  converter_id: string;
+  source_version_token: string;
+  policy_version: number;
+  session_generation: number;
+  created_at: number;
+  updated_at: number;
+  error_code: string | null;
+  capability_mode: string;
+}
+
+export interface PreviewDescriptor {
+  schema_version: number;
+  descriptor_id: string;
+  filename: string;
+  source: PreviewSource;
+  representation: PreviewRepresentation;
+  allowed_actions: AllowedActions;
+  edit_capability: EditCapability;
+  inline_text?: string | null;
+  outline?: Array<{ title: string; level?: number; page?: number }>;
+  content_url: string;
+  download_url: string;
+  pages_url_template?: string | null;
+  sheets_url_template?: string | null;
+  poster_url?: string | null;
+  job?: PreviewJobDescriptor | null;
+  policy_version: number;
+  session_generation: number;
+  capability_mode: string;
+  degraded_reason?: string | null;
+}
+
+export interface EditResult {
+  schema_version: number;
+  ok: boolean;
+  save_mode: SaveMode;
+  descriptor_id: string;
+  new_version_token: string;
+  new_etag: string;
+  content_digest: string;
+  byte_length: number;
+  preview_refresh_status: PreviewRefreshState;
+  preview_error: string | null;
+  new_revision_id: string | null;
+  source_revision_id: string | null;
+  target_source: PreviewSource | null;
+  idempotent_replay: boolean;
+}
+
+export interface FormatPolicyRule {
+  allow_preview: boolean;
+  allow_edit: boolean;
+  allow_download: boolean;
+}
+
+export interface TenantPreviewPolicyData {
+  schema_version: number;
+  max_file_bytes: number;
+  max_edit_bytes: number;
+  max_pages: number;
+  allow_interactive_html: boolean;
+  allow_external_save_as: boolean;
+  allow_raw_pdf_inline: boolean;
+  formats: Record<PreviewFormat, FormatPolicyRule>;
+}
+
+export interface StorageConnectionRecord {
+  schema_version: number;
+  connection_id: string;
+  tenant_id: string;
+  display_name: string;
+  backend_kind: StorageBackendKind;
+  provider: string;
+  state: StorageConnectionState;
+  version: number;
+  logical_secret_id: string | null;
+  allowed_operations: StorageAllowedOperation[];
+  endpoint_url?: string | null;
+  region?: string;
+  allowed_buckets?: string[];
+  allowed_prefixes?: string[];
+  path_style?: boolean;
+  supports_conditional_write?: boolean;
+  allow_private_endpoint?: boolean;
+  mount_root_id?: string | null;
+  allowed_subpaths?: string[];
+  supports_atomic_replace?: boolean;
+  supports_exclusive_lock?: boolean;
+}
+
+const SOURCE_KIND_SET = new Set<string>(PREVIEW_SOURCE_KINDS);
+const FORMAT_SET = new Set<string>(PREVIEW_FORMATS);
+const TRANSPORT_SET = new Set<string>(TRANSPORT_KINDS);
+const ISOLATION_SET = new Set<string>(ISOLATION_TIERS);
+const EDIT_MODE_SET = new Set<string>(EDIT_MODES);
+const SAVE_MODE_SET = new Set<string>(SAVE_MODES);
+
+export class PreviewContractValidationError extends Error {
+  readonly code: string;
+  constructor(code: string, detail?: string) {
+    super(detail ? `${code}:${detail}` : code);
+    this.name = 'PreviewContractValidationError';
+    this.code = code;
+  }
+}
+
+function assertObject(val: unknown, code: string): Record<string, unknown> {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) {
+    throw new PreviewContractValidationError(code);
+  }
+  return val as Record<string, unknown>;
+}
+
+function assertSchemaVersion(obj: Record<string, unknown>): number {
+  const sv = obj.schema_version ?? CURRENT_PREVIEW_SCHEMA_VERSION;
+  if (typeof sv !== 'number' || !Number.isInteger(sv) || sv < 1) {
+    throw new PreviewContractValidationError('preview-invalid-schema-version');
+  }
+  if (sv > CURRENT_PREVIEW_SCHEMA_VERSION) {
+    throw new PreviewContractValidationError('preview-unsupported-schema-version', String(sv));
+  }
+  return sv;
+}
+
+function assertBool(val: unknown, field: string): boolean {
+  if (typeof val !== 'boolean') {
+    throw new PreviewContractValidationError(`preview-invalid-bool:${field}`);
+  }
+  return val;
+}
+
+function assertRelativeApiUrl(val: unknown, field: string): string {
+  if (typeof val !== 'string' || !val.startsWith('/api/tenant/') || val.includes('..') || /[\r\n]/.test(val)) {
+    throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
+  }
+  return val;
+}
+
+function parseStrictSource(sourceObj: Record<string, unknown>): PreviewSource {
+  const sourceKind = String(sourceObj.kind ?? '');
+  if (!SOURCE_KIND_SET.has(sourceKind)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:source.kind', sourceKind);
+  }
+  const reqStr = (k: string): string => {
+    const v = sourceObj[k];
+    if (typeof v !== 'string' || !v.trim()) {
+      throw new PreviewContractValidationError(`preview-source-missing:${k}`);
+    }
+    return v.trim();
+  };
+  if (sourceKind === 'sandbox_file') {
+    return { kind: 'sandbox_file', session_id: reqStr('session_id'), path: reqStr('path') };
+  }
+  if (sourceKind === 'delivery_revision') {
+    return {
+      kind: 'delivery_revision',
+      session_id: reqStr('session_id'),
+      revision_id: reqStr('revision_id'),
+      ...(typeof sourceObj.asset_id === 'string' && sourceObj.asset_id.trim()
+        ? { asset_id: sourceObj.asset_id.trim() }
+        : {}),
+    };
+  }
+  if (sourceKind === 'snippet') {
+    return {
+      kind: 'snippet',
+      session_id: reqStr('session_id'),
+      message_id: reqStr('message_id'),
+      ...(typeof sourceObj.branch_id === 'string' && sourceObj.branch_id.trim()
+        ? { branch_id: sourceObj.branch_id.trim() }
+        : {}),
+      ...(typeof sourceObj.snippet_index === 'number' ? { snippet_index: sourceObj.snippet_index } : {}),
+    };
+  }
+  if (sourceKind === 'object_storage') {
+    return {
+      kind: 'object_storage',
+      tenant_id: reqStr('tenant_id'),
+      connection_id: reqStr('connection_id'),
+      object_key: reqStr('object_key'),
+      ...(typeof sourceObj.bucket === 'string' && sourceObj.bucket.trim() ? { bucket: sourceObj.bucket.trim() } : {}),
+      ...(typeof sourceObj.version_id === 'string' && sourceObj.version_id.trim()
+        ? { version_id: sourceObj.version_id.trim() }
+        : {}),
+    };
+  }
+  return {
+    kind: 'cloud_fs',
+    tenant_id: reqStr('tenant_id'),
+    connection_id: reqStr('connection_id'),
+    relative_path: reqStr('relative_path'),
+  };
+}
+
+/**
+ * Fail-closed validator for server-issued `PreviewDescriptor` payloads.
+ * Rejects unknown enums, higher schema_version, weak ETags, external URLs,
+ * missing authorization projections, missing source fields, and conflicting states.
+ */
+export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
+  const obj = assertObject(raw, 'preview-descriptor-must-be-object');
+  const sv = assertSchemaVersion(obj);
+
+  const descriptorId = typeof obj.descriptor_id === 'string' ? obj.descriptor_id.trim() : '';
+  const filename = typeof obj.filename === 'string' ? obj.filename.trim() : '';
+  if (!descriptorId || !filename) {
+    throw new PreviewContractValidationError('preview-descriptor-missing-identity');
+  }
+
+  const sourceObj = assertObject(obj.source, 'preview-source-must-be-object');
+  const parsedSource = parseStrictSource(sourceObj);
+  const sourceKind = parsedSource.kind;
+
+  const repObj = assertObject(obj.representation, 'preview-representation-must-be-object');
+  const format = String(repObj.format ?? '');
+  const transport = String(repObj.transport_kind ?? '');
+  const isolation = String(repObj.isolation_tier ?? '');
+  const role = String(repObj.role ?? '');
+  if (!FORMAT_SET.has(format)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:format', format);
+  }
+  if (!TRANSPORT_SET.has(transport)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:transport_kind', transport);
+  }
+  if (!ISOLATION_SET.has(isolation)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:isolation_tier', isolation);
+  }
+  if (role !== 'source' && role !== 'derived') {
+    throw new PreviewContractValidationError('preview-unknown-enum:role', role);
+  }
+
+  const etag = typeof repObj.etag === 'string' ? repObj.etag.trim() : '';
+  if (!etag || etag.startsWith('W/') || etag.startsWith('w/') || !etag.startsWith('"') || !etag.endsWith('"')) {
+    throw new PreviewContractValidationError('preview-weak-or-invalid-etag');
+  }
+
+  const truncated = assertBool(repObj.truncated ?? false, 'representation.truncated');
+  if (truncated && (format === 'html' || format === 'svg') && isolation === 'isolated_origin_iframe') {
+    throw new PreviewContractValidationError('preview-conflicting-isolation', 'truncated-markup-cannot-be-interactive');
+  }
+
+  const actionsObj = assertObject(obj.allowed_actions, 'preview-missing-allowed-actions');
+  const allowedActions: AllowedActions = {
+    read: assertBool(actionsObj.read, 'allowed_actions.read'),
+    probe: assertBool(actionsObj.probe, 'allowed_actions.probe'),
+    convert: assertBool(actionsObj.convert, 'allowed_actions.convert'),
+    render: assertBool(actionsObj.render, 'allowed_actions.render'),
+    edit_in_place: assertBool(actionsObj.edit_in_place, 'allowed_actions.edit_in_place'),
+    save_as_new_revision: assertBool(actionsObj.save_as_new_revision, 'allowed_actions.save_as_new_revision'),
+    save_as_copy: assertBool(actionsObj.save_as_copy, 'allowed_actions.save_as_copy'),
+    download: assertBool(actionsObj.download, 'allowed_actions.download'),
+    interactive_html: assertBool(actionsObj.interactive_html, 'allowed_actions.interactive_html'),
+  };
+
+  if (isolation === 'isolated_origin_iframe' && !allowedActions.interactive_html) {
+    throw new PreviewContractValidationError('preview-conflicting-isolation', 'interactive-without-grant');
+  }
+
+  const editObj = assertObject(obj.edit_capability, 'preview-missing-edit-capability');
+  const editMode = String(editObj.edit_mode ?? '');
+  if (!EDIT_MODE_SET.has(editMode)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:edit_mode', editMode);
+  }
+  const rawSaveModes = Array.isArray(editObj.save_modes) ? editObj.save_modes : null;
+  if (!rawSaveModes) {
+    throw new PreviewContractValidationError('preview-invalid-save-modes');
+  }
+  const saveModes: SaveMode[] = [];
+  for (const m of rawSaveModes) {
+    const ms = String(m);
+    if (!SAVE_MODE_SET.has(ms)) {
+      throw new PreviewContractValidationError('preview-unknown-enum:save_mode', ms);
+    }
+    saveModes.push(ms as SaveMode);
+  }
+  if (editMode === 'none' && saveModes.length > 0) {
+    throw new PreviewContractValidationError('preview-conflicting-edit-capability', 'none-with-save-modes');
+  }
+  if (sourceKind === 'delivery_revision' && saveModes.includes('in_place_overwrite')) {
+    throw new PreviewContractValidationError('preview-immutable-delivery-overwrite-forbidden');
+  }
+
+  const contentUrl = assertRelativeApiUrl(obj.content_url, 'content_url');
+  const downloadUrl = assertRelativeApiUrl(obj.download_url, 'download_url');
+
+  return {
+    schema_version: sv,
+    descriptor_id: descriptorId,
+    filename,
+    source: parsedSource,
+    representation: {
+      representation_id: String(repObj.representation_id ?? ''),
+      role: role as 'source' | 'derived',
+      format: format as PreviewFormat,
+      mime_type: String(repObj.mime_type ?? 'application/octet-stream'),
+      transport_kind: transport as TransportKind,
+      isolation_tier: isolation as IsolationTier,
+      byte_length: Number(repObj.byte_length ?? 0),
+      version_token: String(repObj.version_token ?? ''),
+      etag,
+      content_digest: String(repObj.content_digest ?? ''),
+      truncated,
+      size_limit_bytes: Number(repObj.size_limit_bytes ?? 0),
+      page_count: typeof repObj.page_count === 'number' ? repObj.page_count : null,
+      sheet_names: Array.isArray(repObj.sheet_names) ? repObj.sheet_names.map(String) : [],
+      media_metadata:
+        repObj.media_metadata && typeof repObj.media_metadata === 'object'
+          ? (repObj.media_metadata as Record<string, unknown>)
+          : {},
+      closure_digest: typeof repObj.closure_digest === 'string' ? repObj.closure_digest : null,
+      converter_id: typeof repObj.converter_id === 'string' ? repObj.converter_id : null,
+      converter_version: typeof repObj.converter_version === 'string' ? repObj.converter_version : null,
+      degraded_reason: typeof repObj.degraded_reason === 'string' ? repObj.degraded_reason : null,
+    },
+    allowed_actions: allowedActions,
+    edit_capability: {
+      edit_mode: editMode as EditMode,
+      save_modes: saveModes,
+      max_edit_bytes: Number(editObj.max_edit_bytes ?? 0),
+      requires_cas: Boolean(editObj.requires_cas ?? true),
+      version_token: typeof editObj.version_token === 'string' ? editObj.version_token : null,
+      readonly_reason: typeof editObj.readonly_reason === 'string' ? editObj.readonly_reason : null,
+    },
+    inline_text: typeof obj.inline_text === 'string' ? obj.inline_text : null,
+    outline: Array.isArray(obj.outline)
+      ? (obj.outline as Array<{ title: string; level?: number; page?: number }>)
+      : [],
+    content_url: contentUrl,
+    download_url: downloadUrl,
+    pages_url_template:
+      typeof obj.pages_url_template === 'string' && obj.pages_url_template.startsWith('/api/tenant/')
+        ? obj.pages_url_template
+        : null,
+    sheets_url_template:
+      typeof obj.sheets_url_template === 'string' && obj.sheets_url_template.startsWith('/api/tenant/')
+        ? obj.sheets_url_template
+        : null,
+    poster_url:
+      typeof obj.poster_url === 'string' && obj.poster_url.startsWith('/api/tenant/')
+        ? obj.poster_url
+        : null,
+    job: (obj.job as PreviewJobDescriptor | null) ?? null,
+    policy_version: Number(obj.policy_version ?? 0),
+    session_generation: Number(obj.session_generation ?? 1),
+    capability_mode: String(obj.capability_mode ?? 'minimal_local'),
+    degraded_reason: typeof obj.degraded_reason === 'string' ? obj.degraded_reason : null,
+  };
+}
+
+/**
+ * Compute the effective isolation tier as the strictest intersection of server descriptor,
+ * browser capabilities (`credentialless` + dedicated cross-site HTTPS origin), and truncation guard.
+ * Renderers may only narrow privilege, never widen it.
+ */
+export function resolveEffectiveIsolationTier(
+  descriptor: PreviewDescriptor,
+  opts: {
+    hasDedicatedCrossSiteOrigin: boolean;
+    supportsCredentiallessIframe: boolean;
+  },
+): IsolationTier {
+  const { format, isolation_tier, truncated } = descriptor.representation;
+  // Truncated HTML/SVG MUST fall back to source-only trusted_ui
+  if (truncated && (format === 'html' || format === 'svg')) {
+    return 'trusted_ui';
+  }
+  if (isolation_tier === 'isolated_origin_iframe') {
+    if (
+      descriptor.allowed_actions.interactive_html &&
+      opts.hasDedicatedCrossSiteOrigin &&
+      opts.supportsCredentiallessIframe
+    ) {
+      return 'isolated_origin_iframe';
+    }
+    return 'static_sandbox_iframe';
+  }
+  return isolation_tier;
+}

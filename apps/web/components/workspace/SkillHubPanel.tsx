@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  Sparkles,
   Box,
   ArrowUpRight,
   Check,
@@ -23,7 +22,6 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@/components/ui/empty';
-import { Button } from '@/components/ui/button';
 
 function categoryIcon(category: SkillCategory) {
   switch (category) {
@@ -249,31 +247,65 @@ export function SkillLaunchpad({
           const active = skill.id === activeSkillId;
           const starter = skill.starterPrompts?.[0];
           const text = starter && resolveLocalizedText(starter, locale);
+          const desc = resolveLocalizedText(skill.description, locale);
+          const subtitle = text || desc;
+          const handleCardClick = () => {
+            if (text && canExecute) {
+              onRunStarterPrompt(skill, text);
+            } else {
+              onSelectSkill(skill);
+            }
+          };
           return (
-            <div key={skill.id} className={cn(
-              'min-w-0 rounded-xl border bg-card p-3 transition-colors hover:border-foreground/25',
-              index === skills.length - 1 && skills.length % 2 === 1 && '@[500px]:col-span-2',
-              active && 'border-foreground/50 ring-1 ring-foreground/10',
-            )}>
-              <Button variant="ghost" size="sm" type="button" onClick={() => onSelectSkill(skill)} aria-pressed={active}
-                title={resolveLocalizedText(skill.description, locale)}
-                className="h-auto w-full justify-start gap-2.5 px-0 text-left text-sm font-medium">
-                <span className={cn('inline-flex size-7 shrink-0 items-center justify-center rounded-lg border', categoryBadgeStyle(skill.category))}>
+            <button
+              key={skill.id}
+              type="button"
+              onClick={handleCardClick}
+              aria-pressed={active}
+              title={subtitle}
+              className={cn(
+                'group flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                index === skills.length - 1 && skills.length % 2 === 1 && '@[500px]:col-span-2',
+                active
+                  ? 'border-foreground/45 bg-accent/70 shadow-xs ring-1 ring-foreground/15'
+                  : 'border-border/80 bg-card/80 hover:border-foreground/25 hover:bg-accent/50 hover:shadow-xs',
+              )}
+            >
+              <div className="flex w-full items-center gap-2.5">
+                <span
+                  className={cn(
+                    'inline-flex size-7 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-[1.03]',
+                    categoryBadgeStyle(skill.category),
+                  )}
+                >
                   {categoryIcon(skill.category)}
                 </span>
-                <span className="truncate">{resolveLocalizedText(skill.name, locale)}</span>
-                {active && <Check className="size-3.5" />}
-                <span className="ml-auto font-mono text-xs font-normal text-muted-foreground">{skill.slashCommand}</span>
-              </Button>
-              {text && (
-                <Button variant="ghost" size="sm" type="button" disabled={!canExecute} onClick={() => onRunStarterPrompt(skill, text)}
-                  title={text}
-                  className="mt-1 w-full justify-between px-0 text-left text-muted-foreground has-[>svg]:px-0">
-                  <span className="truncate">{text}</span>
-                  <ArrowUpRight className="size-3.5 shrink-0" />
-                </Button>
+                <span className="truncate text-sm font-medium text-foreground">
+                  {resolveLocalizedText(skill.name, locale)}
+                </span>
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  <span className="font-mono text-xs text-muted-foreground">{skill.slashCommand}</span>
+                  {active && (
+                    <span className="inline-flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="size-2.5" strokeWidth={2.5} />
+                    </span>
+                  )}
+                </div>
+              </div>
+              {subtitle && (
+                <div className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="truncate transition-colors group-hover:text-foreground/85">{subtitle}</span>
+                  <ArrowUpRight
+                    className={cn(
+                      'size-3.5 shrink-0 transition-transform duration-150',
+                      active
+                        ? 'text-foreground'
+                        : 'text-muted-foreground/70 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground',
+                    )}
+                  />
+                </div>
               )}
-            </div>
+            </button>
           );
         })}
       </EmptyContent>

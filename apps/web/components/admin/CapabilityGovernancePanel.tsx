@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { SandboxInteractionPolicyCard } from '@/components/admin/SandboxInteractionPolicyCard';
 
 interface EntitlementDoc {
   tenant_id: string;
@@ -1376,6 +1377,10 @@ export function TenantSandboxConnectionsPanel({
         <Alert className="border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-200">
           <AlertDescription>{t('capabilities.sandboxDisabledBanner')}</AlertDescription>
         </Alert>
+      )}
+
+      {sandboxEnabled && (
+        <SandboxInteractionPolicyCard csrf={csrf} canManage={canManage} />
       )}
 
       {canManage && sandboxEnabled && (

@@ -47,7 +47,10 @@ ALLOWED_ACTION_KINDS = frozenset((
     'back',
     'switch_tab',
     'wait',
+    'screenshot',
 ))
+
+ALLOWED_SCREENSHOT_FORMATS = frozenset(('png', 'jpeg', 'webp'))
 
 ALLOWED_WAIT_CONDITIONS = frozenset((
     'content_changed',
@@ -173,6 +176,39 @@ def validate_browser_action_args(args: Dict[str, Any]) -> Dict[str, Any]:
             normalized['ref'] = _require_positive_int(act.get('ref'), 'sandbox-browser-invalid-ref')
     elif kind == 'back':
         pass
+    elif kind == 'screenshot':
+        from veronica.adapters.sandbox_boundary import normalize_sandbox_workspace_path
+        full_page = bool(act.get('full_page', False))
+        raw_path = str(act.get('output_path') or '/mnt/user-data/outputs/screenshot.png').strip()
+        norm_path = normalize_sandbox_workspace_path(
+            raw_path,
+            allowed_roots=('/mnt/user-data/outputs', '/mnt/user-data/workspace'),
+        )
+        raw_fmt = str(act.get('format') or '').strip().lower()
+        if not raw_fmt:
+            low_p = norm_path.lower()
+            if low_p.endswith('.webp'):
+                raw_fmt = 'webp'
+            elif low_p.endswith('.jpg') or low_p.endswith('.jpeg'):
+                raw_fmt = 'jpeg'
+            else:
+                raw_fmt = 'png'
+        if raw_fmt == 'jpg':
+            raw_fmt = 'jpeg'
+        if raw_fmt not in ALLOWED_SCREENSHOT_FORMATS:
+            raise ValueError(f'sandbox-browser-invalid-screenshot-format:{raw_fmt}')
+        try:
+            quality = max(40, min(int(act.get('quality', 88)), 95))
+        except (TypeError, ValueError) as exc:
+            raise ValueError('sandbox-browser-invalid-screenshot-quality') from exc
+        normalized.update({
+            'full_page': full_page,
+            'output_path': norm_path,
+            'format': raw_fmt,
+            'quality': quality,
+        })
+        if args.get('timeout_ms') is None:
+            timeout_ms = 20000
 
     return {
         'tab_id': tab_id,
@@ -195,10 +231,14 @@ def _require_positive_int(val: Any, err_code: str) -> int:
 # Self-contained container-side CDP driver (Python 3 stdlib only, zero external deps).
 _CONTAINER_CDP_DRIVER = r'''
 import base64
+import hashlib
 import json
+import math
 import os
+import shutil
 import socket
 import struct
+import subprocess
 import sys
 import time
 import urllib.request
@@ -461,6 +501,56 @@ def _activate_target(target):
         pass
 
 
+def _ensure_window_fills_desktop(cdp, target):
+    """Best-effort CDP window resize so visible Chromium fills the full X11 desktop (no right gray gap).
+
+    Strictly fail-safe: silently no-ops in headless mode or when Browser domain is unavailable.
+    """
+    tid = target.get("id")
+    if not tid:
+        return
+    try:
+        ver = _http_json("/json/version")
+        browser_ws = str(ver.get("webSocketDebuggerUrl") or "").strip()
+        if not browser_ws:
+            return
+        screen = cdp.eval_json(
+            "JSON.stringify({w:Math.round(window.screen&&window.screen.width||0),h:Math.round(window.screen&&window.screen.height||0)})",
+            timeout=1.5,
+        )
+        sw = int(screen.get("w") or 0)
+        sh = int(screen.get("h") or 0)
+        if sw < 640 or sh < 480 or sw > 4096 or sh > 2560:
+            return
+        bcdp = CdpSocket(browser_ws)
+        try:
+            win_info = bcdp.call("Browser.getWindowForTarget", {"targetId": tid}, timeout=1.5)
+            wid = win_info.get("windowId")
+            bounds = win_info.get("bounds") or {}
+            if not isinstance(wid, int):
+                return
+            cur_w = int(bounds.get("width") or 0)
+            cur_h = int(bounds.get("height") or 0)
+            cur_l = int(bounds.get("left") or 0)
+            cur_t = int(bounds.get("top") or 0)
+            if cur_w >= sw and cur_h >= sh and cur_l == 0 and cur_t == 0:
+                return
+            if str(bounds.get("windowState") or "") in ("maximized", "minimized", "fullscreen"):
+                try:
+                    bcdp.call("Browser.setWindowBounds", {"windowId": wid, "bounds": {"windowState": "normal"}}, timeout=1.5)
+                except Exception:
+                    pass
+            bcdp.call(
+                "Browser.setWindowBounds",
+                {"windowId": wid, "bounds": {"left": 0, "top": 0, "width": sw, "height": sh}},
+                timeout=1.5,
+            )
+        finally:
+            bcdp.close()
+    except Exception:
+        pass
+
+
 def _detect_captcha(url, title, visible_text):
     low_url = (url or "").lower()
     low_title = (title or "").lower()
@@ -550,9 +640,18 @@ SNAPSHOT_JS_TEMPLATE = r"""
   const snapId = "snap_" + store.seq + "_" + Date.now().toString(36).slice(-4);
   const now = Date.now();
 
+  const isDriverHudNode = (el) => {
+    if (!el) return false;
+    const ch = store._cursorHost;
+    const rh = store._rippleHost;
+    if (ch && (el === ch || (ch.contains && ch.contains(el)))) return true;
+    if (rh && (el === rh || (rh.contains && rh.contains(el)))) return true;
+    return false;
+  };
+
   const isVisible = (el) => {
     if (!el || !el.isConnected) return false;
-    if (el.closest && el.closest("#__vrn-visual-hud-host")) return false;
+    if (isDriverHudNode(el)) return false;
     const style = window.getComputedStyle(el);
     if (!style || style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity || "1") <= 0.02) {
       return false;
@@ -784,21 +883,18 @@ RESOLVE_REF_JS_TEMPLATE = r"""
   const cx = Math.max(4, Math.min((window.innerWidth || 1920) - 4, rect.left + rect.width / 2));
   const cy = Math.max(4, Math.min((window.innerHeight || 1080) - 4, rect.top + rect.height / 2));
 
-  // Hit-test occlusion check
+  // Hit-test occlusion check (excludes ONLY driver-owned Shadow DOM cursor/ripple node references)
   if (typeof document.elementsFromPoint === "function") {
-    const hits = document.elementsFromPoint(cx, cy).filter((h) => !h.closest || !h.closest("#__vrn-visual-hud-host"));
+    const ch = store._cursorHost;
+    const rh = store._rippleHost;
+    const isHud = (h) => Boolean((ch && (h === ch || (ch.contains && ch.contains(h)))) || (rh && (h === rh || (rh.contains && rh.contains(h)))));
+    const hits = document.elementsFromPoint(cx, cy).filter((h) => !isHud(h));
     if (hits.length > 0) {
       const top = hits[0];
       const sameFamily = top === el || el.contains(top) || (top.contains && top.contains(el));
       if (!sameFamily) {
         const label = (top.getAttribute && (top.getAttribute("role") || top.className)) || top.tagName || "";
-        // Allow transparent wrapper overlays covering links/inputs, block opaque modal blockers
-        const topStyle = window.getComputedStyle(top);
-        const bg = topStyle ? topStyle.backgroundColor : "";
-        const isOpaque = bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
-        if (isOpaque) {
-          return JSON.stringify({ ok: false, code: "ELEMENT_OCCLUDED", blocker: String(label).slice(0, 60) });
-        }
+        return JSON.stringify({ ok: false, code: "ELEMENT_OCCLUDED", blocker: String(label).slice(0, 60) });
       }
     }
   }
@@ -815,23 +911,126 @@ RESOLVE_REF_JS_TEMPLATE = r"""
 """
 
 
+AI_CURSOR_JS_TEMPLATE = r"""
+(() => {
+  const OP = __OP__;
+  const X = __X__;
+  const Y = __Y__;
+  const PRESSED = __PRESSED__;
+  const ROOT_KEY = "__vrnSnap";
+  try {
+    if (!window[ROOT_KEY] || typeof window[ROOT_KEY] !== "object") {
+      Object.defineProperty(window, ROOT_KEY, {
+        value: { seq: 0, rev: 0, order: [], byId: Object.create(null) },
+        writable: true,
+        configurable: true,
+        enumerable: false,
+      });
+    }
+    const store = window[ROOT_KEY];
+    if (OP === "hide") {
+      if (store._cursorHost && store._cursorHost.parentNode) {
+        store._cursorHost.parentNode.removeChild(store._cursorHost);
+      }
+      store._cursorHost = null;
+      return JSON.stringify({ ok: true });
+    }
+    if (OP === "get") {
+      const pos = store._cursorPos;
+      const vw = Math.round(window.innerWidth || 1280);
+      const vh = Math.round(window.innerHeight || 720);
+      return JSON.stringify({
+        ok: true,
+        has_pos: Boolean(pos && typeof pos.x === "number" && typeof pos.y === "number"),
+        x: pos ? Math.round(pos.x) : Math.round(vw * 0.5),
+        y: pos ? Math.round(pos.y) : Math.round(vh * 0.32),
+        vw,
+        vh,
+        focused: Boolean(document.hasFocus && document.hasFocus()),
+        sx: Math.round(window.screenX || window.screenLeft || 0),
+        sy: Math.round(window.screenY || window.screenTop || 0),
+        ow: Math.round(window.outerWidth || 0),
+        oh: Math.round(window.outerHeight || 0),
+        sw: Math.round((window.screen && window.screen.width) || 0),
+        sh: Math.round((window.screen && window.screen.height) || 0),
+      });
+    }
+    let host = store._cursorHost;
+    if (!host || !host.isConnected) {
+      host = document.createElement("div");
+      host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:fixed;inset:0;pointer-events:none!important;z-index:2147483647;contain:strict;";
+      const root = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = `
+        * { pointer-events: none !important; user-select: none !important; }
+        .ptr {
+          position: fixed; left: 0; top: 0; width: 24px; height: 24px;
+          will-change: transform;
+          transition: transform 28ms linear;
+          filter: drop-shadow(0 2px 5px rgba(0,0,0,0.45));
+        }
+        .ptr svg { width: 22px; height: 22px; display: block; transition: transform 90ms ease-out; transform-origin: 3px 3px; }
+        .ptr[data-pressed="1"] svg { transform: scale(0.84); }
+        .halo {
+          position: absolute; left: 1px; top: 1px; width: 12px; height: 12px;
+          border-radius: 9999px; transform: translate(-50%,-50%);
+          background: radial-gradient(circle, rgba(56,189,248,0.45) 0%, rgba(56,189,248,0) 70%);
+        }
+      `;
+      const ptr = document.createElement("div");
+      ptr.className = "ptr";
+      ptr.innerHTML = `<span class="halo"></span><svg viewBox="0 0 24 24" fill="none"><path d="M4.2 3.2L18.8 11.4L12.4 13.1L9.6 19.4L4.2 3.2Z" fill="#0f172a" stroke="#f8fafc" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+      root.appendChild(style);
+      root.appendChild(ptr);
+      document.documentElement.appendChild(host);
+      store._cursorHost = host;
+      store._cursorPtr = ptr;
+    }
+    const ptr = store._cursorPtr;
+    if (ptr) {
+      ptr.style.transform = `translate3d(${X}px, ${Y}px, 0)`;
+      ptr.setAttribute("data-pressed", PRESSED ? "1" : "0");
+    }
+    store._cursorPos = { x: X, y: Y };
+    return JSON.stringify({ ok: true });
+  } catch (e) {
+    return JSON.stringify({ ok: false });
+  }
+})()
+"""
+
+
 RIPPLE_JS_TEMPLATE = r"""
 (() => {
   const X = __X__;
   const Y = __Y__;
   const LABEL = __LABEL__;
+  const ROOT_KEY = "__vrnSnap";
   try {
-    let host = document.getElementById("__vrn-visual-hud-host");
-    if (!host) {
-      host = document.createElement("div");
-      host.id = "__vrn-visual-hud-host";
-      host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;contain:strict;";
-      document.documentElement.appendChild(host);
+    if (!window[ROOT_KEY] || typeof window[ROOT_KEY] !== "object") {
+      Object.defineProperty(window, ROOT_KEY, {
+        value: { seq: 0, rev: 0, order: [], byId: Object.create(null) },
+        writable: true,
+        configurable: true,
+        enumerable: false,
+      });
     }
-    const root = host.shadowRoot || host.attachShadow({ mode: "open" });
-    root.innerHTML = "";
+    const store = window[ROOT_KEY];
+    if (store._rippleTimer) {
+      try { window.clearTimeout(store._rippleTimer); } catch (e) {}
+      store._rippleTimer = null;
+    }
+    if (store._rippleHost && store._rippleHost.parentNode) {
+      store._rippleHost.parentNode.removeChild(store._rippleHost);
+    }
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;inset:0;pointer-events:none!important;z-index:2147483646;contain:strict;";
+    const root = host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = `
+      * { pointer-events: none !important; }
       @keyframes vrnPulse {
         0% { transform: translate(-50%,-50%) scale(0.45); opacity: 0.95; }
         100% { transform: translate(-50%,-50%) scale(1.9); opacity: 0; }
@@ -840,41 +1039,155 @@ RIPPLE_JS_TEMPLATE = r"""
         position: fixed; left: ${X}px; top: ${Y}px; width: 28px; height: 28px;
         border-radius: 9999px; border: 2.5px solid #38bdf8;
         background: rgba(56,189,248,0.18); box-shadow: 0 0 14px rgba(56,189,248,0.55);
-        pointer-events: none; animation: vrnPulse 480ms cubic-bezier(0.22,1,0.36,1) forwards;
-      }
-      .dot {
-        position: fixed; left: ${X}px; top: ${Y}px; width: 9px; height: 9px;
-        border-radius: 9999px; background: #38bdf8;
-        transform: translate(-50%,-50%); pointer-events: none;
+        animation: vrnPulse 480ms cubic-bezier(0.22,1,0.36,1) forwards;
       }
       .tag {
-        position: fixed; left: ${Math.min((window.innerWidth||1920)-180, Math.max(12, X+16))}px;
+        position: fixed; left: ${Math.min((window.innerWidth||1920)-180, Math.max(12, X+20))}px;
         top: ${Math.max(12, Y-14)}px; padding: 3px 8px; border-radius: 999px;
         background: rgba(15,23,42,0.88); color: #e2e8f0; border: 1px solid rgba(56,189,248,0.45);
         font: 500 11px/1.3 system-ui,-apple-system,sans-serif; white-space: nowrap;
-        pointer-events: none;
       }
     `;
     const ring = document.createElement("div");
     ring.className = "ring";
-    const dot = document.createElement("div");
-    dot.className = "dot";
     root.appendChild(style);
     root.appendChild(ring);
-    root.appendChild(dot);
     if (LABEL) {
       const tag = document.createElement("div");
       tag.className = "tag";
       tag.textContent = LABEL;
       root.appendChild(tag);
     }
-    window.setTimeout(() => {
-      try { if (host && host.parentNode) host.parentNode.removeChild(host); } catch (e) {}
+    document.documentElement.appendChild(host);
+    store._rippleHost = host;
+    store._rippleTimer = window.setTimeout(() => {
+      try {
+        if (store._rippleHost === host) store._rippleHost = null;
+        if (host.parentNode) host.parentNode.removeChild(host);
+      } catch (e) {}
     }, 520);
   } catch (e) {}
   return "ok";
 })()
 """
+
+
+def _normalize_interaction(raw):
+    cfg = raw if isinstance(raw, dict) else {}
+    vis = str(cfg.get("cursor_visibility") or "page").strip().lower()
+    if vis not in ("hidden", "page", "desktop_preferred"):
+        vis = "page"
+    mot = str(cfg.get("cursor_motion") or "smooth").strip().lower()
+    if mot not in ("instant", "smooth", "bezier"):
+        mot = "smooth"
+    cad = str(cfg.get("typing_cadence") or "chunked").strip().lower()
+    if cad not in ("instant", "chunked", "human"):
+        cad = "chunked"
+    scr = str(cfg.get("scroll_motion") or "smooth").strip().lower()
+    if scr not in ("instant", "smooth"):
+        scr = "smooth"
+    try:
+        pause_ms = max(0, min(500, int(cfg.get("pre_action_pause_ms", 0))))
+    except Exception:
+        pause_ms = 0
+    return {
+        "cursor_visibility": vis,
+        "cursor_motion": mot,
+        "click_feedback": bool(cfg.get("click_feedback", True)),
+        "typing_cadence": cad,
+        "scroll_motion": scr,
+        "pre_action_pause_ms": pause_ms,
+    }
+
+
+def _remaining_budget(deadline, reserve=1.6):
+    return max(0.0, deadline - time.monotonic() - reserve)
+
+
+def _cursor_eval(cdp, op, x=0, y=0, pressed=False, timeout=1.2):
+    try:
+        expr = (
+            AI_CURSOR_JS_TEMPLATE
+            .replace("__OP__", json.dumps(op))
+            .replace("__X__", str(int(x)))
+            .replace("__Y__", str(int(y)))
+            .replace("__PRESSED__", "true" if pressed else "false")
+        )
+        res = cdp.eval_json(expr, timeout=timeout)
+        return res if isinstance(res, dict) else {}
+    except Exception:
+        return {}
+
+
+_XDOTOOL_BIN = shutil.which("xdotool")
+
+
+def _compute_safe_x11_origin(meta):
+    """Return `(origin_x, origin_y, sw, sh)` if window is focused & viewport maps safely to X11 screen."""
+    if not _XDOTOOL_BIN or not os.environ.get("DISPLAY"):
+        return None
+    if not meta.get("focused"):
+        return None
+    sw = int(meta.get("sw") or 0)
+    sh = int(meta.get("sh") or 0)
+    vw = int(meta.get("vw") or 0)
+    vh = int(meta.get("vh") or 0)
+    ow = int(meta.get("ow") or 0)
+    oh = int(meta.get("oh") or 0)
+    sx = int(meta.get("sx") or 0)
+    sy = int(meta.get("sy") or 0)
+    if sw < 320 or sh < 240 or vw <= 0 or vh <= 0 or ow <= 0 or oh <= 0:
+        return None
+    if abs(ow - vw) > 64 or oh < vh or (oh - vh) > 220:
+        return None
+    chrome_top = max(0, oh - vh)
+    chrome_left = max(0, (ow - vw) // 2)
+    ox = sx + chrome_left
+    oy = sy + chrome_top
+    if ox < 0 or oy < 0 or ox + vw > sw + 16 or oy + vh > sh + 16:
+        return None
+    return (ox, oy, sw, sh)
+
+
+def _sync_x11_pointer_best_effort(x11_origin, vx, vy):
+    if not x11_origin or not _XDOTOOL_BIN:
+        return
+    ox, oy, sw, sh = x11_origin
+    tx = max(1, min(sw - 2, int(ox + vx)))
+    ty = max(1, min(sh - 2, int(oy + vy)))
+    try:
+        subprocess.run(
+            [_XDOTOOL_BIN, "mousemove", "--", str(tx), str(ty)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=0.12,
+            check=False,
+        )
+    except Exception:
+        pass
+
+
+def _verify_live_typing_target(cdp, timeout=1.5):
+    """Verify right before clear/type/submit that live activeElement is still editable and non-password."""
+    try:
+        info = cdp.eval_json(
+            'JSON.stringify((() => {'
+            'const el = document.activeElement;'
+            'if (!el || el === document.body || el === document.documentElement) return {ok:false,code:"FOCUS_LOST"};'
+            'const tag = (el.tagName || "").toLowerCase();'
+            'const t = tag === "input" ? String(el.type || "text").toLowerCase() : "";'
+            'if (t === "password") return {ok:false,code:"PASSWORD_FIELD_DETECTED"};'
+            'const ed = tag === "textarea" || el.isContentEditable || (tag === "input" && !["hidden","submit","button","checkbox","radio","file","image","reset"].includes(t));'
+            'if (!ed) return {ok:false,code:"FOCUS_LOST"};'
+            'return {ok:true};'
+            '})())',
+            timeout=timeout,
+        )
+        if not isinstance(info, dict) or not info.get("ok"):
+            return str((info or {}).get("code") or "FOCUS_LOST")
+        return None
+    except Exception:
+        return "FOCUS_LOST"
 
 
 def _take_snapshot(cdp, tab_id, scope="viewport", max_elements=80, max_chars=4000):
@@ -904,20 +1217,92 @@ def _show_ripple(cdp, x, y, label=""):
         pass
 
 
-def _smooth_move_and_click(cdp, x, y, label=""):
-    # Subtle visible cursor approach before clicking
-    sx = max(20, x - 90)
-    sy = max(20, y - 55)
-    for i in range(1, 5):
-        t = i / 4.0
-        mx = int(sx + (x - sx) * t)
-        my = int(sy + (y - sy) * t)
-        cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": mx, "y": my}, timeout=2.0)
-        time.sleep(0.03)
-    _show_ripple(cdp, x, y, label=label)
-    cdp.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1}, timeout=2.0)
-    time.sleep(0.04)
-    cdp.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1}, timeout=2.0)
+def _move_cursor_to_target(cdp, x, y, interaction, deadline):
+    """Move cursor smoothly according to policy within strict monotonic time budget."""
+    vis = interaction["cursor_visibility"]
+    motion = interaction["cursor_motion"]
+    if vis == "hidden":
+        _cursor_eval(cdp, "hide")
+        cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y}, timeout=min(1.5, max(0.3, _remaining_budget(deadline, 0.8))))
+        return
+
+    meta = _cursor_eval(cdp, "get")
+    x0 = int(meta.get("x") if meta.get("has_pos") else max(24, x - 140))
+    y0 = int(meta.get("y") if meta.get("has_pos") else max(24, y - 90))
+    x11_origin = _compute_safe_x11_origin(meta) if vis == "desktop_preferred" else None
+
+    dist = math.hypot(x - x0, y - y0)
+    avail = _remaining_budget(deadline)
+    if motion == "instant" or dist < 12 or avail < 0.4:
+        _cursor_eval(cdp, "move", x, y, pressed=False)
+        cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y}, timeout=1.5)
+        if x11_origin:
+            _sync_x11_pointer_best_effort(x11_origin, x, y)
+        return
+
+    max_glide_s = min(0.34, avail * 0.35)
+    steps = max(5, min(14 if motion == "bezier" else 10, int(dist / 65) + 4))
+    step_sleep = max(0.014, min(0.028, max_glide_s / steps))
+
+    # Gentle cubic Bezier control points perpendicular to travel vector for natural human arc
+    dx, dy = (x - x0), (y - y0)
+    if motion == "bezier" and dist > 25:
+        nx, ny = -dy / dist, dx / dist
+        arc = max(16.0, min(64.0, dist * 0.14))
+        if (x0 + y0) % 2 == 1:
+            arc = -arc
+        cx1 = x0 + dx * 0.32 + nx * arc
+        cy1 = y0 + dy * 0.32 + ny * arc
+        cx2 = x0 + dx * 0.72 + nx * (arc * 0.55)
+        cy2 = y0 + dy * 0.72 + ny * (arc * 0.55)
+    else:
+        cx1 = x0 + dx * 0.33
+        cy1 = y0 + dy * 0.33
+        cx2 = x0 + dx * 0.67
+        cy2 = y0 + dy * 0.67
+
+    vw = max(320, int(meta.get("vw") or 1920))
+    vh = max(240, int(meta.get("vh") or 1080))
+    glide_start = time.monotonic()
+
+    for i in range(1, steps + 1):
+        if time.monotonic() - glide_start >= max_glide_s and i < steps:
+            t = 1.0
+        else:
+            raw_t = i / float(steps)
+            # Ease-out cubic: natural deceleration into target
+            t = 1.0 - ((1.0 - raw_t) ** 3)
+        u = 1.0 - t
+        bx = (u ** 3) * x0 + 3 * (u ** 2) * t * cx1 + 3 * u * (t ** 2) * cx2 + (t ** 3) * x
+        by = (u ** 3) * y0 + 3 * (u ** 2) * t * cy1 + 3 * u * (t ** 2) * cy2 + (t ** 3) * y
+        mx = max(2, min(vw - 2, int(round(bx))))
+        my = max(2, min(vh - 2, int(round(by))))
+        _cursor_eval(cdp, "move", mx, my, pressed=False)
+        cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": mx, "y": my}, timeout=1.2)
+        if x11_origin and (i == steps or i % 3 == 0):
+            _sync_x11_pointer_best_effort(x11_origin, mx, my)
+        if i < steps:
+            if _remaining_budget(deadline) < 0.25:
+                break
+            time.sleep(step_sleep)
+
+    _cursor_eval(cdp, "move", x, y, pressed=False)
+    cdp.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y}, timeout=1.2)
+    if x11_origin:
+        _sync_x11_pointer_best_effort(x11_origin, x, y)
+
+
+def _perform_click(cdp, x, y, interaction, label=""):
+    vis = interaction["cursor_visibility"]
+    if vis != "hidden":
+        _cursor_eval(cdp, "move", x, y, pressed=True)
+    if interaction["click_feedback"]:
+        _show_ripple(cdp, x, y, label=label)
+    cdp.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1}, timeout=1.8)
+    time.sleep(0.035)
+    cdp.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1}, timeout=1.8)
+    if vis != "hidden":
+        _cursor_eval(cdp, "move", x, y, pressed=False)
 
 
 def _wait_content_settle(cdp, prev_url="", prev_text_len=0, expected_host="", max_wait=6.0, min_wait=0.6):
@@ -978,6 +1363,7 @@ def _run_op(req):
         tab_id = _tab_id_for_target(target)
         cdp = CdpSocket(target["webSocketDebuggerUrl"])
         try:
+            _ensure_window_fills_desktop(cdp, target)
             prev_url = str(target.get("url") or "")
             expected_host = ""
             try:
@@ -1086,6 +1472,9 @@ def _run_op(req):
         _activate_target(target)
         tab_id = _tab_id_for_target(target)
         snap_id = req.get("snapshot_id") or ""
+        interaction = _normalize_interaction(req.get("interaction"))
+        action_timeout_s = max(4.0, min(float(req.get("timeout_ms") or 12000) / 1000.0, 18.0))
+        deadline = time.monotonic() + action_timeout_s
         cdp = CdpSocket(target["webSocketDebuggerUrl"])
         try:
             # Fail-closed pre-action gate check before performing clicks, typing, or key presses
@@ -1116,7 +1505,7 @@ def _run_op(req):
                     .replace("__REF_NUM__", str(int(action["ref"])))
                     .replace("__REQUIRE_EDITABLE__", "true" if kind == "type" else "false")
                 )
-                resolved = cdp.eval_json(resolve_expr, timeout=4.0)
+                resolved = cdp.eval_json(resolve_expr, timeout=3.0)
                 if not isinstance(resolved, dict) or not resolved.get("ok"):
                     code = (resolved or {}).get("code") if isinstance(resolved, dict) else "ELEMENT_NOT_FOUND"
                     snap = _take_snapshot(cdp, tab_id)
@@ -1133,44 +1522,180 @@ def _run_op(req):
                         },
                     }
                 if kind == "type" and resolved.get("is_password"):
-                    snap = _take_snapshot(cdp, tab_id, scope="viewport", max_elements=60, max_chars=2400)
                     return {
                         "ok": False,
                         "status": "blocked",
                         "effect": "none",
                         "tab_id": tab_id,
-                        "snapshot": snap,
                         "error": {"code": "AUTH_REQUIRED", "retryable": False, "recovery": "human_takeover"},
                     }
                 x, y = int(resolved["x"]), int(resolved["y"])
+
+                # Step 1: Glide visible AI cursor toward target + optional pre-action hover pause
+                _move_cursor_to_target(cdp, x, y, interaction, deadline)
+                pause_ms = interaction["pre_action_pause_ms"]
+                if pause_ms > 0 and _remaining_budget(deadline) > (pause_ms / 1000.0) + 0.5:
+                    time.sleep(pause_ms / 1000.0)
+
+                # Step 2 (P0): Re-verify page gate + target hit-test right before clicking (prevents clickjacking/modal swap during glide)
+                post_glide_gate = _precheck_page_gate(cdp)
+                if post_glide_gate:
+                    err_resp = {
+                        "ok": False,
+                        "status": "blocked",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": post_glide_gate, "retryable": False, "recovery": "human_takeover"},
+                    }
+                    if kind != "type":
+                        err_resp["snapshot"] = _take_snapshot(cdp, tab_id, scope="viewport", max_elements=60, max_chars=2400)
+                    return err_resp
+
+                recheck = cdp.eval_json(resolve_expr, timeout=2.0)
+                if not isinstance(recheck, dict) or not recheck.get("ok"):
+                    code = (recheck or {}).get("code") if isinstance(recheck, dict) else "ELEMENT_NOT_FOUND"
+                    err_resp = {
+                        "ok": False,
+                        "status": "failed",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {
+                            "code": code,
+                            "retryable": code in ("STALE_SNAPSHOT", "ELEMENT_NOT_FOUND"),
+                            "recovery": "refresh_snapshot",
+                        },
+                    }
+                    if kind != "type":
+                        err_resp["snapshot"] = _take_snapshot(cdp, tab_id)
+                    return err_resp
+                if kind == "type" and recheck.get("is_password"):
+                    return {
+                        "ok": False,
+                        "status": "blocked",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": "AUTH_REQUIRED", "retryable": False, "recovery": "human_takeover"},
+                    }
+                x, y = int(recheck["x"]), int(recheck["y"])
+
                 if kind == "click":
-                    _smooth_move_and_click(cdp, x, y, label=f"点击 {str(resolved.get('name') or '')[:18]}")
-                    _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=3.5, min_wait=0.55)
+                    _perform_click(cdp, x, y, interaction, label=f"点击 {str(recheck.get('name') or '')[:18]}")
+                    settle_budget = min(3.5, max(0.4, _remaining_budget(deadline, 1.2)))
+                    _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=settle_budget, min_wait=min(0.55, settle_budget))
                 else:
-                    _smooth_move_and_click(cdp, x, y, label="输入内容")
-                    time.sleep(0.08)
+                    _perform_click(cdp, x, y, interaction, label="输入内容")
+                    time.sleep(0.06)
+
+                    # P0: Verify live activeElement is editable & non-password before modifying value
+                    focus_err = _verify_live_typing_target(cdp)
+                    if focus_err:
+                        code = "AUTH_REQUIRED" if focus_err == "PASSWORD_FIELD_DETECTED" else focus_err
+                        return {
+                            "ok": False,
+                            "status": "blocked" if code == "AUTH_REQUIRED" else "failed",
+                            "effect": "none",
+                            "tab_id": tab_id,
+                            "error": {
+                                "code": code,
+                                "retryable": False,
+                                "recovery": "human_takeover" if code == "AUTH_REQUIRED" else "refresh_snapshot",
+                            },
+                        }
+
+                    partial_write = False
                     if action.get("mode", "replace") == "replace":
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "a", "code": "KeyA", "modifiers": 2, "windowsVirtualKeyCode": 65}, timeout=2.0)
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "a", "code": "KeyA", "modifiers": 2, "windowsVirtualKeyCode": 65}, timeout=2.0)
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8}, timeout=2.0)
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8}, timeout=2.0)
+                        partial_write = True
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "a", "code": "KeyA", "modifiers": 2, "windowsVirtualKeyCode": 65}, timeout=1.5)
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "a", "code": "KeyA", "modifiers": 2, "windowsVirtualKeyCode": 65}, timeout=1.5)
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8}, timeout=1.5)
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Backspace", "code": "Backspace", "windowsVirtualKeyCode": 8}, timeout=1.5)
+
                     text = str(action["text"])
-                    # Chunked Input.insertText so user watches real typing smoothly (~250..500ms total)
+                    cadence = interaction["typing_cadence"]
                     chars = list(text)
-                    chunk_size = max(1, (len(chars) + 11) // 12)
-                    delay = min(0.042, 0.45 / max(1, (len(chars) + chunk_size - 1) // chunk_size))
-                    for i in range(0, len(chars), chunk_size):
-                        piece = "".join(chars[i:i + chunk_size])
-                        cdp.call("Input.insertText", {"text": piece}, timeout=3.0)
-                        if i + chunk_size < len(chars):
-                            time.sleep(delay)
-                    if action.get("submit") == "enter":
-                        time.sleep(0.12)
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}, timeout=2.0)
-                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}, timeout=2.0)
-                        _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=4.0, min_wait=0.65)
+                    if cadence == "instant" or len(chars) <= 1 or _remaining_budget(deadline) < 0.7:
+                        pieces = [text] if text else []
+                        chunk_delay = 0.0
+                    elif cadence == "human":
+                        max_chunks = min(14, max(2, len(chars)))
+                        chunk_size = max(1, (len(chars) + max_chunks - 1) // max_chunks)
+                        pieces = ["".join(chars[i:i + chunk_size]) for i in range(0, len(chars), chunk_size)]
+                        max_type_s = min(0.62, max(0.12, _remaining_budget(deadline) * 0.35))
+                        chunk_delay = min(0.055, max_type_s / max(1, len(pieces)))
                     else:
-                        time.sleep(0.25)
+                        max_chunks = min(10, max(2, len(chars)))
+                        chunk_size = max(1, (len(chars) + max_chunks - 1) // max_chunks)
+                        pieces = ["".join(chars[i:i + chunk_size]) for i in range(0, len(chars), chunk_size)]
+                        max_type_s = min(0.38, max(0.08, _remaining_budget(deadline) * 0.25))
+                        chunk_delay = min(0.036, max_type_s / max(1, len(pieces)))
+
+                    for idx_p, piece in enumerate(pieces):
+                        if idx_p > 0:
+                            if _remaining_budget(deadline) < 0.45:
+                                return {
+                                    "ok": False,
+                                    "status": "failed",
+                                    "effect": "partial",
+                                    "partial_write": True,
+                                    "tab_id": tab_id,
+                                    "error": {"code": "ACTION_TIMEOUT", "retryable": False, "recovery": "refresh_snapshot"},
+                                }
+                            mid_gate = _precheck_page_gate(cdp)
+                            if mid_gate:
+                                return {
+                                    "ok": False,
+                                    "status": "blocked",
+                                    "effect": "partial",
+                                    "partial_write": True,
+                                    "tab_id": tab_id,
+                                    "error": {"code": mid_gate, "retryable": False, "recovery": "human_takeover"},
+                                }
+                            mid_focus = _verify_live_typing_target(cdp)
+                            if mid_focus:
+                                code = "AUTH_REQUIRED" if mid_focus == "PASSWORD_FIELD_DETECTED" else mid_focus
+                                return {
+                                    "ok": False,
+                                    "status": "blocked" if code == "AUTH_REQUIRED" else "failed",
+                                    "effect": "partial",
+                                    "partial_write": True,
+                                    "tab_id": tab_id,
+                                    "error": {
+                                        "code": code,
+                                        "retryable": False,
+                                        "recovery": "human_takeover" if code == "AUTH_REQUIRED" else "refresh_snapshot",
+                                    },
+                                }
+                        partial_write = True
+                        cdp.call("Input.insertText", {"text": piece}, timeout=min(2.0, max(0.5, _remaining_budget(deadline, 0.8))))
+                        if chunk_delay > 0 and idx_p + 1 < len(pieces):
+                            time.sleep(chunk_delay)
+
+                    if action.get("submit") == "enter":
+                        pre_enter_gate = _precheck_page_gate(cdp)
+                        pre_enter_focus = _verify_live_typing_target(cdp)
+                        if pre_enter_gate or pre_enter_focus:
+                            code = pre_enter_gate or ("AUTH_REQUIRED" if pre_enter_focus == "PASSWORD_FIELD_DETECTED" else pre_enter_focus)
+                            return {
+                                "ok": False,
+                                "status": "blocked" if code in ("CAPTCHA_REQUIRED", "AUTH_REQUIRED") else "failed",
+                                "effect": "partial" if partial_write else "none",
+                                "partial_write": partial_write,
+                                "tab_id": tab_id,
+                                "error": {
+                                    "code": code,
+                                    "retryable": False,
+                                    "recovery": "human_takeover" if code in ("CAPTCHA_REQUIRED", "AUTH_REQUIRED") else "refresh_snapshot",
+                                },
+                            }
+                        if cadence != "instant" and _remaining_budget(deadline) > 0.5:
+                            time.sleep(0.09)
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}, timeout=1.5)
+                        cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13}, timeout=1.5)
+                        settle_budget = min(4.0, max(0.5, _remaining_budget(deadline, 1.2)))
+                        _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=settle_budget, min_wait=min(0.6, settle_budget))
+                    else:
+                        if cadence != "instant" and _remaining_budget(deadline) > 0.4:
+                            time.sleep(0.18)
 
             elif kind == "press":
                 key = action["key"]
@@ -1181,13 +1706,14 @@ def _run_op(req):
                 vk = vk_map.get(key, 0)
                 cdp.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": key, "code": key, "windowsVirtualKeyCode": vk}, timeout=2.0)
                 cdp.call("Input.dispatchKeyEvent", {"type": "keyUp", "key": key, "code": key, "windowsVirtualKeyCode": vk}, timeout=2.0)
-                _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=3.0, min_wait=0.4)
+                settle_budget = min(3.0, max(0.3, _remaining_budget(deadline, 1.0)))
+                _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=settle_budget, min_wait=min(0.35, settle_budget))
 
             elif kind == "scroll":
                 direction = action.get("direction", "down")
                 distance = int(action.get("distance", 680))
                 sign = 1 if direction == "down" else -1
-                sx, sy = 960, 540
+                sx, sy = 640, 420
                 if action.get("ref") is not None:
                     resolve_expr = (
                         RESOLVE_REF_JS_TEMPLATE
@@ -1195,19 +1721,31 @@ def _run_op(req):
                         .replace("__REF_NUM__", str(int(action["ref"])))
                         .replace("__REQUIRE_EDITABLE__", "false")
                     )
-                    res_ref = cdp.eval_json(resolve_expr, timeout=3.0)
+                    res_ref = cdp.eval_json(resolve_expr, timeout=2.5)
                     if isinstance(res_ref, dict) and res_ref.get("ok"):
                         sx, sy = int(res_ref["x"]), int(res_ref["y"])
-                steps = 5
-                step_dy = int(round((distance * sign) / steps))
-                for _ in range(steps):
+                if interaction["scroll_motion"] == "instant" or _remaining_budget(deadline) < 0.5:
                     cdp.call(
                         "Input.dispatchMouseEvent",
-                        {"type": "mouseWheel", "x": sx, "y": sy, "deltaX": 0, "deltaY": step_dy},
-                        timeout=2.0,
+                        {"type": "mouseWheel", "x": sx, "y": sy, "deltaX": 0, "deltaY": int(distance * sign)},
+                        timeout=1.8,
                     )
-                    time.sleep(0.055)
-                time.sleep(0.2)
+                else:
+                    steps = 6
+                    weights = (0.12, 0.22, 0.24, 0.20, 0.14, 0.08)
+                    sent = 0
+                    for idx_s, w in enumerate(weights):
+                        dy_step = int(round(distance * sign * w)) if idx_s < steps - 1 else (distance * sign - sent)
+                        sent += dy_step
+                        cdp.call(
+                            "Input.dispatchMouseEvent",
+                            {"type": "mouseWheel", "x": sx, "y": sy, "deltaX": 0, "deltaY": dy_step},
+                            timeout=1.5,
+                        )
+                        if idx_s + 1 < steps and _remaining_budget(deadline) > 0.35:
+                            time.sleep(0.045)
+                    if _remaining_budget(deadline) > 0.3:
+                        time.sleep(0.14)
 
             elif kind == "extract":
                 max_chars = int(action.get("max_chars", 4000))
@@ -1241,6 +1779,180 @@ def _run_op(req):
 
             elif kind == "wait":
                 _wait_content_settle(cdp, prev_url=prev_url, prev_text_len=prev_len, max_wait=3.5, min_wait=0.6)
+
+            elif kind == "screenshot":
+                pre_gate = _precheck_page_gate(cdp)
+                if pre_gate:
+                    return {
+                        "ok": False,
+                        "status": "blocked",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": pre_gate, "retryable": False, "recovery": "human_takeover"},
+                    }
+                full_page = bool(action.get("full_page", False))
+                fmt = str(action.get("format") or "png").strip().lower()
+                if fmt not in ("png", "jpeg", "webp"):
+                    fmt = "png"
+                quality = max(40, min(int(action.get("quality", 88)), 95))
+                out_path = str(action.get("output_path") or "/mnt/user-data/outputs/screenshot.png").strip()
+                allowed_prefixes = ("/mnt/user-data/outputs/", "/mnt/user-data/workspace/")
+                norm_out = os.path.normpath(out_path)
+                if not any(norm_out.startswith(p) for p in allowed_prefixes) or "\x00" in norm_out:
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": "INVALID_OUTPUT_PATH", "retryable": False},
+                    }
+                # Hide transient AI cursor/ripple so the saved deliverable screenshot is clean
+                _cursor_eval(cdp, "hide")
+                width_px = 1440
+                height_px = 900
+                cap_params = {"format": fmt, "fromSurface": True}
+                if fmt in ("jpeg", "webp"):
+                    cap_params["quality"] = quality
+                if full_page:
+                    # Sweep viewport to trigger lazy-loaded sections/images, wait boundedly for fonts & images, then reset to top
+                    try:
+                        dims = cdp.eval_json(
+                            'JSON.stringify({w:Math.max(document.documentElement.scrollWidth||0,window.innerWidth||1280),'
+                            'h:Math.max(document.documentElement.scrollHeight||0,document.body?document.body.scrollHeight:0,window.innerHeight||720),'
+                            'vh:window.innerHeight||720})',
+                            timeout=2.0,
+                        ) or {}
+                        total_h = min(16000, max(200, int(dims.get("h") or 900)))
+                        vh = max(200, int(dims.get("vh") or 720))
+                        if total_h > vh + 120:
+                            hops = min(10, max(2, total_h // max(400, vh)))
+                            for hi in range(1, hops + 1):
+                                y_pos = int((total_h - vh) * (hi / float(hops)))
+                                cdp.call("Runtime.evaluate", {"expression": f"window.scrollTo(0,{y_pos})"}, timeout=1.5)
+                                time.sleep(0.18)
+                            cdp.call("Runtime.evaluate", {"expression": "window.scrollTo(0,0)"}, timeout=1.5)
+                        cdp.call(
+                            "Runtime.evaluate",
+                            {
+                                "expression": (
+                                    "(async()=>{"
+                                    "const wait=(ms)=>new Promise(r=>setTimeout(r,ms));"
+                                    "const tasks=[];"
+                                    "if(document.fonts&&document.fonts.ready){tasks.push(document.fonts.ready.catch(()=>{}));}"
+                                    "for(const img of Array.from(document.querySelectorAll('img')).slice(0,120)){"
+                                    "  if(!img.complete&&img.src){"
+                                    "    tasks.push(new Promise(r=>{img.addEventListener('load',r,{once:true});img.addEventListener('error',r,{once:true});}));"
+                                    "  }"
+                                    "}"
+                                    "await Promise.race([Promise.all(tasks),wait(1600)]);"
+                                    "return true;"
+                                    "})()"
+                                ),
+                                "awaitPromise": True,
+                            },
+                            timeout=2.5,
+                        )
+                        time.sleep(0.15)
+                    except Exception:
+                        pass
+                    metrics = cdp.call("Page.getLayoutMetrics", timeout=3.0)
+                    css_size = metrics.get("cssContentSize") or metrics.get("contentSize") or {}
+                    width_px = max(320, min(2560, int(round(float(css_size.get("width") or 1280)))))
+                    height_px = max(200, min(16000, int(round(float(css_size.get("height") or 720)))))
+                    cap_params["captureBeyondViewport"] = True
+                    cap_params["clip"] = {
+                        "x": 0,
+                        "y": 0,
+                        "width": width_px,
+                        "height": height_px,
+                        "scale": 1,
+                    }
+                else:
+                    try:
+                        vdims = cdp.eval_json(
+                            'JSON.stringify({w:window.innerWidth||1280,h:window.innerHeight||720})',
+                            timeout=1.5,
+                        ) or {}
+                        width_px = max(200, int(vdims.get("w") or 1280))
+                        height_px = max(200, int(vdims.get("h") or 720))
+                    except Exception:
+                        pass
+
+                media_status = None
+                try:
+                    ms = cdp.eval_json(
+                        "JSON.stringify((()=>{"
+                        "const isVis=(el)=>{const s=getComputedStyle(el);if(s.display==='none'||s.visibility==='hidden'||parseFloat(s.opacity||'1')<=0.02)return false;const r=el.getBoundingClientRect();return r.width>=24&&r.height>=24;};"
+                        "let bi=0,uv=0;"
+                        "for(const img of document.querySelectorAll('img')){if(isVis(img)&&img.complete&&img.naturalWidth===0)bi++;}"
+                        "for(const v of document.querySelectorAll('video')){if(isVis(v)&&(v.error||v.readyState<2||v.videoWidth===0))uv++;}"
+                        "return {broken_images:bi,unrendered_videos:uv};"
+                        "})())",
+                        timeout=1.5,
+                    ) or {}
+                    bi = int(ms.get("broken_images") or 0)
+                    uv = int(ms.get("unrendered_videos") or 0)
+                    if bi > 0 or uv > 0:
+                        media_status = {"broken_images": bi, "unrendered_videos": uv}
+                except Exception:
+                    pass
+
+                cap_res = cdp.call("Page.captureScreenshot", cap_params, timeout=12.0)
+                raw_b64 = str(cap_res.get("data") or "")
+                if not raw_b64:
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": "SCREENSHOT_EMPTY", "retryable": True},
+                    }
+                img_bytes = base64.b64decode(raw_b64)
+                if len(img_bytes) > 14 * 1024 * 1024:
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": "SCREENSHOT_TOO_LARGE", "retryable": False},
+                    }
+                parent_dir = os.path.dirname(norm_out)
+                os.makedirs(parent_dir, exist_ok=True)
+                real_parent = os.path.realpath(parent_dir)
+                allowed_real_roots = (os.path.realpath("/mnt/user-data/outputs"), os.path.realpath("/mnt/user-data/workspace"))
+                if not any(real_parent == r or real_parent.startswith(r + os.sep) for r in allowed_real_roots):
+                    return {
+                        "ok": False,
+                        "status": "failed",
+                        "effect": "none",
+                        "tab_id": tab_id,
+                        "error": {"code": "INVALID_OUTPUT_PATH", "retryable": False},
+                    }
+                tmp_out = f"{norm_out}.tmp.{os.getpid()}"
+                with open(tmp_out, "wb") as fh:
+                    fh.write(img_bytes)
+                os.replace(tmp_out, norm_out)
+                sha256_hex = hashlib.sha256(img_bytes).hexdigest()
+                snap = _take_snapshot(cdp, tab_id, scope="viewport", max_elements=40, max_chars=2000)
+                shot_info = {
+                    "path": norm_out,
+                    "format": fmt,
+                    "full_page": full_page,
+                    "width": width_px,
+                    "height": height_px,
+                    "byte_length": len(img_bytes),
+                    "sha256": sha256_hex,
+                }
+                if media_status is not None:
+                    shot_info["media_status"] = media_status
+                return {
+                    "ok": True,
+                    "status": "succeeded",
+                    "effect": "observed",
+                    "tab_id": tab_id,
+                    "screenshot": shot_info,
+                    "snapshot": snap,
+                }
 
             # Detect newly opened tabs (e.g. target="_blank" links on Baidu search results!)
             after_pages = _list_page_targets()

@@ -24,6 +24,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { MarkdownMessage } from '@/components/workspace/MarkdownMessage';
 import { MonacoCodeView } from '@/components/workspace/MonacoCodeView';
+import { PreviewHost } from '@/components/preview/PreviewHost';
+import { resolvePreviewDescriptor } from '@/lib/preview/api';
+import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import {
@@ -52,11 +55,20 @@ export interface PreviewableSandboxFile {
 
 interface FilePreviewPaneProps {
   file: PreviewableSandboxFile;
+  /** Optional session ID enabling the unified server-governed PreviewHost (CAS edit, Office/PDF/Media). */
+  sessionId?: string;
+  /** Authenticated tenant ID for cross-storage Save-As targets. */
+  tenantId?: string;
+  csrfToken?: string;
   canEdit: boolean;
   onSaveContent: (path: string, nextContent: string) => Promise<{ ok: boolean; error?: string }>;
   onDownload: () => void;
   onClose: () => void;
   formatBytes: (n: number) => string;
+  /** Flush workbench mode (no outer rounded border/shadow) for VS Code split explorer layout. */
+  borderless?: boolean;
+  /** Optional leading toolbar slot (e.g. sidebar toggle button). */
+  leadingSlot?: React.ReactNode;
 }
 
 function FileKindIcon({ kind }: { kind: FilePreviewKind }) {
@@ -77,17 +89,61 @@ function FileKindIcon({ kind }: { kind: FilePreviewKind }) {
 
 export function FilePreviewPane({
   file,
+  sessionId,
+  tenantId,
+  csrfToken,
   canEdit,
   onSaveContent,
   onDownload,
   onClose,
   formatBytes,
+  borderless = false,
+  leadingSlot,
 }: FilePreviewPaneProps) {
   const { t } = useI18n();
+  const [unifiedStatus, setUnifiedStatus] = useState<'idle' | 'loading' | 'ready' | 'error' | 'fallback'>(
+    sessionId ? 'loading' : 'fallback',
+  );
+  const [unifiedDescriptor, setUnifiedDescriptor] = useState<PreviewDescriptor | null>(null);
+  const [unifiedDeniedError, setUnifiedDeniedError] = useState<string | null>(null);
   const filename = useMemo(() => getFileBasename(file.path), [file.path]);
   const ext = useMemo(() => getFileExtension(file.path), [file.path]);
   const kind = useMemo(() => detectFilePreviewKind(file.path, file.is_text), [file.path, file.is_text]);
   const monacoLang = useMemo(() => detectMonacoLanguage(file.path), [file.path]);
+
+  // Prefer server-governed unified PreviewHost when sessionId is provided (handles PDF/Office/Media/CAS edit)
+  useEffect(() => {
+    setUnifiedDescriptor(null);
+    setUnifiedDeniedError(null);
+    if (!sessionId || !file.path) {
+      setUnifiedStatus('fallback');
+      return;
+    }
+    // NEW-P1-07: Never show legacy preview while unified authorization is in flight
+    setUnifiedStatus('loading');
+    const ctrl = new AbortController();
+    void resolvePreviewDescriptor(
+      { kind: 'sandbox_file', session_id: sessionId, path: file.path },
+      { csrfToken, signal: ctrl.signal },
+    ).then((res) => {
+      if (ctrl.signal.aborted) return;
+      if (res.ok) {
+        setUnifiedDescriptor(res.descriptor);
+        setUnifiedDeniedError(null);
+        setUnifiedStatus('ready');
+      } else if (res.status === 501) {
+        // NEW-P1-07: Only fall back when unified preview endpoint is explicitly unimplemented (501), never on 404 resource-not-found
+        setUnifiedDescriptor(null);
+        setUnifiedStatus('fallback');
+      } else {
+        // P1-02 / NEW-P1-07: Never silently fall back to legacy renderer on auth/policy/erasure/server errors
+        setUnifiedDescriptor(null);
+        setUnifiedDeniedError(res.error || `preview-denied-${res.status}`);
+        setUnifiedStatus('error');
+      }
+    });
+    return () => ctrl.abort();
+  }, [sessionId, file.path, file.size, csrfToken]);
 
   const isBinaryMediaKind = kind === 'image' || kind === 'pdf' || kind === 'binary';
   const hasRenderedPreview =
@@ -117,17 +173,14 @@ export function FilePreviewPane({
     setCsvQuery('');
   }, [file.path, textContent, hasRenderedPreview]);
 
-  // Manage safe Blob URL lifecycle for raster images, SVG (<img />), and PDF (<iframe />)
+  // Manage safe Blob URL lifecycle for raster images and SVG (<img />) only.
+  // Never mount raw untrusted PDF blobs into an unisolated iframe.
   useEffect(() => {
-    if (kind !== 'image' && kind !== 'svg' && kind !== 'pdf') {
+    if (kind !== 'image' && kind !== 'svg') {
       setBlobUrl(null);
       return;
     }
     if (!file.content_base64) {
-      setBlobUrl(null);
-      return;
-    }
-    if (kind === 'pdf' && file.truncated) {
       setBlobUrl(null);
       return;
     }
@@ -145,7 +198,7 @@ export function FilePreviewPane({
       setBlobUrl(null);
       return undefined;
     }
-  }, [file.path, file.content_base64, file.truncated, kind]);
+  }, [file.path, file.content_base64, kind]);
 
   const draftBytes = useMemo(() => (editing ? utf8ByteLength(draft) : 0), [editing, draft]);
   const draftTooLarge = editing && draftBytes > MAX_EDITABLE_FILE_BYTES;
@@ -218,15 +271,72 @@ export function FilePreviewPane({
   const showingMonaco =
     !isBinaryMediaKind && file.is_text && file.content !== null && (kind === 'code' || viewMode === 'source' || editing);
 
+  if (unifiedStatus === 'loading') {
+    return (
+      <div
+        data-testid="sandbox-file-preview-loading"
+        className={cn(
+          'flex min-h-0 flex-1 items-center justify-center gap-2 bg-card p-6 text-xs text-muted-foreground',
+          !borderless && 'rounded-xl border shadow-xs',
+        )}
+      >
+        <Loader2 className="size-4 animate-spin" />
+        <span>{t('common.loading')}</span>
+      </div>
+    );
+  }
+
+  if (unifiedStatus === 'error' || unifiedDeniedError) {
+    return (
+      <div
+        data-testid="sandbox-file-preview-denied"
+        className={cn(
+          'flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-card p-6 text-center text-xs text-destructive',
+          !borderless && 'rounded-xl border shadow-xs',
+        )}
+      >
+        <AlertTriangle className="size-5 shrink-0" />
+        <span className="font-mono">{unifiedDeniedError || 'preview-unavailable'}</span>
+      </div>
+    );
+  }
+
+  if (unifiedStatus === 'ready' && unifiedDescriptor) {
+    return (
+      <PreviewHost
+        descriptor={unifiedDescriptor}
+        csrfToken={csrfToken}
+        tenantId={tenantId}
+        sessionId={sessionId}
+        onDescriptorUpdated={setUnifiedDescriptor}
+        onRefreshDescriptor={async () => {
+          if (!sessionId) return;
+          const res = await resolvePreviewDescriptor(
+            { kind: 'sandbox_file', session_id: sessionId, path: file.path },
+            { csrfToken },
+          );
+          if (res.ok) setUnifiedDescriptor(res.descriptor);
+        }}
+        onClose={onClose}
+        borderless={borderless}
+        leadingSlot={leadingSlot}
+      />
+    );
+  }
+
   return (
     <div
       data-testid="sandbox-file-preview-pane"
       data-preview-kind={kind}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card text-foreground shadow-xs"
+      className={cn(
+        'flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground',
+        !borderless && 'rounded-xl border shadow-xs',
+      )}
     >
       {/* Preview Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b bg-muted/40 px-2.5 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border/60 bg-muted/30 px-2.5 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
+          {leadingSlot}
           <FileKindIcon kind={kind} />
           <span className="truncate font-mono text-[11px] font-medium text-foreground" title={file.path}>
             {filename}
@@ -508,8 +618,6 @@ export function FilePreviewPane({
             />
           </div>
         </div>
-      ) : kind === 'pdf' && blobUrl ? (
-        <iframe title={`pdf-${filename}`} src={blobUrl} className="min-h-0 flex-1 w-full border-0 bg-white" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <div className="flex size-10 items-center justify-center rounded-xl border bg-muted/60">

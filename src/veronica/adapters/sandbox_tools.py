@@ -326,9 +326,11 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
             description=(
                 'Perform a visible, real browser interaction in the managed Chromium window using '
                 'numbered element `ref`s from the latest snapshot (`click`, `type`, `press`, `scroll`, '
-                '`extract`, `back`, `switch_tab`, `wait`). The user watches typing, clicking, and smooth '
-                'scrolling live in real time. Returns the updated page snapshot. If `CAPTCHA_REQUIRED` or '
-                '`AUTH_REQUIRED` is returned, STOP immediately and ask the user to take over control—never '
+                '`extract`, `back`, `switch_tab`, `wait`, `screenshot`). The user watches typing, clicking, and smooth '
+                'scrolling live in real time. For viewport or full-page website screenshots, ALWAYS use '
+                '`kind="screenshot"` (with `full_page=true` and `output_path="/mnt/user-data/outputs/<name>.png"`) '
+                'instead of running headless chromium in shell; then call `present_files` to publish it. '
+                'If `CAPTCHA_REQUIRED` or `AUTH_REQUIRED` is returned, STOP immediately and ask the user to take over control—never '
                 'attempt to bypass anti-bot challenges.'
             ),
             parameters_json=_schema_json({
@@ -339,7 +341,7 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
                     'kind': {
                         'type': 'string',
                         'enum': sorted(ALLOWED_ACTION_KINDS),
-                        'description': 'Action kind: click, type, press, scroll, extract, back, switch_tab, or wait.',
+                        'description': 'Action kind: click, type, press, scroll, extract, back, switch_tab, wait, or screenshot.',
                     },
                     'ref': {'type': 'integer', 'description': 'Positive integer element ref from snapshot (for click/type/scroll/extract).'},
                     'text': {'type': 'string', 'description': 'Text to type visibly (for kind=type, 1..2000 chars).'},
@@ -380,9 +382,26 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
                         'enum': sorted(ALLOWED_WAIT_CONDITIONS),
                         'description': 'Wait condition for kind=wait.',
                     },
+                    'full_page': {
+                        'type': 'boolean',
+                        'description': 'For kind=screenshot: capture full scrollable page beyond viewport (default: false).',
+                    },
+                    'output_path': {
+                        'type': 'string',
+                        'description': 'For kind=screenshot: destination path under /mnt/user-data/outputs/ or /mnt/user-data/workspace/ (default: /mnt/user-data/outputs/screenshot.png).',
+                    },
+                    'format': {
+                        'type': 'string',
+                        'enum': ['png', 'jpeg', 'webp'],
+                        'description': 'For kind=screenshot: image format (default inferred from output_path, or png).',
+                    },
+                    'quality': {
+                        'type': 'integer',
+                        'description': 'For kind=screenshot with jpeg/webp: encoding quality 40..95 (default: 88).',
+                    },
                     'timeout_ms': {
                         'type': 'integer',
-                        'description': 'Action timeout in ms (1000..18000, default 12000).',
+                        'description': 'Action timeout in ms (1000..18000, default 12000; 16000 for screenshot).',
                     },
                 },
                 'required': ['kind'],
@@ -722,6 +741,11 @@ def build_autonomous_tool_dispatcher(
         else:
             validated = validate_browser_action_args(args)
             req_payload = {'op': 'action', **validated}
+            get_interaction = ops.get('get_interaction_policy')
+            if callable(get_interaction):
+                interaction_cfg = get_interaction()
+                if isinstance(interaction_cfg, dict):
+                    req_payload['interaction'] = interaction_cfg
             exec_timeout = max(10, min(20, int(validated['timeout_ms'] / 1000) + 6))
 
         _ensure_slot('full')
@@ -781,6 +805,11 @@ def build_autonomous_tool_dispatcher(
 
         if int(r.get('exit_code', 1)) != 0 or not parsed or not parsed.get('ok', False):
             err_msg = err_code or str(parsed.get('error') or r.get('stderr') or 'browser-action-failed')[:300]
+            suppress_snap = bool(
+                tool_name == 'sandbox_browser_action'
+                and typed_secret
+                and (is_sensitive_gate or parsed.get('partial_write') or err_code in ('FOCUS_LOST', 'PASSWORD_FIELD_DETECTED', 'ACTION_TIMEOUT'))
+            )
             out_fail: Dict[str, Any] = {
                 'ok': False,
                 'status': str(parsed.get('status') or 'failed'),
@@ -789,11 +818,13 @@ def build_autonomous_tool_dispatcher(
                 'slot': 'full',
                 'surface': 'browser_page',
                 'tab_id': str(parsed.get('tab_id') or snap.get('tab_id') or ''),
-                'url': str(snap.get('url') or req_payload.get('url') or ''),
-                'title': str(snap.get('title') or ''),
-                'frame_asset_id': frame_asset_id,
+                'url': '' if suppress_snap else str(snap.get('url') or req_payload.get('url') or ''),
+                'title': '' if suppress_snap else str(snap.get('title') or ''),
+                'frame_asset_id': '' if suppress_snap else frame_asset_id,
             }
-            if snap:
+            if parsed.get('partial_write'):
+                out_fail['partial_write'] = True
+            if snap and not suppress_snap:
                 out_fail['snapshot'] = snap
             if is_sensitive_gate:
                 out_fail['human_takeover_required'] = True
@@ -828,6 +859,13 @@ def build_autonomous_tool_dispatcher(
             out_ok['tabs'] = parsed['tabs']
         if isinstance(parsed.get('extracted_text'), str) and parsed['extracted_text']:
             out_ok['extracted_text'] = parsed['extracted_text']
+        if isinstance(parsed.get('screenshot'), dict):
+            sc = parsed['screenshot']
+            out_ok['screenshot'] = sc
+            if isinstance(sc.get('path'), str):
+                out_ok['path'] = sc['path']
+            if isinstance(sc.get('sha256'), str):
+                out_ok['sha256'] = sc['sha256']
         return results.capture(out_ok, source_truncated=source_cut, limit=7200)
 
     def _dispatch(tool_name: str, args: dict, *, tool_call_id: str = '', turn_id: str = '', execution_id: str = '',

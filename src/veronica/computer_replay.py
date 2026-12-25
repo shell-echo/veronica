@@ -347,6 +347,8 @@ def build_replay_manifest(
             'label': str(ev.get('summary') or kind),
             'asset_id': str(ev.get('asset_id') or ''),
         }
+        if call_id:
+            chapter['call_id'] = call_id
         if details['command']:
             chapter['command'] = details['command']
         if details['code']:

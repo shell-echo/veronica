@@ -61,6 +61,12 @@ from veronica.multi_process_topology import (
     normalize_unique_headers,
 )
 from veronica.computer_replay import parse_http_byte_range, stream_file_range
+from veronica.preview_http_router import (
+    dispatch_preview_http_request,
+    is_preview_or_storage_route,
+    preview_extra_signed_headers,
+    preview_max_body_bytes,
+)
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
     MAX_BODY_BYTES,
@@ -152,6 +158,7 @@ class HttpAdapterResponse:
     body: bytes
     _stream_factory: Optional[Callable[[threading.Event], Tuple[bytes, Iterator[bytes]]]] = None
     _file_range: Optional[Tuple[str, int, int]] = None
+    _range_stream: Optional[Any] = None
 
     @classmethod
     def json_response(
@@ -319,7 +326,9 @@ class MultiTenantAsgiAdapter:
         bind_caller_headers: bool = True,
         force_v2: bool = False,
     ) -> None:
-        extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+        base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
+        preview_extra = preview_extra_signed_headers(req.path, headers)
+        extra = tuple(dict.fromkeys(base_extra + preview_extra))
         normalize_unique_headers(req.headers, extra_single_names=extra, err_cls=SignatureVerificationError)
         if self._signature_verifier is None:
             return
@@ -447,6 +456,50 @@ class MultiTenantAsgiAdapter:
 
     def _dispatch_request(self, req: HttpAdapterRequest, *, allow_streaming: bool) -> HttpAdapterResponse:
         method = req.method.upper()
+        path_only = req.path.split('?', 1)[0]
+        parts = [p for p in path_only.split('/') if p]
+        if is_preview_or_storage_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(req, headers, req.body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers(headers)
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            res = dispatch_preview_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                headers=headers,
+                raw_body=req.body,
+                caller_tenant=c_tenant,
+                caller_principal=c_principal,
+            )
+            if res is not None:
+                if res.stream is not None and method != 'HEAD':
+                    if not allow_streaming:
+                        try:
+                            collected = b''.join(res.stream.chunks) if res.stream.chunks is not None else b''
+                        finally:
+                            res.stream.close()
+                        return HttpAdapterResponse(
+                            status_code=res.status_code,
+                            headers=res.headers,
+                            body=collected,
+                        )
+                    return HttpAdapterResponse(
+                        status_code=res.status_code,
+                        headers=res.headers,
+                        body=b'',
+                        _range_stream=res.stream,
+                    )
+                if res.stream is not None:
+                    res.stream.close()
+                return HttpAdapterResponse(
+                    status_code=res.status_code,
+                    headers=res.headers,
+                    body=b'' if method == 'HEAD' else res.body,
+                )
         if method == 'GET':
             return self._handle_get(req)
         if method == 'HEAD':
@@ -454,10 +507,57 @@ class MultiTenantAsgiAdapter:
         if method == 'POST':
             return self._handle_post(req, allow_streaming=allow_streaming)
         if method in ('PATCH', 'PUT'):
+            path_only = req.path.split('?', 1)[0]
+            if method == 'PUT' and not path_only.startswith('/v1/platform/'):
+                return self._handle_tenant_put(req)
             return self._handle_platform_mutation(req)
         if method == 'DELETE':
             return self._handle_delete(req)
         return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': method})
+
+    def _handle_tenant_put(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
+        path_only = req.path.split('?', 1)[0]
+        parts = [p for p in path_only.split('/') if p]
+        is_interaction_put = (
+            len(parts) == 5
+            and parts[0] == 'v1'
+            and parts[1] == 'tenants'
+            and parts[3] == 'sandbox'
+            and parts[4] == 'interaction-policy'
+        )
+        if not is_interaction_put:
+            return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'PUT'})
+        if len(req.body) > self._max_body_bytes:
+            return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
+        headers = req.header_map()
+        try:
+            self._verify_signature(req, headers, req.body)
+            c_tenant, c_principal = self._require_caller_headers(headers)
+            payload: dict = {}
+            if req.body:
+                try:
+                    parsed = json.loads(req.body.decode('utf-8'))
+                except Exception as exc:
+                    raise ValueError('invalid-json-body') from exc
+                if not isinstance(parsed, dict):
+                    raise ValueError('json-body-must-be-object')
+                payload = parsed
+            qs = urlparse.parse_qs(
+                req.path.split('?', 1)[1] if '?' in req.path else '',
+                keep_blank_values=True,
+            )
+            app_vals = qs.get('app_id')
+            q_app_id = None
+            if app_vals is not None:
+                if len(app_vals) != 1 or not app_vals[0].strip():
+                    raise ValueError('sandbox-interaction-invalid-app-id')
+                q_app_id = app_vals[0].strip()
+            res = self._runtime.put_tenant_sandbox_interaction_policy(
+                c_tenant, c_principal, parts[2], payload, query_app_id=q_app_id,
+            )
+            return HttpAdapterResponse.json_response(200, res)
+        except Exception as exc:
+            return self._exception_to_error_response(exc)
 
     def _handle_platform_mutation(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         path_only = req.path.split('?', 1)[0]
@@ -693,6 +793,31 @@ class MultiTenantAsgiAdapter:
                 return HttpAdapterResponse.json_response(
                     200,
                     self._runtime.list_tenant_sandbox_connections(c_tenant, c_principal, parts[2]),
+                )
+            if (
+                len(parts) == 5
+                and parts[0] == 'v1'
+                and parts[1] == 'tenants'
+                and parts[3] == 'sandbox'
+                and parts[4] == 'interaction-policy'
+            ):
+                self._verify_signature(req, headers, b'')
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                qs = urlparse.parse_qs(
+                    req.path.split('?', 1)[1] if '?' in req.path else '',
+                    keep_blank_values=True,
+                )
+                app_vals = qs.get('app_id')
+                q_app_id = None
+                if app_vals is not None:
+                    if len(app_vals) != 1 or not app_vals[0].strip():
+                        raise ValueError('sandbox-interaction-invalid-app-id')
+                    q_app_id = app_vals[0].strip()
+                return HttpAdapterResponse.json_response(
+                    200,
+                    self._runtime.get_tenant_sandbox_interaction_policy(
+                        c_tenant, c_principal, parts[2], app_id=q_app_id,
+                    ),
                 )
             if (
                 len(parts) == 5
@@ -1837,7 +1962,10 @@ class MultiTenantAsgiAdapter:
     async def _read_asgi_body(
         self,
         receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+        *,
+        max_bytes: Optional[int] = None,
     ) -> bytes:
+        limit = self._max_body_bytes if max_bytes is None else max_bytes
         chunks = []
         total = 0
         while True:
@@ -1851,7 +1979,7 @@ class MultiTenantAsgiAdapter:
             if not isinstance(chunk, (bytes, bytearray)):
                 raise ValueError('asgi-invalid-body-chunk')
             total += len(chunk)
-            if total > self._max_body_bytes:
+            if total > limit:
                 raise MaxRequestBodyExceededError('request-body-too-large')
             if chunk:
                 chunks.append(bytes(chunk))
@@ -2607,7 +2735,10 @@ class MultiTenantAsgiAdapter:
         headers = _decode_asgi_headers(scope.get('headers', ()))
 
         try:
-            body = await self._read_asgi_body(receive) if method in ('POST', 'PUT', 'PATCH', 'DELETE') else b''
+            body = await self._read_asgi_body(
+                receive,
+                max_bytes=preview_max_body_bytes(method, raw_path, self._max_body_bytes),
+            ) if method in ('POST', 'PUT', 'PATCH', 'DELETE') else b''
         except _ClientDisconnectedError:
             return
         except MaxRequestBodyExceededError:
@@ -2620,6 +2751,43 @@ class MultiTenantAsgiAdapter:
                 await self._send_asgi_sse(resp._stream_factory, receive, send)
                 return
             self._metrics.record_response(resp.status_code)
+            if resp._range_stream is not None:
+                r_stream = resp._range_stream
+                chunk_iter = r_stream.chunks
+                try:
+                    await send({
+                        'type': 'http.response.start',
+                        'status': resp.status_code,
+                        'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
+                    })
+                    if chunk_iter is not None:
+                        def _next_chunk() -> Optional[bytes]:
+                            try:
+                                return next(chunk_iter)
+                            except StopIteration:
+                                return None
+
+                        while True:
+                            chunk = await asyncio.to_thread(_next_chunk)
+                            if chunk is None:
+                                break
+                            await send({
+                                'type': 'http.response.body',
+                                'body': chunk,
+                                'more_body': True,
+                            })
+                    await send({
+                        'type': 'http.response.body',
+                        'body': b'',
+                        'more_body': False,
+                    })
+                except Exception:
+                    self._metrics.record_response(500)
+                    # P1-13: Re-raise mid-stream failure so ASGI server aborts connection rather than sending clean EOF
+                    raise
+                finally:
+                    await asyncio.to_thread(r_stream.close)
+                return
             if resp._file_range is not None:
                 abs_path, r_start, r_end = resp._file_range
                 try:
@@ -2659,7 +2827,7 @@ class MultiTenantAsgiAdapter:
             'status': resp.status_code,
             'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
         })
-        if dict(resp.headers).get('content-disposition', '').startswith('attachment;'):
+        if resp.body and dict(resp.headers).get('content-disposition', '').startswith('attachment;'):
             for offset in range(0, len(resp.body), 65536):
                 await send({'type': 'http.response.body', 'body': resp.body[offset:offset + 65536],
                             'more_body': offset + 65536 < len(resp.body)})

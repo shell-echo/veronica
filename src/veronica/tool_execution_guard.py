@@ -298,6 +298,9 @@ class ToolExecutionGuard:
             elif name == 'sandbox_view_image' and result.get('visual_passed') is True:
                 evidence.add(('visual', result['revision_id']))
             elif name in ('sandbox_browser_open', 'sandbox_browser_snapshot', 'sandbox_browser_action'):
+                sc = result.get('screenshot')
+                if isinstance(sc, dict) and sc.get('path') and sc.get('sha256'):
+                    evidence.add(('screenshot', str(sc['path']), str(sc['sha256'])))
                 url = str(result.get('url') or '').partition('#')[0].strip()
                 title = str(result.get('title') or '').strip()[:120]
                 text = str(
@@ -343,6 +346,11 @@ class ToolExecutionGuard:
             self._polls += 1
         else:
             self._stagnant += 1
+
+    @property
+    def has_progress(self) -> bool:
+        """True once at least one verified evidence item has been recorded in this turn."""
+        return bool(self._progress)
 
     def step_limit(self, ceiling):
         # Preserve the caller's hard limit. Evidence earns additional review steps.
@@ -554,6 +562,12 @@ class ToolExecutionGuard:
             return GuardDecision('blocked', 'no-effective-progress', self._stagnant,
                                  'Stopped after repeated calls without new delivery evidence.')
         if self._stagnant == self._no_progress_window - 2:
-            return GuardDecision('warning', 'no-effective-progress', self._stagnant,
-                                 'Summarize what you have or change approach before the progress limit.')
+            return GuardDecision(
+                'warning',
+                'no-effective-progress',
+                self._stagnant,
+                '[System] Approaching tool progress limit (2 steps left before wrap-up). '
+                'If you have files ready, move/save final deliverables to /mnt/user-data/outputs, '
+                'call present_files, and update update_plan now — or change approach immediately.',
+            )
         return GuardDecision(action='allow')

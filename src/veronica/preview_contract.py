@@ -1,0 +1,1329 @@
+"""Pure contract, policy validation, and narrow port interfaces for Veronica Preview & Edit.
+
+Zero external dependencies (Python 3.14+ stdlib only).
+
+Architecture authority:
+  Blueprint -> Contract -> Application -> Adapters / Dedicated Services
+
+Honesty boundary:
+  This module encodes candidate preview, multi-storage, and edit semantics derived from
+  BP01, BP02, BP03, BP03R2, BP03R3, and BP04. Formal upstream Blueprint revision acceptance
+  and production qualification gates (`ContractArtifactGate`, `PlatformIntegrationGate`,
+  `ProductionApproval`) have NOT been executed. High-risk production features (interactive
+  cross-origin HTML, raw inline PDF, external save-as) default to fail-closed (`False`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+from typing import Any, Dict, FrozenSet, Iterator, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+
+from veronica.capability_policy import validate_policy_identifier
+
+
+CURRENT_PREVIEW_SCHEMA_VERSION = 1
+TENANT_DEFAULT_SCOPE_KEY = '__tenant__'
+
+# ── Orthogonal Contract Enums ────────────────────────────────────────────────
+
+PREVIEW_SOURCE_KINDS: Tuple[str, ...] = (
+    'sandbox_file',
+    'delivery_revision',
+    'snippet',
+    'object_storage',
+    'cloud_fs',
+)
+
+PREVIEW_FORMATS: Tuple[str, ...] = (
+    'code',
+    'text',
+    'markdown',
+    'html',
+    'svg',
+    'json',
+    'yaml',
+    'csv',
+    'tsv',
+    'image',
+    'pdf',
+    'video',
+    'audio',
+    'docx',
+    'pptx',
+    'xlsx',
+    'odt',
+    'odp',
+    'ods',
+    'binary',
+)
+
+TRANSPORT_KINDS: Tuple[str, ...] = (
+    'inline',
+    'range_stream',
+    'derived_artifact',
+)
+
+ISOLATION_TIERS: Tuple[str, ...] = (
+    'trusted_ui',
+    'media_element',
+    'static_sandbox_iframe',
+    'isolated_origin_iframe',
+)
+
+EDIT_MODES: Tuple[str, ...] = (
+    'none',
+    'direct_text',
+    'structured_or_source',
+    'source_only',
+)
+
+SAVE_MODES: Tuple[str, ...] = (
+    'in_place_overwrite',
+    'save_as_new_revision',
+    'save_as_copy',
+)
+
+PREVIEW_JOB_STATES: Tuple[str, ...] = (
+    'queued',
+    'running',
+    'completed',
+    'failed',
+    'cancelled',
+    'revoked',
+)
+
+PREVIEW_REFRESH_STATES: Tuple[str, ...] = (
+    'refreshed',
+    'pending',
+    'unavailable',
+    'not_applicable',
+)
+
+STORAGE_BACKEND_KINDS: Tuple[str, ...] = (
+    'object_storage',
+    'cloud_fs',
+)
+
+OBJECT_STORAGE_PROVIDERS: Tuple[str, ...] = (
+    's3',
+    'oss',
+    'gcs',
+    'minio',
+    's3_compatible',
+)
+
+CLOUD_FS_PROVIDERS: Tuple[str, ...] = (
+    'nfs',
+    'efs',
+    'cfs',
+    'managed_drive',
+    'local_fixture',
+)
+
+STORAGE_CONNECTION_STATES: Tuple[str, ...] = (
+    'draft',
+    'verified',
+    'active',
+    'draining',
+    'disabled',
+    'archived',
+)
+
+STORAGE_ALLOWED_OPERATIONS: Tuple[str, ...] = (
+    'read',
+    'overwrite',
+    'create_copy',
+)
+
+ERASURE_STATES: Tuple[str, ...] = (
+    'active',
+    'access_blocked',
+    'cleanup_pending',
+    'verified_erased',
+)
+
+DEFAULT_EDIT_MODE_BY_FORMAT: Mapping[str, str] = {
+    'code': 'direct_text',
+    'text': 'direct_text',
+    'markdown': 'direct_text',
+    'json': 'structured_or_source',
+    'yaml': 'structured_or_source',
+    'csv': 'structured_or_source',
+    'tsv': 'structured_or_source',
+    'html': 'source_only',
+    'svg': 'source_only',
+    'image': 'none',
+    'pdf': 'none',
+    'video': 'none',
+    'audio': 'none',
+    'docx': 'none',
+    'pptx': 'none',
+    'xlsx': 'none',
+    'odt': 'none',
+    'odp': 'none',
+    'ods': 'none',
+    'binary': 'none',
+}
+
+DEFAULT_ISOLATION_TIER_BY_FORMAT: Mapping[str, str] = {
+    'code': 'trusted_ui',
+    'text': 'trusted_ui',
+    'markdown': 'trusted_ui',
+    'json': 'trusted_ui',
+    'yaml': 'trusted_ui',
+    'csv': 'trusted_ui',
+    'tsv': 'trusted_ui',
+    'html': 'static_sandbox_iframe',
+    'svg': 'static_sandbox_iframe',
+    'image': 'media_element',
+    'pdf': 'trusted_ui',
+    'video': 'media_element',
+    'audio': 'media_element',
+    'docx': 'trusted_ui',
+    'pptx': 'trusted_ui',
+    'xlsx': 'trusted_ui',
+    'odt': 'trusted_ui',
+    'odp': 'trusted_ui',
+    'ods': 'trusted_ui',
+    'binary': 'trusted_ui',
+}
+
+DEFAULT_TRANSPORT_BY_FORMAT: Mapping[str, str] = {
+    'code': 'inline',
+    'text': 'inline',
+    'markdown': 'inline',
+    'json': 'inline',
+    'yaml': 'inline',
+    'csv': 'inline',
+    'tsv': 'inline',
+    'html': 'inline',
+    'svg': 'inline',
+    'image': 'derived_artifact',
+    'pdf': 'derived_artifact',
+    'video': 'range_stream',
+    'audio': 'range_stream',
+    'docx': 'derived_artifact',
+    'pptx': 'derived_artifact',
+    'xlsx': 'derived_artifact',
+    'odt': 'derived_artifact',
+    'odp': 'derived_artifact',
+    'ods': 'derived_artifact',
+    'binary': 'derived_artifact',
+}
+
+# Hard safety ceilings (cannot be exceeded by tenant or app policy overrides)
+HARD_MAX_FILE_BYTES = 512 * 1024 * 1024        # 512 MiB for streamed/chunked sources
+HARD_MAX_INLINE_BYTES = 2 * 1024 * 1024        # 2 MiB inline text cap
+HARD_MAX_EDIT_BYTES = 4 * 1024 * 1024          # 4 MiB edit payload cap
+HARD_MAX_PAGES = 500
+HARD_MAX_SHEETS = 64
+HARD_MAX_SHEET_ROWS = 50_000
+HARD_MAX_SHEET_COLS = 256
+MAX_REASON_LEN = 240
+
+DEFAULT_MAX_FILE_BYTES = 64 * 1024 * 1024      # 64 MiB default per-file cap
+DEFAULT_MAX_EDIT_BYTES = 1 * 1024 * 1024       # 1 MiB default edit cap
+DEFAULT_MAX_PAGES = 100
+
+_SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
+_SAFE_BUCKET_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{1,62}\Z')
+_SAFE_DIGEST_RE = re.compile(r'^[a-f0-9]{64}\Z')
+_SAFE_VERSION_TOKEN_RE = re.compile(r'^[A-Za-z0-9._:~+=-]{8,256}\Z')
+_SAFE_IDEMPOTENCY_RE = re.compile(r'^[A-Za-z0-9._:-]{8,128}\Z')
+
+
+class PreviewContractError(ValueError):
+    """Fail-closed contract validation error with stable machine error code."""
+
+    def __init__(self, code: str, detail: str = '') -> None:
+        self.code = code
+        self.detail = detail
+        super().__init__(f'{code}:{detail}' if detail else code)
+
+
+# ── Primitive Validators ─────────────────────────────────────────────────────
+
+def _require_schema_version(payload: Mapping[str, Any], prefix: str = 'preview') -> int:
+    raw = payload.get('schema_version', CURRENT_PREVIEW_SCHEMA_VERSION)
+    if type(raw) is not int or raw < 1:
+        raise PreviewContractError(f'{prefix}-invalid-schema-version')
+    if raw > CURRENT_PREVIEW_SCHEMA_VERSION:
+        raise PreviewContractError(f'{prefix}-unsupported-schema-version', str(raw))
+    return raw
+
+
+def _require_enum(value: Any, allowed: Tuple[str, ...], field_name: str) -> str:
+    if not isinstance(value, str):
+        raise PreviewContractError(f'preview-invalid-enum:{field_name}')
+    cleaned = value.strip().lower()
+    if cleaned not in allowed:
+        raise PreviewContractError(f'preview-unknown-enum:{field_name}', cleaned)
+    return cleaned
+
+
+def _require_bool(value: Any, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise PreviewContractError(f'preview-invalid-bool:{field_name}')
+    return value
+
+
+def _require_int_range(value: Any, low: int, high: int, field_name: str) -> int:
+    if type(value) is not int or value < low or value > high:
+        raise PreviewContractError(f'preview-invalid-range:{field_name}')
+    return value
+
+
+def _require_id(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise PreviewContractError(f'preview-missing-id:{field_name}')
+    cleaned = value.strip()
+    if '..' in cleaned or _SAFE_ID_RE.fullmatch(cleaned) is None:
+        raise PreviewContractError(f'preview-invalid-id:{field_name}')
+    return cleaned
+
+
+def normalize_relative_path(path: Any, *, field_name: str = 'relative_path', allow_empty: bool = False) -> str:
+    """Normalize a POSIX relative path and fail-closed on traversal, null bytes, or backslashes."""
+    if not isinstance(path, str):
+        raise PreviewContractError(f'preview-invalid-path:{field_name}')
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path) or '\\' in path:
+        raise PreviewContractError(f'preview-unsafe-path:{field_name}')
+    cleaned = path.strip()
+    if cleaned.startswith('/'):
+        raise PreviewContractError(f'preview-absolute-path-forbidden:{field_name}')
+    if not cleaned:
+        if allow_empty:
+            return ''
+        raise PreviewContractError(f'preview-empty-path:{field_name}')
+    parts = [p for p in cleaned.split('/') if p]
+    if not parts:
+        if allow_empty:
+            return ''
+        raise PreviewContractError(f'preview-empty-path:{field_name}')
+    for seg in parts:
+        if seg in ('.', '..'):
+            raise PreviewContractError(f'preview-path-traversal:{field_name}')
+    return '/'.join(parts)
+
+
+def normalize_sandbox_path(path: Any) -> str:
+    """Validate an absolute sandbox workspace path without traversal or control characters."""
+    if not isinstance(path, str) or not path.startswith('/'):
+        raise PreviewContractError('preview-invalid-sandbox-path')
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path) or '\\' in path:
+        raise PreviewContractError('preview-unsafe-sandbox-path')
+    parts = [p for p in path.split('/') if p]
+    if not parts or any(p in ('.', '..') for p in parts):
+        raise PreviewContractError('preview-sandbox-path-traversal')
+    return '/' + '/'.join(parts)
+
+
+def validate_version_token(token: Any, *, field_name: str = 'version_token') -> str:
+    if not isinstance(token, str) or _SAFE_VERSION_TOKEN_RE.fullmatch(token.strip()) is None:
+        raise PreviewContractError(f'preview-invalid-{field_name}')
+    return token.strip()
+
+
+def validate_idempotency_key(key: Any) -> str:
+    if not isinstance(key, str) or _SAFE_IDEMPOTENCY_RE.fullmatch(key.strip()) is None:
+        raise PreviewContractError('preview-invalid-idempotency-key')
+    return key.strip()
+
+
+def scope_key_for_app(app_id: Optional[str]) -> Tuple[str, Optional[str]]:
+    if app_id is None:
+        return TENANT_DEFAULT_SCOPE_KEY, None
+    if not isinstance(app_id, str) or not app_id.strip():
+        raise PreviewContractError('preview-invalid-app-id')
+    norm = validate_policy_identifier(app_id.strip(), 'app_id')
+    return f'app:{norm}', norm
+
+
+# ── PreviewSource ────────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class PreviewSource:
+    """Strictly typed source locator separating the five supported storage domains."""
+
+    kind: str
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+    session_id: Optional[str] = None
+    # sandbox_file
+    path: Optional[str] = None
+    # delivery_revision
+    revision_id: Optional[str] = None
+    asset_id: Optional[str] = None
+    # snippet (server re-locates by session/branch/message; client text is untrusted)
+    branch_id: Optional[str] = None
+    message_id: Optional[str] = None
+    snippet_index: Optional[int] = None
+    # object_storage
+    tenant_id: Optional[str] = None
+    connection_id: Optional[str] = None
+    bucket: Optional[str] = None
+    object_key: Optional[str] = None
+    version_id: Optional[str] = None
+    # cloud_fs
+    relative_path: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {
+            'schema_version': self.schema_version,
+            'kind': self.kind,
+        }
+        for key in (
+            'session_id',
+            'path',
+            'revision_id',
+            'asset_id',
+            'branch_id',
+            'message_id',
+            'snippet_index',
+            'tenant_id',
+            'connection_id',
+            'bucket',
+            'object_key',
+            'version_id',
+            'relative_path',
+        ):
+            val = getattr(self, key)
+            if val is not None:
+                out[key] = val
+        return out
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> 'PreviewSource':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-source-must-be-object')
+        sv = _require_schema_version(payload, 'preview-source')
+        kind = _require_enum(payload.get('kind'), PREVIEW_SOURCE_KINDS, 'source.kind')
+
+        if kind == 'sandbox_file':
+            session_id = _require_id(payload.get('session_id'), 'session_id')
+            path = normalize_sandbox_path(payload.get('path'))
+            return cls(schema_version=sv, kind=kind, session_id=session_id, path=path)
+
+        if kind == 'delivery_revision':
+            session_id = _require_id(payload.get('session_id'), 'session_id')
+            revision_id = _require_id(payload.get('revision_id'), 'revision_id')
+            raw_asset = payload.get('asset_id')
+            asset_id = _require_id(raw_asset, 'asset_id') if raw_asset is not None and str(raw_asset).strip() else None
+            return cls(
+                schema_version=sv,
+                kind=kind,
+                session_id=session_id,
+                revision_id=revision_id,
+                asset_id=asset_id,
+            )
+
+        if kind == 'snippet':
+            session_id = _require_id(payload.get('session_id'), 'session_id')
+            message_id = _require_id(payload.get('message_id'), 'message_id')
+            raw_branch = payload.get('branch_id')
+            branch_id = _require_id(raw_branch, 'branch_id') if raw_branch is not None and str(raw_branch).strip() else None
+            raw_idx = payload.get('snippet_index', 0)
+            snippet_index = _require_int_range(raw_idx, 0, 256, 'snippet_index')
+            return cls(
+                schema_version=sv,
+                kind=kind,
+                session_id=session_id,
+                branch_id=branch_id,
+                message_id=message_id,
+                snippet_index=snippet_index,
+            )
+
+        if kind == 'object_storage':
+            tenant_id = _require_id(payload.get('tenant_id'), 'tenant_id')
+            connection_id = _require_id(payload.get('connection_id'), 'connection_id')
+            raw_bucket = payload.get('bucket')
+            bucket: Optional[str] = None
+            if raw_bucket is not None and str(raw_bucket).strip():
+                b_str = str(raw_bucket).strip()
+                if _SAFE_BUCKET_RE.fullmatch(b_str) is None:
+                    raise PreviewContractError('preview-invalid-bucket')
+                bucket = b_str
+            object_key = normalize_relative_path(payload.get('object_key') or payload.get('key'), field_name='object_key')
+            raw_vid = payload.get('version_id')
+            version_id = str(raw_vid).strip() if isinstance(raw_vid, str) and raw_vid.strip() else None
+            if version_id is not None and (len(version_id) > 256 or any(ord(c) < 32 for c in version_id)):
+                raise PreviewContractError('preview-invalid-version-id')
+            return cls(
+                schema_version=sv,
+                kind=kind,
+                tenant_id=tenant_id,
+                connection_id=connection_id,
+                bucket=bucket,
+                object_key=object_key,
+                version_id=version_id,
+            )
+
+        # cloud_fs
+        tenant_id = _require_id(payload.get('tenant_id'), 'tenant_id')
+        connection_id = _require_id(payload.get('connection_id'), 'connection_id')
+        relative_path = normalize_relative_path(payload.get('relative_path'), field_name='relative_path')
+        return cls(
+            schema_version=sv,
+            kind=kind,
+            tenant_id=tenant_id,
+            connection_id=connection_id,
+            relative_path=relative_path,
+        )
+
+
+# ── AllowedActions, EditCapability, Representation, Job & Error ──────────────
+
+@dataclass(frozen=True)
+class AllowedActions:
+    """Explicit per-operation authorization projection (BP03 + BP03R2 + policy)."""
+
+    read: bool = False
+    probe: bool = False
+    convert: bool = False
+    render: bool = False
+    edit_in_place: bool = False
+    save_as_new_revision: bool = False
+    save_as_copy: bool = False
+    download: bool = False
+    interactive_html: bool = False
+
+    def to_dict(self) -> Dict[str, bool]:
+        return {
+            'read': self.read,
+            'probe': self.probe,
+            'convert': self.convert,
+            'render': self.render,
+            'edit_in_place': self.edit_in_place,
+            'save_as_new_revision': self.save_as_new_revision,
+            'save_as_copy': self.save_as_copy,
+            'download': self.download,
+            'interactive_html': self.interactive_html,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> 'AllowedActions':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-allowed-actions-must-be-object')
+        return cls(
+            read=_require_bool(payload.get('read', False), 'allowed_actions.read'),
+            probe=_require_bool(payload.get('probe', False), 'allowed_actions.probe'),
+            convert=_require_bool(payload.get('convert', False), 'allowed_actions.convert'),
+            render=_require_bool(payload.get('render', False), 'allowed_actions.render'),
+            edit_in_place=_require_bool(payload.get('edit_in_place', False), 'allowed_actions.edit_in_place'),
+            save_as_new_revision=_require_bool(payload.get('save_as_new_revision', False), 'allowed_actions.save_as_new_revision'),
+            save_as_copy=_require_bool(payload.get('save_as_copy', False), 'allowed_actions.save_as_copy'),
+            download=_require_bool(payload.get('download', False), 'allowed_actions.download'),
+            interactive_html=_require_bool(payload.get('interactive_html', False), 'allowed_actions.interactive_html'),
+        )
+
+
+@dataclass(frozen=True)
+class EditCapability:
+    """Server-authoritative edit eligibility & concurrency contract."""
+
+    edit_mode: str = 'none'
+    save_modes: Tuple[str, ...] = ()
+    max_edit_bytes: int = DEFAULT_MAX_EDIT_BYTES
+    requires_cas: bool = True
+    version_token: Optional[str] = None
+    readonly_reason: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'edit_mode': self.edit_mode,
+            'save_modes': list(self.save_modes),
+            'max_edit_bytes': self.max_edit_bytes,
+            'requires_cas': self.requires_cas,
+            'version_token': self.version_token,
+            'readonly_reason': self.readonly_reason,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> 'EditCapability':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-edit-capability-must-be-object')
+        edit_mode = _require_enum(payload.get('edit_mode', 'none'), EDIT_MODES, 'edit_mode')
+        raw_modes = payload.get('save_modes', ())
+        if not isinstance(raw_modes, (list, tuple)):
+            raise PreviewContractError('preview-invalid-save-modes')
+        modes = tuple(_require_enum(m, SAVE_MODES, 'save_mode') for m in raw_modes)
+        if edit_mode == 'none' and modes:
+            raise PreviewContractError('preview-conflicting-edit-capability', 'none-with-save-modes')
+        max_edit = _require_int_range(payload.get('max_edit_bytes', DEFAULT_MAX_EDIT_BYTES), 0, HARD_MAX_EDIT_BYTES, 'max_edit_bytes')
+        requires_cas = _require_bool(payload.get('requires_cas', True), 'requires_cas')
+        raw_vt = payload.get('version_token')
+        vt = validate_version_token(raw_vt) if raw_vt is not None else None
+        raw_rr = payload.get('readonly_reason')
+        rr = str(raw_rr).strip()[:160] if isinstance(raw_rr, str) and raw_rr.strip() else None
+        return cls(
+            edit_mode=edit_mode,
+            save_modes=modes,
+            max_edit_bytes=max_edit,
+            requires_cas=requires_cas,
+            version_token=vt,
+            readonly_reason=rr,
+        )
+
+
+@dataclass(frozen=True)
+class Representation:
+    """Immutable descriptor of a source or derived representation."""
+
+    representation_id: str
+    role: str  # 'source' | 'derived'
+    format: str
+    mime_type: str
+    transport_kind: str
+    isolation_tier: str
+    byte_length: int
+    version_token: str
+    etag: str
+    content_digest: str
+    truncated: bool = False
+    size_limit_bytes: int = DEFAULT_MAX_FILE_BYTES
+    page_count: Optional[int] = None
+    sheet_names: Tuple[str, ...] = ()
+    media_metadata: Dict[str, Any] = field(default_factory=dict)
+    closure_digest: Optional[str] = None
+    converter_id: Optional[str] = None
+    converter_version: Optional[str] = None
+    degraded_reason: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'representation_id': self.representation_id,
+            'role': self.role,
+            'format': self.format,
+            'mime_type': self.mime_type,
+            'transport_kind': self.transport_kind,
+            'isolation_tier': self.isolation_tier,
+            'byte_length': self.byte_length,
+            'version_token': self.version_token,
+            'etag': self.etag,
+            'content_digest': self.content_digest,
+            'truncated': self.truncated,
+            'size_limit_bytes': self.size_limit_bytes,
+            'page_count': self.page_count,
+            'sheet_names': list(self.sheet_names),
+            'media_metadata': dict(self.media_metadata),
+            'closure_digest': self.closure_digest,
+            'converter_id': self.converter_id,
+            'converter_version': self.converter_version,
+            'degraded_reason': self.degraded_reason,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> 'Representation':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-representation-must-be-object')
+        rep_id = _require_id(payload.get('representation_id'), 'representation_id')
+        role = _require_enum(payload.get('role', 'source'), ('source', 'derived'), 'role')
+        fmt = _require_enum(payload.get('format'), PREVIEW_FORMATS, 'format')
+        mime = str(payload.get('mime_type') or '').strip().lower()
+        if not mime or '/' not in mime or any(ord(c) < 32 for c in mime):
+            raise PreviewContractError('preview-invalid-mime-type')
+        transport = _require_enum(payload.get('transport_kind'), TRANSPORT_KINDS, 'transport_kind')
+        isolation = _require_enum(payload.get('isolation_tier'), ISOLATION_TIERS, 'isolation_tier')
+        byte_len = _require_int_range(payload.get('byte_length', 0), 0, HARD_MAX_FILE_BYTES, 'byte_length')
+        version_token = validate_version_token(payload.get('version_token'))
+        etag = str(payload.get('etag') or '').strip()
+        if not etag or etag.startswith('W/') or etag.startswith('w/') or not (etag.startswith('"') and etag.endswith('"')):
+            raise PreviewContractError('preview-weak-or-invalid-etag')
+        digest = str(payload.get('content_digest') or '').strip().lower()
+        if _SAFE_DIGEST_RE.fullmatch(digest) is None:
+            raise PreviewContractError('preview-invalid-content-digest')
+        truncated = _require_bool(payload.get('truncated', False), 'truncated')
+        size_limit = _require_int_range(payload.get('size_limit_bytes', DEFAULT_MAX_FILE_BYTES), 0, HARD_MAX_FILE_BYTES, 'size_limit_bytes')
+
+        # Enforce safety invariant: truncated HTML/SVG must never escalate to interactive iframe
+        if truncated and fmt in ('html', 'svg') and isolation == 'isolated_origin_iframe':
+            raise PreviewContractError('preview-conflicting-isolation', 'truncated-markup-cannot-be-interactive')
+
+        raw_pages = payload.get('page_count')
+        page_count = _require_int_range(raw_pages, 0, HARD_MAX_PAGES, 'page_count') if raw_pages is not None else None
+        raw_sheets = payload.get('sheet_names', ())
+        if not isinstance(raw_sheets, (list, tuple)) or len(raw_sheets) > HARD_MAX_SHEETS:
+            raise PreviewContractError('preview-invalid-sheet-names')
+        sheet_names = tuple(str(s)[:120] for s in raw_sheets)
+        raw_media = payload.get('media_metadata', {})
+        if not isinstance(raw_media, Mapping):
+            raise PreviewContractError('preview-invalid-media-metadata')
+        raw_closure = payload.get('closure_digest')
+        closure_digest = str(raw_closure).strip().lower() if isinstance(raw_closure, str) and raw_closure.strip() else None
+        return cls(
+            representation_id=rep_id,
+            role=role,
+            format=fmt,
+            mime_type=mime,
+            transport_kind=transport,
+            isolation_tier=isolation,
+            byte_length=byte_len,
+            version_token=version_token,
+            etag=etag,
+            content_digest=digest,
+            truncated=truncated,
+            size_limit_bytes=size_limit,
+            page_count=page_count,
+            sheet_names=sheet_names,
+            media_metadata=dict(raw_media),
+            closure_digest=closure_digest,
+            converter_id=str(payload['converter_id']) if payload.get('converter_id') else None,
+            converter_version=str(payload['converter_version']) if payload.get('converter_version') else None,
+            degraded_reason=str(payload['degraded_reason']) if payload.get('degraded_reason') else None,
+        )
+
+
+@dataclass(frozen=True)
+class EditRequest:
+    """Validated online edit or save-as write request."""
+
+    save_mode: str
+    content_utf8: str
+    idempotency_key: str
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+    expected_version_token: Optional[str] = None
+    target_source: Optional[PreviewSource] = None
+    title: str = ''
+    description: str = ''
+    reason: str = ''
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'schema_version': self.schema_version,
+            'save_mode': self.save_mode,
+            'content_utf8': self.content_utf8,
+            'idempotency_key': self.idempotency_key,
+            'expected_version_token': self.expected_version_token,
+            'target_source': self.target_source.to_dict() if self.target_source else None,
+            'title': self.title,
+            'description': self.description,
+            'reason': self.reason,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any], *, header_if_match: Optional[str] = None, header_idempotency: Optional[str] = None) -> 'EditRequest':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-edit-request-must-be-object')
+        sv = _require_schema_version(payload, 'preview-edit')
+        save_mode = _require_enum(payload.get('save_mode', 'in_place_overwrite'), SAVE_MODES, 'save_mode')
+        content = payload.get('content_utf8')
+        if not isinstance(content, str):
+            raise PreviewContractError('preview-edit-content-must-be-string')
+        raw_bytes = content.encode('utf-8')
+        if len(raw_bytes) > HARD_MAX_EDIT_BYTES:
+            raise PreviewContractError('preview-edit-content-too-large')
+        raw_idem = payload.get('idempotency_key') or header_idempotency
+        idempotency_key = validate_idempotency_key(raw_idem)
+
+        raw_expected = payload.get('expected_version_token')
+        if raw_expected is None and header_if_match:
+            cleaned_im = header_if_match.strip().strip('"')
+            if cleaned_im and not header_if_match.strip().startswith(('W/', 'w/')):
+                raw_expected = cleaned_im
+        expected_vt = validate_version_token(raw_expected, field_name='expected_version_token') if raw_expected is not None else None
+
+        target_source: Optional[PreviewSource] = None
+        if payload.get('target_source') is not None:
+            target_source = PreviewSource.from_payload(payload['target_source'])
+        if save_mode == 'save_as_copy' and target_source is None:
+            raise PreviewContractError('preview-save-as-copy-requires-target')
+
+        title = str(payload.get('title') or '').strip()[:256]
+        description = str(payload.get('description') or '').strip()[:512]
+        reason = str(payload.get('reason') or '').strip()[:MAX_REASON_LEN]
+        return cls(
+            schema_version=sv,
+            save_mode=save_mode,
+            content_utf8=content,
+            idempotency_key=idempotency_key,
+            expected_version_token=expected_vt,
+            target_source=target_source,
+            title=title,
+            description=description,
+            reason=reason,
+        )
+
+
+@dataclass(frozen=True)
+class EditResult:
+    """Authoritative result of a committed edit or save-as transaction."""
+
+    ok: bool
+    save_mode: str
+    descriptor_id: str
+    new_version_token: str
+    new_etag: str
+    content_digest: str
+    byte_length: int
+    preview_refresh_status: str = 'refreshed'
+    preview_error: Optional[str] = None
+    new_revision_id: Optional[str] = None
+    source_revision_id: Optional[str] = None
+    target_source: Optional[Dict[str, Any]] = None
+    idempotent_replay: bool = False
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'schema_version': self.schema_version,
+            'ok': self.ok,
+            'save_mode': self.save_mode,
+            'descriptor_id': self.descriptor_id,
+            'new_version_token': self.new_version_token,
+            'new_etag': self.new_etag,
+            'content_digest': self.content_digest,
+            'byte_length': self.byte_length,
+            'preview_refresh_status': self.preview_refresh_status,
+            'preview_error': self.preview_error,
+            'new_revision_id': self.new_revision_id,
+            'source_revision_id': self.source_revision_id,
+            'target_source': self.target_source,
+            'idempotent_replay': self.idempotent_replay,
+        }
+
+
+@dataclass(frozen=True)
+class PreviewJob:
+    """Asynchronous isolated conversion / probing job state."""
+
+    job_id: str
+    descriptor_id: str
+    state: str
+    attempt: int
+    converter_id: str
+    source_version_token: str
+    policy_version: int
+    session_generation: int
+    created_at: float
+    updated_at: float
+    error_code: Optional[str] = None
+    capability_mode: str = 'minimal_local'
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'schema_version': self.schema_version,
+            'job_id': self.job_id,
+            'descriptor_id': self.descriptor_id,
+            'state': self.state,
+            'attempt': self.attempt,
+            'converter_id': self.converter_id,
+            'source_version_token': self.source_version_token,
+            'policy_version': self.policy_version,
+            'session_generation': self.session_generation,
+            'created_at': self.created_at,
+            'updated_at': self.updated_at,
+            'error_code': self.error_code,
+            'capability_mode': self.capability_mode,
+        }
+
+
+@dataclass(frozen=True)
+class PreviewError:
+    """Normalized non-leaking error envelope."""
+
+    code: str
+    status_code: int
+    message: str
+    retryable: bool = False
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'schema_version': self.schema_version,
+            'error': self.code,
+            'status_code': self.status_code,
+            'message': self.message,
+            'retryable': self.retryable,
+        }
+
+
+# ── Tenant / App Preview Policy ──────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class FormatPolicyRule:
+    allow_preview: bool = True
+    allow_edit: bool = False
+    allow_download: bool = True
+
+    def to_dict(self) -> Dict[str, bool]:
+        return {
+            'allow_preview': self.allow_preview,
+            'allow_edit': self.allow_edit,
+            'allow_download': self.allow_download,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any], *, fmt: str) -> 'FormatPolicyRule':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError(f'preview-invalid-format-rule:{fmt}')
+        allow_preview = _require_bool(payload.get('allow_preview', True), f'formats.{fmt}.allow_preview')
+        allow_edit = _require_bool(payload.get('allow_edit', False), f'formats.{fmt}.allow_edit')
+        allow_download = _require_bool(payload.get('allow_download', True), f'formats.{fmt}.allow_download')
+        # Never permit enabling editing for formats whose contract edit_mode is 'none'
+        if allow_edit and DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') == 'none':
+            raise PreviewContractError('preview-format-edit-unsupported', fmt)
+        return cls(
+            allow_preview=allow_preview,
+            allow_edit=allow_edit,
+            allow_download=allow_download,
+        )
+
+
+def _default_format_rules() -> Dict[str, FormatPolicyRule]:
+    rules: Dict[str, FormatPolicyRule] = {}
+    for fmt in PREVIEW_FORMATS:
+        editable = DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') != 'none'
+        rules[fmt] = FormatPolicyRule(
+            allow_preview=True,
+            allow_edit=editable,
+            allow_download=True,
+        )
+    return rules
+
+
+@dataclass(frozen=True)
+class TenantPreviewPolicy:
+    """Tenant default or application override preview/edit governance policy."""
+
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES
+    max_edit_bytes: int = DEFAULT_MAX_EDIT_BYTES
+    max_pages: int = DEFAULT_MAX_PAGES
+    allow_interactive_html: bool = False
+    allow_external_save_as: bool = False
+    allow_raw_pdf_inline: bool = False
+    formats: Mapping[str, FormatPolicyRule] = field(default_factory=_default_format_rules)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'schema_version': self.schema_version,
+            'max_file_bytes': self.max_file_bytes,
+            'max_edit_bytes': self.max_edit_bytes,
+            'max_pages': self.max_pages,
+            'allow_interactive_html': self.allow_interactive_html,
+            'allow_external_save_as': self.allow_external_save_as,
+            'allow_raw_pdf_inline': self.allow_raw_pdf_inline,
+            'formats': {k: self.formats[k].to_dict() for k in PREVIEW_FORMATS if k in self.formats},
+        }
+
+    def rule_for(self, fmt: str) -> FormatPolicyRule:
+        if fmt not in PREVIEW_FORMATS:
+            return FormatPolicyRule(allow_preview=False, allow_edit=False, allow_download=False)
+        return self.formats.get(fmt, FormatPolicyRule(allow_preview=False, allow_edit=False, allow_download=False))
+
+    @classmethod
+    def default(cls) -> 'TenantPreviewPolicy':
+        return cls()
+
+    @classmethod
+    def from_payload(
+        cls,
+        payload: Mapping[str, Any],
+        *,
+        base: Optional['TenantPreviewPolicy'] = None,
+    ) -> 'TenantPreviewPolicy':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-policy-must-be-object')
+        sv = _require_schema_version(payload, 'preview-policy')
+        seed = base if base is not None else cls.default()
+
+        max_file_bytes = _require_int_range(
+            payload.get('max_file_bytes', seed.max_file_bytes),
+            1024,
+            HARD_MAX_FILE_BYTES,
+            'max_file_bytes',
+        )
+        max_edit_bytes = _require_int_range(
+            payload.get('max_edit_bytes', seed.max_edit_bytes),
+            1024,
+            min(HARD_MAX_EDIT_BYTES, max_file_bytes),
+            'max_edit_bytes',
+        )
+        max_pages = _require_int_range(
+            payload.get('max_pages', seed.max_pages),
+            1,
+            HARD_MAX_PAGES,
+            'max_pages',
+        )
+        allow_interactive_html = _require_bool(
+            payload.get('allow_interactive_html', seed.allow_interactive_html),
+            'allow_interactive_html',
+        )
+        allow_external_save_as = _require_bool(
+            payload.get('allow_external_save_as', seed.allow_external_save_as),
+            'allow_external_save_as',
+        )
+        allow_raw_pdf_inline = _require_bool(
+            payload.get('allow_raw_pdf_inline', seed.allow_raw_pdf_inline),
+            'allow_raw_pdf_inline',
+        )
+
+        rules: Dict[str, FormatPolicyRule] = dict(seed.formats)
+        raw_formats = payload.get('formats')
+        if raw_formats is not None:
+            if not isinstance(raw_formats, Mapping):
+                raise PreviewContractError('preview-policy-formats-must-be-object')
+            for raw_fmt, raw_rule in raw_formats.items():
+                fmt = _require_enum(raw_fmt, PREVIEW_FORMATS, 'formats.key')
+                rules[fmt] = FormatPolicyRule.from_payload(raw_rule, fmt=fmt)
+
+        return cls(
+            schema_version=sv,
+            max_file_bytes=max_file_bytes,
+            max_edit_bytes=max_edit_bytes,
+            max_pages=max_pages,
+            allow_interactive_html=allow_interactive_html,
+            allow_external_save_as=allow_external_save_as,
+            allow_raw_pdf_inline=allow_raw_pdf_inline,
+            formats=rules,
+        )
+
+
+# ── Storage Connection Governance Contract ───────────────────────────────────
+
+STORAGE_LIFECYCLE_TRANSITIONS: Mapping[str, FrozenSet[str]] = {
+    'draft': frozenset(('verified', 'disabled', 'archived')),
+    'verified': frozenset(('active', 'draft', 'disabled', 'archived')),
+    'active': frozenset(('draining', 'disabled')),
+    'draining': frozenset(('active', 'disabled', 'archived')),
+    'disabled': frozenset(('verified', 'active', 'archived')),
+    'archived': frozenset(),
+}
+
+
+@dataclass(frozen=True)
+class StorageConnectionSpec:
+    """Tenant-governed external Object Storage or Cloud FS connection specification.
+
+    Credentials are NEVER stored inline; only `logical_secret_id` is referenced and
+    resolved server-side against deployment-bound secret metadata.
+    """
+
+    connection_id: str
+    tenant_id: str
+    display_name: str
+    backend_kind: str  # 'object_storage' | 'cloud_fs'
+    provider: str
+    state: str = 'draft'
+    version: int = 1
+    logical_secret_id: Optional[str] = None
+    allowed_operations: Tuple[str, ...] = ('read',)
+    # object_storage settings
+    endpoint_url: Optional[str] = None
+    region: str = 'us-east-1'
+    allowed_buckets: Tuple[str, ...] = ()
+    allowed_prefixes: Tuple[str, ...] = ()
+    path_style: bool = True
+    supports_conditional_write: bool = True
+    allow_private_endpoint: bool = False
+    # cloud_fs settings
+    mount_root_id: Optional[str] = None
+    allowed_subpaths: Tuple[str, ...] = ()
+    supports_atomic_replace: bool = True
+    supports_exclusive_lock: bool = True
+    schema_version: int = CURRENT_PREVIEW_SCHEMA_VERSION
+
+    def to_public_dict(self) -> Dict[str, Any]:
+        """Safe control-plane representation (never exposes host paths or raw credentials)."""
+        return {
+            'schema_version': self.schema_version,
+            'connection_id': self.connection_id,
+            'tenant_id': self.tenant_id,
+            'display_name': self.display_name,
+            'backend_kind': self.backend_kind,
+            'provider': self.provider,
+            'state': self.state,
+            'version': self.version,
+            'logical_secret_id': self.logical_secret_id,
+            'allowed_operations': list(self.allowed_operations),
+            'endpoint_url': self.endpoint_url,
+            'region': self.region,
+            'allowed_buckets': list(self.allowed_buckets),
+            'allowed_prefixes': list(self.allowed_prefixes),
+            'path_style': self.path_style,
+            'supports_conditional_write': self.supports_conditional_write,
+            'allow_private_endpoint': self.allow_private_endpoint,
+            'mount_root_id': self.mount_root_id,
+            'allowed_subpaths': list(self.allowed_subpaths),
+            'supports_atomic_replace': self.supports_atomic_replace,
+            'supports_exclusive_lock': self.supports_exclusive_lock,
+        }
+
+    def can_read(self) -> bool:
+        return self.state in ('active', 'draining') and 'read' in self.allowed_operations
+
+    def can_overwrite(self) -> bool:
+        if self.state != 'active' or 'overwrite' not in self.allowed_operations:
+            return False
+        if self.backend_kind == 'object_storage':
+            return self.supports_conditional_write
+        return self.supports_atomic_replace and self.supports_exclusive_lock
+
+    def can_create_copy(self) -> bool:
+        return self.state == 'active' and 'create_copy' in self.allowed_operations
+
+    @classmethod
+    def from_payload(cls, tenant_id: str, payload: Mapping[str, Any], *, version: int = 1, state: str = 'draft') -> 'StorageConnectionSpec':
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('storage-connection-must-be-object')
+        sv = _require_schema_version(payload, 'storage-connection')
+        t_id = _require_id(tenant_id, 'tenant_id')
+        conn_id = _require_id(payload.get('connection_id'), 'connection_id')
+        display_name = str(payload.get('display_name') or conn_id).strip()[:128]
+        if not display_name:
+            raise PreviewContractError('storage-connection-invalid-display-name')
+
+        backend_kind = _require_enum(payload.get('backend_kind'), STORAGE_BACKEND_KINDS, 'backend_kind')
+        if backend_kind == 'object_storage':
+            provider = _require_enum(payload.get('provider'), OBJECT_STORAGE_PROVIDERS, 'provider')
+        else:
+            provider = _require_enum(payload.get('provider'), CLOUD_FS_PROVIDERS, 'provider')
+
+        norm_state = _require_enum(state, STORAGE_CONNECTION_STATES, 'state')
+        raw_ops = payload.get('allowed_operations', ['read'])
+        if not isinstance(raw_ops, (list, tuple)) or not raw_ops:
+            raise PreviewContractError('storage-connection-invalid-allowed-operations')
+        ops = tuple(dict.fromkeys(_require_enum(op, STORAGE_ALLOWED_OPERATIONS, 'allowed_operation') for op in raw_ops))
+
+        raw_secret = payload.get('logical_secret_id')
+        logical_secret_id: Optional[str] = None
+        if raw_secret is not None and str(raw_secret).strip():
+            s = str(raw_secret).strip()
+            low = s.lower()
+            if any(low.startswith(p) for p in ('env://', 'file://', 'http://', 'https://', '/', '\\', '~')) or '..' in s:
+                raise PreviewContractError('storage-connection-forbidden-secret-scheme')
+            if re.fullmatch(r'^[a-z0-9][a-z0-9._-]{2,63}\Z', s) is None:
+                raise PreviewContractError('storage-connection-invalid-logical-secret-id')
+            logical_secret_id = s
+
+        if backend_kind == 'object_storage':
+            endpoint_url = str(payload.get('endpoint_url') or '').strip()
+            if not endpoint_url or not endpoint_url.startswith(('https://', 'http://')):
+                raise PreviewContractError('storage-connection-invalid-endpoint-url')
+            if any(ord(c) < 32 for c in endpoint_url):
+                raise PreviewContractError('storage-connection-invalid-endpoint-url')
+            region = str(payload.get('region') or 'us-east-1').strip()[:64] or 'us-east-1'
+            raw_buckets = payload.get('allowed_buckets', [])
+            if not isinstance(raw_buckets, (list, tuple)) or not raw_buckets:
+                raise PreviewContractError('storage-connection-buckets-required')
+            buckets: list[str] = []
+            for b in raw_buckets:
+                bs = str(b).strip()
+                if _SAFE_BUCKET_RE.fullmatch(bs) is None:
+                    raise PreviewContractError('storage-connection-invalid-bucket', bs)
+                buckets.append(bs)
+            raw_prefixes = payload.get('allowed_prefixes', [''])
+            if not isinstance(raw_prefixes, (list, tuple)):
+                raise PreviewContractError('storage-connection-invalid-prefixes')
+            prefixes = tuple(normalize_relative_path(p, field_name='allowed_prefix', allow_empty=True) for p in raw_prefixes)
+            return cls(
+                schema_version=sv,
+                connection_id=conn_id,
+                tenant_id=t_id,
+                display_name=display_name,
+                backend_kind=backend_kind,
+                provider=provider,
+                state=norm_state,
+                version=version,
+                logical_secret_id=logical_secret_id,
+                allowed_operations=ops,
+                endpoint_url=endpoint_url,
+                region=region,
+                allowed_buckets=tuple(dict.fromkeys(buckets)),
+                allowed_prefixes=prefixes or ('',),
+                path_style=_require_bool(payload.get('path_style', True), 'path_style'),
+                supports_conditional_write=_require_bool(
+                    payload.get('supports_conditional_write', True), 'supports_conditional_write',
+                ),
+                allow_private_endpoint=_require_bool(
+                    payload.get('allow_private_endpoint', False), 'allow_private_endpoint',
+                ),
+            )
+
+        # cloud_fs
+        mount_root_id = _require_id(payload.get('mount_root_id'), 'mount_root_id')
+        raw_subpaths = payload.get('allowed_subpaths', [''])
+        if not isinstance(raw_subpaths, (list, tuple)):
+            raise PreviewContractError('storage-connection-invalid-subpaths')
+        subpaths = tuple(normalize_relative_path(p, field_name='allowed_subpath', allow_empty=True) for p in raw_subpaths)
+        return cls(
+            schema_version=sv,
+            connection_id=conn_id,
+            tenant_id=t_id,
+            display_name=display_name,
+            backend_kind=backend_kind,
+            provider=provider,
+            state=norm_state,
+            version=version,
+            logical_secret_id=logical_secret_id,
+            allowed_operations=ops,
+            mount_root_id=mount_root_id,
+            allowed_subpaths=subpaths or ('',),
+            supports_atomic_replace=_require_bool(
+                payload.get('supports_atomic_replace', True), 'supports_atomic_replace',
+            ),
+            supports_exclusive_lock=_require_bool(
+                payload.get('supports_exclusive_lock', True), 'supports_exclusive_lock',
+            ),
+        )
+
+
+# ── Narrow Application Ports ─────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class SourceSnapshot:
+    """Consistent immutable snapshot bound to an exact source version."""
+
+    source: PreviewSource
+    filename: str
+    declared_mime: Optional[str]
+    byte_length: int
+    version_token: str
+    sha256: str
+    raw_bytes: Optional[bytes] = None
+    chunk_object_id: Optional[str] = None
+    truncated: bool = False
+    supports_in_place_write: bool = False
+    immutable_source: bool = False
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@runtime_checkable
+class StorageBackendPort(Protocol):
+    """Port for governed external storage read, browse, probe, and atomic conditional write."""
+
+    def probe(self, conn: StorageConnectionSpec) -> Dict[str, Any]:
+        ...
+
+    def list_entries(self, conn: StorageConnectionSpec, *, bucket: Optional[str] = None, prefix: str = '') -> list[Dict[str, Any]]:
+        ...
+
+    def read_snapshot(
+        self,
+        conn: StorageConnectionSpec,
+        source: PreviewSource,
+        *,
+        max_bytes: int,
+    ) -> SourceSnapshot:
+        ...
+
+    def write_conditional(
+        self,
+        conn: StorageConnectionSpec,
+        source: PreviewSource,
+        data: bytes,
+        *,
+        expected_version_token: Optional[str],
+        create_only: bool = False,
+        content_type: str = 'application/octet-stream',
+    ) -> Dict[str, Any]:
+        ...
+
+
+@runtime_checkable
+class SourceSnapshotPort(Protocol):
+    """Port resolving any PreviewSource into an immutable SourceSnapshot."""
+
+    def resolve_snapshot(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        source: PreviewSource,
+        max_bytes: int,
+    ) -> SourceSnapshot:
+        ...
+
+
+@runtime_checkable
+class KeyErasurePort(Protocol):
+    """Port managing per-session-generation erasable cryptographic boundaries (BP03R2)."""
+
+    def current_generation(self, tenant_id: str, scope_id: str) -> int:
+        ...
+
+    def is_erased(self, tenant_id: str, scope_id: str, generation: int) -> bool:
+        ...
+
+    def seal(self, tenant_id: str, scope_id: str, generation: int, *, aad: bytes, plaintext: bytes) -> bytes:
+        ...
+
+    def unseal(self, tenant_id: str, scope_id: str, generation: int, *, aad: bytes, ciphertext: bytes) -> bytes:
+        ...
+
+    def erase_scope(self, tenant_id: str, scope_id: str, *, reason: str) -> Dict[str, Any]:
+        ...
+
+    def erasure_status(self, tenant_id: str, scope_id: str) -> Dict[str, Any]:
+        ...
+
+
+@runtime_checkable
+class DerivedStorePort(Protocol):
+    """Port for scope-bound encrypted chunked objects & derived preview artifacts."""
+
+    def put_chunked_object(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_key: str,
+        data: bytes,
+        metadata: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        ...
+
+    def read_verified_range(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_id: str,
+        start: int,
+        end: int,
+    ) -> Iterator[bytes]:
+        ...
+
+    def invalidate_scope_source(self, *, tenant_id: str, scope_id: str, source_key: str) -> int:
+        ...
+
+
+@runtime_checkable
+class PreviewJobPort(Protocol):
+    """Port tracking asynchronous isolated conversion job state."""
+
+    def create_job(self, job: PreviewJob) -> PreviewJob:
+        ...
+
+    def get_job(self, tenant_id: str, job_id: str) -> Optional[PreviewJob]:
+        ...
+
+    def update_job_state(self, tenant_id: str, job_id: str, state: str, *, error_code: Optional[str] = None) -> Optional[PreviewJob]:
+        ...
+
+    def cancel_for_source(self, tenant_id: str, scope_id: str, source_key: str) -> int:
+        ...
+
+
+@runtime_checkable
+class ConversionWorkerPort(Protocol):
+    """Port delegating untrusted document/media probing and rendering to isolated workers."""
+
+    def probe_and_convert(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        job_id: str,
+        attempt: int,
+        source_version: str,
+        policy_version: int,
+        filename: str,
+        data: bytes,
+        detected_format: str,
+        max_pages: int,
+    ) -> Dict[str, Any]:
+        ...

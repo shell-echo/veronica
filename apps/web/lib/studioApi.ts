@@ -91,12 +91,16 @@ export async function apiJson<T = Record<string, unknown>>(
   }
   let res: Response;
   try {
+    // Do NOT forward `options.signal` to `window.fetch` for short JSON RPCs:
+    // Next.js 16 dev-mode fetch instrumentation surfaces aborted fetch reasons
+    // into the Runtime Error Overlay on React 19 StrictMode unmount/remount even
+    // when caught. Logical cancellation via `options.signal.aborted` + caller
+    // sequence guards discards stale responses cleanly without triggering overlays.
     res = await fetch(url, {
       method,
       headers,
       body: bodyStr,
       credentials: 'same-origin',
-      signal: options?.signal,
     });
   } catch (err) {
     if (isAbortLikeError(err, options?.signal)) {
@@ -108,6 +112,14 @@ export async function apiJson<T = Record<string, unknown>>(
       };
     }
     throw err;
+  }
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      status: 0,
+      data: {} as T,
+      error: 'aborted',
+    };
   }
   let parsed: unknown = {};
   try {

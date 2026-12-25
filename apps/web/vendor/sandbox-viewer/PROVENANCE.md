@@ -16,3 +16,9 @@ air-gapped / zero-CDN runtime policy.
 
 Rebuild from `shell-echo/sandbox` (`packages/sandbox-viewer`) via its package build script
 and copy the generated `dist/` bundle into `apps/web/vendor/sandbox-viewer/`.
+
+## Local Patches
+
+- `chunks/rfb-4VMRJCJ2.js`:
+  - Drain the remaining ExtendedClipboard payload bytes in `_handleServerCutText()` before returning early in `viewOnly` or non-text format branches so zlib clipboard payloads (`0x78 0x9c ...`) never desynchronize subsequent RFB server messages.
+  - Return `false` on unknown server messages in `_normalMsg()` and stop `_handleMessage()` once `_rfbConnectionState !== "connected"` to prevent cascading per-byte error storms.

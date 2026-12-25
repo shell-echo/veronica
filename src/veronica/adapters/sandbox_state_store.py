@@ -41,6 +41,7 @@ from veronica.sandbox_contract import (
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
+from veronica.sandbox_interaction import CURRENT_SCHEMA_VERSION, SandboxInteractionPolicy
 
 
 VALID_ADAPTER_KINDS = frozenset(('legacy_composable', 'shell_echo_provider', 'neutral_http'))
@@ -274,6 +275,20 @@ class SandboxStateStorePort(Protocol):
 
     def list_cleanup_obligations(self, *, tenant_id: str, session_id: Optional[str] = None) -> List[Dict[str, Any]]: ...
 
+    def get_interaction_policy(self, *, tenant_id: str, scope_key: str) -> Optional[Dict[str, Any]]: ...
+
+    def upsert_interaction_policy(
+        self,
+        *,
+        tenant_id: str,
+        scope_key: str,
+        policy: Optional[Mapping[str, Any]],
+        expected_version: Optional[int] = None,
+        inherited: bool = False,
+        updated_by: str = '',
+        reason: str = '',
+    ) -> Dict[str, Any]: ...
+
     def close(self) -> None: ...
 
 
@@ -377,6 +392,19 @@ CREATE TABLE IF NOT EXISTS sandbox_cleanup_obligations (
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
     UNIQUE (tenant_id, session_id, binding_id, allocation_gen, cleanup_binding_id, authorization_ref)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_interaction_policies (
+    tenant_id TEXT NOT NULL,
+    scope_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    inherited INTEGER NOT NULL DEFAULT 0,
+    policy_json TEXT NOT NULL,
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at REAL NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (tenant_id, scope_key)
 );
 """
 
@@ -482,7 +510,38 @@ CREATE TABLE IF NOT EXISTS sandbox_cleanup_obligations (
     updated_at DOUBLE PRECISION NOT NULL,
     UNIQUE (tenant_id, session_id, binding_id, allocation_gen, cleanup_binding_id, authorization_ref)
 );
+
+CREATE TABLE IF NOT EXISTS sandbox_interaction_policies (
+    tenant_id TEXT NOT NULL,
+    scope_key TEXT NOT NULL,
+    version BIGINT NOT NULL DEFAULT 1,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    inherited BOOLEAN NOT NULL DEFAULT FALSE,
+    policy_json JSONB NOT NULL,
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at DOUBLE PRECISION NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (tenant_id, scope_key)
+);
 """
+
+
+def _row_to_interaction_policy(row: Mapping[str, Any]) -> Dict[str, Any]:
+    raw_policy = row['policy_json']
+    policy_obj = json.loads(raw_policy) if isinstance(raw_policy, str) else dict(raw_policy or {})
+    inherited = bool(row['inherited'])
+    sv = int(row['schema_version'])
+    return {
+        'tenant_id': str(row['tenant_id']),
+        'scope_key': str(row['scope_key']),
+        'version': int(row['version']),
+        'schema_version': sv,
+        'inherited': inherited,
+        'policy': None if inherited else policy_obj,
+        'updated_by': str(row['updated_by'] or ''),
+        'updated_at': float(row['updated_at']),
+        'reason': str(row['reason'] or ''),
+    }
 
 
 def _row_to_connection(row: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1393,6 +1452,95 @@ class SqliteSandboxStateStore:
             ).fetchone()
             return _row_to_cleanup(row)
 
+    # ── Sandbox Interaction Policies (Monotonic CAS + Inherit Tombstone) ──
+
+    def get_interaction_policy(self, *, tenant_id: str, scope_key: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = ? AND scope_key = ?',
+                (tenant_id, scope_key),
+            ).fetchone()
+            return _row_to_interaction_policy(row) if row is not None else None
+
+    def upsert_interaction_policy(
+        self,
+        *,
+        tenant_id: str,
+        scope_key: str,
+        policy: Optional[Mapping[str, Any]],
+        expected_version: Optional[int] = None,
+        inherited: bool = False,
+        updated_by: str = '',
+        reason: str = '',
+    ) -> Dict[str, Any]:
+        if inherited:
+            policy_json = '{}'
+            schema_ver = CURRENT_SCHEMA_VERSION
+        else:
+            if policy is None:
+                raise ValueError('sandbox-interaction-policy-required')
+            validated = SandboxInteractionPolicy.from_payload(policy)
+            policy_json = _canonical_json(validated.to_dict())
+            schema_ver = validated.schema_version
+        now = time.time()
+        clean_actor = str(updated_by or '')[:128]
+        clean_reason = str(reason or '')[:240]
+        with self._write_tx():
+            existing = self._conn.execute(
+                'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = ? AND scope_key = ?',
+                (tenant_id, scope_key),
+            ).fetchone()
+            if existing is None:
+                if expected_version is not None and expected_version != 0:
+                    raise SandboxStateConflictError(
+                        'sandbox-interaction-policy-version-conflict',
+                        f'expected={expected_version} actual=0',
+                    )
+                self._conn.execute(
+                    """
+                    INSERT INTO sandbox_interaction_policies (
+                        tenant_id, scope_key, version, schema_version, inherited,
+                        policy_json, updated_by, updated_at, reason
+                    ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        tenant_id, scope_key, schema_ver, 1 if inherited else 0,
+                        policy_json, clean_actor, now, clean_reason,
+                    ),
+                )
+            else:
+                cur_sv = int(existing['schema_version'])
+                if cur_sv > CURRENT_SCHEMA_VERSION:
+                    raise SandboxStateConflictError(
+                        'sandbox-interaction-policy-unsupported-schema-version',
+                        f'stored={cur_sv} supported={CURRENT_SCHEMA_VERSION}',
+                    )
+                cur_ver = int(existing['version'])
+                if expected_version is not None and expected_version != cur_ver:
+                    raise SandboxStateConflictError(
+                        'sandbox-interaction-policy-version-conflict',
+                        f'expected={expected_version} actual={cur_ver}',
+                    )
+                next_ver = cur_ver + 1
+                self._conn.execute(
+                    """
+                    UPDATE sandbox_interaction_policies
+                    SET version = ?, schema_version = ?, inherited = ?,
+                        policy_json = ?, updated_by = ?, updated_at = ?, reason = ?
+                    WHERE tenant_id = ? AND scope_key = ? AND version = ?
+                    """,
+                    (
+                        next_ver, schema_ver, 1 if inherited else 0,
+                        policy_json, clean_actor, now, clean_reason,
+                        tenant_id, scope_key, cur_ver,
+                    ),
+                )
+            row = self._conn.execute(
+                'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = ? AND scope_key = ?',
+                (tenant_id, scope_key),
+            ).fetchone()
+            return _row_to_interaction_policy(row)
+
     def list_cleanup_obligations(self, *, tenant_id: str, session_id: Optional[str] = None) -> List[Dict[str, Any]]:
         with self._lock:
             if session_id is not None:
@@ -2205,5 +2353,93 @@ class PostgresSandboxStateStore:
                         tenant_id,
                     )
                 return [_row_to_cleanup(dict(r)) for r in rows]
+
+        return self._run(_op())
+
+    def get_interaction_policy(self, *, tenant_id: str, scope_key: str) -> Optional[Dict[str, Any]]:
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._op_lock:
+                row = await self._conn.fetchrow(
+                    'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = $1 AND scope_key = $2',
+                    tenant_id, scope_key,
+                )
+                return _row_to_interaction_policy(dict(row)) if row is not None else None
+
+        return self._run(_op())
+
+    def upsert_interaction_policy(
+        self,
+        *,
+        tenant_id: str,
+        scope_key: str,
+        policy: Optional[Mapping[str, Any]],
+        expected_version: Optional[int] = None,
+        inherited: bool = False,
+        updated_by: str = '',
+        reason: str = '',
+    ) -> Dict[str, Any]:
+        if inherited:
+            policy_json = '{}'
+            schema_ver = CURRENT_SCHEMA_VERSION
+        else:
+            if policy is None:
+                raise ValueError('sandbox-interaction-policy-required')
+            validated = SandboxInteractionPolicy.from_payload(policy)
+            policy_json = _canonical_json(validated.to_dict())
+            schema_ver = validated.schema_version
+        now = time.time()
+        clean_actor = str(updated_by or '')[:128]
+        clean_reason = str(reason or '')[:240]
+
+        async def _op() -> Dict[str, Any]:
+            async with self._op_lock:
+                async with self._conn.transaction():
+                    existing = await self._conn.fetchrow(
+                        'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = $1 AND scope_key = $2 FOR UPDATE',
+                        tenant_id, scope_key,
+                    )
+                    if existing is None:
+                        if expected_version is not None and expected_version != 0:
+                            raise SandboxStateConflictError(
+                                'sandbox-interaction-policy-version-conflict',
+                                f'expected={expected_version} actual=0',
+                            )
+                        row = await self._conn.fetchrow(
+                            """
+                            INSERT INTO sandbox_interaction_policies (
+                                tenant_id, scope_key, version, schema_version, inherited,
+                                policy_json, updated_by, updated_at, reason
+                            ) VALUES ($1, $2, 1, $3, $4, $5::jsonb, $6, $7, $8)
+                            RETURNING *
+                            """,
+                            tenant_id, scope_key, schema_ver, bool(inherited),
+                            policy_json, clean_actor, now, clean_reason,
+                        )
+                    else:
+                        cur_sv = int(existing['schema_version'])
+                        if cur_sv > CURRENT_SCHEMA_VERSION:
+                            raise SandboxStateConflictError(
+                                'sandbox-interaction-policy-unsupported-schema-version',
+                                f'stored={cur_sv} supported={CURRENT_SCHEMA_VERSION}',
+                            )
+                        cur_ver = int(existing['version'])
+                        if expected_version is not None and expected_version != cur_ver:
+                            raise SandboxStateConflictError(
+                                'sandbox-interaction-policy-version-conflict',
+                                f'expected={expected_version} actual={cur_ver}',
+                            )
+                        row = await self._conn.fetchrow(
+                            """
+                            UPDATE sandbox_interaction_policies
+                            SET version = $1, schema_version = $2, inherited = $3,
+                                policy_json = $4::jsonb, updated_by = $5, updated_at = $6, reason = $7
+                            WHERE tenant_id = $8 AND scope_key = $9 AND version = $10
+                            RETURNING *
+                            """,
+                            cur_ver + 1, schema_ver, bool(inherited),
+                            policy_json, clean_actor, now, clean_reason,
+                            tenant_id, scope_key, cur_ver,
+                        )
+                    return _row_to_interaction_policy(dict(row))
 
         return self._run(_op())

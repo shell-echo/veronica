@@ -228,16 +228,20 @@ class ComputerReplayTests(unittest.TestCase):
         self.assertEqual(len(m['chapters']), 4)
 
         b_ch, sh_ch, py_ch, f_ch = m['chapters']
+        self.assertEqual(b_ch['call_id'], 'c1')
         self.assertEqual(b_ch['surface'], 'browser')
         self.assertEqual((b_ch['offset_ms'], b_ch['end_offset_ms']), (1000, 4000))
+        self.assertEqual(sh_ch['call_id'], 'c2')
         self.assertEqual(sh_ch['surface'], 'shell')
         self.assertEqual((sh_ch['offset_ms'], sh_ch['end_offset_ms']), (6000, 10000))
         self.assertEqual(sh_ch['command'], 'ls -la /mnt/user-data')
         self.assertEqual(sh_ch['stdout'], 'outputs/\nworkspace/')
         self.assertEqual(sh_ch['exit_code'], 0)
+        self.assertEqual(py_ch['call_id'], 'c3')
         self.assertEqual(py_ch['surface'], 'code')
         self.assertEqual(py_ch['code'], 'print(1+1)')
         self.assertEqual(py_ch['stdout'], '2')
+        self.assertEqual(f_ch['call_id'], 'c4')
         self.assertEqual(f_ch['surface'], 'file')
         self.assertEqual(f_ch['path'], '/mnt/user-data/outputs/report.md')
 

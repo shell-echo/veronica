@@ -28,14 +28,7 @@ const studioConfig = applyStudioExtension(
         id: 'workspace',
         href: '/workspace',
         label: 'Workspace',
-        description: 'Streaming agent chat, extensible skill hub, branching session tree & budget meter',
-        scope: 'workspace',
-      },
-      {
-        id: 'capabilities',
-        href: '/capabilities',
-        label: 'Capabilities',
-        description: 'Governed capability catalog for Skills, Tools & Integrations, Sandboxes, and Extensions',
+        description: 'Streaming agent chat, capability hub, artifacts library, branching session tree & budget meter',
         scope: 'workspace',
       },
       {

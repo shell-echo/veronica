@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  parseOfficeSessionResponse,
   parsePreviewDescriptor,
   resolveEffectiveIsolationTier,
   PreviewContractValidationError,
@@ -396,6 +397,154 @@ test('parsePublicShareView validates fail-closed schema, visibility, and transcr
       parsePublicShareView({
         ...valid,
         transcript: [{ index: 0, role: 'system', content: 'leaked prompt', truncated: false }],
+      }),
+    PreviewContractValidationError,
+  );
+});
+
+test('Office engine contract, isolation tier, present action, and origin fail-closed checks', () => {
+  const pptxDesc = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'quarterly-review.pptx',
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'pptx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        transport_kind: 'derived_artifact',
+        isolation_tier: 'office_engine_frame',
+        page_count: 3,
+      },
+      allowed_actions: {
+        ...(validDescriptor().allowed_actions as object),
+        interactive_html: false,
+        present: true,
+      },
+      edit_capability: {
+        edit_mode: 'office_session',
+        save_modes: ['in_place_overwrite', 'save_as_copy'],
+        max_edit_bytes: 50 * 1024 * 1024,
+        requires_cas: true,
+        version_token: 'sbx:1234567890abcdef',
+        readonly_reason: null,
+      },
+      inline_text: null,
+      office_engine_provider: 'collabora_wopi',
+      office_session_url: '/api/tenant/preview/descriptors/pdesc_1234567890/office-session',
+      office_session: {
+        engine_provider: 'collabora_wopi',
+        session_id: 'osess_1',
+        mode: 'view',
+        launch_url: 'https://office.example.com/browser/dist/cool.html?WOPISrc=test',
+        frame_origin: 'https://office.example.com',
+        expires_at: 1900000000,
+        readonly: true,
+        supports_present: true,
+        supports_edit: true,
+      },
+    }),
+  );
+  assert.equal(pptxDesc.representation.isolation_tier, 'office_engine_frame');
+  assert.equal(pptxDesc.allowed_actions.present, true);
+  assert.equal(pptxDesc.edit_capability.edit_mode, 'office_session');
+
+  const sel = resolvePreviewRenderer(pptxDesc, {
+    hasDedicatedCrossSiteOrigin: false,
+    supportsCredentiallessIframe: false,
+  });
+  assert.equal(sel.effectiveIsolationTier, 'office_engine_frame');
+
+  // Office session launch_url origin mismatch MUST fail closed
+  assert.throws(
+    () =>
+      parsePreviewDescriptor(
+        validDescriptor({
+          filename: 'quarterly-review.pptx',
+          representation: {
+            ...(validDescriptor().representation as object),
+            format: 'pptx',
+            isolation_tier: 'office_engine_frame',
+          },
+          office_session: {
+            engine_provider: 'collabora_wopi',
+            session_id: 'osess_2',
+            mode: 'view',
+            launch_url: 'https://evil.example.net/cool.html',
+            frame_origin: 'https://office.example.com',
+            expires_at: 1900000000,
+            readonly: true,
+            supports_present: true,
+            supports_edit: false,
+          },
+        }),
+      ),
+    PreviewContractValidationError,
+  );
+
+  // Share sub-resource template URLs under /api/share/ are accepted cleanly
+  const tok = 'vshr_' + 'a'.repeat(32);
+  const sharedPdf = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'deck.pdf',
+      source: { kind: 'share_snapshot', share_id: 'shr_1', item_id: 'sitem_1' },
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'pdf',
+        mime_type: 'application/pdf',
+        isolation_tier: 'trusted_ui',
+        page_count: 2,
+      },
+      allowed_actions: {
+        read: true,
+        probe: true,
+        convert: true,
+        render: true,
+        edit_in_place: false,
+        save_as_new_revision: false,
+        save_as_copy: false,
+        download: false,
+        interactive_html: false,
+        present: false,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: [],
+        max_edit_bytes: 0,
+        requires_cas: true,
+        version_token: 'shr:v1',
+        readonly_reason: 'shared-snapshot-readonly',
+      },
+      inline_text: null,
+      content_url: `/api/share/${tok}/items/sitem_1/content`,
+      download_url: `/api/share/${tok}/items/sitem_1/content?download=1`,
+      pages_url_template: `/api/share/${tok}/items/sitem_1/pages/{page}`,
+    }),
+  );
+  assert.equal(sharedPdf.pages_url_template, `/api/share/${tok}/items/sitem_1/pages/{page}`);
+
+  // P0-05: Runtime parseOfficeSessionResponse validates live POST /office-session payloads fail-closed
+  const parsedSess = parseOfficeSessionResponse({
+    engine_provider: 'collabora_wopi',
+    session_id: 'osess_live_1',
+    mode: 'view',
+    launch_url: 'https://office.example.com/browser/dist/cool.html?WOPISrc=abc',
+    frame_origin: 'https://office.example.com',
+    access_token: 'voff_abc',
+    access_token_ttl: 1900000000000,
+    expires_at: 1900000000,
+    readonly: true,
+    supports_present: true,
+    supports_edit: false,
+  });
+  assert.equal(parsedSess.session_id, 'osess_live_1');
+  assert.equal(parsedSess.access_token, 'voff_abc');
+  assert.throws(
+    () =>
+      parseOfficeSessionResponse({
+        engine_provider: 'onlyoffice',
+        session_id: 'osess_evil',
+        mode: 'view',
+        launch_url: 'https://attacker.example/api.js',
+        frame_origin: 'https://onlyoffice.example.com',
       }),
     PreviewContractValidationError,
   );

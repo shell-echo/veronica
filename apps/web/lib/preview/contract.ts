@@ -49,11 +49,41 @@ export const ISOLATION_TIERS = [
   'media_element',
   'static_sandbox_iframe',
   'isolated_origin_iframe',
+  'office_engine_frame',
 ] as const;
 export type IsolationTier = (typeof ISOLATION_TIERS)[number];
 
-export const EDIT_MODES = ['none', 'direct_text', 'structured_or_source', 'source_only'] as const;
+export const EDIT_MODES = [
+  'none',
+  'direct_text',
+  'structured_or_source',
+  'source_only',
+  'office_session',
+] as const;
 export type EditMode = (typeof EDIT_MODES)[number];
+
+export const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'] as const;
+export const WRITABLE_OFFICE_FORMATS = ['docx', 'pptx', 'xlsx'] as const;
+export type OfficeFormat = (typeof OFFICE_FORMATS)[number];
+
+export const OFFICE_ENGINE_PROVIDERS = [
+  'minimal_local',
+  'raster_worker',
+  'collabora_wopi',
+  'onlyoffice',
+  'wps_weboffice',
+] as const;
+export type OfficeEngineProvider = (typeof OFFICE_ENGINE_PROVIDERS)[number];
+
+export const OFFICE_FALLBACK_POLICIES = [
+  'fallback_to_raster',
+  'fallback_to_minimal',
+  'fail_closed',
+] as const;
+export type OfficeFallbackPolicy = (typeof OFFICE_FALLBACK_POLICIES)[number];
+
+export const OFFICE_SESSION_MODES = ['view', 'edit', 'present'] as const;
+export type OfficeSessionMode = (typeof OFFICE_SESSION_MODES)[number];
 
 export const SAVE_MODES = ['in_place_overwrite', 'save_as_new_revision', 'save_as_copy'] as const;
 export type SaveMode = (typeof SAVE_MODES)[number];
@@ -142,6 +172,38 @@ export interface AllowedActions {
   save_as_copy: boolean;
   download: boolean;
   interactive_html: boolean;
+  present?: boolean;
+}
+
+export interface OfficeEngineConfigData {
+  provider: OfficeEngineProvider;
+  endpoint_url: string | null;
+  public_frame_origin: string | null;
+  logical_secret_id: string | null;
+  wopi_host_base_url: string | null;
+  fallback_policy: OfficeFallbackPolicy;
+  allow_office_edit: boolean;
+  allow_office_present: boolean;
+  session_ttl_seconds: number;
+}
+
+export interface OfficeSessionInfo {
+  engine_provider: OfficeEngineProvider;
+  session_id?: string;
+  mode?: OfficeSessionMode;
+  launch_url?: string;
+  frame_origin?: string;
+  wopi_src?: string | null;
+  access_token?: string;
+  access_token_ttl?: number;
+  expires_at?: number;
+  readonly?: boolean;
+  supports_present?: boolean;
+  supports_edit?: boolean;
+  config?: Record<string, unknown> | null;
+  degraded?: boolean;
+  fallback_policy?: OfficeFallbackPolicy;
+  degraded_reason?: string | null;
 }
 
 export interface EditCapability {
@@ -211,6 +273,10 @@ export interface PreviewDescriptor {
   session_generation: number;
   capability_mode: string;
   degraded_reason?: string | null;
+  office_engine_provider?: OfficeEngineProvider | null;
+  office_session_url?: string | null;
+  office_session?: OfficeSessionInfo | null;
+  allow_fallback_to_pages?: boolean;
 }
 
 export interface EditResult {
@@ -249,6 +315,7 @@ export interface TenantPreviewPolicyData {
   allow_share_download?: boolean;
   max_share_ttl_seconds?: number;
   max_active_shares_per_tenant?: number;
+  office_engine?: OfficeEngineConfigData;
   formats: Record<PreviewFormat, FormatPolicyRule>;
 }
 
@@ -282,6 +349,9 @@ const TRANSPORT_SET = new Set<string>(TRANSPORT_KINDS);
 const ISOLATION_SET = new Set<string>(ISOLATION_TIERS);
 const EDIT_MODE_SET = new Set<string>(EDIT_MODES);
 const SAVE_MODE_SET = new Set<string>(SAVE_MODES);
+const OFFICE_PROVIDER_SET = new Set<string>(OFFICE_ENGINE_PROVIDERS);
+const OFFICE_FALLBACK_SET = new Set<string>(OFFICE_FALLBACK_POLICIES);
+const OFFICE_MODE_SET = new Set<string>(OFFICE_SESSION_MODES);
 
 export class PreviewContractValidationError extends Error {
   readonly code: string;
@@ -327,6 +397,82 @@ function assertRelativeApiUrl(val: unknown, field: string): string {
     throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
   }
   return val;
+}
+
+function assertOptionalRelativeApiUrl(val: unknown): string | null {
+  if (typeof val !== 'string' || !val) return null;
+  if (
+    (!val.startsWith('/api/tenant/') && !val.startsWith('/api/share/')) ||
+    val.includes('..') ||
+    /[\r\n]/.test(val)
+  ) {
+    return null;
+  }
+  return val;
+}
+
+export function parseOfficeSessionResponse(raw: unknown): OfficeSessionInfo {
+  const obj = assertObject(raw, 'preview-invalid-office-session');
+  const provider = String(obj.engine_provider ?? '');
+  if (!OFFICE_PROVIDER_SET.has(provider)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:office_engine_provider', provider);
+  }
+  if (obj.degraded === true) {
+    return {
+      engine_provider: provider as OfficeEngineProvider,
+      degraded: true,
+      degraded_reason: typeof obj.degraded_reason === 'string' ? obj.degraded_reason : 'office-engine-degraded',
+      fallback_policy:
+        typeof obj.fallback_policy === 'string' && OFFICE_FALLBACK_SET.has(obj.fallback_policy)
+          ? (obj.fallback_policy as OfficeFallbackPolicy)
+          : undefined,
+    };
+  }
+  const mode = String(obj.mode ?? '');
+  if (!OFFICE_MODE_SET.has(mode)) {
+    throw new PreviewContractValidationError('preview-unknown-enum:office_session_mode', mode);
+  }
+  const launchUrl = typeof obj.launch_url === 'string' ? obj.launch_url.trim() : '';
+  const frameOrigin = typeof obj.frame_origin === 'string' ? obj.frame_origin.trim() : '';
+  if (!launchUrl || !frameOrigin || /[\r\n]/.test(launchUrl) || !/^https?:\/\//.test(frameOrigin)) {
+    throw new PreviewContractValidationError('preview-unsafe-office-launch-url');
+  }
+  const isSafeRelative = launchUrl.startsWith('/api/tenant/') || launchUrl.startsWith('/api/share/');
+  let isSafeOriginMatch = false;
+  if (!isSafeRelative && /^https?:\/\//.test(launchUrl)) {
+    try {
+      isSafeOriginMatch = new URL(launchUrl).origin === new URL(frameOrigin).origin;
+    } catch {
+      isSafeOriginMatch = false;
+    }
+  }
+  if (!isSafeRelative && !isSafeOriginMatch) {
+    throw new PreviewContractValidationError('preview-office-launch-origin-mismatch');
+  }
+  return {
+    engine_provider: provider as OfficeEngineProvider,
+    session_id: String(obj.session_id ?? ''),
+    mode: mode as OfficeSessionMode,
+    launch_url: launchUrl,
+    frame_origin: frameOrigin,
+    wopi_src: typeof obj.wopi_src === 'string' ? obj.wopi_src : null,
+    access_token: typeof obj.access_token === 'string' ? obj.access_token : undefined,
+    access_token_ttl: typeof obj.access_token_ttl === 'number' ? obj.access_token_ttl : undefined,
+    expires_at: Number(obj.expires_at ?? 0),
+    readonly: Boolean(obj.readonly ?? true),
+    supports_present: Boolean(obj.supports_present ?? false),
+    supports_edit: Boolean(obj.supports_edit ?? false),
+    config:
+      obj.config && typeof obj.config === 'object' && !Array.isArray(obj.config)
+        ? (obj.config as Record<string, unknown>)
+        : null,
+    degraded_reason: typeof obj.degraded_reason === 'string' ? obj.degraded_reason : null,
+  };
+}
+
+function parseOptionalOfficeSession(raw: unknown): OfficeSessionInfo | null {
+  if (raw === null || raw === undefined) return null;
+  return parseOfficeSessionResponse(raw);
 }
 
 function parseStrictSource(sourceObj: Record<string, unknown>): PreviewSource {
@@ -450,6 +596,10 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
     save_as_copy: assertBool(actionsObj.save_as_copy, 'allowed_actions.save_as_copy'),
     download: assertBool(actionsObj.download, 'allowed_actions.download'),
     interactive_html: assertBool(actionsObj.interactive_html, 'allowed_actions.interactive_html'),
+    present:
+      actionsObj.present === undefined
+        ? false
+        : assertBool(actionsObj.present, 'allowed_actions.present'),
   };
 
   if (isolation === 'isolated_origin_iframe' && !allowedActions.interactive_html) {
@@ -527,23 +677,21 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
       : [],
     content_url: contentUrl,
     download_url: downloadUrl,
-    pages_url_template:
-      typeof obj.pages_url_template === 'string' && obj.pages_url_template.startsWith('/api/tenant/')
-        ? obj.pages_url_template
-        : null,
-    sheets_url_template:
-      typeof obj.sheets_url_template === 'string' && obj.sheets_url_template.startsWith('/api/tenant/')
-        ? obj.sheets_url_template
-        : null,
-    poster_url:
-      typeof obj.poster_url === 'string' && obj.poster_url.startsWith('/api/tenant/')
-        ? obj.poster_url
-        : null,
+    pages_url_template: assertOptionalRelativeApiUrl(obj.pages_url_template),
+    sheets_url_template: assertOptionalRelativeApiUrl(obj.sheets_url_template),
+    poster_url: assertOptionalRelativeApiUrl(obj.poster_url),
     job: (obj.job as PreviewJobDescriptor | null) ?? null,
     policy_version: Number(obj.policy_version ?? 0),
     session_generation: Number(obj.session_generation ?? 1),
     capability_mode: String(obj.capability_mode ?? 'minimal_local'),
     degraded_reason: typeof obj.degraded_reason === 'string' ? obj.degraded_reason : null,
+    office_engine_provider:
+      typeof obj.office_engine_provider === 'string' && OFFICE_PROVIDER_SET.has(obj.office_engine_provider)
+        ? (obj.office_engine_provider as OfficeEngineProvider)
+        : null,
+    office_session_url: assertOptionalRelativeApiUrl(obj.office_session_url),
+    office_session: parseOptionalOfficeSession(obj.office_session),
+    allow_fallback_to_pages: typeof obj.allow_fallback_to_pages === 'boolean' ? obj.allow_fallback_to_pages : true,
   };
 }
 

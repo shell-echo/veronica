@@ -30,6 +30,10 @@ from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Seque
 from urllib import parse as urlparse
 from uuid import uuid4
 
+from veronica.adapters.office_engine_boundary import (
+    MAX_OFFICE_CALLBACK_BYTES,
+    OfficeEngineSessionManager,
+)
 from veronica.adapters.preview_derived_store import (
     EncryptedChunkedDerivedStore,
     SessionGenerationKeyStore,
@@ -56,11 +60,13 @@ from veronica.preview_contract import (
     EditRequest,
     EditResult,
     HARD_MAX_INLINE_BYTES,
+    OFFICE_FORMATS,
     PreviewContractError,
     PreviewJob,
     PreviewSource,
     Representation,
     SourceSnapshot,
+    WRITABLE_OFFICE_FORMATS,
 )
 from veronica.preview_formats import (
     check_content_safety,
@@ -420,6 +426,9 @@ class PreviewService:
                 self._db.execute('VACUUM')
                 self._db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 
+        # Boundary-4 Office engine session & standard WOPI Host coordinator
+        self.office_sessions = OfficeEngineSessionManager(self, secret_registry=self.secret_registry)
+
         # Register physical descriptor & idempotency purge hook alongside chunk/cache purge
         self.keys.add_cleanup_hook(self._purge_erased_scope_records)
         # BP03R2 startup recovery: replay persisted erasure dispositions after all hooks are registered
@@ -431,7 +440,8 @@ class PreviewService:
         return 'postgresql' if self._pg_conn is not None else 'sqlite'
 
     def _purge_erased_scope_records(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
-        """Physically remove encrypted descriptors, source versions, leases & idempotency receipts for an erased scope."""
+        """Physically remove encrypted descriptors, source versions, leases, Office sessions & idempotency receipts."""
+        self.office_sessions.revoke_for_scope(tenant_id, scope_id)
         with self._lock:
             with self._db:
                 self._db.execute(
@@ -448,6 +458,10 @@ class PreviewService:
                 )
                 self._db.execute(
                     'DELETE FROM preview_range_leases WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                )
+                self._db.execute(
+                    'DELETE FROM preview_office_sessions WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
                 )
             if self._pg_conn is None:
@@ -675,14 +689,19 @@ class PreviewService:
             actor_principal_id=principal_id,
             reason=reason,
         )
-        # Immediately revoke active external share Range leases so policy tightening takes effect on the very next chunk
+        # Immediately revoke active external share Range leases & Office sessions so policy tightening applies immediately
         self.revoke_active_share_leases(tenant_id)
+        self.revoke_active_office_sessions(tenant_id)
         return self.get_preview_policy(
             tenant_id=tenant_id,
             principal_id=principal_id,
             app_id=app_id,
             can_manage=True,
         )
+
+    def revoke_active_office_sessions(self, tenant_id: str) -> None:
+        """Immediately revoke all Boundary-4 Office engine session tokens & WOPI locks for `tenant_id`."""
+        self.office_sessions.revoke_for_tenant(tenant_id)
 
     def revoke_active_share_leases(self, tenant_id: str) -> None:
         """Immediately revoke all in-flight external share Range leases for `tenant_id` across replicas."""
@@ -1131,6 +1150,38 @@ class PreviewService:
             if isinstance(derived_payload.get('media_metadata'), dict):
                 media_meta.update(derived_payload['media_metadata'])
 
+        # 5b. Boundary-4 Office engine routing, degradation & fail-closed enforcement
+        office_cfg = policy.office_engine
+        has_remote_office_engine = (
+            fmt in OFFICE_FORMATS
+            and office_cfg.provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice')
+            and bool(office_cfg.endpoint_url)
+        )
+        office_engine_provider: Optional[str] = office_cfg.provider if fmt in OFFICE_FORMATS else None
+        # P1-E: Only block page/sheet fallback when a REMOTE Office engine is configured with fail_closed;
+        # `raster_worker` uses pages/sheets as its primary render path when healthy!
+        allow_fallback_to_pages = not (has_remote_office_engine and office_cfg.fallback_policy == 'fail_closed')
+        if fmt in OFFICE_FORMATS and can_preview:
+            if office_cfg.fallback_policy == 'fail_closed':
+                if office_cfg.provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice') and not office_cfg.endpoint_url:
+                    can_preview = False
+                    degraded_reason = 'office-engine-fail-closed'
+                elif office_cfg.provider == 'raster_worker' and (
+                    derived_payload is None or capability_mode == 'minimal_local'
+                ):
+                    can_preview = False
+                    degraded_reason = 'office-raster-worker-unavailable-fail-closed'
+            if can_preview and has_remote_office_engine:
+                isolation_tier = 'office_engine_frame'
+                # P1-04 & P1-09: Only OOXML formats with full BP03R3 scan + full writeback providers support editing
+                if (
+                    office_cfg.provider in ('collabora_wopi', 'onlyoffice')
+                    and office_cfg.allow_office_edit
+                    and fmt in WRITABLE_OFFICE_FORMATS
+                    and fmt_rule.allow_edit
+                ):
+                    base_edit_mode = 'office_session'
+
         # 6. Compute inline representation & truncation BEFORE EditCapability (NEW-P1-12)
         inline_text: Optional[str] = None
         truncated_rep = snapshot.truncated
@@ -1145,8 +1196,12 @@ class PreviewService:
                     interactive_permitted = False
 
         # 7. Compute effective EditCapability (intersecting policy, truncation, source write cap & authorization)
-        effective_max_edit_bytes = policy.max_edit_bytes
-        if source.kind in ('sandbox_file', 'delivery_revision'):
+        effective_max_edit_bytes = (
+            min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
+            if base_edit_mode == 'office_session'
+            else policy.max_edit_bytes
+        )
+        if source.kind in ('sandbox_file', 'delivery_revision') and base_edit_mode != 'office_session':
             effective_max_edit_bytes = min(effective_max_edit_bytes, SANDBOX_MAX_FILE_WRITE_BYTES)
 
         edit_mode = (
@@ -1192,6 +1247,7 @@ class PreviewService:
                 edit_mode = 'none'
                 readonly_reason = readonly_reason or 'no-permitted-save-mode'
 
+        can_present = bool(fmt in ('pptx', 'odp') and office_cfg.allow_office_present and can_preview)
         allowed_actions = AllowedActions(
             read=can_preview or can_download,
             probe=True,
@@ -1202,11 +1258,18 @@ class PreviewService:
             save_as_copy='save_as_copy' in save_modes,
             download=can_download,
             interactive_html=interactive_permitted,
+            present=can_present,
+        )
+        # P1-D: Only advertise >4 MiB Office edit ceiling when effective edit_mode is actually 'office_session'!
+        advertised_max_edit = (
+            effective_max_edit_bytes
+            if edit_mode == 'office_session'
+            else min(effective_max_edit_bytes, policy.max_edit_bytes)
         )
         edit_cap = EditCapability(
             edit_mode=edit_mode,
             save_modes=tuple(save_modes),
-            max_edit_bytes=effective_max_edit_bytes,
+            max_edit_bytes=advertised_max_edit,
             requires_cas=True,
             version_token=snapshot.version_token,
             readonly_reason=readonly_reason if edit_mode == 'none' or not allowed_actions.edit_in_place else None,
@@ -1250,9 +1313,12 @@ class PreviewService:
             'outline': outline,
             'content_url': f'{base_api}/content',
             'download_url': f'{base_api}/content?download=1',
-            'pages_url_template': f'{base_api}/pages/{{page}}' if (can_preview and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))) else None,
-            'sheets_url_template': f'{base_api}/sheets/{{sheet}}' if (can_preview and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))) else None,
+            'pages_url_template': f'{base_api}/pages/{{page}}' if (can_preview and allow_fallback_to_pages and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))) else None,
+            'sheets_url_template': f'{base_api}/sheets/{{sheet}}' if (can_preview and allow_fallback_to_pages and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))) else None,
             'poster_url': f'{base_api}/poster' if (can_preview and derived_payload and derived_payload.get('poster_png_base64')) else None,
+            'office_engine_provider': office_engine_provider,
+            'office_session_url': f'{base_api}/office-session' if (can_preview and has_remote_office_engine) else None,
+            'allow_fallback_to_pages': allow_fallback_to_pages,
             'job': job_obj.to_dict() if job_obj else None,
             'policy_version': policy_ver,
             'session_generation': gen,
@@ -1781,12 +1847,15 @@ class PreviewService:
         principal_id: str,
         descriptor_id: str,
         page_index: int,
+        prefer_text: bool = False,
     ) -> Tuple[str, bytes, Dict[str, Any]]:
         row, doc, _ = self._load_authorized_descriptor(
             tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
         )
         if not doc.get('allowed_actions', {}).get('render'):
             raise PreviewForbiddenError('preview-render-forbidden')
+        if doc.get('allow_fallback_to_pages') is False:
+            raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
         if page_index < 1:
             raise PreviewNotFoundError('preview-page-not-found')
         cache_key = row['derived_cache_key']
@@ -1800,6 +1869,11 @@ class PreviewService:
         )
         if not derived:
             raise PreviewNotFoundError('preview-pages-expired')
+        if prefer_text:
+            for tp in derived.get('text_pages') or []:
+                if int(tp.get('page') or 0) == page_index:
+                    return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
+            raise PreviewNotFoundError('preview-page-text-not-found')
         for pg in derived.get('rendered_pages') or []:
             if int(pg.get('page') or 0) == page_index and pg.get('data_base64'):
                 return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'etag': str(row['opaque_etag']), 'page': page_index}
@@ -1823,6 +1897,8 @@ class PreviewService:
         )
         if not doc.get('allowed_actions', {}).get('render'):
             raise PreviewForbiddenError('preview-render-forbidden')
+        if doc.get('allow_fallback_to_pages') is False:
+            raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
         fmt = doc['representation']['format']
         safe_offset = max(0, int(offset))
         safe_limit = max(1, min(int(limit), 500))
@@ -2456,6 +2532,355 @@ class PreviewService:
         )
         return result
 
+    def commit_office_binary_write(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        raw_bytes: bytes,
+        save_mode: str,
+        expected_version_token: Optional[str] = None,
+        target_filename: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        pre_commit_fence: Optional[Callable[[], None]] = None,
+    ) -> Dict[str, Any]:
+        """Commit an Office binary writeback (WOPI PutFile / PutRelativeFile / ONLYOFFICE callback) with CAS + BP03R3 + Idempotency."""
+        if save_mode not in ('in_place_overwrite', 'save_as_new_revision', 'save_as_copy'):
+            raise PreviewContractError('office-invalid-save-mode', save_mode)
+        action_name = {
+            'in_place_overwrite': 'edit_in_place',
+            'save_as_new_revision': 'save_as_new_revision',
+            'save_as_copy': 'save_as_copy',
+        }[save_mode]
+        row, doc, source = self._load_authorized_descriptor(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            descriptor_id=descriptor_id,
+            action=action_name,
+        )
+        app_id = row['app_id']
+        scope_id = str(row['scope_id'])
+        src_key = str(row['source_key'])
+        before_version = str(row['source_version_token'])
+        rep = doc['representation']
+        edit_cap = doc.get('edit_capability') or {}
+
+        # P1-02: Enforce descriptor-issued truncation, immutability, edit_mode & save_modes!
+        if source.kind == 'delivery_revision' and save_mode == 'in_place_overwrite':
+            raise PreviewMethodNotAllowedError('preview-immutable-delivery-cannot-overwrite-in-place')
+        if save_mode == 'save_as_new_revision' and source.kind != 'delivery_revision':
+            raise PreviewMethodNotAllowedError('preview-save-as-new-revision-requires-delivery-source')
+        if rep.get('truncated'):
+            raise PreviewPreconditionFailedError('preview-cannot-write-truncated-content', status_code=409)
+        if save_mode == 'in_place_overwrite' and edit_cap.get('edit_mode') != 'office_session':
+            raise PreviewMethodNotAllowedError('office-descriptor-not-editable')
+        if save_mode not in (edit_cap.get('save_modes') or ()):
+            raise PreviewForbiddenError('preview-save-mode-not-granted')
+
+        policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=app_id)
+        max_bytes = min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
+        if len(raw_bytes) > max_bytes:
+            raise PreviewContractError('office-write-exceeds-policy-limit')
+
+        eff_filename = (target_filename or doc['filename']).strip() or doc['filename']
+        new_det = detect_real_format(eff_filename, raw_bytes)
+        if new_det.format not in WRITABLE_OFFICE_FORMATS or not new_det.safe_for_preview:
+            raise PreviewForbiddenError(f'office-write-unsafe-or-invalid-format:{new_det.safety_reason or new_det.format}')
+        if not policy.office_engine.allow_office_edit or not policy.rule_for(new_det.format).allow_edit:
+            raise PreviewForbiddenError('office-write-policy-disabled')
+
+        scan_outcome, scan_reason, _ = check_content_safety(
+            raw_bytes, new_det.format, subject=f'office_write|{tenant_id}|{principal_id}|{src_key}'
+        )
+        if scan_outcome != 'passed':
+            self.governance.append_audit(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                action='preview.office.write.rejected',
+                source_kind=source.kind,
+                source_ref=src_key,
+                before_version=before_version,
+                auth_decision='allowed',
+                scan_decision=f'{scan_outcome}:{scan_reason}',
+                outcome='blocked',
+                detail={'save_mode': save_mode, 'format': new_det.format},
+            )
+            raise PreviewForbiddenError(f'office-write-bp03r3-blocked:{scan_reason}')
+
+        if save_mode == 'in_place_overwrite' and not expected_version_token:
+            raise PreviewPreconditionRequiredError('preview-overwrite-requires-expected-version')
+
+        # P1-03: Governed atomic idempotency reservation (prevents duplicate writes on retries!)
+        idem = (idempotency_key or f'office_{uuid4().hex}')[:128]
+        req_digest = hashlib.sha256(
+            json.dumps(
+                {
+                    'descriptor_id': descriptor_id,
+                    'save_mode': save_mode,
+                    'target_filename': eff_filename,
+                    'expected_version_token': expected_version_token,
+                    'bytes_sha256': hashlib.sha256(raw_bytes).hexdigest(),
+                },
+                sort_keys=True,
+                separators=(',', ':'),
+            ).encode('utf-8')
+        ).hexdigest()
+        replayed, attempt_token = self._reserve_idempotency(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            scope_id=scope_id,
+            idempotency_key=idem,
+            request_digest=req_digest,
+        )
+        if replayed is not None:
+            return replayed
+
+        new_version_token = ''
+        new_revision_id: Optional[str] = None
+        target_source_obj = source
+        raw_src_sha = str(doc.get('_raw_sha256') or rep['content_digest'])
+
+        try:
+            # P0-06 & P1-01: Execute caller-provided lock/erasure fence right before storage side effect!
+            if pre_commit_fence is not None:
+                pre_commit_fence()
+
+            if save_mode == 'in_place_overwrite':
+                if expected_version_token != before_version:
+                    raise PreviewPreconditionFailedError(
+                        'preview-cas-version-mismatch', status_code=409, current_version_token=before_version
+                    )
+                if source.kind == 'object_storage':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    try:
+                        w_res = self.object_storage.write_conditional(
+                            conn,
+                            source,
+                            raw_bytes,
+                            expected_version_token=expected_version_token,
+                            create_only=False,
+                            content_type=new_det.mime_type,
+                        )
+                    except StoragePreconditionRequiredError as exc:
+                        raise PreviewPreconditionRequiredError(str(exc)) from exc
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                    target_source_obj = PreviewSource(
+                        kind='object_storage',
+                        tenant_id=source.tenant_id,
+                        connection_id=source.connection_id,
+                        bucket=w_res.get('bucket') or source.bucket,
+                        object_key=w_res.get('object_key') or source.object_key,
+                        version_id=None,
+                    )
+                elif source.kind == 'cloud_fs':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    try:
+                        w_res = self.cloud_fs.write_conditional(
+                            conn,
+                            source,
+                            raw_bytes,
+                            expected_version_token=expected_version_token,
+                            create_only=False,
+                            content_type=new_det.mime_type,
+                        )
+                    except StoragePreconditionRequiredError as exc:
+                        raise PreviewPreconditionRequiredError(str(exc)) from exc
+                    except StorageConflictError as exc:
+                        raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
+                    new_version_token = str(w_res['version_token'])
+                elif source.kind == 'sandbox_file':
+                    if self._sandbox_writer is None:
+                        raise PreviewForbiddenError('sandbox-writer-unavailable')
+                    w_res = self._sandbox_writer(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        session_id=source.session_id,
+                        path=source.path,
+                        data=raw_bytes,
+                        expected_version_token=expected_version_token,
+                        create_only=False,
+                    )
+                    new_version_token = str(
+                        w_res.get('version_token') or f'sbx:{hashlib.sha256(raw_bytes).hexdigest()[:32]}:{len(raw_bytes)}'
+                    )
+                else:
+                    raise PreviewMethodNotAllowedError('preview-source-not-writable-in-place')
+
+                self._invalidate_source_state(tenant_id, scope_id, src_key, new_version_token=new_version_token)
+
+            elif save_mode == 'save_as_new_revision':
+                if self._delivery_publisher is None:
+                    raise PreviewForbiddenError('delivery-publisher-unavailable')
+                pub_res = self._delivery_publisher(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=source.session_id,
+                    filename=eff_filename,
+                    data=raw_bytes,
+                    idempotency_key=idem,
+                    source_revision_id=source.revision_id,
+                    source_sha256=raw_src_sha,
+                    title=eff_filename,
+                    description=f'Edited via Office engine from {source.revision_id or doc["filename"]}',
+                )
+                new_revision_id = str(pub_res['revision_id'])
+                new_version_token = f'rev:{new_revision_id}:{hashlib.sha256(raw_bytes).hexdigest()[:24]}'
+                target_source_obj = PreviewSource(
+                    kind='delivery_revision',
+                    session_id=source.session_id,
+                    revision_id=new_revision_id,
+                )
+
+            else:
+                if source.kind == 'sandbox_file':
+                    if self._sandbox_writer is None:
+                        raise PreviewForbiddenError('sandbox-writer-unavailable')
+                    parent = str(PurePosixPath(source.path or '/').parent)
+                    new_path = str(PurePosixPath(parent) / eff_filename)
+                    target_source_obj = PreviewSource(kind='sandbox_file', session_id=source.session_id, path=new_path)
+                    w_res = self._sandbox_writer(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        session_id=source.session_id,
+                        path=new_path,
+                        data=raw_bytes,
+                        expected_version_token=None,
+                        create_only=True,
+                    )
+                    new_version_token = str(
+                        w_res.get('version_token') or f'sbx:{hashlib.sha256(raw_bytes).hexdigest()[:32]}:{len(raw_bytes)}'
+                    )
+                elif source.kind == 'cloud_fs':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    parent = str(PurePosixPath(source.relative_path or '').parent)
+                    rel = eff_filename if parent in ('', '.') else f'{parent}/{eff_filename}'
+                    target_source_obj = PreviewSource(
+                        kind='cloud_fs', tenant_id=source.tenant_id, connection_id=source.connection_id, relative_path=rel
+                    )
+                    w_res = self.cloud_fs.write_conditional(
+                        conn, target_source_obj, raw_bytes, expected_version_token=None, create_only=True, content_type=new_det.mime_type
+                    )
+                    new_version_token = str(w_res['version_token'])
+                elif source.kind == 'object_storage':
+                    conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+                    parent = str(PurePosixPath(source.object_key or '').parent)
+                    key = eff_filename if parent in ('', '.') else f'{parent}/{eff_filename}'
+                    target_source_obj = PreviewSource(
+                        kind='object_storage',
+                        tenant_id=source.tenant_id,
+                        connection_id=source.connection_id,
+                        bucket=source.bucket,
+                        object_key=key,
+                    )
+                    w_res = self.object_storage.write_conditional(
+                        conn, target_source_obj, raw_bytes, expected_version_token=None, create_only=True, content_type=new_det.mime_type
+                    )
+                    new_version_token = str(w_res['version_token'])
+                else:
+                    raise PreviewContractError('office-save-as-copy-unsupported-source')
+        except (
+            PreviewPreconditionFailedError,
+            PreviewPreconditionRequiredError,
+            PreviewForbiddenError,
+            PreviewContractError,
+            PreviewMethodNotAllowedError,
+            PreviewNotFoundError,
+            StorageConflictError,
+            RuntimeError,
+        ) as exc:
+            # Deterministic pre-commit rejection (including OfficeEngineError lock/erasure fence) -> mark failed
+            if isinstance(exc, RuntimeError) and type(exc).__name__ != 'OfficeEngineError':
+                self._finalize_idempotency(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    idempotency_key=idem,
+                    attempt_token=attempt_token,
+                    state='needs_reconciliation',
+                )
+                raise
+            self._finalize_idempotency(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                idempotency_key=idem,
+                attempt_token=attempt_token,
+                state='failed',
+            )
+            raise
+        except BaseException:
+            self._finalize_idempotency(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                idempotency_key=idem,
+                attempt_token=attempt_token,
+                state='needs_reconciliation',
+            )
+            raise
+
+        # P1-C: Storage write already committed; refresh preview safely without ever leaving idempotency in_progress!
+        # Never return the old/stale source descriptor_id if preview refresh fails.
+        gen = int(row['session_generation'])
+        raw_new_sha = hashlib.sha256(raw_bytes).hexdigest()
+        fallback_etag = f'"{self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f"etag|{new_version_token}|{raw_new_sha}")[:32]}"'
+        new_descriptor_id: Optional[str] = None
+        new_etag = fallback_etag
+        final_version = new_version_token
+        refresh_status = 'refreshed'
+        preview_error: Optional[str] = None
+        try:
+            new_desc = self.resolve_preview(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                source_payload=target_source_obj.to_dict(),
+                app_id=app_id,
+            )
+            new_descriptor_id = str(new_desc['descriptor_id'])
+            final_version = str(new_desc['representation']['version_token'])
+            new_etag = str(new_desc['representation']['etag'])
+        except Exception as exc:
+            refresh_status = 'unavailable'
+            preview_error = str(exc)[:160]
+
+        receipt = {
+            'ok': True,
+            'save_mode': save_mode,
+            'descriptor_id': new_descriptor_id,
+            'new_version_token': final_version,
+            'new_etag': new_etag,
+            'new_revision_id': new_revision_id,
+            'preview_refresh_status': refresh_status,
+            'preview_error': preview_error,
+        }
+        self._finalize_idempotency(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            idempotency_key=idem,
+            attempt_token=attempt_token,
+            state='committed',
+            receipt=receipt,
+        )
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action=f'preview.office.write.{save_mode}',
+            source_kind=source.kind,
+            source_ref=src_key,
+            target_ref=_source_key(target_source_obj),
+            before_version=before_version,
+            after_version=final_version,
+            auth_decision='allowed',
+            scan_decision=f'{scan_outcome}:{scan_reason}',
+            outcome='ok',
+            detail={
+                'format': new_det.format,
+                'new_revision_id': new_revision_id,
+                'preview_refresh_status': refresh_status,
+            },
+        )
+        return receipt
+
     # ── Governed Idempotency Reconciliation (`needs_reconciliation` Recovery) ─
 
     def list_pending_reconciliations(self, *, tenant_id: str, limit: int = 100) -> List[Dict[str, Any]]:
@@ -2600,6 +3025,7 @@ class PreviewService:
     ) -> Dict[str, Any]:
         """System-internal erasure invoked from session teardown / compliance deletion."""
         scope_id = f'session:{session_id}'
+        self.office_sessions.revoke_for_scope(tenant_id, scope_id)
         cancelled_jobs = self.derived.cancel_for_scope(tenant_id, scope_id, reason=reason)
         if cancelled_jobs:
             self._propagate_worker_cancel(tenant_id, cancelled_jobs)

@@ -5,6 +5,8 @@
 #   1. veronica-control (Boundary 1)
 #   2. veronica-cookieless-frame (Boundary 2 — separate HTTPS site, zero egress)
 #   3. veronica-preview-worker (Boundary 3 — zero egress, ingress ONLY from veronica-control)
+#   4. veronica-office-engine (Boundary 4 — optional Collabora Online MPL-2.0 / ONLYOFFICE,
+#      egress strictly restricted to veronica-control WOPI/callback port 8080, zero internet egress)
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -209,3 +211,109 @@ spec:
         - protocol: TCP
           port: 3101
   egress: []
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: veronica-office-engine
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: veronica-office-engine
+  labels:
+    app: veronica-office-engine
+    veronica.io/boundary: office-engine
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: veronica-office-engine
+  template:
+    metadata:
+      labels:
+        app: veronica-office-engine
+        veronica.io/boundary: office-engine
+    spec:
+      serviceAccountName: veronica-office-engine
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collabora
+          image: collabora/code:latest
+          ports:
+            - containerPort: 9980
+          env:
+            - name: DONT_GEN_SSL_CERT
+              value: "1"
+            - name: aliasgroup1
+              value: "http://veronica-control:8080"
+            - name: extra_params
+              value: "--o:ssl.enable=false --o:ssl.termination=true"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /hosting/discovery
+              port: 9980
+            initialDelaySeconds: 20
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: veronica-office-engine
+spec:
+  selector:
+    app: veronica-office-engine
+  ports:
+    - port: 9980
+      targetPort: 9980
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: office-engine-wopi-only-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: veronica-office-engine
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: veronica-control
+        - namespaceSelector:
+            matchLabels:
+              veronica.io/role: ingress-gateway
+      ports:
+        - protocol: TCP
+          port: 9980
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: veronica-control
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

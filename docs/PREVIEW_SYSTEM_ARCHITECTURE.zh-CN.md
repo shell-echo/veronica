@@ -95,3 +95,30 @@ flowchart LR
    - 租户临时暂停或管理员收紧/关闭分享策略时，立即阻断外部读取并终止在途 Range 租约（属于可逆治理拦截，不提前销毁未擦除租户的底层快照密钥，待恢复策略或租户状态后再按现行策略复核）。
    - 独立只读分享页（`/share/[token]`）直接复用统一 `<PreviewHost />` 与独立跨站 Frame 沙箱，支持多格式分页/表格/媒体流式拖动播放。
    - **治理边界说明**：分享契约（`preview_share_contract.py` 与 `shareContract.ts`）当前作为应用与适配器边界的受控候选能力运行在已批准预览底座之上，默认策略全关（fail-closed）；正式上游 Blueprint/Contract 提升仍按仓库治理流程单独推进。
+
+## 八、Boundary-4 可插拔专业 Office 引擎与企业级全格式能力矩阵
+
+为在不引入重型核心依赖的前提下提供企业级 DOCX / XLSX / PPTX / ODT / ODS / ODP 高保真渲染、原生动效放映、电子表格公式与所见即所得编辑，Veronica 在 `PreviewService` 之外增加**可插拔 Boundary-4 专业 Office 引擎层**（[office_engine_boundary.py](../src/veronica/adapters/office_engine_boundary.py)）：
+
+1. **三类标准引擎适配器（租户/应用级可配）**：
+   - **`collabora_wopi`（标准 MS-WOPI Host）**：完整实现 `CheckFileInfo`、`GetFile`、`LOCK`、`GET_LOCK`、`REFRESH_LOCK`、`UNLOCK`、`UNLOCK_AND_RELOCK`、`PutFile` 与 `PutRelativeFile`，通过 Veronica 签发的单文件短期 `voff_...` Token（数据库仅存 SHA-256 哈希）鉴权，直接兼容 **Collabora Online（MPL-2.0 开源许可，推荐企业自托管默认选项）** 与 Microsoft 365 WOPI。
+   - **`onlyoffice`（ONLYOFFICE Docs，AGPL-3.0 / 商业许可）**：纯标准库 HS256 JWT 签名会话配置（`view` / `edit` / `present`）与受验签且强制同源防 SSRF 校验的 Callback 写回。
+   - **`wps_weboffice`（启动契约只读原型）**：依托 `LogicalSecretRegistry` 零硬编码凭据治理生成标准 WPS 签名启动链接；在完整文件回调写回链路落地与验收前，显式限定为只读原型（`maturity: prototype_launch_only`）。
+2. **可控降级与安全闭环**：
+   - 支持 `fallback_to_raster`（降级至 Boundary-3 LibreOffice + Poppler 高清逐页图）、`fallback_to_minimal`（纯 Python 安全解析，PPTX 优先提取 OOXML `ctrTitle`/`title` 标题占位符与演讲者备注）与 `fail_closed`（引擎不可用即显式拒绝预览，前端同步禁止切换降级分页视图）。
+   - **会话最小权限与下载防绕过**：`view` / `present` 只读会话强制持久化 `can_edit = 0` 且禁止 WOPI 锁/写；跨协议令牌严格拒绝；当策略禁止下载原件（`allow_download = false`）时，仅在配置可信引擎通道密钥（`VERONICA_OFFICE_ENGINE_TRUSTED_SECRET`）并完成服务端通道校验时允许引擎拉取原件，杜绝浏览器凭令牌直接提取原始文件。
+   - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；仅具备完整 BP03R3 扫描的 OOXML（`docx`/`pptx`/`xlsx`）允许开启在线编辑，ODF（`odt`/`odp`/`ods`）在完整扫描能力落地前保持只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + BP03R3 全字节安全扫描 + 原子幂等预约。
+   - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
+   - **BP03R2 级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
+3. **统一前端全格式专业查看器（`PreviewHost` + `ProViewers`）**：
+   - **Office / PDF**：Boundary-4 高保真引擎帧（支持阅读/编辑/放映切换与一键降级分页）+ 专业分页阅读器（整页/适宽/自定义缩放、90° 旋转、大纲与页码直达、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器）。
+   - **音视频**：256 KiB 分块校验 + HTTP Range 断点拖动、0.5x–2x 倍速、静音/画中画、隔离 `ffprobe` 编解码与分辨率元数据展示。
+   - **图片 / SVG**：适应窗口 / 适应宽度 / 1:1 / 25%–400% 缩放、长图顶部对齐平滑滚动、90° 旋转、透明棋盘格开关、分辨率与字节元信息；SVG 支持静态沙箱与源码编辑切换。
+   - **代码 / Markdown / JSON / YAML / CSV / TSV / HTML**：Monaco 自动换行与保存前逐行 Diff 对比、CAS 409/412 冲突对比保留草稿、Markdown 分栏预览与目录大纲、JSON/YAML 交互式折叠树与路径搜索、CSV/TSV/XLSX 列排序/筛选/紧凑列宽切换与受权 CSV 导出、HTML 全屏演示模式，并提供 `embedded` 紧凑嵌套模式消除外层工作区重复顶栏。
+4. **一键拉起可选 Office 引擎 Profile**：
+   ```bash
+   # 拉起本地隔离栈 + Collabora Online (MPL-2.0)
+   docker compose -f deploy/compose/preview-isolated.yaml --profile collabora up -d
+   # 或拉起 ONLYOFFICE Docs
+   docker compose -f deploy/compose/preview-isolated.yaml --profile onlyoffice up -d
+   ```

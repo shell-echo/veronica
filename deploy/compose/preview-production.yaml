@@ -48,6 +48,7 @@ services:
       - control_net
       - control_data_net
       - worker_internal_net
+      - office_engine_net
     environment:
       VERONICA_POSTGRES_DSN: postgresql://veronica:${POSTGRES_PASSWORD}@postgres:5432/veronica
       VERONICA_SHARED_PREVIEW_DIR: /mnt/shared-preview
@@ -57,6 +58,7 @@ services:
       VERONICA_PREVIEW_WORKER_URL: http://veronica-preview-worker-1:8091
       VERONICA_PREVIEW_WORKER_PEERS: http://veronica-preview-worker-1:8091,http://veronica-preview-worker-2:8091
       VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+      VERONICA_WOPI_HOST_BASE_URL: ${VERONICA_WOPI_HOST_BASE_URL:-http://veronica-control:8080}
     volumes:
       - control_data:/var/lib/veronica
       - shared_preview_store:/mnt/shared-preview
@@ -124,11 +126,41 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
+  # Boundary 4 (Optional Profile): Collabora Online (MPL-2.0) — standard MS-WOPI host
+  collabora-online:
+    image: collabora/code:latest
+    profiles: ["collabora"]
+    networks:
+      - office_engine_net
+    environment:
+      aliasgroup1: ${COLLABORA_WOPI_ALLOWLIST:-http://veronica-control:8080}
+      extra_params: "--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required}"
+      DONT_GEN_SSL_CERT: "1"
+    mem_limit: 2048m
+    restart: unless-stopped
+
+  # Boundary 4 (Optional Profile): ONLYOFFICE Docs — HS256 JWT verified callbacks
+  onlyoffice-docs:
+    image: onlyoffice/documentserver:latest
+    profiles: ["onlyoffice"]
+    networks:
+      - office_engine_net
+    environment:
+      JWT_ENABLED: "true"
+      # Must be explicitly injected when enabling `--profile onlyoffice` (never hardcode a shared secret)
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+    mem_limit: 2048m
+    restart: unless-stopped
+
 networks:
   control_net:
   control_data_net:
     internal: true
   worker_internal_net:
+    internal: true
+  office_engine_net:
     internal: true
   frame_public_net:
 

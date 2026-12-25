@@ -7,8 +7,12 @@
 
 import { apiJson } from '@/lib/studioApi';
 import {
+  parseOfficeSessionResponse,
   parsePreviewDescriptor,
   type EditResult,
+  type OfficeEngineConfigData,
+  type OfficeSessionInfo,
+  type OfficeSessionMode,
   type PreviewDescriptor,
   type PreviewSource,
   type SaveMode,
@@ -145,6 +149,65 @@ export async function fetchPreviewDescriptor(
       error: err instanceof Error ? err.message : 'preview-descriptor-contract-error',
     };
   }
+}
+
+export async function createOfficeSession(
+  sessionUrl: string,
+  mode: OfficeSessionMode,
+  options?: { csrfToken?: string; signal?: AbortSignal },
+): Promise<{ ok: true; data: OfficeSessionInfo; status: number } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<unknown>(sessionUrl, {
+    method: 'POST',
+    csrfToken: options?.csrfToken,
+    signal: options?.signal,
+    body: { mode },
+  });
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `office-session-${res.status}` };
+  }
+  try {
+    return { ok: true, status: res.status, data: parseOfficeSessionResponse(res.data) };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : 'office-session-contract-invalid',
+    };
+  }
+}
+
+export async function probeOfficeEngine(
+  payload: { app_id?: string; office_engine?: Partial<OfficeEngineConfigData> },
+  options?: { csrfToken?: string; signal?: AbortSignal },
+) {
+  return apiJson<{
+    ok: boolean;
+    provider: string;
+    status_code?: number;
+    endpoint_url?: string;
+    discovery_valid?: boolean;
+    worker_capability_mode?: string;
+    detail?: string;
+    error?: string;
+  }>('/api/tenant/preview/office-engine/probe', {
+    method: 'POST',
+    csrfToken: options?.csrfToken,
+    signal: options?.signal,
+    body: payload,
+  });
+}
+
+export async function fetchPreviewPageText(
+  pagesUrlTemplate: string,
+  page: number,
+  options?: { signal?: AbortSignal },
+) {
+  const base = pagesUrlTemplate.replace('{page}', String(page));
+  const sep = base.includes('?') ? '&' : '?';
+  return apiJson<{ page: number; title?: string; text?: string; notes?: string; truncated?: boolean }>(
+    `${base}${sep}format=text`,
+    { method: 'GET', signal: options?.signal },
+  );
 }
 
 export async function savePreviewEdit(params: {

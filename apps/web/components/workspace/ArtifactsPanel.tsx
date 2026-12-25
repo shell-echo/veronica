@@ -284,6 +284,8 @@ function DeliveryPreview({ session, tenantId, file, csrfToken }: { session: stri
         tenantId={tenantId}
         sessionId={session}
         onDescriptorUpdated={setDescriptor}
+        borderless
+        embedded
         className="min-h-[260px]"
       />
     );

@@ -74,6 +74,7 @@ export interface MonacoCodeViewProps {
   value: string;
   language: string;
   readOnly?: boolean;
+  wordWrap?: 'on' | 'off';
   onChange?: (nextValue: string) => void;
   onSave?: () => void;
   className?: string;
@@ -83,6 +84,7 @@ export function MonacoCodeView({
   value,
   language,
   readOnly = true,
+  wordWrap = 'on',
   onChange,
   onSave,
   className,
@@ -125,7 +127,7 @@ export function MonacoCodeView({
           automaticLayout: true,
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
-          wordWrap: 'on',
+          wordWrap,
           fontSize: 12,
           lineHeight: 19,
           tabSize: 2,
@@ -209,15 +211,16 @@ export function MonacoCodeView({
     }
   }, [language]);
 
-  // Sync readOnly changes
+  // Sync readOnly & wordWrap changes
   useEffect(() => {
     const ed = editorRef.current;
     if (!ed) return;
     ed.updateOptions({
       readOnly,
+      wordWrap,
       renderLineHighlight: readOnly ? 'none' : 'line',
     });
-  }, [readOnly]);
+  }, [readOnly, wordWrap]);
 
   if (status === 'fallback') {
     return readOnly ? (

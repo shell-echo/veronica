@@ -34,6 +34,7 @@ _VALID_PURPOSES = frozenset((
     'storage_object_access',
     'storage_cloud_fs',
     'preview_converter',
+    'office_engine_access',
 ))
 _VALID_AUTH_MODES = frozenset(('bearer', 'hmac', 'mtls_client_cert', 'api_key_header', 's3_sigv4', 'gcs_bearer'))
 

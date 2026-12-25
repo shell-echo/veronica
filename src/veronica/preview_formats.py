@@ -893,26 +893,107 @@ def extract_office_document_pages(data: bytes, fmt: str, *, max_pages: int = HAR
                     break
             pages.append({'page': 1, 'title': 'Document', 'text': '\n\n'.join(paragraphs)})
         elif fmt == 'pptx':
-            rels = _safe_xml_from_zip(zf, 'ppt/_rels/presentation.xml.rels')
-            targets: Dict[str, str] = {}
-            for rel in rels:
-                if rel.get('TargetMode', 'Internal') != 'Internal':
-                    raise ValueError('office-external-relationship-rejected')
-                target = posixpath.normpath(posixpath.join('ppt', rel.get('Target', ''))).lstrip('/')
-                if re.fullmatch(r'ppt/slides/slide\d+\.xml', target) and target in names:
-                    targets[rel.get('Id', '')] = target
-            pres = _safe_xml_from_zip(zf, 'ppt/presentation.xml')
-            for idx, sld in enumerate(pres.findall('./{*}sldIdLst/{*}sldId')[:max_pages], 1):
-                rid = next((v for k, v in sld.attrib.items() if k.endswith('}id')), '')
-                target = targets.get(rid)
-                if not target:
-                    continue
+            ordered_slide_targets: List[str] = []
+            if 'ppt/_rels/presentation.xml.rels' in names and 'ppt/presentation.xml' in names:
+                rels = _safe_xml_from_zip(zf, 'ppt/_rels/presentation.xml.rels')
+                targets: Dict[str, str] = {}
+                for rel in rels:
+                    if rel.get('TargetMode', 'Internal') != 'Internal':
+                        raise ValueError('office-external-relationship-rejected')
+                    target = posixpath.normpath(posixpath.join('ppt', rel.get('Target', ''))).lstrip('/')
+                    if re.fullmatch(r'ppt/slides/slide\d+\.xml', target) and target in names:
+                        targets[rel.get('Id', '')] = target
+                pres = _safe_xml_from_zip(zf, 'ppt/presentation.xml')
+                for sld in pres.findall('./{*}sldIdLst/{*}sldId')[:max_pages]:
+                    rid = next((v for k, v in sld.attrib.items() if k.endswith('}id')), '')
+                    target = targets.get(rid)
+                    if target:
+                        ordered_slide_targets.append(target)
+            if not ordered_slide_targets:
+                raw_slides = [n for n in names if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)]
+                raw_slides.sort(key=lambda n: int(re.search(r'(\d+)\.xml\Z', n).group(1)))  # type: ignore[union-attr]
+                ordered_slide_targets = raw_slides[:max_pages]
+
+            _DECORATIVE_PH_TYPES = frozenset(('sldnum', 'ftr', 'dt', 'hdr'))
+            _TITLE_PH_TYPES = frozenset(('title', 'ctrtitle'))
+            _NUMERIC_ONLY_RE = re.compile(r'^\s*\d{1,4}\s*(?:/\s*\d{1,4})?\s*\Z')
+
+            for idx, target in enumerate(ordered_slide_targets, 1):
                 s_root = _safe_xml_from_zip(zf, target)
-                lines = [''.join(t.text or '' for t in p.findall('.//{*}t')).strip() for p in s_root.findall('.//{*}p')]
-                lines = [ln for ln in lines if ln]
-                title = lines[0][:120] if lines else f'Slide {idx}'
+                title_candidates: List[str] = []
+                body_lines: List[str] = []
+                shapes = s_root.findall('.//{*}sp')
+                for sp in shapes:
+                    ph = sp.find('.//{*}nvSpPr/{*}nvPr/{*}ph')
+                    ph_type = (ph.get('type') or '').strip().lower() if ph is not None else ''
+                    if ph_type in _DECORATIVE_PH_TYPES:
+                        continue
+                    sp_lines = [
+                        ''.join(t.text or '' for t in p.findall('.//{*}t')).strip()
+                        for p in sp.findall('.//{*}p')
+                    ]
+                    sp_lines = [ln for ln in sp_lines if ln]
+                    if not sp_lines:
+                        continue
+                    if ph_type in _TITLE_PH_TYPES:
+                        title_candidates.extend(sp_lines)
+                    body_lines.extend(sp_lines)
+
+                # Fallback ONLY when the slide has zero <p:sp> shapes (e.g., table-only or raw paragraph slides),
+                # never re-introducing skipped decorative placeholders (`sldNum`, `ftr`, `dt`, `hdr`).
+                if not body_lines and not shapes:
+                    body_lines = [
+                        ''.join(t.text or '' for t in p.findall('.//{*}t')).strip()
+                        for p in s_root.findall('.//{*}p')
+                    ]
+                    body_lines = [ln for ln in body_lines if ln]
+
+                # Prefer explicit OOXML title/ctrTitle placeholder; otherwise first non-decorative line
+                picked_title = ''
+                for cand in title_candidates:
+                    if cand:
+                        picked_title = cand
+                        break
+                if not picked_title:
+                    for cand in body_lines:
+                        if cand and not _NUMERIC_ONLY_RE.fullmatch(cand):
+                            picked_title = cand
+                            break
+                title = (picked_title or f'Slide {idx}')[:120]
+
+                # Extract optional speaker notes via internal slide rels
+                notes_text = ''
+                slide_base = posixpath.basename(target)
+                slide_rels_path = f'ppt/slides/_rels/{slide_base}.rels'
+                if slide_rels_path in names:
+                    try:
+                        s_rels = _safe_xml_from_zip(zf, slide_rels_path)
+                        for srel in s_rels:
+                            if srel.get('TargetMode', 'Internal') != 'Internal':
+                                continue
+                            nt = posixpath.normpath(posixpath.join('ppt/slides', srel.get('Target', ''))).lstrip('/')
+                            if re.fullmatch(r'ppt/notesSlides/notesSlide\d+\.xml', nt) and nt in names:
+                                n_root = _safe_xml_from_zip(zf, nt)
+                                n_lines = []
+                                for nsp in n_root.findall('.//{*}sp'):
+                                    nph = nsp.find('.//{*}nvSpPr/{*}nvPr/{*}ph')
+                                    nph_type = (nph.get('type') or '').strip().lower() if nph is not None else ''
+                                    if nph_type in _DECORATIVE_PH_TYPES:
+                                        continue
+                                    for np in nsp.findall('.//{*}p'):
+                                        ntxt = ''.join(t.text or '' for t in np.findall('.//{*}t')).strip()
+                                        if ntxt and not _NUMERIC_ONLY_RE.fullmatch(ntxt):
+                                            n_lines.append(ntxt)
+                                notes_text = '\n'.join(n_lines)[:4000]
+                                break
+                    except Exception:
+                        notes_text = ''
+
                 outline.append({'title': title, 'level': 1, 'page': idx})
-                pages.append({'page': idx, 'title': title, 'text': '\n'.join(lines)})
+                page_entry: Dict[str, Any] = {'page': idx, 'title': title, 'text': '\n'.join(body_lines)}
+                if notes_text:
+                    page_entry['notes'] = notes_text
+                pages.append(page_entry)
         elif fmt in ('odt', 'odp'):
             if 'content.xml' not in names:
                 raise ValueError('odf-missing-content-xml')

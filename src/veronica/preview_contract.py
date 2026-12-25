@@ -70,6 +70,7 @@ ISOLATION_TIERS: Tuple[str, ...] = (
     'media_element',
     'static_sandbox_iframe',
     'isolated_origin_iframe',
+    'office_engine_frame',
 )
 
 EDIT_MODES: Tuple[str, ...] = (
@@ -77,6 +78,44 @@ EDIT_MODES: Tuple[str, ...] = (
     'direct_text',
     'structured_or_source',
     'source_only',
+    'office_session',
+)
+
+OFFICE_FORMATS: Tuple[str, ...] = (
+    'docx',
+    'pptx',
+    'xlsx',
+    'odt',
+    'odp',
+    'ods',
+)
+
+# OOXML formats with full BP03R3 active-content/macro/XXE/external-link inspection;
+# ODF (`odt`, `odp`, `ods`) remain strictly read-only until full ODF BP03R3 verification lands.
+WRITABLE_OFFICE_FORMATS: Tuple[str, ...] = (
+    'docx',
+    'pptx',
+    'xlsx',
+)
+
+OFFICE_ENGINE_PROVIDERS: Tuple[str, ...] = (
+    'minimal_local',
+    'raster_worker',
+    'collabora_wopi',
+    'onlyoffice',
+    'wps_weboffice',
+)
+
+OFFICE_FALLBACK_POLICIES: Tuple[str, ...] = (
+    'fallback_to_raster',
+    'fallback_to_minimal',
+    'fail_closed',
+)
+
+OFFICE_SESSION_MODES: Tuple[str, ...] = (
+    'view',
+    'edit',
+    'present',
 )
 
 SAVE_MODES: Tuple[str, ...] = (
@@ -216,7 +255,8 @@ DEFAULT_TRANSPORT_BY_FORMAT: Mapping[str, str] = {
 # Hard safety ceilings (cannot be exceeded by tenant or app policy overrides)
 HARD_MAX_FILE_BYTES = 512 * 1024 * 1024        # 512 MiB for streamed/chunked sources
 HARD_MAX_INLINE_BYTES = 2 * 1024 * 1024        # 2 MiB inline text cap
-HARD_MAX_EDIT_BYTES = 4 * 1024 * 1024          # 4 MiB edit payload cap
+HARD_MAX_EDIT_BYTES = 4 * 1024 * 1024          # 4 MiB text/source edit payload cap
+HARD_MAX_OFFICE_EDIT_BYTES = 50 * 1024 * 1024  # 50 MiB Boundary-4 Office binary writeback cap
 HARD_MAX_PAGES = 500
 HARD_MAX_SHEETS = 64
 HARD_MAX_SHEET_ROWS = 50_000
@@ -502,6 +542,7 @@ class AllowedActions:
     save_as_copy: bool = False
     download: bool = False
     interactive_html: bool = False
+    present: bool = False
 
     def to_dict(self) -> Dict[str, bool]:
         return {
@@ -514,6 +555,7 @@ class AllowedActions:
             'save_as_copy': self.save_as_copy,
             'download': self.download,
             'interactive_html': self.interactive_html,
+            'present': self.present,
         }
 
     @classmethod
@@ -530,6 +572,7 @@ class AllowedActions:
             save_as_copy=_require_bool(payload.get('save_as_copy', False), 'allowed_actions.save_as_copy'),
             download=_require_bool(payload.get('download', False), 'allowed_actions.download'),
             interactive_html=_require_bool(payload.get('interactive_html', False), 'allowed_actions.interactive_html'),
+            present=_require_bool(payload.get('present', False), 'allowed_actions.present'),
         )
 
 
@@ -565,7 +608,8 @@ class EditCapability:
         modes = tuple(_require_enum(m, SAVE_MODES, 'save_mode') for m in raw_modes)
         if edit_mode == 'none' and modes:
             raise PreviewContractError('preview-conflicting-edit-capability', 'none-with-save-modes')
-        max_edit = _require_int_range(payload.get('max_edit_bytes', DEFAULT_MAX_EDIT_BYTES), 0, HARD_MAX_EDIT_BYTES, 'max_edit_bytes')
+        max_cap = HARD_MAX_OFFICE_EDIT_BYTES if edit_mode == 'office_session' else HARD_MAX_EDIT_BYTES
+        max_edit = _require_int_range(payload.get('max_edit_bytes', DEFAULT_MAX_EDIT_BYTES), 0, max_cap, 'max_edit_bytes')
         requires_cas = _require_bool(payload.get('requires_cas', True), 'requires_cas')
         raw_vt = payload.get('version_token')
         vt = validate_version_token(raw_vt) if raw_vt is not None else None
@@ -876,8 +920,8 @@ class FormatPolicyRule:
         allow_preview = _require_bool(payload.get('allow_preview', True), f'formats.{fmt}.allow_preview')
         allow_edit = _require_bool(payload.get('allow_edit', False), f'formats.{fmt}.allow_edit')
         allow_download = _require_bool(payload.get('allow_download', True), f'formats.{fmt}.allow_download')
-        # Never permit enabling editing for formats whose contract edit_mode is 'none'
-        if allow_edit and DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') == 'none':
+        # Never permit enabling editing for formats that lack full edit & BP03R3 writeback support
+        if allow_edit and DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') == 'none' and fmt not in WRITABLE_OFFICE_FORMATS:
             raise PreviewContractError('preview-format-edit-unsupported', fmt)
         return cls(
             allow_preview=allow_preview,
@@ -902,6 +946,128 @@ DEFAULT_MAX_SHARE_TTL_SECONDS = 7 * 86400
 HARD_MAX_SHARE_TTL_SECONDS = 30 * 86400
 DEFAULT_MAX_ACTIVE_SHARES = 500
 HARD_MAX_ACTIVE_SHARES = 10_000
+DEFAULT_OFFICE_SESSION_TTL_SECONDS = 1800
+HARD_MAX_OFFICE_SESSION_TTL_SECONDS = 4 * 3600
+
+_SAFE_HTTP_URL_RE = re.compile(r'^https?://[A-Za-z0-9.\-:]+(?:/[^\s"\'<>]*)?\Z')
+_SAFE_ORIGIN_RE = re.compile(r'^https?://[A-Za-z0-9.\-]+(?::\d{1,5})?\Z')
+
+
+def _validate_optional_http_url(val: Any, field_name: str) -> Optional[str]:
+    if val is None or (isinstance(val, str) and not val.strip()):
+        return None
+    if not isinstance(val, str):
+        raise PreviewContractError(f'preview-invalid-url:{field_name}')
+    s = val.strip().rstrip('/')
+    if '@' in s.split('://', 1)[-1].split('/', 1)[0]:
+        raise PreviewContractError(f'preview-url-credentials-forbidden:{field_name}')
+    if _SAFE_HTTP_URL_RE.fullmatch(s) is None or '..' in s:
+        raise PreviewContractError(f'preview-invalid-url:{field_name}')
+    return s
+
+
+def _validate_optional_origin(val: Any, field_name: str) -> Optional[str]:
+    if val is None or (isinstance(val, str) and not val.strip()):
+        return None
+    if not isinstance(val, str):
+        raise PreviewContractError(f'preview-invalid-origin:{field_name}')
+    s = val.strip().rstrip('/')
+    if _SAFE_ORIGIN_RE.fullmatch(s) is None:
+        raise PreviewContractError(f'preview-invalid-origin:{field_name}')
+    return s
+
+
+@dataclass(frozen=True)
+class OfficeEngineConfig:
+    """Tenant/app pluggable Boundary-4 Office engine configuration (WOPI / ONLYOFFICE / WPS)."""
+
+    provider: str = 'minimal_local'
+    endpoint_url: Optional[str] = None
+    public_frame_origin: Optional[str] = None
+    logical_secret_id: Optional[str] = None
+    wopi_host_base_url: Optional[str] = None
+    fallback_policy: str = 'fallback_to_minimal'
+    allow_office_edit: bool = False
+    allow_office_present: bool = True
+    session_ttl_seconds: int = DEFAULT_OFFICE_SESSION_TTL_SECONDS
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'provider': self.provider,
+            'endpoint_url': self.endpoint_url,
+            'public_frame_origin': self.public_frame_origin,
+            'logical_secret_id': self.logical_secret_id,
+            'wopi_host_base_url': self.wopi_host_base_url,
+            'fallback_policy': self.fallback_policy,
+            'allow_office_edit': self.allow_office_edit,
+            'allow_office_present': self.allow_office_present,
+            'session_ttl_seconds': self.session_ttl_seconds,
+        }
+
+    @classmethod
+    def default(cls) -> 'OfficeEngineConfig':
+        return cls()
+
+    @classmethod
+    def from_payload(
+        cls,
+        payload: Optional[Mapping[str, Any]],
+        *,
+        base: Optional['OfficeEngineConfig'] = None,
+    ) -> 'OfficeEngineConfig':
+        seed = base if base is not None else cls.default()
+        if payload is None:
+            return seed
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-office-engine-must-be-object')
+        provider = _require_enum(payload.get('provider', seed.provider), OFFICE_ENGINE_PROVIDERS, 'office_engine.provider')
+        fallback_policy = _require_enum(
+            payload.get('fallback_policy', seed.fallback_policy),
+            OFFICE_FALLBACK_POLICIES,
+            'office_engine.fallback_policy',
+        )
+        endpoint_url = _validate_optional_http_url(
+            payload.get('endpoint_url', seed.endpoint_url), 'office_engine.endpoint_url'
+        )
+        public_frame_origin = _validate_optional_origin(
+            payload.get('public_frame_origin', seed.public_frame_origin), 'office_engine.public_frame_origin'
+        )
+        wopi_host_base_url = _validate_optional_http_url(
+            payload.get('wopi_host_base_url', seed.wopi_host_base_url), 'office_engine.wopi_host_base_url'
+        )
+        raw_secret = payload.get('logical_secret_id', seed.logical_secret_id)
+        logical_secret_id = (
+            _require_id(raw_secret, 'office_engine.logical_secret_id')
+            if isinstance(raw_secret, str) and raw_secret.strip()
+            else None
+        )
+        allow_office_edit = _require_bool(
+            payload.get('allow_office_edit', seed.allow_office_edit), 'office_engine.allow_office_edit'
+        )
+        allow_office_present = _require_bool(
+            payload.get('allow_office_present', seed.allow_office_present), 'office_engine.allow_office_present'
+        )
+        session_ttl_seconds = _require_int_range(
+            payload.get('session_ttl_seconds', seed.session_ttl_seconds),
+            60,
+            HARD_MAX_OFFICE_SESSION_TTL_SECONDS,
+            'office_engine.session_ttl_seconds',
+        )
+        if provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice') and not endpoint_url:
+            raise PreviewContractError('preview-office-engine-endpoint-required', provider)
+        if provider in ('onlyoffice', 'wps_weboffice') and not logical_secret_id:
+            raise PreviewContractError('preview-office-engine-secret-required', provider)
+        return cls(
+            provider=provider,
+            endpoint_url=endpoint_url,
+            public_frame_origin=public_frame_origin,
+            logical_secret_id=logical_secret_id,
+            wopi_host_base_url=wopi_host_base_url,
+            fallback_policy=fallback_policy,
+            allow_office_edit=allow_office_edit,
+            allow_office_present=allow_office_present,
+            session_ttl_seconds=session_ttl_seconds,
+        )
 
 
 @dataclass(frozen=True)
@@ -920,6 +1086,7 @@ class TenantPreviewPolicy:
     allow_share_download: bool = False
     max_share_ttl_seconds: int = DEFAULT_MAX_SHARE_TTL_SECONDS
     max_active_shares_per_tenant: int = DEFAULT_MAX_ACTIVE_SHARES
+    office_engine: OfficeEngineConfig = field(default_factory=OfficeEngineConfig.default)
     formats: Mapping[str, FormatPolicyRule] = field(default_factory=_default_format_rules)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -936,6 +1103,7 @@ class TenantPreviewPolicy:
             'allow_share_download': self.allow_share_download,
             'max_share_ttl_seconds': self.max_share_ttl_seconds,
             'max_active_shares_per_tenant': self.max_active_shares_per_tenant,
+            'office_engine': self.office_engine.to_dict(),
             'formats': {k: self.formats[k].to_dict() for k in PREVIEW_FORMATS if k in self.formats},
         }
 
@@ -1017,6 +1185,11 @@ class TenantPreviewPolicy:
             'max_active_shares_per_tenant',
         )
 
+        office_engine = OfficeEngineConfig.from_payload(
+            payload.get('office_engine'),
+            base=seed.office_engine,
+        )
+
         rules: Dict[str, FormatPolicyRule] = dict(seed.formats)
         raw_formats = payload.get('formats')
         if raw_formats is not None:
@@ -1039,6 +1212,7 @@ class TenantPreviewPolicy:
             allow_share_download=allow_share_download,
             max_share_ttl_seconds=max_share_ttl_seconds,
             max_active_shares_per_tenant=max_active_shares_per_tenant,
+            office_engine=office_engine,
             formats=rules,
         )
 

@@ -62,8 +62,10 @@ from veronica.multi_process_topology import (
 )
 from veronica.computer_replay import parse_http_byte_range, stream_file_range
 from veronica.preview_http_router import (
+    dispatch_office_protocol_http_request,
     dispatch_preview_http_request,
     dispatch_public_share_http_request,
+    is_office_protocol_route,
     is_preview_or_storage_route,
     is_public_share_route,
     preview_extra_signed_headers,
@@ -463,6 +465,20 @@ class MultiTenantAsgiAdapter:
         method = req.method.upper()
         path_only = req.path.split('?', 1)[0]
         parts = [p for p in path_only.split('/') if p]
+        if is_office_protocol_route(parts):
+            res = dispatch_office_protocol_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                headers=req.header_map(),
+                raw_body=req.body,
+            )
+            if res is not None:
+                return HttpAdapterResponse(
+                    status_code=res.status_code,
+                    headers=res.headers,
+                    body=b'' if method == 'HEAD' else res.body,
+                )
         if is_public_share_route(parts):
             headers = req.header_map()
             try:

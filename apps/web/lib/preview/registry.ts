@@ -39,6 +39,7 @@ const ISOLATION_RANK: Record<IsolationTier, number> = {
   media_element: 1,
   static_sandbox_iframe: 2,
   isolated_origin_iframe: 3,
+  office_engine_frame: 4,
 };
 
 const BUILTIN_RENDERERS: readonly PreviewRendererRegistration[] = [
@@ -80,7 +81,7 @@ const BUILTIN_RENDERERS: readonly PreviewRendererRegistration[] = [
   {
     id: 'tabular_grid',
     formats: ['csv', 'tsv', 'xlsx', 'ods'],
-    maxAllowedIsolationTier: 'trusted_ui',
+    maxAllowedIsolationTier: 'office_engine_frame',
     supportsSplitEdit: false,
     supportsStructuredEdit: true,
   },
@@ -108,7 +109,7 @@ const BUILTIN_RENDERERS: readonly PreviewRendererRegistration[] = [
   {
     id: 'office_document',
     formats: ['docx', 'pptx', 'odt', 'odp'],
-    maxAllowedIsolationTier: 'trusted_ui',
+    maxAllowedIsolationTier: 'office_engine_frame',
     supportsSplitEdit: false,
     supportsStructuredEdit: false,
   },

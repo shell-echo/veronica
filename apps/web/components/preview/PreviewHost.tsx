@@ -3,6 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +18,7 @@ import {
   FileArchive,
   FileAudio,
   FileCode2,
+  FileDiff,
   FileImage,
   FileJson,
   FileSpreadsheet,
@@ -22,10 +26,10 @@ import {
   FileVideo,
   FolderSync,
   HardDrive,
+  ListTree,
   Loader2,
   Lock,
   Maximize2,
-  Minimize2,
   Pencil,
   RefreshCw,
   Save,
@@ -34,6 +38,7 @@ import {
   Share2,
   ShieldCheck,
   Terminal,
+  WrapText,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -63,6 +68,15 @@ import {
   type SaveMode,
 } from '@/lib/preview/contract';
 import { resolvePreviewRenderer } from '@/lib/preview/registry';
+import {
+  JsonYamlTreeViewer,
+  LineDiffPreview,
+  OfficeEngineFrame,
+  ProDocumentReader,
+  ProImageViewer,
+  ProMediaPlayer,
+  extractMarkdownHeadings,
+} from './ProViewers';
 
 export interface PreviewHostProps {
   descriptor: PreviewDescriptor;
@@ -77,6 +91,8 @@ export interface PreviewHostProps {
   onRefreshDescriptor?: () => Promise<void> | void;
   onClose?: () => void;
   borderless?: boolean;
+  /** Compact embedded mode: omits duplicate filename and redundant download button when nested inside outer chrome. */
+  embedded?: boolean;
   leadingSlot?: React.ReactNode;
   className?: string;
 }
@@ -174,6 +190,7 @@ export function PreviewHost({
   onRefreshDescriptor,
   onClose,
   borderless = false,
+  embedded = false,
   leadingSlot,
   className,
 }: PreviewHostProps) {
@@ -264,16 +281,20 @@ export function PreviewHost({
       : '',
   );
 
-  // Media / Image / Pagination / Sheet states
-  const [imageZoom, setImageZoom] = useState<'fit' | 'actual'>('fit');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageContent, setPageContent] = useState<{ kind: 'image' | 'text'; url?: string; text?: string; title?: string } | null>(null);
-  const [pageLoading, setPageLoading] = useState(false);
+  // Pro Viewer, Office Engine, Table Sort, Diff & Wrap states
+  const [preferOfficeEngine, setPreferOfficeEngine] = useState(Boolean(descriptor.office_session_url));
+  const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on');
+  const [showDiff, setShowDiff] = useState(false);
+  const [showMdToc, setShowMdToc] = useState(false);
   const [activeSheetIdx, setActiveSheetIdx] = useState(0);
   const [sheetOffset, setSheetOffset] = useState(0);
   const [sheetData, setSheetData] = useState<SheetPagePayload | null>(null);
   const [sheetLoading, setSheetLoading] = useState(false);
   const [tableFilter, setTableFilter] = useState('');
+  const [sortCol, setSortCol] = useState<number | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [autoFitCols, setAutoFitCols] = useState(true);
+  const htmlStageRef = useRef<HTMLDivElement | null>(null);
 
   // Pending idempotency key for safe timeout retries of the same edit/save-as buffer
   const pendingIdemRef = useRef<{ content: string; key: string } | null>(null);
@@ -316,66 +337,21 @@ export function PreviewHost({
       pendingIdemRef.current = null;
     }
     setViewMode(defaultViewMode);
-    setImageZoom('fit');
-    setCurrentPage(1);
+    setPreferOfficeEngine(Boolean(descriptor.office_session_url));
+    setShowDiff(false);
     setActiveSheetIdx(0);
     setSheetOffset(0);
     setTableFilter('');
+    setSortCol(null);
     // Deliberately exclude `conflictState` so setting conflict state does NOT wipe `saveError`!
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey, sourceIdentity, inlineText, defaultViewMode]);
-
-  // Fetch paginated document / PDF page resource (PNG or text page)
-  useEffect(() => {
-    if (!descriptor.pages_url_template || !selection.allowRender) {
-      setPageContent(null);
-      return;
-    }
-    if (!['pdf', 'docx', 'pptx', 'odt', 'odp'].includes(fmt)) return;
-
-    let cancelled = false;
-    let createdBlobUrl: string | null = null;
-    setPageLoading(true);
-    const url = descriptor.pages_url_template.replace('{page}', String(currentPage));
-
-    // Do not forward AbortSignal to window.fetch (Next.js 16 dev overlay surfaces aborted fetch reasons)
-    fetch(url, { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (res) => {
-        if (cancelled) return;
-        if (!res.ok) {
-          setPageContent(null);
-          return;
-        }
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        if (ct.startsWith('image/')) {
-          const blob = await res.blob();
-          if (cancelled) return;
-          createdBlobUrl = URL.createObjectURL(blob);
-          setPageContent({ kind: 'image', url: createdBlobUrl });
-        } else {
-          const doc = (await res.json()) as { title?: string; text?: string };
-          if (!cancelled) {
-            setPageContent({ kind: 'text', title: doc.title, text: doc.text || '' });
-          }
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setPageContent(null);
-      })
-      .finally(() => {
-        if (!cancelled) setPageLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
-    };
-  }, [scopeKey, descriptor.pages_url_template, currentPage, fmt, selection.allowRender]);
+  }, [scopeKey, sourceIdentity, inlineText, defaultViewMode, descriptor.office_session_url]);
 
   // Fetch paginated spreadsheet resource (XLSX / ODS / CSV / TSV)
   useEffect(() => {
+    // P1-F: Clear stale sheet data immediately on descriptor or sheet switch before fetching!
+    setSheetData(null);
     if (!descriptor.sheets_url_template || !selection.allowRender) {
-      setSheetData(null);
       return;
     }
     if (!['xlsx', 'ods', 'csv', 'tsv'].includes(fmt)) return;
@@ -404,7 +380,11 @@ export function PreviewHost({
   const isDirty = editing && draft !== inlineText;
   const draftBytes = useMemo(() => (editing ? utf8ByteLength(draft) : 0), [editing, draft]);
   const draftTooLarge = editing && editCap.max_edit_bytes > 0 && draftBytes > editCap.max_edit_bytes;
-  const canStartEdit = editCap.edit_mode !== 'none' && editCap.save_modes.length > 0 && !rep.truncated;
+  const canStartEdit =
+    editCap.edit_mode !== 'none' &&
+    editCap.edit_mode !== 'office_session' &&
+    editCap.save_modes.length > 0 &&
+    !rep.truncated;
 
   const jsonValidationError = useMemo(() => {
     if (fmt !== 'json' || !editing) return null;
@@ -634,20 +614,57 @@ export function PreviewHost({
   const filteredSheetRows = useMemo(() => {
     if (!sheetData) return [];
     const q = tableFilter.trim().toLowerCase();
-    if (!q) return sheetData.rows;
-    return sheetData.rows.filter((r) => r.some((cell) => cell.display.toLowerCase().includes(q)));
-  }, [sheetData, tableFilter]);
+    const base = q
+      ? sheetData.rows.filter((r) => r.some((cell) => cell.display.toLowerCase().includes(q)))
+      : sheetData.rows;
+    if (sortCol === null) return base;
+    return [...base].sort((a, b) => {
+      const ca = a[sortCol];
+      const cb = b[sortCol];
+      const va = ca?.value;
+      const vb = cb?.value;
+      if (typeof va === 'number' && typeof vb === 'number') {
+        return sortDir === 'asc' ? va - vb : vb - va;
+      }
+      const sa = (ca?.display ?? '').toLowerCase();
+      const sb = (cb?.display ?? '').toLowerCase();
+      return sortDir === 'asc' ? sa.localeCompare(sb) : sb.localeCompare(sa);
+    });
+  }, [sheetData, tableFilter, sortCol, sortDir]);
 
-  const formattedJson = useMemo(() => {
-    if (fmt !== 'json') return null;
-    try {
-      return JSON.stringify(JSON.parse(inlineText), null, 2);
-    } catch {
-      return null;
+  const mdHeadings = useMemo(
+    () => (fmt === 'markdown' ? extractMarkdownHeadings(editing ? draft : inlineText) : []),
+    [fmt, editing, draft, inlineText],
+  );
+
+  const toggleSortCol = (colIdx: number) => {
+    if (sortCol === colIdx) {
+      if (sortDir === 'asc') setSortDir('desc');
+      else setSortCol(null);
+    } else {
+      setSortCol(colIdx);
+      setSortDir('asc');
     }
-  }, [fmt, inlineText]);
+  };
 
-  const totalPages = rep.page_count ?? 0;
+  const handleExportCsv = () => {
+    if (!sheetData || !actions.download) return;
+    const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+    const lines = [
+      sheetData.headers.map(esc).join(','),
+      ...filteredSheetRows.map((row) => row.map((c) => esc(c.display)).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${sheetData.sheet_name || descriptor.filename}.csv`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const isOfficeFormat = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(fmt);
+  const activeOfficeFrame = Boolean(isOfficeFormat && descriptor.office_session_url && preferOfficeEngine && selection.allowRender);
 
   return (
     <div
@@ -661,18 +678,22 @@ export function PreviewHost({
       )}
     >
       {/* Unified Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border/60 bg-muted/30 px-2.5 py-1.5">
+      <div className={cn('flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border/60 bg-muted/30 px-2.5', embedded ? 'py-1' : 'py-1.5')}>
         <div className="flex min-w-0 items-center gap-1.5">
           {leadingSlot}
-          <FormatIcon format={fmt} />
-          <span className="truncate font-mono text-[11px] font-medium text-foreground" title={descriptor.filename}>
-            {descriptor.filename}
-          </span>
+          {!embedded && (
+            <>
+              <FormatIcon format={fmt} />
+              <span className="truncate font-mono text-[11px] font-medium text-foreground" title={descriptor.filename}>
+                {descriptor.filename}
+              </span>
+            </>
+          )}
           <SourceBadge source={descriptor.source} zh={zh} />
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
             {formatByteSize(rep.byte_length)}
           </span>
-          {!canStartEdit && (
+          {!canStartEdit && editCap.edit_mode !== 'office_session' && (
             <span
               className="inline-flex shrink-0 items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground"
               title={editCap.readonly_reason || undefined}
@@ -700,10 +721,13 @@ export function PreviewHost({
             <div className="inline-flex items-center rounded-md border bg-background p-0.5">
               <button
                 type="button"
-                onClick={() => setViewMode('preview')}
+                onClick={() => {
+                  setViewMode('preview');
+                  setShowDiff(false);
+                }}
                 className={cn(
                   'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10px] font-medium transition-colors',
-                  viewMode === 'preview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                  viewMode === 'preview' && !showDiff ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Eye className="size-2.5" />
@@ -712,10 +736,13 @@ export function PreviewHost({
               {fmt === 'markdown' && editing && (
                 <button
                   type="button"
-                  onClick={() => setViewMode('split')}
+                  onClick={() => {
+                    setViewMode('split');
+                    setShowDiff(false);
+                  }}
                   className={cn(
                     'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10px] font-medium transition-colors',
-                    viewMode === 'split' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    viewMode === 'split' && !showDiff ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   <Columns2 className="size-2.5" />
@@ -724,10 +751,13 @@ export function PreviewHost({
               )}
               <button
                 type="button"
-                onClick={() => setViewMode('source')}
+                onClick={() => {
+                  setViewMode('source');
+                  setShowDiff(false);
+                }}
                 className={cn(
                   'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10px] font-medium transition-colors',
-                  viewMode === 'source' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                  viewMode === 'source' && !showDiff ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Code2 className="size-2.5" />
@@ -736,17 +766,46 @@ export function PreviewHost({
             </div>
           )}
 
-          {/* Image zoom */}
-          {fmt === 'image' && (
+          {/* Markdown TOC toggle */}
+          {fmt === 'markdown' && mdHeadings.length > 0 && (
             <Button
               type="button"
-              variant="outline"
+              variant={showMdToc ? 'secondary' : 'outline'}
               size="xs"
               className="h-6 gap-1 px-1.5 text-[10px]"
-              onClick={() => setImageZoom((z) => (z === 'fit' ? 'actual' : 'fit'))}
+              onClick={() => setShowMdToc((v) => !v)}
+              title={zh ? '目录大纲' : 'Outline'}
             >
-              {imageZoom === 'fit' ? <Maximize2 className="size-2.5" /> : <Minimize2 className="size-2.5" />}
-              {imageZoom === 'fit' ? '100%' : zh ? '适应' : 'Fit'}
+              <ListTree className="size-2.5" />
+              {zh ? '目录' : 'TOC'}
+            </Button>
+          )}
+
+          {/* Code / Text Word Wrap toggle */}
+          {hasTextSource && (viewMode === 'source' || editing || fmt === 'code' || fmt === 'text') && !showDiff && (
+            <Button
+              type="button"
+              variant={wordWrap === 'on' ? 'secondary' : 'outline'}
+              size="icon-sm"
+              className="size-6"
+              onClick={() => setWordWrap((w) => (w === 'on' ? 'off' : 'on'))}
+              title={zh ? '自动换行' : 'Toggle Word Wrap'}
+            >
+              <WrapText className="size-3" />
+            </Button>
+          )}
+
+          {/* Pre-Save Diff Preview toggle while editing */}
+          {editing && isDirty && (
+            <Button
+              type="button"
+              variant={showDiff ? 'default' : 'outline'}
+              size="xs"
+              className="h-6 gap-1 px-2 text-[10px]"
+              onClick={() => setShowDiff((d) => !d)}
+            >
+              <FileDiff className="size-2.5" />
+              Diff
             </Button>
           )}
 
@@ -787,6 +846,7 @@ export function PreviewHost({
                 onClick={() => {
                   setDraft(inlineText);
                   setEditing(false);
+                  setShowDiff(false);
                   setConflictState(null);
                   setSaveError(null);
                   setSaveAsOpen(false);
@@ -805,6 +865,7 @@ export function PreviewHost({
                 onClick={() => {
                   setDraft(inlineText);
                   setEditing(true);
+                  setShowDiff(false);
                   setViewMode(fmt === 'markdown' ? 'split' : 'source');
                 }}
               >
@@ -826,7 +887,7 @@ export function PreviewHost({
             </Button>
           )}
 
-          {actions.download && (
+          {!embedded && actions.download && (
             <Button type="button" variant="outline" size="xs" className="h-6 gap-1 px-2 text-[10px]" asChild>
               <a href={descriptor.download_url} download={descriptor.filename}>
                 <Download className="size-2.5" />
@@ -983,6 +1044,18 @@ export function PreviewHost({
             </Button>
           )}
         </div>
+      ) : editing && showDiff ? (
+        <LineDiffPreview original={inlineText} modified={draft} zh={zh} />
+      ) : activeOfficeFrame ? (
+        <OfficeEngineFrame
+          key={scopeKey}
+          descriptor={descriptor}
+          csrfToken={csrfToken}
+          zh={zh}
+          onFallbackToPages={
+            descriptor.allow_fallback_to_pages !== false ? () => setPreferOfficeEngine(false) : undefined
+          }
+        />
       ) : fmt === 'markdown' && viewMode === 'split' && editing ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
           <div className="flex min-h-0 flex-col">
@@ -990,6 +1063,7 @@ export function PreviewHost({
               value={draft}
               language="markdown"
               readOnly={false}
+              wordWrap={wordWrap}
               onChange={setDraft}
               onSave={() => void handleSaveInPlace()}
             />
@@ -1003,15 +1077,37 @@ export function PreviewHost({
           value={editing ? draft : inlineText}
           language={monacoLang}
           readOnly={!editing}
+          wordWrap={wordWrap}
           onChange={setDraft}
           onSave={() => void handleSaveInPlace()}
         />
       ) : fmt === 'markdown' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[12.5px]">
-          <MarkdownMessage content={inlineText} />
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          {showMdToc && mdHeadings.length > 0 && (
+            <aside className="hidden w-52 shrink-0 overflow-y-auto border-r bg-muted/15 p-2.5 md:block">
+              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {zh ? '文档目录' : 'Table of Contents'}
+              </div>
+              <div className="space-y-1">
+                {mdHeadings.map((h, i) => (
+                  <div
+                    key={i}
+                    style={{ paddingLeft: `${(h.level - 1) * 10}px` }}
+                    className="truncate text-[11px] text-foreground/85"
+                    title={h.text}
+                  >
+                    {h.text}
+                  </div>
+                ))}
+              </div>
+            </aside>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[12.5px]">
+            <MarkdownMessage content={inlineText} />
+          </div>
         </div>
       ) : fmt === 'html' || fmt === 'svg' ? (
-        <div className="flex min-h-0 flex-1 flex-col bg-white">
+        <div ref={htmlStageRef} className="flex min-h-0 flex-1 flex-col bg-white">
           <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] text-zinc-500">
             <span>
               {selection.effectiveIsolationTier === 'isolated_origin_iframe'
@@ -1022,6 +1118,21 @@ export function PreviewHost({
                   ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
                   : 'Strict static sandbox preview (sandbox="", zero scripts/network)'}
             </span>
+            {fmt === 'html' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = htmlStageRef.current;
+                  if (!el) return;
+                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+                  else void el.requestFullscreen?.().catch(() => undefined);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
+              >
+                <Maximize2 className="size-2.5" />
+                {zh ? '全屏演示' : 'Fullscreen'}
+              </button>
+            )}
           </div>
           <IsolatedPreview
             html={inlineText}
@@ -1031,9 +1142,7 @@ export function PreviewHost({
           />
         </div>
       ) : fmt === 'json' || fmt === 'yaml' ? (
-        <div className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[11.5px] leading-relaxed">
-          <pre className="whitespace-pre-wrap break-words text-foreground">{formattedJson ?? inlineText}</pre>
-        </div>
+        <JsonYamlTreeViewer content={inlineText} format={fmt} zh={zh} />
       ) : fmt === 'csv' || fmt === 'tsv' || fmt === 'xlsx' || fmt === 'ods' ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-2.5 py-1.5">
@@ -1045,6 +1154,7 @@ export function PreviewHost({
                   onClick={() => {
                     setActiveSheetIdx(idx);
                     setSheetOffset(0);
+                    setSortCol(null);
                   }}
                   className={cn(
                     'cursor-pointer rounded-md border px-2 py-0.5 text-[10.5px] transition-colors',
@@ -1057,7 +1167,7 @@ export function PreviewHost({
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <div className="relative w-44">
                 <Search className="pointer-events-none absolute top-1.5 left-2 size-3 text-muted-foreground" />
                 <input
@@ -1067,9 +1177,41 @@ export function PreviewHost({
                   className="h-6 w-full rounded-md border bg-background pr-2 pl-6 text-[11px] outline-none focus:border-primary"
                 />
               </div>
+              <Button
+                type="button"
+                variant={autoFitCols ? 'secondary' : 'outline'}
+                size="xs"
+                className="h-6 px-2 text-[10px]"
+                onClick={() => setAutoFitCols((v) => !v)}
+              >
+                {autoFitCols ? (zh ? '紧凑列宽' : 'Auto-fit') : zh ? '完整列宽' : 'Full Width'}
+              </Button>
+              {actions.download && sheetData && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="h-6 gap-1 px-2 text-[10px]"
+                  onClick={handleExportCsv}
+                >
+                  <Download className="size-2.5" />
+                  CSV
+                </Button>
+              )}
+              {isOfficeFormat && descriptor.office_session_url && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="h-6 px-2 text-[10px]"
+                  onClick={() => setPreferOfficeEngine(true)}
+                >
+                  {zh ? '高保真表格引擎' : 'Office Engine'}
+                </Button>
+              )}
               {sheetData?.has_formulas && (
                 <Badge variant="outline" className="h-5 text-[9.5px]">
-                  {zh ? '公式仅展示缓存值' : 'Formulas not evaluated'}
+                  {zh ? '公式仅展示缓存值' : 'Cached formula values'}
                 </Badge>
               )}
               {sheetData && (
@@ -1091,8 +1233,23 @@ export function PreviewHost({
                   <tr>
                     <th className="w-9 border-r border-b px-2 py-1 text-right text-[10px] font-normal text-muted-foreground">#</th>
                     {sheetData.headers.map((h, i) => (
-                      <th key={i} className="max-w-56 truncate border-r border-b px-2.5 py-1 font-semibold">
-                        {h}
+                      <th key={i} className={cn('border-r border-b px-2.5 py-1 font-semibold', autoFitCols && 'max-w-56')}>
+                        <button
+                          type="button"
+                          onClick={() => toggleSortCol(i)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-1 text-left"
+                        >
+                          <span className={cn(autoFitCols && 'truncate')}>{h}</span>
+                          {sortCol === i ? (
+                            sortDir === 'asc' ? (
+                              <ArrowUp className="size-2.5 shrink-0 text-primary" />
+                            ) : (
+                              <ArrowDown className="size-2.5 shrink-0 text-primary" />
+                            )
+                          ) : (
+                            <ArrowUpDown className="size-2.5 shrink-0 opacity-35" />
+                          )}
+                        </button>
                       </th>
                     ))}
                   </tr>
@@ -1105,7 +1262,8 @@ export function PreviewHost({
                         <td
                           key={cIdx}
                           className={cn(
-                            'max-w-64 truncate border-r px-2.5 py-1',
+                            'border-r px-2.5 py-1',
+                            autoFitCols ? 'max-w-64 truncate' : 'whitespace-nowrap',
                             cell.type === 'number' && 'text-right text-sky-600 dark:text-sky-400',
                             cell.type === 'error' && 'text-destructive',
                             cell.type === 'null' && 'italic text-muted-foreground/50',
@@ -1164,150 +1322,33 @@ export function PreviewHost({
           )}
         </div>
       ) : fmt === 'image' ? (
-        <div
-          className="flex min-h-0 flex-1 overflow-auto p-3"
-          style={{
-            backgroundImage:
-              'linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)',
-            backgroundSize: '16px 16px',
-            backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-          }}
-        >
-          <div className={cn('m-auto flex items-center justify-center', imageZoom === 'fit' && 'h-full w-full')}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={scopeKey}
-              src={descriptor.content_url}
-              alt={descriptor.filename}
-              className={cn(
-                'rounded border border-border/60 shadow-sm',
-                imageZoom === 'fit' ? 'max-h-full max-w-full object-contain' : 'max-w-none',
-              )}
-            />
-          </div>
-        </div>
+        <ProImageViewer
+          src={descriptor.content_url}
+          filename={descriptor.filename}
+          byteLength={rep.byte_length}
+          scopeKey={scopeKey}
+          zh={zh}
+        />
       ) : fmt === 'video' || fmt === 'audio' ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-muted/10 p-6">
-          {rep.media_metadata.browser_playable === false ? (
-            <div className="space-y-2 text-center">
-              <AlertTriangle className="mx-auto size-7 text-amber-500" />
-              <div className="text-xs font-medium">
-                {zh ? '当前媒体编解码器不支持浏览器原生播放，请受权下载观看。' : 'Codec not directly playable in browser. Please download.'}
-              </div>
-            </div>
-          ) : fmt === 'video' ? (
-            <video
-              key={scopeKey}
-              src={descriptor.content_url}
-              poster={descriptor.poster_url || undefined}
-              controls
-              preload="metadata"
-              playsInline
-              className="max-h-full max-w-full rounded-lg border bg-black shadow-sm"
-            />
-          ) : (
-            <div className="w-full max-w-md space-y-3 rounded-xl border bg-card p-5 shadow-xs">
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <FileAudio className="size-4 text-fuchsia-500" />
-                <span className="truncate">{descriptor.filename}</span>
-              </div>
-              <audio key={scopeKey} src={descriptor.content_url} controls preload="metadata" className="w-full" />
-            </div>
-          )}
-        </div>
+        <ProMediaPlayer
+          kind={fmt}
+          src={descriptor.content_url}
+          posterUrl={descriptor.poster_url}
+          filename={descriptor.filename}
+          byteLength={rep.byte_length}
+          mediaMetadata={rep.media_metadata}
+          scopeKey={scopeKey}
+          zh={zh}
+        />
       ) : fmt === 'pdf' || fmt === 'docx' || fmt === 'pptx' || fmt === 'odt' || fmt === 'odp' ? (
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          {descriptor.outline && descriptor.outline.length > 0 && (
-            <aside className="hidden w-48 shrink-0 overflow-y-auto border-r bg-muted/15 p-2 md:block">
-              <div className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {zh ? '文档大纲' : 'Outline'}
-              </div>
-              <div className="space-y-0.5">
-                {descriptor.outline.map((item, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => item.page && setCurrentPage(item.page)}
-                    className="flex w-full cursor-pointer items-center justify-between rounded px-1.5 py-1 text-left text-[11px] text-foreground/85 hover:bg-accent"
-                  >
-                    <span className="truncate">{item.title}</span>
-                    {item.page && <span className="font-mono text-[9.5px] text-muted-foreground">{item.page}</span>}
-                  </button>
-                ))}
-              </div>
-            </aside>
-          )}
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {totalPages > 0 && (
-              <div className="flex shrink-0 items-center justify-between border-b bg-muted/20 px-3 py-1 text-[11px]">
-                <span className="text-muted-foreground">
-                  {zh ? `第 ${currentPage} / ${totalPages} 页` : `Page ${currentPage} of ${totalPages}`}
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={currentPage <= 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  >
-                    <ChevronLeft className="size-3" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  >
-                    <ChevronRight className="size-3" />
-                  </Button>
-                </div>
-              </div>
-            )}
-            <div className="flex min-h-0 flex-1 overflow-auto bg-muted/10 p-4">
-              {pageLoading ? (
-                <div className="m-auto flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" />
-                  {zh ? '正在隔离渲染页面…' : 'Rendering isolated page…'}
-                </div>
-              ) : pageContent?.kind === 'image' && pageContent.url ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={pageContent.url}
-                  alt={`${descriptor.filename} page ${currentPage}`}
-                  className="m-auto max-h-full max-w-full rounded border bg-white shadow-sm"
-                />
-              ) : pageContent?.kind === 'text' ? (
-                <div className="mx-auto w-full max-w-3xl space-y-2 rounded-xl border bg-card p-5 shadow-xs">
-                  {pageContent.title && <h3 className="text-sm font-semibold">{pageContent.title}</h3>}
-                  <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-foreground/90">
-                    {pageContent.text}
-                  </pre>
-                  {descriptor.degraded_reason && (
-                    <p className="border-t pt-2 text-[10.5px] text-muted-foreground">
-                      {zh ? `当前为本地最小模式文本提取视图（${descriptor.degraded_reason}）。` : `Minimal local text mode (${descriptor.degraded_reason}).`}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="m-auto max-w-sm space-y-2 text-center">
-                  <FileText className="mx-auto size-8 text-rose-500/80" />
-                  <div className="text-xs font-medium">{descriptor.filename}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {descriptor.degraded_reason
-                      ? zh
-                        ? `隔离渲染服务未启用（${descriptor.degraded_reason}），已禁止裸 PDF/Office 直读以防恶意脚本执行。`
-                        : `Isolated rasterizer unavailable (${descriptor.degraded_reason}); raw inline PDF/Office is blocked for safety.`
-                      : zh
-                        ? '暂无可展示页面，请受权下载查看。'
-                        : 'No rendered pages available; please download.'}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <ProDocumentReader
+          descriptor={descriptor}
+          scopeKey={scopeKey}
+          zh={zh}
+          onSwitchToOfficeEngine={
+            isOfficeFormat && descriptor.office_session_url ? () => setPreferOfficeEngine(true) : undefined
+          }
+        />
       ) : (
         /* Unknown binary safe metadata fallback */
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">

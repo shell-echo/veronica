@@ -5,6 +5,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Eye,
+  FileSpreadsheet,
+  PlugZap,
   RefreshCw,
   RotateCcw,
   Save,
@@ -22,12 +24,18 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import {
+  OFFICE_ENGINE_PROVIDERS,
+  OFFICE_FALLBACK_POLICIES,
   PREVIEW_FORMATS,
+  WRITABLE_OFFICE_FORMATS,
   type FormatPolicyRule,
+  type OfficeEngineConfigData,
+  type OfficeEngineProvider,
+  type OfficeFallbackPolicy,
   type PreviewFormat,
   type TenantPreviewPolicyData,
 } from '@/lib/preview/contract';
-import type { PreviewPolicyResponse } from '@/lib/preview/api';
+import { probeOfficeEngine, type PreviewPolicyResponse } from '@/lib/preview/api';
 
 const EDITABLE_FORMATS = new Set<PreviewFormat>([
   'code',
@@ -40,6 +48,20 @@ const EDITABLE_FORMATS = new Set<PreviewFormat>([
   'csv',
   'tsv',
 ]);
+
+const WRITABLE_OFFICE_FORMAT_SET = new Set<PreviewFormat>(WRITABLE_OFFICE_FORMATS);
+
+const DEFAULT_OFFICE_ENGINE: OfficeEngineConfigData = {
+  provider: 'minimal_local',
+  endpoint_url: null,
+  public_frame_origin: null,
+  wopi_host_base_url: null,
+  logical_secret_id: null,
+  fallback_policy: 'fallback_to_minimal',
+  allow_office_edit: false,
+  allow_office_present: true,
+  session_ttl_seconds: 1800,
+};
 
 interface TenantAppLite {
   app_id: string;
@@ -62,6 +84,8 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
   activeScopeRef.current = selectedAppId;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [probingEngine, setProbingEngine] = useState(false);
+  const [probeResult, setProbeResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const reqSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -111,6 +135,51 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
   }, [selectedAppId, loadPolicy]);
 
   const effectiveCanManage = Boolean(canManage && (serverData?.can_manage ?? true));
+
+  const officeEngine: OfficeEngineConfigData = {
+    ...DEFAULT_OFFICE_ENGINE,
+    ...(draft?.office_engine ?? {}),
+  };
+
+  const updateOfficeEngine = (patch: Partial<OfficeEngineConfigData>) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        office_engine: {
+          ...DEFAULT_OFFICE_ENGINE,
+          ...(prev.office_engine ?? {}),
+          ...patch,
+        },
+      };
+    });
+    setProbeResult(null);
+    setNotice(null);
+  };
+
+  const handleProbeEngine = async () => {
+    if (!effectiveCanManage || !draft || probingEngine) return;
+    setProbingEngine(true);
+    setProbeResult(null);
+    const res = await probeOfficeEngine(
+      {
+        ...(selectedAppId ? { app_id: selectedAppId } : {}),
+        office_engine: officeEngine,
+      },
+      { csrfToken: csrf },
+    );
+    setProbingEngine(false);
+    if (!res.ok) {
+      setProbeResult({ ok: false, detail: res.error || `HTTP ${res.status}` });
+      return;
+    }
+    setProbeResult({
+      ok: Boolean(res.data.ok),
+      detail: res.data.ok
+        ? `${res.data.provider} (${res.data.detail || res.data.worker_capability_mode || 'ok'})`
+        : res.data.error || res.data.detail || 'probe-failed',
+    });
+  };
 
   const updateFormatRule = (fmt: PreviewFormat, key: keyof FormatPolicyRule, val: boolean) => {
     setDraft((prev) => {
@@ -472,6 +541,194 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
               </div>
             </div>
 
+            {/* Boundary-4 Pluggable Office Engine Governance */}
+            <div data-testid="office-engine-governance" className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium">
+                  <FileSpreadsheet className="size-3.5 text-primary" />
+                  <span>{zh ? 'Boundary-4 专业 Office 引擎治理（WOPI / ONLYOFFICE / WPS）' : 'Boundary-4 Office Engine Governance (WOPI / ONLYOFFICE / WPS)'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {probeResult && (
+                    <Badge
+                      variant={probeResult.ok ? 'default' : 'destructive'}
+                      className="max-w-[240px] truncate text-[10px]"
+                      title={probeResult.detail}
+                    >
+                      {probeResult.ok ? 'OK: ' : 'ERR: '}
+                      {probeResult.detail}
+                    </Badge>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 gap-1 text-[10px]"
+                    disabled={!effectiveCanManage || probingEngine}
+                    onClick={() => void handleProbeEngine()}
+                  >
+                    <PlugZap className="size-3" />
+                    {probingEngine ? (zh ? '探测中…' : 'Probing…') : zh ? '测试引擎连通性' : 'Probe Engine'}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">{zh ? '引擎提供者' : 'Office Engine Provider'}</Label>
+                  <NativeSelect
+                    disabled={!effectiveCanManage}
+                    value={officeEngine.provider}
+                    onChange={(e) => updateOfficeEngine({ provider: e.target.value as OfficeEngineProvider })}
+                    className="h-8 text-xs"
+                  >
+                    {OFFICE_ENGINE_PROVIDERS.map((p) => (
+                      <option key={p} value={p}>
+                        {p === 'minimal_local'
+                          ? zh
+                            ? 'minimal_local（纯 Python 安全解析）'
+                            : 'minimal_local (Pure Python safe extract)'
+                          : p === 'raster_worker'
+                            ? zh
+                              ? 'raster_worker（隔离 LibreOffice + Poppler 分页图）'
+                              : 'raster_worker (Isolated LibreOffice + Poppler)'
+                            : p === 'collabora_wopi'
+                              ? zh
+                                ? 'collabora_wopi（Collabora Online MPL-2.0 / M365 WOPI）'
+                                : 'collabora_wopi (Collabora Online / M365 WOPI)'
+                              : p === 'onlyoffice'
+                                ? zh
+                                  ? 'onlyoffice（ONLYOFFICE Docs JWT 集成）'
+                                  : 'onlyoffice (ONLYOFFICE Docs JWT)'
+                                : zh
+                                  ? 'wps_weboffice（WPS WebOffice 启动契约只读原型）'
+                                  : 'wps_weboffice (WPS WebOffice Read-only Prototype)'}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">{zh ? '引擎不可用降级策略' : 'Fallback Policy'}</Label>
+                  <NativeSelect
+                    disabled={!effectiveCanManage}
+                    value={officeEngine.fallback_policy}
+                    onChange={(e) => updateOfficeEngine({ fallback_policy: e.target.value as OfficeFallbackPolicy })}
+                    className="h-8 text-xs"
+                  >
+                    {OFFICE_FALLBACK_POLICIES.map((fp) => (
+                      <option key={fp} value={fp}>
+                        {fp === 'fallback_to_raster'
+                          ? zh
+                            ? '降级至隔离分页图（fallback_to_raster）'
+                            : 'Fallback to Raster Worker'
+                          : fp === 'fallback_to_minimal'
+                            ? zh
+                              ? '降级至安全文本大纲（fallback_to_minimal）'
+                              : 'Fallback to Safe Outline'
+                            : zh
+                              ? '严格失败关闭拒绝预览（fail_closed）'
+                              : 'Fail Closed (Deny Preview)'}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">{zh ? '会话 Token 有效期（秒）' : 'Session TTL (seconds)'}</Label>
+                  <Input
+                    type="number"
+                    min={60}
+                    max={14400}
+                    disabled={!effectiveCanManage}
+                    value={officeEngine.session_ttl_seconds}
+                    onChange={(e) =>
+                      updateOfficeEngine({
+                        session_ttl_seconds: Math.max(60, Math.min(14400, Number(e.target.value) || 1800)),
+                      })
+                    }
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+
+                {officeEngine.provider !== 'minimal_local' && officeEngine.provider !== 'raster_worker' && (
+                  <>
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{zh ? '后端引擎内部端点 URL' : 'Engine Internal Endpoint URL'}</Label>
+                      <Input
+                        disabled={!effectiveCanManage}
+                        value={officeEngine.endpoint_url ?? ''}
+                        onChange={(e) => updateOfficeEngine({ endpoint_url: e.target.value.trim() || null })}
+                        placeholder="https://collabora.internal:9980"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{zh ? '浏览器访问 Origin（可选）' : 'Public Frame Origin (optional)'}</Label>
+                      <Input
+                        disabled={!effectiveCanManage}
+                        value={officeEngine.public_frame_origin ?? ''}
+                        onChange={(e) => updateOfficeEngine({ public_frame_origin: e.target.value.trim() || null })}
+                        placeholder="https://office.example.com"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-[11px]">{zh ? '逻辑凭据 ID（JWT / AppSecret）' : 'Logical Secret ID (JWT / AppSecret)'}</Label>
+                      <Input
+                        disabled={!effectiveCanManage}
+                        value={officeEngine.logical_secret_id ?? ''}
+                        onChange={(e) => updateOfficeEngine({ logical_secret_id: e.target.value.trim() || null })}
+                        placeholder="sec_onlyoffice_jwt"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                      <Label className="text-[11px]">{zh ? 'WOPI / Callback 宿主回连基地址（可选）' : 'WOPI / Callback Host Base URL (optional)'}</Label>
+                      <Input
+                        disabled={!effectiveCanManage}
+                        value={officeEngine.wopi_host_base_url ?? ''}
+                        onChange={(e) => updateOfficeEngine({ wopi_host_base_url: e.target.value.trim() || null })}
+                        placeholder="http://veronica-control:8080"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '允许 Office 引擎在线编辑' : 'Allow Office Online Edit'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '受 WOPI Lock + CAS + BP03R3 保护（交付物不可原地改）' : 'WOPI Lock + CAS + BP03R3 (delivery immutable)'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage}
+                    checked={Boolean(officeEngine.allow_office_edit)}
+                    onCheckedChange={(v) => updateOfficeEngine({ allow_office_edit: Boolean(v) })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '允许 PPT/ODP 全屏放映' : 'Allow Slide Presentation'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '开启演示文稿全屏放映与演讲者备注' : 'Enable fullscreen slideshow & speaker notes'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage}
+                    checked={Boolean(officeEngine.allow_office_present)}
+                    onCheckedChange={(v) => updateOfficeEngine({ allow_office_present: Boolean(v) })}
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Per-Format Matrix */}
             <div className="overflow-x-auto rounded-xl border">
               <table className="w-full text-left text-xs">
@@ -486,7 +743,12 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                 <tbody className="divide-y">
                   {PREVIEW_FORMATS.map((fmt) => {
                     const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
-                    const supportsEdit = EDITABLE_FORMATS.has(fmt);
+                    const isWritableOfficeFmt = WRITABLE_OFFICE_FORMAT_SET.has(fmt);
+                    const supportsEdit =
+                      EDITABLE_FORMATS.has(fmt) ||
+                      (isWritableOfficeFmt &&
+                        Boolean(officeEngine.allow_office_edit) &&
+                        officeEngine.provider !== 'wps_weboffice');
                     return (
                       <tr key={fmt} className="hover:bg-muted/25">
                         <td className="px-3 py-1.5 font-mono text-[11px] font-medium uppercase">{fmt}</td>

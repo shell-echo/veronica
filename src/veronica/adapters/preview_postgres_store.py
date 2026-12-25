@@ -351,6 +351,45 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         PRIMARY KEY (share_id, visitor_key)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_office_sessions (
+        session_id TEXT PRIMARY KEY,
+        token_sha256 TEXT UNIQUE NOT NULL,
+        tenant_id TEXT NOT NULL,
+        principal_id TEXT NOT NULL,
+        app_id TEXT,
+        scope_id TEXT NOT NULL,
+        session_generation INTEGER NOT NULL,
+        descriptor_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        source_kind TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        fmt TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        can_edit INTEGER NOT NULL DEFAULT 0,
+        can_present INTEGER NOT NULL DEFAULT 0,
+        can_download INTEGER NOT NULL DEFAULT 0,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL,
+        expires_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'ALTER TABLE preview_office_sessions ADD COLUMN IF NOT EXISTS app_id TEXT',
+    """
+    CREATE TABLE IF NOT EXISTS preview_wopi_locks (
+        tenant_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        lock_id TEXT NOT NULL,
+        lock_generation INTEGER NOT NULL DEFAULT 1,
+        owner_session_id TEXT NOT NULL,
+        expires_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, source_key)
+    )
+    """,
+    'ALTER TABLE preview_wopi_locks ADD COLUMN IF NOT EXISTS lock_generation INTEGER NOT NULL DEFAULT 1',
+    'CREATE INDEX IF NOT EXISTS idx_office_sess_scope ON preview_office_sessions (tenant_id, scope_id)',
     'CREATE INDEX IF NOT EXISTS idx_share_tenant_session ON preview_share_grants (tenant_id, session_id)',
     'CREATE INDEX IF NOT EXISTS idx_share_tenant_state ON preview_share_grants (tenant_id, state)',
     'CREATE INDEX IF NOT EXISTS idx_share_items_rev ON preview_share_items (source_revision_id)',

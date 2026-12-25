@@ -163,8 +163,10 @@ from veronica.computer_replay import (
     stream_file_range,
 )
 from veronica.preview_http_router import (
+    dispatch_office_protocol_http_request,
     dispatch_preview_http_request,
     dispatch_public_share_http_request,
+    is_office_protocol_route,
     is_preview_or_storage_route,
     is_public_share_route,
     preview_extra_signed_headers,
@@ -11032,9 +11034,10 @@ class MultiTenantPlatformRuntime:
                 request_digest=_cp_canonical_digest({'target_state': target_state, **payload}),
             )
         if target_state in ('suspended', 'archived'):
-            # Immediately terminate in-flight external share Range leases across replicas
+            # Immediately terminate in-flight external share Range leases & Office sessions across replicas
             try:
                 self.preview_service.revoke_active_share_leases(tenant_id)
+                self.preview_service.revoke_active_office_sessions(tenant_id)
             except Exception:
                 pass
         return {'tenant': rec, 'maturity': _honest_maturity()}
@@ -13695,7 +13698,15 @@ def _make_multitenant_handler(
         def _try_dispatch_preview_route(self, method: str, raw_body: bytes) -> bool:
             path_only = self.path.split('?', 1)[0]
             parts = [p for p in path_only.split('/') if p]
-            if is_public_share_route(parts):
+            if is_office_protocol_route(parts):
+                result = dispatch_office_protocol_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    headers={k: v for k, v in self.headers.items()},
+                    raw_body=raw_body,
+                )
+            elif is_public_share_route(parts):
                 self._verify_hmac_if_required(
                     method, raw_body, bind_caller_headers=False, force_v2=True, require_verifier=True
                 )

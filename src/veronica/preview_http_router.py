@@ -9,12 +9,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.control_plane_boundary import (
     TenantArchivedError,
     TenantSuspendedError,
+)
+from veronica.adapters.office_engine_boundary import (
+    MAX_OFFICE_CALLBACK_BYTES,
+    OfficeEngineError,
 )
 from veronica.adapters.storage_connection_store import (
     PreviewGovernanceConflictError,
@@ -71,12 +76,24 @@ def is_public_share_route(parts: Sequence[str]) -> bool:
     )
 
 
+def is_office_protocol_route(parts: Sequence[str]) -> bool:
+    """Return True if path segments belong to Boundary-4 `/v1/office/(wopi|onlyoffice)/...`."""
+    return (
+        len(parts) >= 4
+        and parts[0] == 'v1'
+        and parts[1] == 'office'
+        and parts[2] in ('wopi', 'onlyoffice')
+    )
+
+
 def preview_max_body_bytes(method: str, path: str, default_max: int) -> int:
     m = method.upper()
     path_only = path.split('?', 1)[0]
     parts = [p for p in path_only.split('/') if p]
     if is_preview_or_storage_route(parts) and m in ('PUT', 'POST') and len(parts) == 7 and parts[3] == 'preview' and parts[4] == 'descriptors' and parts[6] in ('edit', 'save-as'):
         return max(default_max, MAX_PREVIEW_EDIT_BODY_BYTES)
+    if is_office_protocol_route(parts) and m in ('PUT', 'POST'):
+        return max(default_max, MAX_OFFICE_CALLBACK_BYTES)
     return default_max
 
 
@@ -129,7 +146,14 @@ def _json_result(status_code: int, payload: Mapping[str, Any], *, extra_headers:
 
 
 def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResult:
-    if isinstance(exc, ShareAuthRequiredError):
+    extra_hdrs: Tuple[Tuple[str, str], ...] = ()
+    if isinstance(exc, OfficeEngineError):
+        status, doc = exc.status_code, {'error': exc.code}
+        if exc.detail:
+            doc['detail'] = exc.detail
+        if exc.wopi_lock is not None:
+            extra_hdrs = (('x-wopi-lock', exc.wopi_lock),)
+    elif isinstance(exc, ShareAuthRequiredError):
         status, doc = 401, {'error': str(exc)}
     elif isinstance(exc, SharePasscodeRequiredError):
         status, doc = 403, {'error': str(exc)}
@@ -168,10 +192,10 @@ def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResu
                 ('content-length', '0'),
                 ('cache-control', 'no-store, private'),
                 ('x-content-type-options', 'nosniff'),
-            ),
+            ) + extra_hdrs,
             body=b'',
         )
-    return _json_result(status, doc)
+    return _json_result(status, doc, extra_headers=extra_hdrs)
 
 
 def _header_get(headers: Mapping[str, str], name: str) -> Optional[str]:
@@ -320,6 +344,19 @@ def dispatch_preview_http_request(
                 )
                 return _json_result(200, rec)
 
+            # POST /preview/office-engine/probe
+            if len(parts) == 6 and parts[4] == 'office-engine' and parts[5] == 'probe' and m == 'POST':
+                _require_manage_preview()
+                payload = _parse_json_object(raw_body)
+                app_id = str(payload.get('app_id') or (qs.get('app_id') or [''])[0] or '').strip() or None
+                override_cfg = payload.get('office_engine') if isinstance(payload.get('office_engine'), Mapping) else None
+                res = svc.office_sessions.probe_configured_engine(
+                    tenant_id=target_tenant,
+                    app_id=app_id,
+                    override_config=override_cfg,
+                )
+                return _json_result(200, res)
+
             # POST /preview/resolve
             if len(parts) == 5 and parts[4] == 'resolve' and m == 'POST':
                 payload = _parse_json_object(raw_body)
@@ -360,14 +397,31 @@ def dispatch_preview_http_request(
                 )
                 return PreviewHttpResult(status_code=stream.status_code, headers=stream.headers, stream=stream)
 
+            # POST /preview/descriptors/<id>/office-session
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'office-session' and m == 'POST':
+                payload = _parse_json_object(raw_body)
+                mode = str(payload.get('mode') or 'view').strip()
+                # P0-04: Never derive WOPI host URL from untrusted request Host header; use policy or env only.
+                env_host = os.environ.get('VERONICA_WOPI_HOST_BASE_URL', '').strip() or None
+                session_doc = svc.office_sessions.create_office_session(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    mode=mode,
+                    wopi_host_base_url=env_host,
+                )
+                return _json_result(200, session_doc)
+
             # GET /preview/descriptors/<id>/pages/<page>
             if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'pages' and m == 'GET':
                 page_idx = int(parts[7])
+                prefer_text = (qs.get('format') or [''])[0].strip().lower() == 'text'
                 ct, raw, meta = svc.get_page_resource(
                     tenant_id=target_tenant,
                     principal_id=caller_principal,
                     descriptor_id=parts[5],
                     page_index=page_idx,
+                    prefer_text=prefer_text,
                 )
                 return PreviewHttpResult(
                     status_code=200,
@@ -808,3 +862,146 @@ def dispatch_public_share_http_request(
             headers=err.headers + _PUBLIC_SHARE_SECURITY_HEADERS,
             body=err.body,
         )
+
+
+def _extract_office_access_token(qs: Mapping[str, List[str]], headers: Mapping[str, str]) -> Optional[str]:
+    tok = (qs.get('access_token') or [''])[0].strip()
+    if tok:
+        return tok
+    auth = (_header_get(headers, 'Authorization') or '').strip()
+    if auth.lower().startswith('bearer '):
+        return auth[7:].strip() or None
+    return None
+
+
+def dispatch_office_protocol_http_request(
+    runtime: Any,
+    *,
+    method: str,
+    path: str,
+    headers: Mapping[str, str],
+    raw_body: bytes,
+) -> Optional[PreviewHttpResult]:
+    """Dispatch Boundary-4 standard MS-WOPI Host & ONLYOFFICE callback routes.
+
+    Authentication is strictly bound to Veronica-issued short-lived single-file tokens
+    (`voff_...`) or HS256 JWTs signed with the tenant's LogicalSecretRegistry key.
+    """
+    m = method.upper()
+    path_only = path.split('?', 1)[0]
+    parts = [p for p in path_only.split('/') if p]
+    if not is_office_protocol_route(parts):
+        return None
+
+    head_only = m == 'HEAD'
+    qs = urlparse.parse_qs(path.split('?', 1)[1] if '?' in path else '', keep_blank_values=True)
+    mgr = runtime.preview_service.office_sessions
+
+    try:
+        # ── Standard MS-WOPI Host: /v1/office/wopi/files/<session_id>[/contents] ──
+        if parts[2] == 'wopi' and len(parts) >= 5 and parts[3] == 'files':
+            sess_id = parts[4]
+            token = _extract_office_access_token(qs, headers)
+
+            # GET /v1/office/wopi/files/<sid> -> CheckFileInfo
+            if len(parts) == 5 and m == 'GET':
+                info = mgr.wopi_check_file_info(session_id=sess_id, access_token=token)
+                return _json_result(200, info)
+
+            # POST /v1/office/wopi/files/<sid> -> LOCK / GET_LOCK / REFRESH_LOCK / UNLOCK / PUT_RELATIVE
+            if len(parts) == 5 and m == 'POST':
+                override = (_header_get(headers, 'X-WOPI-Override') or '').strip().upper()
+                if override == 'PUT_RELATIVE':
+                    env_host = os.environ.get('VERONICA_WOPI_HOST_BASE_URL', '').strip() or None
+                    status, doc = mgr.wopi_put_relative_file(
+                        session_id=sess_id,
+                        access_token=token,
+                        suggested_target=_header_get(headers, 'X-WOPI-SuggestedTarget'),
+                        relative_target=_header_get(headers, 'X-WOPI-RelativeTarget'),
+                        raw_bytes=raw_body,
+                        wopi_host_base_url=env_host,
+                    )
+                    return _json_result(status, doc)
+                status, resp_hdrs = mgr.wopi_handle_lock_operation(
+                    session_id=sess_id,
+                    access_token=token,
+                    override=override,
+                    lock_id=_header_get(headers, 'X-WOPI-Lock'),
+                    old_lock_id=_header_get(headers, 'X-WOPI-OldLock'),
+                )
+                extra = tuple((k.lower(), v) for k, v in resp_hdrs.items())
+                return PreviewHttpResult(
+                    status_code=status,
+                    headers=(
+                        ('content-length', '0'),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                    ) + extra,
+                    body=b'',
+                )
+
+            # GET /v1/office/wopi/files/<sid>/contents -> GetFile
+            if len(parts) == 6 and parts[5] == 'contents' and m == 'GET':
+                raw, ver, mime = mgr.wopi_get_file(
+                    session_id=sess_id,
+                    access_token=token,
+                    expected_provider='collabora_wopi',
+                    engine_channel_secret=_header_get(headers, 'X-Veronica-Office-Engine-Secret'),
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', mime or 'application/octet-stream'),
+                        ('content-length', str(len(raw))),
+                        ('x-wopi-itemversion', ver),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                    ),
+                    body=raw,
+                )
+
+            # POST /v1/office/wopi/files/<sid>/contents -> PutFile
+            if len(parts) == 6 and parts[5] == 'contents' and m == 'POST':
+                status, resp_hdrs, doc = mgr.wopi_put_file(
+                    session_id=sess_id,
+                    access_token=token,
+                    lock_id=_header_get(headers, 'X-WOPI-Lock'),
+                    raw_bytes=raw_body,
+                )
+                extra = tuple((k.lower(), v) for k, v in resp_hdrs.items())
+                return _json_result(status, doc, extra_headers=extra)
+
+        # ── ONLYOFFICE Docs: /v1/office/onlyoffice/(files|callback)/<session_id> ──
+        if parts[2] == 'onlyoffice' and len(parts) == 5:
+            sess_id = parts[4]
+            if parts[3] == 'files' and m == 'GET':
+                token = _extract_office_access_token(qs, headers)
+                raw, ver, mime = mgr.wopi_get_file(
+                    session_id=sess_id,
+                    access_token=token,
+                    expected_provider='onlyoffice',
+                    engine_channel_secret=_header_get(headers, 'X-Veronica-Office-Engine-Secret'),
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', mime or 'application/octet-stream'),
+                        ('content-length', str(len(raw))),
+                        ('etag', f'"{ver}"'),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                    ),
+                    body=raw,
+                )
+            if parts[3] == 'callback' and m == 'POST':
+                payload = _parse_json_object(raw_body)
+                res = mgr.handle_onlyoffice_callback(
+                    session_id=sess_id,
+                    auth_header=_header_get(headers, 'Authorization'),
+                    payload=payload,
+                )
+                return _json_result(200, res)
+
+        return _json_result(404, {'error': 'office-protocol-route-not-found'})
+    except Exception as exc:
+        return _error_result(exc, head_only=head_only)

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -193,7 +194,9 @@ export function AdminConsoleClient({
 
   const [tab, setTab] = useState<AdminTab>(hasAnyPlatform ? 'platform-tenants' : 'tenant-grants');
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setNotice = useCallback((msg: string | null) => {
+    if (msg) toast.success(msg);
+  }, []);
 
   // Platform Tenants state
   const [tenants, setTenants] = useState<TenantRecord[]>([]);
@@ -825,12 +828,6 @@ export function AdminConsoleClient({
                 <AlertDescription className="font-mono text-xs">{error}</AlertDescription>
               </Alert>
             )}
-            {notice && (
-              <Alert variant="success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription className="font-mono text-xs">{notice}</AlertDescription>
-              </Alert>
-            )}
 
         {/* PLATFORM: TENANTS */}
         {tab === 'platform-tenants' && (
@@ -896,20 +893,88 @@ export function AdminConsoleClient({
                     <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
                     <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="lifecycle-reason" className="text-xs text-muted-foreground">
+                  <div className="flex w-full items-center gap-2 sm:w-auto">
+                    <Label htmlFor="lifecycle-reason" className="shrink-0 text-xs text-muted-foreground">
                       {t('admin.tenants.auditReason')}
                     </Label>
                     <Input
                       id="lifecycle-reason"
                       value={lifecycleReason}
                       onChange={(e) => setLifecycleReason(e.target.value)}
-                      className="h-8 w-56 font-mono text-xs"
+                      className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
                     />
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
+                {/* Mobile stacked tenant cards (zero horizontal clipping) */}
+                <div className="divide-y md:hidden">
+                  {tenants.map((tenant) => (
+                    <div key={tenant.tenant_id} className="space-y-2.5 p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate font-mono text-xs font-semibold">{tenant.tenant_id}</div>
+                          <div className="truncate text-xs text-muted-foreground">{tenant.display_name}</div>
+                        </div>
+                        <Badge
+                          variant={
+                            tenant.state === 'active'
+                              ? 'success'
+                              : tenant.state === 'suspended'
+                                ? 'warning'
+                                : 'destructive'
+                          }
+                          className="shrink-0 font-mono text-[11px]"
+                        >
+                          {t(`common.${tenant.state}`)} · v{tenant.version}
+                        </Badge>
+                      </div>
+                      <div className="font-mono text-[11px] text-muted-foreground">
+                        plan={tenant.metadata?.plan ?? '--'} · streams={tenant.quota?.max_active_streams ?? '--'}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() => void transitionTenant(tenant, 'suspend')}
+                          >
+                            {t('admin.tenants.suspend')}
+                          </Button>
+                        )}
+                        {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => void transitionTenant(tenant, 'resume')}
+                          >
+                            {t('admin.tenants.resume')}
+                          </Button>
+                        )}
+                        {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="xs"
+                            onClick={() => void transitionTenant(tenant, 'archive')}
+                          >
+                            {t('admin.tenants.archive')}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {tenants.length === 0 && (
+                    <div className="py-8 text-center text-xs text-muted-foreground">
+                      {t('admin.tenants.empty')}
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -988,6 +1053,7 @@ export function AdminConsoleClient({
                     )}
                   </TableBody>
                 </Table>
+                </div>
               </CardContent>
             </Card>
           </div>
@@ -1240,11 +1306,11 @@ export function AdminConsoleClient({
               refreshToken={providerRefreshToken}
               onNotice={(msg) => {
                 setError(null);
-                setNotice(msg);
+                toast.success(msg);
               }}
               onError={(msg) => {
-                setNotice(null);
                 setError(msg);
+                toast.error(msg);
               }}
             />
           </div>

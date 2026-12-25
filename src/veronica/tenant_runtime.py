@@ -174,6 +174,13 @@ from veronica.preview_http_router import (
 )
 from veronica.preview_service import PreviewPreconditionFailedError, PreviewService
 from veronica.preview_share_service import PreviewShareService
+from veronica.adapters.project_store import SqliteProjectStore
+from veronica.project_http_router import (
+    dispatch_project_http_request,
+    handle_project_route,
+    is_project_route,
+    project_max_body_bytes,
+)
 from veronica.adapters.context_store import ContextStore
 from veronica.context_insights import Trace, branch_view, merge_state
 from veronica.context_compaction import (
@@ -604,6 +611,8 @@ class MultiTenantPlatformRuntime:
         self._preview_service_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
         self._preview_share_service: Optional[PreviewShareService] = None
+        self._project_store_lock = threading.RLock()
+        self._project_store: Optional[SqliteProjectStore] = None
 
         self._computer_stores_lock = threading.RLock()
         self._computer_stores: Dict[str, ComputerTimelineStore] = {}
@@ -9364,6 +9373,58 @@ class MultiTenantPlatformRuntime:
                                       self._session_control_lock(tenant, sid), authorize, delete=delete)
 
     @property
+    def project_store(self) -> SqliteProjectStore:
+        with self._project_store_lock:
+            if self._closed:
+                raise RuntimeError('runtime-closed')
+            if self._project_store is None:
+                self._project_store = SqliteProjectStore(self.data_dir / 'projects.sqlite')
+            return self._project_store
+
+    def dispatch_project_request(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        method: str,
+        subpath: str,
+        query_params: Optional[Dict[str, str]] = None,
+        body: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[int, Dict[str, Any]]:
+        with self._lease_operation():
+            verb = method.upper().strip()
+            perm = 'agent:grant:read' if verb in ('GET', 'HEAD') else 'agent:turn:execute'
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, perm)
+
+            def _verify_owned_session(tid: str, pid: str, sid: str) -> bool:
+                try:
+                    sess = self.get_agent_session(caller_tenant_id, caller_principal_id, target_tenant_id, sid)
+                    return (
+                        bool(sess)
+                        and sess.get('principal_id') == caller_principal_id
+                        and sess.get('state') == 'active'
+                        and not sess.get('tombstone_digest')
+                        and sess.get('status') != 'erased'
+                    )
+                except Exception:
+                    return False
+
+            res = handle_project_route(
+                store=self.project_store,
+                tenant_id=target_tenant_id,
+                principal_id=caller_principal_id,
+                method=verb,
+                subpath=subpath,
+                query_params=query_params,
+                body=body,
+                session_verifier=_verify_owned_session,
+            )
+            if res is None:
+                return 404, {'error': 'project-route-not-found'}
+            return res
+
+    @property
     def preview_service(self) -> PreviewService:
         with self._preview_service_lock:
             if self._preview_service is not None:
@@ -12332,6 +12393,14 @@ class MultiTenantPlatformRuntime:
                 prev_svc.close()
             except Exception:
                 pass
+        with self._project_store_lock:
+            proj_store = self._project_store
+            self._project_store = None
+        if proj_store is not None:
+            try:
+                proj_store.close()
+            except Exception:
+                pass
         with self._capability_policy_lock:
             cap_store = self._capability_policy_store if self._owns_capability_policy_store else None
             if self._owns_capability_policy_store:
@@ -13729,6 +13798,24 @@ def _make_multitenant_handler(
                     caller_tenant=c_tenant,
                     caller_principal=c_principal,
                 )
+            elif is_project_route(parts):
+                self._verify_hmac_if_required(method, raw_body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers()
+                status_code, payload_dict = dispatch_project_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    raw_body=raw_body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+                if method.upper() == 'HEAD':
+                    metrics.record_response(status_code)
+                    self.send_response(status_code)
+                    self.end_headers()
+                else:
+                    self._send_json(status_code, payload_dict)
+                return True
             else:
                 return False
             if result is None:
@@ -14567,7 +14654,7 @@ def _make_multitenant_handler(
             if length < 0:
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
-            max_allowed = preview_max_body_bytes('POST', self.path, MAX_BODY_BYTES)
+            max_allowed = project_max_body_bytes('POST', self.path, preview_max_body_bytes('POST', self.path, MAX_BODY_BYTES))
             if length > max_allowed:
                 self._send_json(413, {'error': 'request-body-too-large'})
                 return
@@ -15211,15 +15298,16 @@ def _make_multitenant_handler(
         def do_PATCH(self) -> None:
             path_only = self.path.split('?', 1)[0]
             parts = [p for p in path_only.split('/') if p]
-            if is_preview_or_storage_route(parts):
+            if is_preview_or_storage_route(parts) or is_project_route(parts):
                 raw_len = self.headers.get('Content-Length', '0')
                 try:
                     length = int(raw_len)
                 except (TypeError, ValueError):
                     self._send_json(400, {'error': 'invalid-content-length'})
                     return
-                if length < 0 or length > MAX_BODY_BYTES:
-                    self._send_json(413 if length > MAX_BODY_BYTES else 400, {'error': 'request-body-too-large'})
+                max_allowed = project_max_body_bytes('PATCH', self.path, MAX_BODY_BYTES)
+                if length < 0 or length > max_allowed:
+                    self._send_json(413 if length > max_allowed else 400, {'error': 'request-body-too-large'})
                     return
                 raw_body = self.rfile.read(length) if length > 0 else b''
                 try:
@@ -15312,15 +15400,16 @@ def _make_multitenant_handler(
                 self._handle_platform_mutation('DELETE')
                 return
             parts = [p for p in path_only.split('/') if p]
-            if is_preview_or_storage_route(parts):
+            if is_preview_or_storage_route(parts) or is_project_route(parts):
                 raw_len = self.headers.get('Content-Length', '0')
                 try:
                     length = int(raw_len)
                 except (TypeError, ValueError):
                     self._send_json(400, {'error': 'invalid-content-length'})
                     return
-                if length < 0 or length > MAX_BODY_BYTES:
-                    self._send_json(413 if length > MAX_BODY_BYTES else 400, {'error': 'request-body-too-large'})
+                max_allowed = project_max_body_bytes('DELETE', self.path, MAX_BODY_BYTES)
+                if length < 0 or length > max_allowed:
+                    self._send_json(413 if length > max_allowed else 400, {'error': 'request-body-too-large'})
                     return
                 raw_body = self.rfile.read(length) if length > 0 else b''
                 try:

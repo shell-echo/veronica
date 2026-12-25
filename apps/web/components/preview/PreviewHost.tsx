@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from '@/lib/toast';
 import {
   AlertTriangle,
   ArrowDown,
@@ -16,15 +17,9 @@ import {
   Download,
   Eye,
   FileArchive,
-  FileAudio,
-  FileCode2,
   FileDiff,
-  FileImage,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
-  FileVideo,
   FolderSync,
+  Grid2x2,
   HardDrive,
   ListTree,
   Loader2,
@@ -55,17 +50,21 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { detectMonacoLanguage, parseCsvPreview, utf8ByteLength } from '@/lib/workspace/filePreview';
 import {
+  fetchOfficeEditModel,
   fetchPreviewDescriptor,
   fetchPreviewSheetByUrl,
   generateIdempotencyKey,
   savePreviewEdit,
+  submitOfficeStructuredPatch,
   type SheetPagePayload,
 } from '@/lib/preview/api';
 import {
+  type OfficeEditModelResponse,
   type PreviewDescriptor,
   type PreviewFormat,
   type PreviewSource,
   type SaveMode,
+  type XlsxEditCell,
 } from '@/lib/preview/contract';
 import { resolvePreviewRenderer } from '@/lib/preview/registry';
 import {
@@ -77,6 +76,17 @@ import {
   ProMediaPlayer,
   extractMarkdownHeadings,
 } from './ProViewers';
+import { TaskShareDialog } from '@/components/share/TaskShareDialog';
+
+function toExcelColLabel(index: number): string {
+  let n = index;
+  let label = '';
+  while (n >= 0) {
+    label = String.fromCharCode((n % 26) + 65) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+}
 
 export interface PreviewHostProps {
   descriptor: PreviewDescriptor;
@@ -104,34 +114,10 @@ function formatByteSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function FormatIcon({ format }: { format: PreviewFormat }) {
-  switch (format) {
-    case 'image':
-    case 'svg':
-      return <FileImage className="size-3.5 shrink-0 text-sky-500" />;
-    case 'video':
-      return <FileVideo className="size-3.5 shrink-0 text-violet-500" />;
-    case 'audio':
-      return <FileAudio className="size-3.5 shrink-0 text-fuchsia-500" />;
-    case 'csv':
-    case 'tsv':
-    case 'xlsx':
-    case 'ods':
-      return <FileSpreadsheet className="size-3.5 shrink-0 text-emerald-500" />;
-    case 'json':
-    case 'yaml':
-      return <FileJson className="size-3.5 shrink-0 text-amber-500" />;
-    case 'pdf':
-    case 'docx':
-    case 'pptx':
-    case 'odt':
-    case 'odp':
-      return <FileText className="size-3.5 shrink-0 text-rose-500" />;
-    case 'binary':
-      return <FileArchive className="size-3.5 shrink-0 text-muted-foreground" />;
-    default:
-      return <FileCode2 className="size-3.5 shrink-0 text-primary" />;
-  }
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
+
+function FormatIcon({ format, filename }: { format: PreviewFormat; filename?: string }) {
+  return <FileTypeIcon format={format} filename={filename} className="size-4 shrink-0" />;
 }
 
 function SourceBadge({ source, zh }: { source: PreviewSource; zh: boolean }) {
@@ -281,8 +267,9 @@ export function PreviewHost({
       : '',
   );
 
-  // Pro Viewer, Office Engine, Table Sort, Diff & Wrap states
-  const [preferOfficeEngine, setPreferOfficeEngine] = useState(Boolean(descriptor.office_session_url));
+  // Native Preview First: only auto-enter remote Office engine when fallback is explicitly disabled (fail_closed).
+  const mustUseOfficeEngine = Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false;
+  const [preferOfficeEngine, setPreferOfficeEngine] = useState(mustUseOfficeEngine);
   const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on');
   const [showDiff, setShowDiff] = useState(false);
   const [showMdToc, setShowMdToc] = useState(false);
@@ -294,7 +281,31 @@ export function PreviewHost({
   const [sortCol, setSortCol] = useState<number | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [autoFitCols, setAutoFitCols] = useState(true);
+  const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>(null);
+  const [svgCheckerboard, setSvgCheckerboard] = useState(true);
+  const [svgBlobUrl, setSvgBlobUrl] = useState<string | null>(null);
+  const [svgImgFailed, setSvgImgFailed] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const htmlStageRef = useRef<HTMLDivElement | null>(null);
+
+  // Veronica Native XLSX Inline Cell Editor state
+  const canNativeXlsxEdit = Boolean(
+    fmt === 'xlsx' && descriptor.office_patch?.operations.includes('xlsx_set_cell'),
+  );
+  const [xlsxEditing, setXlsxEditing] = useState(false);
+  const [xlsxEditModel, setXlsxEditModel] = useState<OfficeEditModelResponse | null>(null);
+  const [xlsxModelLoading, setXlsxModelLoading] = useState(false);
+  const [xlsxPendingEdits, setXlsxPendingEdits] = useState<
+    Record<string, { sheet_r_id: string; cell_ref: string; rawInput: string; expected_sha256: string }>
+  >({});
+  const [xlsxSaving, setXlsxSaving] = useState(false);
+  const [xlsxInlineCell, setXlsxInlineCell] = useState<string | null>(null);
+  const [selectedEditCell, setSelectedEditCell] = useState<{ row: number; col: number } | null>(null);
+  const pendingXlsxIdemRef = useRef<{ sig: string; key: string } | null>(null);
+  const xlsxReqSeqRef = useRef(0);
+  // Per-scopeKey spreadsheet page cache (cleared immediately on scopeKey change — P1-F)
+  const sheetCacheRef = useRef<Map<string, SheetPagePayload>>(new Map());
+  const prevSheetScopeRef = useRef<string>(scopeKey);
 
   // Pending idempotency key for safe timeout retries of the same edit/save-as buffer
   const pendingIdemRef = useRef<{ content: string; key: string } | null>(null);
@@ -337,24 +348,47 @@ export function PreviewHost({
       pendingIdemRef.current = null;
     }
     setViewMode(defaultViewMode);
-    setPreferOfficeEngine(Boolean(descriptor.office_session_url));
+    setPreferOfficeEngine(Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false);
     setShowDiff(false);
     setActiveSheetIdx(0);
     setSheetOffset(0);
     setTableFilter('');
     setSortCol(null);
+    setSelectedCell(null);
+    setShareOpen(false);
+    setXlsxEditing(false);
+    setXlsxEditModel(null);
+    setXlsxPendingEdits({});
+    setXlsxInlineCell(null);
+    setSelectedEditCell(null);
+    pendingXlsxIdemRef.current = null;
+    xlsxReqSeqRef.current += 1;
     // Deliberately exclude `conflictState` so setting conflict state does NOT wipe `saveError`!
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey, sourceIdentity, inlineText, defaultViewMode, descriptor.office_session_url]);
+  }, [scopeKey, sourceIdentity, inlineText, defaultViewMode, descriptor.office_session_url, descriptor.allow_fallback_to_pages]);
 
-  // Fetch paginated spreadsheet resource (XLSX / ODS / CSV / TSV)
+  // Fetch paginated spreadsheet resource (XLSX / ODS / CSV / TSV) with zero-flash same-scope caching
   useEffect(() => {
-    // P1-F: Clear stale sheet data immediately on descriptor or sheet switch before fetching!
-    setSheetData(null);
+    const scopeChanged = prevSheetScopeRef.current !== scopeKey;
+    if (scopeChanged) {
+      prevSheetScopeRef.current = scopeKey;
+      sheetCacheRef.current.clear();
+      // P1-F: Clear stale sheet data immediately on cross-document / version switch!
+      setSheetData(null);
+    }
     if (!descriptor.sheets_url_template || !selection.allowRender) {
+      setSheetData(null);
       return;
     }
     if (!['xlsx', 'ods', 'csv', 'tsv'].includes(fmt)) return;
+
+    const cacheKey = `${activeSheetIdx}:${sheetOffset}`;
+    const cached = sheetCacheRef.current.get(cacheKey);
+    if (cached) {
+      setSheetData(cached);
+      setSheetLoading(false);
+      return;
+    }
 
     let cancelled = false;
     setSheetLoading(true);
@@ -365,8 +399,12 @@ export function PreviewHost({
     })
       .then((res) => {
         if (cancelled) return;
-        if (res.ok) setSheetData(res.data);
-        else setSheetData(null);
+        if (res.ok) {
+          sheetCacheRef.current.set(cacheKey, res.data);
+          setSheetData(res.data);
+        } else {
+          setSheetData(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setSheetLoading(false);
@@ -376,6 +414,22 @@ export function PreviewHost({
       cancelled = true;
     };
   }, [scopeKey, descriptor.descriptor_id, descriptor.sheets_url_template, activeSheetIdx, sheetOffset, fmt, selection.allowRender]);
+
+  // Manage local non-interactive image/svg+xml Blob URL so SVG gets full ProImageViewer pinch/pan/rotate
+  // while remaining strictly script-free and network-free per W3C SVG-as-Image security model.
+  useEffect(() => {
+    setSvgImgFailed(false);
+    if (fmt !== 'svg' || rep.truncated || !inlineText || !selection.allowRender) {
+      setSvgBlobUrl(null);
+      return undefined;
+    }
+    const blob = new Blob([inlineText], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    setSvgBlobUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [fmt, rep.truncated, inlineText, selection.allowRender, scopeKey]);
 
   const isDirty = editing && draft !== inlineText;
   const draftBytes = useMemo(() => (editing ? utf8ByteLength(draft) : 0), [editing, draft]);
@@ -475,7 +529,9 @@ export function PreviewHost({
       return;
     }
     setEditing(false);
-    setSavedNotice(zh ? '已保存并完成安全复检' : 'Saved & re-verified');
+    const savedMsg = zh ? '已保存并完成安全复检' : 'Saved & re-verified';
+    setSavedNotice(savedMsg);
+    toast.success(savedMsg);
     window.setTimeout(() => setSavedNotice(null), 2500);
     onDescriptorUpdated?.(nextDescriptor);
   };
@@ -583,15 +639,16 @@ export function PreviewHost({
       return;
     }
     setEditing(false);
-    setSavedNotice(
+    const saveAsMsg =
       saveAsMode === 'save_as_new_revision'
         ? zh
           ? '已签发新交付修订'
           : 'Published new delivery revision'
         : zh
           ? '已另存为新副本'
-          : 'Saved copy successfully',
-    );
+          : 'Saved copy successfully';
+    setSavedNotice(saveAsMsg);
+    toast.success(saveAsMsg);
     window.setTimeout(() => setSavedNotice(null), 2500);
     onDescriptorUpdated?.(nextDescriptor);
   };
@@ -600,9 +657,10 @@ export function PreviewHost({
     try {
       await navigator.clipboard.writeText(editing ? draft : inlineText);
       setCopied(true);
+      toast.success(zh ? '已复制到剪贴板' : 'Copied to clipboard');
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // ignore
+      toast.error(zh ? '无法访问剪贴板' : 'Clipboard unavailable');
     }
   };
 
@@ -665,6 +723,205 @@ export function PreviewHost({
 
   const isOfficeFormat = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(fmt);
   const activeOfficeFrame = Boolean(isOfficeFormat && descriptor.office_session_url && preferOfficeEngine && selection.allowRender);
+  const hasNativeOfficePatch = Boolean(descriptor.office_patch);
+  const canShareCurrentSource = Boolean(
+    effectiveSessionId &&
+      (descriptor.source.kind === 'sandbox_file' ||
+        descriptor.source.kind === 'delivery_revision' ||
+        descriptor.source.kind === 'snippet'),
+  );
+
+  // Active XLSX edit-model sheet matched strictly by sheet_name (never blind array index fallback on mismatch)
+  const activeXlsxEditSheet = useMemo(() => {
+    if (!xlsxEditModel || xlsxEditModel.model.format !== 'xlsx') return null;
+    const expectedName = rep.sheet_names[activeSheetIdx] || sheetData?.sheet_name;
+    if (expectedName) {
+      const byName = xlsxEditModel.model.sheets.find((s) => s.sheet_name === expectedName);
+      if (byName) return byName;
+    }
+    return xlsxEditModel.model.sheets[activeSheetIdx] ?? null;
+  }, [xlsxEditModel, activeSheetIdx, rep.sheet_names, sheetData?.sheet_name]);
+
+  const activeXlsxCellMap = useMemo(() => {
+    const map = new Map<string, XlsxEditCell>();
+    if (!activeXlsxEditSheet) return map;
+    for (const c of activeXlsxEditSheet.cells) {
+      map.set(c.cell_ref, c);
+    }
+    return map;
+  }, [activeXlsxEditSheet]);
+
+  const isMergedSlaveCell = useCallback(
+    (row1: number, col1: number): boolean => {
+      if (!activeXlsxEditSheet) return false;
+      for (const mr of activeXlsxEditSheet.merged_ranges || []) {
+        if (row1 >= mr.min_row && row1 <= mr.max_row && col1 >= mr.min_col && col1 <= mr.max_col) {
+          if (!(row1 === mr.min_row && col1 === mr.min_col)) return true;
+        }
+      }
+      return false;
+    },
+    [activeXlsxEditSheet],
+  );
+
+  const startXlsxEdit = useCallback(async () => {
+    if (!descriptor.office_patch || xlsxModelLoading) return;
+    if (xlsxEditModel && xlsxEditModel.descriptor_id === descriptor.descriptor_id) {
+      setXlsxEditing(true);
+      return;
+    }
+    const mySeq = ++xlsxReqSeqRef.current;
+    const targetDescId = descriptor.descriptor_id;
+    setXlsxModelLoading(true);
+    const res = await fetchOfficeEditModel(descriptor.office_patch.model_url);
+    if (xlsxReqSeqRef.current !== mySeq || activeContextRef.current.descriptorId !== targetDescId) {
+      return;
+    }
+    setXlsxModelLoading(false);
+    if (!res.ok) {
+      toast.error(zh ? `无法加载表格编辑模型：${res.error}` : `Failed to load sheet edit model: ${res.error}`);
+      return;
+    }
+    setXlsxEditModel(res.data);
+    setXlsxPendingEdits({});
+    setSelectedEditCell(null);
+    setXlsxEditing(true);
+  }, [descriptor.office_patch, descriptor.descriptor_id, xlsxEditModel, xlsxModelLoading, zh]);
+
+  const recordXlsxCellDraft = useCallback(
+    (sheetRId: string, cellRef: string, rawInput: string, originalCell?: XlsxEditCell) => {
+      if (!xlsxEditModel || xlsxEditModel.model.format !== 'xlsx') return;
+      const key = `${sheetRId}:${cellRef}`;
+      const origDisp = originalCell ? originalCell.display : '';
+      const origSha = originalCell ? originalCell.expected_sha256 : xlsxEditModel.model.empty_cell_sha256;
+      setXlsxPendingEdits((prev) => {
+        const next = { ...prev };
+        if (rawInput === origDisp) {
+          delete next[key];
+        } else {
+          next[key] = { sheet_r_id: sheetRId, cell_ref: cellRef, rawInput, expected_sha256: origSha };
+        }
+        return next;
+      });
+    },
+    [xlsxEditModel],
+  );
+
+  const handleSaveXlsxPatch = useCallback(async () => {
+    const patchCap = descriptor.office_patch;
+    if (!patchCap || !xlsxEditModel || xlsxSaving) return;
+    if (xlsxEditModel.descriptor_id !== descriptor.descriptor_id) return;
+    const entries = Object.values(xlsxPendingEdits);
+    if (entries.length === 0) return;
+
+    const mySeq = ++xlsxReqSeqRef.current;
+    const targetDescId = descriptor.descriptor_id;
+    const operations = entries.map((e) => {
+      const trimmed = e.rawInput.trim();
+      let value_type: 'string' | 'number' | 'boolean' | 'empty' = 'string';
+      let value: unknown = e.rawInput;
+      if (trimmed === '') {
+        value_type = 'empty';
+        value = null;
+      } else if (/^(true|false)$/i.test(trimmed)) {
+        value_type = 'boolean';
+        value = trimmed.toLowerCase() === 'true';
+      } else if (/^-?\d+(\.\d+)?$/.test(trimmed) && Number.isFinite(Number(trimmed))) {
+        value_type = 'number';
+        value = Number(trimmed);
+      }
+      return {
+        op: 'xlsx_set_cell',
+        sheet_r_id: e.sheet_r_id,
+        cell_ref: e.cell_ref,
+        value_type,
+        value,
+        expected_sha256: e.expected_sha256,
+      };
+    });
+
+    const saveMode: SaveMode = patchCap.save_modes.includes('in_place_overwrite')
+      ? 'in_place_overwrite'
+      : patchCap.save_modes[0];
+    const sig = JSON.stringify({ v: xlsxEditModel.version_token, saveMode, operations });
+    const idemKey =
+      pendingXlsxIdemRef.current?.sig === sig
+        ? pendingXlsxIdemRef.current.key
+        : generateIdempotencyKey('oxlsx');
+    pendingXlsxIdemRef.current = { sig, key: idemKey };
+
+    setXlsxSaving(true);
+    const res = await submitOfficeStructuredPatch({
+      patchUrl: patchCap.patch_url,
+      operations,
+      saveMode,
+      expectedVersionToken: xlsxEditModel.version_token,
+      ifMatch: xlsxEditModel.etag,
+      idempotencyKey: idemKey,
+      csrfToken,
+    });
+    if (xlsxReqSeqRef.current !== mySeq || activeContextRef.current.descriptorId !== targetDescId) {
+      return;
+    }
+    setXlsxSaving(false);
+
+    if (!res.ok) {
+      toast.error(
+        res.conflict
+          ? zh
+            ? `表格保存冲突（已被修改或锁定）：${res.error}`
+            : `Sheet save conflict: ${res.error}`
+          : `${zh ? '保存失败' : 'Save failed'}: ${res.error}`,
+      );
+      return;
+    }
+
+    pendingXlsxIdemRef.current = null;
+    setXlsxPendingEdits({});
+    setXlsxInlineCell(null);
+    setSelectedEditCell(null);
+    setXlsxEditing(false);
+    if (res.receipt.descriptor_id && res.receipt.preview_refresh_status === 'refreshed') {
+      const nextDesc = await fetchPreviewDescriptor(res.receipt.descriptor_id);
+      if (activeContextRef.current.descriptorId !== targetDescId) return;
+      if (nextDesc.ok && onDescriptorUpdated) {
+        toast.success(zh ? `已保存 ${res.receipt.applied_count} 个单元格` : `Saved ${res.receipt.applied_count} cells`);
+        onDescriptorUpdated(nextDesc.descriptor);
+        return;
+      }
+    }
+    toast.warning(zh ? '表格已保存，但预览刷新暂不可用。' : 'Spreadsheet saved; preview refresh unavailable.');
+  }, [descriptor.office_patch, descriptor.descriptor_id, xlsxEditModel, xlsxSaving, xlsxPendingEdits, csrfToken, zh, onDescriptorUpdated]);
+
+  const xlsxDirtyCount = Object.keys(xlsxPendingEdits).length;
+
+  const selectedCellSummary = useMemo(() => {
+    if (!sheetData || !selectedCell) return null;
+    const row = filteredSheetRows[selectedCell.row];
+    if (!row) return null;
+    const cell = row[selectedCell.col];
+    if (!cell) return null;
+    const colLabel = toExcelColLabel(selectedCell.col);
+    const rowNum = sheetOffset + selectedCell.row + 1;
+    const header = sheetData.headers[selectedCell.col] ?? colLabel;
+    let numCount = 0;
+    let numSum = 0;
+    for (const r of filteredSheetRows) {
+      const c = r[selectedCell.col];
+      if (c && c.type === 'number' && typeof c.value === 'number' && Number.isFinite(c.value)) {
+        numCount += 1;
+        numSum += c.value;
+      }
+    }
+    return {
+      coord: `${colLabel}${rowNum}`,
+      header,
+      cell,
+      numCount,
+      numSum,
+      numAvg: numCount > 0 ? numSum / numCount : 0,
+    };
+  }, [sheetData, filteredSheetRows, selectedCell, sheetOffset]);
 
   return (
     <div
@@ -683,7 +940,7 @@ export function PreviewHost({
           {leadingSlot}
           {!embedded && (
             <>
-              <FormatIcon format={fmt} />
+              <FormatIcon format={fmt} filename={descriptor.filename} />
               <span className="truncate font-mono text-[11px] font-medium text-foreground" title={descriptor.filename}>
                 {descriptor.filename}
               </span>
@@ -693,10 +950,16 @@ export function PreviewHost({
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
             {formatByteSize(rep.byte_length)}
           </span>
-          {!canStartEdit && editCap.edit_mode !== 'office_session' && (
+          {!canStartEdit && editCap.edit_mode !== 'office_session' && !hasNativeOfficePatch && (
             <span
               className="inline-flex shrink-0 items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground"
-              title={editCap.readonly_reason || undefined}
+              title={
+                isOfficeFormat
+                  ? zh
+                    ? '当前为只读预览模式；如需在线编辑 Office 文档，请在管理台预览策略开启对应格式的编辑权限。'
+                    : 'Read-only preview mode. Enable edit permissions in Admin Preview Policy.'
+                  : editCap.readonly_reason || undefined
+              }
             >
               <Lock className="size-2.5" />
               {zh ? '只读' : 'Read-only'}
@@ -715,7 +978,7 @@ export function PreviewHost({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex max-w-full flex-wrap items-center gap-1">
           {/* Mode Switcher: Preview / Split (Markdown) / Source */}
           {hasRichView && !rep.truncated && (
             <div className="inline-flex items-center rounded-md border bg-background p-0.5">
@@ -879,6 +1142,20 @@ export function PreviewHost({
                     : 'Edit & Save As'}
               </Button>
             )
+          )}
+
+          {canShareCurrentSource && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 gap-1 px-2 text-[10px]"
+              onClick={() => setShareOpen(true)}
+              title={zh ? '创建受控只读分享链接' : 'Create governed read-only share link'}
+            >
+              <Share2 className="size-2.5" />
+              {zh ? '分享' : 'Share'}
+            </Button>
           )}
 
           {descriptor.inline_text !== null && descriptor.inline_text !== undefined && (
@@ -1106,9 +1383,31 @@ export function PreviewHost({
             <MarkdownMessage content={inlineText} />
           </div>
         </div>
+      ) : fmt === 'svg' && svgBlobUrl && !svgImgFailed ? (
+        <ProImageViewer
+          src={svgBlobUrl}
+          filename={descriptor.filename}
+          byteLength={rep.byte_length}
+          scopeKey={scopeKey}
+          zh={zh}
+          onImageError={() => setSvgImgFailed(true)}
+        />
       ) : fmt === 'html' || fmt === 'svg' ? (
-        <div ref={htmlStageRef} className="flex min-h-0 flex-1 flex-col bg-white">
-          <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] text-zinc-500">
+        <div
+          ref={htmlStageRef}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col',
+            fmt === 'svg' ? 'bg-background' : 'bg-white',
+          )}
+        >
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-between border-b px-2.5 py-1 text-[10px]',
+              fmt === 'svg'
+                ? 'border-border/60 bg-muted/20 text-muted-foreground'
+                : 'border-zinc-200 bg-zinc-50 text-zinc-500',
+            )}
+          >
             <span>
               {selection.effectiveIsolationTier === 'isolated_origin_iframe'
                 ? zh
@@ -1118,61 +1417,74 @@ export function PreviewHost({
                   ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
                   : 'Strict static sandbox preview (sandbox="", zero scripts/network)'}
             </span>
-            {fmt === 'html' && (
-              <button
-                type="button"
-                onClick={() => {
-                  const el = htmlStageRef.current;
-                  if (!el) return;
-                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-                  else void el.requestFullscreen?.().catch(() => undefined);
-                }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
-              >
-                <Maximize2 className="size-2.5" />
-                {zh ? '全屏演示' : 'Fullscreen'}
-              </button>
-            )}
+            <div className="flex items-center gap-1">
+              {fmt === 'svg' && (
+                <Button
+                  type="button"
+                  variant={svgCheckerboard ? 'secondary' : 'outline'}
+                  size="icon-sm"
+                  className="size-6"
+                  onClick={() => setSvgCheckerboard((v) => !v)}
+                  title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
+                >
+                  <Grid2x2 className="size-3" />
+                </Button>
+              )}
+              {fmt === 'html' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = htmlStageRef.current;
+                    if (!el) return;
+                    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+                    else void el.requestFullscreen?.().catch(() => undefined);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Maximize2 className="size-2.5" />
+                  {zh ? '全屏演示' : 'Fullscreen'}
+                </button>
+              )}
+            </div>
           </div>
-          <IsolatedPreview
-            html={inlineText}
-            title={descriptor.filename}
-            permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
-            scopeKey={scopeKey}
-          />
+          <div
+            className="flex min-h-0 flex-1 flex-col"
+            style={
+              fmt === 'svg' && svgCheckerboard
+                ? {
+                    backgroundImage:
+                      'linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)',
+                    backgroundSize: '16px 16px',
+                    backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                  }
+                : undefined
+            }
+          >
+            <IsolatedPreview
+              html={inlineText}
+              title={descriptor.filename}
+              permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
+              scopeKey={scopeKey}
+              transparentCanvas={fmt === 'svg'}
+              checkerboard={fmt === 'svg' && svgCheckerboard}
+            />
+          </div>
         </div>
       ) : fmt === 'json' || fmt === 'yaml' ? (
         <JsonYamlTreeViewer content={inlineText} format={fmt} zh={zh} />
       ) : fmt === 'csv' || fmt === 'tsv' || fmt === 'xlsx' || fmt === 'ods' ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+          {/* Top Spreadsheet Action Bar */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-2.5 py-1.5">
-            <div className="flex items-center gap-1 overflow-x-auto">
-              {rep.sheet_names.map((sname, idx) => (
-                <button
-                  key={`${sname}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    setActiveSheetIdx(idx);
-                    setSheetOffset(0);
-                    setSortCol(null);
-                  }}
-                  className={cn(
-                    'cursor-pointer rounded-md border px-2 py-0.5 text-[10.5px] transition-colors',
-                    idx === activeSheetIdx
-                      ? 'border-primary bg-primary/10 font-medium text-primary'
-                      : 'border-border bg-background text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {sname}
-                </button>
-              ))}
-            </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="relative w-44">
                 <Search className="pointer-events-none absolute top-1.5 left-2 size-3 text-muted-foreground" />
                 <input
                   value={tableFilter}
-                  onChange={(e) => setTableFilter(e.target.value)}
+                  onChange={(e) => {
+                    setTableFilter(e.target.value);
+                    setSelectedCell(null);
+                  }}
                   placeholder={zh ? '筛选单元格…' : 'Filter cells…'}
                   className="h-6 w-full rounded-md border bg-background pr-2 pl-6 text-[11px] outline-none focus:border-primary"
                 />
@@ -1198,42 +1510,322 @@ export function PreviewHost({
                   CSV
                 </Button>
               )}
+              {canNativeXlsxEdit && !xlsxEditing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  className="h-6 gap-1 px-2 text-[10px]"
+                  disabled={xlsxModelLoading}
+                  onClick={() => void startXlsxEdit()}
+                >
+                  {xlsxModelLoading ? <Loader2 className="size-2.5 animate-spin" /> : <Pencil className="size-2.5" />}
+                  {zh ? '编辑表格' : 'Edit Cells'}
+                </Button>
+              )}
+              {xlsxEditing && (
+                <>
+                  <Button
+                    type="button"
+                    size="xs"
+                    className="h-6 gap-1 px-2 text-[10px]"
+                    disabled={xlsxSaving || xlsxDirtyCount === 0}
+                    onClick={() => void handleSaveXlsxPatch()}
+                  >
+                    {xlsxSaving ? <Loader2 className="size-2.5 animate-spin" /> : <Save className="size-2.5" />}
+                    {zh ? `保存 (${xlsxDirtyCount})` : `Save (${xlsxDirtyCount})`}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-6 px-2 text-[10px]"
+                    disabled={xlsxSaving}
+                    onClick={() => {
+                      setXlsxPendingEdits({});
+                      setXlsxInlineCell(null);
+                      setXlsxEditing(false);
+                    }}
+                  >
+                    {zh ? '取消' : 'Cancel'}
+                  </Button>
+                </>
+              )}
               {isOfficeFormat && descriptor.office_session_url && (
                 <Button
                   type="button"
                   variant="outline"
                   size="xs"
                   className="h-6 px-2 text-[10px]"
-                  onClick={() => setPreferOfficeEngine(true)}
+                  onClick={() => {
+                    if (xlsxDirtyCount > 0) {
+                      toast.warning(zh ? '请先保存或取消当前未保存的单元格修改。' : 'Save or cancel unsaved cell edits first.');
+                      return;
+                    }
+                    setPreferOfficeEngine(true);
+                  }}
                 >
-                  {zh ? '高保真表格引擎' : 'Office Engine'}
+                  {zh ? '专业表格引擎' : 'Pro Engine'}
                 </Button>
               )}
               {sheetData?.has_formulas && (
                 <Badge variant="outline" className="h-5 text-[9.5px]">
-                  {zh ? '公式仅展示缓存值' : 'Cached formula values'}
+                  {zh ? '公式展示缓存值' : 'Cached formula values'}
                 </Badge>
               )}
-              {sheetData && (
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  {sheetOffset + 1}–{Math.min(sheetOffset + sheetData.rows.length, sheetData.total_rows)} / {sheetData.total_rows}
-                </span>
-              )}
             </div>
+            {sheetData && (
+              <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                {sheetOffset + 1}–{Math.min(sheetOffset + sheetData.rows.length, sheetData.total_rows)} / {sheetData.total_rows} {zh ? '行' : 'rows'} · {sheetData.headers.length} {zh ? '列' : 'cols'}
+              </span>
+            )}
           </div>
+
+          {/* Excel-style Formula / Inspector Bar */}
+          {(sheetData || (xlsxEditing && activeXlsxEditSheet)) && (() => {
+            if (xlsxEditing && activeXlsxEditSheet) {
+              const realCellRef = selectedEditCell
+                ? `${toExcelColLabel(selectedEditCell.col - 1)}${selectedEditCell.row}`
+                : null;
+              const ooxmlCell = realCellRef ? activeXlsxCellMap.get(realCellRef) : undefined;
+              const isSlave = selectedEditCell ? isMergedSlaveCell(selectedEditCell.row, selectedEditCell.col) : false;
+              const canEditSelectedCell = Boolean(
+                realCellRef && !isSlave && (ooxmlCell ? ooxmlCell.editable : true),
+              );
+              const pendingKey = realCellRef ? `${activeXlsxEditSheet.sheet_r_id}:${realCellRef}` : '';
+              const pendingDraft = pendingKey ? xlsxPendingEdits[pendingKey] : undefined;
+              return (
+                <div className="flex shrink-0 items-center gap-2 border-b bg-amber-500/5 px-2.5 py-1 text-[11px]">
+                  <span className="inline-flex h-5 min-w-12 items-center justify-center rounded border border-amber-500/40 bg-background px-1.5 font-mono text-[10.5px] font-semibold text-foreground">
+                    {realCellRef || 'A1'}
+                  </span>
+                  <span className="select-none font-serif text-xs italic text-amber-600 dark:text-amber-300">fx</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded border bg-background px-2 py-0.5">
+                    {realCellRef ? (
+                      canEditSelectedCell ? (
+                        <input
+                          aria-label={`Edit cell ${realCellRef}`}
+                          disabled={xlsxSaving}
+                          value={pendingDraft ? pendingDraft.rawInput : ooxmlCell ? ooxmlCell.display : ''}
+                          onChange={(e) =>
+                            recordXlsxCellDraft(activeXlsxEditSheet.sheet_r_id, realCellRef, e.target.value, ooxmlCell)
+                          }
+                          className="h-5 min-w-0 flex-1 bg-transparent font-mono text-[11px] text-foreground outline-none disabled:opacity-60"
+                        />
+                      ) : (
+                        <>
+                          <span className="truncate font-mono text-[11px] text-muted-foreground">
+                            {ooxmlCell?.formula ? `${ooxmlCell.formula}  →  ${ooxmlCell.display}` : ooxmlCell?.display || '—'}
+                          </span>
+                          <span className="ml-auto shrink-0 rounded bg-amber-500/15 px-1.5 py-0.2 text-[9.5px] text-amber-600 dark:text-amber-300">
+                            {zh ? '公式/合并单元格只读' : 'Formula/Merged read-only'}
+                          </span>
+                        </>
+                      )
+                    ) : (
+                      <span className="truncate text-[10.5px] text-muted-foreground">
+                        {zh
+                          ? '编辑模式（真实 OOXML 坐标）：点击或双击单元格直接修改值，公式与合并从格受保护只读'
+                          : 'Edit Mode (real OOXML coordinates): click or double-click any cell to edit'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div className="flex shrink-0 items-center gap-2 border-b bg-muted/10 px-2.5 py-1 text-[11px]">
+                <span className="inline-flex h-5 min-w-12 items-center justify-center rounded border bg-background px-1.5 font-mono text-[10.5px] font-semibold text-foreground">
+                  {selectedCellSummary ? selectedCellSummary.coord : 'A1'}
+                </span>
+                <span className="select-none font-serif text-xs italic text-muted-foreground">fx</span>
+                <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded border bg-background/80 px-2 py-0.5">
+                  {selectedCellSummary ? (
+                    <>
+                      <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground">
+                        {selectedCellSummary.header}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-foreground" title={selectedCellSummary.cell.display}>
+                        {selectedCellSummary.cell.type === 'null' ? '∅' : selectedCellSummary.cell.display}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="truncate text-[10.5px] text-muted-foreground">
+                      {zh ? '点击任意单元格查看完整值与列统计' : 'Click any cell to inspect value & column summary'}
+                    </span>
+                  )}
+                </div>
+                {selectedCellSummary && selectedCellSummary.cell.type !== 'null' && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-5 gap-1 px-1.5 text-[10px]"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(selectedCellSummary.cell.display).then(() => {
+                        toast.success(zh ? `已复制单元格 ${selectedCellSummary.coord}` : `Copied ${selectedCellSummary.coord}`);
+                      });
+                    }}
+                  >
+                    <Copy className="size-2.5" />
+                    {zh ? '复制' : 'Copy'}
+                  </Button>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Spreadsheet Grid */}
           <div className="min-h-0 flex-1 overflow-auto">
-            {sheetLoading ? (
+            {xlsxEditing && activeXlsxEditSheet ? (() => {
+              const totalRows = Math.min(Math.max(activeXlsxEditSheet.max_row, 1), 500);
+              const totalCols = Math.min(Math.max(activeXlsxEditSheet.max_col, 1), 50);
+              return (
+                <table data-testid="xlsx-authoritative-edit-grid" className="w-full border-collapse text-left font-mono text-[11px]">
+                  <thead className="sticky top-0 z-10 bg-muted/95 text-[10px] text-muted-foreground">
+                    <tr>
+                      <th className="sticky left-0 z-20 w-10 border-r border-b bg-muted px-1.5 py-1 text-center font-normal">
+                        #
+                      </th>
+                      {Array.from({ length: totalCols }, (_, ci) => (
+                        <th
+                          key={ci}
+                          className={cn(
+                            'border-r border-b px-2 py-1 text-center font-medium select-none',
+                            selectedEditCell?.col === ci + 1 && 'bg-primary/15 text-primary',
+                          )}
+                        >
+                          {toExcelColLabel(ci)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: totalRows }, (_, ri) => {
+                      const row1 = ri + 1;
+                      const isRowSel = selectedEditCell?.row === row1;
+                      return (
+                        <tr
+                          key={row1}
+                          className={cn(
+                            'border-b transition-colors',
+                            row1 === 1 ? 'bg-muted/45 font-semibold' : 'even:bg-muted/15 hover:bg-muted/35',
+                            isRowSel && 'bg-primary/5',
+                          )}
+                        >
+                          <td
+                            className={cn(
+                              'sticky left-0 z-[5] border-r bg-muted/60 px-2 py-1 text-right text-[10px] tabular-nums text-muted-foreground select-none',
+                              isRowSel && 'bg-primary/15 font-semibold text-primary',
+                            )}
+                          >
+                            {row1}
+                          </td>
+                          {Array.from({ length: totalCols }, (_, ci) => {
+                            const col1 = ci + 1;
+                            const ref = `${toExcelColLabel(ci)}${row1}`;
+                            const ooxmlCell = activeXlsxCellMap.get(ref);
+                            const isSlave = isMergedSlaveCell(row1, col1);
+                            const cellEditable = !isSlave && (ooxmlCell ? ooxmlCell.editable : true);
+                            const pendingKey = `${activeXlsxEditSheet.sheet_r_id}:${ref}`;
+                            const pendingEdit = xlsxPendingEdits[pendingKey];
+                            const isSelected = selectedEditCell?.row === row1 && selectedEditCell?.col === col1;
+                            const isInline = xlsxInlineCell === pendingKey && cellEditable && !xlsxSaving;
+                            return (
+                              <td
+                                key={col1}
+                                onClick={() => setSelectedEditCell({ row: row1, col: col1 })}
+                                onDoubleClick={() => {
+                                  if (xlsxSaving || !cellEditable) return;
+                                  setSelectedEditCell({ row: row1, col: col1 });
+                                  setXlsxInlineCell(pendingKey);
+                                }}
+                                className={cn(
+                                  'border-r px-2.5 py-1 transition-colors',
+                                  cellEditable ? 'cursor-cell' : 'cursor-not-allowed bg-muted/30 text-muted-foreground',
+                                  autoFitCols ? 'max-w-64 truncate' : 'whitespace-nowrap',
+                                  ooxmlCell?.raw_type === 'number' && !pendingEdit && 'text-right tabular-nums text-sky-700 dark:text-sky-300',
+                                  pendingEdit && 'bg-amber-500/15 font-medium text-amber-700 dark:text-amber-200',
+                                  isSelected && 'bg-primary/10 ring-2 ring-inset ring-primary',
+                                )}
+                                title={pendingEdit ? pendingEdit.rawInput : ooxmlCell?.formula || ooxmlCell?.display || ''}
+                              >
+                                {isInline ? (
+                                  <input
+                                    autoFocus
+                                    disabled={xlsxSaving}
+                                    value={pendingEdit ? pendingEdit.rawInput : ooxmlCell ? ooxmlCell.display : ''}
+                                    onChange={(e) =>
+                                      recordXlsxCellDraft(activeXlsxEditSheet.sheet_r_id, ref, e.target.value, ooxmlCell)
+                                    }
+                                    onBlur={() => setXlsxInlineCell(null)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === 'Escape') setXlsxInlineCell(null);
+                                    }}
+                                    className="w-full min-w-16 bg-background px-1 font-mono text-[11px] text-foreground outline-none"
+                                  />
+                                ) : pendingEdit ? (
+                                  pendingEdit.rawInput || '—'
+                                ) : ooxmlCell?.raw_type === 'formula' ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    <span className="font-serif text-[10px] italic text-amber-500">fx</span>
+                                    <span>{ooxmlCell.display || ooxmlCell.formula}</span>
+                                  </span>
+                                ) : ooxmlCell?.raw_type === 'boolean' ? (
+                                  <span className="inline-flex rounded bg-emerald-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                    {ooxmlCell.display.toUpperCase()}
+                                  </span>
+                                ) : (
+                                  ooxmlCell?.display || ''
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              );
+            })() : sheetLoading && !sheetData ? (
               <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />
                 {zh ? '加载工作表…' : 'Loading sheet…'}
               </div>
             ) : sheetData ? (
-              <table className="w-full border-collapse text-left font-mono text-[11px]">
-                <thead className="sticky top-0 z-10 bg-muted/95">
-                  <tr>
-                    <th className="w-9 border-r border-b px-2 py-1 text-right text-[10px] font-normal text-muted-foreground">#</th>
+              <table className={cn('w-full border-collapse text-left font-mono text-[11px] transition-opacity', sheetLoading && 'opacity-60')}>
+                <thead className="sticky top-0 z-10">
+                  {/* Excel A/B/C column letter strip */}
+                  <tr className="bg-muted/95 text-[10px] text-muted-foreground">
+                    <th className="sticky left-0 z-20 w-10 border-r border-b bg-muted px-1.5 py-0.5 text-center font-normal">
+                      #
+                    </th>
+                    {sheetData.headers.map((_, i) => (
+                      <th
+                        key={`col-${i}`}
+                        className={cn(
+                          'border-r border-b px-2 py-0.5 text-center font-medium select-none',
+                          selectedCell?.col === i && 'bg-primary/15 text-primary',
+                        )}
+                      >
+                        {toExcelColLabel(i)}
+                      </th>
+                    ))}
+                  </tr>
+                  {/* Dataset Column Headers */}
+                  <tr className="bg-muted/70 backdrop-blur-xs">
+                    <th className="sticky left-0 z-20 w-10 border-r border-b bg-muted/95 px-2 py-1.5 text-right text-[10px] font-normal text-muted-foreground">
+                      0
+                    </th>
                     {sheetData.headers.map((h, i) => (
-                      <th key={i} className={cn('border-r border-b px-2.5 py-1 font-semibold', autoFitCols && 'max-w-56')}>
+                      <th
+                        key={i}
+                        className={cn(
+                          'border-r border-b px-2.5 py-1.5 font-sans text-[11px] font-semibold text-foreground',
+                          autoFitCols && 'max-w-56',
+                          selectedCell?.col === i && 'bg-primary/10',
+                        )}
+                      >
                         <button
                           type="button"
                           onClick={() => toggleSortCol(i)}
@@ -1255,32 +1847,74 @@ export function PreviewHost({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredSheetRows.map((row, rIdx) => (
-                    <tr key={rIdx} className="border-b hover:bg-muted/40">
-                      <td className="border-r px-2 py-1 text-right text-[10px] text-muted-foreground">{sheetOffset + rIdx + 1}</td>
-                      {row.map((cell, cIdx) => (
+                  {filteredSheetRows.map((row, rIdx) => {
+                    const isRowSelected = selectedCell?.row === rIdx;
+                    return (
+                      <tr
+                        key={rIdx}
+                        className={cn(
+                          'border-b transition-colors even:bg-muted/15 hover:bg-muted/40',
+                          isRowSelected && 'bg-primary/5',
+                        )}
+                      >
                         <td
-                          key={cIdx}
                           className={cn(
-                            'border-r px-2.5 py-1',
-                            autoFitCols ? 'max-w-64 truncate' : 'whitespace-nowrap',
-                            cell.type === 'number' && 'text-right text-sky-600 dark:text-sky-400',
-                            cell.type === 'error' && 'text-destructive',
-                            cell.type === 'null' && 'italic text-muted-foreground/50',
+                            'sticky left-0 z-[5] border-r bg-muted/60 px-2 py-1 text-right text-[10px] tabular-nums text-muted-foreground select-none',
+                            isRowSelected && 'bg-primary/15 font-semibold text-primary',
                           )}
-                          title={cell.display}
                         >
-                          {cell.type === 'null' ? '∅' : cell.display}
+                          {sheetOffset + rIdx + 1}
                         </td>
-                      ))}
-                    </tr>
-                  ))}
+                        {row.map((cell, cIdx) => {
+                          const isSelected = selectedCell?.row === rIdx && selectedCell?.col === cIdx;
+                          return (
+                            <td
+                              key={cIdx}
+                              onClick={() => setSelectedCell({ row: rIdx, col: cIdx })}
+                              onDoubleClick={() => {
+                                if (!canNativeXlsxEdit) return;
+                                void startXlsxEdit();
+                              }}
+                              className={cn(
+                                'cursor-cell border-r px-2.5 py-1 transition-colors',
+                                autoFitCols ? 'max-w-64 truncate' : 'whitespace-nowrap',
+                                cell.type === 'number' && 'text-right font-medium tabular-nums text-sky-700 dark:text-sky-300',
+                                cell.type === 'date' && 'tabular-nums text-violet-700 dark:text-violet-300',
+                                cell.type === 'error' && 'bg-destructive/10 font-semibold text-destructive',
+                                cell.type === 'null' && 'text-muted-foreground/45',
+                                isSelected && 'bg-primary/10 ring-2 ring-inset ring-primary',
+                              )}
+                              title={cell.display}
+                            >
+                              {cell.type === 'null' ? (
+                                '—'
+                              ) : cell.type === 'boolean' ? (
+                                <span
+                                  className={cn(
+                                    'inline-flex rounded px-1.5 py-0.2 text-[10px] font-semibold',
+                                    cell.value
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
+                                  )}
+                                >
+                                  {cell.display.toUpperCase()}
+                                </span>
+                              ) : (
+                                cell.display
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             ) : fallbackCsv ? (
               <table className="w-full border-collapse text-left font-mono text-[11px]">
                 <thead className="sticky top-0 bg-muted/95">
                   <tr>
+                    <th className="w-9 border-r border-b px-2 py-1 text-right text-[10px] font-normal text-muted-foreground">#</th>
                     {fallbackCsv.headers.map((h, i) => (
                       <th key={i} className="border-r border-b px-2.5 py-1 font-semibold">{h}</th>
                     ))}
@@ -1288,7 +1922,8 @@ export function PreviewHost({
                 </thead>
                 <tbody>
                   {fallbackCsv.rows.map((r, ri) => (
-                    <tr key={ri} className="border-b">
+                    <tr key={ri} className="border-b even:bg-muted/15">
+                      <td className="border-r px-2 py-1 text-right text-[10px] text-muted-foreground">{ri + 1}</td>
                       {r.map((c, ci) => (
                         <td key={ci} className="border-r px-2.5 py-1">{c}</td>
                       ))}
@@ -1298,28 +1933,77 @@ export function PreviewHost({
               </table>
             ) : null}
           </div>
-          {sheetData && sheetData.total_rows > sheetData.limit && (
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t bg-muted/20 px-3 py-1 text-[11px]">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={sheetOffset === 0}
-                onClick={() => setSheetOffset((o) => Math.max(0, o - sheetData.limit))}
-              >
-                <ChevronLeft className="size-3" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={sheetOffset + sheetData.limit >= sheetData.total_rows}
-                onClick={() => setSheetOffset((o) => o + sheetData.limit)}
-              >
-                <ChevronRight className="size-3" />
-              </Button>
+
+          {/* Excel-style Bottom Sheet Tabs + Numeric Column Stats + Pagination */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-2 py-1 text-[11px]">
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {(rep.sheet_names.length > 0 ? rep.sheet_names : [zh ? '默认工作表' : 'Sheet1']).map((sname, idx) => (
+                <button
+                  key={`${sname}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setActiveSheetIdx(idx);
+                    setSheetOffset(0);
+                    setSortCol(null);
+                    setSelectedCell(null);
+                  }}
+                  className={cn(
+                    'cursor-pointer rounded-t-md border-b-2 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors',
+                    activeSheetIdx === idx
+                      ? 'border-emerald-600 bg-background text-emerald-700 shadow-xs dark:border-emerald-400 dark:text-emerald-300'
+                      : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {sname}
+                </button>
+              ))}
             </div>
-          )}
+            <div className="flex items-center gap-3 text-[10.5px] text-muted-foreground">
+              {selectedCellSummary && selectedCellSummary.numCount > 0 && (
+                <div className="hidden items-center gap-2.5 font-mono tabular-nums sm:flex">
+                  <span>
+                    {zh ? '列求和' : 'Sum'}:{' '}
+                    <strong className="text-foreground">
+                      {selectedCellSummary.numSum.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </strong>
+                  </span>
+                  <span>
+                    {zh ? '均值' : 'Avg'}:{' '}
+                    <strong className="text-foreground">
+                      {selectedCellSummary.numAvg.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </strong>
+                  </span>
+                  <span>
+                    {zh ? '数值项' : 'Num'}: <strong className="text-foreground">{selectedCellSummary.numCount}</strong>
+                  </span>
+                </div>
+              )}
+              {sheetData && sheetData.total_rows > sheetData.limit && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-5 px-1.5"
+                    disabled={sheetOffset === 0}
+                    onClick={() => setSheetOffset((o) => Math.max(0, o - sheetData.limit))}
+                  >
+                    <ChevronLeft className="size-3" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-5 px-1.5"
+                    disabled={sheetOffset + sheetData.limit >= sheetData.total_rows}
+                    onClick={() => setSheetOffset((o) => o + sheetData.limit)}
+                  >
+                    <ChevronRight className="size-3" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       ) : fmt === 'image' ? (
         <ProImageViewer
@@ -1345,6 +2029,8 @@ export function PreviewHost({
           descriptor={descriptor}
           scopeKey={scopeKey}
           zh={zh}
+          csrfToken={csrfToken}
+          onDescriptorUpdated={onDescriptorUpdated}
           onSwitchToOfficeEngine={
             isOfficeFormat && descriptor.office_session_url ? () => setPreferOfficeEngine(true) : undefined
           }
@@ -1373,6 +2059,28 @@ export function PreviewHost({
             </Button>
           )}
         </div>
+      )}
+
+      {canShareCurrentSource && (
+        <TaskShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          sessionId={effectiveSessionId}
+          csrfToken={csrfToken}
+          customSources={[
+            {
+              id: sourceIdentity,
+              source: descriptor.source,
+              filename: descriptor.filename,
+              subtitle:
+                descriptor.source.kind === 'sandbox_file'
+                  ? descriptor.source.path
+                  : descriptor.source.kind === 'delivery_revision'
+                    ? descriptor.source.revision_id.slice(0, 12)
+                    : undefined,
+            },
+          ]}
+        />
       )}
     </div>
   );

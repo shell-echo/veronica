@@ -22,7 +22,8 @@
   - 对象存储（S3/OSS/GCS/MinIO）与云文件系统（NFS/EFS/CFS/受管云盘）适配器：[storage_backends.py](../src/veronica/adapters/storage_backends.py)
   - 不可变分块验证与 BP03R2 每会话代际可销毁加密存储：[preview_derived_store.py](../src/veronica/adapters/preview_derived_store.py)
 - **统一前端预览编辑引擎与控制平面**：
-  - 统一宿主：[PreviewHost.tsx](../apps/web/components/preview/PreviewHost.tsx)
+  - 统一宿主：[PreviewHost.tsx](../apps/web/components/preview/PreviewHost.tsx)、专业查看器套件：[ProViewers.tsx](../apps/web/components/preview/ProViewers.tsx)、行业共识文件图标：[FileTypeIcon.tsx](../apps/web/components/preview/FileTypeIcon.tsx)
+  - 原生无损 OOXML 结构化补丁引擎：[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)
   - 渲染器注册表（权限只收窄不放大）：[registry.ts](../apps/web/lib/preview/registry.ts)
   - 策略与连接管理界面：[PreviewPolicyCard.tsx](../apps/web/components/admin/PreviewPolicyCard.tsx)、[StorageConnectionsPanel.tsx](../apps/web/components/admin/StorageConnectionsPanel.tsx)
 
@@ -69,7 +70,7 @@ flowchart LR
 > **当前实现边界与验收诚实说明**：
 > 1. **多副本共享存储**：支持通过可选 Apache-2.0 `asyncpg` 适配器（[preview_postgres_store.py](../src/veronica/adapters/preview_postgres_store.py)）接入共享 PostgreSQL，覆盖策略/连接治理、BP03R2 擦除代际与密钥、分块索引、任务状态、加密描述符、幂等对账与跨副本 Range 租约；未注入 `VERONICA_POSTGRES_DSN` 时开启 `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` 将主动 fail-closed 拒启。
 > 2. **转换任务生命周期与主动取消**：支持同步与异步（`async: true`）转换模式；远程 Worker（[preview_worker_service.py](../src/veronica/preview_worker_service.py)）提供 Sig v2 鉴权的 `POST /internal/v1/jobs/<job_id>/cancel` 接口，在用户取消、保存覆盖失效或 BP03R2 擦除时主动回收子进程树。
-> 3. **部署镜像与实时联调**：独立 Boundary-3 转换镜像定义于 [Dockerfile.preview-worker](../deploy/docker/Dockerfile.preview-worker)（内置 `libreoffice-nogui`、`poppler-utils`、`ffmpeg`）；端到端多副本联调脚本见 [verify_preview_stack_live.py](../tests/integration/verify_preview_stack_live.py)。
+> 3. **部署镜像与实时联调**：独立 Boundary-3 转换镜像定义于 [Dockerfile.preview-worker](../deploy/docker/Dockerfile.preview-worker)（内置 `libreoffice-nogui`、`poppler-utils`、`ffmpeg` 与 `fonts-noto-cjk` 中文字体，子进程受 `RLIMIT_AS=1536 MiB` / `RLIMIT_NOFILE=512` 约束，并对 Poppler 亚像素舍入溢出自动执行精确像素钳制以消除 16:9 幻灯片边缘白线；macOS 本地开发支持隔离 PDFKit 降级）；端到端多副本联调脚本见 [verify_preview_stack_live.py](../tests/integration/verify_preview_stack_live.py)。
 
 ## 6. 运维排障要点
 
@@ -110,12 +111,19 @@ flowchart LR
    - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；仅具备完整 BP03R3 扫描的 OOXML（`docx`/`pptx`/`xlsx`）允许开启在线编辑，ODF（`odt`/`odp`/`ods`）在完整扫描能力落地前保持只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + BP03R3 全字节安全扫描 + 原子幂等预约。
    - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
    - **BP03R2 级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
-3. **统一前端全格式专业查看器（`PreviewHost` + `ProViewers`）**：
-   - **Office / PDF**：Boundary-4 高保真引擎帧（支持阅读/编辑/放映切换与一键降级分页）+ 专业分页阅读器（整页/适宽/自定义缩放、90° 旋转、大纲与页码直达、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器）。
+3. **原生 OOXML 快速编辑与可插拔引擎双层融合（Native First + On-Demand Engine）**：
+   - **原生无损结构化编辑（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)）**：纯 Python 标准库零依赖实现 `GET /office-edit-model` 与 `POST /office-patch`，默认提供秒开原生预览与毫秒级原地修改——支持 XLSX 权威坐标网格行内单元格编辑、DOCX 段落编辑、PPTX 标题/正文/演讲者备注编辑与幻灯片排序；未改动 ZIP 部件按原字节直通保留（完整保留动画 `<p:timing>`、过渡 `<p:transition>`、DrawingML 表格与样式），与 WOPI 引擎共享源级写互斥锁消除 TOCTOU，并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重 BP03R3 扫描。
+   - **按需拉起专业排版引擎**：当需要复杂图形排版、公式重算或 PPT 真实 OOXML 动效放映时，一键切换至带 Veronica 暗/亮色定制主题参数的 Collabora Online（`专业排版编辑`）。
+4. **统一前端全格式专业查看器（`PreviewHost` + `ProViewers` + `FileTypeIcon`）**：
+   - **PDF 连续滚动阅读器**：采用类 Chrome 连续垂直滑动交互（`IntersectionObserver` 懒预载 + 顶栏实时页码联动与输入直达 + 可折叠缩略图/大纲抽屉 + `Ctrl/Cmd` 滚轮与双指捏合缩放 + 柔和圆角与阴影）。
+   - **PPTX / DOCX / ODP / ODT**：零闪烁同文档页缓存 + 邻页预取、16:9 实景胶片缩略图、柔和圆角投影、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器，以及原生暗色侧抽屉「快速编辑」。
+   - **图片 / SVG**：统一采用 `ProImageViewer`（SVG 通过浏览器零脚本、零外链的 `image/svg+xml` Blob URL 渲染并支持自动沙箱回退），提供触控板/移动端双指捏合缩放、拖拽平移（带安全可视边界）、双击居中/缩放、90° 旋转、透明棋盘格、悬浮「居中复位」胶囊、全屏与键盘快捷键。
    - **音视频**：256 KiB 分块校验 + HTTP Range 断点拖动、0.5x–2x 倍速、静音/画中画、隔离 `ffprobe` 编解码与分辨率元数据展示。
-   - **图片 / SVG**：适应窗口 / 适应宽度 / 1:1 / 25%–400% 缩放、长图顶部对齐平滑滚动、90° 旋转、透明棋盘格开关、分辨率与字节元信息；SVG 支持静态沙箱与源码编辑切换。
-   - **代码 / Markdown / JSON / YAML / CSV / TSV / HTML**：Monaco 自动换行与保存前逐行 Diff 对比、CAS 409/412 冲突对比保留草稿、Markdown 分栏预览与目录大纲、JSON/YAML 交互式折叠树与路径搜索、CSV/TSV/XLSX 列排序/筛选/紧凑列宽切换与受权 CSV 导出、HTML 全屏演示模式，并提供 `embedded` 紧凑嵌套模式消除外层工作区重复顶栏。
-4. **一键拉起可选 Office 引擎 Profile**：
+   - **代码 / Markdown / JSON / YAML / CSV / TSV / HTML**：Monaco 自动换行与保存前逐行 Diff 对比、CAS 409/412 冲突对比保留草稿、Markdown 分栏预览/目录大纲与 Mermaid 流程图（支持暗/亮色同步与安全换行规范化）、JSON/YAML 交互式折叠树与路径搜索、CSV/TSV/XLSX 筛选排序与表格编辑、HTML 全屏演示模式；全站统一采用行业共识配色与符号的文件图标（`FileTypeIcon.tsx`）。
+5. **当前大文件与超大文件容量边界（诚实声明）**：
+   - 当前架构针对常规至中大文件（几 MB ～ 几十 MB）优化：默认单文件上限 `64 MiB`（契约硬上限 `512 MiB`）、内联文本 `2 MiB`、文本在线编辑 `1–4 MiB`（沙箱单次原位写回 `44 KiB`）、Office 写回 `50 MiB`（ZIP 解压 `48 MiB`）、Worker 单次转换输出 `48 MiB` / `100–500` 页。
+   - 面向百 MB ～ GB 级超大文件的真零拷贝流式读取、PDF/Office 按页窗口异步渲染、超大文本/CSV 服务端切片虚拟滚动、沙箱分块写回与大文件写时复制分享将作为下一阶段独立架构升级推进。
+6. **一键拉起可选 Office 引擎 Profile**：
    ```bash
    # 拉起本地隔离栈 + Collabora Online (MPL-2.0)
    docker compose -f deploy/compose/preview-isolated.yaml --profile collabora up -d

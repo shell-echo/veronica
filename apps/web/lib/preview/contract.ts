@@ -200,10 +200,156 @@ export interface OfficeSessionInfo {
   readonly?: boolean;
   supports_present?: boolean;
   supports_edit?: boolean;
+  supports_theme?: boolean;
+  supports_compact_ui?: boolean;
+  theme?: 'dark' | 'light';
+  ui_mode?: 'compact' | 'tabbed';
+  form_fields?: Record<string, string>;
   config?: Record<string, unknown> | null;
   degraded?: boolean;
   fallback_policy?: OfficeFallbackPolicy;
   degraded_reason?: string | null;
+}
+
+export type OfficePatchOperationKind =
+  | 'xlsx_set_cell'
+  | 'docx_set_paragraph'
+  | 'pptx_set_text'
+  | 'pptx_set_notes'
+  | 'pptx_reorder_slides';
+
+export interface OfficePatchCapability {
+  schema_version: number;
+  model_url: string;
+  patch_url: string;
+  operations: OfficePatchOperationKind[];
+  save_modes: SaveMode[];
+  max_source_bytes: number;
+  max_patch_bytes: number;
+  max_operations: number;
+  requires_cas: boolean;
+  version_token: string;
+}
+
+export interface XlsxEditCell {
+  target_id: string;
+  cell_ref: string;
+  row: number;
+  col: number;
+  raw_type: 'string' | 'number' | 'boolean' | 'empty' | 'formula' | 'error' | 'merged';
+  value: unknown;
+  display: string;
+  formula: string | null;
+  editable: boolean;
+  readonly_reason: string | null;
+  expected_sha256: string;
+}
+
+export interface XlsxMergedRange {
+  min_row: number;
+  max_row: number;
+  min_col: number;
+  max_col: number;
+}
+
+export interface XlsxEditSheet {
+  sheet_index: number;
+  sheet_r_id: string;
+  sheet_name: string;
+  part_uri: string;
+  max_row: number;
+  max_col: number;
+  merged_ranges: XlsxMergedRange[];
+  cells: XlsxEditCell[];
+}
+
+export interface DocxEditParagraph {
+  target_id: string;
+  part_uri: string;
+  p_idx: number;
+  style: string;
+  text: string;
+  editable: boolean;
+  readonly_reason: string | null;
+  expected_sha256: string;
+}
+
+export interface PptxEditElement {
+  target_id: string;
+  slide_id: string;
+  part_uri: string;
+  shape_id: string;
+  shape_name: string;
+  placeholder_type: string;
+  p_idx: number;
+  text: string;
+  editable: boolean;
+  readonly_reason: string | null;
+  expected_sha256: string;
+}
+
+export interface PptxEditNotes {
+  target_id: string;
+  part_uri: string;
+  shape_id: string;
+  text: string;
+  editable: boolean;
+  readonly_reason: string | null;
+  expected_sha256: string;
+}
+
+export interface PptxEditSlide {
+  slide_index: number;
+  slide_id: string;
+  part_uri: string;
+  title: string;
+  elements: PptxEditElement[];
+  notes: PptxEditNotes | null;
+}
+
+export type OfficeEditModelPayload =
+  | {
+      format: 'xlsx';
+      supported_operations: OfficePatchOperationKind[];
+      empty_cell_sha256: string;
+      truncated: boolean;
+      sheets: XlsxEditSheet[];
+    }
+  | {
+      format: 'docx';
+      supported_operations: OfficePatchOperationKind[];
+      part_uri: string;
+      paragraphs: DocxEditParagraph[];
+    }
+  | {
+      format: 'pptx';
+      supported_operations: OfficePatchOperationKind[];
+      can_reorder_slides: boolean;
+      slides: PptxEditSlide[];
+    };
+
+export interface OfficeEditModelResponse {
+  schema_version: number;
+  descriptor_id: string;
+  filename: string;
+  version_token: string;
+  etag: string;
+  save_modes: SaveMode[];
+  model: OfficeEditModelPayload;
+}
+
+export interface OfficePatchReceipt {
+  ok: boolean;
+  save_mode: SaveMode;
+  descriptor_id: string | null;
+  new_version_token: string;
+  new_etag: string;
+  new_revision_id: string | null;
+  preview_refresh_status: PreviewRefreshState;
+  preview_error: string | null;
+  applied_count: number;
+  modified_parts: string[];
+  summary: Record<string, unknown>;
 }
 
 export interface EditCapability {
@@ -276,6 +422,7 @@ export interface PreviewDescriptor {
   office_engine_provider?: OfficeEngineProvider | null;
   office_session_url?: string | null;
   office_session?: OfficeSessionInfo | null;
+  office_patch?: OfficePatchCapability | null;
   allow_fallback_to_pages?: boolean;
 }
 
@@ -449,6 +596,17 @@ export function parseOfficeSessionResponse(raw: unknown): OfficeSessionInfo {
   if (!isSafeRelative && !isSafeOriginMatch) {
     throw new PreviewContractValidationError('preview-office-launch-origin-mismatch');
   }
+  const rawFormFields =
+    obj.form_fields && typeof obj.form_fields === 'object' && !Array.isArray(obj.form_fields)
+      ? (obj.form_fields as Record<string, unknown>)
+      : null;
+  const formFields: Record<string, string> | undefined = rawFormFields
+    ? Object.fromEntries(
+        Object.entries(rawFormFields).filter(
+          (kv): kv is [string, string] => typeof kv[0] === 'string' && typeof kv[1] === 'string',
+        ),
+      )
+    : undefined;
   return {
     engine_provider: provider as OfficeEngineProvider,
     session_id: String(obj.session_id ?? ''),
@@ -462,11 +620,52 @@ export function parseOfficeSessionResponse(raw: unknown): OfficeSessionInfo {
     readonly: Boolean(obj.readonly ?? true),
     supports_present: Boolean(obj.supports_present ?? false),
     supports_edit: Boolean(obj.supports_edit ?? false),
+    supports_theme: Boolean(obj.supports_theme ?? false),
+    supports_compact_ui: Boolean(obj.supports_compact_ui ?? false),
+    theme: obj.theme === 'dark' || obj.theme === 'light' ? obj.theme : undefined,
+    ui_mode: obj.ui_mode === 'compact' || obj.ui_mode === 'tabbed' ? obj.ui_mode : undefined,
+    form_fields: formFields,
     config:
       obj.config && typeof obj.config === 'object' && !Array.isArray(obj.config)
         ? (obj.config as Record<string, unknown>)
         : null,
     degraded_reason: typeof obj.degraded_reason === 'string' ? obj.degraded_reason : null,
+  };
+}
+
+const OFFICE_PATCH_OP_SET = new Set<string>([
+  'xlsx_set_cell',
+  'docx_set_paragraph',
+  'pptx_set_text',
+  'pptx_set_notes',
+  'pptx_reorder_slides',
+]);
+
+function parseOptionalOfficePatch(raw: unknown): OfficePatchCapability | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const modelUrl = assertOptionalRelativeApiUrl(obj.model_url);
+  const patchUrl = assertOptionalRelativeApiUrl(obj.patch_url);
+  if (!modelUrl || !patchUrl) return null;
+  const ops = Array.isArray(obj.operations)
+    ? obj.operations.map(String).filter((op): op is OfficePatchOperationKind => OFFICE_PATCH_OP_SET.has(op))
+    : [];
+  const modes = Array.isArray(obj.save_modes)
+    ? obj.save_modes.map(String).filter((m): m is SaveMode => SAVE_MODE_SET.has(m))
+    : [];
+  if (ops.length === 0 || modes.length === 0) return null;
+  return {
+    schema_version: Number(obj.schema_version ?? 1),
+    model_url: modelUrl,
+    patch_url: patchUrl,
+    operations: ops,
+    save_modes: modes,
+    max_source_bytes: Number(obj.max_source_bytes ?? 0),
+    max_patch_bytes: Number(obj.max_patch_bytes ?? 262144),
+    max_operations: Number(obj.max_operations ?? 100),
+    requires_cas: Boolean(obj.requires_cas ?? true),
+    version_token: String(obj.version_token ?? ''),
   };
 }
 
@@ -691,6 +890,7 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
         : null,
     office_session_url: assertOptionalRelativeApiUrl(obj.office_session_url),
     office_session: parseOptionalOfficeSession(obj.office_session),
+    office_patch: parseOptionalOfficePatch(obj.office_patch),
     allow_fallback_to_pages: typeof obj.allow_fallback_to_pages === 'boolean' ? obj.allow_fallback_to_pages : true,
   };
 }

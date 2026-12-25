@@ -3,12 +3,20 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from '@/lib/toast';
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   Blocks,
   FolderArchive,
+  FolderKanban,
   GitBranch,
+  Pencil,
+  Pin,
+  PinOff,
   Plus,
+  SquarePen,
   ArrowUp,
   Trash2,
   Wrench,
@@ -128,6 +136,34 @@ import { SidebarSecondaryNav } from '@/components/navigation/SidebarSecondaryNav
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import { CapabilityHubClient } from '@/components/capabilities/CapabilityHubClient';
 import { ArtifactsLibraryClient } from '@/components/library/ArtifactsLibraryClient';
+import { ProjectsHubClient } from '@/components/projects/ProjectsHubClient';
+import {
+  assignSessionToProject,
+  buildSessionPrefsScope,
+  loadSessionPreferences,
+  partitionSessionsByPreference,
+  removeSessionPreference,
+  SESSION_PREFS_EVENT,
+  setSessionCustomTitle,
+  toggleSessionArchived,
+  toggleSessionPinned,
+  type SessionPreferenceMap,
+} from '@/lib/workspace/sessionPreferences';
+import {
+  distillSemanticSessionTitle,
+  generateSessionTitleWithLlm,
+} from '@/lib/workspace/sessionTitle';
+import {
+  bindSessionToProject,
+  buildProjectPromptContext,
+  buildProjectsScope,
+  listProjects,
+  loadLocalProjects,
+  PROJECTS_CHANGED_EVENT,
+  purgeSessionFromAllProjects,
+  unbindSessionFromProject,
+  type ProjectRecord,
+} from '@/lib/projects/store';
 import {
   MarkdownMessage,
   extractArtifactsFromMessages,
@@ -292,7 +328,7 @@ const composerSelectClass = 'h-8 text-xs [&_select]:rounded-full [&_select]:bord
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 type ExecutionStage = 'warning' | 'idle' | 'routing' | 'tools' | 'streaming' | 'done';
-export type WorkspaceModuleView = 'chat' | 'capabilities' | 'library';
+export type WorkspaceModuleView = 'chat' | 'projects' | 'capabilities' | 'library';
 
 interface WorkspaceClientProps {
   sessionInfo: SessionInfoResponse;
@@ -300,9 +336,11 @@ interface WorkspaceClientProps {
   onLogout?: () => Promise<void>;
   initialView?: WorkspaceModuleView;
   initialSessionId?: string;
+  initialProjectId?: string;
 }
 
 const ROUTE_SESSION_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+const ROUTE_PROJECT_ID_RE = /^[A-Za-z0-9._:-]{1,96}$/;
 
 function parseSessionIdFromPathname(pathname: string): string {
   const match = pathname.match(/^\/(?:chat|workspace)\/([^/?#]+)\/?$/);
@@ -315,11 +353,23 @@ function parseSessionIdFromPathname(pathname: string): string {
   }
 }
 
+function parseProjectIdFromPathname(pathname: string): string {
+  const match = pathname.match(/^\/projects\/([^/?#]+)\/?$/);
+  if (!match) return '';
+  try {
+    const decoded = decodeURIComponent(match[1]).trim();
+    return ROUTE_PROJECT_ID_RE.test(decoded) ? decoded : '';
+  } catch {
+    return '';
+  }
+}
+
 function parseWorkspaceViewFromLocation(pathname: string, search: string): WorkspaceModuleView | null {
+  if (pathname === '/projects' || pathname.startsWith('/projects/')) return 'projects';
   if (pathname === '/capabilities' || pathname.startsWith('/capabilities/')) return 'capabilities';
   if (pathname === '/library' || pathname.startsWith('/library/')) return 'library';
   const rawView = new URLSearchParams(search).get('view')?.trim();
-  if (rawView === 'capabilities' || rawView === 'library' || rawView === 'chat') return rawView;
+  if (rawView === 'projects' || rawView === 'capabilities' || rawView === 'library' || rawView === 'chat') return rawView;
   if (pathname === '/chat' || pathname.startsWith('/chat/')) return 'chat';
   return null;
 }
@@ -330,15 +380,38 @@ export function WorkspaceClient({
   onLogout,
   initialView = 'chat',
   initialSessionId = '',
+  initialProjectId = '',
 }: WorkspaceClientProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [workspaceView, setWorkspaceView] = useState<WorkspaceModuleView>(initialView);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectId);
+  const [activeDraftProjectId, setActiveDraftProjectId] = useState<string>('');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const csrf = sessionInfo.csrfToken ?? '';
+  const currentTenantId = sessionInfo.session?.tenantId ?? '';
   const currentPrincipalId = sessionInfo.session?.principalId ?? '';
-  const storageIdentity = `${sessionInfo.session?.tenantId ?? 'anon'}:${currentPrincipalId || 'anon'}`;
+  const storageIdentity = `${currentTenantId || 'anon'}:${currentPrincipalId || 'anon'}`;
+  const prefsScopeKey = useMemo(
+    () => buildSessionPrefsScope(currentTenantId, currentPrincipalId),
+    [currentTenantId, currentPrincipalId],
+  );
+  const projectsScopeKey = useMemo(
+    () => buildProjectsScope(currentTenantId, currentPrincipalId),
+    [currentTenantId, currentPrincipalId],
+  );
+  const [sessionPrefs, setSessionPrefs] = useState<SessionPreferenceMap>({});
+  const [projectsList, setProjectsList] = useState<ProjectRecord[]>([]);
+  const [showArchivedSessions, setShowArchivedSessions] = useState(false);
+  const [sessionFilterOpen, setSessionFilterOpen] = useState(false);
+  const [renameTargetSessionId, setRenameTargetSessionId] = useState<string | null>(null);
+  const [renameDraftValue, setRenameDraftValue] = useState('');
+  const pendingDeepLinkArtifactRef = useRef<{ scope: string; sessionId: string; artifactId: string } | null>(null);
+  const pendingProjectChatSeedRef = useRef<string | null>(null);
+  const projectsLoadSeqRef = useRef(0);
+  const workspaceIdentityRef = useRef(storageIdentity);
+  workspaceIdentityRef.current = storageIdentity;
   const draftStorageKey = `veronica_ws_drafts:${storageIdentity}`;
   const selectedSessionStorageKey = `veronica_ws_session:${storageIdentity}`;
   const layoutStorageKey = `veronica_ws_layout:${storageIdentity}`;
@@ -407,6 +480,7 @@ export function WorkspaceClient({
   const blankDraftModeRef = useRef<boolean>(false);
   const nextHistoryModeRef = useRef<'replace' | 'push' | 'skip'>('replace');
   const [sessionDetail, setSessionDetail] = useState<{
+    session_id?: string;
     status?: string;
     grant_id?: string;
     version?: number;
@@ -414,6 +488,7 @@ export function WorkspaceClient({
     tombstone_digest?: string;
     deleted_reason?: string;
   } | null>(null);
+  const [sessionLoadErrorId, setSessionLoadErrorId] = useState<string | null>(null);
   const [treeEntries, setTreeEntries] = useState<BranchTreeEntry[]>([]);
   const [messageFeedback, setMessageFeedback] = useState<Record<string, 'up' | 'down'>>({});
   const [activeLeafId, setActiveLeafId] = useState<string | null>(null);
@@ -434,6 +509,10 @@ export function WorkspaceClient({
   const [sessionPlan, setSessionPlan] = useState<SessionPlanState | null>(null);
   const [compactedMessages, setCompactedMessages] = useState(0);
   const [sessionTitles, setSessionTitles] = useState<Record<string, string>>({});
+  const aiTitledSessionsRef = useRef<Set<string>>(new Set());
+  const aiTitleInflightRef = useRef<Set<string>>(new Set());
+  const backfilledSessionsRef = useRef<Set<string>>(new Set());
+  const aiTitleStorageKey = `veronica_ws_ai_titles:${storageIdentity}`;
 
   // Plugin Skill & Intake & Slash Command state
   const [activeSkillId, setActiveSkillId] = useState<string | null>(null);
@@ -600,7 +679,6 @@ export function WorkspaceClient({
   const [toolCards, setToolCards] = useState<ToolEventCard[]>([]);
   const toolCardSeqRef = useRef(0);
   const [bannerError, setBannerError] = useState<string | null>(null);
-  const [bannerInfo, setBannerInfo] = useState<string | null>(null);
   const [humanControlBlocked, setHumanControlBlocked] = useState(false);
   const [releasingControl, setReleasingControl] = useState(false);
   const [sandboxRefreshKey, setSandboxRefreshKey] = useState(0);
@@ -609,13 +687,17 @@ export function WorkspaceClient({
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const floatingComposer = useRef<HTMLDivElement>(null);
   const messageStream = useRef<HTMLDivElement>(null);
-  const messages = sessionDetail?.messages ?? [];
+  const isSessionPending =
+    Boolean(selectedSessionId) &&
+    sessionDetail?.session_id !== selectedSessionId &&
+    sessionLoadErrorId !== selectedSessionId;
+  const messages = sessionDetail?.session_id === selectedSessionId ? (sessionDetail.messages ?? []) : [];
   const groupedConversation = useMemo(() => withInterruptions(
     groupConversationMessages(messages, locale), messages, selectedSessionId,
     sessionDetail && !sessionDetail.tombstone_digest ? interruptions : [],
     storageIdentity,
   ), [messages, locale, selectedSessionId, sessionDetail, interruptions, storageIdentity]);
-  const showLaunchpad = !groupedConversation.length && !streaming;
+  const showLaunchpad = !groupedConversation.length && !streaming && !isSessionPending;
   // The editor changes height with multiline input, skills and narrow layouts.
   useIsomorphicLayoutEffect(() => {
     const editor = floatingComposer.current;
@@ -1157,12 +1239,14 @@ export function WorkspaceClient({
     let loadedMessages: SessionMessage[] = [];
     let loadedLeaf: string | null = null;
     if (detRes.ok) {
+      setSessionLoadErrorId(null);
       setPinnedArtifacts([]);
       setSelectedArtifactId(null);
       loadedMessages = Array.isArray(detRes.data.messages)
         ? (detRes.data.messages as SessionMessage[]).map(m => presentMessage(m, t('workspace.callNotExecuted')))
         : [];
       setSessionDetail({
+        session_id: sid,
         status: typeof detRes.data.status === 'string' ? detRes.data.status : 'active',
         grant_id: typeof detRes.data.grant_id === 'string' ? detRes.data.grant_id : undefined,
         version: typeof detRes.data.version === 'number' ? detRes.data.version : 1,
@@ -1175,6 +1259,7 @@ export function WorkspaceClient({
       const sessionAppId = typeof detRes.data.app_id === 'string' ? detRes.data.app_id : '';
       setActiveAppId(sessionAppId);
     } else {
+      setSessionLoadErrorId(sid);
       setBannerError(detRes.error ?? 'Failed to load session');
     }
     if (treeRes.ok) {
@@ -1264,6 +1349,16 @@ export function WorkspaceClient({
     setTurnUsage(null);
   }, [storageIdentity]);
 
+  const markSessionAiTitled = useCallback((sid: string) => {
+    if (!sid) return;
+    aiTitledSessionsRef.current.add(sid);
+    try {
+      window.localStorage.setItem(aiTitleStorageKey, JSON.stringify(Array.from(aiTitledSessionsRef.current).slice(-200)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [aiTitleStorageKey]);
+
   const rememberSessionTitle = useCallback((sid: string, rawTitle: string) => {
     const clean = rawTitle.replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!sid || !clean) return;
@@ -1280,12 +1375,49 @@ export function WorkspaceClient({
   }, [titleStorageKey]);
 
   useEffect(() => {
+    backfilledSessionsRef.current.clear();
+    aiTitleInflightRef.current.clear();
+    try {
+      const rawAi = window.localStorage.getItem(aiTitleStorageKey);
+      if (rawAi) {
+        const parsedAi = JSON.parse(rawAi) as unknown;
+        aiTitledSessionsRef.current = new Set(
+          Array.isArray(parsedAi) ? parsedAi.filter((x): x is string => typeof x === 'string') : [],
+        );
+      } else {
+        aiTitledSessionsRef.current = new Set();
+      }
+    } catch {
+      aiTitledSessionsRef.current = new Set();
+    }
     try {
       const raw = window.localStorage.getItem(titleStorageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as unknown;
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          setSessionTitles(parsed as Record<string, string>);
+          const cleanedMap: Record<string, string> = {};
+          let upgraded = false;
+          for (const [sid, val] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof val !== 'string' || !val.trim()) continue;
+            const looksLegacyRaw =
+              !aiTitledSessionsRef.current.has(sid) &&
+              (/\/mnt\/user-data\//.test(val) || val.startsWith('[项目上下文：') || val.length > 34);
+            if (looksLegacyRaw) {
+              const distilled = distillSemanticSessionTitle(val);
+              cleanedMap[sid] = distilled || val;
+              if (cleanedMap[sid] !== val) upgraded = true;
+            } else {
+              cleanedMap[sid] = val;
+            }
+          }
+          setSessionTitles(cleanedMap);
+          if (upgraded) {
+            try {
+              window.localStorage.setItem(titleStorageKey, JSON.stringify(cleanedMap));
+            } catch {
+              // ignore
+            }
+          }
           return;
         }
       }
@@ -1293,15 +1425,7 @@ export function WorkspaceClient({
     } catch {
       setSessionTitles({});
     }
-  }, [titleStorageKey]);
-
-  useEffect(() => {
-    if (!selectedSessionId) return;
-    const firstUser = messages.find((m) => m.role === 'user' && m.content?.trim());
-    if (firstUser?.content) {
-      rememberSessionTitle(selectedSessionId, firstUser.content);
-    }
-  }, [selectedSessionId, messages, rememberSessionTitle]);
+  }, [titleStorageKey, aiTitleStorageKey]);
 
   const updateApprovalPolicy = useCallback((next: 'readonly' | 'policy' | 'always' | 'auto') => {
     setApprovalPolicy(next);
@@ -1333,6 +1457,8 @@ export function WorkspaceClient({
       setIsDesktopLayout(mq.matches);
       if (mq.matches) {
         setMobileLeftDrawerOpen(false);
+      } else {
+        setRightCanvasExpanded(false);
       }
     };
     syncBreakpoint();
@@ -1562,8 +1688,14 @@ export function WorkspaceClient({
       setHumanControlBlocked(false);
       setSessionPlan(null);
       setCompactedMessages(0);
-      const savedDrafts = readDraftsMap();
-      setPrompt(savedDrafts[selectedSessionId || '__new__'] ?? '');
+      const seededPrompt = !selectedSessionId ? pendingProjectChatSeedRef.current : null;
+      if (seededPrompt !== null) {
+        pendingProjectChatSeedRef.current = null;
+        setPrompt(seededPrompt);
+      } else {
+        const savedDrafts = readDraftsMap();
+        setPrompt(savedDrafts[selectedSessionId || '__new__'] ?? '');
+      }
     }
     if (selectedSessionId) {
       try {
@@ -1579,6 +1711,7 @@ export function WorkspaceClient({
       setIntakeAnswers({});
     }
     if (!isAutoCreatedForActiveTurn) {
+      setSessionLoadErrorId(null);
       if (selectedSessionId) {
         setSessionDetail(null);
         void loadSelectedSession(selectedSessionId);
@@ -1594,6 +1727,129 @@ export function WorkspaceClient({
     const gid = sessionDetail?.grant_id || newSessionGrant;
     return grants.find((g) => g.grant_id === gid) ?? activeGrants[0] ?? null;
   }, [grants, activeGrants, sessionDetail?.grant_id, newSessionGrant]);
+
+  const generateInitialTitleForSession = useCallback(
+    async (sid: string, userPrompt: string, assistantReply?: string): Promise<void> => {
+      if (!sid || !userPrompt.trim()) return;
+      if (aiTitledSessionsRef.current.has(sid) || aiTitleInflightRef.current.has(sid)) return;
+      const expectedIdentity = storageIdentity;
+      aiTitleInflightRef.current.add(sid);
+      try {
+        const sessionRow = sessions.find((s) => s.session_id === sid);
+        const grantId = sessionRow?.grant_id || currentGrant?.grant_id || activeGrants[0]?.grant_id || '';
+        if (!canExecute || !grantId) return;
+        const generated = await generateSessionTitleWithLlm({
+          grantId,
+          model: selectedModel,
+          csrfToken: csrf,
+          locale,
+          userPrompt,
+          assistantReply,
+        });
+        if (workspaceIdentityRef.current !== expectedIdentity || !generated.title) return;
+        rememberSessionTitle(sid, generated.title);
+        if (generated.source === 'ai') {
+          markSessionAiTitled(sid);
+        }
+      } finally {
+        aiTitleInflightRef.current.delete(sid);
+      }
+    },
+    [
+      storageIdentity,
+      sessions,
+      currentGrant,
+      activeGrants,
+      canExecute,
+      selectedModel,
+      csrf,
+      locale,
+      rememberSessionTitle,
+      markSessionAiTitled,
+    ],
+  );
+
+  // Automatic first-turn title generation (instant semantic title + quiet one-shot AI title once first reply settles)
+  useEffect(() => {
+    if (!selectedSessionId) return;
+    const firstUser = messages.find((m) => m.role === 'user' && m.content?.trim());
+    if (!firstUser?.content) return;
+    const firstAssistant = messages.find((m) => m.role === 'assistant' && m.content?.trim());
+    const hasManualTitle = Boolean(sessionPrefs[selectedSessionId]?.title?.trim());
+    if (!aiTitledSessionsRef.current.has(selectedSessionId)) {
+      const distilled = distillSemanticSessionTitle(firstUser.content, firstAssistant?.content);
+      if (distilled) {
+        rememberSessionTitle(selectedSessionId, distilled);
+      }
+    }
+    if (
+      !streaming &&
+      !hasManualTitle &&
+      firstAssistant?.content &&
+      canExecute &&
+      !aiTitledSessionsRef.current.has(selectedSessionId) &&
+      !aiTitleInflightRef.current.has(selectedSessionId)
+    ) {
+      void generateInitialTitleForSession(selectedSessionId, firstUser.content, firstAssistant.content);
+    }
+  }, [
+    selectedSessionId,
+    messages,
+    streaming,
+    canExecute,
+    sessionPrefs,
+    rememberSessionTitle,
+    generateInitialTitleForSession,
+  ]);
+
+  // Quietly backfill readable semantic titles for unvisited sessions that currently show raw `sess-...` IDs
+  useEffect(() => {
+    if (!sessions.length) return;
+    const expectedIdentity = storageIdentity;
+    const untitled = sessions
+      .filter((s) => {
+        if (s.tombstone_digest || s.state === 'deleted' || s.status === 'erased') return false;
+        if (sessionPrefs[s.session_id]?.title?.trim()) return false;
+        if (sessionTitles[s.session_id]?.trim()) return false;
+        if (backfilledSessionsRef.current.has(s.session_id)) return false;
+        return true;
+      })
+      .slice(0, 6);
+    if (untitled.length === 0) return;
+
+    let cancelled = false;
+    for (const s of untitled) backfilledSessionsRef.current.add(s.session_id);
+
+    void (async () => {
+      for (let i = 0; i < untitled.length; i += 3) {
+        const batch = untitled.slice(i, i + 3);
+        const results = await Promise.allSettled(
+          batch.map((s) =>
+            apiJson<{ messages?: Array<{ role?: string; content?: string }> }>(
+              `/api/tenant/agent/sessions/${encodeURIComponent(s.session_id)}`,
+            ).then((res) => ({ sid: s.session_id, res })),
+          ),
+        );
+        if (cancelled || workspaceIdentityRef.current !== expectedIdentity) return;
+        for (const item of results) {
+          if (item.status !== 'fulfilled' || !item.value.res.ok) continue;
+          const msgs = item.value.res.data?.messages;
+          if (!Array.isArray(msgs)) continue;
+          const u = msgs.find((m) => m.role === 'user' && m.content?.trim())?.content;
+          if (!u) continue;
+          const a = msgs.find((m) => m.role === 'assistant' && m.content?.trim())?.content;
+          const distilled = distillSemanticSessionTitle(u, a);
+          if (distilled) {
+            rememberSessionTitle(item.value.sid, distilled);
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessions, sessionPrefs, sessionTitles, storageIdentity, rememberSessionTitle]);
 
   useEffect(() => {
     if (
@@ -1685,7 +1941,80 @@ export function WorkspaceClient({
     }
   }, []);
 
-  // Hydrate `/chat/<session_id>`, `/capabilities`, `/library`, and legacy `/workspace?view=...&session=...`
+  // Sync tenant+principal-scoped session preferences (rename/pin/archive/project) & projects list (P0-01 / P1-01 / P3-05)
+  useEffect(() => {
+    const mySeq = ++projectsLoadSeqRef.current;
+    const expectedIdentity = storageIdentity;
+    setSessionPrefs(loadSessionPreferences(prefsScopeKey));
+    setProjectsList([]);
+    setActiveDraftProjectId('');
+    pendingProjectChatSeedRef.current = null;
+
+    if (currentTenantId && currentPrincipalId) {
+      void listProjects({ tenantId: currentTenantId, principalId: currentPrincipalId, includeArchived: true }).then(
+        (res) => {
+          if (mySeq !== projectsLoadSeqRef.current || workspaceIdentityRef.current !== expectedIdentity) return;
+          if (res.ok) setProjectsList(res.data);
+        },
+      );
+    }
+
+    if (typeof window === 'undefined') return;
+    const onPrefsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ scopeKey?: string }>).detail;
+      if (detail?.scopeKey && detail.scopeKey !== prefsScopeKey) return;
+      setSessionPrefs(loadSessionPreferences(prefsScopeKey));
+    };
+    const onProjectsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ scopeKey?: string; items?: ProjectRecord[] }>).detail;
+      if (detail?.scopeKey && detail.scopeKey !== projectsScopeKey) return;
+      // Read mutated items directly from event/local cache — NEVER re-invoke listProjects() (prevents P0 GET loop!)
+      const next = Array.isArray(detail?.items)
+        ? detail.items
+        : loadLocalProjects(projectsScopeKey, currentTenantId, currentPrincipalId);
+      setProjectsList(next);
+      setActiveDraftProjectId((cur) => (cur && !next.some((p) => p.project_id === cur) ? '' : cur));
+    };
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === prefsScopeKey) {
+        setSessionPrefs(loadSessionPreferences(prefsScopeKey));
+      } else if (ev.key === projectsScopeKey) {
+        const next = loadLocalProjects(projectsScopeKey, currentTenantId, currentPrincipalId);
+        setProjectsList(next);
+        setActiveDraftProjectId((cur) => (cur && !next.some((p) => p.project_id === cur) ? '' : cur));
+      }
+    };
+    window.addEventListener(SESSION_PREFS_EVENT, onPrefsChanged);
+    window.addEventListener(PROJECTS_CHANGED_EVENT, onProjectsChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(SESSION_PREFS_EVENT, onPrefsChanged);
+      window.removeEventListener(PROJECTS_CHANGED_EVENT, onProjectsChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [storageIdentity, prefsScopeKey, projectsScopeKey, currentTenantId, currentPrincipalId]);
+
+  // Apply deep-linked artifact focus ONLY for the matching scope + session once deliveries settle (P2-03)
+  useEffect(() => {
+    const pending = pendingDeepLinkArtifactRef.current;
+    if (!pending) return;
+    if (pending.scope !== storageIdentity) {
+      pendingDeepLinkArtifactRef.current = null;
+      return;
+    }
+    if (!selectedSessionId || workspaceView !== 'chat' || pending.sessionId !== selectedSessionId) return;
+    if (catalog?.session !== selectedSessionId) return;
+    const match = deliveries.find((d) => d.revision_id === pending.artifactId || d.delivery_id === pending.artifactId);
+    pendingDeepLinkArtifactRef.current = null;
+    if (match) {
+      setSelectedArtifactId(match.revision_id);
+      setInspectorTab('artifacts');
+      setRightCanvasOpen(true);
+      setMobileActivePane('sandbox');
+    }
+  }, [catalog, deliveries, selectedSessionId, workspaceView, storageIdentity]);
+
+  // Hydrate `/chat/<session_id>`, `/projects[/<projectId>]`, `/capabilities`, `/library`, and legacy `/workspace?view=...&session=...`
   useEffect(() => {
     if (urlSkillHydratedRef.current || typeof window === 'undefined') return;
     urlSkillHydratedRef.current = true;
@@ -1693,6 +2022,10 @@ export function WorkspaceClient({
     const requestedView = parseWorkspaceViewFromLocation(window.location.pathname, window.location.search);
     if (requestedView) {
       setWorkspaceView(requestedView);
+    }
+    const pathProjectId = parseProjectIdFromPathname(window.location.pathname);
+    if (initialProjectId || pathProjectId) {
+      setSelectedProjectId(initialProjectId || pathProjectId);
     }
     const requestedAppId = params.get('app')?.trim() || '';
     if (requestedAppId) {
@@ -1712,6 +2045,21 @@ export function WorkspaceClient({
       blankDraftModeRef.current = false;
       setSelectedSessionId(requestedSessionId);
     }
+    const requestedArtifactId = params.get('artifact')?.trim() || '';
+    if (requestedArtifactId && requestedSessionId) {
+      pendingDeepLinkArtifactRef.current = {
+        scope: storageIdentity,
+        sessionId: requestedSessionId,
+        artifactId: requestedArtifactId,
+      };
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('artifact');
+        window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      } catch {
+        // ignore
+      }
+    }
     const requestedSkillId = params.get('skill')?.trim();
     const requestedTenantSkillId = params.get('tenant_skill')?.trim();
     const targetSkillId = requestedTenantSkillId ? `tenant:${requestedTenantSkillId}` : requestedSkillId;
@@ -1727,10 +2075,10 @@ export function WorkspaceClient({
     } catch {
       // ignore history API errors
     }
-  }, [initialSessionId]);
+  }, [initialSessionId, initialProjectId]);
 
   // Keep browser URL cleanly synced with canonical resource routes:
-  // `/chat`, `/chat/<sessionId>`, `/capabilities`, `/library` (leaving `/projects/**` cleanly extensible).
+  // `/chat`, `/chat/<sessionId>`, `/projects`, `/projects/<projectId>`, `/capabilities`, `/library`.
   useEffect(() => {
     if (!urlSkillHydratedRef.current || typeof window === 'undefined') return;
     const mode = nextHistoryModeRef.current;
@@ -1740,7 +2088,11 @@ export function WorkspaceClient({
       const url = new URL(window.location.href);
       url.searchParams.delete('session');
       url.searchParams.delete('view');
-      if (workspaceView === 'capabilities') {
+      if (workspaceView === 'projects') {
+        url.pathname = selectedProjectId
+          ? `/projects/${encodeURIComponent(selectedProjectId)}`
+          : '/projects';
+      } else if (workspaceView === 'capabilities') {
         url.pathname = '/capabilities';
       } else if (workspaceView === 'library') {
         url.pathname = '/library';
@@ -1761,9 +2113,9 @@ export function WorkspaceClient({
     } catch {
       // ignore history API errors
     }
-  }, [workspaceView, selectedSessionId]);
+  }, [workspaceView, selectedSessionId, selectedProjectId]);
 
-  // Support Browser Back / Forward cleanly across `/chat`, `/chat/<sessionId>`, `/capabilities`, `/library`
+  // Support Browser Back / Forward cleanly across `/chat`, `/chat/<sessionId>`, `/projects[/<id>]`, `/capabilities`, `/library`
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
@@ -1773,11 +2125,24 @@ export function WorkspaceClient({
       const pathSid = parseSessionIdFromPathname(window.location.pathname);
       const querySid = params.get('session')?.trim() || '';
       const nextSid = pathSid || (ROUTE_SESSION_ID_RE.test(querySid) ? querySid : '');
+      const nextPid = parseProjectIdFromPathname(window.location.pathname);
+      const nextArtifact = params.get('artifact')?.trim() || '';
       nextHistoryModeRef.current = 'skip';
+      setActiveDraftProjectId('');
+      pendingProjectChatSeedRef.current = null;
       setWorkspaceView(nextView);
-      if (nextView === 'chat') {
+      if (nextView === 'projects') {
+        setSelectedProjectId(nextPid);
+      } else if (nextView === 'chat') {
         blankDraftModeRef.current = !nextSid;
         setSelectedSessionId(nextSid);
+        if (nextSid && nextArtifact) {
+          pendingDeepLinkArtifactRef.current = {
+            scope: workspaceIdentityRef.current,
+            sessionId: nextSid,
+            artifactId: nextArtifact,
+          };
+        }
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -2282,7 +2647,7 @@ export function WorkspaceClient({
       });
       if (visibleSession.current !== selectedSessionId || sequence !== loadSequence.current) return;
       if (!res.ok) {
-        setBannerError(res.error ?? `compact-failed-${res.status}`);
+        toast.error(res.error ?? `compact-failed-${res.status}`);
         return;
       }
       setPreview(dryRun ? res.data.insight ?? null : null);
@@ -2291,7 +2656,7 @@ export function WorkspaceClient({
       if (res.data.checkpoint !== undefined) setContextCheckpoint(res.data.checkpoint ?? null);
       if (res.data.compacted) {
         setContextFocusInput('');
-        setBannerInfo(
+        toast.success(
           t('workspace.contextCompactedToast', {
             tier: res.data.tier ?? 'L2',
             before: res.data.tokens_before ?? 0,
@@ -2301,10 +2666,12 @@ export function WorkspaceClient({
         setSandboxRefreshKey((k) => k + 1);
         await loadSelectedSession(selectedSessionId);
       } else {
-        setBannerInfo(t('workspace.contextNothingToCompact'));
+        toast.info(t('workspace.contextNothingToCompact'));
       }
     } catch {
-      if (visibleSession.current === selectedSessionId) setBannerError(locale === 'zh-CN' ? '上下文操作失败，请刷新重试。' : 'Context request failed. Refresh and retry.');
+      if (visibleSession.current === selectedSessionId) {
+        toast.error(locale === 'zh-CN' ? '上下文操作失败，请刷新重试。' : 'Context request failed. Refresh and retry.');
+      }
     } finally {
       setCompactingContext(false);
     }
@@ -2325,8 +2692,11 @@ export function WorkspaceClient({
       if (visibleSession.current !== selectedSessionId || sequence !== loadSequence.current) return;
       if (!res.ok) throw Error('context-clear-failed');
       await loadSelectedSession(selectedSessionId);
+      toast.success(locale === 'zh-CN' ? '已重置上下文检查点' : 'Context checkpoint cleared');
     } catch {
-      if (visibleSession.current === selectedSessionId) setBannerError(locale === 'zh-CN' ? '上下文操作失败，请刷新重试。' : 'Context request failed. Refresh and retry.');
+      if (visibleSession.current === selectedSessionId) {
+        toast.error(locale === 'zh-CN' ? '上下文操作失败，请刷新重试。' : 'Context request failed. Refresh and retry.');
+      }
     } finally {
       setCompactingContext(false);
     }
@@ -2336,7 +2706,7 @@ export function WorkspaceClient({
     async (customId?: string): Promise<string | null> => {
       const grantId = newSessionGrant || activeGrants[0]?.grant_id || '';
       if (!grantId) {
-        setBannerError(t('workspace.errNoGrant'));
+        toast.error(t('workspace.errNoGrant'));
         return null;
       }
       const sid = (customId ?? '').trim() || `sess-${Date.now().toString(36)}`;
@@ -2360,7 +2730,11 @@ export function WorkspaceClient({
         },
       });
       if (!res.ok) {
-        setBannerError(`Create session failed (${res.status}): ${res.error}`);
+        toast.error(
+          locale === 'zh-CN'
+            ? `创建会话失败 (${res.status}): ${res.error}`
+            : `Create session failed (${res.status}): ${res.error}`,
+        );
         return null;
       }
       blankDraftModeRef.current = false;
@@ -2375,18 +2749,44 @@ export function WorkspaceClient({
       setTurnToolCount(0);
       setLastRouteSummary(null);
       preserveSkillForSessionRef.current = sid;
+      if (activeDraftProjectId) {
+        assignSessionToProject(prefsScopeKey, sid, activeDraftProjectId);
+        void bindSessionToProject({
+          tenantId: currentTenantId,
+          principalId: currentPrincipalId,
+          csrfToken: csrf,
+          projectId: activeDraftProjectId,
+          sessionId: sid,
+        });
+        setActiveDraftProjectId('');
+      }
       await loadSidebar();
       setSelectedSessionId(sid);
       return sid;
     },
-    [newSessionGrant, activeGrants, csrf, loadSidebar, t, autonomousMode, approvalPolicy, activeAppId, inspectorLayout.sandboxAllowed],
+    [
+      newSessionGrant,
+      activeGrants,
+      csrf,
+      loadSidebar,
+      t,
+      autonomousMode,
+      approvalPolicy,
+      activeAppId,
+      inspectorLayout.sandboxAllowed,
+      activeDraftProjectId,
+      prefsScopeKey,
+      currentTenantId,
+      currentPrincipalId,
+    ],
   );
 
   const handleStartNewChat = useCallback(() => {
     if (streaming) return;
     blankDraftModeRef.current = true;
+    setActiveDraftProjectId('');
+    pendingProjectChatSeedRef.current = null;
     setBannerError(null);
-    setBannerInfo(null);
     setHumanControlBlocked(false);
     setPendingHitl(null);
     setActiveSkillId(null);
@@ -2421,19 +2821,55 @@ export function WorkspaceClient({
       body: { reason: 'studio-user-erasure' },
     });
     if (!res.ok) {
-      setBannerError(`BP03R2 erasure failed (${res.status}): ${res.error}`);
+      toast.error(
+        locale === 'zh-CN'
+          ? `删除会话失败 (${res.status}): ${res.error}`
+          : `Failed to delete conversation (${res.status}): ${res.error}`,
+      );
       return;
     }
     setInterruptions(prev => prev.filter(turn => turn.usage.session !== sid));
-    setBannerInfo(t('workspace.infoErasedSession', { sessionId: sid }));
+    toast.success(t('workspace.infoErasedSession', { sessionId: sid }));
     clearDraftKeys([sid]);
+    setSessionPrefs(removeSessionPreference(prefsScopeKey, sid));
+    setSessionTitles((prev) => {
+      if (!(sid in prev)) return prev;
+      const next = { ...prev };
+      delete next[sid];
+      try {
+        window.localStorage.setItem(titleStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+    setSessions((prev) => prev.filter((s) => s.session_id !== sid));
+    if (currentTenantId && currentPrincipalId) {
+      void purgeSessionFromAllProjects({
+        tenantId: currentTenantId,
+        principalId: currentPrincipalId,
+        csrfToken: csrf,
+        sessionId: sid,
+      });
+    }
     if (sid === selectedSessionId) {
-      setPrompt('');
+      const nextActive = sessions.find(
+        (s) =>
+          s.session_id !== sid &&
+          s.state !== 'deleted' &&
+          s.status !== 'erased' &&
+          !s.tombstone_digest &&
+          !sessionPrefs[s.session_id]?.archived,
+      );
+      if (nextActive) {
+        blankDraftModeRef.current = false;
+        nextHistoryModeRef.current = 'replace';
+        setSelectedSessionId(nextActive.session_id);
+      } else {
+        handleStartNewChat();
+      }
     }
     await loadSidebar();
-    if (sid === selectedSessionId) {
-      await loadSelectedSession(sid);
-    }
   };
 
   const handleSwitchBranch = async (
@@ -2467,11 +2903,15 @@ export function WorkspaceClient({
     }, async () => { await loadSelectedSession(selectedSessionId); });
     if (visibleSession.current !== selectedSessionId) return false;
     if (!switched) {
-      setBannerError(`Branch switch failed (${res.status}): ${res.error}`);
+      toast.error(
+        locale === 'zh-CN'
+          ? `切换分支失败 (${res.status}): ${res.error}`
+          : `Branch switch failed (${res.status}): ${res.error}`,
+      );
       return false;
     }
     if (!options?.silentInfo) {
-      setBannerInfo(t('workspace.infoSwitchedBranch', { target: entryId ?? 'root' }));
+      toast.info(t('workspace.infoSwitchedBranch', { target: entryId ?? 'root' }));
     }
     return true;
   };
@@ -2486,7 +2926,7 @@ export function WorkspaceClient({
         body: { reason: 'studio-user-stop' },
       }).catch(() => null);
       if (!result?.ok && visibleSession.current === selectedSessionId && (!abortRef.current || abortRef.current === controller)) {
-        setBannerError(locale === 'zh-CN' ? '已停止接收，服务端取消状态未知。' : 'Stream stopped. Server cancellation unconfirmed.');
+        toast.warning(locale === 'zh-CN' ? '已停止接收，服务端取消状态未知。' : 'Stream stopped. Server cancellation unconfirmed.');
       }
     }
   };
@@ -2505,7 +2945,6 @@ export function WorkspaceClient({
       if (!targetSessionId || streaming || compactingContext) return;
       ++loadSequence.current;
       setBannerError(null);
-      setBannerInfo(null);
       setHumanControlBlocked(false);
       let usage = startUsage(targetSessionId, activeLeafId);
       let steps: ExecutionStepItem[] = [];
@@ -2890,7 +3329,7 @@ export function WorkspaceClient({
                 setLastRouteSummary(`${execModel}${execProv ? ` @ ${execProv}` : ''}`);
               }
               if (execModel && execProv) {
-                setBannerInfo(
+                toast.info(
                   t(failoverUsed ? 'workspace.infoAutoRoutedFailover' : 'workspace.infoAutoRouted', {
                     rule: ruleName,
                     role: roleName,
@@ -2903,7 +3342,7 @@ export function WorkspaceClient({
             if (payload.status === 'partial') {
               continuation.current = { session: targetSessionId, order };
               setExecutionStage('idle');
-              setBannerInfo(t('workspace.infoPartialLength'));
+              toast.warning(t('workspace.infoPartialLength'));
             }
           } else if (event === 'error') {
             const reason = String(payload.error ?? '');
@@ -3196,7 +3635,7 @@ export function WorkspaceClient({
     if (parentId !== activeLeafId) {
       const switched = await handleSwitchBranch(parentId, { silentInfo: true });
       if (!switched) return;
-      setBannerInfo(t('workspace.msgActions.infoEditBranch'));
+      toast.info(t('workspace.msgActions.infoEditBranch'));
     }
     handleReuseUserMessage(content);
   };
@@ -3260,7 +3699,7 @@ export function WorkspaceClient({
     let targetSessionId = req.sessionId;
     if (targetSessionId) {
       if (targetSessionId !== selectedSessionId) {
-        setBannerError(t('workspace.errHitlSessionChanged'));
+        toast.warning(t('workspace.errHitlSessionChanged'));
         return;
       }
     } else {
@@ -3302,18 +3741,152 @@ export function WorkspaceClient({
       },
       ...prev.slice(0, 15),
     ]);
-    setBannerInfo(t('workspace.infoHitlRejected', { tools: req.gatedTools.join(', ') }));
+    toast.info(t('workspace.infoHitlRejected', { tools: req.gatedTools.join(', ') }));
   };
+
+  const projectById = useMemo(() => {
+    const map = new Map<string, ProjectRecord>();
+    for (const p of projectsList) map.set(p.project_id, p);
+    return map;
+  }, [projectsList]);
+
+  const resolveDisplayTitle = useCallback(
+    (sid: string) => sessionPrefs[sid]?.title?.trim() || sessionTitles[sid] || sid,
+    [sessionPrefs, sessionTitles],
+  );
+
+  const openRenameDialog = useCallback(
+    (sid: string) => {
+      setRenameTargetSessionId(sid);
+      setRenameDraftValue(sessionPrefs[sid]?.title?.trim() || sessionTitles[sid] || '');
+    },
+    [sessionPrefs, sessionTitles],
+  );
+
+  const handleConfirmRename = useCallback(
+    (e?: React.FormEvent) => {
+      e?.preventDefault();
+      if (!renameTargetSessionId) return;
+      const trimmed = renameDraftValue.trim();
+      setSessionPrefs(setSessionCustomTitle(prefsScopeKey, renameTargetSessionId, renameDraftValue));
+      setRenameTargetSessionId(null);
+      setRenameDraftValue('');
+      toast.success(
+        trimmed
+          ? locale === 'zh-CN'
+            ? '会话标题已更新'
+            : 'Conversation renamed'
+          : locale === 'zh-CN'
+            ? '已恢复默认标题'
+            : 'Reset to default title',
+      );
+    },
+    [prefsScopeKey, renameTargetSessionId, renameDraftValue, locale],
+  );
+
+  const handleTogglePinSession = useCallback(
+    (sid: string) => {
+      const nextMap = toggleSessionPinned(prefsScopeKey, sid);
+      setSessionPrefs(nextMap);
+      const pinned = Boolean(nextMap[sid]?.pinned);
+      toast.success(
+        pinned
+          ? locale === 'zh-CN'
+            ? '已置顶会话'
+            : 'Conversation pinned'
+          : locale === 'zh-CN'
+            ? '已取消置顶'
+            : 'Conversation unpinned',
+      );
+    },
+    [prefsScopeKey, locale],
+  );
+
+  const handleToggleArchiveSession = useCallback(
+    (sid: string) => {
+      const nextMap = toggleSessionArchived(prefsScopeKey, sid);
+      setSessionPrefs(nextMap);
+      const archived = Boolean(nextMap[sid]?.archived);
+      toast.success(
+        archived
+          ? locale === 'zh-CN'
+            ? '已归档会话'
+            : 'Conversation archived'
+          : locale === 'zh-CN'
+            ? '已取消归档'
+            : 'Conversation unarchived',
+      );
+    },
+    [prefsScopeKey, locale],
+  );
+
+  const handleAssignSessionProject = useCallback(
+    async (sid: string, projectId: string | null) => {
+      const prevProjectId = sessionPrefs[sid]?.projectId ?? null;
+      if (currentTenantId && currentPrincipalId) {
+        if (projectId) {
+          const res = await bindSessionToProject({
+            tenantId: currentTenantId,
+            principalId: currentPrincipalId,
+            csrfToken: csrf,
+            projectId,
+            sessionId: sid,
+          });
+          if (!res.ok) {
+            toast.error(res.error);
+            return;
+          }
+        } else if (prevProjectId) {
+          const res = await unbindSessionFromProject({
+            tenantId: currentTenantId,
+            principalId: currentPrincipalId,
+            csrfToken: csrf,
+            projectId: prevProjectId,
+            sessionId: sid,
+          });
+          if (!res.ok) {
+            toast.error(res.error);
+            return;
+          }
+        }
+      }
+      setSessionPrefs(assignSessionToProject(prefsScopeKey, sid, projectId));
+      const targetProjName = projectId ? projectById.get(projectId)?.name : null;
+      toast.success(
+        projectId
+          ? locale === 'zh-CN'
+            ? `已归入项目「${targetProjName || projectId}」`
+            : `Assigned to "${targetProjName || projectId}"`
+          : locale === 'zh-CN'
+            ? '已移出当前项目'
+            : 'Removed from project',
+      );
+    },
+    [sessionPrefs, prefsScopeKey, currentTenantId, currentPrincipalId, csrf, projectById, locale],
+  );
 
   const filteredSessions = useMemo(
     () =>
       sessions.filter((s) => {
+        if (s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest)) {
+          return false;
+        }
         const q = searchQuery.trim().toLowerCase();
         if (!q) return true;
-        const title = (sessionTitles[s.session_id] ?? '').toLowerCase();
-        return s.session_id.toLowerCase().includes(q) || title.includes(q);
+        const title = resolveDisplayTitle(s.session_id).toLowerCase();
+        const projName = (
+          (sessionPrefs[s.session_id]?.projectId
+            ? projectById.get(sessionPrefs[s.session_id].projectId!)?.name
+            : '') || ''
+        ).toLowerCase();
+        return s.session_id.toLowerCase().includes(q) || title.includes(q) || projName.includes(q);
       }),
-    [sessions, searchQuery, sessionTitles],
+    [sessions, searchQuery, resolveDisplayTitle, sessionPrefs, projectById],
+  );
+
+  const partitionedSessions = useMemo(
+    () => partitionSessionsByPreference(filteredSessions, sessionPrefs),
+    [filteredSessions, sessionPrefs],
   );
 
   const usedPct = currentGrant
@@ -3386,7 +3959,7 @@ export function WorkspaceClient({
         style={{ '--resized-width': `${effectivePaneWidths.left}px` } as React.CSSProperties}
         className="workspace-rail peer fixed inset-y-0 top-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl lg:static lg:z-auto lg:h-full lg:min-h-0 lg:overflow-hidden lg:border-r-0 lg:shadow-none"
       >
-          <SidebarHeader className="gap-2 px-1">
+          <SidebarHeader className="gap-2.5 px-1 pb-1">
             <SidebarBrandHeader
               scope="workspace"
               sessionInfo={sessionInfo}
@@ -3404,22 +3977,77 @@ export function WorkspaceClient({
                 </Button>
               }
             />
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={() => setCommandPaletteOpen(true)}>
-                  <Search />
-                  <span className="flex-1">{t('cmdk.triggerLabel')}</span>
-                  <kbd className="rounded border border-border/70 bg-background/70 px-1 py-0.5 font-mono text-[9px] text-muted-foreground">
+
+            {/* Primary Action Row: New Chat CTA + Compact ⌘K Global Search Trigger */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5">
+                {canExecute && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={streaming}
+                    onClick={() => {
+                      switchWorkspaceView('chat');
+                      handleStartNewChat();
+                      setMobileLeftDrawerOpen(false);
+                      setMobileActivePane('chat');
+                    }}
+                    className="h-8 min-w-0 flex-1 justify-start gap-2 rounded-lg px-2.5 text-[13px] font-medium shadow-2xs"
+                  >
+                    <SquarePen className="size-3.5 shrink-0" />
+                    <span className="truncate">{t('workspace.newChatButton')}</span>
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  title={`${t('cmdk.triggerLabel')} (⌘K)`}
+                  aria-label={`${t('cmdk.triggerLabel')} (⌘K)`}
+                  className={cn(
+                    'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sidebar-border/80 bg-sidebar-accent/35 px-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground',
+                    !canExecute && 'w-full justify-between px-2.5',
+                  )}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Search className="size-3.5 shrink-0" />
+                    {!canExecute && <span>{t('cmdk.triggerLabel')}</span>}
+                  </span>
+                  <kbd className="font-mono text-[10px] tracking-tight text-muted-foreground/80">
                     ⌘K
                   </kbd>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+                </button>
+              </div>
+              {canExecute && activeGrants.length > 1 && (
+                <NativeSelect
+                  value={newSessionGrant}
+                  onChange={(e) => setNewSessionGrant(e.target.value)}
+                  className="h-7 w-full font-mono text-[11px]"
+                >
+                  <option value="">{t('workspace.selectGrant')}</option>
+                  {activeGrants.map((g) => {
+                    const rem = g.remaining_tokens ?? g.budget_token_limit;
+                    const compactRem = rem >= 1000 ? `${Math.round(rem / 1000)}k` : String(rem);
+                    return (
+                      <option key={g.grant_id} value={g.grant_id}>
+                        {g.grant_id} ({compactRem})
+                      </option>
+                    );
+                  })}
+                </NativeSelect>
+              )}
+            </div>
+
+            {/* Secondary Workspace Spaces (zero redundancy with Conversations below) */}
+            <SidebarMenu className="gap-0.5">
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={workspaceView === 'chat'}
-                  onClick={() => switchWorkspaceView('chat')}
+                  isActive={workspaceView === 'projects'}
+                  onClick={() => {
+                    setSelectedProjectId('');
+                    switchWorkspaceView('projects');
+                  }}
                 >
-                  <MessageCircle /><span>{t('workspace.sessions')}</span>
+                  <FolderKanban /><span>{t('projects.navLabel')}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
@@ -3441,110 +4069,268 @@ export function WorkspaceClient({
             </SidebarMenu>
           </SidebarHeader>
 
-          {canExecute && (
-            <div className="space-y-1.5 px-1">
-              <Button
-                type="button"
-                size="sm"
-                disabled={streaming}
-                onClick={() => {
-                  switchWorkspaceView('chat');
-                  handleStartNewChat();
-                  setMobileLeftDrawerOpen(false);
-                  setMobileActivePane('chat');
-                }}
-                className="h-8 w-full justify-start gap-2 rounded-lg px-2.5 text-[13px] font-medium"
-              >
-                <Plus className="size-3.5" />
-                {t('workspace.newChatButton')}
-              </Button>
-              {activeGrants.length > 1 && (
-                <NativeSelect
-                  value={newSessionGrant}
-                  onChange={(e) => setNewSessionGrant(e.target.value)}
-                  className="h-7 w-full font-mono text-[11px]"
+          <Separator className="mx-1 bg-sidebar-border/60" />
+
+          <SidebarContent className="px-1 pt-0.5">
+            {/* Compact Conversations Header with On-Demand Filter Toggle + Refresh */}
+            <div className="flex items-center justify-between gap-1 px-2 pt-1.5 pb-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {locale === 'zh-CN' ? '历史对话' : 'Conversations'}
+              </span>
+              <div className="flex items-center gap-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-expanded={sessionFilterOpen || Boolean(searchQuery)}
+                  aria-label={t('workspace.filterSessions')}
+                  title={t('workspace.filterSessions')}
+                  className={cn(
+                    'size-6 text-muted-foreground hover:text-foreground',
+                    (sessionFilterOpen || Boolean(searchQuery)) && 'bg-sidebar-accent text-foreground',
+                  )}
+                  onClick={() => {
+                    if (sessionFilterOpen && searchQuery) {
+                      setSearchQuery('');
+                      setSessionFilterOpen(false);
+                    } else {
+                      setSessionFilterOpen((v) => !v);
+                    }
+                  }}
                 >
-                  <option value="">{t('workspace.selectGrant')}</option>
-                  {activeGrants.map((g) => {
-                    const rem = g.remaining_tokens ?? g.budget_token_limit;
-                    const compactRem = rem >= 1000 ? `${Math.round(rem / 1000)}k` : String(rem);
-                    return (
-                      <option key={g.grant_id} value={g.grant_id}>
-                        {g.grant_id} ({compactRem})
-                      </option>
-                    );
-                  })}
-                </NativeSelect>
-              )}
+                  <Search className="size-3" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 text-muted-foreground hover:text-foreground"
+                  onClick={() => void loadSidebar()}
+                  title={t('workspace.refreshSessions')}
+                  aria-label={t('workspace.refreshSessions')}
+                >
+                  <RefreshCw className="size-3" />
+                </Button>
+              </div>
             </div>
-          )}
 
-          <div className="flex items-center gap-1.5">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
-              <SidebarInput
-                aria-label={t('workspace.filterSessions')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('workspace.filterSessions')}
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-              onClick={() => void loadSidebar()}
-              title={t('workspace.refreshSessions')}
-              aria-label={t('workspace.refreshSessions')}
-            >
-              <RefreshCw className="size-3.5" />
-            </Button>
-          </div>
+            {(sessionFilterOpen || Boolean(searchQuery)) && (
+              <div className="relative mb-1.5 px-1">
+                <Search className="pointer-events-none absolute top-2 left-3 size-3 text-muted-foreground" />
+                <SidebarInput
+                  autoFocus
+                  aria-label={t('workspace.filterSessions')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setSearchQuery('');
+                      setSessionFilterOpen(false);
+                    }
+                  }}
+                  placeholder={t('workspace.filterSessions')}
+                  className="h-7 pr-6 pl-7 text-xs"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label={t('common.close')}
+                    onClick={() => setSearchQuery('')}
+                    className="absolute top-1.5 right-2.5 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
+              </div>
+            )}
 
-          <SidebarContent className="px-1">
-            <div className="px-2 pt-3 pb-1 text-xs font-medium text-muted-foreground">
-              {locale === 'zh-CN' ? '历史对话' : 'Conversations'}
-            </div>
             {filteredSessions.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+              <div className="mx-1 mt-1 rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
                 {t('workspace.noSessions')}
               </div>
             ) : (
-              <SidebarMenu>{filteredSessions.map((s) => {
-                const selected = s.session_id === selectedSessionId;
-                const erased = s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
-                const displayTitle = sessionTitles[s.session_id] || s.session_id;
+              (() => {
+                const zh = locale === 'zh-CN';
+                const activeProjects = projectsList.filter((p) => p.state !== 'archived');
+                const renderSessionItem = (s: SessionSummary) => {
+                  const selected = s.session_id === selectedSessionId;
+                  const erased = s.state === 'deleted' || s.status === 'erased' || Boolean(s.tombstone_digest);
+                  const pref = sessionPrefs[s.session_id];
+                  const isPinned = Boolean(pref?.pinned);
+                  const isArchived = Boolean(pref?.archived);
+                  const boundProject = pref?.projectId ? projectById.get(pref.projectId) : undefined;
+                  const displayTitle = resolveDisplayTitle(s.session_id);
+                  return (
+                    <SidebarMenuItem key={s.session_id}>
+                      <SidebarMenuButton
+                        isActive={workspaceView === 'chat' && selected}
+                        aria-current={workspaceView === 'chat' && selected ? 'page' : undefined}
+                        disabled={streaming || compactingContext}
+                        title={`${displayTitle}${boundProject ? `\n[${boundProject.name}]` : ''}\n${s.session_id} · ${s.grant_id ?? '--'} · v${s.version ?? 1}`}
+                        className="h-9 cursor-pointer gap-2 text-[13px]"
+                        onClick={() => {
+                          blankDraftModeRef.current = false;
+                          setActiveDraftProjectId('');
+                          pendingProjectChatSeedRef.current = null;
+                          nextHistoryModeRef.current = 'push';
+                          setSelectedSessionId(s.session_id);
+                          switchWorkspaceView('chat');
+                        }}
+                      >
+                        {isPinned ? (
+                          <Pin className="size-3.5 shrink-0 text-amber-500" />
+                        ) : isArchived ? (
+                          <Archive className="size-3.5 shrink-0 text-muted-foreground/70" />
+                        ) : (
+                          <MessageCircle className="shrink-0 text-muted-foreground" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate">
+                          {displayTitle}
+                          {erased && ` · ${t('common.erased')}`}
+                        </span>
+                      </SidebarMenuButton>
+                      {!erased && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <SidebarMenuAction
+                              showOnHover
+                              disabled={streaming || compactingContext}
+                              className="cursor-pointer text-muted-foreground hover:text-foreground"
+                              aria-label={zh ? '会话操作' : 'Session actions'}
+                            >
+                              <MoreHorizontal className="size-3.5" />
+                            </SidebarMenuAction>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48 text-xs">
+                            <DropdownMenuItem onClick={() => openRenameDialog(s.session_id)}>
+                              <Pencil className="size-3.5" />
+                              <span>{zh ? '重命名' : 'Rename'}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleTogglePinSession(s.session_id)}>
+                              {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+                              <span>{isPinned ? (zh ? '取消置顶' : 'Unpin') : zh ? '置顶会话' : 'Pin'}</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleToggleArchiveSession(s.session_id)}>
+                              {isArchived ? <ArchiveRestore className="size-3.5" /> : <Archive className="size-3.5" />}
+                              <span>{isArchived ? (zh ? '取消归档' : 'Unarchive') : zh ? '归档会话' : 'Archive'}</span>
+                            </DropdownMenuItem>
+                            {(activeProjects.length > 0 || boundProject) && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuLabel className="text-[10px] font-medium text-muted-foreground">
+                                  {zh ? '归属项目' : 'Project'}
+                                </DropdownMenuLabel>
+                                {(() => {
+                                  const shown = activeProjects.slice(0, 6);
+                                  if (boundProject && !shown.some((p) => p.project_id === boundProject.project_id)) {
+                                    shown.unshift(boundProject);
+                                  }
+                                  return shown.map((proj) => {
+                                    const linked = pref?.projectId === proj.project_id;
+                                    return (
+                                      <DropdownMenuItem
+                                        key={proj.project_id}
+                                        onClick={() =>
+                                          void handleAssignSessionProject(s.session_id, linked ? null : proj.project_id)
+                                        }
+                                      >
+                                        <FolderKanban className="size-3.5" />
+                                        <span className="flex-1 truncate">{proj.name}</span>
+                                        {linked && <Check className="size-3 text-primary" />}
+                                      </DropdownMenuItem>
+                                    );
+                                  });
+                                })()}
+                                {boundProject && (
+                                  <DropdownMenuItem
+                                    onClick={() => void handleAssignSessionProject(s.session_id, null)}
+                                    className="text-muted-foreground"
+                                  >
+                                    <X className="size-3.5" />
+                                    <span>{zh ? '移出当前项目' : 'Remove from Project'}</span>
+                                  </DropdownMenuItem>
+                                )}
+                              </>
+                            )}
+                            {canExecute && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={() => void handleEraseSession(s.session_id)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span>{t('workspace.eraseTooltip')}</span>
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </SidebarMenuItem>
+                  );
+                };
+
                 return (
-                  <SidebarMenuItem key={s.session_id}>
-                    <SidebarMenuButton
-                      isActive={workspaceView === 'chat' && selected}
-                      aria-current={workspaceView === 'chat' && selected ? 'page' : undefined}
-                      disabled={streaming || compactingContext}
-                      title={`${displayTitle}\n${s.session_id} · ${s.grant_id ?? '--'} · v${s.version ?? 1}`}
-                      className="h-9 cursor-pointer gap-2.5 text-[13px]"
-                      onClick={() => {
-                        blankDraftModeRef.current = false;
-                        nextHistoryModeRef.current = 'push';
-                        setSelectedSessionId(s.session_id);
-                        switchWorkspaceView('chat');
-                      }}
-                    >
-                      <MessageCircle className="shrink-0 text-muted-foreground" />
-                      <span className="truncate">{displayTitle}{erased && ` · ${t('common.erased')}`}</span>
-                    </SidebarMenuButton>
-                    {!erased && canExecute && (
-                      <SidebarMenuAction showOnHover disabled={streaming || compactingContext}
-                        className="cursor-pointer text-muted-foreground hover:text-destructive"
-                        onClick={() => void handleEraseSession(s.session_id)}
-                        aria-label={`${t('workspace.eraseTooltip')} ${s.session_id}`} title={t('workspace.eraseTooltip')}>
-                        <Trash2 className="size-3.5" strokeWidth={1.75} />
-                      </SidebarMenuAction>
+                  <>
+                    {partitionedSessions.pinned.length > 0 && (
+                      <div className="mb-1">
+                        <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 text-[10.5px] font-medium text-muted-foreground">
+                          <Pin className="size-3 text-amber-500" />
+                          <span>{zh ? '已置顶' : 'Pinned'}</span>
+                        </div>
+                        <SidebarMenu>{partitionedSessions.pinned.map(renderSessionItem)}</SidebarMenu>
+                        {partitionedSessions.active.length > 0 && (
+                          <div className="px-2 pt-2.5 pb-1 text-[10.5px] font-medium text-muted-foreground">
+                            {zh ? '最近对话' : 'Recent'}
+                          </div>
+                        )}
+                      </div>
                     )}
-                  </SidebarMenuItem>
+
+                    {partitionedSessions.active.length === 0 ? (
+                      partitionedSessions.pinned.length === 0 ? (
+                        <div className="px-2 py-2 text-[11px] text-muted-foreground/75">
+                          {zh ? '暂无未归档对话' : 'No active conversations'}
+                        </div>
+                      ) : null
+                    ) : (
+                      <SidebarMenu>{partitionedSessions.active.map(renderSessionItem)}</SidebarMenu>
+                    )}
+
+                    {partitionedSessions.archived.length > 0 && (
+                      <div className="mt-2 border-t border-sidebar-border/60 pt-2">
+                        <button
+                          type="button"
+                          aria-expanded={showArchivedSessions}
+                          onClick={() => setShowArchivedSessions((v) => !v)}
+                          className="flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <Archive className="size-3" />
+                            <span>
+                              {zh
+                                ? `已归档 (${partitionedSessions.archived.length})`
+                                : `Archived (${partitionedSessions.archived.length})`}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              'size-3 transition-transform',
+                              showArchivedSessions && 'rotate-180',
+                            )}
+                          />
+                        </button>
+                        {showArchivedSessions && (
+                          <div className="mt-1">
+                            <SidebarMenu>{partitionedSessions.archived.map(renderSessionItem)}</SidebarMenu>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 );
-              })}</SidebarMenu>
+              })()
             )}
           </SidebarContent>
 
@@ -3585,7 +4371,79 @@ export function WorkspaceClient({
       )}
 
       {/* Inset layout adapted from https://ui.shadcn.com/blocks/sidebar#sidebar-08 */}
-      {workspaceView === 'capabilities' ? (
+      {workspaceView === 'projects' ? (
+        <SidebarInset
+          inert={!isDesktopLayout && mobileLeftDrawerOpen}
+          className={cn(
+            'min-h-0 min-w-0 flex-1 overflow-hidden bg-background lg:my-2 lg:mr-2 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-border/60',
+            !leftRailOpen && 'lg:ml-2',
+          )}
+        >
+          <ProjectsHubClient
+            sessionInfo={sessionInfo}
+            initialProjectId={selectedProjectId}
+            availableSessions={sessions}
+            entitledSkills={entitledSkills}
+            sessionTitles={sessionTitles}
+            appId={activeAppId}
+            disabledSessionSwitch={streaming || compactingContext}
+            headerLeading={
+              <SidebarTrigger
+                type="button"
+                className="-ml-1"
+                onClick={() => {
+                  if (isDesktopLayout) {
+                    setLeftRailOpen((v) => !v);
+                  } else {
+                    setMobileLeftDrawerOpen((v) => !v);
+                  }
+                }}
+                aria-controls="workspace-navigation"
+                aria-expanded={leftVisible}
+                title={t('workspace.toggleLeftRail')}
+                aria-label={t('workspace.toggleLeftRail')}
+              />
+            }
+            onSelectProjectId={(pid) => {
+              nextHistoryModeRef.current = 'push';
+              setSelectedProjectId(pid ?? '');
+            }}
+            onOpenSession={(sid, artifactRevId) => {
+              if (streaming || compactingContext) return;
+              blankDraftModeRef.current = false;
+              setActiveDraftProjectId('');
+              pendingProjectChatSeedRef.current = null;
+              nextHistoryModeRef.current = 'push';
+              setSelectedSessionId(sid);
+              if (artifactRevId) {
+                pendingDeepLinkArtifactRef.current = {
+                  scope: storageIdentity,
+                  sessionId: sid,
+                  artifactId: artifactRevId,
+                };
+              }
+              switchWorkspaceView('chat');
+            }}
+            onStartChatInProject={(proj) => {
+              if (streaming || compactingContext) return;
+              const seeded =
+                proj.instructions.trim() || proj.knowledge_notes.length > 0
+                  ? `${buildProjectPromptContext(proj)}\n\n`
+                  : '';
+              handleStartNewChat();
+              setActiveDraftProjectId(proj.project_id);
+              pendingProjectChatSeedRef.current = seeded;
+              setPrompt(seeded);
+              if (proj.capability_ids.length > 0) {
+                const matched = entitledSkills.find((sk) => proj.capability_ids.includes(sk.id));
+                if (matched) activateSkill(matched);
+              }
+              switchWorkspaceView('chat');
+              setTimeout(() => composerRef.current?.focus(), 40);
+            }}
+          />
+        </SidebarInset>
+      ) : workspaceView === 'capabilities' ? (
         <SidebarInset
           inert={!isDesktopLayout && mobileLeftDrawerOpen}
           className={cn(
@@ -3645,6 +4503,7 @@ export function WorkspaceClient({
             onRefreshSession={onRefreshSession}
             onLogout={onLogout}
             appIdOverride={activeAppId}
+            sessionTitles={sessionTitles}
             headerLeading={
               <SidebarTrigger
                 type="button"
@@ -3662,10 +4521,20 @@ export function WorkspaceClient({
                 aria-label={t('workspace.toggleLeftRail')}
               />
             }
-            onOpenSession={(sid) => {
+            onOpenSession={(sid, artifactRevId) => {
+              if (streaming || compactingContext) return;
               blankDraftModeRef.current = false;
+              setActiveDraftProjectId('');
+              pendingProjectChatSeedRef.current = null;
               nextHistoryModeRef.current = 'push';
               setSelectedSessionId(sid);
+              if (artifactRevId) {
+                pendingDeepLinkArtifactRef.current = {
+                  scope: storageIdentity,
+                  sessionId: sid,
+                  artifactId: artifactRevId,
+                };
+              }
               switchWorkspaceView('chat');
             }}
           />
@@ -3712,15 +4581,53 @@ export function WorkspaceClient({
                 <span aria-hidden="true" className="hidden text-border @[560px]:inline">/</span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
+                    {(() => {
+                      const activeProjId = selectedSessionId
+                        ? (sessionPrefs[selectedSessionId]?.projectId ?? '')
+                        : activeDraftProjectId;
+                      const activeProj = activeProjId ? projectById.get(activeProjId) : undefined;
+                      if (!activeProj) return null;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedProjectId(activeProj.project_id);
+                            switchWorkspaceView('projects');
+                          }}
+                          className="hidden max-w-[9rem] shrink-0 cursor-pointer items-center gap-1 truncate rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-foreground/85 hover:bg-muted @[420px]:inline-flex"
+                          title={activeProj.name}
+                        >
+                          <FolderKanban className="size-2.5 shrink-0 text-primary" />
+                          <span className="truncate">{activeProj.name}</span>
+                        </button>
+                      );
+                    })()}
                     <h1
                       className="min-w-[4.5rem] truncate text-xs font-medium text-foreground/90"
                       title={selectedSessionId || undefined}
                     >
-                      {(groupedConversation[0]?.kind === 'interrupted' ? groupedConversation[0].prompt
-                        : messages.find(m => m.role === 'user')?.content)?.slice(0, 70) ||
-                        (selectedSessionId ? sessionTitles[selectedSessionId] : '') ||
+                      {(selectedSessionId && sessionPrefs[selectedSessionId]?.title) ||
+                        (selectedSessionId && sessionTitles[selectedSessionId]) ||
+                        distillSemanticSessionTitle(
+                          (groupedConversation[0]?.kind === 'interrupted'
+                            ? groupedConversation[0].prompt
+                            : messages.find((m) => m.role === 'user')?.content) || '',
+                        ) ||
                         t('workspace.newChatButton')}
                     </h1>
+                    {selectedSessionId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="hidden size-6 shrink-0 text-muted-foreground hover:text-foreground @[520px]:inline-flex"
+                        onClick={() => openRenameDialog(selectedSessionId)}
+                        title={locale === 'zh-CN' ? '重命名会话' : 'Rename conversation'}
+                        aria-label={locale === 'zh-CN' ? '重命名会话' : 'Rename conversation'}
+                      >
+                        <Pencil className="size-3" />
+                      </Button>
+                    )}
                     {activeSkill && (
                       <Badge
                         variant="default"
@@ -3803,14 +4710,14 @@ export function WorkspaceClient({
         />
         {compactedMessages > 0 && <PlanProgressCard plan={null} compactedMessages={compactedMessages} />}
 
-        {(bannerError || bannerInfo) && (
+        {bannerError && (
           <div className="shrink-0 space-y-2 border-b border-border/50 px-4 py-2.5 lg:px-6">
-            {bannerError && (
-              <Alert variant="destructive">
-                <AlertCircle className="size-4" />
-                <AlertTitle>{t('workspace.actionBlocked')}</AlertTitle>
-                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{bannerError}</span>
+            <Alert variant="destructive">
+              <AlertCircle className="size-4" />
+              <AlertTitle>{t('workspace.actionBlocked')}</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{bannerError}</span>
+                <div className="flex items-center gap-1.5">
                   {humanControlBlocked && selectedSessionId && (
                     <Button
                       type="button"
@@ -3837,7 +4744,7 @@ export function WorkspaceClient({
                           if (prompt.trim()) {
                             void dispatchTurn(prompt);
                           } else {
-                            setBannerInfo(t('workspace.infoControlReleased'));
+                            toast.success(t('workspace.infoControlReleased'));
                           }
                         } finally {
                           setReleasingControl(false);
@@ -3847,15 +4754,19 @@ export function WorkspaceClient({
                       {t('workspace.releaseControlAndRetry')}
                     </Button>
                   )}
-                </AlertDescription>
-              </Alert>
-            )}
-            {bannerInfo && (
-              <Alert variant="success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription>{bannerInfo}</AlertDescription>
-              </Alert>
-            )}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-6 shrink-0 text-current hover:bg-destructive/15"
+                    aria-label={t('common.close')}
+                    onClick={() => setBannerError(null)}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
           </div>
         )}
 
@@ -3869,7 +4780,7 @@ export function WorkspaceClient({
           }}
           className="@container min-h-0 flex-1 overflow-y-auto px-3 pt-5 pb-[var(--composer-height)] scroll-pb-[var(--composer-height)] sm:px-5 lg:px-6"
         >
-          <div className="mx-auto w-full max-w-3xl space-y-5">
+          <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
             {sessionDetail?.tombstone_digest ? (
               <Alert variant="destructive">
                 <ShieldCheck className="size-4" />
@@ -3879,6 +4790,14 @@ export function WorkspaceClient({
                   <div>reason: {sessionDetail.deleted_reason ?? 'erased'}</div>
                 </AlertDescription>
               </Alert>
+            ) : isSessionPending && !streaming ? (
+              <div className="space-y-4 py-6" aria-busy="true" aria-label={t('common.loading')}>
+                <div className="ml-auto h-10 w-2/5 animate-pulse rounded-2xl bg-muted/50" />
+                <div className="space-y-2.5">
+                  <div className="h-4 w-3/4 animate-pulse rounded-md bg-muted/40" />
+                  <div className="h-4 w-1/2 animate-pulse rounded-md bg-muted/30" />
+                </div>
+              </div>
             ) : (
               <>
                 {groupedConversation.map((item, gIdx) => {
@@ -4356,7 +5275,7 @@ export function WorkspaceClient({
                   )}
                 </div>
               </form>
-              <InputGroupAddon align="block-end" className="@container relative mt-1.5 cursor-default flex-nowrap gap-1 border-t border-border/50 px-1 pt-1.5 pb-0.5">
+              <InputGroupAddon align="block-end" className="@container relative mt-1.5 cursor-default flex-wrap gap-x-1 gap-y-1.5 border-t border-border/50 px-1 pt-1.5 pb-0.5">
                 {canExecute && (
                   <Popover>
                     <PopoverTrigger asChild>
@@ -4456,7 +5375,7 @@ export function WorkspaceClient({
                         )}
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent align="start" side="top" sideOffset={8} className="w-80 p-3 text-xs">
+                    <PopoverContent align="start" side="top" sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] p-3 text-xs">
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-0.5">
@@ -4605,7 +5524,7 @@ export function WorkspaceClient({
                   disabled={streaming || compactingContext}
                   onChange={(e) => setSelectedModel(e.target.value)}
                   title={selectedModel === AUTO_ROUTE_MODEL ? t('workspace.autoRouteOption') : selectedModel}
-                  className={cn(composerSelectClass, selectedModel === AUTO_ROUTE_MODEL ? 'w-24' : 'w-[138px] @[470px]:w-[152px]')}
+                  className={cn(composerSelectClass, selectedModel === AUTO_ROUTE_MODEL ? 'w-24' : 'w-[116px] @[420px]:w-[138px] @[470px]:w-[152px]')}
                 >
                   <option value={AUTO_ROUTE_MODEL}>{locale === 'zh-CN' ? '自动路由' : 'Auto route'}</option>
                   {(currentGrant?.allowed_models ?? ['gpt-4o-mini']).map((m) => (
@@ -4620,7 +5539,7 @@ export function WorkspaceClient({
                     value={selectedTaskTag}
                     onChange={(e) => setSelectedTaskTag(e.target.value)}
                     title={selectedTaskTag || t('workspace.taskTagDefault')}
-                    className={cn(composerSelectClass, 'w-24 @[380px]:w-28')}
+                    className={cn(composerSelectClass, 'w-20 @[380px]:w-28')}
                   >
                     <option value="">{t('workspace.taskTagDefault')}</option>
                     {catalogTaskTags.map((tag) => {
@@ -4658,7 +5577,7 @@ export function WorkspaceClient({
                         </span>
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent align="start" side="top" sideOffset={8} className="w-80 p-3 text-[11px]">
+                    <PopoverContent align="start" side="top" sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] p-3 text-[11px]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-muted-foreground">{t('workspace.routePreviewLabel')}</span>
                         {routePreview.matched ? (
@@ -4965,17 +5884,17 @@ export function WorkspaceClient({
         data-open={rightVisible}
         data-wide={rightCanvasExpanded}
         inert={!rightVisible}
-        style={{ '--resized-width': `${effectivePaneWidths.right}px` } as React.CSSProperties}
+        style={isDesktopLayout ? ({ '--resized-width': `${effectivePaneWidths.right}px` } as React.CSSProperties) : undefined}
         className={cn(
-          'workspace-sandbox @container absolute inset-0 z-30 flex h-full min-h-0 w-full flex-col overflow-hidden bg-background lg:static lg:z-auto lg:my-2 lg:mr-2 lg:h-auto lg:shrink-0 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-border/60',
+          'workspace-sandbox @container absolute inset-0 z-30 flex h-full min-h-0 w-full max-w-full flex-col overflow-hidden bg-background lg:static lg:z-auto lg:my-2 lg:mr-2 lg:h-auto lg:shrink-0 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-border/60',
           rightCanvasExpanded && 'lg:shadow-2xl lg:ring-border',
         )}
       >
         {(sandboxRequested || retainSandbox) && (
           <>
           {/* Single Unified Window Header (left-aligned calm segmented Tabs + narrow-width safe) */}
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-3">
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-2.5 sm:px-3">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -4983,8 +5902,8 @@ export function WorkspaceClient({
                 className="h-7 shrink-0 gap-1 px-2 text-[11px] lg:hidden"
                 onClick={() => setMobileActivePane('chat')}
               >
-                <MessageCircle className="size-3.5" />
-                <span>{locale === 'zh-CN' ? '对话' : 'Chat'}</span>
+                <ArrowLeft className="size-3.5" />
+                <span>{locale === 'zh-CN' ? '返回' : 'Back'}</span>
               </Button>
               {inspectorLayout.canMountSandbox && (
                 <span
@@ -5210,15 +6129,19 @@ export function WorkspaceClient({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="hidden size-7 text-muted-foreground hover:text-foreground lg:inline-flex"
+                className="inline-flex size-7 text-muted-foreground hover:text-foreground"
                 title={t('workspace.canvas.closePane')}
                 aria-label={t('workspace.canvas.closePane')}
                 onClick={() => {
-                  if (selectedSessionId) {
-                    userDismissedRightPaneSessionsRef.current.add(selectedSessionId);
+                  if (isDesktopLayout) {
+                    if (selectedSessionId) {
+                      userDismissedRightPaneSessionsRef.current.add(selectedSessionId);
+                    }
+                    setRightCanvasExpanded(false);
+                    setRightCanvasOpen(false);
+                  } else {
+                    setMobileActivePane('chat');
                   }
-                  setRightCanvasExpanded(false);
-                  setRightCanvasOpen(false);
                 }}
               >
                 <X className="size-3.5" />
@@ -5282,7 +6205,7 @@ export function WorkspaceClient({
                 agentStreaming={streaming}
                 onEnsureSession={() => createSessionOnDemand()}
                 onSandboxMutated={() => setSandboxRefreshKey((k) => k + 1)}
-                onSandboxError={(msg) => setBannerError(msg)}
+                onSandboxError={(msg) => toast.error(msg)}
                 onControlReleased={() => {
                   setHumanControlBlocked(false);
                   setBannerError(null);
@@ -5485,18 +6408,65 @@ export function WorkspaceClient({
         </DialogContent>
       </Dialog>
 
+      {/* Rename Session Dialog */}
+      <Dialog open={Boolean(renameTargetSessionId)} onOpenChange={(open) => !open && setRenameTargetSessionId(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{locale === 'zh-CN' ? '重命名会话' : 'Rename Conversation'}</DialogTitle>
+            <DialogDescription>
+              {locale === 'zh-CN'
+                ? '为当前会话设置自定义标题，留空则恢复默认标题。'
+                : 'Set a custom title for this conversation. Leave empty to restore the default title.'}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmRename} className="space-y-4">
+            <Input
+              value={renameDraftValue}
+              onChange={(e) => setRenameDraftValue(e.target.value)}
+              placeholder={locale === 'zh-CN' ? '输入会话名称…' : 'Enter conversation title…'}
+              maxLength={120}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRenameTargetSessionId(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit">{t('common.save')}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <CommandPaletteDialog
         open={commandPaletteOpen}
         onClose={() => setCommandPaletteOpen(false)}
         locale={locale}
         sessions={sessions
-          .filter((s) => !s.tombstone_digest)
-          .map((s) => ({
-            sessionId: s.session_id,
-            title: sessionTitles[s.session_id] || s.session_id,
-            messageCount: s.message_count,
+          .filter((s) => !s.tombstone_digest && s.state !== 'deleted' && s.status !== 'erased')
+          .map((s) => {
+            const pref = sessionPrefs[s.session_id];
+            const proj = pref?.projectId ? projectById.get(pref.projectId) : undefined;
+            return {
+              sessionId: s.session_id,
+              title: resolveDisplayTitle(s.session_id),
+              messageCount: s.message_count,
+              pinned: Boolean(pref?.pinned),
+              archived: Boolean(pref?.archived),
+              projectName: proj?.name,
+            };
+          })}
+        projects={projectsList
+          .filter((p) => p.state !== 'archived')
+          .map((p) => ({
+            projectId: p.project_id,
+            name: p.name,
+            description: p.description,
+            sessionCount: p.session_ids.length,
           }))}
         skills={entitledSkills}
+        hasActiveSession={Boolean(selectedSessionId && workspaceView === 'chat')}
+        currentSessionPinned={Boolean(selectedSessionId && sessionPrefs[selectedSessionId]?.pinned)}
+        currentSessionArchived={Boolean(selectedSessionId && sessionPrefs[selectedSessionId]?.archived)}
         canAccessAdmin={Boolean(
           (sessionInfo.platformPermissions?.length ?? 0) > 0 ||
             perms.has('agent:grant:write') ||
@@ -5505,14 +6475,22 @@ export function WorkspaceClient({
         )}
         activeAppId={activeAppId}
         onNewChat={() => {
+          if (streaming || compactingContext) return;
           switchWorkspaceView('chat');
           handleStartNewChat();
           setMobileActivePane('chat');
         }}
         onSelectSession={(sid) => {
+          if (streaming || compactingContext) return;
           blankDraftModeRef.current = false;
+          setActiveDraftProjectId('');
+          pendingProjectChatSeedRef.current = null;
           setSelectedSessionId(sid);
           switchWorkspaceView('chat');
+        }}
+        onSelectProject={(pid) => {
+          setSelectedProjectId(pid);
+          switchWorkspaceView('projects');
         }}
         onSelectSkill={(sk) => {
           switchWorkspaceView('chat');
@@ -5520,7 +6498,20 @@ export function WorkspaceClient({
           setTimeout(() => composerRef.current?.focus(), 0);
         }}
         onOpenWorkspaceView={(view) => {
+          if (view === 'projects') setSelectedProjectId('');
           switchWorkspaceView(view);
+        }}
+        onRenameCurrentSession={() => {
+          if (selectedSessionId) openRenameDialog(selectedSessionId);
+        }}
+        onTogglePinCurrentSession={() => {
+          if (selectedSessionId) handleTogglePinSession(selectedSessionId);
+        }}
+        onToggleArchiveCurrentSession={() => {
+          if (selectedSessionId) handleToggleArchiveSession(selectedSessionId);
+        }}
+        onToggleInspectorPanel={() => {
+          setRightCanvasOpen((v) => !v);
         }}
         onNavigate={(href) => {
           router.push(href);

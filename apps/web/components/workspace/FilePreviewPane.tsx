@@ -8,11 +8,6 @@ import {
   Copy,
   Download,
   Eye,
-  FileArchive,
-  FileCode2,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
   Loader2,
   Maximize2,
   Minimize2,
@@ -25,9 +20,11 @@ import { Button } from '@/components/ui/button';
 import { MarkdownMessage } from '@/components/workspace/MarkdownMessage';
 import { MonacoCodeView } from '@/components/workspace/MonacoCodeView';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { resolvePreviewDescriptor } from '@/lib/preview/api';
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   base64ToUint8Array,
@@ -71,20 +68,8 @@ interface FilePreviewPaneProps {
   leadingSlot?: React.ReactNode;
 }
 
-function FileKindIcon({ kind }: { kind: FilePreviewKind }) {
-  switch (kind) {
-    case 'image':
-    case 'svg':
-      return <FileImage className="size-3.5 shrink-0 text-sky-500" />;
-    case 'csv':
-      return <FileSpreadsheet className="size-3.5 shrink-0 text-emerald-500" />;
-    case 'pdf':
-      return <FileText className="size-3.5 shrink-0 text-rose-500" />;
-    case 'binary':
-      return <FileArchive className="size-3.5 shrink-0 text-amber-500" />;
-    default:
-      return <FileCode2 className="size-3.5 shrink-0 text-primary" />;
-  }
+function FileKindIcon({ kind, filename }: { kind: FilePreviewKind; filename?: string }) {
+  return <FileTypeIcon format={kind} filename={filename} className="size-4 shrink-0" />;
 }
 
 export function FilePreviewPane({
@@ -100,12 +85,14 @@ export function FilePreviewPane({
   borderless = false,
   leadingSlot,
 }: FilePreviewPaneProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [unifiedStatus, setUnifiedStatus] = useState<'idle' | 'loading' | 'ready' | 'error' | 'fallback'>(
     sessionId ? 'loading' : 'fallback',
   );
   const [unifiedDescriptor, setUnifiedDescriptor] = useState<PreviewDescriptor | null>(null);
   const [unifiedDeniedError, setUnifiedDeniedError] = useState<string | null>(null);
+  const [unifiedSwitching, setUnifiedSwitching] = useState(false);
+  const prevUnifiedSessionRef = React.useRef<string | undefined>(sessionId);
   const filename = useMemo(() => getFileBasename(file.path), [file.path]);
   const ext = useMemo(() => getFileExtension(file.path), [file.path]);
   const kind = useMemo(() => detectFilePreviewKind(file.path, file.is_text), [file.path, file.is_text]);
@@ -113,20 +100,31 @@ export function FilePreviewPane({
 
   // Prefer server-governed unified PreviewHost when sessionId is provided (handles PDF/Office/Media/CAS edit)
   useEffect(() => {
-    setUnifiedDescriptor(null);
+    const sessionChanged = prevUnifiedSessionRef.current !== sessionId;
+    prevUnifiedSessionRef.current = sessionId;
     setUnifiedDeniedError(null);
     if (!sessionId || !file.path) {
+      setUnifiedDescriptor(null);
+      setUnifiedSwitching(false);
       setUnifiedStatus('fallback');
       return;
     }
-    // NEW-P1-07: Never show legacy preview while unified authorization is in flight
-    setUnifiedStatus('loading');
-    const ctrl = new AbortController();
+    // Cross-session switch MUST clear previous descriptor immediately; within the same session,
+    // keep the current PreviewHost mounted under a subtle loading pill to prevent full-panel flash!
+    if (sessionChanged) {
+      setUnifiedDescriptor(null);
+      setUnifiedStatus('loading');
+      setUnifiedSwitching(false);
+    } else {
+      setUnifiedSwitching(true);
+    }
+    let cancelled = false;
     void resolvePreviewDescriptor(
       { kind: 'sandbox_file', session_id: sessionId, path: file.path },
-      { csrfToken, signal: ctrl.signal },
+      { csrfToken },
     ).then((res) => {
-      if (ctrl.signal.aborted) return;
+      if (cancelled) return;
+      setUnifiedSwitching(false);
       if (res.ok) {
         setUnifiedDescriptor(res.descriptor);
         setUnifiedDeniedError(null);
@@ -142,7 +140,9 @@ export function FilePreviewPane({
         setUnifiedStatus('error');
       }
     });
-    return () => ctrl.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId, file.path, file.size, csrfToken]);
 
   const isBinaryMediaKind = kind === 'image' || kind === 'pdf' || kind === 'binary';
@@ -262,9 +262,10 @@ export function FilePreviewPane({
     try {
       await navigator.clipboard.writeText(editing ? draft : textContent);
       setCopied(true);
+      toast.success(t('common.copied'));
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // clipboard unavailable
+      toast.error(locale === 'zh-CN' ? '无法访问剪贴板' : 'Clipboard unavailable');
     }
   };
 
@@ -303,24 +304,32 @@ export function FilePreviewPane({
 
   if (unifiedStatus === 'ready' && unifiedDescriptor) {
     return (
-      <PreviewHost
-        descriptor={unifiedDescriptor}
-        csrfToken={csrfToken}
-        tenantId={tenantId}
-        sessionId={sessionId}
-        onDescriptorUpdated={setUnifiedDescriptor}
-        onRefreshDescriptor={async () => {
-          if (!sessionId) return;
-          const res = await resolvePreviewDescriptor(
-            { kind: 'sandbox_file', session_id: sessionId, path: file.path },
-            { csrfToken },
-          );
-          if (res.ok) setUnifiedDescriptor(res.descriptor);
-        }}
-        onClose={onClose}
-        borderless={borderless}
-        leadingSlot={leadingSlot}
-      />
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {unifiedSwitching && (
+          <div className="pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-[10.5px] text-muted-foreground shadow-xs backdrop-blur-xs">
+            <Loader2 className="size-3 animate-spin" />
+            <span>{t('common.loading')}</span>
+          </div>
+        )}
+        <PreviewHost
+          descriptor={unifiedDescriptor}
+          csrfToken={csrfToken}
+          tenantId={tenantId}
+          sessionId={sessionId}
+          onDescriptorUpdated={setUnifiedDescriptor}
+          onRefreshDescriptor={async () => {
+            if (!sessionId) return;
+            const res = await resolvePreviewDescriptor(
+              { kind: 'sandbox_file', session_id: sessionId, path: file.path },
+              { csrfToken },
+            );
+            if (res.ok) setUnifiedDescriptor(res.descriptor);
+          }}
+          onClose={onClose}
+          borderless={borderless}
+          leadingSlot={leadingSlot}
+        />
+      </div>
     );
   }
 
@@ -337,7 +346,7 @@ export function FilePreviewPane({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-border/60 bg-muted/30 px-2.5 py-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           {leadingSlot}
-          <FileKindIcon kind={kind} />
+          <FileKindIcon kind={kind} filename={filename} />
           <span className="truncate font-mono text-[11px] font-medium text-foreground" title={file.path}>
             {filename}
           </span>
@@ -621,7 +630,7 @@ export function FilePreviewPane({
       ) : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <div className="flex size-10 items-center justify-center rounded-xl border bg-muted/60">
-            <FileKindIcon kind={kind} />
+            <FileKindIcon kind={kind} filename={filename} />
           </div>
           <div className="space-y-0.5">
             <div className="font-mono text-xs font-medium text-foreground">{filename}</div>

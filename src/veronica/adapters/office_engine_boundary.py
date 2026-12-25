@@ -283,6 +283,52 @@ def _pinned_http_get(
 
 # ── Pluggable Engine Adapter Interface ───────────────────────────────────────
 
+_COLLABORA_THEME_CSS_VARS: Dict[str, str] = {
+    'dark': (
+        '--color-background-darker=#09090b;'
+        '--color-background-dark=#111114;'
+        '--color-background-normal=#18181b;'
+        '--color-background-lighter=#27272a;'
+        '--color-main-text=#fafafa;'
+        '--color-text-darker=#f4f4f5;'
+        '--color-text-dark=#e4e4e7;'
+        '--color-text-lighter=#a1a1aa;'
+        '--color-border=#27272a;'
+        '--color-border-dark=#3f3f46;'
+        '--color-primary=#38bdf8;'
+        '--color-primary-dark=#0284c7;'
+        '--color-primary-text=#09090b;'
+        '--color-box-shadow=none;'
+        '--impress-color=#18181b;'
+        '--writer-color=#18181b;'
+        '--calc-color=#18181b;'
+        '--draw-color=#18181b;'
+    ),
+    'light': (
+        '--color-background-darker=#f4f4f5;'
+        '--color-background-dark=#fafafa;'
+        '--color-background-normal=#ffffff;'
+        '--color-background-lighter=#f4f4f5;'
+        '--color-main-text=#09090b;'
+        '--color-text-darker=#09090b;'
+        '--color-text-dark=#18181b;'
+        '--color-text-lighter=#71717a;'
+        '--color-border=#e4e4e7;'
+        '--color-border-dark=#d4d4d8;'
+        '--color-primary=#0f172a;'
+        '--color-primary-dark=#020617;'
+        '--color-primary-text=#ffffff;'
+        '--color-box-shadow=none;'
+        '--impress-color=#f4f4f5;'
+        '--writer-color=#f4f4f5;'
+        '--calc-color=#f4f4f5;'
+        '--draw-color=#f4f4f5;'
+    ),
+}
+_VALID_THEMES = frozenset(('dark', 'light'))
+_VALID_UI_MODES = frozenset(('compact', 'tabbed'))
+
+
 class OfficeEngineAdapter(Protocol):
     provider: str
 
@@ -396,12 +442,16 @@ class CollaboraWopiEngineAdapter:
         principal_label: str,
         secret_resolver: Callable[[Optional[str]], Optional[str]],
         strict_fail_closed: bool = False,
+        theme: str = 'dark',
+        ui_mode: str = 'compact',
     ) -> Dict[str, Any]:
         assert config.endpoint_url
         frame_origin = (config.public_frame_origin or config.endpoint_url).rstrip('/')
         wopi_src = f'{wopi_host_base_url.rstrip("/")}/v1/office/wopi/files/{urlparse.quote(session_id, safe="")}'
         effective_mode = mode if (mode != 'edit' or can_edit) else 'view'
         action_name = 'edit' if effective_mode == 'edit' else 'view'
+        safe_theme = theme if theme in _VALID_THEMES else 'dark'
+        safe_ui_mode = ui_mode if ui_mode in _VALID_UI_MODES else 'compact'
 
         actions = self._fetch_discovery_actions(config.endpoint_url, strict=strict_fail_closed)
         urlsrc = (
@@ -425,10 +475,19 @@ class CollaboraWopiEngineAdapter:
             'WOPISrc': wopi_src,
             'permission': 'edit' if effective_mode == 'edit' else 'readonly',
             'closebutton': '0',
+            'lang': 'zh-CN',
         }
         if effective_mode == 'present' and fmt in ('pptx', 'odp') and can_present:
             qs_params['presentation'] = '1'
         launch_url = f'{rebased}?{urlparse.urlencode(qs_params)}'
+
+        ui_defaults = (
+            f'UIMode={safe_ui_mode};'
+            f'TextRuler=false;'
+            f'PresentationStatusbar=false;'
+            f'SpreadsheetSidebar=false;'
+            f'DarkTheme={"true" if safe_theme == "dark" else "false"}'
+        )
 
         return {
             'engine_provider': self.provider,
@@ -442,6 +501,14 @@ class CollaboraWopiEngineAdapter:
             'readonly': effective_mode != 'edit',
             'supports_present': bool(can_present and fmt in ('pptx', 'odp')),
             'supports_edit': bool(can_edit),
+            'supports_theme': True,
+            'supports_compact_ui': True,
+            'theme': safe_theme,
+            'ui_mode': safe_ui_mode,
+            'form_fields': {
+                'ui_defaults': ui_defaults,
+                'css_variables': _COLLABORA_THEME_CSS_VARS[safe_theme],
+            },
             'config': None,
         }
 
@@ -816,6 +883,20 @@ class OfficeEngineSessionManager:
             return {'ok': False, 'provider': cfg.provider, 'error': 'unknown-office-engine-provider'}
         return adapter.probe_health(cfg)
 
+    def source_write_lock(self, tenant_id: str, source_key: str) -> threading.Lock:
+        """Return the shared per-source write mutex coordinating WOPI LOCK/PutFile and Native OOXML Patch."""
+        return self._source_write_lock(tenant_id, source_key)
+
+    def has_active_write_lock(self, tenant_id: str, source_key: str) -> bool:
+        """Return True if an external WOPI editor currently holds an unexpired write lock on `source_key`."""
+        now = time.time()
+        with self._lock:
+            row = self._db.execute(
+                'SELECT expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
+                (tenant_id, source_key),
+            ).fetchone()
+            return bool(row is not None and float(row['expires_at']) > now)
+
     def create_office_session(
         self,
         *,
@@ -824,6 +905,8 @@ class OfficeEngineSessionManager:
         descriptor_id: str,
         mode: str = 'view',
         wopi_host_base_url: Optional[str] = None,
+        theme: str = 'dark',
+        ui_mode: str = 'compact',
     ) -> Dict[str, Any]:
         """Issue a short-lived, single-file, mode-bound & provider-bound Boundary-4 Office session."""
         if mode not in OFFICE_SESSION_MODES:
@@ -911,27 +994,31 @@ class OfficeEngineSessionManager:
         src_key = str(row['source_key'])
         filename = str(doc['filename'])
 
-        launch = adapter.build_session_launch(
-            config=cfg,
-            session_id=sess_id,
-            access_token=raw_token,
-            access_token_ttl_ms=int(expires_at * 1000),
-            filename=filename,
-            fmt=fmt,
-            mode=mode,
-            can_edit=session_can_edit,
-            can_present=can_present,
-            can_download=can_download,
-            wopi_host_base_url=trusted_host,
-            principal_label=principal_id,
-            secret_resolver=lambda sid: self._resolve_logical_secret(
+        launch_kwargs: Dict[str, Any] = {
+            'config': cfg,
+            'session_id': sess_id,
+            'access_token': raw_token,
+            'access_token_ttl_ms': int(expires_at * 1000),
+            'filename': filename,
+            'fmt': fmt,
+            'mode': mode,
+            'can_edit': session_can_edit,
+            'can_present': can_present,
+            'can_download': can_download,
+            'wopi_host_base_url': trusted_host,
+            'principal_label': principal_id,
+            'secret_resolver': lambda sid: self._resolve_logical_secret(
                 tenant_id=tenant_id,
                 provider=cfg.provider,
                 logical_secret_id=sid,
                 endpoint_url=cfg.endpoint_url,
             ),
-            strict_fail_closed=(cfg.fallback_policy == 'fail_closed'),
-        )
+            'strict_fail_closed': (cfg.fallback_policy == 'fail_closed'),
+        }
+        if cfg.provider == 'collabora_wopi':
+            launch_kwargs['theme'] = theme if theme in _VALID_THEMES else 'dark'
+            launch_kwargs['ui_mode'] = ui_mode if ui_mode in _VALID_UI_MODES else 'compact'
+        launch = adapter.build_session_launch(**launch_kwargs)
 
         with self._lock:
             with self._db:

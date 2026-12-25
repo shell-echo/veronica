@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -259,7 +260,7 @@ export function SandboxInteractionPolicyCard({
     setServerData(res.data);
     setDraft(res.data.effective);
     setReason('');
-    setNotice(
+    toast.success(
       zh
         ? '沙箱交互策略已保存，下一次浏览器操作立即生效。'
         : 'Sandbox interaction policy saved. Takes effect immediately on the next browser action.',
@@ -290,7 +291,7 @@ export function SandboxInteractionPolicyCard({
     setServerData(res.data);
     setDraft(res.data.effective);
     setReason('');
-    setNotice(zh ? '已恢复继承租户默认交互策略。' : 'Reverted application to inherit tenant default policy.');
+    toast.success(zh ? '已恢复继承租户默认交互策略。' : 'Reverted application to inherit tenant default policy.');
   };
 
   const sourceBadge = (() => {

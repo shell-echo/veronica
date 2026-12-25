@@ -19,6 +19,11 @@ from veronica.adapters.sandbox_file_ops import prepare_request
 from veronica.adapters.tool_result_store import ToolResultRef, ToolResultStore
 from veronica.adapters.llm_provider_boundary import LlmToolDefinition
 from veronica.sandbox_contract import normalize_bounded_exec_output
+from veronica.tool_execution_guard import (
+    build_sandbox_constraint_guidance,
+    detect_disallowed_sandbox_command,
+    detect_sandbox_env_constraint_from_result,
+)
 from veronica.adapters.sandbox_boundary import (
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
@@ -107,12 +112,18 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
             description=(
                 'Execute a bounded shell command inside the session isolated container sandbox '
                 '(workspace root: /mnt/user-data/workspace, uploads: /mnt/user-data/uploads, '
-                'outputs: /mnt/user-data/outputs). Networking: containers remain NetworkMode=none; '
-                'when an operator-governed egress policy is attached, HTTP_PROXY/HTTPS_PROXY is '
-                'automatically injected so standard tools (curl, python3 urllib/requests, pip, node) '
-                'work transparently without manual socket flags. If neither HTTP_PROXY nor '
-                'SANDBOX_EGRESS_SOCKET is set (or a single connectivity check fails with DNS/no-route), '
-                'do not run repeated network/gateway probes—report the offline sandbox boundary concisely.'
+                'outputs: /mnt/user-data/outputs). Runtime boundary: containers run as a non-root '
+                'user with a read-only system root—NEVER install system packages or escalate privileges '
+                '(`sudo`, `apt-get install`, `dpkg -i`, `apk add`, `yum/dnf install`, `pacman -S`, '
+                '`systemctl`; read-only checks like `dpkg -l` or `which` are fine). Write only under '
+                '/mnt/user-data/workspace, /mnt/user-data/outputs, or /tmp, and use pre-installed tools '
+                'or user-space venv/pip --user when egress is enabled. '
+                'Networking: containers remain NetworkMode=none; when an operator-governed egress policy '
+                'is attached, HTTP_PROXY/HTTPS_PROXY is automatically injected so standard tools (curl, '
+                'python3 urllib/requests, pip, node) work transparently without manual socket flags. '
+                'If neither HTTP_PROXY nor SANDBOX_EGRESS_SOCKET is set (or a single connectivity check '
+                'fails with DNS/no-route), do not run repeated network/gateway probes—report the offline '
+                'sandbox boundary concisely.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
@@ -936,6 +947,16 @@ def build_autonomous_tool_dispatcher(
                     cmd = args.get('command')
                     if not isinstance(cmd, str) or not cmd.strip():
                         return _attach_replan_hint({'ok': False, 'error': 'sandbox-exec-empty-command'})
+                    disallowed = detect_disallowed_sandbox_command(cmd)
+                    if disallowed is not None:
+                        c_class, matched_tool = disallowed
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-nonroot-system-package-disallowed',
+                            'blocked_command': matched_tool,
+                            'constraint': c_class,
+                            'guidance': build_sandbox_constraint_guidance(c_class, matched_tool),
+                        })
                     cap = validate_sandbox_capability(args['capability']) if args.get('capability') else 'coding'
                     cwd = args.get('cwd')
                     timeout_sec = args.get('timeout_seconds', 30)
@@ -961,7 +982,7 @@ def build_autonomous_tool_dispatcher(
                             'error': normalized.get('error') or 'sandbox-exec-invalid-result',
                             'outcome': 'unknown',
                         })
-                    return _capture_command({
+                    exec_payload: Dict[str, Any] = {
                         'ok': normalized['ok'],
                         'exit_code': normalized['exit_code'],
                         'timed_out': normalized.get('timed_out', False),
@@ -971,7 +992,13 @@ def build_autonomous_tool_dispatcher(
                         'output_complete': normalized['output_complete'],
                         'retained_bytes': normalized['retained_bytes'],
                         'total_bytes': normalized['total_bytes'],
-                    }, bool(normalized['source_truncated'] or normalized['truncated']))
+                    }
+                    post_constraint = detect_sandbox_env_constraint_from_result('sandbox_exec', args, exec_payload)
+                    if post_constraint is not None:
+                        c_class, c_detail = post_constraint
+                        exec_payload['constraint'] = c_class
+                        exec_payload['guidance'] = build_sandbox_constraint_guidance(c_class, c_detail)
+                    return _capture_command(exec_payload, bool(normalized['source_truncated'] or normalized['truncated']))
 
                 if tool_name == 'sandbox_python':
                     code = args.get('code')

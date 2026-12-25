@@ -27,6 +27,7 @@ import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -50,10 +51,45 @@ from veronica.preview_formats import (
     parse_xlsx_workbook,
 )
 
-CONVERTER_VERSION = 'veronica-preview-worker-1.0'
+CONVERTER_VERSION = 'veronica-preview-worker-1.1'
 MAX_OUTPUT_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_OUTPUT_BYTES = 48 * 1024 * 1024
 DEFAULT_TASK_TIMEOUT_SECONDS = 25.0
+
+
+def _poppler_exact_crop_args(out_info: bytes, *, render_pages: int, dpi: int = 144) -> List[str]:
+    """Avoid Poppler ceil() 1px unpainted white overhang caused by LibreOffice EMU->mm->pt rounding.
+
+    For example, a 16:9 PPTX (12192000x6858000 EMU = 960x540 pt) exports from LibreOffice with
+    MediaBox 960.00945x540 pt and clip path 959.981 pt. At 144 DPI, pdftoppm uses ceil(1920.0189)=1921,
+    leaving column 1920 unpainted pure white. When all rendered pages share one unrotated size and
+    at least one axis has a sub-quarter-pixel positive overshoot (0 < frac < 0.25), clamp to exact
+    integer pixel dimensions.
+    """
+    if render_pages <= 0:
+        return []
+    sizes = re.findall(rb'^Page\s+\d+\s+size:\s*([0-9.]+)\s*x\s*([0-9.]+)\s*pts', out_info, re.M)
+    rots = re.findall(rb'^Page\s+\d+\s+rot:\s*(\d+)', out_info, re.M)
+    if len(sizes) < render_pages:
+        return []
+    unique_sizes = {(float(w), float(h)) for w, h in sizes[:render_pages]}
+    if len(unique_sizes) != 1:
+        return []
+    if rots and any(int(r) % 180 != 0 for r in rots[:render_pages]):
+        return []
+    w_pt, h_pt = next(iter(unique_sizes))
+    scale = dpi / 72.0
+    px_w = w_pt * scale
+    px_h = h_pt * scale
+    frac_w = px_w - math.floor(px_w)
+    frac_h = px_h - math.floor(px_h)
+    overhang_w = 1e-4 < frac_w < 0.25
+    overhang_h = 1e-4 < frac_h < 0.25
+    if not (overhang_w or overhang_h):
+        return []
+    target_w = max(1, int(math.floor(px_w) if overhang_w else math.ceil(px_w)))
+    target_h = max(1, int(math.floor(px_h) if overhang_h else math.ceil(px_h)))
+    return ['-x', '0', '-y', '0', '-W', str(target_w), '-H', str(target_h)]
 
 
 def _find_binary(names: Tuple[str, ...]) -> Optional[str]:
@@ -70,6 +106,7 @@ def probe_host_converter_capabilities() -> Dict[str, Any]:
     pdfinfo = _find_binary(('pdfinfo',))
     ffprobe = _find_binary(('ffprobe',))
     ffmpeg = _find_binary(('ffmpeg',))
+    macos_swift = _find_binary(('swift',)) if sys.platform == 'darwin' else None
     full_office = bool(soffice and pdftoppm and pdfinfo)
     full_pdf = bool(pdftoppm and pdfinfo)
     full_media = bool(ffprobe)
@@ -82,6 +119,7 @@ def probe_host_converter_capabilities() -> Dict[str, Any]:
             'pdfinfo': bool(pdfinfo),
             'ffprobe': bool(ffprobe),
             'ffmpeg': bool(ffmpeg),
+            'macos_pdfkit': bool(macos_swift),
         },
         'paths': {
             'soffice': soffice,
@@ -89,15 +127,16 @@ def probe_host_converter_capabilities() -> Dict[str, Any]:
             'pdfinfo': pdfinfo,
             'ffprobe': ffprobe,
             'ffmpeg': ffmpeg,
+            'macos_swift': macos_swift,
         },
     }
 
 
-def _apply_child_rlimits(cpu_seconds: int = 20, max_mem_mb: int = 768) -> None:
+def _apply_child_rlimits(cpu_seconds: int = 20, max_mem_mb: int = 1536) -> None:
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (512, 512))
         if sys.platform.startswith('linux'):
             mem_bytes = max_mem_mb * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
@@ -184,8 +223,20 @@ class IsolatedLocalConversionWorker:
             # P0-13: Never probe host binaries when forced into minimal_local mode
             self._caps = {
                 'capability_mode': 'minimal_local',
-                'tools': {'libreoffice': False, 'pdftoppm': False, 'ffprobe': False, 'ffmpeg': False},
-                'paths': {'libreoffice': None, 'pdftoppm': None, 'ffprobe': None, 'ffmpeg': None},
+                'tools': {
+                    'libreoffice': False,
+                    'pdftoppm': False,
+                    'ffprobe': False,
+                    'ffmpeg': False,
+                    'macos_pdfkit': False,
+                },
+                'paths': {
+                    'libreoffice': None,
+                    'pdftoppm': None,
+                    'ffprobe': None,
+                    'ffmpeg': None,
+                    'macos_swift': None,
+                },
             }
         else:
             self._caps = probe_host_converter_capabilities()
@@ -327,7 +378,7 @@ class IsolatedLocalConversionWorker:
                 'degraded_reason': 'libreoffice-poppler-unavailable-text-outline-only',
             }
 
-        # PDF: Always treat as untrusted; render to bounded raster pages if Poppler available
+        # PDF: Always treat as untrusted; render to bounded raster pages if Poppler or macOS PDFKit is available
         if detected_format == 'pdf':
             pdftoppm = self._caps['paths'].get('pdftoppm')
             pdfinfo = self._caps['paths'].get('pdfinfo')
@@ -341,6 +392,17 @@ class IsolatedLocalConversionWorker:
                 )
                 rendered['input_sha256'] = input_sha
                 return rendered
+            macos_swift = self._caps['paths'].get('macos_swift')
+            if macos_swift and sys.platform == 'darwin':
+                rendered = self._render_pdf_via_macos_pdfkit(
+                    data=data,
+                    swift_bin=macos_swift,
+                    max_pages=max_pages,
+                    cancel_event=cancel_event,
+                )
+                if rendered.get('ok'):
+                    rendered['input_sha256'] = input_sha
+                    return rendered
             return {
                 'ok': True,
                 'converter_id': 'stdlib-pdf-metadata',
@@ -455,7 +517,7 @@ class IsolatedLocalConversionWorker:
             pdf_file = root / 'doc.pdf'
             pdf_file.write_bytes(data)
             rc_info, out_info, _ = run_isolated_command(
-                [pdfinfo, str(pdf_file)],
+                [pdfinfo, '-f', '1', '-l', str(max_pages), str(pdf_file)],
                 cwd=root,
                 task_home=root,
                 timeout_seconds=min(10.0, self._timeout),
@@ -470,8 +532,9 @@ class IsolatedLocalConversionWorker:
             if total_pages <= 0:
                 return {'ok': False, 'error': 'pdf-empty-pages', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
             render_pages = min(total_pages, max_pages)
+            crop_args = _poppler_exact_crop_args(out_info, render_pages=render_pages, dpi=144)
             rc_ppm, _, _ = run_isolated_command(
-                [pdftoppm, '-png', '-r', '144', '-f', '1', '-l', str(render_pages), str(pdf_file), str(root / 'page')],
+                [pdftoppm, '-png', '-r', '144', *crop_args, '-f', '1', '-l', str(render_pages), str(pdf_file), str(root / 'page')],
                 cwd=root,
                 task_home=root,
                 timeout_seconds=self._timeout,
@@ -481,6 +544,119 @@ class IsolatedLocalConversionWorker:
                 return {'ok': False, 'error': 'pdftoppm-failed', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
 
             # Exit code 0 is only an observation: validate every emitted page image independently
+            page_files = sorted(root.glob('page-*.png'))
+            if len(page_files) != render_pages:
+                return {'ok': False, 'error': 'pdf-render-page-count-mismatch', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
+            rendered_pages: List[Dict[str, Any]] = []
+            total_out = 0
+            for idx, pf in enumerate(page_files, 1):
+                if pf.is_symlink():
+                    return {'ok': False, 'error': 'pdf-render-symlink-output'}
+                raw_png = pf.read_bytes()
+                if len(raw_png) > MAX_OUTPUT_IMAGE_BYTES:
+                    return {'ok': False, 'error': 'pdf-render-page-too-large'}
+                total_out += len(raw_png)
+                if total_out > MAX_TOTAL_OUTPUT_BYTES:
+                    return {'ok': False, 'error': 'pdf-render-total-output-budget-exceeded'}
+                mime, img_meta, img_err = inspect_image_header(raw_png)
+                if mime != 'image/png' or img_err is not None:
+                    return {'ok': False, 'error': 'pdf-render-invalid-png-output'}
+                rendered_pages.append({
+                    'page': idx,
+                    'mime_type': 'image/png',
+                    'width': img_meta.get('width', 0),
+                    'height': img_meta.get('height', 0),
+                    'sha256': hashlib.sha256(raw_png).hexdigest(),
+                    'data_base64': base64.b64encode(raw_png).decode('ascii'),
+                })
+            return {
+                'ok': True,
+                'converter_id': converter_id,
+                'converter_version': CONVERTER_VERSION,
+                'capability_mode': 'isolated_full',
+                'page_count': total_pages,
+                'rendered_pages': rendered_pages,
+                'truncated_pages': total_pages > render_pages,
+                'degraded_reason': None,
+            }
+
+    def _render_pdf_via_macos_pdfkit(
+        self,
+        *,
+        data: bytes,
+        swift_bin: str,
+        max_pages: int,
+        cancel_event: Optional[threading.Event],
+        converter_id: str = 'isolated-macos-pdfkit',
+    ) -> Dict[str, Any]:
+        """Isolated macOS PDFKit rasterizer fallback when Poppler is unavailable on Darwin hosts."""
+        swift_script = (
+            'import Foundation\n'
+            'import PDFKit\n'
+            'import CoreGraphics\n'
+            'import ImageIO\n'
+            'let args = CommandLine.arguments\n'
+            'guard args.count >= 4, let maxPages = Int(args[3]), maxPages > 0 else { exit(2) }\n'
+            'let inURL = URL(fileURLWithPath: args[1])\n'
+            'let outDir = URL(fileURLWithPath: args[2], isDirectory: true)\n'
+            'guard let doc = PDFDocument(url: inURL) else { exit(3) }\n'
+            'let total = doc.pageCount\n'
+            'guard total > 0 else { exit(4) }\n'
+            'print("PAGES:\\(total)")\n'
+            'let renderCount = min(total, maxPages)\n'
+            'let scale: CGFloat = 2.0\n'
+            'let colorSpace = CGColorSpaceCreateDeviceRGB()\n'
+            'let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue\n'
+            'for i in 0..<renderCount {\n'
+            '  guard let page = doc.page(at: i) else { exit(5) }\n'
+            '  let box = page.bounds(for: .mediaBox)\n'
+            '  let w = max(1, min(3200, Int(ceil(box.width * scale))))\n'
+            '  let h = max(1, min(4800, Int(ceil(box.height * scale))))\n'
+            '  guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: bitmapInfo) else { exit(6) }\n'
+            '  ctx.setFillColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0)\n'
+            '  ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))\n'
+            '  ctx.scaleBy(x: CGFloat(w) / max(1.0, box.width), y: CGFloat(h) / max(1.0, box.height))\n'
+            '  ctx.translateBy(x: -box.origin.x, y: -box.origin.y)\n'
+            '  page.draw(with: .mediaBox, to: ctx)\n'
+            '  guard let img = ctx.makeImage() else { exit(7) }\n'
+            '  let outURL = outDir.appendingPathComponent(String(format: "page-%04d.png", i + 1))\n'
+            '  guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, "public.png" as CFString, 1, nil) else { exit(8) }\n'
+            '  CGImageDestinationAddImage(dest, img, nil)\n'
+            '  if !CGImageDestinationFinalize(dest) { exit(9) }\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory(prefix='veronica_pdfkit_') as tmp:
+            root = Path(tmp)
+            pdf_file = root / 'doc.pdf'
+            pdf_file.write_bytes(data)
+            script_file = root / 'raster.swift'
+            script_file.write_text(swift_script, encoding='utf-8')
+            mod_cache = root / 'modcache'
+            mod_cache.mkdir(mode=0o700)
+            rc, out, _ = run_isolated_command(
+                [
+                    swift_bin,
+                    '-module-cache-path',
+                    str(mod_cache),
+                    str(script_file),
+                    str(pdf_file),
+                    str(root),
+                    str(max_pages),
+                ],
+                cwd=root,
+                task_home=root,
+                timeout_seconds=self._timeout,
+                cancel_event=cancel_event,
+            )
+            if rc != 0:
+                return {'ok': False, 'error': 'macos-pdfkit-failed', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
+            m = re.search(rb'^PAGES:(\d+)', out, re.M)
+            if not m:
+                return {'ok': False, 'error': 'macos-pdfkit-page-count-missing', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
+            total_pages = int(m.group(1))
+            if total_pages <= 0:
+                return {'ok': False, 'error': 'pdf-empty-pages', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}
+            render_pages = min(total_pages, max_pages)
             page_files = sorted(root.glob('page-*.png'))
             if len(page_files) != render_pages:
                 return {'ok': False, 'error': 'pdf-render-page-count-mismatch', 'converter_id': converter_id, 'converter_version': CONVERTER_VERSION}

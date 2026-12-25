@@ -244,6 +244,61 @@ class PreviewOfficeContractAndFormatTests(unittest.TestCase):
         self.assertEqual(outcome, 'failed')
         self.assertIn('pdf', reason)
 
+    def test_macos_pdfkit_isolated_rasterization_and_force_minimal_guard(self) -> None:
+        import shutil
+        import sys
+        from veronica.preview_worker_service import IsolatedLocalConversionWorker
+
+        # Valid 1-page minimal PDF with real cross-reference table & MediaBox
+        minimal_valid_pdf = (
+            b'%PDF-1.4\n'
+            b'1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n'
+            b'2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n'
+            b'3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\n'
+            b'xref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n'
+            b'trailer << /Size 4 /Root 1 0 R >>\nstartxref\n183\n%%EOF\n'
+        )
+        # force_minimal=True MUST never invoke host binaries (P0-13)
+        w_min = IsolatedLocalConversionWorker(force_minimal=True)
+        res_min = w_min.probe_and_convert(
+            tenant_id='t1',
+            session_id='s1',
+            job_id='j_min',
+            attempt=1,
+            source_version='v1',
+            policy_version=1,
+            filename='sample.pdf',
+            data=minimal_valid_pdf,
+            detected_format='pdf',
+            max_pages=5,
+        )
+        self.assertTrue(res_min['ok'])
+        self.assertEqual(res_min['converter_id'], 'stdlib-pdf-metadata')
+        self.assertEqual(res_min['rendered_pages'], [])
+
+        if sys.platform == 'darwin' and shutil.which('swift'):
+            w_darwin = IsolatedLocalConversionWorker(force_minimal=False)
+            res = w_darwin.probe_and_convert(
+                tenant_id='t1',
+                session_id='s1',
+                job_id='j_pdfkit',
+                attempt=1,
+                source_version='v1',
+                policy_version=1,
+                filename='sample.pdf',
+                data=minimal_valid_pdf,
+                detected_format='pdf',
+                max_pages=5,
+            )
+            self.assertTrue(res['ok'])
+            self.assertIn(res['converter_id'], ('isolated-poppler', 'isolated-macos-pdfkit'))
+            self.assertEqual(res['page_count'], 1)
+            self.assertEqual(len(res['rendered_pages']), 1)
+            self.assertEqual(res['rendered_pages'][0]['mime_type'], 'image/png')
+            self.assertGreater(res['rendered_pages'][0]['width'], 0)
+            self.assertGreater(res['rendered_pages'][0]['height'], 0)
+            self.assertIsNone(res['degraded_reason'])
+
 
 class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -1010,6 +1065,50 @@ class OfficeProtocolHttpAndAsgiTransportTests(unittest.TestCase):
                     srv.server_close()
             finally:
                 rt.close()
+
+    def test_poppler_exact_crop_args_removes_libreoffice_1px_overhang(self) -> None:
+        from veronica.preview_worker_service import _poppler_exact_crop_args
+
+        # 16:9 PPTX exported by LibreOffice: 960.009 x 540 pts -> 1920.018 x 1080 px at 144 DPI
+        lo_info = (
+            b'Pages:           2\n'
+            b'Page    1 size:  960.009 x 540 pts\n'
+            b'Page    1 rot:   0\n'
+            b'Page    2 size:  960.009 x 540 pts\n'
+            b'Page    2 rot:   0\n'
+        )
+        self.assertEqual(
+            _poppler_exact_crop_args(lo_info, render_pages=2, dpi=144),
+            ['-x', '0', '-y', '0', '-W', '1920', '-H', '1080'],
+        )
+
+        # Exact integer A4 PDF -> untouched
+        a4_info = (
+            b'Pages:           2\n'
+            b'Page    1 size:  595 x 842 pts (A4)\n'
+            b'Page    1 rot:   0\n'
+            b'Page    2 size:  595 x 842 pts (A4)\n'
+            b'Page    2 rot:   0\n'
+        )
+        self.assertEqual(_poppler_exact_crop_args(a4_info, render_pages=2, dpi=144), [])
+
+        # Mixed page sizes -> never mis-crop
+        mixed_info = (
+            b'Pages:           2\n'
+            b'Page    1 size:  960.009 x 540 pts\n'
+            b'Page    1 rot:   0\n'
+            b'Page    2 size:  595 x 842 pts\n'
+            b'Page    2 rot:   0\n'
+        )
+        self.assertEqual(_poppler_exact_crop_args(mixed_info, render_pages=2, dpi=144), [])
+
+        # Rotated page -> never mis-crop
+        rot_info = (
+            b'Pages:           1\n'
+            b'Page    1 size:  960.009 x 540 pts\n'
+            b'Page    1 rot:   90\n'
+        )
+        self.assertEqual(_poppler_exact_crop_args(rot_info, render_pages=1, dpi=144), [])
 
 
 if __name__ == '__main__':

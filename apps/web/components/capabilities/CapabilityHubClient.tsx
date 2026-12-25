@@ -26,6 +26,7 @@ import { resolveLocalizedText, type SkillCategory } from '@/plugins/registry';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -400,7 +401,11 @@ export function CapabilityHubClient({
               body: { expected_generation: item.generation, reason: 'quick toggle disable in capability hub' },
             },
           );
-          if (!res.ok) setError(res.error || t('capabilities.editor.actionFailed'));
+          if (!res.ok) {
+            toast.error(res.error || t('capabilities.editor.actionFailed'));
+            return;
+          }
+          toast.success(t('capabilities.editor.disabledNotice'));
         } else {
           const targetRev = item.activeRevisionId ?? item.latestRevisionId;
           const res = await apiJson(
@@ -415,7 +420,11 @@ export function CapabilityHubClient({
               },
             },
           );
-          if (!res.ok) setError(res.error || t('capabilities.editor.publishFailed'));
+          if (!res.ok) {
+            toast.error(res.error || t('capabilities.editor.publishFailed'));
+            return;
+          }
+          toast.success(t('capabilities.editor.publishedNotice', { rev: targetRev }));
         }
         await loadCatalog();
         onCatalogMutated?.();
@@ -598,7 +607,7 @@ export function CapabilityHubClient({
   ];
 
   const mainContent = (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 py-6 sm:px-8">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-3.5 py-4 sm:gap-6 sm:px-8 sm:py-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
@@ -662,8 +671,8 @@ export function CapabilityHubClient({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+              <div className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-1.5">
                 {(
                   [
                     ['all', t('capabilities.filter.all')],
@@ -679,7 +688,7 @@ export function CapabilityHubClient({
                     size="xs"
                     variant={statusFilter === key ? 'secondary' : 'ghost'}
                     onClick={() => setStatusFilter(key)}
-                    className="h-7 text-xs"
+                    className="h-7 shrink-0 whitespace-nowrap text-xs"
                   >
                     {label}
                   </Button>
@@ -781,16 +790,16 @@ export function CapabilityHubClient({
                             setSelectedDetail({ kind: 'tool', item: tool });
                           }
                         }}
-                        className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-semibold">{tool.name}</div>
-                            <div className="font-mono text-[11px] text-muted-foreground">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold">{tool.name}</div>
+                            <div className="truncate font-mono text-[11px] text-muted-foreground">
                               {tool.id} {tool.version ? `· v${tool.version}` : ''}
                             </div>
                           </div>
-                          <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass(tool.catalog_state))}>
+                          <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(tool.catalog_state))}>
                             {stateLabel(tool.catalog_state)}
                           </Badge>
                         </div>
@@ -1035,15 +1044,15 @@ export function CapabilityHubClient({
                             setEditorState({ open: true, kind: 'skill', resourceId: sk.resourceId });
                           }
                         }}
-                        className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
                                 {vis.icon}
                               </span>
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-semibold">
                                   {sk.spec ? resolveLocalizedText(sk.spec.display_name, locale) : sk.resourceId}
                                 </div>
@@ -1215,15 +1224,15 @@ export function CapabilityHubClient({
                             setSelectedDetail({ kind: 'ui_skill', item: sk });
                           }
                         }}
-                        className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
                                 {vis.icon}
                               </span>
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-semibold">{resolveLocalizedText(sk.name, locale)}</div>
                                 <div className="truncate font-mono text-[11px] text-muted-foreground">{sk.slashCommand}</div>
                               </div>
@@ -1321,14 +1330,14 @@ export function CapabilityHubClient({
                             setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId });
                           }
                         }}
-                        className="flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex min-w-0 cursor-pointer flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
                             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
                               <Puzzle className="size-4" />
                             </span>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div className="truncate text-sm font-semibold">
                                 {ext.spec ? resolveLocalizedText(ext.spec.display_name, locale) : ext.resourceId}
                               </div>
@@ -1411,14 +1420,14 @@ export function CapabilityHubClient({
                               setSelectedDetail({ kind: 'extension', item: entry });
                             }
                           }}
-                          className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                          className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="text-sm font-semibold">{pl.name}</div>
-                              <div className="font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-semibold">{pl.name}</div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">{pl.id}</div>
                             </div>
-                            <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass('discoverable'))}>
+                            <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass('discoverable'))}>
                               {stateLabel('discoverable')}
                             </Badge>
                           </div>
@@ -1478,23 +1487,23 @@ export function CapabilityHubClient({
 
   if (embedded) {
     return (
-      <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border/60 px-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-2.5 sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             {headerLeading}
-            <Separator orientation="vertical" className="h-4" />
-            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="shrink-0">{t('shell.nav.workspace')}</span>
-              <span aria-hidden="true" className="text-border">/</span>
-              <span className="truncate font-medium text-foreground/90">{t('capabilities.title')}</span>
+            <Separator orientation="vertical" className="h-4 shrink-0" />
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="hidden shrink-0 sm:inline">{t('shell.nav.workspace')}</span>
+              <span aria-hidden="true" className="hidden text-border sm:inline">/</span>
+              <span className="min-w-0 truncate font-medium text-foreground/90">{t('capabilities.title')}</span>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {(availableApps.length > 0 || selectedAppId) && (
               <NativeSelect
                 value={selectedAppId}
                 onChange={(e) => setSelectedAppId(e.target.value)}
-                className="h-7 w-44 text-xs"
+                className="h-7 w-36 max-w-[44vw] text-xs sm:w-44"
               >
                 <option value="">{t('capabilities.appScopeAll')}</option>
                 {availableApps.map((app) => (
@@ -1513,14 +1522,16 @@ export function CapabilityHubClient({
               size="xs"
               onClick={() => void loadCatalog()}
               disabled={loading}
-              className="h-7 gap-1.5 px-2.5 text-xs"
+              aria-label={t('common.refresh')}
+              title={t('common.refresh')}
+              className="h-7 gap-1.5 px-2 text-xs sm:px-2.5"
             >
               <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-              <span>{t('common.refresh')}</span>
+              <span className="hidden sm:inline">{t('common.refresh')}</span>
             </Button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">{mainContent}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{mainContent}</div>
       </div>
     );
   }

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
-from typing import Any, Deque, Dict, Optional, Tuple
+from typing import Any, Deque, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 
@@ -51,6 +51,565 @@ _BROWSER_ERROR_STATUS_PATTERNS: Tuple[Tuple[re.Pattern, str], ...] = (
     (re.compile(r'(?i)\b(?:http\s+)?404\b'), 'http-404-not-found'),
     (re.compile(r'(?i)\b(?:access\s+denied|request\s+blocked|permission\s+denied)\b|访问受限'), 'access-blocked'),
 )
+
+# Linear O(n) shell lexer & case-sensitive argv classifier for mutating root/system-package
+# commands (zero catastrophic backtracking; never blocks read-only queries like `dpkg -l`,
+# `rpm -qi`, `pacman -Ss`, `apt-get -s`, `sudo-helper`, comments, or quoted heredoc bodies).
+_MAX_SHELL_INSPECT_CHARS = 65_536
+_ENV_ASSIGN_TOKEN_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*=')
+_SHELL_WRAPPER_CMDS = frozenset(('env', 'command', 'exec', 'nohup', 'nice', 'time', 'builtin'))
+
+_APT_MUTATING_SUBCMDS = frozenset((
+    'update', 'upgrade', 'dist-upgrade', 'full-upgrade',
+    'install', 'reinstall', 'remove', 'purge', 'autoremove', 'build-dep',
+))
+_APT_SIMULATE_FLAGS = frozenset(('-s', '--simulate', '--just-print', '--dry-run', '--recon', '--no-act', '-h', '--help', '-v', '--version'))
+_APT_VALUE_FLAGS = frozenset(('-o', '-c', '-t', '--option', '--config-file', '--target-release', '--default-release'))
+
+_APK_MUTATING_SUBCMDS = frozenset(('add', 'del', 'update', 'upgrade', 'fix'))
+_APK_SIMULATE_FLAGS = frozenset(('-s', '--simulate', '-h', '--help', '-V', '--version'))
+
+_YUM_MUTATING_SUBCMDS = frozenset(('install', 'reinstall', 'update', 'upgrade', 'remove', 'erase', 'groupinstall', 'localinstall', 'downgrade'))
+_ZYPPER_MUTATING_SUBCMDS = frozenset(('in', 'install', 'rm', 'remove', 'up', 'update', 'dup', 'dist-upgrade'))
+_BREW_MUTATING_SUBCMDS = frozenset(('install', 'reinstall', 'upgrade', 'uninstall', 'remove'))
+_SVC_MUTATING_SUBCMDS = frozenset(('start', 'stop', 'restart', 'reload', 'enable', 'disable'))
+
+_NONROOT_PKG_STDERR_RE = re.compile(
+    r'(?i)(?:'
+    r'are you root\?'
+    r'|could not open lock file\s+/var/lib/(?:dpkg|apt)'
+    r'|unable to lock the administration directory'
+    r'|must be root'
+    r'|sudo:\s*(?:command not found|not found|effective uid is not 0|a password is required)'
+    r'|permission denied.*\b(?:/var/lib/dpkg|/var/cache/apt|/etc/apt|/usr/local|/usr/bin|/lib/apk|/var/cache/apk)\b'
+    r'|read-only file system'
+    r'|operation not permitted.*\b(?:/var/lib/dpkg|/var/cache/apt|/etc/apt|/usr/|/lib/apk|/sys/|/proc/)\b'
+    r')'
+)
+
+_OFFLINE_PKG_STDERR_RE = re.compile(
+    r'(?i)(?:'
+    r'temporary failure in name resolution'
+    r'|failed to establish a new connection'
+    r'|newconnectionerror'
+    r'|proxyerror'
+    r'|network is unreachable'
+    r'|connection refused'
+    r'|enotfound\s+registry\.npmjs\.org'
+    r'|eai_again'
+    r')'
+)
+
+
+def _extract_command_substitutions(text: str) -> Tuple[str, ...]:
+    """Extract inner bodies of top-level `$(...)` outside single quotes in linear time."""
+    out = []
+    i = 0
+    n = len(text)
+    in_single = False
+    in_double = False
+    escaped = False
+    while i < n:
+        ch = text[i]
+        if escaped:
+            escaped = False
+            i += 1
+            continue
+        if ch == '\\' and not in_single:
+            escaped = True
+            i += 1
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+            i += 1
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+            i += 1
+            continue
+        if not in_single and ch == '$' and i + 1 < n and text[i + 1] == '(':
+            start = i + 2
+            depth = 1
+            j = start
+            sub_s = False
+            sub_d = False
+            sub_esc = False
+            while j < n and depth > 0:
+                c = text[j]
+                if sub_esc:
+                    sub_esc = False
+                elif c == '\\' and not sub_s:
+                    sub_esc = True
+                elif c == "'" and not sub_d:
+                    sub_s = not sub_s
+                elif c == '"' and not sub_s:
+                    sub_d = not sub_d
+                elif not sub_s and not sub_d:
+                    if c == '(':
+                        depth += 1
+                    elif c == ')':
+                        depth -= 1
+                j += 1
+            if depth == 0:
+                out.append(text[start:j - 1])
+                i = j
+                continue
+        i += 1
+    return tuple(out)
+
+
+def _tokenize_shell_commands(command: str) -> Tuple[Tuple[str, ...], ...]:
+    """Tokenize a shell script into argv tuples in strict O(n) time.
+
+    - Splits ONLY on real POSIX newlines (`\\n`, never Unicode U+2028) and shell operators
+      (`;`, `&&`, `||`, `|`, `&`).
+    - Properly skips comments (`# ...` at token start outside quotes).
+    - Tracks queued heredocs (`<<EOF`, `<<- 'EOF'`) AFTER quote awareness so quoted `<<EOF`
+      is ignored, quoted heredoc bodies are skipped, and unquoted heredoc bodies still have
+      `$(...)` command substitutions inspected.
+    """
+    if not isinstance(command, str) or not command.strip():
+        return ()
+    text = command[:_MAX_SHELL_INSPECT_CHARS].replace('\r\n', '\n')
+    n = len(text)
+    i = 0
+
+    commands: List[Tuple[str, ...]] = []
+    cur_tokens: List[str] = []
+    cur_buf: List[str] = []
+    token_started = False
+    in_single = False
+    in_double = False
+    pending_heredocs: List[Tuple[str, bool, bool]] = []  # (delim, strip_tabs, quoted)
+    expecting_heredoc_delim = False
+    heredoc_strip_tabs = False
+    heredoc_quoted = False
+    sub_bodies: List[str] = []
+
+    def _flush_token() -> None:
+        nonlocal token_started, expecting_heredoc_delim, heredoc_strip_tabs, heredoc_quoted
+        if not token_started:
+            return
+        tok = ''.join(cur_buf)
+        cur_buf.clear()
+        token_started = False
+        if expecting_heredoc_delim:
+            if tok:
+                pending_heredocs.append((tok, heredoc_strip_tabs, heredoc_quoted))
+            expecting_heredoc_delim = False
+            heredoc_strip_tabs = False
+            heredoc_quoted = False
+        else:
+            cur_tokens.append(tok)
+
+    def _flush_cmd() -> None:
+        _flush_token()
+        if cur_tokens:
+            commands.append(tuple(cur_tokens))
+            cur_tokens.clear()
+
+    def _consume_heredocs(pos: int) -> int:
+        nonlocal pending_heredocs
+        if not pending_heredocs:
+            return pos
+        queue = list(pending_heredocs)
+        pending_heredocs = []
+        for delim, strip_tabs, quoted in queue:
+            body_lines: List[str] = []
+            while pos < n:
+                nl = text.find('\n', pos)
+                if nl == -1:
+                    line = text[pos:]
+                    pos = n
+                else:
+                    line = text[pos:nl]
+                    pos = nl + 1
+                cmp_line = line.lstrip('\t') if strip_tabs else line
+                if cmp_line == delim:
+                    break
+                if not quoted:
+                    body_lines.append(line)
+            if not quoted and body_lines:
+                sub_bodies.extend(_extract_command_substitutions('\n'.join(body_lines)))
+        return pos
+
+    while i < n:
+        ch = text[i]
+        if in_single:
+            if ch == "'":
+                in_single = False
+            else:
+                cur_buf.append(ch)
+            i += 1
+            continue
+        if in_double:
+            if ch == '\\' and i + 1 < n and text[i + 1] in ('"', '\\', '$', '`', '\n'):
+                if text[i + 1] != '\n':
+                    cur_buf.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+                i += 1
+                continue
+            if ch == '$' and i + 1 < n and text[i + 1] == '(':
+                # Record $(...) inside double quotes too
+                subs = _extract_command_substitutions(text[i:])
+                if subs:
+                    sub_bodies.append(subs[0])
+            cur_buf.append(ch)
+            i += 1
+            continue
+
+        # Outside quotes
+        if ch == '\\' and i + 1 < n:
+            if text[i + 1] == '\n':
+                i += 2
+                continue
+            token_started = True
+            if expecting_heredoc_delim:
+                heredoc_quoted = True
+            cur_buf.append(text[i + 1])
+            i += 2
+            continue
+        if ch == "'":
+            in_single = True
+            token_started = True
+            if expecting_heredoc_delim:
+                heredoc_quoted = True
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            token_started = True
+            if expecting_heredoc_delim:
+                heredoc_quoted = True
+            i += 1
+            continue
+        if ch == '#' and not token_started:
+            nl = text.find('\n', i)
+            if nl == -1:
+                break
+            i = nl
+            continue
+        if ch == '$' and i + 1 < n and text[i + 1] == '(':
+            # Extract command substitution body and advance past matching ')'
+            start = i + 2
+            depth = 1
+            j = start
+            s_q = False
+            d_q = False
+            esc = False
+            while j < n and depth > 0:
+                c = text[j]
+                if esc:
+                    esc = False
+                elif c == '\\' and not s_q:
+                    esc = True
+                elif c == "'" and not d_q:
+                    s_q = not s_q
+                elif c == '"' and not s_q:
+                    d_q = not d_q
+                elif not s_q and not d_q:
+                    if c == '(':
+                        depth += 1
+                    elif c == ')':
+                        depth -= 1
+                j += 1
+            if depth == 0:
+                sub_bodies.append(text[start:j - 1])
+                token_started = True
+                cur_buf.append(text[i:j])
+                i = j
+                continue
+        if ch == '<' and i + 1 < n and text[i + 1] == '<':
+            _flush_token()
+            if i + 2 < n and text[i + 2] == '<':
+                # Here-string `<<<` (not a heredoc)
+                i += 3
+                continue
+            strip_tabs = (i + 2 < n and text[i + 2] == '-')
+            i += 3 if strip_tabs else 2
+            expecting_heredoc_delim = True
+            heredoc_strip_tabs = strip_tabs
+            heredoc_quoted = False
+            continue
+        if ch == '\n':
+            _flush_cmd()
+            i = _consume_heredocs(i + 1)
+            continue
+        if ch in (';', '|', '&'):
+            _flush_cmd()
+            if ch in ('|', '&') and i + 1 < n and text[i + 1] == ch:
+                i += 2
+            else:
+                i += 1
+            continue
+        if ch in ('(', ')'):
+            _flush_cmd()
+            i += 1
+            continue
+        if ch in (' ', '\t'):
+            _flush_token()
+            i += 1
+            continue
+        token_started = True
+        cur_buf.append(ch)
+        i += 1
+
+    _flush_cmd()
+
+    # Recursively inspect any $(...) bodies (depth-bounded by remaining budget)
+    for sub in sub_bodies[:16]:
+        if sub.strip():
+            commands.extend(_tokenize_shell_commands(sub))
+    return tuple(commands)
+
+
+def _strip_command_wrappers(argv: Tuple[str, ...]) -> Tuple[str, ...]:
+    """Unwrap leading VAR=val assignments, `!`, `env`, `command`, `exec`, `nohup`, `nice`, `timeout`."""
+    idx = 0
+    n = len(argv)
+    while idx < n:
+        tok = argv[idx]
+        if tok == '!' or _ENV_ASSIGN_TOKEN_RE.match(tok):
+            idx += 1
+            continue
+        base = tok.rsplit('/', 1)[-1]
+        if base in _SHELL_WRAPPER_CMDS:
+            idx += 1
+            # Skip short/long options to wrapper (e.g. `env -i -u FOO`, `command -p`, `nice -n 5`)
+            while idx < n and argv[idx].startswith('-') and argv[idx] != '--':
+                flag = argv[idx]
+                idx += 1
+                if base == 'env' and flag in ('-u', '--unset', '-C', '--chdir') and idx < n:
+                    idx += 1
+                elif base == 'nice' and flag in ('-n', '--adjustment') and idx < n:
+                    idx += 1
+            if idx < n and argv[idx] == '--':
+                idx += 1
+            continue
+        if base == 'timeout':
+            idx += 1
+            while idx < n and argv[idx].startswith('-'):
+                flag = argv[idx]
+                idx += 1
+                if flag in ('-k', '-s', '--kill-after', '--signal') and idx < n:
+                    idx += 1
+            if idx < n:
+                idx += 1  # duration argument
+            continue
+        break
+    return argv[idx:]
+
+
+def _classify_argv_constraint(argv: Tuple[str, ...]) -> Optional[Tuple[str, str]]:
+    """Classify a single parsed argv tuple for mutating root/system-package operations (case-sensitive)."""
+    core = _strip_command_wrappers(argv)
+    if not core:
+        return None
+    cmd = core[0].rsplit('/', 1)[-1]
+    args = core[1:]
+
+    if cmd in ('sudo', 'doas'):
+        return ('nonroot-system-package', 'sudo')
+
+    if cmd == 'su':
+        if not args or args[0] in ('-', 'root', '-c', '-l', '--login', '--command'):
+            return ('nonroot-system-package', 'su')
+        return None
+
+    if cmd in ('apt', 'apt-get'):
+        if any(a in _APT_SIMULATE_FLAGS for a in args):
+            return None
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a in _APT_VALUE_FLAGS:
+                i += 2
+                continue
+            if a.startswith('-'):
+                i += 1
+                continue
+            if a in _APT_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'apt')
+            return None
+        return None
+
+    if cmd == 'dpkg':
+        for a in args:
+            if a in ('-l', '--list', '-L', '--listfiles', '-s', '--status', '-S', '--search', '-I', '--info', '-c', '--contents', '-h', '--help', '--version', '--print-architecture'):
+                return None
+            if a in ('-i', '--install', '--unpack', '--configure', '-r', '--remove', '-P', '--purge'):
+                return ('nonroot-system-package', 'dpkg')
+            if a.startswith('-') and not a.startswith('--') and any(ch in a[1:] for ch in ('i', 'r', 'P')):
+                return ('nonroot-system-package', 'dpkg')
+        return None
+
+    if cmd == 'apk':
+        if any(a in _APK_SIMULATE_FLAGS for a in args):
+            return None
+        for a in args:
+            if a.startswith('-'):
+                continue
+            if a in _APK_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'apk')
+            return None
+        return None
+
+    if cmd in ('yum', 'dnf'):
+        if any(a in ('-h', '--help', '--version') for a in args):
+            return None
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a in ('-c', '--config', '--setopt', '--enablerepo', '--disablerepo', '--releasever', '--installroot'):
+                i += 2
+                continue
+            if a.startswith('-'):
+                i += 1
+                continue
+            if a in _YUM_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'yum/dnf')
+            return None
+        return None
+
+    if cmd == 'rpm':
+        # Query (-q/--query) and verify (-V/--verify) are strictly read-only, even when combined like `-qi`!
+        for a in args:
+            if a in ('-q', '--query', '-V', '--verify', '-h', '--help', '--version'):
+                return None
+            if a.startswith('-') and not a.startswith('--') and ('q' in a[1:] or 'V' in a[1:]):
+                return None
+        for a in args:
+            if a in ('--install', '--upgrade', '--freshen', '--erase'):
+                return ('nonroot-system-package', 'rpm')
+            if a.startswith('-') and not a.startswith('--') and any(ch in a[1:] for ch in ('i', 'U', 'F', 'e')):
+                return ('nonroot-system-package', 'rpm')
+        return None
+
+    if cmd == 'pacman':
+        # Search/info/list/query modes (`-Ss`, `-Si`, `-Sl`, `-Sg`, `-Q*`) are read-only!
+        for a in args:
+            if a in ('--search', '--info', '--list', '--groups', '--query', '-h', '--help', '-V', '--version'):
+                return None
+            if a.startswith('-') and not a.startswith('--'):
+                flags = a[1:]
+                if 'Q' in flags:
+                    return None
+                if 'S' in flags and any(ro in flags for ro in ('s', 'i', 'l', 'g', 'p')):
+                    return None
+        for a in args:
+            if a in ('--sync', '--upgrade', '--remove'):
+                return ('nonroot-system-package', 'pacman')
+            if a.startswith('-') and not a.startswith('--') and any(ch in a[1:] for ch in ('S', 'U', 'R')):
+                return ('nonroot-system-package', 'pacman')
+        return None
+
+    if cmd == 'zypper':
+        if any(a in ('--dry-run', '-D', '-h', '--help', '--version') for a in args):
+            return None
+        for a in args:
+            if a.startswith('-'):
+                continue
+            if a in _ZYPPER_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'zypper')
+            return None
+        return None
+
+    if cmd == 'brew':
+        for a in args:
+            if a.startswith('-'):
+                continue
+            if a in _BREW_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'brew')
+            return None
+        return None
+
+    if cmd == 'systemctl':
+        for a in args:
+            if a.startswith('-'):
+                continue
+            if a in _SVC_MUTATING_SUBCMDS:
+                return ('nonroot-system-package', 'service-mgmt')
+            return None
+        return None
+
+    if cmd == 'service':
+        pos = [a for a in args if not a.startswith('-')]
+        if len(pos) >= 2 and pos[1] in _SVC_MUTATING_SUBCMDS:
+            return ('nonroot-system-package', 'service-mgmt')
+        return None
+
+    if cmd in ('mount', 'umount'):
+        if args and not all(a in ('-h', '--help', '-V', '--version', '-l', '--show-labels') for a in args):
+            return ('nonroot-system-package', 'mount')
+        return None
+
+    return None
+
+
+def detect_disallowed_sandbox_command(command: str) -> Optional[Tuple[str, str]]:
+    """Return `(constraint_class, matched_tool)` if a shell command tries root/system-package mutation."""
+    for argv in _tokenize_shell_commands(command):
+        hit = _classify_argv_constraint(argv)
+        if hit is not None:
+            return hit
+    return None
+
+
+def detect_sandbox_env_constraint_from_result(
+    tool_name: str,
+    args_obj: Dict[str, Any],
+    tool_res: Dict[str, Any],
+) -> Optional[Tuple[str, str]]:
+    """Classify non-root / read-only / offline package install constraints from a failed sandbox tool result."""
+    if tool_name not in ('sandbox_exec', 'sandbox_python'):
+        return None
+    err_str = str(tool_res.get('error') or '').strip()
+    if err_str == 'sandbox-nonroot-system-package-disallowed':
+        blocked = str(tool_res.get('blocked_command') or 'system-package-manager').strip()
+        return ('nonroot-system-package', blocked)
+    pre_constraint = str(tool_res.get('constraint') or '').strip()
+    if pre_constraint in ('nonroot-system-package', 'nonroot-readonly-fs', 'offline-package-install'):
+        return (pre_constraint, str(tool_res.get('blocked_command') or pre_constraint))
+    if tool_res.get('ok') is True and tool_res.get('exit_code') in (None, 0):
+        return None
+    # Inspect ONLY structured error + stderr (never arbitrary stdout prose)
+    stderr = str(tool_res.get('stderr') or '')
+    combined = f'{err_str}\n{stderr[:1600]}'
+    if _NONROOT_PKG_STDERR_RE.search(combined):
+        return ('nonroot-readonly-fs', 'permission-or-readonly-fs')
+    cmd = str(args_obj.get('command') or '') if tool_name == 'sandbox_exec' else ''
+    if re.search(r'\b(?:pip|pip3|uv\s+pip|npm|pnpm|yarn|npx)\s+(?:install|add)\b', cmd):
+        if _OFFLINE_PKG_STDERR_RE.search(combined):
+            return ('offline-package-install', 'package-registry-unreachable')
+    return None
+
+
+def build_sandbox_constraint_guidance(constraint_class: str, detail: str = '') -> str:
+    """Return concise, actionable pivot guidance for read-only / non-root / offline sandbox constraints."""
+    if constraint_class in ('nonroot-system-package', 'nonroot-readonly-fs'):
+        tool_note = f' (`{detail}`)' if detail else ''
+        return (
+            f'[System] Sandbox runs as a non-root user with a read-only system root; '
+            f'system package installation / root privilege commands{tool_note} cannot succeed. '
+            'Do NOT retry apt/apt-get/apk/yum/dnf/dpkg/sudo or write to system paths. '
+            'Pivot immediately to writable user paths (/mnt/user-data/workspace, /mnt/user-data/outputs, /tmp) '
+            'and available runtime alternatives: '
+            '(1) use already-installed binaries & Python libraries (check with `python3 -c "import ..."` or `which ...`); '
+            '(2) if egress proxy is enabled and a pure-Python/Node package is required, install into user space '
+            '(`pip install --user` or `python3 -m venv /mnt/user-data/workspace/.venv` / `npm --prefix /mnt/user-data/workspace/.npm`); '
+            '(3) for web screenshots or HTML-to-image/PDF visual checks, use `sandbox_browser_open` + '
+            '`sandbox_browser_action(kind="screenshot", full_page=true)` instead of installing browser/PDF system packages; '
+            '(4) generate deliverables with pure Python/HTML/SVG/Markdown/CSV/Office libraries and publish via `present_files`.'
+        )
+    return (
+        '[System] Package registry installation failed in this sandbox environment (offline or restricted egress). '
+        'Do NOT retry `pip install` / `npm install` repeatedly. '
+        'Pivot immediately to pre-installed Python standard library / sandbox libraries or pure HTML/SVG/JSON/CSV generation '
+        'under /mnt/user-data/workspace and /mnt/user-data/outputs.'
+    )
 
 
 def _normalize_host(url: str) -> str:
@@ -200,6 +759,7 @@ class ToolExecutionGuard:
         self._browser_url_counts: Dict[str, int] = {}
         self._browser_host_block_counts: Dict[str, int] = {}
         self._browser_total_blocks = 0
+        self._env_constraint_counts: Dict[str, int] = {}
         self._compute_evidence_count = 0
         self._pending = {(step.get('id'), step.get('title'), step.get('expected_deliverable'))
                          for step in (initial_plan or {}).get('steps', [])
@@ -252,6 +812,19 @@ class ToolExecutionGuard:
                     'Inspect the root error or change approach instead of repeating the same call.'
                 ),
             )
+        if tool_name == 'sandbox_exec':
+            cmd = str(args_obj.get('command') or '')
+            disallowed = detect_disallowed_sandbox_command(cmd)
+            if disallowed is not None:
+                c_class, matched_tool = disallowed
+                prior = self._env_constraint_counts.get(c_class, 0) + self._env_constraint_counts.get('nonroot-readonly-fs', 0)
+                if prior >= 2:
+                    return GuardDecision(
+                        action='blocked',
+                        reason='sandbox-env-constraint-loop',
+                        attempts=prior + 1,
+                        guidance=build_sandbox_constraint_guidance(c_class, matched_tool),
+                    )
         return GuardDecision(action='allow')
 
     def _observe_progress(self, name, args, result):
@@ -342,6 +915,8 @@ class ToolExecutionGuard:
             self._stagnant = 0
             self._progress.update(evidence)
             self._polls = 0
+            # Genuine verified progress resets consecutive environment-constraint streaks
+            self._env_constraint_counts.clear()
         elif name == 'sandbox_list_files' and result.get('ok') is True and self._polls < 12:
             self._polls += 1
         else:
@@ -423,6 +998,33 @@ class ToolExecutionGuard:
         )
 
         self._observe_progress(tool_name, args_obj, tool_res)
+
+        env_warning_candidate: Optional[GuardDecision] = None
+        env_constraint = detect_sandbox_env_constraint_from_result(tool_name, args_obj, tool_res)
+        if env_constraint is not None:
+            c_class, c_detail = env_constraint
+            self._env_constraint_counts[c_class] = self._env_constraint_counts.get(c_class, 0) + 1
+            if c_class in ('nonroot-system-package', 'nonroot-readonly-fs'):
+                total_hits = (
+                    self._env_constraint_counts.get('nonroot-system-package', 0)
+                    + self._env_constraint_counts.get('nonroot-readonly-fs', 0)
+                )
+            else:
+                total_hits = self._env_constraint_counts[c_class]
+            guidance = build_sandbox_constraint_guidance(c_class, c_detail)
+            if total_hits >= 3:
+                return GuardDecision(
+                    action='blocked',
+                    reason='sandbox-env-constraint-loop',
+                    attempts=total_hits,
+                    guidance=guidance,
+                )
+            env_warning_candidate = GuardDecision(
+                action='warning',
+                reason='sandbox-env-constraint',
+                attempts=total_hits,
+                guidance=guidance,
+            )
 
         if tool_name in ('sandbox_browser_open', 'sandbox_browser_action', 'sandbox_browser_snapshot') and tool_res.get('ok') is True:
             b_url = str(tool_res.get('url') or args_obj.get('url') or '').strip()
@@ -561,6 +1163,8 @@ class ToolExecutionGuard:
         if self._stagnant >= self._no_progress_window:
             return GuardDecision('blocked', 'no-effective-progress', self._stagnant,
                                  'Stopped after repeated calls without new delivery evidence.')
+        if env_warning_candidate is not None:
+            return env_warning_candidate
         if self._stagnant == self._no_progress_window - 2:
             return GuardDecision(
                 'warning',

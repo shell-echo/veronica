@@ -25,6 +25,7 @@ from veronica.adapters.storage_connection_store import (
     PreviewGovernanceConflictError,
     PreviewGovernanceNotFoundError,
 )
+from veronica.office_ooxml_patch import OfficePatchError
 from veronica.preview_contract import PreviewContractError
 from veronica.preview_service import (
     PreparedRangeStream,
@@ -180,8 +181,15 @@ def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResu
             doc['current_version_token'] = exc.current_version_token
     elif isinstance(exc, PreviewGovernanceConflictError):
         status, doc = 409, {'error': str(exc)}
+    elif isinstance(exc, OfficePatchError):
+        status = exc.status_code
+        doc = {'error': exc.code}
+        if exc.detail:
+            doc['detail'] = exc.detail
     elif isinstance(exc, (PreviewContractError, ValueError)):
         status, doc = 400, {'error': str(exc)}
+    elif isinstance(getattr(exc, 'status_code', None), int) and 400 <= int(getattr(exc, 'status_code')) < 500:
+        status, doc = int(getattr(exc, 'status_code')), {'error': str(getattr(exc, 'code', None) or exc)}
     else:
         status, doc = 500, {'error': 'preview-internal-error'}
 
@@ -401,6 +409,8 @@ def dispatch_preview_http_request(
             if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'office-session' and m == 'POST':
                 payload = _parse_json_object(raw_body)
                 mode = str(payload.get('mode') or 'view').strip()
+                theme = str(payload.get('theme') or 'dark').strip().lower()
+                ui_mode = str(payload.get('ui_mode') or 'compact').strip().lower()
                 # P0-04: Never derive WOPI host URL from untrusted request Host header; use policy or env only.
                 env_host = os.environ.get('VERONICA_WOPI_HOST_BASE_URL', '').strip() or None
                 session_doc = svc.office_sessions.create_office_session(
@@ -409,8 +419,50 @@ def dispatch_preview_http_request(
                     descriptor_id=parts[5],
                     mode=mode,
                     wopi_host_base_url=env_host,
+                    theme=theme,
+                    ui_mode=ui_mode,
                 )
                 return _json_result(200, session_doc)
+
+            # GET /preview/descriptors/<id>/office-edit-model
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'office-edit-model' and m == 'GET':
+                model_doc = svc.get_office_edit_model(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                )
+                return _json_result(200, model_doc)
+
+            # POST /preview/descriptors/<id>/office-patch
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'office-patch' and m == 'POST':
+                if len(raw_body) > 256 * 1024:
+                    return _json_result(413, {'error': 'office-patch-body-too-large'})
+                payload = _parse_json_object(raw_body)
+                ops = payload.get('operations')
+                if not isinstance(ops, list):
+                    return _json_result(400, {'error': 'office-patch-operations-must-be-list'})
+                save_mode = str(payload.get('save_mode') or 'in_place_overwrite').strip()
+                expected_ver = payload.get('expected_version_token')
+                expected_ver_str = str(expected_ver).strip() if expected_ver is not None else None
+                target_fname = payload.get('target_filename')
+                target_fname_str = str(target_fname).strip() if target_fname is not None else None
+                idem = (
+                    _header_get(headers, 'X-Veronica-Idempotency-Key')
+                    or _header_get(headers, 'Idempotency-Key')
+                    or (str(payload.get('idempotency_key')).strip() if payload.get('idempotency_key') else None)
+                )
+                res = svc.apply_office_structured_patch(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    operations=ops,
+                    save_mode=save_mode,
+                    expected_version_token=expected_ver_str,
+                    if_match=_header_get(headers, 'If-Match'),
+                    idempotency_key=idem,
+                    target_filename=target_fname_str,
+                )
+                return _json_result(200, res)
 
             # GET /preview/descriptors/<id>/pages/<page>
             if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'pages' and m == 'GET':

@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { NativeSelect } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { toast } from '@/lib/toast';
 import {
   createPreviewShare,
   listPreviewShares,
@@ -30,12 +31,21 @@ import type { PreviewSource } from '@/lib/preview/contract';
 import type { ShareGrantSummary, ShareVisibility } from '@/lib/preview/shareContract';
 import type { Delivery } from '@/lib/workspace/artifacts';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
+
+export interface CustomShareSource {
+  id: string;
+  source: PreviewSource;
+  filename: string;
+  subtitle?: string;
+}
 
 export interface TaskShareDialogProps {
   open: boolean;
   onClose: () => void;
   sessionId: string;
-  files: Delivery[];
+  files?: Delivery[];
+  customSources?: CustomShareSource[];
   csrfToken?: string;
 }
 
@@ -43,17 +53,42 @@ export function TaskShareDialog({
   open,
   onClose,
   sessionId,
-  files,
+  files = [],
+  customSources,
   csrfToken,
 }: TaskShareDialogProps) {
   const { locale } = useI18n();
   const zh = locale === 'zh-CN';
 
-  const availableFiles = files.filter((f) => f.status === 'available');
-  const [selectedRevisions, setSelectedRevisions] = useState<string[]>(() =>
-    availableFiles.map((f) => f.revision_id),
+  const shareableItems: CustomShareSource[] =
+    customSources && customSources.length > 0
+      ? customSources
+      : files
+          .filter((f) => f.status === 'available')
+          .map((f) => ({
+            id: f.revision_id,
+            source: {
+              kind: 'delivery_revision' as const,
+              session_id: sessionId,
+              revision_id: f.revision_id,
+            },
+            filename: f.filename,
+            subtitle: f.revision_id.slice(0, 12),
+          }));
+
+  const defaultShareTitle =
+    customSources && customSources.length === 1
+      ? zh
+        ? `只读分享 · ${customSources[0].filename}`
+        : `Read-Only Share · ${customSources[0].filename}`
+      : zh
+        ? '任务产物只读分享'
+        : 'Task Artifacts Read-Only Share';
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    shareableItems.map((item) => item.id),
   );
-  const [title, setTitle] = useState(zh ? '任务产物只读分享' : 'Task Artifacts Read-Only Share');
+  const [title, setTitle] = useState(defaultShareTitle);
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<ShareVisibility>('tenant_internal');
   const [invitedText, setInvitedText] = useState('');
@@ -74,12 +109,13 @@ export function TaskShareDialog({
 
   useEffect(() => {
     if (open) {
-      setSelectedRevisions(availableFiles.map((f) => f.revision_id));
+      setSelectedIds(shareableItems.map((item) => item.id));
+      setTitle(defaultShareTitle);
       setError(null);
       setCreatedUrl(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, sessionId]);
+  }, [open, sessionId, defaultShareTitle]);
 
   const loadExistingShares = useCallback(async () => {
     if (!open || !sessionId) return;
@@ -97,21 +133,19 @@ export function TaskShareDialog({
 
   if (!open) return null;
 
-  const toggleRevision = (revId: string) => {
-    setSelectedRevisions((prev) =>
-      prev.includes(revId) ? prev.filter((id) => id !== revId) : [...prev, revId],
+  const toggleItem = (itemId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId],
     );
   };
 
   const handleCreate = async () => {
     if (creating) return;
-    const sources: PreviewSource[] = selectedRevisions.map((revision_id) => ({
-      kind: 'delivery_revision',
-      session_id: sessionId,
-      revision_id,
-    }));
+    const sources: PreviewSource[] = shareableItems
+      .filter((item) => selectedIds.includes(item.id))
+      .map((item) => item.source);
     if (sources.length === 0) {
-      setError(zh ? '请至少选择一个可分享的交付产物。' : 'Select at least one delivered artifact to share.');
+      setError(zh ? '请至少选择一个可分享的文件或产物。' : 'Select at least one file or artifact to share.');
       return;
     }
 
@@ -159,12 +193,17 @@ export function TaskShareDialog({
     setCreating(false);
 
     if (!res.ok) {
+      const errCode = res.error || '';
       setError(
-        res.error?.includes('disabled')
+        errCode.includes('disabled')
           ? zh
-            ? `租户策略未开启此分享模式（${res.error}），请联系管理员在“策略与治理 -> 预览策略”中开启。`
-            : `Sharing is disabled by tenant policy (${res.error}). Ask an admin to enable it in Preview Policy.`
-          : `${zh ? '创建分享失败' : 'Failed to create share'}: ${res.error || res.status}`,
+            ? `租户策略未开启此分享模式（${errCode}），请联系管理员在“策略与治理 -> 预览策略”中开启。`
+            : `Sharing is disabled by tenant policy (${errCode}). Ask an admin to enable it in Preview Policy.`
+          : errCode.includes('share-item-bp03r3-blocked')
+            ? zh
+              ? `该文件含压缩流或暂未展开的容器结构（${errCode.split(':')[1] || 'BP03R3'}），按安全策略仅支持「租户内可见」分享；请将可见性切换为「租户内可见」后重试。`
+              : `This file contains compressed or uninspected streams (${errCode.split(':')[1] || 'BP03R3'}) and cannot be shared via public link. Switch visibility to "Tenant Internal" and try again.`
+            : `${zh ? '创建分享失败' : 'Failed to create share'}: ${errCode || res.status}`,
       );
       return;
     }
@@ -176,6 +215,7 @@ export function TaskShareDialog({
         : sharePath;
     setCreatedUrl(absUrl);
     setPasscode('');
+    toast.success(zh ? '已创建只读分享链接' : 'Read-only share link created');
     await loadExistingShares();
   };
 
@@ -183,9 +223,10 @@ export function TaskShareDialog({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
+      toast.success(zh ? '分享链接已复制' : 'Share link copied');
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignore
+      toast.error(zh ? '无法访问剪贴板' : 'Clipboard unavailable');
     }
   };
 
@@ -194,9 +235,12 @@ export function TaskShareDialog({
     const res = await revokePreviewShare(shareId, { csrfToken, reason: 'owner-revoked-from-ui' });
     setRevokingId(null);
     if (!res.ok) {
-      setError(`${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`);
+      const msg = `${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`;
+      setError(msg);
+      toast.error(msg);
       return;
     }
+    toast.success(zh ? '已撤销该分享链接' : 'Share link revoked');
     await loadExistingShares();
   };
 
@@ -313,33 +357,36 @@ export function TaskShareDialog({
 
             <div className="space-y-1.5">
               <Label className="text-[11px]">
-                {zh ? `选择要分享的交付产物（已选 ${selectedRevisions.length}/${availableFiles.length}）` : `Select Artifacts (${selectedRevisions.length}/${availableFiles.length})`}
+                {zh ? `选择要分享的文件（已选 ${selectedIds.length}/${shareableItems.length}）` : `Select Files (${selectedIds.length}/${shareableItems.length})`}
               </Label>
               <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border bg-muted/20 p-2">
-                {availableFiles.length === 0 ? (
+                {shareableItems.length === 0 ? (
                   <div className="py-2 text-center text-[11px] text-muted-foreground">
-                    {zh ? '当前会话暂无可分享的已交付产物。' : 'No delivered artifacts available in this session.'}
+                    {zh ? '当前会话暂无可分享的文件或已交付产物。' : 'No shareable files or delivered artifacts available in this session.'}
                   </div>
                 ) : (
-                  availableFiles.map((f) => {
-                    const checked = selectedRevisions.includes(f.revision_id);
+                  shareableItems.map((item) => {
+                    const checked = selectedIds.includes(item.id);
                     return (
                       <label
-                        key={f.revision_id}
+                        key={item.id}
                         className="flex cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-accent/60"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={() => toggleRevision(f.revision_id)}
+                            onChange={() => toggleItem(item.id)}
                             className="size-3.5 accent-primary"
                           />
-                          <span className="truncate font-medium">{f.filename}</span>
+                          <FileTypeIcon filename={item.filename} className="size-3.5 shrink-0" />
+                          <span className="truncate font-medium">{item.filename}</span>
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                          {f.revision_id.slice(0, 12)}
-                        </span>
+                        {item.subtitle && (
+                          <span className="max-w-[180px] shrink-0 truncate font-mono text-[10px] text-muted-foreground" title={item.subtitle}>
+                            {item.subtitle}
+                          </span>
+                        )}
                       </label>
                     );
                   })
@@ -399,7 +446,7 @@ export function TaskShareDialog({
                 type="button"
                 size="sm"
                 className="h-8 gap-1.5 text-xs"
-                disabled={creating || selectedRevisions.length === 0}
+                disabled={creating || selectedIds.length === 0}
                 onClick={() => void handleCreate()}
               >
                 {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}

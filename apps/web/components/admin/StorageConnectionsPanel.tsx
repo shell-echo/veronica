@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -142,7 +143,7 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
     }
     setConnId('');
     setDisplayName('');
-    setNotice(zh ? '存储连接已注册为草稿，请执行预检探活后再启用。' : 'Connection registered in draft state. Probe to verify before activating.');
+    toast.success(zh ? '存储连接已注册为草稿，请执行预检探活后再启用。' : 'Connection registered in draft state. Probe to verify before activating.');
     await loadConnections();
   };
 
@@ -160,15 +161,19 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
       return;
     }
     const ok = res.data.probe?.ok;
-    setNotice(
-      ok
-        ? zh
+    if (ok) {
+      toast.success(
+        zh
           ? `连接 ${id} 预检通过（${res.data.probe?.latency_ms ?? 0}ms），已进入 verified 状态。`
-          : `Connection ${id} verified (${res.data.probe?.latency_ms ?? 0}ms).`
-        : zh
+          : `Connection ${id} verified (${res.data.probe?.latency_ms ?? 0}ms).`,
+      );
+    } else {
+      toast.warning(
+        zh
           ? `连接 ${id} 预检未通过：${res.data.probe?.error ?? 'unreachable'}`
           : `Connection ${id} probe failed: ${res.data.probe?.error ?? 'unreachable'}`,
-    );
+      );
+    }
     await loadConnections();
   };
 
@@ -190,7 +195,7 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
       setError(`${zh ? '状态流转失败' : 'Transition failed'} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(zh ? `连接 ${conn.connection_id} 已切换为 ${targetState}。` : `Connection ${conn.connection_id} transitioned to ${targetState}.`);
+    toast.success(zh ? `连接 ${conn.connection_id} 已切换为 ${targetState}。` : `Connection ${conn.connection_id} transitioned to ${targetState}.`);
     await loadConnections();
   };
 

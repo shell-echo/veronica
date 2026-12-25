@@ -18,6 +18,7 @@ import {
 import type { SkillCategory } from '@/plugins/registry';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import {
   SKILL_DRAFT_PRESETS,
   generateSkillDraftFromScenario,
@@ -514,14 +515,18 @@ export function TenantCapabilityEditorDialog({
         await onChanged();
         return;
       }
-      setNotice(t('capabilities.editor.publishedNotice', { rev: pubRes.data.revision.revision_id }));
+      const msg = t('capabilities.editor.publishedNotice', { rev: pubRes.data.revision.revision_id });
+      setNotice(msg);
+      toast.success(msg);
       setChangeNote('');
       await loadExisting(rid, targetScopeKey);
       await onChanged();
       return;
     }
     setBusy(false);
-    setNotice(t('capabilities.editor.draftSavedNotice', { rev: draftRes.data.revision.revision_id }));
+    const draftMsg = t('capabilities.editor.draftSavedNotice', { rev: draftRes.data.revision.revision_id });
+    setNotice(draftMsg);
+    toast.success(draftMsg);
     setChangeNote('');
     await loadExisting(rid, targetScopeKey);
     await onChanged();
@@ -555,7 +560,9 @@ export function TenantCapabilityEditorDialog({
       setError(`${res.status}: ${res.error ?? t('capabilities.editor.publishFailed')}`);
       return;
     }
-    setNotice(t('capabilities.editor.publishedNotice', { rev: revId }));
+    const msg = t('capabilities.editor.publishedNotice', { rev: revId });
+    setNotice(msg);
+    toast.success(msg);
     await loadExisting(rid, expectedScopeKey);
     await onChanged();
   };
@@ -584,7 +591,9 @@ export function TenantCapabilityEditorDialog({
       setError(`${res.status}: ${res.error ?? t('capabilities.editor.actionFailed')}`);
       return;
     }
-    setNotice(t('capabilities.editor.disabledNotice'));
+    const msg = t('capabilities.editor.disabledNotice');
+    setNotice(msg);
+    toast.success(msg);
     await loadExisting(rid, expectedScopeKey);
     await onChanged();
   };
@@ -613,6 +622,7 @@ export function TenantCapabilityEditorDialog({
       setError(`${res.status}: ${res.error ?? t('capabilities.editor.actionFailed')}`);
       return;
     }
+    toast.success(locale === 'zh-CN' ? '已归档该能力定义' : 'Capability definition archived');
     await onChanged();
     onClose();
   };

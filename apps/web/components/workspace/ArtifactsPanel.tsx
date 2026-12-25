@@ -13,15 +13,13 @@ import {
   Download,
   Eye,
   FileCheck2,
-  FileCode2,
-  FileSpreadsheet,
-  FileText,
-  Image as ImageIcon,
   Share2,
   Sparkles,
 } from 'lucide-react';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import studioConfig from '@/studio.config';
 import { resolveArtifactRenderer, resolveLocalizedText } from '@/plugins/registry';
@@ -131,9 +129,10 @@ function SnippetsPanel({
     try {
       await navigator.clipboard.writeText(active.content);
       setCopied(true);
+      toast.success(t('common.copied'));
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // ignore
+      toast.error(locale === 'zh-CN' ? '无法访问剪贴板' : 'Clipboard unavailable');
     }
   };
 
@@ -341,19 +340,7 @@ function fetchPanelThumbBlob(url: string, mediaType: string, cacheKey: string): 
 }
 
 function DeliveryTypeIcon({ mediaType, filename }: { mediaType: string; filename: string }) {
-  const mt = (mediaType || '').toLowerCase();
-  const ext = (filename.split('.').pop() || '').toLowerCase();
-  if (mt.startsWith('image/')) return <ImageIcon className="size-4 text-emerald-500/85" />;
-  if (['csv', 'tsv', 'xlsx', 'xls'].includes(ext) || mt.includes('spreadsheet') || mt.includes('csv')) {
-    return <FileSpreadsheet className="size-4 text-sky-500/85" />;
-  }
-  if (['html', 'htm', 'js', 'ts', 'tsx', 'py', 'json', 'yaml', 'yml', 'sql', 'sh'].includes(ext)) {
-    return <FileCode2 className="size-4 text-violet-400/90" />;
-  }
-  if (['md', 'txt', 'pdf', 'doc', 'docx'].includes(ext) || mt.startsWith('text/')) {
-    return <FileText className="size-4 text-amber-400/90" />;
-  }
-  return <FileCheck2 className="size-4 text-muted-foreground" />;
+  return <FileTypeIcon filename={filename} mediaType={mediaType} className="size-4.5 shrink-0" />;
 }
 
 function OrderedArtifactRow({

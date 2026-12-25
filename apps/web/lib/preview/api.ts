@@ -10,7 +10,9 @@ import {
   parseOfficeSessionResponse,
   parsePreviewDescriptor,
   type EditResult,
+  type OfficeEditModelResponse,
   type OfficeEngineConfigData,
+  type OfficePatchReceipt,
   type OfficeSessionInfo,
   type OfficeSessionMode,
   type PreviewDescriptor,
@@ -154,13 +156,17 @@ export async function fetchPreviewDescriptor(
 export async function createOfficeSession(
   sessionUrl: string,
   mode: OfficeSessionMode,
-  options?: { csrfToken?: string; signal?: AbortSignal },
+  options?: { csrfToken?: string; signal?: AbortSignal; theme?: 'dark' | 'light'; uiMode?: 'compact' | 'tabbed' },
 ): Promise<{ ok: true; data: OfficeSessionInfo; status: number } | { ok: false; status: number; error: string }> {
   const res = await apiJson<unknown>(sessionUrl, {
     method: 'POST',
     csrfToken: options?.csrfToken,
     signal: options?.signal,
-    body: { mode },
+    body: {
+      mode,
+      ...(options?.theme ? { theme: options.theme } : {}),
+      ...(options?.uiMode ? { ui_mode: options.uiMode } : {}),
+    },
   });
   if (!res.ok) {
     return { ok: false, status: res.status, error: res.error || `office-session-${res.status}` };
@@ -174,6 +180,59 @@ export async function createOfficeSession(
       error: err instanceof Error ? err.message : 'office-session-contract-invalid',
     };
   }
+}
+
+export async function fetchOfficeEditModel(
+  modelUrl: string,
+): Promise<{ ok: true; data: OfficeEditModelResponse } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<OfficeEditModelResponse>(modelUrl, { method: 'GET' });
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `office-edit-model-${res.status}` };
+  }
+  return { ok: true, data: res.data };
+}
+
+export async function submitOfficeStructuredPatch(params: {
+  patchUrl: string;
+  operations: Array<Record<string, unknown>>;
+  saveMode: SaveMode;
+  expectedVersionToken: string;
+  ifMatch?: string;
+  idempotencyKey?: string;
+  targetFilename?: string;
+  csrfToken?: string;
+}): Promise<
+  | { ok: true; receipt: OfficePatchReceipt }
+  | { ok: false; status: number; error: string; conflict: boolean }
+> {
+  const idemKey = params.idempotencyKey || generateIdempotencyKey('opatch');
+  const headers: Record<string, string> = {
+    'X-Veronica-Idempotency-Key': idemKey,
+  };
+  if (params.ifMatch) {
+    headers['If-Match'] = params.ifMatch;
+  }
+  const res = await apiJson<OfficePatchReceipt>(params.patchUrl, {
+    method: 'POST',
+    csrfToken: params.csrfToken,
+    headers,
+    body: {
+      save_mode: params.saveMode,
+      expected_version_token: params.expectedVersionToken,
+      idempotency_key: idemKey,
+      operations: params.operations,
+      ...(params.targetFilename ? { target_filename: params.targetFilename } : {}),
+    },
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      error: res.error || `office-patch-${res.status}`,
+      conflict: res.status === 409 || res.status === 412,
+    };
+  }
+  return { ok: true, receipt: res.data };
 }
 
 export async function probeOfficeEngine(

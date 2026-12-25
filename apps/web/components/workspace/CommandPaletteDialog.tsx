@@ -2,9 +2,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   Blocks,
   FolderArchive,
+  FolderKanban,
   MessageSquare,
+  PanelRight,
+  Pencil,
+  Pin,
   Plus,
   Search,
   Settings,
@@ -18,6 +23,16 @@ export interface CommandPaletteSessionItem {
   sessionId: string;
   title: string;
   messageCount?: number;
+  pinned?: boolean;
+  archived?: boolean;
+  projectName?: string;
+}
+
+export interface CommandPaletteProjectItem {
+  projectId: string;
+  name: string;
+  description?: string;
+  sessionCount?: number;
 }
 
 export interface CommandPaletteDialogProps {
@@ -25,44 +40,66 @@ export interface CommandPaletteDialogProps {
   onClose: () => void;
   locale: StudioLocale;
   sessions: CommandPaletteSessionItem[];
+  projects?: CommandPaletteProjectItem[];
   skills: WorkspaceSkill[];
   canAccessAdmin: boolean;
+  hasActiveSession?: boolean;
+  currentSessionPinned?: boolean;
+  currentSessionArchived?: boolean;
   onNewChat: () => void;
   onSelectSession: (sessionId: string) => void;
+  onSelectProject?: (projectId: string) => void;
   onSelectSkill: (skill: WorkspaceSkill) => void;
   onNavigate: (href: string) => void;
-  onOpenWorkspaceView?: (view: 'capabilities' | 'library') => void;
+  onOpenWorkspaceView?: (view: 'projects' | 'capabilities' | 'library') => void;
+  onRenameCurrentSession?: () => void;
+  onTogglePinCurrentSession?: () => void;
+  onToggleArchiveCurrentSession?: () => void;
+  onToggleInspectorPanel?: () => void;
   activeAppId?: string;
 }
 
+type PaletteGroup = 'actions' | 'projects' | 'skills' | 'sessions';
+
 interface PaletteEntry {
   id: string;
-  group: 'actions' | 'skills' | 'sessions';
+  group: PaletteGroup;
   label: string;
   sublabel?: string;
+  badge?: string;
   icon: React.ReactNode;
   onSelect: () => void;
 }
 
 /**
- * Global `⌘K` / `Ctrl+K` Command Palette (DeerFlow-inspired) unifying session search,
- * entitled system & tenant skill launch, and quick navigation.
+ * Global `⌘K` / `Ctrl+K` Command Palette unifying session search (with pin/archive/project metadata),
+ * project navigation, entitled system & tenant skill launch, and current-session quick actions.
  */
 export function CommandPaletteDialog({
   open,
   onClose,
   locale,
   sessions,
+  projects = [],
   skills,
   canAccessAdmin,
+  hasActiveSession = false,
+  currentSessionPinned = false,
+  currentSessionArchived = false,
   onNewChat,
   onSelectSession,
+  onSelectProject,
   onSelectSkill,
   onNavigate,
   onOpenWorkspaceView,
+  onRenameCurrentSession,
+  onTogglePinCurrentSession,
+  onToggleArchiveCurrentSession,
+  onToggleInspectorPanel,
   activeAppId,
 }: CommandPaletteDialogProps) {
   const { t } = useI18n();
+  const zh = locale === 'zh-CN';
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -86,6 +123,21 @@ export function CommandPaletteDialog({
         icon: <Plus className="size-3.5 text-primary" />,
         onSelect: () => {
           onNewChat();
+          onClose();
+        },
+      },
+      {
+        id: 'act:projects',
+        group: 'actions',
+        label: t('cmdk.action.projects'),
+        sublabel: onOpenWorkspaceView ? undefined : '/projects',
+        icon: <FolderKanban className="size-3.5 text-muted-foreground" />,
+        onSelect: () => {
+          if (onOpenWorkspaceView) {
+            onOpenWorkspaceView('projects');
+          } else {
+            onNavigate(`/projects${appQs}`);
+          }
           onClose();
         },
       },
@@ -119,6 +171,74 @@ export function CommandPaletteDialog({
           onClose();
         },
       },
+      ...(hasActiveSession && onRenameCurrentSession
+        ? [
+            {
+              id: 'act:rename-session',
+              group: 'actions' as const,
+              label: t('cmdk.action.renameSession'),
+              icon: <Pencil className="size-3.5 text-muted-foreground" />,
+              onSelect: () => {
+                onClose();
+                onRenameCurrentSession();
+              },
+            },
+          ]
+        : []),
+      ...(hasActiveSession && onTogglePinCurrentSession
+        ? [
+            {
+              id: 'act:pin-session',
+              group: 'actions' as const,
+              label: currentSessionPinned
+                ? zh
+                  ? '取消置顶当前会话'
+                  : 'Unpin Current Conversation'
+                : zh
+                  ? '置顶当前会话'
+                  : 'Pin Current Conversation',
+              icon: <Pin className="size-3.5 text-muted-foreground" />,
+              onSelect: () => {
+                onTogglePinCurrentSession();
+                onClose();
+              },
+            },
+          ]
+        : []),
+      ...(hasActiveSession && onToggleArchiveCurrentSession
+        ? [
+            {
+              id: 'act:archive-session',
+              group: 'actions' as const,
+              label: currentSessionArchived
+                ? zh
+                  ? '取消归档当前会话'
+                  : 'Unarchive Current Conversation'
+                : zh
+                  ? '归档当前会话'
+                  : 'Archive Current Conversation',
+              icon: <Archive className="size-3.5 text-muted-foreground" />,
+              onSelect: () => {
+                onToggleArchiveCurrentSession();
+                onClose();
+              },
+            },
+          ]
+        : []),
+      ...(onToggleInspectorPanel
+        ? [
+            {
+              id: 'act:toggle-inspector',
+              group: 'actions' as const,
+              label: t('cmdk.action.toggleInspector'),
+              icon: <PanelRight className="size-3.5 text-muted-foreground" />,
+              onSelect: () => {
+                onToggleInspectorPanel();
+                onClose();
+              },
+            },
+          ]
+        : []),
       ...(canAccessAdmin
         ? [
             {
@@ -136,6 +256,22 @@ export function CommandPaletteDialog({
         : []),
     ];
 
+    const projectItems: PaletteEntry[] = projects.map((p) => ({
+      id: `project:${p.projectId}`,
+      group: 'projects',
+      label: p.name,
+      sublabel: p.description || (typeof p.sessionCount === 'number' ? `${p.sessionCount} ${zh ? '会话' : 'sessions'}` : undefined),
+      icon: <FolderKanban className="size-3.5 text-primary" />,
+      onSelect: () => {
+        if (onSelectProject) {
+          onSelectProject(p.projectId);
+        } else {
+          onNavigate(`/projects/${encodeURIComponent(p.projectId)}${appQs}`);
+        }
+        onClose();
+      },
+    }));
+
     const skillItems: PaletteEntry[] = skills.map((sk) => ({
       id: `skill:${sk.id}`,
       group: 'skills',
@@ -148,24 +284,73 @@ export function CommandPaletteDialog({
       },
     }));
 
-    const sessionItems: PaletteEntry[] = sessions.slice(0, 20).map((s) => ({
+    const sortedSessions = [...sessions].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      if (Boolean(a.archived) !== Boolean(b.archived)) return a.archived ? 1 : -1;
+      return 0;
+    });
+
+    const sessionItems: PaletteEntry[] = sortedSessions.map((s) => ({
       id: `session:${s.sessionId}`,
       group: 'sessions',
       label: s.title || s.sessionId,
-      sublabel: s.sessionId,
-      icon: <MessageSquare className="size-3.5 text-muted-foreground" />,
+      sublabel: s.projectName ? `${s.projectName} · ${s.sessionId}` : s.sessionId,
+      badge: s.pinned ? (zh ? '置顶' : 'Pinned') : s.archived ? (zh ? '已归档' : 'Archived') : undefined,
+      icon: s.pinned ? (
+        <Pin className="size-3.5 text-amber-500" />
+      ) : s.archived ? (
+        <Archive className="size-3.5 text-muted-foreground/70" />
+      ) : (
+        <MessageSquare className="size-3.5 text-muted-foreground" />
+      ),
       onSelect: () => {
         onSelectSession(s.sessionId);
         onClose();
       },
     }));
 
-    const all = [...actions, ...skillItems, ...sessionItems];
-    if (!q) return all.slice(0, 18);
+    if (!q) {
+      return [
+        ...actions,
+        ...projectItems.slice(0, 6),
+        ...skillItems.slice(0, 6),
+        ...sessionItems.slice(0, 12),
+      ].slice(0, 24);
+    }
+    const all = [...actions, ...projectItems, ...skillItems, ...sessionItems];
     return all
-      .filter((e) => e.label.toLowerCase().includes(q) || (e.sublabel ?? '').toLowerCase().includes(q))
-      .slice(0, 18);
-  }, [query, activeAppId, canAccessAdmin, skills, sessions, locale, t, onNewChat, onNavigate, onOpenWorkspaceView, onSelectSkill, onSelectSession, onClose]);
+      .filter(
+        (e) =>
+          e.label.toLowerCase().includes(q) ||
+          (e.sublabel ?? '').toLowerCase().includes(q) ||
+          (e.badge ?? '').toLowerCase().includes(q),
+      )
+      .slice(0, 24);
+  }, [
+    query,
+    activeAppId,
+    canAccessAdmin,
+    hasActiveSession,
+    currentSessionPinned,
+    currentSessionArchived,
+    projects,
+    skills,
+    sessions,
+    locale,
+    zh,
+    t,
+    onNewChat,
+    onNavigate,
+    onOpenWorkspaceView,
+    onSelectProject,
+    onSelectSkill,
+    onSelectSession,
+    onRenameCurrentSession,
+    onTogglePinCurrentSession,
+    onToggleArchiveCurrentSession,
+    onToggleInspectorPanel,
+    onClose,
+  ]);
 
   useEffect(() => {
     setSelectedIdx(0);
@@ -174,6 +359,7 @@ export function CommandPaletteDialog({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -192,11 +378,17 @@ export function CommandPaletteDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, entries, selectedIdx, onClose]);
 
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const el = document.querySelector<HTMLElement>(`[data-cmdk-idx="${selectedIdx}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [open, selectedIdx]);
+
   if (!open) return null;
 
-  const grouped: Array<{ group: 'actions' | 'skills' | 'sessions'; items: Array<PaletteEntry & { flatIdx: number }> }> = [];
+  const grouped: Array<{ group: PaletteGroup; items: Array<PaletteEntry & { flatIdx: number }> }> = [];
   let flat = 0;
-  for (const g of ['actions', 'skills', 'sessions'] as const) {
+  for (const g of ['actions', 'projects', 'skills', 'sessions'] as const) {
     const groupItems = entries
       .filter((e) => e.group === g)
       .map((item) => ({ ...item, flatIdx: flat++ }));
@@ -231,7 +423,7 @@ export function CommandPaletteDialog({
           </kbd>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto p-2">
+        <div className="max-h-[58vh] overflow-y-auto p-2">
           {grouped.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted-foreground">{t('cmdk.empty')}</div>
           ) : (
@@ -247,6 +439,7 @@ export function CommandPaletteDialog({
                       <button
                         key={item.id}
                         type="button"
+                        data-cmdk-idx={item.flatIdx}
                         onMouseEnter={() => setSelectedIdx(item.flatIdx)}
                         onClick={item.onSelect}
                         className={cn(
@@ -257,9 +450,14 @@ export function CommandPaletteDialog({
                         <span className="flex min-w-0 items-center gap-2">
                           {item.icon}
                           <span className="truncate font-medium">{item.label}</span>
+                          {item.badge && (
+                            <span className="shrink-0 rounded border border-border/70 bg-muted/60 px-1.5 py-0.2 text-[9.5px] text-muted-foreground">
+                              {item.badge}
+                            </span>
+                          )}
                         </span>
                         {item.sublabel && (
-                          <span className="shrink-0 truncate font-mono text-[10px] text-muted-foreground">
+                          <span className="max-w-[45%] shrink-0 truncate font-mono text-[10px] text-muted-foreground">
                             {item.sublabel}
                           </span>
                         )}

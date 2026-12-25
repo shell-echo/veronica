@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -237,7 +238,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
     setServerData(res.data);
     setDraft(structuredClone(res.data.effective));
     setReason('');
-    setNotice(zh ? '预览与编辑策略已保存并立即生效。' : 'Preview & edit policy saved and applied.');
+    toast.success(zh ? '预览与编辑策略已保存并立即生效。' : 'Preview & edit policy saved and applied.');
   };
 
   const handleResetInherit = async () => {
@@ -267,7 +268,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
     setServerData(res.data);
     setDraft(structuredClone(res.data.effective));
     setReason('');
-    setNotice(zh ? '已恢复继承租户默认预览策略。' : 'Reverted application to inherit tenant default policy.');
+    toast.success(zh ? '已恢复继承租户默认预览策略。' : 'Reverted application to inherit tenant default policy.');
   };
 
   return (

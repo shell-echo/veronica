@@ -16,6 +16,7 @@ import { resolveLocalizedText, type StudioPlugin, type WorkspaceSkill } from '@/
 import { apiJson } from '@/lib/studioApi';
 import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillNotes';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -151,10 +152,14 @@ export function CapabilityDetailDialog({
     });
     setBusy(null);
     if (!res.ok) {
-      setFeedback({ ok: false, text: `${action} failed (${res.status}): ${res.error ?? ''}` });
+      const text = `${action} failed (${res.status}): ${res.error ?? ''}`;
+      setFeedback({ ok: false, text });
+      toast.error(text);
       return;
     }
-    setFeedback({ ok: true, text: t('capabilities.detail.actionDone', { action }) });
+    const doneText = t('capabilities.detail.actionDone', { action });
+    setFeedback({ ok: true, text: doneText });
+    toast.success(doneText);
     await onMutated();
   };
 
@@ -168,16 +173,19 @@ export function CapabilityDetailDialog({
     );
     setBusy(null);
     if (!res.ok) {
-      setFeedback({ ok: false, text: `${t('capabilities.sandboxes.probeFailed')} (${res.status}): ${res.error ?? ''}` });
+      const text = `${t('capabilities.sandboxes.probeFailed')} (${res.status}): ${res.error ?? ''}`;
+      setFeedback({ ok: false, text });
+      toast.error(text);
       return;
     }
     if (res.data.ctk_report?.all_required_passed) {
-      setFeedback({ ok: true, text: t('capabilities.sandboxes.probePassed', { id: connectionId }) });
+      const text = t('capabilities.sandboxes.probePassed', { id: connectionId });
+      setFeedback({ ok: true, text });
+      toast.success(text);
     } else {
-      setFeedback({
-        ok: false,
-        text: `${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`,
-      });
+      const text = `${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`;
+      setFeedback({ ok: false, text });
+      toast.warning(text);
     }
     await onMutated();
   };
@@ -193,17 +201,23 @@ export function CapabilityDetailDialog({
     });
     setBusy(null);
     if (!res.ok) {
-      setFeedback({ ok: false, text: `${t('capabilities.sandboxes.stateFailed')} (${res.status}): ${res.error ?? ''}` });
+      const text = `${t('capabilities.sandboxes.stateFailed')} (${res.status}): ${res.error ?? ''}`;
+      setFeedback({ ok: false, text });
+      toast.error(text);
       return;
     }
-    setFeedback({ ok: true, text: t('capabilities.sandboxes.stateUpdated', { id: connectionId, state }) });
+    const text = t('capabilities.sandboxes.stateUpdated', { id: connectionId, state });
+    setFeedback({ ok: true, text });
+    toast.success(text);
     await onMutated();
   };
 
   const handleSaveSkillNote = () => {
     if (selected.kind !== 'ui_skill') return;
     saveSkillCustomNote(tenantId, principalId, selected.item.id, skillNote);
-    setFeedback({ ok: true, text: t('capabilities.detail.skillNoteSaved') });
+    const text = t('capabilities.detail.skillNoteSaved');
+    setFeedback({ ok: true, text });
+    toast.success(text);
   };
 
   const statusExplain = (catalogState: string, extraReason?: string) => {

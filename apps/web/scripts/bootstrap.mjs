@@ -243,7 +243,7 @@ function writeSandboxDevConfig(sbDir, images, token) {
             subject: 'veronica-local',
             tenant_id: 'veronica-local',
             token_sha256: tokenSha,
-            scopes: ['instances:admin', 'composable:read', 'composable:rw', 'composable:grant'],
+            scopes: ['instances:admin', 'composable:read', 'composable:rw', 'composable:grant', 'composable:metering'],
           },
         ],
       },

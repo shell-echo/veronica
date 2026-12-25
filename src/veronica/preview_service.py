@@ -52,6 +52,13 @@ from veronica.adapters.storage_backends import (
 )
 from veronica.adapters.storage_connection_store import PreviewGovernanceStore
 from veronica.computer_replay import parse_http_byte_range
+from veronica.office_ooxml_patch import (
+    OfficePatchError,
+    OfficePatchLimits,
+    SUPPORTED_PATCH_OPERATIONS,
+    apply_office_patch,
+    extract_office_edit_model,
+)
 from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     AllowedActions,
@@ -1301,6 +1308,58 @@ class PreviewService:
         )
 
         base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
+
+        # Backwards-compatible Native Office Structured Patch capability (independent of remote Office engines!)
+        office_patch_cap: Optional[Dict[str, Any]] = None
+        if (
+            fmt in WRITABLE_OFFICE_FORMATS
+            and fmt in SUPPORTED_PATCH_OPERATIONS
+            and can_preview
+            and fmt_rule.allow_edit
+            and not truncated_rep
+            and source.kind != 'share_snapshot'
+            and len(raw) <= min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
+        ):
+            patch_save_modes: List[str] = []
+            if snapshot.immutable_source:
+                if source.kind == 'delivery_revision' and self._delivery_publisher is not None and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
+                ):
+                    patch_save_modes.append('save_as_new_revision')
+            else:
+                if snapshot.supports_in_place_write and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
+                ):
+                    patch_save_modes.append('in_place_overwrite')
+                if source.kind == 'sandbox_file' and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
+                ):
+                    patch_save_modes.append('save_as_copy')
+                elif (
+                    source.kind in ('cloud_fs', 'object_storage')
+                    and policy.allow_external_save_as
+                    and self._authorize(
+                        tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
+                    )
+                    and self._authorize(
+                        tenant_id=tenant_id, principal_id=principal_id, action='export', source=source, app_id=effective_app_id
+                    )
+                ):
+                    patch_save_modes.append('save_as_copy')
+            if patch_save_modes:
+                office_patch_cap = {
+                    'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+                    'model_url': f'{base_api}/office-edit-model',
+                    'patch_url': f'{base_api}/office-patch',
+                    'operations': list(SUPPORTED_PATCH_OPERATIONS[fmt]),
+                    'save_modes': patch_save_modes,
+                    'max_source_bytes': min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES),
+                    'max_patch_bytes': OfficePatchLimits().max_patch_bytes,
+                    'max_operations': OfficePatchLimits().max_operations,
+                    'requires_cas': True,
+                    'version_token': snapshot.version_token,
+                }
+
         descriptor_doc: Dict[str, Any] = {
             'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
             'descriptor_id': descriptor_id,
@@ -1318,6 +1377,7 @@ class PreviewService:
             'poster_url': f'{base_api}/poster' if (can_preview and derived_payload and derived_payload.get('poster_png_base64')) else None,
             'office_engine_provider': office_engine_provider,
             'office_session_url': f'{base_api}/office-session' if (can_preview and has_remote_office_engine) else None,
+            'office_patch': office_patch_cap,
             'allow_fallback_to_pages': allow_fallback_to_pages,
             'job': job_obj.to_dict() if job_obj else None,
             'policy_version': policy_ver,
@@ -2532,6 +2592,225 @@ class PreviewService:
         )
         return result
 
+    def _read_descriptor_raw_bytes(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_id: str,
+        max_bytes: int,
+    ) -> bytes:
+        info = self.derived.get_chunked_object_info(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=generation,
+            object_id=object_id,
+        )
+        total = int(info['total_bytes'])
+        if total <= 0:
+            return b''
+        if total > max_bytes:
+            raise PreviewContractError('office-patch-source-size-exceeded')
+        chunks = list(
+            self.derived.read_verified_range(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=generation,
+                object_id=object_id,
+                start=0,
+                end=total - 1,
+            )
+        )
+        return b''.join(chunks)
+
+    def get_office_edit_model(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Dict[str, Any]:
+        """Extract version-bound, stable-locator OOXML edit model directly from encrypted stored source bytes."""
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            descriptor_id=descriptor_id,
+            action='read',
+        )
+        patch_cap = doc.get('office_patch')
+        if not isinstance(patch_cap, Mapping):
+            raise PreviewForbiddenError('office-native-patch-not-enabled')
+        fmt = str(doc['representation']['format'])
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        chunk_obj_id = str(row['chunk_object_id'])
+        max_src = int(patch_cap.get('max_source_bytes') or MAX_OFFICE_CALLBACK_BYTES)
+        raw = self._read_descriptor_raw_bytes(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            object_id=chunk_obj_id,
+            max_bytes=max_src,
+        )
+        limits = OfficePatchLimits(max_source_bytes=max_src)
+        model = extract_office_edit_model(raw, fmt, limits=limits)
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'descriptor_id': descriptor_id,
+            'filename': doc['filename'],
+            'version_token': str(row['source_version_token']),
+            'etag': str(row['opaque_etag']),
+            'save_modes': list(patch_cap.get('save_modes') or ()),
+            'model': model,
+        }
+
+    def apply_office_structured_patch(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        operations: Sequence[Mapping[str, Any]],
+        save_mode: str = 'in_place_overwrite',
+        expected_version_token: Optional[str] = None,
+        if_match: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
+        target_filename: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Apply atomic structural OOXML edits with CAS, WOPI write-lock mutual exclusion, BP03R3 & idempotency."""
+        if save_mode not in ('in_place_overwrite', 'save_as_new_revision', 'save_as_copy'):
+            raise PreviewContractError('office-invalid-save-mode', save_mode)
+        action_name = {
+            'in_place_overwrite': 'edit_in_place',
+            'save_as_new_revision': 'save_as_new_revision',
+            'save_as_copy': 'save_as_copy',
+        }[save_mode]
+        if target_filename is not None:
+            cleaned_fn = target_filename.strip()
+            if not cleaned_fn or '/' in cleaned_fn or '\\' in cleaned_fn or cleaned_fn in ('.', '..') or any(ord(c) < 32 for c in cleaned_fn):
+                raise PreviewContractError('office-invalid-target-filename', cleaned_fn)
+            target_filename = cleaned_fn
+
+        # Allow authorized idempotent replay even after the original descriptor was invalidated by a successful commit
+        idem_clean = (idempotency_key or '').strip()[:128] or None
+        patch_req_digest = hashlib.sha256(
+            json.dumps(
+                {
+                    'descriptor_id': descriptor_id,
+                    'save_mode': save_mode,
+                    'expected_version_token': expected_version_token,
+                    'target_filename': target_filename,
+                    'operations': list(operations),
+                },
+                sort_keys=True,
+                separators=(',', ':'),
+            ).encode('utf-8')
+        ).hexdigest()
+
+        try:
+            row, doc, source = self._load_authorized_descriptor(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                descriptor_id=descriptor_id,
+                action=action_name,
+            )
+        except PreviewForbiddenError:
+            if idem_clean:
+                with self._lock:
+                    d_row = self._db.execute(
+                        'SELECT tenant_id, principal_id, scope_id, session_generation FROM preview_descriptors WHERE descriptor_id = ?',
+                        (descriptor_id,),
+                    ).fetchone()
+                    i_row = self._db.execute(
+                        'SELECT scope_id, request_digest, state, receipt_json FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
+                        (tenant_id, principal_id, idem_clean),
+                    ).fetchone()
+                if (
+                    d_row is not None
+                    and i_row is not None
+                    and d_row['tenant_id'] == tenant_id
+                    and d_row['principal_id'] == principal_id
+                    and i_row['scope_id'] == d_row['scope_id']
+                    and not self.keys.is_erased(tenant_id, str(d_row['scope_id']), int(d_row['session_generation']))
+                    and i_row['state'] == 'committed'
+                    and i_row['request_digest'] == patch_req_digest
+                    and i_row['receipt_json']
+                ):
+                    return {**json.loads(i_row['receipt_json']), 'idempotent_replay': True}
+            raise
+
+        patch_cap = doc.get('office_patch')
+        if not isinstance(patch_cap, Mapping):
+            raise PreviewForbiddenError('office-native-patch-not-enabled')
+        if save_mode not in (patch_cap.get('save_modes') or ()):
+            raise PreviewForbiddenError('preview-save-mode-not-granted')
+
+        # Enforce If-Match ETag check when provided
+        stored_etag = str(row['opaque_etag'] or '')
+        if if_match is not None and if_match.strip() and if_match.strip() != stored_etag:
+            raise PreviewPreconditionFailedError(
+                'preview-etag-mismatch',
+                status_code=412,
+                current_version_token=str(row['source_version_token']),
+            )
+
+        fmt = str(doc['representation']['format'])
+        scope_id = str(row['scope_id'])
+        src_key = str(row['source_key'])
+        gen = int(row['session_generation'])
+        chunk_obj_id = str(row['chunk_object_id'])
+        max_src = int(patch_cap.get('max_source_bytes') or MAX_OFFICE_CALLBACK_BYTES)
+
+        raw_before = self._read_descriptor_raw_bytes(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            object_id=chunk_obj_id,
+            max_bytes=max_src,
+        )
+        # Dual BP03R3 safety gate: verify input passes before patching (output verified again inside commit)
+        in_outcome, in_reason, _ = check_content_safety(
+            raw_before, fmt, subject=f'office_patch_in|{tenant_id}|{principal_id}|{src_key}'
+        )
+        if in_outcome != 'passed':
+            raise PreviewForbiddenError(f'office-patch-input-bp03r3-blocked:{in_reason}')
+
+        limits = OfficePatchLimits(max_source_bytes=max_src, max_output_bytes=max_src)
+        patched = apply_office_patch(raw_before, fmt, operations, limits=limits)
+
+        def _lock_and_erasure_fence() -> None:
+            if self.keys.is_erased(tenant_id, scope_id, gen):
+                raise PreviewForbiddenError('preview-scope-erased')
+            if save_mode == 'in_place_overwrite' and self.office_sessions.has_active_write_lock(tenant_id, src_key):
+                raise PreviewPreconditionFailedError(
+                    'office-active-wopi-lock-conflict',
+                    status_code=409,
+                    current_version_token=str(row['source_version_token']),
+                )
+
+        # Hold shared per-source write mutex across lock fence + storage commit so WOPI LOCK cannot interleave (TOCTOU fix)
+        with self.office_sessions.source_write_lock(tenant_id, src_key):
+            receipt = self.commit_office_binary_write(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                descriptor_id=descriptor_id,
+                raw_bytes=patched.raw_bytes,
+                save_mode=save_mode,
+                expected_version_token=expected_version_token,
+                target_filename=target_filename,
+                idempotency_key=idem_clean,
+                pre_commit_fence=_lock_and_erasure_fence,
+                allow_native_patch=True,
+                override_request_digest=patch_req_digest,
+                extra_receipt_fields={
+                    'applied_count': patched.applied_count,
+                    'modified_parts': list(patched.modified_parts),
+                    'summary': patched.summary,
+                },
+            )
+        return receipt
+
     def commit_office_binary_write(
         self,
         *,
@@ -2544,8 +2823,11 @@ class PreviewService:
         target_filename: Optional[str] = None,
         idempotency_key: Optional[str] = None,
         pre_commit_fence: Optional[Callable[[], None]] = None,
+        allow_native_patch: bool = False,
+        override_request_digest: Optional[str] = None,
+        extra_receipt_fields: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Commit an Office binary writeback (WOPI PutFile / PutRelativeFile / ONLYOFFICE callback) with CAS + BP03R3 + Idempotency."""
+        """Commit an Office binary writeback (WOPI/ONLYOFFICE or Native OOXML Patch) with CAS + BP03R3 + Idempotency."""
         if save_mode not in ('in_place_overwrite', 'save_as_new_revision', 'save_as_copy'):
             raise PreviewContractError('office-invalid-save-mode', save_mode)
         action_name = {
@@ -2565,6 +2847,7 @@ class PreviewService:
         before_version = str(row['source_version_token'])
         rep = doc['representation']
         edit_cap = doc.get('edit_capability') or {}
+        patch_cap = doc.get('office_patch') if isinstance(doc.get('office_patch'), Mapping) else None
 
         # P1-02: Enforce descriptor-issued truncation, immutability, edit_mode & save_modes!
         if source.kind == 'delivery_revision' and save_mode == 'in_place_overwrite':
@@ -2573,10 +2856,16 @@ class PreviewService:
             raise PreviewMethodNotAllowedError('preview-save-as-new-revision-requires-delivery-source')
         if rep.get('truncated'):
             raise PreviewPreconditionFailedError('preview-cannot-write-truncated-content', status_code=409)
-        if save_mode == 'in_place_overwrite' and edit_cap.get('edit_mode') != 'office_session':
-            raise PreviewMethodNotAllowedError('office-descriptor-not-editable')
-        if save_mode not in (edit_cap.get('save_modes') or ()):
-            raise PreviewForbiddenError('preview-save-mode-not-granted')
+        if allow_native_patch:
+            if patch_cap is None:
+                raise PreviewMethodNotAllowedError('office-native-patch-not-enabled')
+            if save_mode not in (patch_cap.get('save_modes') or ()):
+                raise PreviewForbiddenError('preview-save-mode-not-granted')
+        else:
+            if save_mode == 'in_place_overwrite' and edit_cap.get('edit_mode') != 'office_session':
+                raise PreviewMethodNotAllowedError('office-descriptor-not-editable')
+            if save_mode not in (edit_cap.get('save_modes') or ()):
+                raise PreviewForbiddenError('preview-save-mode-not-granted')
 
         policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=app_id)
         max_bytes = min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
@@ -2584,10 +2873,20 @@ class PreviewService:
             raise PreviewContractError('office-write-exceeds-policy-limit')
 
         eff_filename = (target_filename or doc['filename']).strip() or doc['filename']
+        if '/' in eff_filename or '\\' in eff_filename or eff_filename in ('.', '..') or any(ord(c) < 32 for c in eff_filename):
+            raise PreviewContractError('office-invalid-target-filename', eff_filename)
+        if save_mode == 'save_as_copy' and source.kind in ('cloud_fs', 'object_storage'):
+            if not policy.allow_external_save_as:
+                raise PreviewForbiddenError('preview-external-save-as-disabled')
+            self._require_auth(
+                tenant_id=tenant_id, principal_id=principal_id, action='export', source=source, app_id=app_id
+            )
         new_det = detect_real_format(eff_filename, raw_bytes)
         if new_det.format not in WRITABLE_OFFICE_FORMATS or not new_det.safe_for_preview:
             raise PreviewForbiddenError(f'office-write-unsafe-or-invalid-format:{new_det.safety_reason or new_det.format}')
-        if not policy.office_engine.allow_office_edit or not policy.rule_for(new_det.format).allow_edit:
+        if not policy.rule_for(new_det.format).allow_edit:
+            raise PreviewForbiddenError('office-write-policy-disabled')
+        if not allow_native_patch and not policy.office_engine.allow_office_edit:
             raise PreviewForbiddenError('office-write-policy-disabled')
 
         scan_outcome, scan_reason, _ = check_content_safety(
@@ -2613,7 +2912,7 @@ class PreviewService:
 
         # P1-03: Governed atomic idempotency reservation (prevents duplicate writes on retries!)
         idem = (idempotency_key or f'office_{uuid4().hex}')[:128]
-        req_digest = hashlib.sha256(
+        req_digest = override_request_digest or hashlib.sha256(
             json.dumps(
                 {
                     'descriptor_id': descriptor_id,
@@ -2852,6 +3151,7 @@ class PreviewService:
             'new_revision_id': new_revision_id,
             'preview_refresh_status': refresh_status,
             'preview_error': preview_error,
+            **(dict(extra_receipt_fields) if extra_receipt_fields else {}),
         }
         self._finalize_idempotency(
             tenant_id=tenant_id,

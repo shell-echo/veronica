@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import {
   fetchPublicShareView,
   fetchSharedItemDescriptor,
@@ -376,7 +377,10 @@ export function PublicShareViewer({ token }: { token: string }) {
                           : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
                       )}
                     >
-                      <span className="truncate text-xs font-medium">{item.filename}</span>
+                      <div className="flex items-center gap-1.5">
+                        <FileTypeIcon filename={item.filename} format={item.format} className="size-3.5 shrink-0" />
+                        <span className="truncate text-xs font-medium">{item.filename}</span>
+                      </div>
                       <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
                         <span className="uppercase">{item.format}</span>
                         <span>·</span>

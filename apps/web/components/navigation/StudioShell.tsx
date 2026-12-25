@@ -141,7 +141,10 @@ export function StudioShell({
                       pathname === item.href ||
                       Boolean(pathname?.startsWith(`${item.href}/`)) ||
                       (item.id === 'workspace' &&
-                        (pathname === '/capabilities' || pathname === '/library'));
+                        (pathname === '/capabilities' ||
+                          pathname === '/library' ||
+                          pathname === '/projects' ||
+                          Boolean(pathname?.startsWith('/projects/'))));
                     const allPerms = new Set([
                       ...(sessionInfo.tenantPermissions ?? []),
                       ...(sessionInfo.platformPermissions ?? []),

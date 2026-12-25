@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Check, Code2, Copy, Eye, FileCode2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 
 export interface WorkspaceArtifact {
   id: string;
@@ -211,6 +212,7 @@ function CodeBlock({
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      toast.success(t('common.copied'));
       setTimeout(() => setCopied(false), 1500);
     } catch {
       // clipboard unavailable
@@ -452,7 +454,7 @@ function renderProseBlock(text: string, blockKey: number, sources?: Map<string, 
     );
     i += 1;
   }
-  return <div key={blockKey}>{elements}</div>;
+  return <div key={blockKey} className="min-w-0 max-w-full">{elements}</div>;
 }
 
 export function MarkdownMessage({
@@ -505,7 +507,7 @@ export function MarkdownMessage({
     }
   }
   const cited = Array.from(sources?.values() ?? []).filter(s => content.includes('[' + s.source_id + ']'));
-  return <div className="min-w-0 space-y-1">{blocks}
+  return <div className="min-w-0 max-w-full space-y-1">{blocks}
     {!!cited.length && <section className="mt-4 border-t pt-2 text-xs"><h3 className="font-medium">Sources</h3>
       <ol>{cited.map(s => <li key={s.source_id} className="break-words">
         <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.title}</a>

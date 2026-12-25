@@ -1851,6 +1851,174 @@ class ShellEchoSandboxAdapter:
             return []
         return [dict(item) for item in data if isinstance(item, dict)]
 
+    # ── Lifecycle Governance (shell-echo/sandbox ADR 0061/0062) ──────────
+
+    _UINT64_MAX = (1 << 64) - 1
+    _SHA256_HEX_RE = re.compile(r'^[0-9a-fA-F]{64}$')
+
+    @classmethod
+    def _validate_lifecycle_workspace_id(cls, workspace_id: str) -> str:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        if '..' in ws_id:
+            raise ValueError('sandbox-invalid-workspace-id')
+        return ws_id
+
+    @classmethod
+    def _validate_uint64(cls, value: Any, error_code: str, *, allow_zero: bool = False) -> int:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(error_code)
+        lo = 0 if allow_zero else 1
+        if value < lo or value > cls._UINT64_MAX:
+            raise ValueError(error_code)
+        return value
+
+    def hibernate_workspace(
+        self,
+        workspace_id: str,
+        *,
+        expected_generation: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Trigger single-generation hibernation for an idle composable workspace.
+
+        `expected_generation`, when supplied, is the target **workspace generation** (uint64 > 0).
+        """
+        ws_id = self._validate_lifecycle_workspace_id(workspace_id)
+        body: Dict[str, Any] = {}
+        if expected_generation is not None:
+            body['expected_generation'] = self._validate_uint64(
+                expected_generation, 'sandbox-invalid-expected-generation'
+            )
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hibernate',
+            body=body,
+        )
+        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        return dict(data)
+
+    def hydrate_workspace(
+        self,
+        workspace_id: str,
+        *,
+        expected_generation: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Hydrate a hibernated composable workspace back to active state.
+
+        `expected_generation`, when supplied, is the **hibernation generation** (uint64 > 0).
+        """
+        ws_id = self._validate_lifecycle_workspace_id(workspace_id)
+        body: Dict[str, Any] = {}
+        if expected_generation is not None:
+            body['expected_generation'] = self._validate_uint64(
+                expected_generation, 'sandbox-invalid-expected-generation'
+            )
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hydrate',
+            body=body,
+        )
+        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        return dict(data)
+
+    def get_hibernation_status(self, workspace_id: str) -> Dict[str, Any]:
+        """Inspect hibernation record for a composable workspace."""
+        ws_id = self._validate_lifecycle_workspace_id(workspace_id)
+        data, _ = self._request(
+            'GET',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hibernation',
+        )
+        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        return dict(data)
+
+    def erase_workspace(
+        self,
+        workspace_id: str,
+        *,
+        expected_generation: int,
+        kms_key_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Request verifiable physical compliance erasure with SHA-256 receipt.
+
+        `expected_generation` (positive uint64 workspace generation) is mandatory so a delayed
+        erasure request can never wipe a recreated workspace of the same ID.
+        """
+        ws_id = self._validate_lifecycle_workspace_id(workspace_id)
+        exp_gen = self._validate_uint64(expected_generation, 'sandbox-invalid-expected-generation')
+        body: Dict[str, Any] = {'expected_generation': exp_gen}
+        if kms_key_id is not None:
+            if not isinstance(kms_key_id, str):
+                raise ValueError('sandbox-invalid-kms-key-id')
+            clean_kms = kms_key_id.strip()
+            if len(clean_kms.encode('utf-8')) > 256 or any(ch in clean_kms for ch in ('\r', '\n', '\x00')):
+                raise ValueError('sandbox-invalid-kms-key-id')
+            if clean_kms:
+                body['kms_key_id'] = clean_kms
+        data, _ = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/erase',
+            body=body,
+        )
+        if (
+            not isinstance(data, dict)
+            or data.get('workspace_id') != ws_id
+            or data.get('workspace_generation') != exp_gen
+            or not isinstance(data.get('receipt_id'), str)
+            or not data['receipt_id'].strip()
+            or not isinstance(data.get('state'), str)
+            or not data['state'].strip()
+            or not isinstance(data.get('digest_sha256'), str)
+            or not self._SHA256_HEX_RE.fullmatch(data['digest_sha256'])
+            or data.get('remaining_volumes', 0) != 0
+            or data.get('remaining_snapshots', 0) != 0
+        ):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload')
+        return dict(data)
+
+    def get_erasure_status(
+        self,
+        workspace_id: str,
+        *,
+        generation: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Query verifiable physical compliance erasure status and receipt."""
+        ws_id = self._validate_lifecycle_workspace_id(workspace_id)
+        path = f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/erasure'
+        if generation is not None:
+            gen = self._validate_uint64(generation, 'sandbox-invalid-generation')
+            path = f'{path}?generation={gen}'
+        data, _ = self._request('GET', path)
+        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+            raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload')
+        return dict(data)
+
+    def read_metering_events(self, *, after_seq: int = 0, limit: int = 200) -> Dict[str, Any]:
+        """Read durable WAL infrastructure metering events after `after_seq` (requires composable:metering scope)."""
+        seq = self._validate_uint64(after_seq, 'sandbox-invalid-after-seq', allow_zero=True)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not (1 <= limit <= 1000):
+            raise ValueError('sandbox-invalid-metering-limit')
+        qs = urllib.parse.urlencode({'after_seq': str(seq), 'limit': str(limit)})
+        data, _ = self._request('GET', f'/composable/metering/events?{qs}')
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get('records'), list)
+            or isinstance(data.get('next_seq'), bool)
+            or not isinstance(data.get('next_seq'), int)
+            or data['next_seq'] < 0
+        ):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-metering-payload')
+        return dict(data)
+
+    def ack_metering_events(self, ack_seq: int) -> Dict[str, Any]:
+        """Acknowledge durable WAL metering events up to `ack_seq` (requires composable:metering scope)."""
+        seq = self._validate_uint64(ack_seq, 'sandbox-invalid-ack-seq')
+        data, _ = self._request('POST', '/composable/metering/ack', body={'ack_seq': seq})
+        if not isinstance(data, dict) or data.get('acknowledged') is not True:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-metering-payload')
+        return dict(data)
+
 
 def build_default_sandbox_provider_from_env() -> SandboxProviderPort:
     """Build ShellEchoSandboxAdapter from env vars, or fail-closed UnconfiguredSandboxAdapter."""

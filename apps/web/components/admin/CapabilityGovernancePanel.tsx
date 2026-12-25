@@ -17,6 +17,7 @@ import studioConfig from '@/studio.config';
 import { resolveLocalizedText } from '@/plugins/registry';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -274,7 +275,7 @@ export function PlatformEntitlementsPanel({
       setError(`${t('admin.capabilities.saveFailed')} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(
+    toast.success(
       t('admin.capabilities.savedNotice', {
         tenant: target,
         version: String(res.data.entitlement.version),
@@ -843,7 +844,7 @@ export function TenantApplicationsPanel({
       setError(`${t('admin.applications.saveFailed')} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(
+    toast.success(
       t('admin.applications.savedNotice', {
         id: res.data.application.app_id,
         version: String(res.data.application.version),
@@ -874,7 +875,7 @@ export function TenantApplicationsPanel({
       setError(`${t('admin.applications.stateFailed')} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(t('admin.applications.stateUpdated', { id: app.app_id, state: nextState }));
+    toast.success(t('admin.applications.stateUpdated', { id: app.app_id, state: nextState }));
     await loadApplications();
   };
 
@@ -1309,7 +1310,7 @@ export function TenantSandboxConnectionsPanel({
       setError(`${t('capabilities.sandboxes.saveFailed')} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(t('capabilities.sandboxes.savedDraft'));
+    toast.success(t('capabilities.sandboxes.savedDraft'));
     setForm({
       connection_id: '',
       adapter_kind: 'neutral_http',
@@ -1334,9 +1335,11 @@ export function TenantSandboxConnectionsPanel({
       return;
     }
     if (res.data.ctk_report?.all_required_passed) {
-      setNotice(t('capabilities.sandboxes.probePassed', { id: connectionId }));
+      toast.success(t('capabilities.sandboxes.probePassed', { id: connectionId }));
     } else {
-      setError(`${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`);
+      const msg = `${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`;
+      setError(msg);
+      toast.warning(msg);
     }
     await loadConnections();
   };
@@ -1355,7 +1358,7 @@ export function TenantSandboxConnectionsPanel({
       setError(`${t('capabilities.sandboxes.stateFailed')} (${res.status}): ${res.error ?? ''}`);
       return;
     }
-    setNotice(t('capabilities.sandboxes.stateUpdated', { id: connectionId, state }));
+    toast.success(t('capabilities.sandboxes.stateUpdated', { id: connectionId, state }));
     await loadConnections();
   };
 

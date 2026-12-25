@@ -71,6 +71,11 @@ from veronica.preview_http_router import (
     preview_extra_signed_headers,
     preview_max_body_bytes,
 )
+from veronica.project_http_router import (
+    dispatch_project_http_request,
+    is_project_route,
+    project_max_body_bytes,
+)
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
     MAX_BODY_BYTES,
@@ -277,7 +282,11 @@ def _decode_asgi_headers(raw_headers: Any) -> Tuple[Tuple[str, str], ...]:
 
 
 def _reconstruct_raw_path(scope: Mapping[str, Any]) -> str:
-    path = str(scope.get('path', '/'))
+    raw_path_bytes = scope.get('raw_path')
+    if isinstance(raw_path_bytes, (bytes, bytearray)) and raw_path_bytes:
+        path = raw_path_bytes.split(b'?', 1)[0].decode('latin-1')
+    else:
+        path = str(scope.get('path', '/')).replace('?', '%3F').replace('#', '%23')
     qs_raw = scope.get('query_string', b'')
     if isinstance(qs_raw, (bytes, bytearray)):
         qs = qs_raw.decode('latin-1')
@@ -520,6 +529,25 @@ class MultiTenantAsgiAdapter:
                     headers=res.headers,
                     body=b'' if method == 'HEAD' else res.body,
                 )
+        if is_project_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(req, headers, req.body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers(headers)
+                status_code, payload_dict = dispatch_project_http_request(
+                    self._runtime,
+                    method=method,
+                    path=req.path,
+                    raw_body=req.body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            if method == 'HEAD':
+                return HttpAdapterResponse.empty_response(status_code)
+            return HttpAdapterResponse.json_response(status_code, payload_dict)
         if is_preview_or_storage_route(parts):
             headers = req.header_map()
             try:
@@ -2799,7 +2827,11 @@ class MultiTenantAsgiAdapter:
         try:
             body = await self._read_asgi_body(
                 receive,
-                max_bytes=preview_max_body_bytes(method, raw_path, self._max_body_bytes),
+                max_bytes=project_max_body_bytes(
+                    method,
+                    raw_path,
+                    preview_max_body_bytes(method, raw_path, self._max_body_bytes),
+                ),
             ) if method in ('POST', 'PUT', 'PATCH', 'DELETE') else b''
         except _ClientDisconnectedError:
             return

@@ -58,6 +58,10 @@ export interface IsolatedPreviewProps {
    * Any change destroys the old iframe, MessageChannel port, and timers cleanly.
    */
   scopeKey?: string;
+  /** Render transparent canvas + centered responsive SVG styling. */
+  transparentCanvas?: boolean;
+  /** Render image-style transparency checkerboard inside the sandboxed SVG canvas. */
+  checkerboard?: boolean;
 }
 
 /**
@@ -68,13 +72,31 @@ export interface IsolatedPreviewProps {
  *   verifying `event.source`, opaque origin `'null'`, protocol v2, and one-time challenge.
  * - Never falls back to Shadow DOM or `allow-scripts allow-forms` on `srcDoc`.
  */
-export function IsolatedPreview({ html, title, permitted, scopeKey = '' }: IsolatedPreviewProps) {
+export function IsolatedPreview({
+  html,
+  title,
+  permitted,
+  scopeKey = '',
+  transparentCanvas = false,
+  checkerboard = false,
+}: IsolatedPreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [frameSrc, setFrameSrc] = useState('');
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
 
-  const safe = useMemo(() => buildSandboxedPreviewDoc(html), [html]);
+  const safe = useMemo(() => {
+    if (!transparentCanvas) return buildSandboxedPreviewDoc(html);
+    const isDark =
+      typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    const baseBg = isDark ? '#09090b' : '#ffffff';
+    const scheme = isDark ? 'dark' : 'light';
+    const checkerCss = checkerboard
+      ? 'background-image:linear-gradient(45deg,rgba(128,128,128,0.14) 25%,transparent 25%),linear-gradient(-45deg,rgba(128,128,128,0.14) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgba(128,128,128,0.14) 75%),linear-gradient(-45deg,transparent 75%,rgba(128,128,128,0.14) 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0;'
+      : '';
+    const doc = `<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="${scheme}"><style>:root{color-scheme:${scheme}}html,body{margin:0;padding:16px;min-height:100%;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background-color:${baseBg};${checkerCss}}svg{max-width:100%;max-height:100%;height:auto;display:block}</style></head><body>${html}</body></html>`;
+    return buildSandboxedPreviewDoc(doc);
+  }, [html, transparentCanvas, checkerboard]);
   const mountKey = useMemo(
     () => `${scopeKey}:${permitted ? 'int' : 'static'}:${contentFingerprint(safe)}`,
     [scopeKey, permitted, safe],
@@ -195,7 +217,7 @@ export function IsolatedPreview({ html, title, permitted, scopeKey = '' }: Isola
           sandbox=""
           referrerPolicy="no-referrer"
           srcDoc={safe}
-          className="min-h-0 w-full flex-1 border-0 bg-white"
+          className={transparentCanvas ? 'min-h-0 w-full flex-1 border-0 bg-transparent' : 'min-h-0 w-full flex-1 border-0 bg-white'}
         />
       )}
       {frameSrc && permitted && !timedOut && (
@@ -207,7 +229,13 @@ export function IsolatedPreview({ html, title, permitted, scopeKey = '' }: Isola
           referrerPolicy="no-referrer"
           {...({ credentialless: true } as Record<string, unknown>)}
           src={frameSrc}
-          className={ready ? 'min-h-0 w-full flex-1 border-0 bg-white' : 'hidden'}
+          className={
+            ready
+              ? transparentCanvas
+                ? 'min-h-0 w-full flex-1 border-0 bg-transparent'
+                : 'min-h-0 w-full flex-1 border-0 bg-white'
+              : 'hidden'
+          }
         />
       )}
     </>

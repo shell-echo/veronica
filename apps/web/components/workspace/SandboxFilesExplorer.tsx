@@ -2,15 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  FileArchive,
   FileCode2,
-  FileImage,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
   Folder,
   FolderOpen,
   Loader2,
@@ -18,6 +14,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -72,36 +69,7 @@ function sortTreeEntries(entries: SandboxTreeEntry[]): SandboxTreeEntry[] {
 }
 
 function getFileTreeIcon(name: string) {
-  const lower = name.toLowerCase();
-  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : '';
-  if (ext === 'json' || ext === 'jsonl' || ext === 'yaml' || ext === 'yml' || ext === 'toml') {
-    return <FileJson className="size-3.5 shrink-0 text-amber-500/90" />;
-  }
-  if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || ext === 'gif' || ext === 'svg') {
-    return <FileImage className="size-3.5 shrink-0 text-sky-400" />;
-  }
-  if (ext === 'csv' || ext === 'tsv' || ext === 'xlsx' || ext === 'xls') {
-    return <FileSpreadsheet className="size-3.5 shrink-0 text-emerald-500" />;
-  }
-  if (ext === 'zip' || ext === 'tar' || ext === 'gz' || ext === '7z') {
-    return <FileArchive className="size-3.5 shrink-0 text-amber-400" />;
-  }
-  if (
-    ext === 'ts' ||
-    ext === 'tsx' ||
-    ext === 'js' ||
-    ext === 'jsx' ||
-    ext === 'py' ||
-    ext === 'go' ||
-    ext === 'rs' ||
-    ext === 'sh' ||
-    ext === 'html' ||
-    ext === 'css' ||
-    ext === 'sql'
-  ) {
-    return <FileCode2 className="size-3.5 shrink-0 text-sky-500/90" />;
-  }
-  return <FileText className="size-3.5 shrink-0 text-muted-foreground" />;
+  return <FileTypeIcon filename={name} className="size-4 shrink-0" />;
 }
 
 /**
@@ -418,13 +386,20 @@ export function SandboxFilesExplorer({
         />
       )}
 
-      {/* Left VS Code Directory Tree Sidebar */}
-      {treeOpen && (
+      {/* Left VS Code Directory Tree Sidebar (Mobile: full-width when no file preview active; hidden while previewing) */}
+      {(treeOpen || (!filePreview && !readingFilePath)) && (
         <>
           <aside
-            style={{ width: `${treeWidth}px` }}
+            style={{ '--tree-w': `${treeWidth}px` } as React.CSSProperties}
             aria-label={isZh ? '文件目录树' : 'File Explorer'}
-            className="flex min-h-0 shrink-0 flex-col border-r border-border/60 bg-muted/20"
+            className={cn(
+              'min-h-0 shrink-0 flex-col border-border/60 bg-muted/20 sm:w-[var(--tree-w)] sm:border-r',
+              filePreview || readingFilePath
+                ? 'hidden sm:flex'
+                : treeOpen
+                  ? 'flex w-full sm:w-[var(--tree-w)]'
+                  : 'flex w-full sm:hidden',
+            )}
           >
             {/* Explorer Header */}
             <div className="flex h-8 shrink-0 items-center justify-between gap-1 border-b border-border/60 px-2.5">
@@ -519,28 +494,48 @@ export function SandboxFilesExplorer({
           </aside>
 
           {/* Subtle VS Code Sash Resize Handle */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={isZh ? '拖动调整目录树宽度' : 'Resize file tree'}
-            onPointerDown={handleStartResize}
-            onDoubleClick={() => setTreeWidth(216)}
-            className="w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/35"
-          />
+          {treeOpen && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={isZh ? '拖动调整目录树宽度' : 'Resize file tree'}
+              onPointerDown={handleStartResize}
+              onDoubleClick={() => setTreeWidth(216)}
+              className="hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/35 sm:block"
+            />
+          )}
         </>
       )}
 
       {/* Right VS Code Editor / Content Preview Pane */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card">
+      <div
+        className={cn(
+          'min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card',
+          filePreview || readingFilePath ? 'flex' : 'hidden sm:flex',
+        )}
+      >
         {filePreview ? (
           <>
             {/* Slim Breadcrumb Strip */}
-            <div className="flex h-7 shrink-0 items-center gap-1 border-b border-border/50 bg-muted/15 px-2 text-[10.5px] text-muted-foreground">
+            <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border/50 bg-muted/15 px-2 text-[10.5px] text-muted-foreground sm:h-7 sm:gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="h-6 shrink-0 gap-1 px-1.5 text-[11px] font-medium text-foreground hover:bg-accent sm:hidden"
+                onClick={() => {
+                  setTreeOpen(true);
+                  onClosePreview();
+                }}
+              >
+                <ArrowLeft className="size-3.5" />
+                <span>{isZh ? '文件列表' : 'Files'}</span>
+              </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                className="size-5 shrink-0 text-muted-foreground hover:text-foreground"
+                className="hidden size-5 shrink-0 text-muted-foreground hover:text-foreground sm:inline-flex"
                 title={treeOpen ? (isZh ? '收起目录树' : 'Hide explorer') : (isZh ? '展开目录树' : 'Show explorer')}
                 onClick={() => setTreeOpen((v) => !v)}
               >
@@ -571,7 +566,9 @@ export function SandboxFilesExplorer({
               canEdit={Boolean(isConnected && sessionId && !isErased && canEdit)}
               onSaveContent={onSaveFile}
               onDownload={onDownloadFile}
-              onClose={onClosePreview}
+              onClose={() => {
+                onClosePreview();
+              }}
               formatBytes={formatBytes}
               borderless
             />

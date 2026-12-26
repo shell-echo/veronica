@@ -33,6 +33,7 @@ from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     HARD_MAX_INLINE_BYTES,
     HARD_MAX_PAGES,
+    OFFICE_FORMATS,
     AllowedActions,
     EditCapability,
     PreviewContractError,
@@ -40,7 +41,10 @@ from veronica.preview_contract import (
     Representation,
     can_access_presentation_scene,
 )
-from veronica.preview_presentation_scene import extract_presentation_scene
+from veronica.preview_presentation_scene import (
+    extract_presentation_scene,
+    extract_visible_slide_projection_map,
+)
 from veronica.preview_formats import (
     StreamingContentScanner,
     align_utf8_window_slice,
@@ -102,6 +106,72 @@ def _hash_passcode(passcode: str) -> Tuple[str, str]:
 def _verify_passcode(passcode: str, expected_hash: str, salt: str) -> bool:
     dk = hashlib.pbkdf2_hmac('sha256', passcode.encode('utf-8'), salt.encode('ascii'), _PBKDF2_ITERS).hex()
     return hmac.compare_digest(dk, expected_hash)
+
+
+def _share_allows_fallback_to_pages(policy: Any, fmt: str) -> bool:
+    """Mirror PreviewService fail-closed policy for remote Office engines on shared projections."""
+    office_cfg = policy.office_engine
+    has_remote_office_engine = (
+        fmt in OFFICE_FORMATS
+        and office_cfg.provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice')
+        and bool(office_cfg.endpoint_url)
+    )
+    return not (has_remote_office_engine and office_cfg.fallback_policy == 'fail_closed')
+
+
+def _sanitize_shared_pptx_conversion_payload(
+    conv_res: Mapping[str, Any],
+    raw_pptx: bytes,
+    *,
+    max_pages: int,
+) -> Dict[str, Any]:
+    """Project PPTX conversion output onto visible slides only and strip all speaker notes."""
+    proj = extract_visible_slide_projection_map(raw_pptx, max_pages=max_pages)
+    vis_indices: List[int] = list(proj['visible_orig_indices'])
+    vis_count = int(proj['visible_count'])
+    total_slides = int(proj['total_slides'])
+
+    sanitized = dict(conv_res)
+    sanitized['outline'] = list(proj['outline'])
+
+    raw_text_pages = conv_res.get('text_pages')
+    if isinstance(raw_text_pages, list):
+        if len(raw_text_pages) == total_slides and total_slides > vis_count:
+            selected_tp = [
+                raw_text_pages[orig_idx - 1]
+                for orig_idx in vis_indices
+                if 1 <= orig_idx <= len(raw_text_pages)
+            ]
+        else:
+            selected_tp = list(raw_text_pages[:vis_count])
+        cleaned_tp: List[Dict[str, Any]] = []
+        for new_page, tp in enumerate(selected_tp, start=1):
+            if isinstance(tp, Mapping):
+                tp_copy = {k: v for k, v in tp.items() if k != 'notes'}
+                tp_copy['page'] = new_page
+                cleaned_tp.append(tp_copy)
+        sanitized['text_pages'] = cleaned_tp
+
+    raw_rendered = conv_res.get('rendered_pages')
+    if isinstance(raw_rendered, list):
+        if len(raw_rendered) == total_slides and total_slides > vis_count:
+            selected_rp = [
+                raw_rendered[orig_idx - 1]
+                for orig_idx in vis_indices
+                if 1 <= orig_idx <= len(raw_rendered)
+            ]
+        else:
+            selected_rp = list(raw_rendered[:vis_count])
+        cleaned_rp: List[Dict[str, Any]] = []
+        for new_page, rp in enumerate(selected_rp, start=1):
+            if isinstance(rp, Mapping):
+                rp_copy = dict(rp)
+                rp_copy['page'] = new_page
+                cleaned_rp.append(rp_copy)
+        sanitized['rendered_pages'] = cleaned_rp
+
+    sanitized['page_count'] = vis_count
+    return sanitized
 
 
 class PreviewShareService:
@@ -521,6 +591,13 @@ class PreviewShareService:
                     except Exception as exc:
                         conv_res = {'ok': False, 'error': str(exc)[:120]}
                     if conv_res.get('ok'):
+                        if fmt == 'pptx':
+                            try:
+                                conv_res = _sanitize_shared_pptx_conversion_payload(
+                                    conv_res, raw, max_pages=policy.max_pages
+                                )
+                            except Exception as exc:
+                                raise PreviewForbiddenError(f'share-pptx-projection-failed:{exc}') from exc
                         self._preview.derived.put_derived_payload(
                             cache_key=derived_cache_key,
                             tenant_id=tenant_id,
@@ -636,6 +713,14 @@ class PreviewShareService:
                 if fmt in ('csv', 'tsv') and not sheet_names:
                     sheet_names = ('Sheet1',)
 
+                allow_fallback_to_pages = _share_allows_fallback_to_pages(policy, fmt)
+                item_can_present = bool(
+                    fmt in ('pptx', 'odp')
+                    and policy.office_engine.allow_office_present
+                    and allow_fallback_to_pages
+                    and not truncated_rep
+                    and scan_outcome != 'failed'
+                )
                 item_can_download = bool(
                     effective_download_grant and fmt_rule.allow_download and not snapshot.truncated and scan_outcome != 'failed'
                 )
@@ -649,6 +734,7 @@ class PreviewShareService:
                     save_as_copy=False,
                     download=item_can_download,
                     interactive_html=item_interactive,
+                    present=item_can_present,
                 )
                 # P1-06: Scope-bind version_token so descriptors never leak origin revision IDs or raw digests
                 share_version_token = (
@@ -703,12 +789,12 @@ class PreviewShareService:
                     'download_url': f'/api/share/{{token}}/items/{item_id}/content?download=1',
                     'pages_url_template': (
                         f'/api/share/{{token}}/items/{item_id}/pages/{{page}}'
-                        if (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))
+                        if (allow_fallback_to_pages and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp')))
                         else None
                     ),
                     'sheets_url_template': (
                         f'/api/share/{{token}}/items/{item_id}/sheets/{{sheet}}'
-                        if (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))
+                        if (allow_fallback_to_pages and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv')))
                         else None
                     ),
                     'poster_url': (
@@ -718,9 +804,16 @@ class PreviewShareService:
                     ),
                     'presentation_scene_url': (
                         f'/api/share/{{token}}/items/{item_id}/presentation-scene'
-                        if (fmt == 'pptx' and allowed_actions.render and not truncated_rep)
+                        if (
+                            fmt == 'pptx'
+                            and allowed_actions.render
+                            and allowed_actions.present
+                            and allow_fallback_to_pages
+                            and not truncated_rep
+                        )
                         else None
                     ),
+                    'allow_fallback_to_pages': allow_fallback_to_pages,
                     'text_window_url': (
                         f'/api/share/{{token}}/items/{item_id}/text-window'
                         if (det.is_text and (scan_outcome == 'passed' or fmt in ('html', 'svg')))
@@ -1543,7 +1636,7 @@ class PreviewShareService:
         except Exception as exc:
             raise PreviewNotFoundError('share-not-found') from exc
 
-        # P1-07: Enforce live per-format preview & download policy intersection dynamically
+        # P1-07: Enforce live per-format preview, download, Office fail_closed & present policy dynamically
         fmt = str(doc['representation']['format'])
         fmt_rule = live_policy.rule_for(fmt)
         if not fmt_rule.allow_preview:
@@ -1554,6 +1647,18 @@ class PreviewShareService:
             doc['allowed_actions']['interactive_html'] = False
             if doc['representation'].get('isolation_tier') == 'isolated_origin_iframe':
                 doc['representation']['isolation_tier'] = 'static_sandbox_iframe'
+        live_allow_fallback = bool(doc.get('allow_fallback_to_pages', True)) and _share_allows_fallback_to_pages(
+            live_policy, fmt
+        )
+        doc['allow_fallback_to_pages'] = live_allow_fallback
+        if not live_allow_fallback:
+            doc['pages_url_template'] = None
+            doc['sheets_url_template'] = None
+            doc['presentation_scene_url'] = None
+            doc['allowed_actions']['present'] = False
+        elif not live_policy.office_engine.allow_office_present:
+            doc['allowed_actions']['present'] = False
+            doc['presentation_scene_url'] = None
 
         return row, desc_row, doc, validate_share_token(token)
 
@@ -1828,6 +1933,8 @@ class PreviewShareService:
             passcode=passcode,
             passcode_verified=passcode_verified,
         )
+        if doc.get('allow_fallback_to_pages') is False:
+            raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
         cache_key = desc_row['derived_cache_key']
         if not cache_key:
             raise PreviewNotFoundError('preview-pages-unavailable')
@@ -1879,8 +1986,14 @@ class PreviewShareService:
         if text_pages:
             if page_index < 1 or page_index > len(text_pages):
                 raise PreviewNotFoundError('preview-page-out-of-range')
+            raw_tp = text_pages[page_index - 1]
+            safe_tp = (
+                {k: v for k, v in raw_tp.items() if k != 'notes'}
+                if isinstance(raw_tp, Mapping)
+                else raw_tp
+            )
             payload = json.dumps(
-                {'page': page_index, 'total_pages': len(text_pages), 'content': text_pages[page_index - 1]},
+                {'page': page_index, 'total_pages': len(text_pages), 'content': safe_tp},
                 ensure_ascii=False,
             ).encode('utf-8')
             return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag']}
@@ -2109,7 +2222,7 @@ class PreviewShareService:
             scan_outcome=scan_outcome,
             truncated=bool(rep.get('truncated')),
             allowed_actions=doc.get('allowed_actions') or {},
-            allow_fallback_to_pages=True,
+            allow_fallback_to_pages=bool(doc.get('allow_fallback_to_pages', True)),
         )
         if not ok_scene:
             raise PreviewForbiddenError(deny_reason or 'preview-presentation-scene-forbidden')

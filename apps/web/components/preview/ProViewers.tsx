@@ -3085,17 +3085,19 @@ export function ProDocumentReader({
                     {zh ? '演讲者备注' : 'Notes'}
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  data-testid="native-present-btn"
-                  variant={presenting ? 'default' : 'outline'}
-                  size="xs"
-                  className="h-6 gap-1 px-2 text-[10px]"
-                  onClick={togglePresentation}
-                >
-                  {presenting ? <Minimize2 className="size-2.5" /> : <Play className="size-2.5" />}
-                  {presenting ? (zh ? '退出演示' : 'Exit') : zh ? '原生放映' : 'Present'}
-                </Button>
+                {descriptor.allowed_actions.present && (fmt !== 'pptx' || Boolean(descriptor.presentation_scene_url)) && (
+                  <Button
+                    type="button"
+                    data-testid="native-present-btn"
+                    variant={presenting ? 'default' : 'outline'}
+                    size="xs"
+                    className="h-6 gap-1 px-2 text-[10px]"
+                    onClick={togglePresentation}
+                  >
+                    {presenting ? <Minimize2 className="size-2.5" /> : <Play className="size-2.5" />}
+                    {presenting ? (zh ? '退出演示' : 'Exit') : zh ? '原生放映' : 'Present'}
+                  </Button>
+                )}
                 {onSwitchToOfficePresent && !presenting && (
                   <Button
                     type="button"
@@ -3672,7 +3674,10 @@ export function ProDocumentReader({
       </div>
 
       {/* Native Cinema Slide Player Overlay */}
-      {isSlideDeck && presenting && (
+      {isSlideDeck &&
+        presenting &&
+        descriptor.allowed_actions.present &&
+        (fmt !== 'pptx' || Boolean(descriptor.presentation_scene_url)) && (
         <NativeSlidePlayer
           descriptor={descriptor}
           scene={presentationScene}

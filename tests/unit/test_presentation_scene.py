@@ -37,6 +37,7 @@ from veronica.preview_share_service import PreviewShareService
 def _build_rich_pptx(
     *,
     include_external_rel: bool = False,
+    include_hidden_obfuscated_ext_rel: bool = False,
     include_unsupported: bool = False,
     utf16_xxe_slide: Optional[str] = None,
 ) -> bytes:
@@ -191,6 +192,17 @@ def _build_rich_pptx(
             zf.writestr('ppt/slides/slide1.xml', payload)
         else:
             zf.writestr('ppt/slides/slide1.xml', slide1_xml)
+
+        if include_hidden_obfuscated_ext_rel:
+            zf.writestr(
+                'ppt/slides/_rels/slide1.xml.rels',
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rIdHiddenExt" '
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+                'Target="https://evil.example/hidden-exfil" TargetMode="&#69;xternal"/>'
+                '</Relationships>',
+            )
 
         # Slide 2 (Visible page 2): push transition, grouped shape coordinate transform, nextslide jump
         slide2_xml = (
@@ -379,6 +391,33 @@ class PresentationSceneExtractorTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 'pptx-zip-member-limit-exceeded')
             m_zf.assert_not_called()
 
+        # 4. Spoofed EOCD declaring only 1 member while Central Directory actually packs 2,001 PK\x01\x02 headers!
+        cd_entry = (
+            b'PK\x01\x02'
+            + struct.pack('<HHHHHHIIIHHHHHII', 20, 20, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0)
+            + b'a'
+        )
+        cd_count = MAX_ZIP_MEMBERS + 1
+        cd_blob = cd_entry * cd_count
+        cd_offset = 4
+        spoofed_eocd = struct.pack('<4sHHHHIIH', b'PK\x05\x06', 0, 0, 1, 1, len(cd_blob), cd_offset, 0)
+        spoofed_zip = b'PK\x03\x04' + cd_blob + spoofed_eocd
+        with mock.patch('veronica.preview_presentation_scene.ZipFile') as m_zf:
+            with self.assertRaises(PresentationSceneError) as ctx:
+                extract_presentation_scene(spoofed_zip)
+            self.assertEqual(ctx.exception.code, 'pptx-zip-member-limit-exceeded')
+            m_zf.assert_not_called()
+
+        # 5. Spoofed EOCD declaring 1 entry while Central Directory has 3 headers -> count mismatch rejected before ZipFile
+        cd_blob_3 = cd_entry * 3
+        mismatch_eocd = struct.pack('<4sHHHHIIH', b'PK\x05\x06', 0, 0, 1, 1, len(cd_blob_3), cd_offset, 0)
+        mismatch_zip = b'PK\x03\x04' + cd_blob_3 + mismatch_eocd
+        with mock.patch('veronica.preview_presentation_scene.ZipFile') as m_zf:
+            with self.assertRaises(PresentationSceneError) as ctx:
+                extract_presentation_scene(mismatch_zip)
+            self.assertEqual(ctx.exception.code, 'pptx-zip-cd-count-mismatch')
+            m_zf.assert_not_called()
+
     def test_utf16_doctype_and_entity_xxe_rejected(self) -> None:
         for endian in ('le', 'be'):
             raw = _build_rich_pptx(utf16_xxe_slide=endian)
@@ -404,23 +443,35 @@ class PresentationSceneExtractorTests(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 'pptx-external-relationship-rejected')
         self.assertEqual(ctx.exception.status_code, 403)
 
+        # Hidden slide .rels using XML entity obfuscation (`&#69;xternal`) MUST also be rejected fail-closed!
+        raw_hidden_obf = _build_rich_pptx(include_hidden_obfuscated_ext_rel=True)
+        with self.assertRaises(PresentationSceneError) as ctx2:
+            extract_presentation_scene(raw_hidden_obf)
+        self.assertEqual(ctx2.exception.code, 'pptx-external-relationship-rejected')
+        self.assertEqual(ctx2.exception.status_code, 403)
+
         # Ensure preview_formats.py's existing rejection is NOT weakened
         with self.assertRaises(ValueError):
             extract_office_document_pages(raw, 'pptx')
 
     def test_contract_helper_can_access_presentation_scene(self) -> None:
         ok, reason = can_access_presentation_scene(
-            fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': True}, allow_fallback_to_pages=True
+            fmt='pptx',
+            scan_outcome='passed',
+            truncated=False,
+            allowed_actions={'render': True, 'present': True},
+            allow_fallback_to_pages=True,
         )
         self.assertTrue(ok)
         self.assertIsNone(reason)
 
         for kwargs in (
-            dict(fmt='docx', scan_outcome='passed', truncated=False, allowed_actions={'render': True}),
-            dict(fmt='pptx', scan_outcome='failed', truncated=False, allowed_actions={'render': True}),
-            dict(fmt='pptx', scan_outcome='passed', truncated=True, allowed_actions={'render': True}),
-            dict(fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': False}),
-            dict(fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': True}, allow_fallback_to_pages=False),
+            dict(fmt='docx', scan_outcome='passed', truncated=False, allowed_actions={'render': True, 'present': True}),
+            dict(fmt='pptx', scan_outcome='failed', truncated=False, allowed_actions={'render': True, 'present': True}),
+            dict(fmt='pptx', scan_outcome='passed', truncated=True, allowed_actions={'render': True, 'present': True}),
+            dict(fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': False, 'present': True}),
+            dict(fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': True, 'present': False}),
+            dict(fmt='pptx', scan_outcome='passed', truncated=False, allowed_actions={'render': True, 'present': True}, allow_fallback_to_pages=False),
         ):
             ok2, _ = can_access_presentation_scene(**kwargs)
             self.assertFalse(ok2)
@@ -598,8 +649,42 @@ class PresentationSceneServiceAndShareTests(unittest.TestCase):
         self.assertEqual(res_desc.status_code, 200)
         desc_doc = json.loads(res_desc.body.decode('utf-8'))
         self.assertEqual(desc_doc.get('presentation_scene_url'), f'/api/share/{tok}/items/{item_id}/presentation-scene')
+        self.assertTrue(desc_doc['allowed_actions']['present'])
         self.assertIsNone(desc_doc.get('office_session_url'))
         self.assertNotIn('office_session_url', desc_doc)
+
+        # P0 regression: shared descriptor `outline` & `page_count` MUST omit hidden slides & notes!
+        self.assertEqual(desc_doc['representation']['page_count'], 3)
+        self.assertEqual([o['title'] for o in desc_doc['outline']], ['Executive Summary', 'Agenda Overview', 'Morph Closing'])
+        self.assertNotIn('SECRET HIDDEN SLIDE', res_desc.body.decode('utf-8'))
+        self.assertNotIn('CONFIDENTIAL INTERNAL SPEAKER NOTES', res_desc.body.decode('utf-8'))
+
+        # P0 regression: shared `pages/<n>` MUST omit hidden slides & strip speaker notes!
+        for pg in (1, 2, 3):
+            res_pg = dispatch_public_share_http_request(
+                rt,
+                method='GET',
+                path=f'/v1/public/shares/{tok}/items/{item_id}/pages/{pg}',
+                headers={'X-Veronica-Share-Access': 'public'},
+                raw_body=b'',
+            )
+            assert res_pg is not None
+            self.assertEqual(res_pg.status_code, 200)
+            pg_text = res_pg.body.decode('utf-8')
+            self.assertNotIn('SECRET HIDDEN SLIDE', pg_text)
+            self.assertNotIn('CONFIDENTIAL INTERNAL SPEAKER NOTES', pg_text)
+            pg_json = json.loads(pg_text)
+            self.assertNotIn('notes', pg_json.get('content', {}))
+        # Page 4 does not exist because hidden slide was omitted
+        res_pg4 = dispatch_public_share_http_request(
+            rt,
+            method='GET',
+            path=f'/v1/public/shares/{tok}/items/{item_id}/pages/4',
+            headers={'X-Veronica-Share-Access': 'public'},
+            raw_body=b'',
+        )
+        assert res_pg4 is not None
+        self.assertEqual(res_pg4.status_code, 404)
 
         # 3. Shared presentation-scene endpoint MUST strip notes, omit hidden slides, and set Cache-Control: no-store, private
         res_scene = dispatch_public_share_http_request(
@@ -646,6 +731,87 @@ class PresentationSceneServiceAndShareTests(unittest.TestCase):
         ws_scene = json.loads(res_ws.body.decode('utf-8'))
         self.assertFalse(ws_scene['public_projection'])
         self.assertEqual(ws_scene['slides'][0]['notes'], 'CONFIDENTIAL INTERNAL SPEAKER NOTES')
+
+    def test_share_fail_closed_policy_blocks_presentation_scene_and_pages(self) -> None:
+        pptx_raw = _build_rich_pptx(include_unsupported=False)
+        self.files['/mnt/user-data/workspace/fc-shared.pptx'] = (pptx_raw, 'sbx:v1_fcshare1')
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        pol['office_engine'] = OfficeEngineConfig(
+            provider='collabora_wopi',
+            endpoint_url='https://office.example.com',
+            fallback_policy='fail_closed',
+        ).to_dict()
+        self.svc.put_preview_policy(tenant_id='t1', principal_id='admin', payload={'policy': pol})
+
+        created = self.share_svc.create_share(
+            tenant_id='t1',
+            principal_id='alice',
+            payload={
+                'session_id': 'sess4',
+                'title': 'Fail Closed Shared Deck',
+                'visibility': 'public_link',
+                'items': [{'kind': 'sandbox_file', 'session_id': 'sess4', 'path': '/mnt/user-data/workspace/fc-shared.pptx'}],
+            },
+        )
+        tok = created['share_token']
+        view = self.share_svc.get_public_share_view(token=tok)
+        item_id = view['items'][0]['item_id']
+        desc = self.share_svc.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertFalse(desc['allow_fallback_to_pages'])
+        self.assertIsNone(desc.get('presentation_scene_url'))
+        self.assertIsNone(desc.get('pages_url_template'))
+        self.assertFalse(desc['allowed_actions']['present'])
+        with self.assertRaises(PreviewForbiddenError):
+            self.share_svc.get_shared_presentation_scene(token=tok, item_id=item_id)
+        with self.assertRaises(PreviewForbiddenError):
+            self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=1)
+
+    def test_allow_office_present_false_disables_workspace_and_share_presentation_scene(self) -> None:
+        pptx_raw = _build_rich_pptx(include_unsupported=False)
+        self.files['/mnt/user-data/workspace/no-present.pptx'] = (pptx_raw, 'sbx:v1_nopres01')
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        pol['office_engine'] = OfficeEngineConfig(
+            provider='minimal_local',
+            allow_office_present=False,
+        ).to_dict()
+        self.svc.put_preview_policy(tenant_id='t1', principal_id='admin', payload={'policy': pol})
+
+        # Workspace descriptor & scene endpoint strictly blocked
+        ws_desc = self.svc.resolve_preview(
+            tenant_id='t1',
+            principal_id='alice',
+            source_payload={'kind': 'sandbox_file', 'session_id': 'sess5', 'path': '/mnt/user-data/workspace/no-present.pptx'},
+        )
+        self.assertFalse(ws_desc['allowed_actions']['present'])
+        self.assertIsNone(ws_desc.get('presentation_scene_url'))
+        with self.assertRaises(PreviewForbiddenError):
+            self.svc.get_presentation_scene(
+                tenant_id='t1', principal_id='alice', descriptor_id=ws_desc['descriptor_id']
+            )
+
+        # Public share descriptor & scene endpoint strictly blocked
+        created = self.share_svc.create_share(
+            tenant_id='t1',
+            principal_id='alice',
+            payload={
+                'session_id': 'sess5',
+                'title': 'No Present Deck',
+                'visibility': 'public_link',
+                'items': [{'kind': 'sandbox_file', 'session_id': 'sess5', 'path': '/mnt/user-data/workspace/no-present.pptx'}],
+            },
+        )
+        tok = created['share_token']
+        view = self.share_svc.get_public_share_view(token=tok)
+        item_id = view['items'][0]['item_id']
+        sh_desc = self.share_svc.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertFalse(sh_desc['allowed_actions']['present'])
+        self.assertIsNone(sh_desc.get('presentation_scene_url'))
+        with self.assertRaises(PreviewForbiddenError):
+            self.share_svc.get_shared_presentation_scene(token=tok, item_id=item_id)
 
 
 if __name__ == '__main__':

@@ -56,6 +56,7 @@ MAX_HOTSPOTS_PER_SLIDE = 64
 DEFAULT_SLIDE_CX = 12_192_000  # 16:9 widescreen (13.333 in in EMU)
 DEFAULT_SLIDE_CY = 6_858_000   # 7.5 in in EMU
 
+_CD_FILE_HEADER_SIG = b'PK\x01\x02'
 _EOCD_SIG = b'PK\x05\x06'
 _ZIP64_LOCATOR_SIG = b'PK\x06\x07'
 _ZIP64_EOCD_SIG = b'PK\x06\x06'
@@ -250,7 +251,37 @@ def validate_zip_eocd_pre_parse(
     if cd_offset > eocd_pos or cd_offset + cd_size > eocd_pos:
         raise PresentationSceneError('pptx-zip-cd-out-of-bounds', status_code=400)
 
-    return int(entries_total), int(cd_size), int(cd_offset)
+    # Bounded linear walk of raw Central Directory headers (`PK\x01\x02`) BEFORE `zipfile.ZipFile`.
+    # Defeats spoofed EOCD member counts (e.g., declaring 1 entry while packing 2,001+ CD headers).
+    pos = int(cd_offset)
+    cd_end = pos + int(cd_size)
+    actual_entries = 0
+    while pos < cd_end:
+        if actual_entries >= max_members:
+            raise PresentationSceneError(
+                'pptx-zip-member-limit-exceeded',
+                f'>{max_members}',
+                status_code=400,
+            )
+        if pos + 46 > cd_end:
+            raise PresentationSceneError('pptx-zip-cd-truncated-header', status_code=400)
+        if data[pos : pos + 4] != _CD_FILE_HEADER_SIG:
+            raise PresentationSceneError('pptx-zip-cd-invalid-signature', status_code=400)
+        fname_len, extra_len, comment_len = struct.unpack_from('<HHH', data, pos + 28)
+        next_pos = pos + 46 + fname_len + extra_len + comment_len
+        if next_pos > cd_end:
+            raise PresentationSceneError('pptx-zip-cd-entry-out-of-bounds', status_code=400)
+        actual_entries += 1
+        pos = next_pos
+
+    if actual_entries != int(entries_total) or actual_entries != int(entries_disk):
+        raise PresentationSceneError(
+            'pptx-zip-cd-count-mismatch',
+            f'actual={actual_entries},declared={entries_total}',
+            status_code=400,
+        )
+
+    return int(actual_entries), int(cd_size), int(cd_offset)
 
 
 # ── Strict Path Normalization, Bounded Member Read & Post-Decode XML Safety ──
@@ -941,11 +972,18 @@ def _parse_rels_map(
     rels_part: str,
     base_part: str,
     infos_by_name: Mapping[str, ZipInfo],
+    *,
+    rels_root_cache: Optional[Dict[str, ET.Element]] = None,
 ) -> Dict[str, Tuple[str, str]]:
     """Parse a `.rels` file fail-closed: REJECT any `TargetMode="External"`."""
     if rels_part not in infos_by_name:
         return {}
-    root = reader.read_xml_root(rels_part)
+    if rels_root_cache is not None and rels_part in rels_root_cache:
+        root = rels_root_cache[rels_part]
+    else:
+        root = reader.read_xml_root(rels_part)
+        if rels_root_cache is not None:
+            rels_root_cache[rels_part] = root
     out: Dict[str, Tuple[str, str]] = {}
     for rel in root:
         if _local(rel.tag) != 'Relationship':
@@ -965,6 +1003,34 @@ def _parse_rels_map(
         norm_target = _resolve_rel_target(base_part, raw_target)
         out[rid] = (rtype, norm_target)
     return out
+
+
+def _validate_all_archive_rels(
+    reader: _BoundedXmlArchiveReader,
+    infos_by_name: Mapping[str, ZipInfo],
+) -> Dict[str, ET.Element]:
+    """Parse EVERY `.rels` member in the archive within the XML budget and reject any external relationship.
+
+    Post-XML parsing decodes character references (e.g. `&#69;xternal`) before inspection and covers
+    hidden slides, layouts, notes, and package-level relationships alike.
+    """
+    cache: Dict[str, ET.Element] = {}
+    for member in sorted(infos_by_name.keys()):
+        if not member.lower().endswith('.rels'):
+            continue
+        root = reader.read_xml_root(member)
+        for rel in root:
+            if _local(rel.tag) != 'Relationship':
+                continue
+            tmode = (rel.get('TargetMode') or 'Internal').strip()
+            if tmode.lower() != 'internal':
+                raise PresentationSceneError(
+                    'pptx-external-relationship-rejected',
+                    f'{member}:{rel.get("Id") or ""}',
+                    status_code=403,
+                )
+        cache[member] = root
+    return cache
 
 
 def _extract_notes_text(
@@ -1041,12 +1107,15 @@ def extract_presentation_scene(
             raise PresentationSceneError('pptx-missing-presentation-xml', status_code=400)
 
         reader = _BoundedXmlArchiveReader(zf, infos_by_name)
+        # Validate EVERY `.rels` member in the archive before projecting any slides (covers hidden slides & entity obfuscation)
+        rels_root_cache = _validate_all_archive_rels(reader, infos_by_name)
         pres_root = reader.read_xml_root('ppt/presentation.xml')
         pres_rels = _parse_rels_map(
             reader,
             'ppt/_rels/presentation.xml.rels',
             'ppt/presentation.xml',
             infos_by_name,
+            rels_root_cache=rels_root_cache,
         )
 
         # Slide dimensions (`p:sldSz`)
@@ -1099,7 +1168,7 @@ def extract_presentation_scene(
             s_dir = posixpath.dirname(s_path)
             s_base = posixpath.basename(s_path)
             s_rels_path = f'{s_dir}/_rels/{s_base}.rels' if s_dir else f'_rels/{s_base}.rels'
-            s_rels = _parse_rels_map(reader, s_rels_path, s_path, infos_by_name)
+            s_rels = _parse_rels_map(reader, s_rels_path, s_path, infos_by_name, rels_root_cache=rels_root_cache)
 
             title = _extract_slide_title(s_root, page_num)
             notes = '' if public_projection else _extract_notes_text(reader, s_rels, infos_by_name)
@@ -1148,3 +1217,86 @@ def extract_presentation_scene(
     if not public_projection:
         scene['hidden_slide_count'] = hidden_count
     return scene
+
+
+def extract_visible_slide_projection_map(
+    data: bytes,
+    *,
+    max_pages: int = 100,
+) -> Dict[str, Any]:
+    """Return authoritative visible-slide mapping (`p:sldIdLst` 1-based original indices -> visible pages & titles).
+
+    Used by `PreviewShareService` to ensure shared `outline` and `pages/<n>` align strictly with
+    `presentation-scene`'s public projection (omitting hidden slides `show="0"` and stripping notes).
+    """
+    if not isinstance(data, (bytes, bytearray)):
+        raise PresentationSceneError('pptx-invalid-bytes', status_code=400)
+    raw = bytes(data)
+    safe_max_pages = max(1, min(int(max_pages), 5000))
+    validate_zip_eocd_pre_parse(raw)
+    try:
+        zf = ZipFile(io.BytesIO(raw), 'r')
+    except (BadZipFile, OSError, ValueError) as exc:
+        raise PresentationSceneError('pptx-corrupt-zip', status_code=400) from exc
+
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ZIP_MEMBERS:
+            raise PresentationSceneError('pptx-zip-member-limit-exceeded', status_code=400)
+        infos_by_name: Dict[str, ZipInfo] = {}
+        for info in infos:
+            if info.flag_bits & 1:
+                raise PresentationSceneError('pptx-encrypted-archive-rejected', status_code=403)
+            if (info.external_attr >> 28) == 10:
+                raise PresentationSceneError('pptx-symlink-member-rejected', status_code=400)
+            name = _normalize_zip_member_name(info.filename)
+            if name in infos_by_name:
+                raise PresentationSceneError('pptx-duplicate-zip-member', name, status_code=400)
+            infos_by_name[name] = info
+        if 'ppt/presentation.xml' not in infos_by_name:
+            raise PresentationSceneError('pptx-missing-presentation-xml', status_code=400)
+
+        reader = _BoundedXmlArchiveReader(zf, infos_by_name)
+        rels_root_cache = _validate_all_archive_rels(reader, infos_by_name)
+        pres_root = reader.read_xml_root('ppt/presentation.xml')
+        pres_rels = _parse_rels_map(
+            reader,
+            'ppt/_rels/presentation.xml.rels',
+            'ppt/presentation.xml',
+            infos_by_name,
+            rels_root_cache=rels_root_cache,
+        )
+
+        ordered_paths: List[str] = []
+        sld_id_lst = pres_root.find('{*}sldIdLst')
+        if sld_id_lst is not None:
+            for sld_id_el in sld_id_lst.findall('{*}sldId'):
+                rid = _rel_id_attr(sld_id_el)
+                rel_entry = pres_rels.get(rid)
+                if rel_entry is not None and rel_entry[1] in infos_by_name:
+                    ordered_paths.append(rel_entry[1])
+
+        visible_orig_indices: List[int] = []
+        outline: List[Dict[str, Any]] = []
+        total_slides = len(ordered_paths)
+        visible_page = 0
+        for orig_idx, s_path in enumerate(ordered_paths, start=1):
+            s_root = reader.read_xml_root(s_path)
+            show_attr = (s_root.get('show') or '1').strip().lower()
+            if show_attr in ('0', 'false'):
+                continue
+            visible_page += 1
+            if visible_page <= safe_max_pages:
+                visible_orig_indices.append(orig_idx)
+                outline.append({
+                    'title': _extract_slide_title(s_root, visible_page)[:120],
+                    'level': 1,
+                    'page': visible_page,
+                })
+
+    return {
+        'total_slides': total_slides,
+        'visible_orig_indices': visible_orig_indices,
+        'visible_count': len(visible_orig_indices),
+        'outline': outline,
+    }

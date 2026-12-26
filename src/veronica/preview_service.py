@@ -2772,6 +2772,7 @@ class PreviewService:
             if (
                 fmt == 'pptx'
                 and can_preview
+                and eligible_can_present
                 and allow_fallback_to_pages
                 and not snapshot.truncated
                 and not is_office_fail_closed_blocked
@@ -4327,6 +4328,8 @@ class PreviewService:
             raise PreviewForbiddenError(deny_reason or 'preview-presentation-scene-forbidden')
 
         policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        if not policy.office_engine.allow_office_present:
+            raise PreviewForbiddenError('preview-present-forbidden')
         eff_max_pages = min(int(rep.get('page_count') or policy.max_pages), int(policy.max_pages), HARD_MAX_PAGES)
         scope_id = str(row['scope_id'])
         gen = int(row['session_generation'])

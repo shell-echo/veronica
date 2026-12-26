@@ -1588,6 +1588,8 @@ def can_access_presentation_scene(
         return False, 'preview-office-fallback-forbidden-fail-closed'
     if not allowed_actions.get('render'):
         return False, 'preview-render-forbidden'
+    if not allowed_actions.get('present'):
+        return False, 'preview-present-forbidden'
     return True, None
 
 

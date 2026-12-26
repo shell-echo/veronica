@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
+  Stamp,
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -35,8 +36,10 @@ import {
   type OfficeFallbackPolicy,
   type PreviewFormat,
   type TenantPreviewPolicyData,
+  type WatermarkPolicyConfigData,
 } from '@/lib/preview/contract';
 import { probeOfficeEngine, type PreviewPolicyResponse } from '@/lib/preview/api';
+import { DynamicWatermarkOverlay } from '@/components/preview/DynamicWatermarkOverlay';
 
 const EDITABLE_FORMATS = new Set<PreviewFormat>([
   'code',
@@ -62,6 +65,19 @@ const DEFAULT_OFFICE_ENGINE: OfficeEngineConfigData = {
   allow_office_edit: false,
   allow_office_present: true,
   session_ttl_seconds: 1800,
+};
+
+const DEFAULT_WATERMARK_POLICY: WatermarkPolicyConfigData = {
+  enabled: false,
+  apply_to_workspace: false,
+  apply_to_share: true,
+  enforced: false,
+  text_template: '{tenant_id} · {viewer} · {timestamp}',
+  opacity: 0.14,
+  angle_deg: -28,
+  include_timestamp: true,
+  include_viewer_id: true,
+  include_share_id: true,
 };
 
 interface TenantAppLite {
@@ -140,6 +156,26 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
   const officeEngine: OfficeEngineConfigData = {
     ...DEFAULT_OFFICE_ENGINE,
     ...(draft?.office_engine ?? {}),
+  };
+
+  const watermarkPolicy: WatermarkPolicyConfigData = {
+    ...DEFAULT_WATERMARK_POLICY,
+    ...(draft?.watermark ?? {}),
+  };
+
+  const updateWatermarkPolicy = (patch: Partial<WatermarkPolicyConfigData>) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        watermark: {
+          ...DEFAULT_WATERMARK_POLICY,
+          ...(prev.watermark ?? {}),
+          ...patch,
+        },
+      };
+    });
+    setNotice(null);
   };
 
   const updateOfficeEngine = (patch: Partial<OfficeEngineConfigData>) => {
@@ -537,6 +573,184 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                       )
                     }
                     className="h-7 font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Dynamic Anti-Leak Watermark Governance */}
+            <div data-testid="watermark-policy-section" className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium">
+                  <Stamp className="size-3.5 text-primary" />
+                  <span>{zh ? '防泄密动态水印（每次请求实时签发）' : 'Dynamic Anti-Leak Watermark (Per-Request)'}</span>
+                </div>
+                <Badge variant={watermarkPolicy.enabled ? 'default' : 'outline'} className="text-[10px]">
+                  {watermarkPolicy.enabled ? (zh ? '已启用' : 'Enabled') : zh ? '已关闭' : 'Disabled'}
+                </Badge>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '启用动态水印' : 'Enable Watermark'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '服务端按访问者身份动态渲染' : 'Computed per viewer after auth'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage}
+                    checked={Boolean(watermarkPolicy.enabled)}
+                    onCheckedChange={(v) => updateWatermarkPolicy({ enabled: Boolean(v) })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '工作台预览生效' : 'Apply to Workspace'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '租户内部工作区预览叠加水印' : 'Overlay on workspace previews'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                    checked={Boolean(watermarkPolicy.apply_to_workspace)}
+                    onCheckedChange={(v) => updateWatermarkPolicy({ apply_to_workspace: Boolean(v) })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '外部分享生效' : 'Apply to Shares'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '只读外链与受邀分享叠加水印' : 'Overlay on shared snapshots'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                    checked={Boolean(watermarkPolicy.apply_to_share)}
+                    onCheckedChange={(v) => updateWatermarkPolicy({ apply_to_share: Boolean(v) })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium">{zh ? '强约束与防篡改' : 'Enforced Containment'}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {zh ? '限制视频画中画/内层全屏绕过' : 'Contain fullscreen & resist DOM removal'}
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                    checked={Boolean(watermarkPolicy.enforced)}
+                    onCheckedChange={(v) => updateWatermarkPolicy({ enforced: Boolean(v) })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 lg:grid-cols-[1fr_240px]">
+                <div className="space-y-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">
+                      {zh
+                        ? '水印文本模板（支持 {tenant_id}、{viewer}、{timestamp}、{share_id}）'
+                        : 'Text Template ({tenant_id}, {viewer}, {timestamp}, {share_id})'}
+                    </Label>
+                    <Input
+                      disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                      maxLength={160}
+                      value={watermarkPolicy.text_template}
+                      onChange={(e) => updateWatermarkPolicy({ text_template: e.target.value })}
+                      placeholder="{tenant_id} · {viewer} · {timestamp}"
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <Label className="text-[11px]">{zh ? '不透明度' : 'Opacity'}</Label>
+                        <span className="font-mono text-[10.5px] text-muted-foreground">
+                          {Math.round(watermarkPolicy.opacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.04}
+                        max={0.35}
+                        step={0.01}
+                        disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                        value={watermarkPolicy.opacity}
+                        onChange={(e) =>
+                          updateWatermarkPolicy({
+                            opacity: Math.max(0.04, Math.min(0.35, Number(e.target.value) || 0.14)),
+                          })
+                        }
+                        className="h-2 w-full cursor-pointer accent-primary"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <Label className="text-[11px]">{zh ? '倾斜角度' : 'Angle'}</Label>
+                        <span className="font-mono text-[10.5px] text-muted-foreground">
+                          {watermarkPolicy.angle_deg}°
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-60}
+                        max={60}
+                        step={1}
+                        disabled={!effectiveCanManage || !watermarkPolicy.enabled}
+                        value={watermarkPolicy.angle_deg}
+                        onChange={(e) =>
+                          updateWatermarkPolicy({
+                            angle_deg: Math.max(-60, Math.min(60, Math.round(Number(e.target.value) || -28))),
+                          })
+                        }
+                        className="h-2 w-full cursor-pointer accent-primary"
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                    {zh
+                      ? '安全边界说明：浏览器端动态水印用于视觉震慑与截屏溯源，不构成操作系统或硬件级 DRM；所有水印文本均按单次请求实时生成且响应携带 private, no-store。'
+                      : 'Honest security boundary: browser watermarks provide visual deterrence and forensic attribution rather than OS/hardware DRM. Watermarks are computed dynamically per request with private, no-store headers.'}
+                  </p>
+                </div>
+
+                {/* Live Mini Preview Swatch */}
+                <div className="relative flex min-h-28 flex-col justify-between overflow-hidden rounded-lg border bg-background p-3">
+                  <div className="space-y-1.5 opacity-75">
+                    <div className="h-2 w-2/3 rounded bg-muted-foreground/25" />
+                    <div className="h-2 w-full rounded bg-muted-foreground/15" />
+                    <div className="h-2 w-5/6 rounded bg-muted-foreground/15" />
+                    <div className="h-2 w-3/4 rounded bg-muted-foreground/15" />
+                  </div>
+                  <div className="font-mono text-[9.5px] text-muted-foreground">
+                    {zh ? '实时效果预览' : 'Live Swatch'}
+                  </div>
+                  <DynamicWatermarkOverlay
+                    compact
+                    watermark={
+                      watermarkPolicy.enabled
+                        ? {
+                            enabled: true,
+                            enforced: false,
+                            primary_text: watermarkPolicy.text_template
+                              .replace('{tenant_id}', 'acme')
+                              .replace('{viewer}', 'alice@acme')
+                              .replace('{timestamp}', '2026-12-26 13:00 UTC')
+                              .replace('{share_id}', 'shr_a1b2c3'),
+                            secondary_text: '',
+                            opacity: watermarkPolicy.opacity,
+                            angle_deg: watermarkPolicy.angle_deg,
+                            issued_at: '2026-12-26T13:00:00Z',
+                          }
+                        : null
+                    }
                   />
                 </div>
               </div>

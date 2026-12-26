@@ -67,6 +67,7 @@ import type {
   PreviewDescriptor,
   SaveMode,
 } from '@/lib/preview/contract';
+import { DynamicWatermarkOverlay } from './DynamicWatermarkOverlay';
 
 function formatDuration(sec: unknown): string | null {
   const n = typeof sec === 'number' ? sec : Number(sec);
@@ -111,16 +112,19 @@ export function OfficeEngineFrame({
   csrfToken,
   zh,
   initialMode = 'view',
+  fullscreenTargetRef,
   onFallbackToPages,
 }: {
   descriptor: PreviewDescriptor;
   csrfToken?: string;
   zh: boolean;
   initialMode?: OfficeSessionMode;
+  fullscreenTargetRef?: React.RefObject<HTMLElement | null>;
   onFallbackToPages?: () => void;
 }) {
   const sessionUrl = descriptor.office_session_url;
   const actions = descriptor.allowed_actions;
+  const enforcedWatermark = Boolean(descriptor.watermark?.enforced);
   const canEdit = Boolean(actions.edit_in_place && descriptor.edit_capability.edit_mode === 'office_session');
   const canPresent = Boolean(actions.present);
 
@@ -290,7 +294,7 @@ export function OfficeEngineFrame({
   }, [session]);
 
   const handleFullscreen = () => {
-    const el = containerRef.current;
+    const el = (enforcedWatermark && fullscreenTargetRef?.current) || containerRef.current;
     if (!el) return;
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
@@ -411,7 +415,7 @@ export function OfficeEngineFrame({
             }}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
             referrerPolicy="no-referrer"
-            allow="fullscreen; clipboard-read; clipboard-write"
+            allow={enforcedWatermark ? 'clipboard-read; clipboard-write' : 'fullscreen; clipboard-read; clipboard-write'}
             className="h-full w-full border-0 bg-background"
           />
         </div>
@@ -423,7 +427,7 @@ export function OfficeEngineFrame({
             srcDoc={onlyOfficeSrcDoc}
             sandbox="allow-scripts allow-forms allow-popups allow-downloads"
             referrerPolicy="no-referrer"
-            allow="fullscreen"
+            allow={enforcedWatermark ? undefined : 'fullscreen'}
             className="h-full w-full border-0 bg-white"
           />
         </div>
@@ -434,7 +438,7 @@ export function OfficeEngineFrame({
           title={descriptor.filename}
           sandbox="allow-scripts allow-same-origin allow-forms"
           referrerPolicy="no-referrer"
-          allow="fullscreen"
+          allow={enforcedWatermark ? undefined : 'fullscreen'}
           className="h-full w-full border-0 bg-white"
         />
       ) : null}
@@ -457,6 +461,7 @@ export function ProImageViewer({
   byteLength,
   scopeKey,
   zh,
+  fullscreenTargetRef,
   onImageError,
 }: {
   src: string;
@@ -464,6 +469,7 @@ export function ProImageViewer({
   byteLength: number;
   scopeKey: string;
   zh: boolean;
+  fullscreenTargetRef?: React.RefObject<HTMLElement | null>;
   onImageError?: () => void;
 }) {
   const [fitMode, setFitMode] = useState<'fit' | 'width' | 'custom'>('fit');
@@ -779,7 +785,7 @@ export function ProImageViewer({
   };
 
   const toggleFullscreen = () => {
-    const el = rootRef.current;
+    const el = fullscreenTargetRef?.current || rootRef.current;
     if (!el) return;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else void el.requestFullscreen?.().catch(() => undefined);
@@ -1009,6 +1015,7 @@ export function ProMediaPlayer({
   mediaMetadata,
   scopeKey,
   expectedEtag,
+  enforcedWatermark = false,
   zh,
 }: {
   kind: 'video' | 'audio';
@@ -1019,6 +1026,7 @@ export function ProMediaPlayer({
   mediaMetadata: Record<string, unknown>;
   scopeKey: string;
   expectedEtag?: string;
+  enforcedWatermark?: boolean;
   zh: boolean;
 }) {
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
@@ -1150,7 +1158,7 @@ export function ProMediaPlayer({
           <Button type="button" variant="outline" size="icon-sm" className="size-6" onClick={toggleMute} title={zh ? '静音/取消静音' : 'Mute / Unmute'}>
             {muted ? <VolumeX className="size-3" /> : <Volume2 className="size-3" />}
           </Button>
-          {kind === 'video' && (
+          {kind === 'video' && !enforcedWatermark && (
             <Button type="button" variant="outline" size="icon-sm" className="size-6" onClick={() => void handlePip()} title={zh ? '画中画' : 'Picture in Picture'}>
               <PictureInPicture2 className="size-3" />
             </Button>
@@ -1174,6 +1182,8 @@ export function ProMediaPlayer({
             src={src}
             poster={posterUrl || undefined}
             controls
+            controlsList={enforcedWatermark ? 'nodownload nofullscreen' : undefined}
+            disablePictureInPicture={enforcedWatermark || undefined}
             preload="metadata"
             playsInline
             muted={muted}
@@ -1454,6 +1464,7 @@ export function NativeSlidePlayer({
       className="fixed inset-0 z-50 flex flex-col bg-zinc-950 text-zinc-100 select-none"
     >
       <style>{NATIVE_SLIDE_KEYFRAMES_CSS}</style>
+      <DynamicWatermarkOverlay watermark={descriptor.watermark} className="text-white" />
 
       {/* Top Cinema Control Bar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-950/90 px-4 py-2 text-xs backdrop-blur-md">

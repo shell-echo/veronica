@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { DynamicWatermarkOverlay } from '@/components/preview/DynamicWatermarkOverlay';
 import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import {
   fetchPublicShareView,
@@ -321,7 +322,8 @@ export function PublicShareViewer({ token }: { token: string }) {
 
       {/* Main Content */}
       {activeTab === 'transcript' && hasTranscript ? (
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="relative min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <DynamicWatermarkOverlay watermark={view.watermark} />
           <div className="mx-auto max-w-3xl space-y-3">
             <Alert className="py-2 text-xs">
               <ShieldCheck className="size-3.5" />

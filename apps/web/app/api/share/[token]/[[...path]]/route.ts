@@ -218,6 +218,7 @@ function hasValidUnlockCookie(
 function extractOptionalVisitor(
   request: Request,
   token: string,
+  clientIp: string,
 ): {
   visitor: PublicShareVisitorContext;
   visitorSessionId: string;
@@ -225,6 +226,7 @@ function extractOptionalVisitor(
 } {
   const session = readSessionFromRequest(request);
   const { visitorSessionId, setCookieHeader } = resolveOrMintVisitorSession(request, token, session);
+  const rawUa = (request.headers.get('user-agent') || '').replace(/[\r\n\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 120);
   return {
     visitorSessionId,
     sidSetCookie: setCookieHeader,
@@ -233,6 +235,8 @@ function extractOptionalVisitor(
       visitorPrincipalId: session?.principalId ?? null,
       visitorSessionId,
       passcodeVerified: hasValidUnlockCookie(request, token, visitorSessionId),
+      clientIp,
+      userAgent: rawUa || null,
     },
   };
 }
@@ -273,7 +277,7 @@ async function handle(request: Request, context: RouteContext): Promise<Response
   }
 
   const url = new URL(request.url);
-  const { visitor, visitorSessionId, sidSetCookie } = extractOptionalVisitor(request, token);
+  const { visitor, visitorSessionId, sidSetCookie } = extractOptionalVisitor(request, token, clientIp);
   const baseCookies = sidSetCookie ? [sidSetCookie] : [];
 
   try {

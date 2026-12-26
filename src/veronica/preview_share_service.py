@@ -22,6 +22,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import threading
 import time
@@ -39,6 +40,7 @@ from veronica.preview_contract import (
     PreviewContractError,
     PreviewSource,
     Representation,
+    build_dynamic_watermark,
     can_access_presentation_scene,
 )
 from veronica.preview_presentation_scene import (
@@ -80,6 +82,23 @@ _PBKDF2_ITERS = 200_000
 _MAX_PASSCODE_FAILURES = 5
 _PASSCODE_LOCKOUT_SECONDS = 300.0
 _MAX_VIEWS_ITEM_GRACE_SECONDS = 300.0
+
+# Deterministic anomaly detection thresholds (evaluated inside shared DB transaction)
+_ANOMALY_BURST_WINDOW_SEC = 60.0
+_ANOMALY_BURST_THRESHOLD = 30
+_ANOMALY_MULTI_CLIENT_WINDOW_SEC = 600.0
+_ANOMALY_MULTI_CLIENT_THRESHOLD = 5
+_ANOMALY_DENIED_WINDOW_SEC = 300.0
+_ANOMALY_DENIED_THRESHOLD = 5
+_ANOMALY_BULK_DOWNLOAD_WINDOW_SEC = 300.0
+_ANOMALY_BULK_DOWNLOAD_THRESHOLD = 5
+
+
+def _sanitize_user_agent(raw: Optional[str]) -> str:
+    if not raw or not isinstance(raw, str):
+        return 'unknown'
+    cleaned = ''.join(ch if 32 <= ord(ch) < 127 else ' ' for ch in raw).strip()
+    return (cleaned[:96] if cleaned else 'unknown')
 
 
 class ShareAuthRequiredError(PermissionError):
@@ -195,6 +214,7 @@ class PreviewShareService:
         *,
         transcript_resolver: Optional[Callable[..., Sequence[Mapping[str, Any]]]] = None,
         tenant_active_checker: Optional[Callable[[str], bool]] = None,
+        audit_salt: Optional[bytes] = None,
     ) -> None:
         self._preview = preview_service
         self._transcript_resolver = transcript_resolver
@@ -202,8 +222,76 @@ class PreviewShareService:
         # P2-01: Share PreviewService's RLock because both services share the same SQLite/PG handle
         self._lock = preview_service._lock
         self._db = preview_service._db
+        self._audit_salt = self._resolve_audit_salt(audit_salt)
         if preview_service._pg_conn is None:
             self._init_sqlite_schema()
+        # BP03R2: Register scope erasure cleanup hook so share access logs are always purged on scope erasure
+        self._preview.keys.add_cleanup_hook(self._purge_share_access_logs_for_scope)
+
+    def _resolve_audit_salt(self, explicit_salt: Optional[bytes]) -> bytes:
+        if explicit_salt is not None and len(explicit_salt) >= 16:
+            return bytes(explicit_salt)
+        env_salt = os.environ.get('VERONICA_SHARE_AUDIT_SALT', '').strip()
+        if len(env_salt) >= 16:
+            return hashlib.sha256(b'veronica-share-audit-salt-v1|' + env_salt.encode('utf-8')).digest()
+        env_inter = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
+        if len(env_inter) >= 16:
+            return hashlib.sha256(b'veronica-share-audit-salt-v1|' + env_inter.encode('utf-8')).digest()
+        # P1-09 #2: In multi-replica PostgreSQL mode, NEVER fall back to replica-local file or random salt!
+        # Atomically converge all replicas on a single shared salt stored in PostgreSQL.
+        if self._preview._pg_conn is not None:
+            candidate = secrets.token_bytes(32)
+            now = time.time()
+            try:
+                with self._lock:
+                    with self._db:
+                        self._db.execute(
+                            """
+                            INSERT INTO preview_share_runtime_config (config_key, config_value, created_at)
+                            VALUES ('share_audit_salt_v1', ?, ?)
+                            ON CONFLICT (config_key) DO NOTHING
+                            """,
+                            (candidate, now),
+                        )
+                        row = self._db.execute(
+                            "SELECT config_value FROM preview_share_runtime_config WHERE config_key = 'share_audit_salt_v1'"
+                        ).fetchone()
+                if row is None or len(bytes(row['config_value'])) < 32:
+                    raise RuntimeError('preview-share-pg-audit-salt-unavailable')
+                return bytes(row['config_value'])[:32]
+            except Exception as exc:
+                raise RuntimeError('preview-share-pg-audit-salt-unavailable') from exc
+        salt_file = self._preview._root / '.share_audit_salt'
+        try:
+            if salt_file.exists() and not salt_file.is_symlink():
+                raw = salt_file.read_bytes()
+                if len(raw) >= 32:
+                    return raw[:32]
+            fresh = secrets.token_bytes(32)
+            fd = os.open(str(salt_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, fresh)
+            finally:
+                os.close(fd)
+            return fresh
+        except OSError:
+            return secrets.token_bytes(32)
+
+    def _hash_client_ip(self, tenant_id: str, share_id: str, client_ip: Optional[str]) -> str:
+        clean_ip = (client_ip or '').strip()[:128] or 'unknown'
+        msg = f'{tenant_id}|{share_id}|{clean_ip}'.encode('utf-8')
+        return hmac.new(self._audit_salt, msg, hashlib.sha256).hexdigest()[:24]
+
+    def _purge_share_access_logs_for_scope(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
+        if not scope_id.startswith('share:'):
+            return
+        share_id = scope_id[len('share:'):]
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND (share_id = ? OR (share_scope_id = ? AND generation <= ?))',
+                    (tenant_id, share_id, scope_id, int(erased_generation)),
+                )
 
     def _init_sqlite_schema(self) -> None:
         with self._lock:
@@ -280,6 +368,47 @@ class PreviewShareService:
                     self._db.execute('ALTER TABLE preview_share_grants ADD COLUMN last_view_at REAL NOT NULL DEFAULT 0')
                 self._db.execute(
                     'CREATE INDEX IF NOT EXISTS idx_share_items_rev ON preview_share_items (source_revision_id)'
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_share_access_logs (
+                        log_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        share_id TEXT NOT NULL,
+                        share_scope_id TEXT NOT NULL,
+                        generation INTEGER NOT NULL,
+                        event_kind TEXT NOT NULL,
+                        outcome TEXT NOT NULL,
+                        reason_code TEXT NOT NULL,
+                        viewer_principal_id TEXT,
+                        client_ip_hash TEXT NOT NULL,
+                        user_agent_short TEXT NOT NULL,
+                        item_id TEXT,
+                        bytes_sent INTEGER NOT NULL DEFAULT 0,
+                        anomaly_flags_json TEXT NOT NULL DEFAULT '[]',
+                        created_at REAL NOT NULL
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_share_access_logs_share '
+                    'ON preview_share_access_logs (tenant_id, share_id, created_at DESC)'
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_share_access_logs_tenant '
+                    'ON preview_share_access_logs (tenant_id, created_at DESC)'
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_share_erased_counters (
+                        tenant_id TEXT NOT NULL,
+                        share_id TEXT NOT NULL,
+                        revoked_hit_count INTEGER NOT NULL DEFAULT 0,
+                        expired_hit_count INTEGER NOT NULL DEFAULT 0,
+                        last_hit_at REAL NOT NULL,
+                        PRIMARY KEY (tenant_id, share_id)
+                    )
+                    """
                 )
 
     # ── Control Plane: Create, List, Inspect & Revoke Share Grants ───────────
@@ -1168,6 +1297,11 @@ class PreviewShareService:
                     (target_state, actor_principal_id, now, clean_reason, tenant_id, share_id),
                 )
                 self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
+                # BP03R2 (P0-04): Purge all identifiable access log rows immediately upon revocation
+                self._db.execute(
+                    'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
+                    (tenant_id, share_id),
+                )
         share_scope = f'share:{share_id}'
         with self._preview._lock:
             for lease in self._preview._active_leases.values():
@@ -1236,6 +1370,442 @@ class PreviewShareService:
             raise RuntimeError(f'share-cascade-erasure-incomplete:{",".join(errors[:5])}')
         return count
 
+    # ── Share Access Audit Logging, Erased Counters & Anomaly Detection ──────
+
+    def _increment_erased_counter(
+        self,
+        *,
+        tenant_id: str,
+        share_id: str,
+        revoked: bool = False,
+        expired: bool = False,
+    ) -> None:
+        """Record ONLY non-identifiable aggregate hit counts for revoked/erased/expired shares (P0-04)."""
+        rev_inc = 1 if revoked else 0
+        exp_inc = 1 if expired else 0
+        if rev_inc == 0 and exp_inc == 0:
+            return
+        now = time.time()
+        with self._lock:
+            with self._db:
+                self._db.execute(
+                    """
+                    INSERT INTO preview_share_erased_counters (
+                        tenant_id, share_id, revoked_hit_count, expired_hit_count, last_hit_at
+                    ) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT (tenant_id, share_id) DO UPDATE SET
+                        revoked_hit_count = preview_share_erased_counters.revoked_hit_count + excluded.revoked_hit_count,
+                        expired_hit_count = preview_share_erased_counters.expired_hit_count + excluded.expired_hit_count,
+                        last_hit_at = excluded.last_hit_at
+                    """,
+                    (tenant_id, share_id, rev_inc, exp_inc, now),
+                )
+
+    def _record_share_access_event(
+        self,
+        *,
+        tenant_id: str,
+        share_id: str,
+        event_kind: str,
+        outcome: str,
+        reason_code: str,
+        viewer_principal_id: Optional[str] = None,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        item_id: Optional[str] = None,
+        bytes_sent: int = 0,
+    ) -> List[str]:
+        """Insert a privacy-preserving access log row and evaluate deterministic window anomalies atomically.
+
+        BP03R2 invariant (P0-04): If the share is revoked/erased, NEVER insert identifiable visitor
+        fields into `preview_share_access_logs` — ONLY increment `preview_share_erased_counters`.
+        """
+        share_scope = f'share:{share_id}'
+        if self._preview.keys.is_erased(tenant_id, share_scope):
+            self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
+            return []
+
+        now = time.time()
+        ip_hash = self._hash_client_ip(tenant_id, share_id, client_ip)
+        ua_short = _sanitize_user_agent(user_agent)
+        clean_viewer = str(viewer_principal_id).strip()[:128] if viewer_principal_id else None
+        clean_item = str(item_id).strip()[:64] if item_id else None
+        clean_reason = str(reason_code or 'ok').strip()[:120]
+        safe_bytes = max(0, int(bytes_sent))
+        gen = self._preview.keys.current_generation(tenant_id, share_scope)
+        log_id = 'salog_' + uuid4().hex
+
+        flags: List[str] = []
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                grow = self._db.execute(
+                    'SELECT state, session_id FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
+                    (tenant_id, share_id),
+                ).fetchone()
+                origin_session_erased = bool(
+                    grow is not None
+                    and grow['session_id']
+                    and self._preview.keys.is_erased(tenant_id, f"session:{grow['session_id']}")
+                )
+                if (
+                    grow is None
+                    or str(grow['state']) in ('revoked', 'cascaded_revoked')
+                    or self._preview.keys.is_erased(tenant_id, share_scope, gen)
+                    or origin_session_erased
+                ):
+                    # P0-04 #2: Check BOTH share-scope and origin-session erasure; revoked/erased shares
+                    # MUST NEVER collect identifiable visitor details!
+                    self._db.execute(
+                        """
+                        INSERT INTO preview_share_erased_counters (
+                            tenant_id, share_id, revoked_hit_count, expired_hit_count, last_hit_at
+                        ) VALUES (?, ?, 1, 0, ?)
+                        ON CONFLICT (tenant_id, share_id) DO UPDATE SET
+                            revoked_hit_count = preview_share_erased_counters.revoked_hit_count + 1,
+                            last_hit_at = excluded.last_hit_at
+                        """,
+                        (tenant_id, share_id, now),
+                    )
+                    self._db.commit()
+                    return []
+
+                # Deterministic cross-replica window anomaly evaluation inside the same transaction
+                burst_cnt = int(
+                    self._db.execute(
+                        'SELECT COUNT(*) FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ? AND created_at >= ?',
+                        (tenant_id, share_id, now - _ANOMALY_BURST_WINDOW_SEC),
+                    ).fetchone()[0]
+                )
+                if burst_cnt + 1 > _ANOMALY_BURST_THRESHOLD:
+                    flags.append('burst_access')
+
+                ip_rows = self._db.execute(
+                    'SELECT DISTINCT client_ip_hash FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ? AND created_at >= ?',
+                    (tenant_id, share_id, now - _ANOMALY_MULTI_CLIENT_WINDOW_SEC),
+                ).fetchall()
+                distinct_ips = {str(r[0]) for r in ip_rows}
+                distinct_ips.add(ip_hash)
+                if len(distinct_ips) > _ANOMALY_MULTI_CLIENT_THRESHOLD:
+                    flags.append('multi_client_spread')
+
+                denied_cnt = int(
+                    self._db.execute(
+                        "SELECT COUNT(*) FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ? AND event_kind IN ('denied', 'rate_limited') AND created_at >= ?",
+                        (tenant_id, share_id, now - _ANOMALY_DENIED_WINDOW_SEC),
+                    ).fetchone()[0]
+                )
+                if denied_cnt + (1 if event_kind in ('denied', 'rate_limited') else 0) > _ANOMALY_DENIED_THRESHOLD:
+                    flags.append('denied_spike')
+
+                dl_cnt = int(
+                    self._db.execute(
+                        "SELECT COUNT(*) FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ? AND event_kind = 'download_item' AND created_at >= ?",
+                        (tenant_id, share_id, now - _ANOMALY_BULK_DOWNLOAD_WINDOW_SEC),
+                    ).fetchone()[0]
+                )
+                if dl_cnt + (1 if event_kind == 'download_item' else 0) > _ANOMALY_BULK_DOWNLOAD_THRESHOLD:
+                    flags.append('bulk_download')
+
+                flags.sort()
+                self._db.execute(
+                    """
+                    INSERT INTO preview_share_access_logs (
+                        log_id, tenant_id, share_id, share_scope_id, generation,
+                        event_kind, outcome, reason_code, viewer_principal_id,
+                        client_ip_hash, user_agent_short, item_id, bytes_sent,
+                        anomaly_flags_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        log_id,
+                        tenant_id,
+                        share_id,
+                        share_scope,
+                        int(gen),
+                        event_kind,
+                        outcome,
+                        clean_reason,
+                        clean_viewer,
+                        ip_hash,
+                        ua_short,
+                        clean_item,
+                        safe_bytes,
+                        json.dumps(flags, separators=(',', ':')),
+                        now,
+                    ),
+                )
+                self._db.commit()
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+        return flags
+
+    def get_share_access_logs(
+        self,
+        *,
+        tenant_id: str,
+        share_id: str,
+        principal_id: str,
+        is_admin: bool = False,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """Return per-share access audit log entries, anomaly flags & erased hit counters (owner or admin)."""
+        safe_limit = max(1, min(int(limit), 200))
+        safe_offset = max(0, int(offset))
+        with self._lock:
+            grow = self._db.execute(
+                'SELECT * FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
+                (tenant_id, share_id),
+            ).fetchone()
+            if grow is None:
+                raise PreviewNotFoundError('share-not-found')
+            if not is_admin and str(grow['created_by']) != principal_id:
+                raise PreviewForbiddenError('share-owner-or-admin-required')
+
+            total_logs = int(
+                self._db.execute(
+                    'SELECT COUNT(*) FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
+                    (tenant_id, share_id),
+                ).fetchone()[0]
+            )
+            rows = self._db.execute(
+                """
+                SELECT * FROM preview_share_access_logs
+                WHERE tenant_id = ? AND share_id = ?
+                ORDER BY created_at DESC, log_id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (tenant_id, share_id, safe_limit, safe_offset),
+            ).fetchall()
+
+            agg_rows = self._db.execute(
+                """
+                SELECT event_kind, COUNT(*) AS cnt, COALESCE(SUM(bytes_sent), 0) AS total_bytes
+                FROM preview_share_access_logs
+                WHERE tenant_id = ? AND share_id = ?
+                GROUP BY event_kind
+                """,
+                (tenant_id, share_id),
+            ).fetchall()
+            distinct_clients = int(
+                self._db.execute(
+                    'SELECT COUNT(DISTINCT client_ip_hash) FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
+                    (tenant_id, share_id),
+                ).fetchone()[0]
+            )
+            anom_rows = self._db.execute(
+                """
+                SELECT anomaly_flags_json FROM preview_share_access_logs
+                WHERE tenant_id = ? AND share_id = ? AND anomaly_flags_json != '[]'
+                ORDER BY created_at DESC LIMIT 200
+                """,
+                (tenant_id, share_id),
+            ).fetchall()
+            erased_row = self._db.execute(
+                'SELECT revoked_hit_count, expired_hit_count, last_hit_at FROM preview_share_erased_counters WHERE tenant_id = ? AND share_id = ?',
+                (tenant_id, share_id),
+            ).fetchone()
+
+        counts_by_kind: Dict[str, int] = {}
+        bytes_total = 0
+        for ar in agg_rows:
+            counts_by_kind[str(ar['event_kind'])] = int(ar['cnt'])
+            bytes_total += int(ar['total_bytes'] or 0)
+
+        active_anomalies: List[str] = sorted({
+            str(f)
+            for ar in anom_rows
+            for f in (json.loads(str(ar['anomaly_flags_json'] or '[]')) if ar['anomaly_flags_json'] else [])
+        })
+
+        items: List[Dict[str, Any]] = []
+        for r in rows:
+            try:
+                aflags = json.loads(str(r['anomaly_flags_json'] or '[]'))
+                if not isinstance(aflags, list):
+                    aflags = []
+            except Exception:
+                aflags = []
+            items.append({
+                'log_id': str(r['log_id']),
+                'share_id': str(r['share_id']),
+                'event_kind': str(r['event_kind']),
+                'outcome': str(r['outcome']),
+                'reason_code': str(r['reason_code']),
+                'viewer_principal_id': str(r['viewer_principal_id']) if r['viewer_principal_id'] is not None else None,
+                'client_ip_hash': str(r['client_ip_hash']),
+                'user_agent_short': str(r['user_agent_short']),
+                'item_id': str(r['item_id']) if r['item_id'] is not None else None,
+                'bytes_sent': int(r['bytes_sent'] or 0),
+                'anomaly_flags': [str(f) for f in aflags],
+                'created_at': float(r['created_at']),
+            })
+
+        state = str(grow['state'])
+        if state == 'active' and time.time() >= float(grow['expires_at']):
+            state = 'expired'
+
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'share_id': share_id,
+            'title': str(grow['title']),
+            'state': state,
+            'total_logs': total_logs,
+            'limit': safe_limit,
+            'offset': safe_offset,
+            'summary': {
+                'view_manifest_count': counts_by_kind.get('view_manifest', 0),
+                'view_item_count': counts_by_kind.get('view_item', 0),
+                'download_item_count': counts_by_kind.get('download_item', 0),
+                'denied_count': counts_by_kind.get('denied', 0),
+                'rate_limited_count': counts_by_kind.get('rate_limited', 0),
+                'expired_hit_count': int(erased_row['expired_hit_count']) if erased_row is not None else 0,
+                'revoked_hit_count': int(erased_row['revoked_hit_count']) if erased_row is not None else 0,
+                'last_erased_hit_at': float(erased_row['last_hit_at']) if erased_row is not None else None,
+                'distinct_clients': distinct_clients,
+                'bytes_sent_total': bytes_total,
+                'active_anomalies': active_anomalies,
+            },
+            'items': items,
+        }
+
+    def get_tenant_share_audit_summary(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        is_admin: bool = False,
+        window_seconds: int = 86400,
+    ) -> Dict[str, Any]:
+        """Tenant-wide share access & anomaly audit summary (strictly admin-only; fail closed)."""
+        if not is_admin:
+            raise PreviewForbiddenError('share-audit-admin-required')
+        safe_window = max(60, min(int(window_seconds), 30 * 86400))
+        now = time.time()
+        since = now - float(safe_window)
+
+        with self._lock:
+            grant_rows = self._db.execute(
+                "SELECT share_id, title, state, expires_at FROM preview_share_grants WHERE tenant_id = ? AND state != 'creating'",
+                (tenant_id,),
+            ).fetchall()
+            event_rows = self._db.execute(
+                """
+                SELECT event_kind, COUNT(*) AS cnt, COALESCE(SUM(bytes_sent), 0) AS total_bytes
+                FROM preview_share_access_logs
+                WHERE tenant_id = ? AND created_at >= ?
+                GROUP BY event_kind
+                """,
+                (tenant_id, since),
+            ).fetchall()
+            anom_rows = self._db.execute(
+                """
+                SELECT share_id, anomaly_flags_json, created_at
+                FROM preview_share_access_logs
+                WHERE tenant_id = ? AND created_at >= ? AND anomaly_flags_json != '[]'
+                ORDER BY created_at DESC LIMIT 500
+                """,
+                (tenant_id, since),
+            ).fetchall()
+            erased_agg = self._db.execute(
+                """
+                SELECT COALESCE(SUM(revoked_hit_count), 0) AS rev_hits,
+                       COALESCE(SUM(expired_hit_count), 0) AS exp_hits
+                FROM preview_share_erased_counters
+                WHERE tenant_id = ?
+                """,
+                (tenant_id,),
+            ).fetchone()
+
+        active_shares = 0
+        revoked_shares = 0
+        expired_shares = 0
+        title_by_id: Dict[str, str] = {}
+        for gr in grant_rows:
+            sid = str(gr['share_id'])
+            title_by_id[sid] = str(gr['title'])
+            st = str(gr['state'])
+            if st == 'active' and now >= float(gr['expires_at']):
+                expired_shares += 1
+            elif st == 'active':
+                active_shares += 1
+            elif st == 'expired':
+                expired_shares += 1
+            else:
+                revoked_shares += 1
+
+        events_by_kind: Dict[str, int] = {}
+        total_events = 0
+        bytes_sent_total = 0
+        for er in event_rows:
+            k = str(er['event_kind'])
+            c = int(er['cnt'])
+            events_by_kind[k] = c
+            total_events += c
+            bytes_sent_total += int(er['total_bytes'] or 0)
+
+        anomaly_counts: Dict[str, int] = {}
+        share_anomalies: Dict[str, Dict[str, Any]] = {}
+        for ar in anom_rows:
+            sid = str(ar['share_id'])
+            ts = float(ar['created_at'])
+            try:
+                fl = json.loads(str(ar['anomaly_flags_json'] or '[]'))
+            except Exception:
+                fl = []
+            if not isinstance(fl, list) or not fl:
+                continue
+            entry = share_anomalies.setdefault(
+                sid, {'share_id': sid, 'title': title_by_id.get(sid, ''), 'flags': set(), 'last_at': ts, 'events': 0}
+            )
+            entry['events'] += 1
+            if ts > entry['last_at']:
+                entry['last_at'] = ts
+            for f in fl:
+                fs = str(f)
+                anomaly_counts[fs] = anomaly_counts.get(fs, 0) + 1
+                entry['flags'].add(fs)
+
+        anomalous_shares = [
+            {
+                'share_id': v['share_id'],
+                'title': v['title'],
+                'anomaly_flags': sorted(v['flags']),
+                'anomalous_events': v['events'],
+                'last_anomaly_at': v['last_at'],
+            }
+            for v in sorted(share_anomalies.values(), key=lambda x: x['last_at'], reverse=True)[:50]
+        ]
+
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'tenant_id': tenant_id,
+            'window_seconds': safe_window,
+            'shares': {
+                'total': len(grant_rows),
+                'active': active_shares,
+                'expired': expired_shares,
+                'revoked': revoked_shares,
+            },
+            'events': {
+                'total': total_events,
+                'by_kind': events_by_kind,
+                'bytes_sent_total': bytes_sent_total,
+            },
+            'erased_counters': {
+                'revoked_hit_count': int(erased_agg['rev_hits'] or 0) if erased_agg is not None else 0,
+                'expired_hit_count': int(erased_agg['exp_hits'] or 0) if erased_agg is not None else 0,
+            },
+            'anomalies': {
+                'counts_by_flag': anomaly_counts,
+                'anomalous_share_count': len(share_anomalies),
+                'anomalous_shares': anomalous_shares,
+            },
+        }
+
     # ── Visitor Plane: Isolated Read-Only Access, Unlock & Range Streaming ───
 
     @staticmethod
@@ -1256,6 +1826,9 @@ class PreviewShareService:
         visitor_principal_id: Optional[str],
         visitor_session_id: Optional[str] = None,
         require_counted_view: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
+        record_denial: bool = True,
     ) -> Tuple[Any, Any]:
         """Validate token, live expiry, tenant lifecycle, policy, visibility, max_views, and delivery liveness."""
         try:
@@ -1268,12 +1841,35 @@ class PreviewShareService:
                 'SELECT * FROM preview_share_grants WHERE token_sha256 = ?',
                 (token_digest,),
             ).fetchone()
-        if row is None or str(row['state']) != 'active':
+        if row is None:
             raise PreviewNotFoundError('share-not-found')
 
         tenant_id = str(row['tenant_id'])
         share_id = str(row['share_id'])
         share_scope = f'share:{share_id}'
+        origin_scope = f"session:{row['session_id']}" if row['session_id'] else ''
+        either_erased = self._preview.keys.is_erased(tenant_id, share_scope) or (
+            bool(origin_scope) and self._preview.keys.is_erased(tenant_id, origin_scope)
+        )
+        state = str(row['state'])
+        if state != 'active':
+            if state in ('revoked', 'cascaded_revoked') or either_erased:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
+            elif state == 'expired':
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, expired=True)
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id,
+                        share_id=share_id,
+                        event_kind='expired_hit',
+                        outcome='expired',
+                        reason_code='share-expired',
+                        viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip,
+                        user_agent=user_agent,
+                    )
+            raise PreviewNotFoundError('share-not-found')
+
         now = time.time()
 
         # 1. Expiry check
@@ -1285,6 +1881,21 @@ class PreviewShareService:
                         (share_id,),
                     )
                     self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
+            if either_erased:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
+            else:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, expired=True)
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id,
+                        share_id=share_id,
+                        event_kind='expired_hit',
+                        outcome='expired',
+                        reason_code='share-expired',
+                        viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip,
+                        user_agent=user_agent,
+                    )
             raise PreviewNotFoundError('share-not-found')
 
         # 1b. P1-02: Enforce visitor-bound counted-view lease & grace window for ALL max_views-capped shares
@@ -1292,6 +1903,12 @@ class PreviewShareService:
             max_v = int(row['max_views'])
             cur_v = int(row['view_count'] or 0)
             if cur_v <= 0 or cur_v > max_v:
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-max-views-exceeded', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise PreviewNotFoundError('share-not-found')
             vkey = self._visitor_key(visitor_tenant_id, visitor_principal_id, visitor_session_id)
             with self._lock:
@@ -1300,6 +1917,12 @@ class PreviewShareService:
                     (share_id, vkey),
                 ).fetchone()
             if vrow is None or now >= float(vrow['expires_at']):
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-view-lease-expired', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise PreviewNotFoundError('share-not-found')
 
         def _terminate_active_range_leases() -> None:
@@ -1318,6 +1941,12 @@ class PreviewShareService:
             try:
                 if not self._tenant_active_checker(tenant_id):
                     _terminate_active_range_leases()
+                    if record_denial:
+                        self._record_share_access_event(
+                            tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                            reason_code='tenant-inactive', viewer_principal_id=visitor_principal_id,
+                            client_ip=client_ip, user_agent=user_agent,
+                        )
                     raise PreviewNotFoundError('share-not-found')
             except PreviewNotFoundError:
                 raise
@@ -1337,29 +1966,66 @@ class PreviewShareService:
                 reason='origin-scope-erased',
                 cascaded=True,
             )
+            self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
             raise PreviewNotFoundError('share-not-found')
 
         # 4. Live tenant/app policy check (admin disabling sharing blocks immediately & aborts active streams!)
         live_policy, _, _, _, _ = self._preview.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
         if not live_policy.allow_external_share:
             _terminate_active_range_leases()
+            if record_denial:
+                self._record_share_access_event(
+                    tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                    reason_code='policy-external-share-disabled', viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip, user_agent=user_agent,
+                )
             raise PreviewNotFoundError('share-not-found')
         visibility = str(row['visibility'])
         if visibility == 'public_link' and not live_policy.allow_public_link_share:
             _terminate_active_range_leases()
+            if record_denial:
+                self._record_share_access_event(
+                    tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                    reason_code='policy-public-share-disabled', viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip, user_agent=user_agent,
+                )
             raise PreviewNotFoundError('share-not-found')
 
         # 5. Visibility access control
         if visibility == 'tenant_internal':
             if not visitor_tenant_id or not visitor_principal_id:
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-auth-required', viewer_principal_id=None,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise ShareAuthRequiredError('share-auth-required')
             if visitor_tenant_id != tenant_id:
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-cross-tenant-denied', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise PreviewNotFoundError('share-not-found')
         elif visibility == 'invited_principals':
             if not visitor_tenant_id or not visitor_principal_id:
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-auth-required', viewer_principal_id=None,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise ShareAuthRequiredError('share-auth-required')
             allowed = set(json.loads(str(row['allowed_principals_json'] or '[]')))
             if f'{visitor_tenant_id}:{visitor_principal_id}' not in allowed:
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-not-invited', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                 raise PreviewNotFoundError('share-not-found')
 
         # 6. Live delivery revision withdrawal check:
@@ -1391,11 +2057,21 @@ class PreviewShareService:
                         reason=f'delivery-withdrawn:{rev_id}',
                         cascaded=True,
                     )
+                    self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
                     raise PreviewNotFoundError('share-not-found')
 
         return row, live_policy
 
-    def _check_passcode(self, row: Any, *, passcode: Optional[str], passcode_verified: bool) -> bool:
+    def _check_passcode(
+        self,
+        row: Any,
+        *,
+        passcode: Optional[str],
+        passcode_verified: bool,
+        visitor_principal_id: Optional[str] = None,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
+    ) -> bool:
         if not row['passcode_hash']:
             return True
         if passcode_verified:
@@ -1403,6 +2079,7 @@ class PreviewShareService:
         if not passcode:
             return False
         share_id = str(row['share_id'])
+        tenant_id = str(row['tenant_id'])
         # P1-05: Check fresh lockout state inside transaction BEFORE running PBKDF2
         now = time.time()
         with self._lock:
@@ -1413,6 +2090,11 @@ class PreviewShareService:
         if fresh is None or not fresh['passcode_hash']:
             raise PreviewNotFoundError('share-not-found')
         if float(fresh['passcode_locked_until'] or 0.0) > now:
+            self._record_share_access_event(
+                tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
+                reason_code='share-passcode-locked', viewer_principal_id=visitor_principal_id,
+                client_ip=client_ip, user_agent=user_agent,
+            )
             raise ShareRateLimitedError('share-passcode-locked')
 
         matched = _verify_passcode(
@@ -1433,6 +2115,11 @@ class PreviewShareService:
                     raise PreviewNotFoundError('share-not-found')
                 if float(cur_row['passcode_locked_until'] or 0.0) > now_post:
                     self._db.rollback()
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
+                        reason_code='share-passcode-locked', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                     raise ShareRateLimitedError('share-passcode-locked')
                 if matched:
                     self._db.execute(
@@ -1464,7 +2151,17 @@ class PreviewShareService:
                 raise
             next_fail = int(after['passcode_failures']) if after is not None else _MAX_PASSCODE_FAILURES
         if next_fail >= _MAX_PASSCODE_FAILURES:
+            self._record_share_access_event(
+                tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
+                reason_code='share-passcode-locked', viewer_principal_id=visitor_principal_id,
+                client_ip=client_ip, user_agent=user_agent,
+            )
             raise ShareRateLimitedError('share-passcode-locked')
+        self._record_share_access_event(
+            tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+            reason_code='share-invalid-passcode', viewer_principal_id=visitor_principal_id,
+            client_ip=client_ip, user_agent=user_agent,
+        )
         return False
 
     def verify_share_passcode(
@@ -1474,15 +2171,26 @@ class PreviewShareService:
         passcode: str,
         visitor_tenant_id: Optional[str] = None,
         visitor_principal_id: Optional[str] = None,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         row, _ = self._resolve_active_grant(
             token=token,
             visitor_tenant_id=visitor_tenant_id,
             visitor_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         if not row['passcode_hash']:
             return {'ok': True, 'share_id': str(row['share_id']), 'unlocked': True}
-        ok = self._check_passcode(row, passcode=passcode, passcode_verified=False)
+        ok = self._check_passcode(
+            row,
+            passcode=passcode,
+            passcode_verified=False,
+            visitor_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
         if not ok:
             raise SharePasscodeRequiredError('share-invalid-passcode')
         return {'ok': True, 'share_id': str(row['share_id']), 'unlocked': True}
@@ -1496,17 +2204,28 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         row, live_policy = self._resolve_active_grant(
             token=token,
             visitor_tenant_id=visitor_tenant_id,
             visitor_principal_id=visitor_principal_id,
             visitor_session_id=visitor_session_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         share_id = str(row['share_id'])
         tenant_id = str(row['tenant_id'])
         requires_passcode = bool(row['passcode_hash'])
-        unlocked = self._check_passcode(row, passcode=passcode, passcode_verified=passcode_verified)
+        unlocked = self._check_passcode(
+            row,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+            visitor_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
 
         if not unlocked:
             return {
@@ -1521,6 +2240,7 @@ class PreviewShareService:
                 'allow_download': False,
                 'items': [],
                 'transcript': None,
+                'watermark': None,
             }
 
         # P1-02: Always atomically check & increment view_count against max_views cap
@@ -1541,6 +2261,11 @@ class PreviewShareService:
                 )
                 if cur.rowcount != 1:
                     self._db.rollback()
+                    self._record_share_access_event(
+                        tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                        reason_code='share-max-views-exceeded', viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip, user_agent=user_agent,
+                    )
                     raise PreviewNotFoundError('share-not-found')
                 if row['max_views'] is not None:
                     self._db.execute(
@@ -1600,7 +2325,29 @@ class PreviewShareService:
             except Exception:
                 transcript = None
 
-        return {
+        self._record_share_access_event(
+            tenant_id=tenant_id,
+            share_id=share_id,
+            event_kind='view_manifest',
+            outcome='allowed',
+            reason_code='ok',
+            viewer_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
+
+        # P1-10: Compute dynamic watermark AFTER authorization on EVERY manifest request (never cached)
+        ip_hash = self._hash_client_ip(tenant_id, share_id, client_ip)
+        watermark = build_dynamic_watermark(
+            live_policy.watermark,
+            surface='share',
+            tenant_id=tenant_id,
+            viewer_principal_id=visitor_principal_id,
+            share_id=share_id,
+            client_ip_hash=ip_hash,
+        )
+
+        out_view: Dict[str, Any] = {
             'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
             'share_id': share_id,
             'title': str(row['title']),
@@ -1613,6 +2360,9 @@ class PreviewShareService:
             'items': items,
             'transcript': transcript,
         }
+        if watermark is not None:
+            out_view['watermark'] = watermark
+        return out_view
 
     def _load_share_item_descriptor(
         self,
@@ -1624,6 +2374,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str],
         passcode_verified: bool,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Tuple[Any, Any, Dict[str, Any], str]:
         row, live_policy = self._resolve_active_grant(
             token=token,
@@ -1631,8 +2383,17 @@ class PreviewShareService:
             visitor_principal_id=visitor_principal_id,
             visitor_session_id=visitor_session_id,
             require_counted_view=True,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
-        if not self._check_passcode(row, passcode=passcode, passcode_verified=passcode_verified):
+        if not self._check_passcode(
+            row,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+            visitor_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        ):
             raise SharePasscodeRequiredError('share-passcode-required')
         share_id = str(row['share_id'])
         tenant_id = str(row['tenant_id'])
@@ -1652,6 +2413,7 @@ class PreviewShareService:
             raise PreviewNotFoundError('share-not-found')
         gen = int(desc_row['session_generation'])
         if self._preview.keys.is_erased(tenant_id, share_scope, gen):
+            self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
             raise PreviewNotFoundError('share-not-found')
         desc_aad = f'descriptor|{tenant_id}|{share_scope}|{share_scope}|{gen}|{desc_row["descriptor_id"]}'.encode('utf-8')
         try:
@@ -1704,6 +2466,21 @@ class PreviewShareService:
             doc['outline'] = list(proj['outline'])
             doc['representation']['page_count'] = int(proj['visible_count'])
 
+        # P1-10: Compute dynamic per-request watermark AFTER authorization (never persisted in sealed doc!)
+        ip_hash = self._hash_client_ip(tenant_id, share_id, client_ip)
+        wm = build_dynamic_watermark(
+            live_policy.watermark,
+            surface='share',
+            tenant_id=tenant_id,
+            viewer_principal_id=visitor_principal_id,
+            share_id=share_id,
+            client_ip_hash=ip_hash,
+        )
+        if wm is not None:
+            doc['watermark'] = wm
+        else:
+            doc.pop('watermark', None)
+
         return row, desc_row, doc, validate_share_token(token)
 
     @staticmethod
@@ -1738,8 +2515,10 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
-        _, _, doc, clean_tok = self._load_share_item_descriptor(
+        row, _, doc, clean_tok = self._load_share_item_descriptor(
             token=token,
             item_id=item_id,
             visitor_tenant_id=visitor_tenant_id,
@@ -1747,6 +2526,19 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
+        )
+        self._record_share_access_event(
+            tenant_id=str(row['tenant_id']),
+            share_id=str(row['share_id']),
+            event_kind='view_item',
+            outcome='allowed',
+            reason_code='ok',
+            viewer_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+            item_id=item_id,
         )
         return self._materialize_share_urls(doc, clean_tok)
 
@@ -1766,6 +2558,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> PreparedRangeStream:
         m = method.upper()
         if m not in ('GET', 'HEAD'):
@@ -1779,23 +2573,41 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         actions = doc.get('allowed_actions') or {}
         rep = doc['representation']
         fmt = str(rep['format'])
         scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
 
+        tenant_id = str(grant_row['tenant_id'])
+        share_id = str(grant_row['share_id'])
         if download:
             if not actions.get('download') or scan_outcome == 'failed':
+                self._record_share_access_event(
+                    tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                    reason_code='share-download-forbidden', viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip, user_agent=user_agent, item_id=item_id,
+                )
                 raise PreviewForbiddenError('share-download-forbidden')
         else:
             if not actions.get('render') or scan_outcome == 'failed':
+                self._record_share_access_event(
+                    tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                    reason_code='share-render-forbidden', viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip, user_agent=user_agent, item_id=item_id,
+                )
                 raise PreviewForbiddenError('share-render-forbidden')
             # Never stream HTML/SVG/Office/PDF inline on Studio origin from public share endpoint!
             if fmt not in _SAFE_INLINE_STREAM_FORMATS:
+                self._record_share_access_event(
+                    tenant_id=tenant_id, share_id=share_id, event_kind='denied', outcome='denied',
+                    reason_code='share-inline-content-forbidden-for-format', viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip, user_agent=user_agent, item_id=item_id,
+                )
                 raise PreviewForbiddenError('share-inline-content-forbidden-for-format')
 
-        tenant_id = str(grant_row['tenant_id'])
         share_scope = str(desc_row['scope_id'])
         gen = int(desc_row['session_generation'])
         obj_id = str(desc_row['chunk_object_id'])
@@ -1814,7 +2626,7 @@ class PreviewShareService:
                     status_code=304,
                     headers=(
                         ('etag', etag),
-                        ('cache-control', 'no-store, private'),
+                        ('cache-control', 'private, no-store'),
                         ('x-content-type-options', 'nosniff'),
                         ('cross-origin-resource-policy', 'same-origin'),
                         ('referrer-policy', 'no-referrer'),
@@ -1828,7 +2640,7 @@ class PreviewShareService:
             ('content-type', 'application/octet-stream' if download else mime_type),
             ('accept-ranges', 'bytes'),
             ('etag', etag),
-            ('cache-control', 'no-store, private'),
+            ('cache-control', 'private, no-store'),
             ('x-content-type-options', 'nosniff'),
             ('cross-origin-resource-policy', 'same-origin'),
             ('referrer-policy', 'no-referrer'),
@@ -1852,7 +2664,7 @@ class PreviewShareService:
                     ('content-range', f'bytes */{total_size}'),
                     ('content-length', '0'),
                     ('etag', etag),
-                    ('cache-control', 'no-store, private'),
+                    ('cache-control', 'private, no-store'),
                     ('x-content-type-options', 'nosniff'),
                     ('referrer-policy', 'no-referrer'),
                 ),
@@ -1861,6 +2673,18 @@ class PreviewShareService:
             )
 
         length = 0 if total_size == 0 else max(0, (r_end - r_start) + 1)
+        self._record_share_access_event(
+            tenant_id=tenant_id,
+            share_id=share_id,
+            event_kind='download_item' if download else 'view_item',
+            outcome='allowed',
+            reason_code='ok',
+            viewer_principal_id=visitor_principal_id,
+            client_ip=client_ip,
+            user_agent=user_agent,
+            item_id=item_id,
+            bytes_sent=length,
+        )
         base_headers.append(('content-length', str(length)))
         if kind == 'partial':
             base_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
@@ -1967,6 +2791,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Tuple[str, bytes, Dict[str, Any]]:
         grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
             token=token,
@@ -1976,6 +2802,8 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         if doc.get('allow_fallback_to_pages') is False:
             raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
@@ -2101,6 +2929,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         safe_mode = str(mode or 'window').strip().lower()
         if safe_mode not in ('head', 'tail', 'window'):
@@ -2109,6 +2939,7 @@ class PreviewShareService:
             token=token, item_id=item_id, visitor_tenant_id=visitor_tenant_id,
             visitor_principal_id=visitor_principal_id, visitor_session_id=visitor_session_id,
             passcode=passcode, passcode_verified=passcode_verified,
+            client_ip=client_ip, user_agent=user_agent,
         )
         rep = doc['representation']
         fmt = str(rep['format'])
@@ -2150,11 +2981,14 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
             token=token, item_id=item_id, visitor_tenant_id=visitor_tenant_id,
             visitor_principal_id=visitor_principal_id, visitor_session_id=visitor_session_id,
             passcode=passcode, passcode_verified=passcode_verified,
+            client_ip=client_ip, user_agent=user_agent,
         )
         rep = doc['representation']
         fmt = str(rep['format'])
@@ -2199,6 +3033,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
             token=token,
@@ -2208,6 +3044,8 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         if doc.get('allow_fallback_to_pages') is False:
             raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
@@ -2260,6 +3098,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Tuple[str, bytes, str]:
         grant_row, desc_row, _, _ = self._load_share_item_descriptor(
             token=token,
@@ -2269,6 +3109,8 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         cache_key = desc_row['derived_cache_key']
         if not cache_key:
@@ -2294,6 +3136,8 @@ class PreviewShareService:
         visitor_session_id: Optional[str] = None,
         passcode: Optional[str] = None,
         passcode_verified: bool = False,
+        client_ip: Optional[str] = None,
+        user_agent: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Extract & cache a public-projected PPTX presentation scene (strips notes & hidden slides)."""
         grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
@@ -2304,6 +3148,8 @@ class PreviewShareService:
             visitor_session_id=visitor_session_id,
             passcode=passcode,
             passcode_verified=passcode_verified,
+            client_ip=client_ip,
+            user_agent=user_agent,
         )
         rep = doc.get('representation') or {}
         fmt = str(rep.get('format') or '')

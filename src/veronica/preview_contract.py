@@ -16,7 +16,9 @@ Honesty boundary:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 import re
+import time
 from typing import Any, Dict, FrozenSet, Iterator, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.capability_policy import validate_policy_identifier
@@ -970,8 +972,202 @@ HARD_MAX_ACTIVE_SHARES = 10_000
 DEFAULT_OFFICE_SESSION_TTL_SECONDS = 1800
 HARD_MAX_OFFICE_SESSION_TTL_SECONDS = 4 * 3600
 
+DEFAULT_WATERMARK_TEMPLATE = '{tenant_id} · {viewer} · {timestamp}'
+MAX_WATERMARK_TEMPLATE_LEN = 160
+MIN_WATERMARK_OPACITY = 0.04
+MAX_WATERMARK_OPACITY = 0.35
+MIN_WATERMARK_ANGLE_DEG = -60
+MAX_WATERMARK_ANGLE_DEG = 60
+
 _SAFE_HTTP_URL_RE = re.compile(r'^https?://[A-Za-z0-9.\-:]+(?:/[^\s"\'<>]*)?\Z')
 _SAFE_ORIGIN_RE = re.compile(r'^https?://[A-Za-z0-9.\-]+(?::\d{1,5})?\Z')
+
+
+def sanitize_watermark_text(raw: Any, *, max_len: int = MAX_WATERMARK_TEMPLATE_LEN) -> str:
+    """Strictly plain-text sanitize watermark templates/lines (strip controls, tags/angle brackets, newlines)."""
+    if not isinstance(raw, str):
+        return ''
+    cleaned_chars = []
+    for ch in raw:
+        code = ord(ch)
+        if code < 32 or code == 127:
+            cleaned_chars.append(' ')
+        elif ch in ('<', '>'):
+            continue
+        else:
+            cleaned_chars.append(ch)
+    collapsed = re.sub(r'\s+', ' ', ''.join(cleaned_chars)).strip()
+    return collapsed[:max_len]
+
+
+@dataclass(frozen=True)
+class WatermarkPolicyConfig:
+    """Policy-controlled dynamic anti-leak watermark settings (backward-compatible defaults)."""
+
+    enabled: bool = False
+    apply_to_workspace: bool = False
+    apply_to_share: bool = True
+    enforced: bool = False
+    text_template: str = DEFAULT_WATERMARK_TEMPLATE
+    opacity: float = 0.14
+    angle_deg: int = -28
+    include_timestamp: bool = True
+    include_viewer_id: bool = True
+    include_share_id: bool = True
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'enabled': self.enabled,
+            'apply_to_workspace': self.apply_to_workspace,
+            'apply_to_share': self.apply_to_share,
+            'enforced': self.enforced,
+            'text_template': self.text_template,
+            'opacity': round(float(self.opacity), 3),
+            'angle_deg': int(self.angle_deg),
+            'include_timestamp': self.include_timestamp,
+            'include_viewer_id': self.include_viewer_id,
+            'include_share_id': self.include_share_id,
+        }
+
+    @classmethod
+    def default(cls) -> 'WatermarkPolicyConfig':
+        return cls()
+
+    @classmethod
+    def from_payload(
+        cls,
+        payload: Optional[Mapping[str, Any]],
+        *,
+        base: Optional['WatermarkPolicyConfig'] = None,
+    ) -> 'WatermarkPolicyConfig':
+        seed = base if base is not None else cls.default()
+        if payload is None:
+            return seed
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('preview-watermark-must-be-object')
+        enabled = _require_bool(payload.get('enabled', seed.enabled), 'watermark.enabled')
+        apply_to_workspace = _require_bool(
+            payload.get('apply_to_workspace', seed.apply_to_workspace), 'watermark.apply_to_workspace'
+        )
+        apply_to_share = _require_bool(
+            payload.get('apply_to_share', seed.apply_to_share), 'watermark.apply_to_share'
+        )
+        enforced = _require_bool(payload.get('enforced', seed.enforced), 'watermark.enforced')
+        raw_tpl = payload.get('text_template', seed.text_template)
+        if not isinstance(raw_tpl, str):
+            raise PreviewContractError('preview-watermark-invalid-template')
+        text_template = sanitize_watermark_text(raw_tpl, max_len=MAX_WATERMARK_TEMPLATE_LEN) or DEFAULT_WATERMARK_TEMPLATE
+
+        raw_opacity = payload.get('opacity', seed.opacity)
+        if type(raw_opacity) is bool or not isinstance(raw_opacity, (int, float)) or not math.isfinite(float(raw_opacity)):
+            raise PreviewContractError('preview-watermark-invalid-opacity')
+        opacity = round(max(MIN_WATERMARK_OPACITY, min(MAX_WATERMARK_OPACITY, float(raw_opacity))), 3)
+
+        raw_angle = payload.get('angle_deg', seed.angle_deg)
+        if type(raw_angle) is bool or not isinstance(raw_angle, (int, float)) or not math.isfinite(float(raw_angle)):
+            raise PreviewContractError('preview-watermark-invalid-angle')
+        angle_deg = int(max(MIN_WATERMARK_ANGLE_DEG, min(MAX_WATERMARK_ANGLE_DEG, round(float(raw_angle)))))
+
+        include_timestamp = _require_bool(
+            payload.get('include_timestamp', seed.include_timestamp), 'watermark.include_timestamp'
+        )
+        include_viewer_id = _require_bool(
+            payload.get('include_viewer_id', seed.include_viewer_id), 'watermark.include_viewer_id'
+        )
+        include_share_id = _require_bool(
+            payload.get('include_share_id', seed.include_share_id), 'watermark.include_share_id'
+        )
+        return cls(
+            enabled=enabled,
+            apply_to_workspace=apply_to_workspace,
+            apply_to_share=apply_to_share,
+            enforced=enforced,
+            text_template=text_template,
+            opacity=opacity,
+            angle_deg=angle_deg,
+            include_timestamp=include_timestamp,
+            include_viewer_id=include_viewer_id,
+            include_share_id=include_share_id,
+        )
+
+
+def build_dynamic_watermark(
+    policy: WatermarkPolicyConfig,
+    *,
+    surface: str,
+    tenant_id: str,
+    viewer_principal_id: Optional[str] = None,
+    share_id: Optional[str] = None,
+    client_ip_hash: Optional[str] = None,
+    issued_at: Optional[float] = None,
+) -> Optional[Dict[str, Any]]:
+    """Compute a per-request dynamic watermark descriptor (NEVER persisted or cached across viewers)."""
+    if not policy.enabled:
+        return None
+    if surface == 'workspace' and not policy.apply_to_workspace:
+        return None
+    if surface == 'share' and not policy.apply_to_share:
+        return None
+
+    now = time.time() if issued_at is None else float(issued_at)
+    ts_iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now))
+    ts_display = time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime(now)) if policy.include_timestamp else ''
+
+    clean_tenant = sanitize_watermark_text(tenant_id, max_len=48)
+    clean_share_short = sanitize_watermark_text((share_id or '')[:10], max_len=16) if policy.include_share_id else ''
+    clean_ip_short = sanitize_watermark_text((client_ip_hash or '')[:8], max_len=16)
+
+    if viewer_principal_id:
+        viewer_label = (
+            sanitize_watermark_text(viewer_principal_id, max_len=64)
+            if policy.include_viewer_id
+            else 'Authorized Viewer'
+        )
+    elif surface == 'share':
+        parts = ['Public']
+        if clean_share_short:
+            parts.append(clean_share_short)
+        if clean_ip_short:
+            parts.append(clean_ip_short)
+        viewer_label = ' · '.join(parts)
+    else:
+        viewer_label = 'Authorized Viewer'
+
+    # Non-format-string literal placeholder substitution prevents format-string injection
+    rendered = policy.text_template
+    rendered = rendered.replace('{tenant_id}', clean_tenant if surface == 'workspace' or viewer_principal_id else '')
+    rendered = rendered.replace('{viewer}', viewer_label)
+    rendered = rendered.replace('{timestamp}', ts_display)
+    rendered = rendered.replace('{share_id}', clean_share_short)
+    # Collapse dangling bullet separators when optional tokens are omitted
+    segments = [seg.strip() for seg in rendered.split('·') if seg.strip()]
+    primary_text = sanitize_watermark_text(' · '.join(segments), max_len=MAX_WATERMARK_TEMPLATE_LEN)
+    if not primary_text:
+        primary_text = sanitize_watermark_text(
+            ' · '.join(p for p in (viewer_label, ts_display) if p),
+            max_len=MAX_WATERMARK_TEMPLATE_LEN,
+        ) or 'CONFIDENTIAL'
+
+    sec_parts: list[str] = []
+    if surface == 'share' and clean_share_short and clean_share_short not in primary_text:
+        sec_parts.append(f'Share {clean_share_short}')
+    if clean_ip_short and clean_ip_short not in primary_text:
+        sec_parts.append(f'ID {clean_ip_short}')
+    if ts_display and ts_display not in primary_text:
+        sec_parts.append(ts_display)
+    elif surface == 'workspace' and clean_tenant and clean_tenant not in primary_text:
+        sec_parts.append(clean_tenant)
+    secondary_text = sanitize_watermark_text(' · '.join(sec_parts), max_len=MAX_WATERMARK_TEMPLATE_LEN)
+
+    return {
+        'enabled': True,
+        'enforced': bool(policy.enforced),
+        'primary_text': primary_text,
+        'secondary_text': secondary_text,
+        'opacity': round(float(policy.opacity), 3),
+        'angle_deg': int(policy.angle_deg),
+        'issued_at': ts_iso,
+    }
 
 
 def _validate_optional_http_url(val: Any, field_name: str) -> Optional[str]:
@@ -1113,6 +1309,7 @@ class TenantPreviewPolicy:
     enable_live_range_passthrough: bool = False
     allow_share_pinned_ref: bool = False
     office_engine: OfficeEngineConfig = field(default_factory=OfficeEngineConfig.default)
+    watermark: WatermarkPolicyConfig = field(default_factory=WatermarkPolicyConfig.default)
     formats: Mapping[str, FormatPolicyRule] = field(default_factory=_default_format_rules)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1134,6 +1331,7 @@ class TenantPreviewPolicy:
             'enable_live_range_passthrough': self.enable_live_range_passthrough,
             'allow_share_pinned_ref': self.allow_share_pinned_ref,
             'office_engine': self.office_engine.to_dict(),
+            'watermark': self.watermark.to_dict(),
             'formats': {k: self.formats[k].to_dict() for k in PREVIEW_FORMATS if k in self.formats},
         }
 
@@ -1244,6 +1442,10 @@ class TenantPreviewPolicy:
             payload.get('office_engine'),
             base=seed.office_engine,
         )
+        watermark = WatermarkPolicyConfig.from_payload(
+            payload.get('watermark'),
+            base=seed.watermark,
+        )
 
         rules: Dict[str, FormatPolicyRule] = dict(seed.formats)
         raw_formats = payload.get('formats')
@@ -1272,6 +1474,7 @@ class TenantPreviewPolicy:
             enable_live_range_passthrough=enable_live_range_passthrough,
             allow_share_pinned_ref=allow_share_pinned_ref,
             office_engine=office_engine,
+            watermark=watermark,
             formats=rules,
         )
 

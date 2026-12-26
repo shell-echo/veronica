@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseOfficeSessionResponse,
+  parseOptionalDynamicWatermark,
   parsePresentationScene,
   parsePreviewDescriptor,
+  parseWatermarkPolicyConfig,
   resolveEffectiveIsolationTier,
   PreviewContractValidationError,
 } from '../lib/preview/contract.ts';
@@ -840,4 +842,103 @@ test('presentation_scene_url, parsePresentationScene, share P0-01 isolation, and
   const shareRouteSource = fs.readFileSync(shareRoutePath, 'utf8');
   assert.ok(shareRouteSource.includes("sub === 'presentation-scene'"));
   assert.ok(shareRouteSource.includes('/presentation-scene'));
+});
+
+test('Wave 2B: watermark policy/descriptor parsing, share manifest watermark, and signed visitor IP route contract', async () => {
+  // 1. Watermark policy defaults & clamping
+  const defaultWm = parseWatermarkPolicyConfig(undefined);
+  assert.equal(defaultWm.enabled, false);
+  assert.equal(defaultWm.apply_to_workspace, false);
+  assert.equal(defaultWm.apply_to_share, true);
+  assert.equal(defaultWm.opacity, 0.14);
+  assert.equal(defaultWm.angle_deg, -28);
+
+  const clampedWm = parseWatermarkPolicyConfig({
+    enabled: true,
+    apply_to_workspace: true,
+    enforced: true,
+    opacity: 0.9,
+    angle_deg: -120,
+    text_template: '<img src=x>{tenant_id} · {viewer}\n',
+  });
+  assert.equal(clampedWm.opacity, 0.35);
+  assert.equal(clampedWm.angle_deg, -60);
+  assert.ok(!clampedWm.text_template.includes('<'));
+  assert.ok(!clampedWm.text_template.includes('\n'));
+
+  assert.throws(
+    () => parseWatermarkPolicyConfig({ opacity: Number.NaN }),
+    PreviewContractValidationError,
+  );
+
+  // 2. Dynamic watermark on PreviewDescriptor & PublicShareView
+  const wmPayload = {
+    enabled: true,
+    enforced: true,
+    primary_text: 'tenant-a · alice · 2026-12-26 13:00 UTC',
+    secondary_text: 'Share shr_123456',
+    opacity: 0.16,
+    angle_deg: -28,
+    issued_at: '2026-12-26T13:00:00Z',
+  };
+  const descWithWm = parsePreviewDescriptor(validDescriptor({ watermark: wmPayload }));
+  assert.equal(descWithWm.watermark?.enabled, true);
+  assert.equal(descWithWm.watermark?.enforced, true);
+  assert.equal(descWithWm.watermark?.primary_text, wmPayload.primary_text);
+
+  const shareViewWithWm = parsePublicShareView({
+    schema_version: 1,
+    share_id: 'shr_1234567890',
+    title: 'Q4 Deck',
+    description: '',
+    visibility: 'public_link',
+    requires_passcode: false,
+    unlocked: true,
+    expires_at: 1999999999,
+    allow_download: false,
+    items: [],
+    transcript: null,
+    watermark: wmPayload,
+  });
+  assert.equal(shareViewWithWm.watermark?.enforced, true);
+
+  // Reject out-of-range watermark opacity or empty text fail-closed
+  assert.throws(
+    () => parseOptionalDynamicWatermark({ ...wmPayload, opacity: 0.95 }),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () => parseOptionalDynamicWatermark({ ...wmPayload, angle_deg: 90 }),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () => parseOptionalDynamicWatermark({ ...wmPayload, primary_text: '   ' }),
+    PreviewContractValidationError,
+  );
+
+  // 3. Verify share client binds client_ip + X-Veronica-Share-Visitor-Sig and ProViewers enforces fullscreen/video containment
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const dir = path.dirname(new URL(import.meta.url).pathname);
+  const clientSrc = fs.readFileSync(path.resolve(dir, '../server/veronica/client.ts'), 'utf8');
+  assert.ok(clientSrc.includes('X-Veronica-Visitor-Client-Ip'));
+  assert.ok(clientSrc.includes('X-Veronica-Share-Visitor-Sig'));
+
+  const proViewersSrc = fs.readFileSync(path.resolve(dir, '../components/preview/ProViewers.tsx'), 'utf8');
+  assert.ok(proViewersSrc.includes('nodownload nofullscreen'));
+  assert.ok(proViewersSrc.includes('disablePictureInPicture'));
+  assert.ok(proViewersSrc.includes('DynamicWatermarkOverlay'));
+  assert.ok(proViewersSrc.includes("fullscreen 'none'"));
+  assert.ok(proViewersSrc.includes('controlled-video-bar'));
+  assert.ok(proViewersSrc.includes('controls={!enforcedWatermark}'));
+
+  const isoSrc = fs.readFileSync(path.resolve(dir, '../components/workspace/IsolatedPreview.tsx'), 'utf8');
+  assert.ok(isoSrc.includes("fullscreen 'none'"));
+
+  const shareRouteSrc = fs.readFileSync(path.resolve(dir, '../app/api/share/[token]/[[...path]]/route.ts'), 'utf8');
+  assert.ok(shareRouteSrc.includes("VERONICA_TRUST_PROXY_HEADERS !== '1'"));
+  assert.ok(shareRouteSrc.includes("return 'unverified'"));
+
+  const pubViewerSrc = fs.readFileSync(path.resolve(dir, '../components/share/PublicShareViewer.tsx'), 'utf8');
+  assert.ok(pubViewerSrc.includes('<DynamicWatermarkOverlay watermark={view.watermark} />\n          <main'));
 });

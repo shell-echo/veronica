@@ -8,6 +8,8 @@ RFC 9110 Range streaming, and error mapping stay 100% identical across transport
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import hmac
 import json
 import os
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
@@ -20,6 +22,12 @@ from veronica.adapters.control_plane_boundary import (
 from veronica.adapters.office_engine_boundary import (
     MAX_OFFICE_CALLBACK_BYTES,
     OfficeEngineError,
+)
+from veronica.adapters.preview_annotations_store import (
+    AnnotationConflictError,
+    AnnotationForbiddenError,
+    AnnotationNotFoundError,
+    AnnotationPreconditionRequiredError,
 )
 from veronica.adapters.storage_connection_store import (
     PreviewGovernanceConflictError,
@@ -135,6 +143,9 @@ def preview_extra_signed_headers(path: str, headers: Mapping[str, str]) -> Tuple
             'X-Veronica-Visitor-Tenant-Id',
             'X-Veronica-Visitor-Principal-Id',
             'X-Veronica-Visitor-Session-Id',
+            'X-Veronica-Visitor-Client-Ip',
+            'X-Veronica-Visitor-User-Agent',
+            'X-Veronica-Share-Visitor-Sig',
         )
     else:
         return ()
@@ -151,7 +162,7 @@ def _json_result(status_code: int, payload: Mapping[str, Any], *, extra_headers:
     hdrs = (
         ('content-type', 'application/json; charset=utf-8'),
         ('content-length', str(len(raw))),
-        ('cache-control', 'no-store, private'),
+        ('cache-control', 'private, no-store'),
         ('x-content-type-options', 'nosniff'),
         ('cross-origin-resource-policy', 'same-origin'),
     ) + extra_headers
@@ -176,21 +187,23 @@ def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResu
         status, doc = 423, {'error': str(exc)}
     elif isinstance(exc, TenantArchivedError):
         status, doc = 410, {'error': str(exc)}
-    elif isinstance(exc, PreviewForbiddenError):
+    elif isinstance(exc, (PreviewForbiddenError, AnnotationForbiddenError)):
         status, doc = 403, {'error': str(exc)}
     elif isinstance(exc, PermissionError):
         status, doc = 403, {'error': str(exc)}
-    elif isinstance(exc, (PreviewNotFoundError, PreviewGovernanceNotFoundError, FileNotFoundError, KeyError)):
+    elif isinstance(exc, (PreviewNotFoundError, PreviewGovernanceNotFoundError, AnnotationNotFoundError, FileNotFoundError, KeyError)):
         status, doc = 404, {'error': str(exc)}
     elif isinstance(exc, PreviewMethodNotAllowedError):
         status, doc = 405, {'error': str(exc)}
-    elif isinstance(exc, PreviewPreconditionRequiredError):
+    elif isinstance(exc, (PreviewPreconditionRequiredError, AnnotationPreconditionRequiredError)):
         status, doc = 428, {'error': str(exc)}
     elif isinstance(exc, PreviewPreconditionFailedError):
         status = exc.status_code
         doc = {'error': exc.code}
         if exc.current_version_token:
             doc['current_version_token'] = exc.current_version_token
+    elif isinstance(exc, AnnotationConflictError):
+        status, doc = exc.status_code, {'error': exc.code}
     elif isinstance(exc, PreviewGovernanceConflictError):
         status, doc = 409, {'error': str(exc)}
     elif isinstance(exc, OfficePatchError):
@@ -612,6 +625,69 @@ def dispatch_preview_http_request(
                 )
                 return _json_result(200, scene)
 
+            # ── Encrypted BP03R2 Document Annotations (Workspace Only) ──────
+            # GET / POST /preview/descriptors/<id>/annotations
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'annotations':
+                if m == 'GET':
+                    return _json_result(
+                        200,
+                        svc.list_annotations(
+                            tenant_id=target_tenant,
+                            principal_id=caller_principal,
+                            descriptor_id=parts[5],
+                        ),
+                    )
+                if m == 'POST':
+                    if len(raw_body) > 64 * 1024:
+                        return _json_result(413, {'error': 'annotation-body-too-large'})
+                    payload = _parse_json_object(raw_body)
+                    created = svc.create_annotation(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        descriptor_id=parts[5],
+                        payload=payload,
+                    )
+                    return _json_result(201, created)
+                return _json_result(405, {'error': 'method-not-allowed'})
+
+            # PATCH / DELETE /preview/descriptors/<id>/annotations/<annotation_id>
+            if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'annotations':
+                if m == 'PATCH':
+                    if len(raw_body) > 64 * 1024:
+                        return _json_result(413, {'error': 'annotation-body-too-large'})
+                    payload = _parse_json_object(raw_body)
+                    updated = svc.patch_annotation(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        descriptor_id=parts[5],
+                        annotation_id=parts[7],
+                        payload=payload,
+                    )
+                    return _json_result(200, updated)
+                if m == 'DELETE':
+                    payload = _parse_json_object(raw_body) if raw_body else {}
+                    exp_ver = payload.get('expected_version')
+                    if exp_ver is None and 'expected_version' in qs:
+                        raw_q = (qs.get('expected_version') or [''])[0].strip()
+                        if raw_q:
+                            exp_ver = int(raw_q)
+                    if exp_ver is None:
+                        im_hdr = (_header_get(headers, 'If-Match') or '').strip()
+                        if im_hdr and not im_hdr.startswith(('W/', 'w/')):
+                            cleaned_im = im_hdr.strip('"').strip()
+                            if cleaned_im.isdigit():
+                                exp_ver = int(cleaned_im)
+                    deleted = svc.delete_annotation(
+                        tenant_id=target_tenant,
+                        principal_id=caller_principal,
+                        descriptor_id=parts[5],
+                        annotation_id=parts[7],
+                        expected_version=exp_ver,
+                        is_admin=_can_manage_cross_principal_shares(),
+                    )
+                    return _json_result(200, deleted)
+                return _json_result(405, {'error': 'method-not-allowed'})
+
             # PUT /preview/descriptors/<id>/edit  &  POST /preview/descriptors/<id>/save-as
             if len(parts) == 7 and parts[4] == 'descriptors' and (
                 (parts[6] == 'edit' and m == 'PUT') or (parts[6] == 'save-as' and m == 'POST')
@@ -695,6 +771,19 @@ def dispatch_preview_http_request(
                     return _json_result(200, {'items': items})
                 return _json_result(405, {'error': 'method-not-allowed'})
 
+            # Static-first route (P1-12): GET /preview/shares/audit-summary MUST precede `<share_id>`
+            if len(parts) == 6 and parts[4] == 'shares' and parts[5] == 'audit-summary' and m == 'GET':
+                _require_explicit_admin_rbac()
+                share_svc = runtime.preview_share_service
+                window_sec = int((qs.get('window_seconds') or ['86400'])[0] or '86400')
+                summary = share_svc.get_tenant_share_audit_summary(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    is_admin=True,
+                    window_seconds=window_sec,
+                )
+                return _json_result(200, summary)
+
             # GET /preview/shares/<share_id>
             if len(parts) == 6 and parts[4] == 'shares' and m == 'GET':
                 share_svc = runtime.preview_share_service
@@ -705,6 +794,21 @@ def dispatch_preview_http_request(
                     is_admin=_can_manage_cross_principal_shares(),
                 )
                 return _json_result(200, summary)
+
+            # GET /preview/shares/<share_id>/access-logs?limit=100&offset=0
+            if len(parts) == 7 and parts[4] == 'shares' and parts[6] == 'access-logs' and m == 'GET':
+                share_svc = runtime.preview_share_service
+                limit = int((qs.get('limit') or ['100'])[0] or '100')
+                offset = int((qs.get('offset') or ['0'])[0] or '0')
+                logs = share_svc.get_share_access_logs(
+                    tenant_id=target_tenant,
+                    share_id=parts[5],
+                    principal_id=caller_principal,
+                    is_admin=_can_manage_cross_principal_shares(),
+                    limit=limit,
+                    offset=offset,
+                )
+                return _json_result(200, logs)
 
             # POST /preview/shares/<share_id>/revoke
             if len(parts) == 7 and parts[4] == 'shares' and parts[6] == 'revoke' and m == 'POST':
@@ -869,6 +973,29 @@ def dispatch_public_share_http_request(
     visitor_session_id = (_header_get(headers, 'X-Veronica-Visitor-Session-Id') or '').strip() or None
     passcode_header = (_header_get(headers, 'X-Veronica-Share-Passcode') or '').strip() or None
     passcode_verified = (_header_get(headers, 'X-Veronica-Share-Passcode-Verified') or '').strip() == '1'
+    raw_client_ip = (_header_get(headers, 'X-Veronica-Visitor-Client-Ip') or '').strip() or None
+    visitor_sig = (_header_get(headers, 'X-Veronica-Share-Visitor-Sig') or '').strip() or None
+    user_agent = (
+        _header_get(headers, 'X-Veronica-Visitor-User-Agent')
+        or _header_get(headers, 'User-Agent')
+        or ''
+    ).strip() or None
+
+    # P1-09 #1: Fail closed — NEVER trust raw X-Veronica-Visitor-Client-Ip unless
+    # X-Veronica-Share-Visitor-Sig is present AND verified against a configured HMAC secret.
+    verified_client_ip = 'unverified'
+    if raw_client_ip and visitor_sig is not None:
+        hmac_secret = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
+        if not hmac_secret:
+            auth_verifier = getattr(runtime, 'interservice_auth', None)
+            hmac_secret = str(getattr(auth_verifier, '_shared_secret', '') or '').strip()
+        if len(hmac_secret) >= 16:
+            canonical_vctx = (
+                f'v1|{visitor_tenant or ""}|{visitor_principal or ""}|{visitor_session_id or ""}|{raw_client_ip}'
+            ).encode('utf-8')
+            expected_sig = hmac.new(hmac_secret.encode('utf-8'), canonical_vctx, hashlib.sha256).hexdigest()
+            if hmac.compare_digest(visitor_sig.lower(), expected_sig):
+                verified_client_ip = raw_client_ip
 
     try:
         if (_header_get(headers, 'X-Veronica-Share-Access') or '').strip() != 'public':
@@ -884,6 +1011,8 @@ def dispatch_public_share_http_request(
                 visitor_session_id=visitor_session_id,
                 passcode=passcode_header,
                 passcode_verified=passcode_verified,
+                client_ip=verified_client_ip,
+                user_agent=user_agent,
             )
             return _json_result(200, view, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
@@ -896,6 +1025,8 @@ def dispatch_public_share_http_request(
                 passcode=passcode,
                 visitor_tenant_id=visitor_tenant,
                 visitor_principal_id=visitor_principal,
+                client_ip=verified_client_ip,
+                user_agent=user_agent,
             )
             return _json_result(200, res, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
@@ -914,6 +1045,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return _json_result(200, desc, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
@@ -934,6 +1067,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return PreviewHttpResult(
                     status_code=stream.status_code,
@@ -955,6 +1090,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return PreviewHttpResult(
                     status_code=200,
@@ -962,7 +1099,7 @@ def dispatch_public_share_http_request(
                         ('content-type', ct),
                         ('content-length', str(len(raw))),
                         ('etag', str(meta['etag'])),
-                        ('cache-control', 'no-store, private'),
+                        ('cache-control', 'private, no-store'),
                         ('x-content-type-options', 'nosniff'),
                         ('cross-origin-resource-policy', 'same-origin'),
                     ) + _PUBLIC_SHARE_SECURITY_HEADERS,
@@ -985,6 +1122,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 ), extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
             # POST /items/<item_id>/search
@@ -1006,6 +1145,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 ), extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
             # GET /items/<item_id>/sheets/<sheet>
@@ -1024,6 +1165,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return _json_result(200, sheet, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
@@ -1037,6 +1180,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return PreviewHttpResult(
                     status_code=200,
@@ -1044,7 +1189,7 @@ def dispatch_public_share_http_request(
                         ('content-type', ct),
                         ('content-length', str(len(raw))),
                         ('etag', etag),
-                        ('cache-control', 'no-store, private'),
+                        ('cache-control', 'private, no-store'),
                         ('x-content-type-options', 'nosniff'),
                         ('cross-origin-resource-policy', 'same-origin'),
                     ) + _PUBLIC_SHARE_SECURITY_HEADERS,
@@ -1061,6 +1206,8 @@ def dispatch_public_share_http_request(
                     visitor_session_id=visitor_session_id,
                     passcode=passcode_header,
                     passcode_verified=passcode_verified,
+                    client_ip=verified_client_ip,
+                    user_agent=user_agent,
                 )
                 return _json_result(200, scene, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 

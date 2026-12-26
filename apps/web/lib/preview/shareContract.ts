@@ -7,6 +7,8 @@
 import {
   CURRENT_PREVIEW_SCHEMA_VERSION,
   PreviewContractValidationError,
+  parseOptionalDynamicWatermark,
+  type DynamicWatermarkPayload,
   type PreviewFormat,
 } from './contract.ts';
 
@@ -72,6 +74,7 @@ export interface PublicShareView {
   allow_download: boolean;
   items: ShareGrantItemSummary[];
   transcript: SanitizedTranscriptMessage[] | null;
+  watermark?: DynamicWatermarkPayload | null;
 }
 
 export function parsePublicShareView(raw: unknown): PublicShareView {
@@ -145,6 +148,7 @@ export function parsePublicShareView(raw: unknown): PublicShareView {
     allow_download: Boolean(obj.allow_download),
     items,
     transcript,
+    watermark: parseOptionalDynamicWatermark(obj.watermark),
   };
 }
 

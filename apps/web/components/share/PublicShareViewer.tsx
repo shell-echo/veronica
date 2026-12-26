@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { DynamicWatermarkOverlay } from '@/components/preview/DynamicWatermarkOverlay';
 import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import {
   fetchPublicShareView,
@@ -321,39 +322,42 @@ export function PublicShareViewer({ token }: { token: string }) {
 
       {/* Main Content */}
       {activeTab === 'transcript' && hasTranscript ? (
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto max-w-3xl space-y-3">
-            <Alert className="py-2 text-xs">
-              <ShieldCheck className="size-3.5" />
-              <AlertDescription className="text-xs">
-                {zh
-                  ? '以下为服务端生成的只读脱敏任务对话快照，已自动移除密钥、凭据、系统路径及内部调用细节。'
-                  : 'Server-sanitized read-only task transcript snapshot with secrets, paths, and internal tool calls removed.'}
-              </AlertDescription>
-            </Alert>
-            {view.transcript!.map((msg, idx) => (
-              <div
-                key={idx}
-                className={cn(
-                  'rounded-xl border p-3.5 text-sm',
-                  msg.role === 'user' ? 'bg-muted/35' : 'bg-card',
-                )}
-              >
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  <span>{msg.role === 'user' ? (zh ? '任务指令' : 'Prompt') : (zh ? '助手输出' : 'Assistant')}</span>
-                  {msg.truncated && (
-                    <Badge variant="outline" className="h-4 px-1 text-[9.5px]">
-                      {zh ? '已截断' : 'Truncated'}
-                    </Badge>
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <DynamicWatermarkOverlay watermark={view.watermark} />
+          <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="mx-auto max-w-3xl space-y-3">
+              <Alert className="py-2 text-xs">
+                <ShieldCheck className="size-3.5" />
+                <AlertDescription className="text-xs">
+                  {zh
+                    ? '以下为服务端生成的只读脱敏任务对话快照，已自动移除密钥、凭据、系统路径及内部调用细节。'
+                    : 'Server-sanitized read-only task transcript snapshot with secrets, paths, and internal tool calls removed.'}
+                </AlertDescription>
+              </Alert>
+              {view.transcript!.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={cn(
+                    'rounded-xl border p-3.5 text-sm',
+                    msg.role === 'user' ? 'bg-muted/35' : 'bg-card',
                   )}
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <span>{msg.role === 'user' ? (zh ? '任务指令' : 'Prompt') : (zh ? '助手输出' : 'Assistant')}</span>
+                    {msg.truncated && (
+                      <Badge variant="outline" className="h-4 px-1 text-[9.5px]">
+                        {zh ? '已截断' : 'Truncated'}
+                      </Badge>
+                    )}
+                  </div>
+                  <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-foreground">
+                    {msg.content}
+                  </pre>
                 </div>
-                <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-foreground">
-                  {msg.content}
-                </pre>
-              </div>
-            ))}
-          </div>
-        </main>
+              ))}
+            </div>
+          </main>
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Artifact List Sidebar */}

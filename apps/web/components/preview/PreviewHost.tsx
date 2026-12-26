@@ -25,6 +25,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessageSquareText,
   Pencil,
   RefreshCw,
   Save,
@@ -56,6 +57,7 @@ import {
   fetchPreviewSheetByUrl,
   generateIdempotencyKey,
   getPreviewJob,
+  listDocumentAnnotations,
   savePreviewEdit,
   submitOfficeStructuredPatch,
   type SheetPagePayload,
@@ -80,6 +82,8 @@ import {
   ProMediaPlayer,
   extractMarkdownHeadings,
 } from './ProViewers';
+import { DynamicWatermarkOverlay } from './DynamicWatermarkOverlay';
+import { AnnotationsDrawer } from './AnnotationsDrawer';
 import { TaskShareDialog } from '@/components/share/TaskShareDialog';
 
 function toExcelColLabel(index: number): string {
@@ -421,7 +425,32 @@ export function PreviewHost({
   const [svgBlobUrl, setSvgBlobUrl] = useState<string | null>(null);
   const [svgImgFailed, setSvgImgFailed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [annotationsOpen, setAnnotationsOpen] = useState(false);
+  const [openAnnotationCount, setOpenAnnotationCount] = useState(0);
   const htmlStageRef = useRef<HTMLDivElement | null>(null);
+  const previewSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const annCountSeqRef = useRef(0);
+
+  const canAnnotate = descriptor.source.kind !== 'share_snapshot';
+  const enforcedWatermark = Boolean(descriptor.watermark?.enforced);
+
+  useEffect(() => {
+    if (!canAnnotate) {
+      setAnnotationsOpen(false);
+      setOpenAnnotationCount(0);
+      return;
+    }
+    const mySeq = ++annCountSeqRef.current;
+    setOpenAnnotationCount(0);
+    void listDocumentAnnotations(descriptor.descriptor_id).then((res) => {
+      if (annCountSeqRef.current !== mySeq) return;
+      if (res.ok && typeof res.data.open_count === 'number') {
+        setOpenAnnotationCount(res.data.open_count);
+      } else {
+        setOpenAnnotationCount(0);
+      }
+    });
+  }, [canAnnotate, descriptor.descriptor_id, rep.version_token]);
 
   // Veronica Native XLSX Inline Cell Editor state
   const canNativeXlsxEdit = Boolean(
@@ -1295,6 +1324,26 @@ export function PreviewHost({
             )
           )}
 
+          {canAnnotate && (
+            <Button
+              type="button"
+              variant={annotationsOpen ? 'secondary' : 'outline'}
+              size="xs"
+              data-testid="preview-annotations-toggle"
+              className="h-6 gap-1 px-2 text-[10px]"
+              onClick={() => setAnnotationsOpen((v) => !v)}
+              title={zh ? '文档批注（BP03R2 加密）' : 'Encrypted Document Annotations'}
+            >
+              <MessageSquareText className="size-2.5" />
+              {zh ? '批注' : 'Notes'}
+              {openAnnotationCount > 0 && (
+                <span className="inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] text-primary-foreground">
+                  {openAnnotationCount}
+                </span>
+              )}
+            </Button>
+          )}
+
           {canShareCurrentSource && (
             <Button
               type="button"
@@ -1468,7 +1517,14 @@ export function PreviewHost({
         </div>
       )}
 
-      {/* Main Content Surface */}
+      {/* Main Content Surface + Collapsible Workspace Annotations Drawer */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div
+        ref={previewSurfaceRef}
+        data-testid="preview-watermark-surface"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+      <DynamicWatermarkOverlay watermark={descriptor.watermark} />
       {isAsyncJobPending ? (
         <div
           data-testid="preview-async-conversion-progress"
@@ -1574,6 +1630,7 @@ export function PreviewHost({
           csrfToken={csrfToken}
           zh={zh}
           initialMode={officeInitialMode}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
           onFallbackToPages={
             descriptor.allow_fallback_to_pages !== false
               ? () => {
@@ -1652,6 +1709,7 @@ export function PreviewHost({
           byteLength={rep.byte_length}
           scopeKey={scopeKey}
           zh={zh}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
           onImageError={() => setSvgImgFailed(true)}
         />
       ) : fmt === 'html' || fmt === 'svg' ? (
@@ -1696,7 +1754,7 @@ export function PreviewHost({
                 <button
                   type="button"
                   onClick={() => {
-                    const el = htmlStageRef.current;
+                    const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
                     if (!el) return;
                     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
                     else void el.requestFullscreen?.().catch(() => undefined);
@@ -1729,6 +1787,7 @@ export function PreviewHost({
               scopeKey={scopeKey}
               transparentCanvas={fmt === 'svg'}
               checkerboard={fmt === 'svg' && svgCheckerboard}
+              enforcedWatermark={enforcedWatermark}
             />
           </div>
         </div>
@@ -2312,6 +2371,7 @@ export function PreviewHost({
           byteLength={rep.byte_length}
           scopeKey={scopeKey}
           zh={zh}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
         />
       ) : fmt === 'video' || fmt === 'audio' ? (
         <ProMediaPlayer
@@ -2323,6 +2383,8 @@ export function PreviewHost({
           mediaMetadata={rep.media_metadata}
           scopeKey={scopeKey}
           expectedEtag={rep.etag}
+          enforcedWatermark={enforcedWatermark}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
           zh={zh}
         />
       ) : fmt === 'pdf' || fmt === 'docx' || fmt === 'pptx' || fmt === 'odt' || fmt === 'odp' ? (
@@ -2383,6 +2445,19 @@ export function PreviewHost({
           )}
         </div>
       )}
+      </div>
+      {canAnnotate && annotationsOpen && (
+        <AnnotationsDrawer
+          key={scopeKey}
+          descriptorId={descriptor.descriptor_id}
+          format={fmt}
+          csrfToken={csrfToken}
+          zh={zh}
+          onClose={() => setAnnotationsOpen(false)}
+          onOpenCountChange={setOpenAnnotationCount}
+        />
+      )}
+      </div>
 
       {canShareCurrentSource && (
         <TaskShareDialog

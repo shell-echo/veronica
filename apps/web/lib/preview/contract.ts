@@ -175,6 +175,51 @@ export interface AllowedActions {
   present?: boolean;
 }
 
+export interface WatermarkPolicyConfigData {
+  enabled: boolean;
+  apply_to_workspace: boolean;
+  apply_to_share: boolean;
+  enforced: boolean;
+  text_template: string;
+  opacity: number;
+  angle_deg: number;
+  include_timestamp: boolean;
+  include_viewer_id: boolean;
+  include_share_id: boolean;
+}
+
+export interface DynamicWatermarkPayload {
+  enabled: boolean;
+  enforced: boolean;
+  primary_text: string;
+  secondary_text: string;
+  opacity: number;
+  angle_deg: number;
+  issued_at: string;
+}
+
+export const ANNOTATION_ANCHOR_KINDS = ['document', 'page', 'line', 'cell'] as const;
+export type AnnotationAnchorKind = (typeof ANNOTATION_ANCHOR_KINDS)[number];
+
+export const ANNOTATION_STATES = ['open', 'resolved'] as const;
+export type AnnotationState = (typeof ANNOTATION_STATES)[number];
+
+export interface DocumentAnnotationRecord {
+  schema_version: number;
+  annotation_id: string;
+  author_principal_id: string;
+  anchor_kind: AnnotationAnchorKind;
+  anchor: Record<string, unknown>;
+  body: string;
+  state: AnnotationState;
+  version: number;
+  version_token: string;
+  created_at: number;
+  updated_at: number;
+  resolved_by: string | null;
+  resolved_at: number | null;
+}
+
 export interface OfficeEngineConfigData {
   provider: OfficeEngineProvider;
   endpoint_url: string | null;
@@ -534,6 +579,7 @@ export interface PreviewDescriptor {
   office_session?: OfficeSessionInfo | null;
   office_patch?: OfficePatchCapability | null;
   allow_fallback_to_pages?: boolean;
+  watermark?: DynamicWatermarkPayload | null;
 }
 
 export interface EditResult {
@@ -577,6 +623,7 @@ export interface TenantPreviewPolicyData {
   enable_live_range_passthrough?: boolean;
   allow_share_pinned_ref?: boolean;
   office_engine?: OfficeEngineConfigData;
+  watermark?: WatermarkPolicyConfigData;
   formats: Record<PreviewFormat, FormatPolicyRule>;
 }
 
@@ -1030,6 +1077,80 @@ function parseOptionalOfficePatch(raw: unknown): OfficePatchCapability | null {
   };
 }
 
+export function parseOptionalDynamicWatermark(raw: unknown): DynamicWatermarkPayload | null {
+  if (raw === null || raw === undefined) return null;
+  const o = assertObject(raw, 'preview-invalid-watermark');
+  const enabled = assertBool(o.enabled ?? false, 'watermark.enabled');
+  if (!enabled) return null;
+  const enforced = assertBool(o.enforced ?? false, 'watermark.enforced');
+  const primaryText = typeof o.primary_text === 'string' ? o.primary_text.trim().slice(0, 160) : '';
+  if (!primaryText) {
+    throw new PreviewContractValidationError('preview-invalid-watermark-text');
+  }
+  const secondaryText = typeof o.secondary_text === 'string' ? o.secondary_text.trim().slice(0, 160) : '';
+  const rawOpacity = Number(o.opacity);
+  if (!Number.isFinite(rawOpacity) || rawOpacity < 0.04 || rawOpacity > 0.35) {
+    throw new PreviewContractValidationError('preview-invalid-watermark-opacity');
+  }
+  const rawAngle = Number(o.angle_deg);
+  if (!Number.isFinite(rawAngle) || rawAngle < -60 || rawAngle > 60) {
+    throw new PreviewContractValidationError('preview-invalid-watermark-angle');
+  }
+  const issuedAt = typeof o.issued_at === 'string' ? o.issued_at.trim().slice(0, 64) : '';
+  return {
+    enabled: true,
+    enforced,
+    primary_text: primaryText,
+    secondary_text: secondaryText,
+    opacity: Math.round(rawOpacity * 1000) / 1000,
+    angle_deg: Math.round(rawAngle),
+    issued_at: issuedAt,
+  };
+}
+
+export function parseWatermarkPolicyConfig(raw: unknown): WatermarkPolicyConfigData {
+  if (raw === null || raw === undefined) {
+    return {
+      enabled: false,
+      apply_to_workspace: false,
+      apply_to_share: true,
+      enforced: false,
+      text_template: '{tenant_id} · {viewer} · {timestamp}',
+      opacity: 0.14,
+      angle_deg: -28,
+      include_timestamp: true,
+      include_viewer_id: true,
+      include_share_id: true,
+    };
+  }
+  const o = assertObject(raw, 'preview-watermark-policy-must-be-object');
+  const rawOpacity = o.opacity === undefined ? 0.14 : Number(o.opacity);
+  if (!Number.isFinite(rawOpacity)) {
+    throw new PreviewContractValidationError('preview-watermark-invalid-opacity');
+  }
+  const rawAngle = o.angle_deg === undefined ? -28 : Number(o.angle_deg);
+  if (!Number.isFinite(rawAngle)) {
+    throw new PreviewContractValidationError('preview-watermark-invalid-angle');
+  }
+  const rawTpl = o.text_template === undefined ? '{tenant_id} · {viewer} · {timestamp}' : o.text_template;
+  if (typeof rawTpl !== 'string') {
+    throw new PreviewContractValidationError('preview-watermark-invalid-template');
+  }
+  const sanitizedTpl = rawTpl.replace(/[\x00-\x1f\x7f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return {
+    enabled: assertBool(o.enabled ?? false, 'watermark.enabled'),
+    apply_to_workspace: assertBool(o.apply_to_workspace ?? false, 'watermark.apply_to_workspace'),
+    apply_to_share: assertBool(o.apply_to_share ?? true, 'watermark.apply_to_share'),
+    enforced: assertBool(o.enforced ?? false, 'watermark.enforced'),
+    text_template: sanitizedTpl || '{tenant_id} · {viewer} · {timestamp}',
+    opacity: Math.round(Math.max(0.04, Math.min(0.35, rawOpacity)) * 1000) / 1000,
+    angle_deg: Math.max(-60, Math.min(60, Math.round(rawAngle))),
+    include_timestamp: assertBool(o.include_timestamp ?? true, 'watermark.include_timestamp'),
+    include_viewer_id: assertBool(o.include_viewer_id ?? true, 'watermark.include_viewer_id'),
+    include_share_id: assertBool(o.include_share_id ?? true, 'watermark.include_share_id'),
+  };
+}
+
 function parseOptionalOfficeSession(raw: unknown): OfficeSessionInfo | null {
   if (raw === null || raw === undefined) return null;
   return parseOfficeSessionResponse(raw);
@@ -1300,6 +1421,7 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
     office_session: parseOptionalOfficeSession(obj.office_session),
     office_patch: parseOptionalOfficePatch(obj.office_patch),
     allow_fallback_to_pages: typeof obj.allow_fallback_to_pages === 'boolean' ? obj.allow_fallback_to_pages : true,
+    watermark: parseOptionalDynamicWatermark(obj.watermark),
   };
 }
 

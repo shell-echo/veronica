@@ -10,6 +10,9 @@ import {
   parseOfficeSessionResponse,
   parsePresentationScene,
   parsePreviewDescriptor,
+  type AnnotationAnchorKind,
+  type AnnotationState,
+  type DocumentAnnotationRecord,
   type EditResult,
   type OfficeEditModelResponse,
   type OfficeEngineConfigData,
@@ -630,3 +633,178 @@ export async function fetchEditSourceText(
     return { ok: false, error: err instanceof Error ? err.message : 'edit-source-failed' };
   }
 }
+
+// ── Share Access Audit Log & Anomaly Detection API (No AbortSignal) ──────────
+
+export interface ShareAccessLogEntry {
+  log_id: string;
+  share_id: string;
+  event_kind: string;
+  outcome: string;
+  reason_code: string;
+  viewer_principal_id: string | null;
+  client_ip_hash: string;
+  user_agent_short: string;
+  item_id: string | null;
+  bytes_sent: number;
+  anomaly_flags: string[];
+  created_at: number;
+}
+
+export interface ShareAccessLogsResponse {
+  schema_version: number;
+  share_id: string;
+  title: string;
+  state: string;
+  total_logs: number;
+  limit: number;
+  offset: number;
+  summary: {
+    view_manifest_count: number;
+    view_item_count: number;
+    download_item_count: number;
+    denied_count: number;
+    rate_limited_count: number;
+    expired_hit_count: number;
+    revoked_hit_count: number;
+    last_erased_hit_at: number | null;
+    distinct_clients: number;
+    bytes_sent_total: number;
+    active_anomalies: string[];
+  };
+  items: ShareAccessLogEntry[];
+}
+
+export interface TenantShareAuditSummaryResponse {
+  schema_version: number;
+  tenant_id: string;
+  window_seconds: number;
+  shares: {
+    total: number;
+    active: number;
+    expired: number;
+    revoked: number;
+  };
+  events: {
+    total: number;
+    by_kind: Record<string, number>;
+    bytes_sent_total: number;
+  };
+  erased_counters: {
+    revoked_hit_count: number;
+    expired_hit_count: number;
+  };
+  anomalies: {
+    counts_by_flag: Record<string, number>;
+    anomalous_share_count: number;
+    anomalous_shares: Array<{
+      share_id: string;
+      title: string;
+      anomaly_flags: string[];
+      anomalous_events: number;
+      last_anomaly_at: number;
+    }>;
+  };
+}
+
+/** Fetch per-share access logs & anomaly summary (deliberately omits AbortSignal). */
+export async function fetchShareAccessLogs(
+  shareId: string,
+  options?: { limit?: number; offset?: number },
+) {
+  const qs = new URLSearchParams();
+  if (options?.limit !== undefined) qs.set('limit', String(Math.max(1, Math.min(200, Math.floor(options.limit)))));
+  if (options?.offset !== undefined) qs.set('offset', String(Math.max(0, Math.floor(options.offset))));
+  const query = qs.toString() ? `?${qs.toString()}` : '';
+  return apiJson<ShareAccessLogsResponse>(
+    `/api/tenant/preview/shares/${encodeURIComponent(shareId)}/access-logs${query}`,
+    { method: 'GET' },
+  );
+}
+
+/** Fetch tenant-wide share audit summary (admin-only; deliberately omits AbortSignal). */
+export async function fetchTenantShareAuditSummary(options?: { windowSeconds?: number }) {
+  const qs = new URLSearchParams();
+  if (options?.windowSeconds !== undefined) {
+    qs.set('window_seconds', String(Math.max(60, Math.floor(options.windowSeconds))));
+  }
+  const query = qs.toString() ? `?${qs.toString()}` : '';
+  return apiJson<TenantShareAuditSummaryResponse>(
+    `/api/tenant/preview/shares/audit-summary${query}`,
+    { method: 'GET' },
+  );
+}
+
+// ── Encrypted BP03R2 Document Annotations API (Workspace Only, No AbortSignal) ──
+
+export interface DocumentAnnotationsListResponse {
+  schema_version: number;
+  descriptor_id: string;
+  version_token: string;
+  open_count: number;
+  items: DocumentAnnotationRecord[];
+}
+
+export async function listDocumentAnnotations(descriptorId: string) {
+  return apiJson<DocumentAnnotationsListResponse>(
+    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/annotations`,
+    { method: 'GET' },
+  );
+}
+
+export async function createDocumentAnnotation(
+  descriptorId: string,
+  payload: {
+    anchor_kind: AnnotationAnchorKind;
+    anchor?: Record<string, unknown>;
+    body: string;
+  },
+  options?: { csrfToken?: string },
+) {
+  return apiJson<DocumentAnnotationRecord>(
+    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/annotations`,
+    {
+      method: 'POST',
+      csrfToken: options?.csrfToken,
+      body: payload,
+    },
+  );
+}
+
+export async function patchDocumentAnnotation(
+  descriptorId: string,
+  annotationId: string,
+  payload: {
+    expected_version: number;
+    body?: string;
+    state?: AnnotationState;
+  },
+  options?: { csrfToken?: string },
+) {
+  return apiJson<DocumentAnnotationRecord>(
+    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/annotations/${encodeURIComponent(annotationId)}`,
+    {
+      method: 'PATCH',
+      csrfToken: options?.csrfToken,
+      body: payload,
+    },
+  );
+}
+
+export async function deleteDocumentAnnotation(
+  descriptorId: string,
+  annotationId: string,
+  options: { expectedVersion: number; csrfToken?: string },
+) {
+  const qs = `?expected_version=${encodeURIComponent(String(options.expectedVersion))}`;
+  return apiJson<{ ok: boolean; deleted: boolean; annotation_id: string }>(
+    `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/annotations/${encodeURIComponent(annotationId)}${qs}`,
+    {
+      method: 'DELETE',
+      csrfToken: options.csrfToken,
+      body: { expected_version: options.expectedVersion },
+    },
+  );
+}
+
+export const deletePreviewAnnotation = deleteDocumentAnnotation;

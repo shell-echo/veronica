@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { resolveSignerFromEnv, signVeronicaV2Headers, type VeronicaSignerConfig } from './signer';
 import type { BoundTenantIdentity } from './identityBinding';
 
@@ -270,6 +271,8 @@ export interface PublicShareVisitorContext {
   visitorPrincipalId?: string | null;
   visitorSessionId?: string | null;
   passcodeVerified?: boolean;
+  clientIp?: string | null;
+  userAgent?: string | null;
 }
 
 function buildPublicShareBoundHeaders(
@@ -284,15 +287,36 @@ function buildPublicShareBoundHeaders(
   const bound: Record<string, string> = {
     'X-Veronica-Share-Access': 'public',
   };
-  if (ctx?.visitorTenantId && ctx?.visitorPrincipalId) {
-    bound['X-Veronica-Visitor-Tenant-Id'] = ctx.visitorTenantId.trim();
-    bound['X-Veronica-Visitor-Principal-Id'] = ctx.visitorPrincipalId.trim();
+  const vTenant = ctx?.visitorTenantId && ctx?.visitorPrincipalId ? ctx.visitorTenantId.trim() : '';
+  const vPrincipal = ctx?.visitorTenantId && ctx?.visitorPrincipalId ? ctx.visitorPrincipalId.trim() : '';
+  const vSession = ctx?.visitorSessionId ? ctx.visitorSessionId.trim() : '';
+  const vClientIp = ctx?.clientIp ? ctx.clientIp.trim().slice(0, 128) : '';
+  const vUserAgent = ctx?.userAgent
+    ? ctx.userAgent.replace(/[\r\n\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 120)
+    : '';
+
+  if (vTenant && vPrincipal) {
+    bound['X-Veronica-Visitor-Tenant-Id'] = vTenant;
+    bound['X-Veronica-Visitor-Principal-Id'] = vPrincipal;
   }
-  if (ctx?.visitorSessionId) {
-    bound['X-Veronica-Visitor-Session-Id'] = ctx.visitorSessionId.trim();
+  if (vSession) {
+    bound['X-Veronica-Visitor-Session-Id'] = vSession;
   }
   if (ctx?.passcodeVerified) {
     bound['X-Veronica-Share-Passcode-Verified'] = '1';
+  }
+  if (vClientIp) {
+    bound['X-Veronica-Visitor-Client-Ip'] = vClientIp;
+    const hmacSecret = process.env.VERONICA_INTERSERVICE_SECRET?.trim() ?? '';
+    if (hmacSecret.length >= 16) {
+      const canonical = `v1|${vTenant}|${vPrincipal}|${vSession}|${vClientIp}`;
+      bound['X-Veronica-Share-Visitor-Sig'] = createHmac('sha256', Buffer.from(hmacSecret, 'utf8'))
+        .update(Buffer.from(canonical, 'utf8'))
+        .digest('hex');
+    }
+  }
+  if (vUserAgent) {
+    bound['X-Veronica-Visitor-User-Agent'] = vUserAgent;
   }
   if (extra?.range) bound.Range = extra.range.trim();
   if (extra?.ifRange) bound['If-Range'] = extra.ifRange.trim();

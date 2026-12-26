@@ -474,6 +474,65 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     'CREATE INDEX IF NOT EXISTS idx_share_tenant_session ON preview_share_grants (tenant_id, session_id)',
     'CREATE INDEX IF NOT EXISTS idx_share_tenant_state ON preview_share_grants (tenant_id, state)',
     'CREATE INDEX IF NOT EXISTS idx_share_items_rev ON preview_share_items (source_revision_id)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_access_logs (
+        log_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        share_id TEXT NOT NULL,
+        share_scope_id TEXT NOT NULL,
+        generation BIGINT NOT NULL,
+        event_kind TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        reason_code TEXT NOT NULL,
+        viewer_principal_id TEXT,
+        client_ip_hash TEXT NOT NULL,
+        user_agent_short TEXT NOT NULL,
+        item_id TEXT,
+        bytes_sent BIGINT NOT NULL DEFAULT 0,
+        anomaly_flags_json TEXT NOT NULL DEFAULT '[]',
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_share_access_logs_share ON preview_share_access_logs (tenant_id, share_id, created_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_share_access_logs_tenant ON preview_share_access_logs (tenant_id, created_at DESC)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_erased_counters (
+        tenant_id TEXT NOT NULL,
+        share_id TEXT NOT NULL,
+        revoked_hit_count BIGINT NOT NULL DEFAULT 0,
+        expired_hit_count BIGINT NOT NULL DEFAULT 0,
+        last_hit_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, share_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_share_runtime_config (
+        config_key TEXT PRIMARY KEY,
+        config_value BYTEA NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS preview_annotations (
+        annotation_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation BIGINT NOT NULL,
+        source_key TEXT NOT NULL,
+        version_token TEXT NOT NULL,
+        author_principal_id TEXT NOT NULL,
+        anchor_kind TEXT NOT NULL,
+        ciphertext_blob BYTEA NOT NULL,
+        state TEXT NOT NULL DEFAULT 'open',
+        version BIGINT NOT NULL DEFAULT 1,
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        resolved_by TEXT,
+        resolved_at DOUBLE PRECISION
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_preview_annotations_doc ON preview_annotations (tenant_id, scope_id, generation, source_key, version_token, created_at ASC)',
+    'CREATE INDEX IF NOT EXISTS idx_preview_annotations_scope ON preview_annotations (tenant_id, scope_id, generation)',
 )
 
 

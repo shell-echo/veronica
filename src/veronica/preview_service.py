@@ -39,6 +39,13 @@ from veronica.adapters.office_engine_boundary import (
     MAX_OFFICE_CALLBACK_BYTES,
     OfficeEngineSessionManager,
 )
+from veronica.adapters.preview_annotations_store import (
+    AnnotationConflictError,
+    AnnotationForbiddenError,
+    AnnotationNotFoundError,
+    AnnotationPreconditionRequiredError,
+    PreviewAnnotationsStore,
+)
 from veronica.adapters.preview_derived_store import (
     EncryptedChunkedDerivedStore,
     SessionGenerationKeyStore,
@@ -85,6 +92,7 @@ from veronica.preview_contract import (
     SourceSnapshot,
     WRITABLE_OFFICE_FORMATS,
     authorize_representation_access,
+    build_dynamic_watermark,
     can_access_presentation_scene,
 )
 from veronica.preview_presentation_scene import extract_presentation_scene
@@ -509,6 +517,13 @@ class PreviewService:
 
         # Boundary-4 Office engine session & standard WOPI Host coordinator
         self.office_sessions = OfficeEngineSessionManager(self, secret_registry=self.secret_registry)
+        # BP03R2 encrypted document annotations store (shares DB, lock & generation key store)
+        self.annotations = PreviewAnnotationsStore(
+            self._db,
+            self.keys,
+            lock=self._lock,
+            is_pg=(self._pg_conn is not None),
+        )
 
         # Register physical descriptor & idempotency purge hook alongside chunk/cache purge
         self.keys.add_cleanup_hook(self._purge_erased_scope_records)
@@ -775,6 +790,45 @@ class PreviewService:
                     'DELETE FROM preview_office_sessions WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
                 )
+                # P0-04 #1: Purge preview_share_access_logs directly inside PreviewService before WAL
+                # checkpoint so startup erasure replay cleans logs even before PreviewShareService inits.
+                has_share_logs = (
+                    self._pg_conn is not None
+                    or self._db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preview_share_access_logs'"
+                    ).fetchone()
+                    is not None
+                )
+                if has_share_logs:
+                    if scope_id.startswith('share:'):
+                        sid = scope_id[len('share:'):]
+                        self._db.execute(
+                            'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND (share_id = ? OR (share_scope_id = ? AND generation <= ?))',
+                            (tenant_id, sid, scope_id, int(erased_generation)),
+                        )
+                    elif scope_id.startswith('session:'):
+                        origin_sid = scope_id[len('session:'):]
+                        has_share_grants = (
+                            self._pg_conn is not None
+                            or self._db.execute(
+                                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preview_share_grants'"
+                            ).fetchone()
+                            is not None
+                        )
+                        if has_share_grants:
+                            self._db.execute(
+                                """
+                                DELETE FROM preview_share_access_logs
+                                WHERE tenant_id = ?
+                                  AND share_id IN (
+                                      SELECT share_id FROM preview_share_grants
+                                      WHERE tenant_id = ? AND session_id = ?
+                                  )
+                                """,
+                                (tenant_id, tenant_id, origin_sid),
+                            )
+            # BP03R2: Purge encrypted annotation rows before WAL checkpoint; any failure keeps cleanup_pending
+            self.annotations.purge_scope(tenant_id, scope_id, erased_generation)
             if self._pg_conn is None:
                 # P0-03: Surface SQLite WAL checkpoint failures so erasure obligation stays cleanup_pending for retry
                 chk = self._db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
@@ -2951,11 +3005,26 @@ class PreviewService:
             outcome='ok' if can_preview else 'restricted',
             detail={'format': fmt, 'isolation_tier': isolation_tier, 'descriptor_id': descriptor_id},
         )
-        return self._public_descriptor(descriptor_doc)
+        watermark = build_dynamic_watermark(
+            policy.watermark,
+            surface='workspace',
+            tenant_id=tenant_id,
+            viewer_principal_id=principal_id,
+        )
+        return self._public_descriptor(descriptor_doc, watermark=watermark)
 
     @staticmethod
-    def _public_descriptor(doc: Mapping[str, Any]) -> Dict[str, Any]:
-        return {k: v for k, v in doc.items() if not str(k).startswith('_')}
+    def _public_descriptor(
+        doc: Mapping[str, Any],
+        *,
+        watermark: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        out = {k: v for k, v in doc.items() if not str(k).startswith('_')}
+        if watermark is not None:
+            out['watermark'] = watermark
+        else:
+            out.pop('watermark', None)
+        return out
 
     # ── Descriptor Lookup & Complete Live Re-Authorization (P0-10 & P2-01) ───
 
@@ -3032,10 +3101,142 @@ class PreviewService:
         return row, doc, source
 
     def get_descriptor(self, *, tenant_id: str, principal_id: str, descriptor_id: str) -> Dict[str, Any]:
-        _, doc, _ = self._load_authorized_descriptor(
+        row, doc, _ = self._load_authorized_descriptor(
             tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='read'
         )
-        return self._public_descriptor(doc)
+        live_policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        watermark = build_dynamic_watermark(
+            live_policy.watermark,
+            surface='workspace',
+            tenant_id=tenant_id,
+            viewer_principal_id=principal_id,
+        )
+        return self._public_descriptor(doc, watermark=watermark)
+
+    # ── Encrypted BP03R2 Document Annotations (Workspace Only) ───────────────
+
+    def _resolve_annotation_target(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Tuple[Any, Dict[str, Any], PreviewSource]:
+        row, doc, source = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='read'
+        )
+        scope_id = str(row['scope_id'])
+        if source.kind == 'share_snapshot' or scope_id.startswith('share:'):
+            raise PreviewForbiddenError('annotations-not-allowed-on-share')
+        return row, doc, source
+
+    def list_annotations(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Dict[str, Any]:
+        row, _, _ = self._resolve_annotation_target(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id
+        )
+        items = self.annotations.list_annotations(
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+            source_key=str(row['source_key']),
+            version_token=str(row['source_version_token']),
+        )
+        open_count = sum(1 for it in items if it.get('state') == 'open')
+        return {
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'descriptor_id': descriptor_id,
+            'version_token': str(row['source_version_token']),
+            'open_count': open_count,
+            'items': items,
+        }
+
+    def create_annotation(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        payload: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('annotation-payload-must-be-object')
+        row, _, _ = self._resolve_annotation_target(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id
+        )
+        return self.annotations.create_annotation(
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+            descriptor_id=descriptor_id,
+            source_key=str(row['source_key']),
+            version_token=str(row['source_version_token']),
+            author_principal_id=principal_id,
+            anchor_kind=payload.get('anchor_kind', 'document'),
+            anchor=payload.get('anchor'),
+            body=payload.get('body'),
+        )
+
+    def patch_annotation(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        annotation_id: str,
+        payload: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        if not isinstance(payload, Mapping):
+            raise PreviewContractError('annotation-payload-must-be-object')
+        row, _, _ = self._resolve_annotation_target(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id
+        )
+        return self.annotations.patch_annotation(
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+            descriptor_id=descriptor_id,
+            source_key=str(row['source_key']),
+            version_token=str(row['source_version_token']),
+            annotation_id=annotation_id,
+            caller_principal_id=principal_id,
+            expected_version=payload.get('expected_version'),
+            new_body=payload.get('body'),
+            new_state=payload.get('state'),
+            has_body=('body' in payload),
+            has_state=('state' in payload),
+        )
+
+    def delete_annotation(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        annotation_id: str,
+        expected_version: Optional[Any] = None,
+        is_admin: bool = False,
+    ) -> Dict[str, Any]:
+        row, _, _ = self._resolve_annotation_target(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id
+        )
+        return self.annotations.delete_annotation(
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+            descriptor_id=descriptor_id,
+            source_key=str(row['source_key']),
+            version_token=str(row['source_version_token']),
+            annotation_id=annotation_id,
+            caller_principal_id=principal_id,
+            is_admin=is_admin,
+            expected_version=expected_version,
+        )
 
     def get_job(self, *, tenant_id: str, principal_id: str, job_id: str) -> Dict[str, Any]:
         job = self.derived.get_job(tenant_id, job_id)

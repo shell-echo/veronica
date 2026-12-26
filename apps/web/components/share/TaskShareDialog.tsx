@@ -2,13 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
+  AlertTriangle,
   Check,
   Copy,
   ExternalLink,
   Link2,
   Loader2,
   Lock,
+  RefreshCw,
   Share2,
   ShieldCheck,
   Trash2,
@@ -24,8 +27,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from '@/lib/toast';
 import {
   createPreviewShare,
+  fetchShareAccessLogs,
   listPreviewShares,
   revokePreviewShare,
+  type ShareAccessLogsResponse,
 } from '@/lib/preview/api';
 import type { PreviewSource } from '@/lib/preview/contract';
 import type { ShareGrantSummary, ShareVisibility } from '@/lib/preview/shareContract';
@@ -106,6 +111,34 @@ export function TaskShareDialog({
   const [shares, setShares] = useState<ShareGrantSummary[]>([]);
   const [loadingShares, setLoadingShares] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [auditShareId, setAuditShareId] = useState<string | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditData, setAuditData] = useState<ShareAccessLogsResponse | null>(null);
+
+  const loadShareAudit = useCallback(async (shareId: string) => {
+    setAuditLoading(true);
+    setAuditError(null);
+    const res = await fetchShareAccessLogs(shareId, { limit: 50, offset: 0 });
+    setAuditLoading(false);
+    if (!res.ok) {
+      setAuditData(null);
+      setAuditError(res.error || `HTTP ${res.status}`);
+      return;
+    }
+    setAuditData(res.data);
+  }, []);
+
+  const toggleAuditForShare = (shareId: string) => {
+    if (auditShareId === shareId) {
+      setAuditShareId(null);
+      setAuditData(null);
+      setAuditError(null);
+      return;
+    }
+    setAuditShareId(shareId);
+    void loadShareAudit(shareId);
+  };
 
   useEffect(() => {
     if (open) {
@@ -469,46 +502,184 @@ export function TaskShareDialog({
               </div>
             ) : (
               <div className="space-y-1.5">
-                {shares.map((s) => (
-                  <div
-                    key={s.share_id}
-                    className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate font-medium">{s.title}</span>
-                        <Badge
-                          variant={s.state === 'active' ? 'default' : 'secondary'}
-                          className="h-4 px-1.5 text-[9.5px]"
+                {shares.map((s) => {
+                  const isAuditOpen = auditShareId === s.share_id;
+                  return (
+                    <div key={s.share_id} className="overflow-hidden rounded-lg border">
+                      <div className="flex items-center justify-between gap-2 px-3 py-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-medium">{s.title}</span>
+                            <Badge
+                              variant={s.state === 'active' ? 'default' : 'secondary'}
+                              className="h-4 px-1.5 text-[9.5px]"
+                            >
+                              {s.state}
+                            </Badge>
+                            <Badge variant="outline" className="h-4 px-1.5 text-[9.5px]">
+                              {s.visibility}
+                            </Badge>
+                            {s.has_passcode && <Lock className="size-3 text-muted-foreground" />}
+                          </div>
+                          <div className="font-mono text-[10px] text-muted-foreground">
+                            {zh
+                              ? `产物 ${s.item_count} · 浏览 ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`
+                              : `Items ${s.item_count} · Views ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant={isAuditOpen ? 'secondary' : 'outline'}
+                            size="xs"
+                            data-testid="share-audit-toggle"
+                            className="h-7 gap-1 text-[11px]"
+                            onClick={() => toggleAuditForShare(s.share_id)}
+                          >
+                            <Activity className="size-3" />
+                            {zh ? '访问审计' : 'Audit'}
+                          </Button>
+                          {s.state === 'active' && (
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="xs"
+                              className="h-7 gap-1 text-[11px]"
+                              disabled={revokingId === s.share_id}
+                              onClick={() => void handleRevoke(s.share_id)}
+                            >
+                              <Trash2 className="size-3" />
+                              {zh ? '撤销' : 'Revoke'}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isAuditOpen && (
+                        <div
+                          data-testid="share-access-audit-panel"
+                          className="space-y-2.5 border-t bg-muted/15 px-3 py-2.5 text-[11px]"
                         >
-                          {s.state}
-                        </Badge>
-                        <Badge variant="outline" className="h-4 px-1.5 text-[9.5px]">
-                          {s.visibility}
-                        </Badge>
-                        {s.has_passcode && <Lock className="size-3 text-muted-foreground" />}
-                      </div>
-                      <div className="font-mono text-[10px] text-muted-foreground">
-                        {zh
-                          ? `产物 ${s.item_count} · 浏览 ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`
-                          : `Items ${s.item_count} · Views ${s.view_count}${s.max_views ? `/${s.max_views}` : ''}`}
-                      </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-foreground">
+                              {zh ? '访问审计日志与异常检测' : 'Share Access Audit & Anomaly Detection'}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="size-6"
+                              disabled={auditLoading}
+                              onClick={() => void loadShareAudit(s.share_id)}
+                            >
+                              <RefreshCw className={`size-3 ${auditLoading ? 'animate-spin' : ''}`} />
+                            </Button>
+                          </div>
+
+                          {auditLoading && !auditData ? (
+                            <div className="flex items-center gap-1.5 py-2 text-muted-foreground">
+                              <Loader2 className="size-3.5 animate-spin" />
+                              <span>{zh ? '正在加载访问日志…' : 'Loading access logs…'}</span>
+                            </div>
+                          ) : auditError ? (
+                            <div className="text-destructive">{auditError}</div>
+                          ) : auditData && auditData.share_id === s.share_id ? (
+                            <>
+                              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                                <div className="rounded border bg-background px-2 py-1">
+                                  <div className="text-[9.5px] text-muted-foreground">{zh ? '清单/产物浏览' : 'Views'}</div>
+                                  <div className="font-mono font-semibold">
+                                    {auditData.summary.view_manifest_count + auditData.summary.view_item_count}
+                                  </div>
+                                </div>
+                                <div className="rounded border bg-background px-2 py-1">
+                                  <div className="text-[9.5px] text-muted-foreground">{zh ? '下载次数' : 'Downloads'}</div>
+                                  <div className="font-mono font-semibold">{auditData.summary.download_item_count}</div>
+                                </div>
+                                <div className="rounded border bg-background px-2 py-1">
+                                  <div className="text-[9.5px] text-muted-foreground">{zh ? '拒绝/限流' : 'Denied'}</div>
+                                  <div className="font-mono font-semibold">
+                                    {auditData.summary.denied_count + auditData.summary.rate_limited_count}
+                                  </div>
+                                </div>
+                                <div className="rounded border bg-background px-2 py-1">
+                                  <div className="text-[9.5px] text-muted-foreground">{zh ? '独立访客/撤回命中' : 'Clients / Revoked'}</div>
+                                  <div className="font-mono font-semibold">
+                                    {auditData.summary.distinct_clients} / {auditData.summary.revoked_hit_count}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {auditData.summary.active_anomalies.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-amber-800 dark:text-amber-200">
+                                  <AlertTriangle className="size-3.5 shrink-0" />
+                                  <span className="font-medium">{zh ? '检测到异常行为：' : 'Anomalies detected:'}</span>
+                                  {auditData.summary.active_anomalies.map((flag) => (
+                                    <Badge
+                                      key={flag}
+                                      variant="destructive"
+                                      className="h-4 px-1.5 font-mono text-[9.5px]"
+                                    >
+                                      {flag}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+
+                              {auditData.items.length === 0 ? (
+                                <div className="rounded border border-dashed py-2 text-center text-[10.5px] text-muted-foreground">
+                                  {s.state !== 'active' && auditData.summary.revoked_hit_count > 0
+                                    ? zh
+                                      ? `该分享已撤销并按 BP03R2 擦除可识别访客日志（撤回后命中计数：${auditData.summary.revoked_hit_count}）。`
+                                      : `Share revoked; identifiable visitor logs purged per BP03R2 (post-revoke hits: ${auditData.summary.revoked_hit_count}).`
+                                    : zh
+                                      ? '暂无访问日志记录。'
+                                      : 'No access log entries yet.'}
+                                </div>
+                              ) : (
+                                <div className="max-h-40 space-y-1 overflow-y-auto">
+                                  {auditData.items.map((entry) => (
+                                    <div
+                                      key={entry.log_id}
+                                      className="flex flex-wrap items-center justify-between gap-1.5 rounded border bg-background/80 px-2 py-1 font-mono text-[10px]"
+                                    >
+                                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                        <Badge
+                                          variant={entry.outcome === 'allowed' ? 'outline' : 'destructive'}
+                                          className="h-4 px-1 text-[9px]"
+                                        >
+                                          {entry.event_kind}
+                                        </Badge>
+                                        <span className="truncate text-foreground">
+                                          {entry.viewer_principal_id || `ip:${entry.client_ip_hash.slice(0, 8)}`}
+                                        </span>
+                                        {entry.reason_code && entry.reason_code !== 'ok' && (
+                                          <span className="text-destructive">{entry.reason_code}</span>
+                                        )}
+                                        {entry.anomaly_flags.map((af) => (
+                                          <Badge key={af} variant="destructive" className="h-4 px-1 text-[8.5px]">
+                                            {af}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                      <span className="shrink-0 text-muted-foreground">
+                                        {new Date(entry.created_at * 1000).toLocaleTimeString(zh ? 'zh-CN' : 'en-US', {
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                          second: '2-digit',
+                                        })}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      )}
                     </div>
-                    {s.state === 'active' && (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="xs"
-                        className="h-7 gap-1 text-[11px]"
-                        disabled={revokingId === s.share_id}
-                        onClick={() => void handleRevoke(s.share_id)}
-                      >
-                        <Trash2 className="size-3" />
-                        {zh ? '撤销' : 'Revoke'}
-                      </Button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

@@ -112,9 +112,13 @@ function checkRateLimit(bucketKey: string, limit: number): boolean {
 }
 
 function clientIpFromRequest(request: Request): string {
+  // P1-09 #1: Only trust proxy forwarding headers when explicitly opted in via VERONICA_TRUST_PROXY_HEADERS=1
+  if (process.env.VERONICA_TRUST_PROXY_HEADERS !== '1') {
+    return 'unverified';
+  }
   const xff = request.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0].trim() || 'unknown';
-  return request.headers.get('x-real-ip')?.trim() || 'local';
+  if (xff) return xff.split(',')[0].trim() || 'unverified';
+  return request.headers.get('x-real-ip')?.trim() || 'unverified';
 }
 
 function getUnlockSecret(): Buffer | null {
@@ -218,6 +222,7 @@ function hasValidUnlockCookie(
 function extractOptionalVisitor(
   request: Request,
   token: string,
+  clientIp: string,
 ): {
   visitor: PublicShareVisitorContext;
   visitorSessionId: string;
@@ -225,6 +230,7 @@ function extractOptionalVisitor(
 } {
   const session = readSessionFromRequest(request);
   const { visitorSessionId, setCookieHeader } = resolveOrMintVisitorSession(request, token, session);
+  const rawUa = (request.headers.get('user-agent') || '').replace(/[\r\n\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 120);
   return {
     visitorSessionId,
     sidSetCookie: setCookieHeader,
@@ -233,6 +239,8 @@ function extractOptionalVisitor(
       visitorPrincipalId: session?.principalId ?? null,
       visitorSessionId,
       passcodeVerified: hasValidUnlockCookie(request, token, visitorSessionId),
+      clientIp,
+      userAgent: rawUa || null,
     },
   };
 }
@@ -266,15 +274,18 @@ async function handle(request: Request, context: RouteContext): Promise<Response
   }
 
   const clientIp = clientIpFromRequest(request);
+  const url = new URL(request.url);
+  const { visitor, visitorSessionId, sidSetCookie } = extractOptionalVisitor(request, token, clientIp);
+  const baseCookies = sidSetCookie ? [sidSetCookie] : [];
+
   const thPrefix = tokenHashHex(token).slice(0, 16);
   const isUnlockRoute = path.length === 1 && path[0] === 'unlock';
-  if (!checkRateLimit(`ip:${clientIp}:tok:${thPrefix}:${isUnlockRoute ? 'u' : 'g'}`, isUnlockRoute ? RATE_MAX_UNLOCKS : RATE_MAX_REQUESTS)) {
-    return jsonShareResponse({ error: 'share-rate-limited' }, 429);
+  // When trusted proxy headers are disabled, isolate per-visitor rate buckets by visitor session ID
+  // so one visitor cannot exhaust the share link's quota for other visitors.
+  const rateActor = clientIp === 'unverified' ? `sid:${visitorSessionId}` : `ip:${clientIp}`;
+  if (!checkRateLimit(`${rateActor}:tok:${thPrefix}:${isUnlockRoute ? 'u' : 'g'}`, isUnlockRoute ? RATE_MAX_UNLOCKS : RATE_MAX_REQUESTS)) {
+    return jsonShareResponse({ error: 'share-rate-limited' }, 429, baseCookies);
   }
-
-  const url = new URL(request.url);
-  const { visitor, visitorSessionId, sidSetCookie } = extractOptionalVisitor(request, token);
-  const baseCookies = sidSetCookie ? [sidSetCookie] : [];
 
   try {
     // GET /api/share/<token> -> public share overview & sanitized transcript (P1-02: never accept caller count_view=0)

@@ -215,6 +215,7 @@ def validate_zip_eocd_pre_parse(
     )
     has_zip64_locator = eocd_pos >= 20 and data[eocd_pos - 20 : eocd_pos - 16] == _ZIP64_LOCATOR_SIG
 
+    ecd_location = eocd_pos
     if has_zip64_locator:
         z64_disk, z64_eocd_offset, z64_total_disks = struct.unpack_from('<IQI', data, eocd_pos - 16)
         if z64_disk != 0 or z64_total_disks > 1:
@@ -224,7 +225,7 @@ def validate_zip_eocd_pre_parse(
         if data[z64_eocd_offset : z64_eocd_offset + 4] != _ZIP64_EOCD_SIG:
             raise PresentationSceneError('pptx-malformed-zip64-eocd-signature', status_code=400)
         z64_rec_size = struct.unpack_from('<Q', data, z64_eocd_offset + 4)[0]
-        if z64_rec_size < 44 or z64_eocd_offset + 12 + z64_rec_size > eocd_pos - 20:
+        if z64_rec_size < 44 or z64_eocd_offset + 12 + z64_rec_size != eocd_pos - 20:
             raise PresentationSceneError('pptx-malformed-zip64-eocd-size', status_code=400)
         z64_entries_disk, z64_entries_total, z64_cd_size, z64_cd_offset = struct.unpack_from(
             '<QQQQ', data, z64_eocd_offset + 24
@@ -233,6 +234,7 @@ def validate_zip_eocd_pre_parse(
         entries_total = z64_entries_total
         cd_size = z64_cd_size
         cd_offset = z64_cd_offset
+        ecd_location = int(z64_eocd_offset)
     elif needs_zip64:
         raise PresentationSceneError('pptx-zip64-locator-missing', status_code=400)
 
@@ -248,8 +250,18 @@ def validate_zip_eocd_pre_parse(
             f'{cd_size}>{max_cd_bytes}',
             status_code=400,
         )
-    if cd_offset > eocd_pos or cd_offset + cd_size > eocd_pos:
+    if cd_offset > ecd_location or cd_offset + cd_size > ecd_location:
         raise PresentationSceneError('pptx-zip-cd-out-of-bounds', status_code=400)
+
+    # Reject prepended/concatenated ZIP polyglots (`concat != 0` in Python zipfile._handle_prepended_data)
+    # so the Central Directory slice walked here is guaranteed byte-for-byte identical to `zipfile.ZipFile`.
+    concat = int(ecd_location) - int(cd_size) - int(cd_offset)
+    if concat != 0:
+        raise PresentationSceneError(
+            'pptx-zip-prepended-or-misaligned-cd',
+            f'concat={concat}',
+            status_code=400,
+        )
 
     # Bounded linear walk of raw Central Directory headers (`PK\x01\x02`) BEFORE `zipfile.ZipFile`.
     # Defeats spoofed EOCD member counts (e.g., declaring 1 entry while packing 2,001+ CD headers).
@@ -1277,6 +1289,7 @@ def extract_visible_slide_projection_map(
                     ordered_paths.append(rel_entry[1])
 
         visible_orig_indices: List[int] = []
+        hidden_orig_indices: List[int] = []
         outline: List[Dict[str, Any]] = []
         total_slides = len(ordered_paths)
         visible_page = 0
@@ -1284,6 +1297,7 @@ def extract_visible_slide_projection_map(
             s_root = reader.read_xml_root(s_path)
             show_attr = (s_root.get('show') or '1').strip().lower()
             if show_attr in ('0', 'false'):
+                hidden_orig_indices.append(orig_idx)
                 continue
             visible_page += 1
             if visible_page <= safe_max_pages:
@@ -1297,6 +1311,7 @@ def extract_visible_slide_projection_map(
     return {
         'total_slides': total_slides,
         'visible_orig_indices': visible_orig_indices,
+        'hidden_orig_indices': hidden_orig_indices,
         'visible_count': len(visible_orig_indices),
         'outline': outline,
     }

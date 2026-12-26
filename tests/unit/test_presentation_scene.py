@@ -30,8 +30,54 @@ from veronica.preview_presentation_scene import (
     PresentationSceneError,
     extract_presentation_scene,
 )
-from veronica.preview_service import PreviewForbiddenError, PreviewService
+from veronica.preview_service import PreviewForbiddenError, PreviewNotFoundError, PreviewService
 from veronica.preview_share_service import PreviewShareService
+
+
+def _make_minimal_xlsx() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            '[Content_Types].xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '</Types>',
+        )
+        zf.writestr(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            '</Relationships>',
+        )
+        zf.writestr(
+            'xl/workbook.xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets><sheet name="Summary" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        )
+        zf.writestr(
+            'xl/_rels/workbook.xml.rels',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '</Relationships>',
+        )
+        zf.writestr(
+            'xl/worksheets/sheet1.xml',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData>'
+            '<row r="1"><c r="A1" t="inlineStr"><is><t>Metric</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row>'
+            '<row r="2"><c r="A2" t="inlineStr"><is><t>ARR</t></is></c><c r="B2"><v>42</v></c></row>'
+            '</sheetData></worksheet>',
+        )
+    return buf.getvalue()
 
 
 def _build_rich_pptx(
@@ -416,6 +462,15 @@ class PresentationSceneExtractorTests(unittest.TestCase):
             with self.assertRaises(PresentationSceneError) as ctx:
                 extract_presentation_scene(mismatch_zip)
             self.assertEqual(ctx.exception.code, 'pptx-zip-cd-count-mismatch')
+            m_zf.assert_not_called()
+
+        # 6. Prepended-data ZIP polyglot (`concat != 0`) rejected BEFORE ZipFile so CD range is byte-identical!
+        valid_pptx = _build_rich_pptx(include_unsupported=False)
+        polyglot_zip = b'PK\x03\x04PREPENDED_POLYGLOT_BYTES' + valid_pptx
+        with mock.patch('veronica.preview_presentation_scene.ZipFile') as m_zf:
+            with self.assertRaises(PresentationSceneError) as ctx:
+                extract_presentation_scene(polyglot_zip)
+            self.assertEqual(ctx.exception.code, 'pptx-zip-prepended-or-misaligned-cd')
             m_zf.assert_not_called()
 
     def test_utf16_doctype_and_entity_xxe_rejected(self) -> None:
@@ -812,6 +867,168 @@ class PresentationSceneServiceAndShareTests(unittest.TestCase):
         self.assertIsNone(sh_desc.get('presentation_scene_url'))
         with self.assertRaises(PreviewForbiddenError):
             self.share_svc.get_shared_presentation_scene(token=tok, item_id=item_id)
+
+    def test_share_pptx_max_pages_truncation_skips_hidden_slide_and_serves_visible_after_hidden(self) -> None:
+        # Deck order is [Visible1(slide3), Hidden2(slide1), Visible3(slide2), Visible4(slide4)].
+        # With max_pages=2, visible pages MUST be [Visible1, Visible3] — Hidden2 MUST NEVER slip into page 2!
+        pptx_raw = _build_rich_pptx(include_unsupported=False)
+        self.files['/mnt/user-data/workspace/trunc.pptx'] = (pptx_raw, 'sbx:v1_trunc001')
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        pol['max_pages'] = 2
+        self.svc.put_preview_policy(tenant_id='t1', principal_id='admin', payload={'policy': pol})
+
+        created = self.share_svc.create_share(
+            tenant_id='t1',
+            principal_id='alice',
+            payload={
+                'session_id': 'sess6',
+                'title': 'Truncated Deck',
+                'visibility': 'public_link',
+                'items': [{'kind': 'sandbox_file', 'session_id': 'sess6', 'path': '/mnt/user-data/workspace/trunc.pptx'}],
+            },
+        )
+        tok = created['share_token']
+        view = self.share_svc.get_public_share_view(token=tok)
+        item_id = view['items'][0]['item_id']
+        desc = self.share_svc.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertEqual(desc['representation']['page_count'], 2)
+        self.assertEqual([o['title'] for o in desc['outline']], ['Executive Summary', 'Agenda Overview'])
+
+        _, raw_p1, _ = self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=1)
+        _, raw_p2, _ = self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=2)
+        p1 = json.loads(raw_p1.decode('utf-8'))
+        p2 = json.loads(raw_p2.decode('utf-8'))
+        self.assertEqual(p1['content']['title'], 'Executive Summary')
+        self.assertNotIn('notes', p1['content'])
+        self.assertEqual(p2['content']['title'], 'Agenda Overview')
+        self.assertNotIn('SECRET HIDDEN SLIDE', raw_p2.decode('utf-8'))
+        with self.assertRaises(PreviewNotFoundError):
+            self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=3)
+
+    def test_legacy_unsanitized_pptx_share_is_sanitized_dynamically_on_read(self) -> None:
+        pptx_raw = _build_rich_pptx(include_unsupported=False)
+        self.files['/mnt/user-data/workspace/legacy.pptx'] = (pptx_raw, 'sbx:v1_legacy01')
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        self.svc.put_preview_policy(tenant_id='t1', principal_id='admin', payload={'policy': pol})
+
+        created = self.share_svc.create_share(
+            tenant_id='t1',
+            principal_id='alice',
+            payload={
+                'session_id': 'sess7',
+                'title': 'Legacy Deck',
+                'visibility': 'public_link',
+                'items': [{'kind': 'sandbox_file', 'session_id': 'sess7', 'path': '/mnt/user-data/workspace/legacy.pptx'}],
+            },
+        )
+        tok = created['share_token']
+        share_id = created['share_id']
+        view = self.share_svc.get_public_share_view(token=tok)
+        item_id = view['items'][0]['item_id']
+
+        # Simulate a pre-Wave2A legacy share descriptor & derived_cache containing hidden slides + speaker notes
+        share_scope = f'share:{share_id}'
+        with self.svc._lock:
+            item_row = self.svc._db.execute(
+                'SELECT descriptor_id FROM preview_share_items WHERE share_id = ? AND item_id = ?',
+                (share_id, item_id),
+            ).fetchone()
+            desc_row = self.svc._db.execute(
+                'SELECT * FROM preview_descriptors WHERE descriptor_id = ?',
+                (item_row['descriptor_id'],),
+            ).fetchone()
+        gen = int(desc_row['session_generation'])
+        desc_aad = f'descriptor|t1|{share_scope}|{share_scope}|{gen}|{desc_row["descriptor_id"]}'.encode('utf-8')
+        legacy_doc = json.loads(
+            self.svc.keys.unseal('t1', share_scope, gen, aad=desc_aad, ciphertext=bytes(desc_row['descriptor_sealed'])).decode('utf-8')
+        )
+        legacy_doc.pop('_pptx_visible_projection_v1', None)
+        legacy_doc['outline'] = [
+            {'title': 'Executive Summary', 'level': 1, 'page': 1},
+            {'title': 'SECRET HIDDEN SLIDE', 'level': 1, 'page': 2},
+            {'title': 'Agenda Overview', 'level': 1, 'page': 3},
+            {'title': 'Morph Closing', 'level': 1, 'page': 4},
+        ]
+        legacy_doc['representation']['page_count'] = 4
+        legacy_sealed = self.svc.keys.seal(
+            't1', share_scope, gen, aad=desc_aad, plaintext=json.dumps(legacy_doc).encode('utf-8')
+        )
+        with self.svc._lock:
+            with self.svc._db:
+                self.svc._db.execute(
+                    'UPDATE preview_descriptors SET descriptor_sealed = ? WHERE descriptor_id = ?',
+                    (legacy_sealed, desc_row['descriptor_id']),
+                )
+        legacy_derived = {
+            'ok': True,
+            'capability_mode': 'minimal_local',
+            'page_count': 4,
+            'text_pages': [
+                {'page': 1, 'title': 'Executive Summary', 'text': 'Cover', 'notes': 'CONFIDENTIAL INTERNAL SPEAKER NOTES'},
+                {'page': 2, 'title': 'SECRET HIDDEN SLIDE', 'text': 'TOP SECRET'},
+                {'page': 3, 'title': 'Agenda Overview', 'text': 'Agenda'},
+                {'page': 4, 'title': 'Morph Closing', 'text': 'Closing'},
+            ],
+        }
+        self.svc.derived.put_derived_payload(
+            cache_key=desc_row['derived_cache_key'],
+            tenant_id='t1',
+            scope_id=share_scope,
+            generation=gen,
+            source_key=str(desc_row['source_key']),
+            source_version_token=str(desc_row['source_version_token']),
+            payload=legacy_derived,
+        )
+
+        # Read paths MUST dynamically strip hidden slide & notes from legacy descriptor and pages!
+        desc = self.share_svc.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertEqual(desc['representation']['page_count'], 3)
+        self.assertEqual([o['title'] for o in desc['outline']], ['Executive Summary', 'Agenda Overview', 'Morph Closing'])
+        self.assertNotIn('SECRET HIDDEN SLIDE', json.dumps(desc))
+
+        _, p1_raw, _ = self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=1)
+        _, p2_raw, _ = self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=2)
+        self.assertNotIn('CONFIDENTIAL INTERNAL SPEAKER NOTES', p1_raw.decode('utf-8'))
+        self.assertEqual(json.loads(p2_raw.decode('utf-8'))['content']['title'], 'Agenda Overview')
+        self.assertNotIn('SECRET HIDDEN SLIDE', p2_raw.decode('utf-8'))
+        with self.assertRaises(PreviewNotFoundError):
+            self.share_svc.get_shared_item_page(token=tok, item_id=item_id, page_index=4)
+
+    def test_share_fail_closed_policy_blocks_shared_office_sheet_fallback(self) -> None:
+        xlsx_raw = _make_minimal_xlsx()
+        self.files['/mnt/user-data/workspace/financials.xlsx'] = (xlsx_raw, 'sbx:v1_xlsx0001')
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        pol['office_engine'] = OfficeEngineConfig(
+            provider='collabora_wopi',
+            endpoint_url='https://office.example.com',
+            fallback_policy='fail_closed',
+        ).to_dict()
+        self.svc.put_preview_policy(tenant_id='t1', principal_id='admin', payload={'policy': pol})
+
+        created = self.share_svc.create_share(
+            tenant_id='t1',
+            principal_id='alice',
+            payload={
+                'session_id': 'sess8',
+                'title': 'Fail Closed Sheet',
+                'visibility': 'public_link',
+                'items': [{'kind': 'sandbox_file', 'session_id': 'sess8', 'path': '/mnt/user-data/workspace/financials.xlsx'}],
+            },
+        )
+        tok = created['share_token']
+        view = self.share_svc.get_public_share_view(token=tok)
+        item_id = view['items'][0]['item_id']
+        desc = self.share_svc.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertFalse(desc['allow_fallback_to_pages'])
+        self.assertIsNone(desc.get('sheets_url_template'))
+        with self.assertRaises(PreviewForbiddenError):
+            self.share_svc.get_shared_item_sheet(token=tok, item_id=item_id, sheet_index=0)
 
 
 if __name__ == '__main__':

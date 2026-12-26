@@ -16,6 +16,7 @@ import {
   type OfficeSessionInfo,
   type OfficeSessionMode,
   type PreviewDescriptor,
+  type PreviewJobDescriptor,
   type PreviewSource,
   type SaveMode,
   type StorageConnectionRecord,
@@ -120,7 +121,7 @@ export function generateIdempotencyKey(prefix = 'pedit'): string {
 
 export async function resolvePreviewDescriptor(
   source: PreviewSource,
-  options?: { csrfToken?: string; appId?: string; signal?: AbortSignal },
+  options?: { csrfToken?: string; appId?: string; asyncConversion?: boolean; signal?: AbortSignal },
 ): Promise<{ ok: true; descriptor: PreviewDescriptor } | { ok: false; status: number; error: string }> {
   const res = await apiJson<unknown>('/api/tenant/preview/resolve', {
     method: 'POST',
@@ -129,6 +130,7 @@ export async function resolvePreviewDescriptor(
     body: {
       source,
       ...(options?.appId ? { app_id: options.appId } : {}),
+      ...(options?.asyncConversion === true ? { async: true } : {}),
     },
   });
   if (!res.ok) {
@@ -144,6 +146,35 @@ export async function resolvePreviewDescriptor(
       error: err instanceof Error ? err.message : 'preview-descriptor-invalid',
     };
   }
+}
+
+/** Poll an asynchronous preview conversion job (deliberately omits AbortSignal for Next.js 16 dev stability). */
+export async function getPreviewJob(
+  jobId: string,
+): Promise<{ ok: true; job: PreviewJobDescriptor } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<PreviewJobDescriptor>(
+    `/api/tenant/preview/jobs/${encodeURIComponent(jobId)}`,
+    { method: 'GET' },
+  );
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `preview-job-${res.status}` };
+  }
+  return { ok: true, job: res.data };
+}
+
+/** Cancel an in-flight asynchronous preview conversion job (deliberately omits AbortSignal). */
+export async function cancelPreviewJob(
+  jobId: string,
+  options?: { csrfToken?: string },
+): Promise<{ ok: true; job: PreviewJobDescriptor } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<PreviewJobDescriptor>(
+    `/api/tenant/preview/jobs/${encodeURIComponent(jobId)}/cancel`,
+    { method: 'POST', csrfToken: options?.csrfToken, body: {} },
+  );
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `preview-job-cancel-${res.status}` };
+  }
+  return { ok: true, job: res.data };
 }
 
 export async function fetchPreviewSheetByUrl(

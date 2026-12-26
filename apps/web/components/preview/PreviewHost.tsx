@@ -50,10 +50,12 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { detectMonacoLanguage, parseCsvPreview, utf8ByteLength } from '@/lib/workspace/filePreview';
 import {
+  cancelPreviewJob,
   fetchOfficeEditModel,
   fetchPreviewDescriptor,
   fetchPreviewSheetByUrl,
   generateIdempotencyKey,
+  getPreviewJob,
   savePreviewEdit,
   submitOfficeStructuredPatch,
   type SheetPagePayload,
@@ -169,7 +171,7 @@ function SourceBadge({ source, zh }: { source: PreviewSource; zh: boolean }) {
 }
 
 export function PreviewHost({
-  descriptor,
+  descriptor: propDescriptor,
   csrfToken,
   tenantId,
   sessionId,
@@ -183,6 +185,124 @@ export function PreviewHost({
 }: PreviewHostProps) {
   const { locale } = useI18n();
   const zh = locale === 'zh-CN';
+
+  // Local refreshed descriptor fallback when async job completes and caller did not replace propDescriptor yet
+  const [polledDescriptor, setPolledDescriptor] = useState<PreviewDescriptor | null>(null);
+  const descriptor =
+    polledDescriptor && polledDescriptor.descriptor_id === propDescriptor.descriptor_id
+      ? polledDescriptor
+      : propDescriptor;
+
+  const [asyncJobState, setAsyncJobState] = useState<string | null>(descriptor.job?.state ?? null);
+  const [asyncJobError, setAsyncJobError] = useState<string | null>(descriptor.job?.error_code ?? null);
+  const [asyncCancelling, setAsyncCancelling] = useState(false);
+  const asyncPollGenRef = useRef(0);
+
+  useEffect(() => {
+    setPolledDescriptor((prev) => (prev && prev.descriptor_id === propDescriptor.descriptor_id ? prev : null));
+  }, [propDescriptor.descriptor_id]);
+
+  // Poll queued/running async conversion jobs with bounded backoff, timeout, and request-generation guard (no AbortSignal!)
+  const activeJobId = descriptor.job?.job_id ?? null;
+  const activeJobInitialState = descriptor.job?.state ?? null;
+  const activeDescriptorId = descriptor.descriptor_id;
+
+  useEffect(() => {
+    const myGen = ++asyncPollGenRef.current;
+    setAsyncJobState(activeJobInitialState);
+    setAsyncJobError(descriptor.job?.error_code ?? null);
+    setAsyncCancelling(false);
+
+    if (!activeJobId || (activeJobInitialState !== 'queued' && activeJobInitialState !== 'running')) {
+      return () => {
+        asyncPollGenRef.current += 1;
+      };
+    }
+
+    const backoffsMs = [350, 500, 800, 1200, 1800, 2000];
+    const deadline = Date.now() + 90_000;
+    let attempt = 0;
+    let timerId: number | null = null;
+
+    const scheduleNext = () => {
+      if (asyncPollGenRef.current !== myGen) return;
+      if (Date.now() >= deadline) {
+        setAsyncJobState('failed');
+        setAsyncJobError('conversion-poll-timeout');
+        return;
+      }
+      const delay = backoffsMs[Math.min(attempt, backoffsMs.length - 1)];
+      attempt += 1;
+      timerId = window.setTimeout(() => {
+        void pollOnce();
+      }, delay);
+    };
+
+    const pollOnce = async () => {
+      if (asyncPollGenRef.current !== myGen) return;
+      const res = await getPreviewJob(activeJobId);
+      if (asyncPollGenRef.current !== myGen) return;
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 404 || res.status === 410) {
+          setAsyncJobState('revoked');
+          setAsyncJobError(res.error);
+          return;
+        }
+        scheduleNext();
+        return;
+      }
+      const st = res.job.state;
+      setAsyncJobState(st);
+      if (st === 'queued' || st === 'running') {
+        scheduleNext();
+        return;
+      }
+      if (st === 'completed') {
+        const refreshed = await fetchPreviewDescriptor(activeDescriptorId);
+        if (asyncPollGenRef.current !== myGen) return;
+        if (refreshed.ok) {
+          setPolledDescriptor(refreshed.descriptor);
+          onDescriptorUpdated?.(refreshed.descriptor);
+        } else {
+          setAsyncJobState('failed');
+          setAsyncJobError(refreshed.error);
+        }
+        return;
+      }
+      setAsyncJobError(res.job.error_code || st);
+    };
+
+    scheduleNext();
+
+    return () => {
+      asyncPollGenRef.current += 1;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [activeJobId, activeJobInitialState, activeDescriptorId, descriptor.job?.error_code, onDescriptorUpdated]);
+
+  const isAsyncJobPending = Boolean(
+    activeJobId && (asyncJobState === 'queued' || asyncJobState === 'running'),
+  );
+  const isAsyncJobTerminalError = Boolean(
+    activeJobId &&
+      (asyncJobState === 'failed' || asyncJobState === 'cancelled' || asyncJobState === 'revoked') &&
+      !descriptor.representation.page_count &&
+      descriptor.representation.sheet_names.length === 0,
+  );
+
+  const handleCancelAsyncJob = useCallback(async () => {
+    if (!activeJobId || asyncCancelling) return;
+    const myGen = asyncPollGenRef.current;
+    setAsyncCancelling(true);
+    const res = await cancelPreviewJob(activeJobId, { csrfToken });
+    if (asyncPollGenRef.current !== myGen) return;
+    setAsyncCancelling(false);
+    if (res.ok) {
+      asyncPollGenRef.current += 1;
+      setAsyncJobState(res.job.state);
+      setAsyncJobError(res.job.error_code || 'cancelled-by-user');
+    }
+  }, [activeJobId, asyncCancelling, csrfToken]);
 
   const rep = descriptor.representation;
   const actions = descriptor.allowed_actions;
@@ -1340,7 +1460,85 @@ export function PreviewHost({
       )}
 
       {/* Main Content Surface */}
-      {!selection.allowRender ? (
+      {isAsyncJobPending ? (
+        <div
+          data-testid="preview-async-conversion-progress"
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+        >
+          <div className="flex size-11 items-center justify-center rounded-xl border bg-muted/50">
+            <Loader2 className="size-5 animate-spin text-primary" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-foreground">
+              {asyncJobState === 'queued'
+                ? zh
+                  ? '文档已进入异步转换队列…'
+                  : 'Queued for background preview conversion…'
+                : zh
+                  ? '正在隔离转换并生成预览页…'
+                  : 'Converting document in isolated worker…'}
+            </div>
+            <div className="font-mono text-[10.5px] text-muted-foreground">
+              {descriptor.filename} · {formatByteSize(rep.byte_length)}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-7 px-2.5 text-[11px]"
+              disabled={asyncCancelling}
+              onClick={() => void handleCancelAsyncJob()}
+            >
+              {zh ? '取消转换' : 'Cancel'}
+            </Button>
+            {actions.download && (
+              <Button type="button" variant="outline" size="xs" className="h-7 gap-1 px-2.5 text-[11px]" asChild>
+                <a href={descriptor.download_url} download={descriptor.filename}>
+                  <Download className="size-3" />
+                  {zh ? '直接下载' : 'Download'}
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : isAsyncJobTerminalError ? (
+        <div
+          data-testid="preview-async-conversion-error"
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center"
+        >
+          <AlertTriangle className="size-7 text-amber-500" />
+          <div className="text-xs font-medium text-foreground">
+            {zh ? '文档异步转换未完成' : 'Background preview conversion did not complete'}
+          </div>
+          {asyncJobError && (
+            <div className="font-mono text-[10.5px] text-muted-foreground">{asyncJobError}</div>
+          )}
+          <div className="flex items-center gap-2">
+            {onRefreshDescriptor && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="h-7 gap-1 px-2.5 text-[11px]"
+                onClick={() => void onRefreshDescriptor()}
+              >
+                <RefreshCw className="size-3" />
+                {zh ? '重新解析' : 'Retry'}
+              </Button>
+            )}
+            {actions.download && (
+              <Button type="button" variant="outline" size="xs" className="h-7 gap-1 px-2.5 text-[11px]" asChild>
+                <a href={descriptor.download_url} download={descriptor.filename}>
+                  <Download className="size-3" />
+                  {zh ? '受权下载' : 'Download'}
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : !selection.allowRender ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <AlertTriangle className="size-8 text-amber-500" />
           <div className="text-xs font-medium text-foreground">

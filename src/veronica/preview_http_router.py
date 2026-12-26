@@ -381,7 +381,15 @@ def dispatch_preview_http_request(
                 payload = _parse_json_object(raw_body)
                 source_obj = payload.get('source') if isinstance(payload.get('source'), Mapping) else payload
                 app_id = str(payload.get('app_id') or (qs.get('app_id') or [''])[0] or '').strip() or None
-                async_conv = bool(payload.get('async', False))
+                has_async = 'async' in payload
+                has_async_conv = 'async_conversion' in payload
+                if has_async and type(payload['async']) is not bool:
+                    raise ValueError('preview-invalid-async-flag')
+                if has_async_conv and type(payload['async_conversion']) is not bool:
+                    raise ValueError('preview-invalid-async-flag')
+                if has_async and has_async_conv and payload['async'] != payload['async_conversion']:
+                    raise ValueError('preview-conflicting-async-flags')
+                async_conv = bool(payload['async']) if has_async else (bool(payload['async_conversion']) if has_async_conv else False)
                 desc = svc.resolve_preview(
                     tenant_id=target_tenant,
                     principal_id=caller_principal,
@@ -389,7 +397,8 @@ def dispatch_preview_http_request(
                     app_id=app_id,
                     async_conversion=async_conv,
                 )
-                return _json_result(202 if (async_conv and (desc.get('job') or {}).get('state') == 'running') else 200, desc)
+                job_state = str((desc.get('job') or {}).get('state') or '')
+                return _json_result(202 if (async_conv and job_state in ('queued', 'running')) else 200, desc)
 
             # GET /preview/descriptors/<id>
             if len(parts) == 6 and parts[4] == 'descriptors' and m == 'GET':

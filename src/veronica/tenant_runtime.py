@@ -9518,10 +9518,116 @@ class MultiTenantPlatformRuntime:
                 return requested_app_id
 
             def _resolve_sandbox(*, tenant_id: str, principal_id: str, session_id: str, path: str, max_bytes: int) -> dict:
-                # For large sandbox files (> 1 MiB) use range streaming handle if provider supports it
+                # Prefer single-exec stat+digest+64KiB peek + bounded parallel ordered range reader
+                fast_stat_fn = getattr(self._sandbox_provider, 'stat_digest_and_peek_workspace_file', None)
+                iter_ranges_fn = getattr(self._sandbox_provider, 'iter_workspace_file_ranges', None)
                 stat_fn = getattr(self._sandbox_provider, 'stat_workspace_file', None)
                 range_fn = getattr(self._sandbox_provider, 'read_workspace_file_range', None)
-                if callable(stat_fn) and callable(range_fn):
+                if callable(fast_stat_fn) and (callable(iter_ranges_fn) or callable(range_fn)):
+                    t_tenant, sid = self._require_session_for_sandbox(
+                        tenant_id, principal_id, tenant_id, session_id,
+                        is_write=False, require_active_grant=False,
+                        sandbox_permission='sandbox:use', required_profile='files',
+                    )
+                    norm_p = normalize_sandbox_workspace_path(path)
+                    ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+                    try:
+                        st = fast_stat_fn(ws_id, norm_p, peek_bytes=65536)
+                        f_size = int(st.get('size') or 0)
+                        if f_size > max_bytes:
+                            raise ValueError('preview-file-exceeds-policy-limit')
+                        f_sha = str(st.get('sha256') or '')
+                        head = bytes(st.get('header_bytes') or b'')
+                        vt = f'sbx:{f_sha[:32]}:{f_size}'
+                        from veronica.preview_contract import (
+                            PreviewSource as _PS,
+                            SourceSnapshot as _Snap,
+                            StreamedSourceHandle as _SSH,
+                        )
+                        if f_size <= len(head):
+                            if len(head) != f_size or hashlib.sha256(head).hexdigest() != f_sha:
+                                raise ValueError('source_changed')
+                            return _Snap(
+                                source=_PS(kind='sandbox_file', session_id=session_id, path=norm_p),
+                                filename=PurePosixPath(norm_p).name,
+                                declared_mime=None,
+                                byte_length=f_size,
+                                version_token=vt,
+                                sha256=f_sha,
+                                raw_bytes=head,
+                                stream_handle=None,
+                                truncated=False,
+                                supports_in_place_write=(f_size <= MAX_CHUNKED_FILE_WRITE_BYTES),
+                                immutable_source=False,
+                                metadata={'path': norm_p},
+                            )
+                        exp_id = {
+                            'dev': int(st['dev']),
+                            'ino': int(st['ino']),
+                            'size': f_size,
+                            'mtime_ns': int(st['mtime_ns']),
+                            'ctime_ns': int(st['ctime_ns']),
+                        }
+
+                        if callable(iter_ranges_fn):
+                            def _iter_sbx() -> Iterator[bytes]:
+                                return iter_ranges_fn(
+                                    ws_id, norm_p, f_size, exp_id, max_workers=4, max_in_flight=4
+                                )
+                            _verify_sbx_eof = None  # iter_workspace_file_ranges verifies stat at EOF
+                        else:
+                            def _iter_sbx() -> Iterator[bytes]:
+                                off = 0
+                                while off < f_size:
+                                    r_res = range_fn(
+                                        ws_id, norm_p, offset=off, length=min(160 * 1024, f_size - off),
+                                        expected_identity=exp_id,
+                                    )
+                                    chunk = bytes(r_res['data'])
+                                    if not chunk:
+                                        break
+                                    off += len(chunk)
+                                    yield chunk
+                                if off != f_size:
+                                    raise ValueError('source_changed')
+
+                            def _verify_sbx_eof() -> None:
+                                if not callable(stat_fn):
+                                    return
+                                st_eof = stat_fn(ws_id, norm_p)
+                                if (
+                                    not st_eof.get('exists')
+                                    or int(st_eof.get('dev', -1)) != exp_id['dev']
+                                    or int(st_eof.get('ino', -1)) != exp_id['ino']
+                                    or int(st_eof.get('size', -1)) != exp_id['size']
+                                    or int(st_eof.get('mtime_ns', -1)) != exp_id['mtime_ns']
+                                    or int(st_eof.get('ctime_ns', -1)) != exp_id['ctime_ns']
+                                ):
+                                    raise ValueError('source_changed')
+
+                        return _Snap(
+                            source=_PS(kind='sandbox_file', session_id=session_id, path=norm_p),
+                            filename=PurePosixPath(norm_p).name,
+                            declared_mime=None,
+                            byte_length=f_size,
+                            version_token=vt,
+                            sha256=f_sha,
+                            raw_bytes=None,
+                            stream_handle=_SSH(
+                                total_bytes=f_size,
+                                header_bytes=head,
+                                stream_factory=_iter_sbx,
+                                verify_after_eof=_verify_sbx_eof,
+                            ),
+                            truncated=False,
+                            supports_in_place_write=(f_size <= MAX_CHUNKED_FILE_WRITE_BYTES),
+                            immutable_source=False,
+                            metadata={'path': norm_p, 'streamed': True},
+                        )
+                    except SandboxBoundaryError as exc:
+                        if exc.status_code == 404:
+                            raise
+                elif callable(stat_fn) and callable(range_fn):
                     t_tenant, sid = self._require_session_for_sandbox(
                         tenant_id, principal_id, tenant_id, session_id,
                         is_write=False, require_active_grant=False,

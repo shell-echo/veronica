@@ -10,6 +10,7 @@ Architecture boundary:
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import hashlib
 import ipaddress
 import json
@@ -22,7 +23,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 SANDBOX_BASE_URL_ENV_VAR = 'VERONICA_SANDBOX_BASE_URL'
 SANDBOX_TOKEN_ENV_VAR = 'VERONICA_SANDBOX_TOKEN'
@@ -591,6 +592,27 @@ class UnconfiguredSandboxAdapter:
         *,
         max_bytes: int = MAX_FILE_READ_BYTES,
     ) -> Dict[str, Any]:
+        return self._fail()
+
+    def stat_digest_and_peek_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        peek_bytes: int = 65536,
+    ) -> Dict[str, Any]:
+        return self._fail()
+
+    def iter_workspace_file_ranges(
+        self,
+        workspace_id: str,
+        path: str,
+        total_size: int,
+        expected_identity: Mapping[str, int],
+        *,
+        max_workers: int = 4,
+        max_in_flight: int = 4,
+    ) -> Iterator[bytes]:
         return self._fail()
 
     def write_workspace_file(
@@ -1327,6 +1349,192 @@ class ShellEchoSandboxAdapter:
             raise SandboxBoundaryError(502, 'sandbox-read-range-overflow')
         parsed['data'] = data
         return parsed
+
+    def stat_digest_and_peek_workspace_file(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        peek_bytes: int = 65536,
+    ) -> Dict[str, Any]:
+        """Single-exec metadata, full C-speed SHA-256 digest, and bounded header peek via `dir_fd + O_NOFOLLOW`."""
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        peek = max(0, min(int(peek_bytes), _READ_CHUNK_RAW_BYTES))
+        py_script = '\n'.join([
+            'import base64, hashlib, json, os, stat, sys',
+            'p, peek = sys.argv[1], int(sys.argv[2])',
+            'parts = p[len("/mnt/user-data/"):].split("/")',
+            'df = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
+            'nf = getattr(os, "O_NOFOLLOW", 0)',
+            'cur = os.open("/mnt/user-data", df)',
+            'try:',
+            '    for seg in parts[:-1]:',
+            '        nxt = os.open(seg, df, dir_fd=cur); os.close(cur); cur = nxt',
+            '    fd = os.open(parts[-1], os.O_RDONLY | nf, dir_fd=cur)',
+            '    with os.fdopen(fd, "rb") as fh:',
+            '        st1 = os.fstat(fd)',
+            '        if not stat.S_ISREG(st1.st_mode) or st1.st_nlink != 1:',
+            '            sys.stderr.write("sandbox-not-regular-file\\n"); sys.exit(2)',
+            '        h = hashlib.sha256()',
+            '        head = bytearray()',
+            '        total = 0',
+            '        while True:',
+            '            chunk = fh.read(262144)',
+            '            if not chunk:',
+            '                break',
+            '            total += len(chunk)',
+            '            if len(head) < peek:',
+            '                head.extend(chunk[:peek - len(head)])',
+            '            h.update(chunk)',
+            '        st2 = os.fstat(fd)',
+            '        id1 = (int(st1.st_dev), int(st1.st_ino), int(st1.st_size), int(st1.st_mtime_ns), int(st1.st_ctime_ns))',
+            '        id2 = (int(st2.st_dev), int(st2.st_ino), int(st2.st_size), int(st2.st_mtime_ns), int(st2.st_ctime_ns))',
+            '        if id1 != id2 or total != int(st2.st_size):',
+            '            sys.stderr.write("source_changed\\n"); sys.exit(45)',
+            '    print(json.dumps({"exists": True, "size": int(st2.st_size), "dev": int(st2.st_dev), "ino": int(st2.st_ino), "mtime_ns": int(st2.st_mtime_ns), "ctime_ns": int(st2.st_ctime_ns), "sha256": h.hexdigest(), "header_base64": base64.b64encode(bytes(head)).decode("ascii")}))',
+            'except FileNotFoundError:',
+            '    sys.stderr.write("sandbox-file-not-found\\n"); sys.exit(44)',
+            'finally:',
+            '    os.close(cur)',
+        ])
+        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {peek}'
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=30)
+        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+        rc = int(raw_res.get('exit_code', 1))
+        if rc == 44:
+            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+        if rc == 45:
+            raise ValueError('source_changed')
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if rc != 0 or not stdout:
+            raise SandboxBoundaryError(
+                502, 'sandbox-stat-digest-failed', str(raw_res.get('stderr') or 'stat digest failed')
+            )
+        try:
+            parsed = json.loads(stdout)
+        except json.JSONDecodeError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-stat-digest-invalid-json') from exc
+        if not isinstance(parsed, dict) or not parsed.get('exists'):
+            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+        sha_hex = str(parsed.get('sha256') or '').strip().lower()
+        if len(sha_hex) != 64 or any(c not in '0123456789abcdef' for c in sha_hex):
+            raise SandboxBoundaryError(502, 'sandbox-stat-digest-invalid-sha256')
+        size_val = int(parsed.get('size', -1))
+        if size_val < 0:
+            raise SandboxBoundaryError(502, 'sandbox-stat-digest-invalid-size')
+        hdr_b64 = str(parsed.get('header_base64') or '')
+        max_b64_len = ((peek + 2) // 3) * 4 + 8
+        if len(hdr_b64) > max_b64_len:
+            raise SandboxBoundaryError(502, 'sandbox-stat-digest-header-too-large')
+        try:
+            hdr_bytes = base64.b64decode(hdr_b64.encode('ascii'), validate=True) if hdr_b64 else b''
+        except Exception as exc:
+            raise SandboxBoundaryError(502, 'sandbox-stat-digest-invalid-base64') from exc
+        expected_peek = min(size_val, peek)
+        if len(hdr_bytes) != expected_peek:
+            raise ValueError('source_changed')
+        parsed['sha256'] = sha_hex
+        parsed['size'] = size_val
+        parsed['header_bytes'] = hdr_bytes
+        return parsed
+
+    def iter_workspace_file_ranges(
+        self,
+        workspace_id: str,
+        path: str,
+        total_size: int,
+        expected_identity: Mapping[str, int],
+        *,
+        max_workers: int = 4,
+        max_in_flight: int = 4,
+    ) -> Iterator[bytes]:
+        """Strictly bounded parallel ordered range reader (`max_in_flight <= 4`, `<= 160 KiB` per slice).
+
+        Maintains a sliding window `[next_yield, next_yield + window)` so a stalled earlier chunk
+        never buffers unbounded later chunks in RAM. Cancels pending futures immediately on error
+        or `source_changed`, and re-verifies file identity via `stat_workspace_file` at EOF.
+        """
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        total = max(0, int(total_size))
+        window = max(1, min(int(max_in_flight), 4))
+        workers = max(1, min(int(max_workers), window))
+        exp_id = {
+            'dev': int(expected_identity['dev']),
+            'ino': int(expected_identity['ino']),
+            'size': int(expected_identity['size']),
+            'mtime_ns': int(expected_identity['mtime_ns']),
+            'ctime_ns': int(expected_identity['ctime_ns']),
+        }
+
+        def _verify_eof_stat() -> None:
+            st_eof = self.stat_workspace_file(ws_id, norm_path)
+            if (
+                not st_eof.get('exists')
+                or int(st_eof.get('dev', -1)) != exp_id['dev']
+                or int(st_eof.get('ino', -1)) != exp_id['ino']
+                or int(st_eof.get('size', -1)) != exp_id['size']
+                or int(st_eof.get('mtime_ns', -1)) != exp_id['mtime_ns']
+                or int(st_eof.get('ctime_ns', -1)) != exp_id['ctime_ns']
+            ):
+                raise ValueError('source_changed')
+
+        if total == 0:
+            _verify_eof_stat()
+            return
+
+        slices: List[Tuple[int, int]] = []
+        off = 0
+        while off < total:
+            ln = min(_READ_CHUNK_RAW_BYTES, total - off)
+            slices.append((off, ln))
+            off += ln
+
+        executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=workers, thread_name_prefix='vrn-sbx-range'
+        )
+        in_flight: Dict[int, concurrent.futures.Future[Dict[str, Any]]] = {}
+        next_submit = 0
+        next_yield = 0
+        yielded = 0
+        completed_cleanly = False
+        try:
+            while next_yield < len(slices):
+                while next_submit < len(slices) and (next_submit - next_yield) < window:
+                    s_off, s_len = slices[next_submit]
+                    in_flight[next_submit] = executor.submit(
+                        self.read_workspace_file_range,
+                        ws_id,
+                        norm_path,
+                        offset=s_off,
+                        length=s_len,
+                        expected_identity=exp_id,
+                    )
+                    next_submit += 1
+
+                fut = in_flight[next_yield]
+                res = fut.result()
+                chunk = bytes(res['data'])
+                expected_len = slices[next_yield][1]
+                if len(chunk) != expected_len:
+                    raise ValueError('source_changed')
+                del in_flight[next_yield]
+                next_yield += 1
+                yielded += len(chunk)
+                yield chunk
+
+            if yielded != total:
+                raise ValueError('source_changed')
+            _verify_eof_stat()
+            completed_cleanly = True
+        finally:
+            if not completed_cleanly:
+                for pending in in_flight.values():
+                    pending.cancel()
+                executor.shutdown(wait=False, cancel_futures=True)
+            else:
+                executor.shutdown(wait=True)
 
     def write_workspace_file_chunked(
         self,

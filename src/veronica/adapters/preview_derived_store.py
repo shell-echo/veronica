@@ -713,6 +713,28 @@ class EncryptedChunkedDerivedStore:
             )
             self._conn.execute(
                 """
+                CREATE TABLE IF NOT EXISTS source_ingest_cache (
+                    tenant_id TEXT NOT NULL,
+                    scope_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    source_key TEXT NOT NULL,
+                    content_key TEXT NOT NULL,
+                    validation_profile TEXT NOT NULL,
+                    object_id TEXT NOT NULL,
+                    payload_sealed BLOB NOT NULL,
+                    source_epoch INTEGER NOT NULL DEFAULT 1,
+                    invalidated INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY (tenant_id, scope_id, generation, source_key, content_key, validation_profile)
+                )
+                """
+            )
+            self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_ingest_cache_scope_source ON source_ingest_cache (tenant_id, scope_id, source_key)'
+            )
+            self._conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS preview_jobs (
                     job_id TEXT PRIMARY KEY,
                     tenant_id TEXT NOT NULL,
@@ -728,6 +750,9 @@ class EncryptedChunkedDerivedStore:
                     error_code TEXT,
                     capability_mode TEXT NOT NULL,
                     attempt_status TEXT NOT NULL DEFAULT '',
+                    lease_until REAL NOT NULL DEFAULT 0,
+                    source_epoch INTEGER NOT NULL DEFAULT 0,
+                    policy_fingerprint TEXT NOT NULL DEFAULT '',
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
                 )
@@ -736,6 +761,12 @@ class EncryptedChunkedDerivedStore:
             pj_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(preview_jobs)').fetchall()}
             if pj_cols and 'attempt_status' not in pj_cols:
                 self._conn.execute("ALTER TABLE preview_jobs ADD COLUMN attempt_status TEXT NOT NULL DEFAULT ''")
+            if pj_cols and 'lease_until' not in pj_cols:
+                self._conn.execute('ALTER TABLE preview_jobs ADD COLUMN lease_until REAL NOT NULL DEFAULT 0')
+            if pj_cols and 'source_epoch' not in pj_cols:
+                self._conn.execute('ALTER TABLE preview_jobs ADD COLUMN source_epoch INTEGER NOT NULL DEFAULT 0')
+            if pj_cols and 'policy_fingerprint' not in pj_cols:
+                self._conn.execute("ALTER TABLE preview_jobs ADD COLUMN policy_fingerprint TEXT NOT NULL DEFAULT ''")
             self._conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_chunked_scope ON chunked_objects (tenant_id, scope_id, generation)'
             )
@@ -1535,6 +1566,216 @@ class EncryptedChunkedDerivedStore:
             'data': plain,
         }
 
+    # ── AEAD-Sealed Verified Ingest Cache ────────────────────────────────────
+
+    def put_verified_ingest_record(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        source_key: str,
+        content_key: str,
+        validation_profile: str,
+        object_id: str,
+        total_bytes: int,
+        total_sha256: str,
+        source_epoch: int,
+        payload: Mapping[str, Any],
+        current_epoch_check: Optional[Callable[[], bool]] = None,
+    ) -> bool:
+        """Persist an AEAD-sealed verified ingest record bound to `(tenant, scope, generation, source_key, content_key, profile)`.
+
+        Never caches `scan_outcome == 'failed'` or `truncated == True`. Verifies referenced `chunked_objects`
+        is `state == 'ready'` and matches `(total_bytes, total_sha256, generation)` under the scope fence.
+        """
+        if not content_key or not validation_profile or not object_id:
+            return False
+        if str(payload.get('scan_outcome') or '') == 'failed' or bool(payload.get('truncated', False)):
+            return False
+        if self._key_store.is_erased(tenant_id, scope_id, generation):
+            return False
+
+        record_doc = dict(payload)
+        record_doc['object_id'] = str(object_id)
+        record_doc['total_bytes'] = int(total_bytes)
+        record_doc['total_sha256'] = str(total_sha256)
+        record_doc['source_epoch'] = int(source_epoch)
+        record_doc['validation_profile'] = str(validation_profile)
+
+        aad = (
+            f'ingest_cache|{tenant_id}|{scope_id}|{generation}|{source_key}|{content_key}|{validation_profile}'
+        ).encode('utf-8')
+        sealed = self._key_store.seal(
+            tenant_id,
+            scope_id,
+            generation,
+            aad=aad,
+            plaintext=json.dumps(record_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+        )
+        now = time.time()
+        with self._lock:
+            with self._conn:
+                if self._is_pg:
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                if self._key_store.is_erased(tenant_id, scope_id, generation):
+                    return False
+                if current_epoch_check is not None and not current_epoch_check():
+                    return False
+                crow = self._conn.execute(
+                    """
+                    SELECT total_bytes, total_sha256, state, invalidated FROM chunked_objects
+                    WHERE object_id = ? AND tenant_id = ? AND scope_id = ? AND generation = ?
+                    """,
+                    (object_id, tenant_id, scope_id, generation),
+                ).fetchone()
+                if (
+                    crow is None
+                    or int(crow['invalidated']) != 0
+                    or str(crow['state'] or '') != 'ready'
+                    or int(crow['total_bytes']) != int(total_bytes)
+                    or str(crow['total_sha256']) != str(total_sha256)
+                ):
+                    return False
+                self._conn.execute(
+                    """
+                    INSERT INTO source_ingest_cache (
+                        tenant_id, scope_id, generation, source_key, content_key, validation_profile,
+                        object_id, payload_sealed, source_epoch, invalidated, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                    ON CONFLICT (tenant_id, scope_id, generation, source_key, content_key, validation_profile)
+                    DO UPDATE SET
+                        object_id = excluded.object_id,
+                        payload_sealed = excluded.payload_sealed,
+                        source_epoch = excluded.source_epoch,
+                        invalidated = 0,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        tenant_id,
+                        scope_id,
+                        generation,
+                        source_key,
+                        content_key,
+                        validation_profile,
+                        object_id,
+                        sealed,
+                        int(source_epoch),
+                        now,
+                        now,
+                    ),
+                )
+        return True
+
+    def get_verified_ingest_record(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        source_key: str,
+        content_key: str,
+        validation_profile: str,
+        expected_total_bytes: Optional[int] = None,
+        expected_sha256: Optional[str] = None,
+        min_source_epoch: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fail-closed lookup of an AEAD-sealed verified ingest record + encrypted chunk manifest check."""
+        if not content_key or not validation_profile:
+            return None
+        if self._key_store.is_erased(tenant_id, scope_id, generation):
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT object_id, payload_sealed, source_epoch FROM source_ingest_cache
+                WHERE tenant_id = ? AND scope_id = ? AND generation = ?
+                  AND source_key = ? AND content_key = ? AND validation_profile = ?
+                  AND invalidated = 0
+                """,
+                (tenant_id, scope_id, generation, source_key, content_key, validation_profile),
+            ).fetchone()
+        if row is None:
+            return None
+        if min_source_epoch is not None and int(row['source_epoch']) < int(min_source_epoch):
+            return None
+
+        aad = (
+            f'ingest_cache|{tenant_id}|{scope_id}|{generation}|{source_key}|{content_key}|{validation_profile}'
+        ).encode('utf-8')
+        try:
+            plain = self._key_store.unseal(
+                tenant_id, scope_id, generation, aad=aad, ciphertext=bytes(row['payload_sealed'])
+            )
+            parsed = json.loads(plain.decode('utf-8'))
+        except Exception:
+            return None
+        if not isinstance(parsed, dict):
+            return None
+        if str(parsed.get('scan_outcome') or '') == 'failed' or bool(parsed.get('truncated', False)):
+            return None
+
+        obj_id = str(parsed.get('object_id') or '')
+        if not obj_id or obj_id != str(row['object_id']):
+            return None
+        rec_bytes = int(parsed.get('total_bytes', -1))
+        rec_sha = str(parsed.get('total_sha256') or '')
+        if rec_bytes < 0 or len(rec_sha) != 64:
+            return None
+        if expected_total_bytes is not None and rec_bytes != int(expected_total_bytes):
+            return None
+        if expected_sha256 and rec_sha != str(expected_sha256):
+            return None
+
+        with self._lock:
+            crow = self._conn.execute(
+                """
+                SELECT total_bytes, total_sha256, manifest_sealed, state, invalidated FROM chunked_objects
+                WHERE object_id = ? AND tenant_id = ? AND scope_id = ? AND generation = ?
+                """,
+                (obj_id, tenant_id, scope_id, generation),
+            ).fetchone()
+        if crow is None or int(crow['invalidated']) != 0 or str(crow['state'] or '') != 'ready':
+            return None
+        if int(crow['total_bytes']) != rec_bytes or str(crow['total_sha256']) != rec_sha:
+            return None
+
+        manifest_aad = f'manifest|{tenant_id}|{scope_id}|{generation}|{obj_id}'.encode('utf-8')
+        try:
+            manifest_bytes = self._key_store.unseal(
+                tenant_id, scope_id, generation, aad=manifest_aad, ciphertext=bytes(crow['manifest_sealed'])
+            )
+            manifest = json.loads(manifest_bytes.decode('utf-8'))
+        except Exception:
+            return None
+        if (
+            not isinstance(manifest, dict)
+            or str(manifest.get('object_id') or '') != obj_id
+            or int(manifest.get('total_bytes', -1)) != rec_bytes
+            or str(manifest.get('total_sha256') or '') != rec_sha
+        ):
+            return None
+        if self._key_store.is_erased(tenant_id, scope_id, generation):
+            return None
+        return parsed
+
+    def purge_ingest_cache_for_source(self, *, tenant_id: str, scope_id: str, source_key: str) -> int:
+        with self._lock:
+            with self._conn:
+                if self._is_pg:
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                cur = self._conn.execute(
+                    'DELETE FROM source_ingest_cache WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                )
+        return int(cur.rowcount or 0)
+
     def invalidate_object_id(self, *, tenant_id: str, scope_id: str, generation: int, object_id: str) -> None:
         """Roll back and physically remove a single newly ingested object without disturbing prior versions (P1-09)."""
         with self._lock:
@@ -1571,7 +1812,11 @@ class EncryptedChunkedDerivedStore:
                     'UPDATE derived_pages SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
                 ).rowcount
-        return int(c1) + int(c2) + int(c3)
+                c4 = self._conn.execute(
+                    'DELETE FROM source_ingest_cache WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                ).rowcount
+        return int(c1) + int(c2) + int(c3) + int(c4)
 
     def purge_erased_generations(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
         """Physical cleanup hook called by `SessionGenerationKeyStore` on erasure & retry."""
@@ -1613,6 +1858,10 @@ class EncryptedChunkedDerivedStore:
                     (tenant_id, scope_id, erased_generation),
                 )
                 self._conn.execute(
+                    'DELETE FROM source_ingest_cache WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                    (tenant_id, scope_id, erased_generation),
+                )
+                self._conn.execute(
                     """
                     UPDATE preview_jobs SET state = 'revoked', error_code = 'session-erased', updated_at = ?
                     WHERE tenant_id = ? AND scope_id = ? AND session_generation <= ?
@@ -1623,7 +1872,17 @@ class EncryptedChunkedDerivedStore:
 
     # ── PreviewJobPort Methods ───────────────────────────────────────────────
 
-    def create_job(self, job: PreviewJob, *, tenant_id: str = '', scope_id: str = '', source_key: str = '') -> PreviewJob:
+    def create_job(
+        self,
+        job: PreviewJob,
+        *,
+        tenant_id: str = '',
+        scope_id: str = '',
+        source_key: str = '',
+        lease_until: float = 0.0,
+        source_epoch: int = 0,
+        policy_fingerprint: str = '',
+    ) -> PreviewJob:
         with self._lock:
             with self._conn:
                 self._conn.execute(
@@ -1632,8 +1891,9 @@ class EncryptedChunkedDerivedStore:
                         job_id, tenant_id, scope_id, source_key, descriptor_id,
                         state, attempt, converter_id, source_version_token,
                         policy_version, session_generation, error_code, capability_mode,
+                        lease_until, source_epoch, policy_fingerprint,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         job.job_id,
@@ -1649,11 +1909,43 @@ class EncryptedChunkedDerivedStore:
                         job.session_generation,
                         job.error_code,
                         job.capability_mode,
+                        float(lease_until),
+                        int(source_epoch),
+                        str(policy_fingerprint or ''),
                         job.created_at,
                         job.updated_at,
                     ),
                 )
         return job
+
+    def get_job_record(self, tenant_id: str, job_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT * FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
+                (tenant_id, job_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            'job_id': str(row['job_id']),
+            'tenant_id': str(row['tenant_id']),
+            'scope_id': str(row['scope_id']),
+            'source_key': str(row['source_key']),
+            'descriptor_id': str(row['descriptor_id']),
+            'state': str(row['state']),
+            'attempt': int(row['attempt']),
+            'converter_id': str(row['converter_id']),
+            'source_version_token': str(row['source_version_token']),
+            'policy_version': int(row['policy_version']),
+            'session_generation': int(row['session_generation']),
+            'error_code': row['error_code'],
+            'capability_mode': str(row['capability_mode']),
+            'lease_until': float(row['lease_until'] or 0.0),
+            'source_epoch': int(row['source_epoch'] or 0),
+            'policy_fingerprint': str(row['policy_fingerprint'] or ''),
+            'created_at': float(row['created_at']),
+            'updated_at': float(row['updated_at']),
+        }
 
     def get_job(self, tenant_id: str, job_id: str) -> Optional[PreviewJob]:
         with self._lock:
@@ -1685,13 +1977,14 @@ class EncryptedChunkedDerivedStore:
         state: str,
         *,
         error_code: Optional[str] = None,
+        lease_until: Optional[float] = None,
     ) -> Optional[PreviewJob]:
         now = time.time()
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
                 row = self._conn.execute(
-                    'SELECT state FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
+                    'SELECT state, lease_until FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
                     (tenant_id, job_id),
                 ).fetchone()
                 if row is None:
@@ -1702,9 +1995,10 @@ class EncryptedChunkedDerivedStore:
                 if cur_state in ('cancelled', 'revoked') and state not in ('revoked',):
                     self._conn.rollback()
                     return self.get_job(tenant_id, job_id)
+                eff_lease = float(lease_until) if lease_until is not None else float(row['lease_until'] or 0.0)
                 self._conn.execute(
-                    'UPDATE preview_jobs SET state = ?, error_code = ?, updated_at = ? WHERE tenant_id = ? AND job_id = ?',
-                    (state, error_code, now, tenant_id, job_id),
+                    'UPDATE preview_jobs SET state = ?, error_code = ?, lease_until = ?, updated_at = ? WHERE tenant_id = ? AND job_id = ?',
+                    (state, error_code, eff_lease, now, tenant_id, job_id),
                 )
                 self._conn.commit()
             except BaseException:

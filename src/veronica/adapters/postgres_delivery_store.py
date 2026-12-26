@@ -360,6 +360,7 @@ POSTGRES_DELIVERY_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     "ALTER TABLE veronica_delivery_catalog ADD COLUMN IF NOT EXISTS path TEXT NOT NULL DEFAULT ''",
+    "UPDATE veronica_delivery_catalog SET path = COALESCE((document::jsonb)->>'path', '') WHERE path = ''",
     'ALTER TABLE veronica_delivery_catalog ADD COLUMN IF NOT EXISTS withdrawal_intent_seq BIGINT NOT NULL DEFAULT 0',
     """
     CREATE TABLE IF NOT EXISTS veronica_delivery_task_meta (
@@ -1031,6 +1032,7 @@ class PostgresDeliveryStore:
         bundle: AuthorityBundle,
         blob_entries: Sequence[Tuple[str, int, str, List[Tuple[int, str, bytes]]]],
         created_at: int,
+        authorize: Optional[Callable[[], Any]] = None,
     ) -> Tuple[str, Optional[Dict[str, Any]]]:
         """Short, pure-SQL CAS commit transaction (no SQLite I/O or external callbacks under PG locks).
 
@@ -1105,6 +1107,10 @@ class PostgresDeliveryStore:
                         )
                         if prev_exists is None:
                             raise KeyError('delivery-not-found')
+
+                    if authorize is not None:
+                        if await asyncio.to_thread(authorize) is not True:
+                            raise PermissionError('delivery-forbidden')
 
                     for blob_id, byte_length, sha256_hex, chunks in blob_entries:
                         validate_revision_id(blob_id)

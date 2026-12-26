@@ -343,7 +343,11 @@ class ArtifactDelivery:
                 pending_revisions=self.pending_revisions,
             )
             if ctx.existing_row is not None:
+                if self.authorize() is not True:
+                    raise PermissionError('delivery-forbidden')
                 _, validated = self._validate_pg(ctx.existing_row['revision_id'])
+                if self.authorize() is not True:
+                    raise PermissionError('delivery-forbidden')
                 return self.public(validated)
 
             prev = ctx.prev_row
@@ -434,6 +438,7 @@ class ArtifactDelivery:
                 bundle=bundle,
                 blob_entries=blob_entries,
                 created_at=now,
+                authorize=self.authorize,
             )
             if outcome == 'created':
                 assert committed_row is not None
@@ -441,7 +446,11 @@ class ArtifactDelivery:
                 return self.public(committed_row)
             if outcome == 'existing':
                 assert committed_row is not None
+                if self.authorize() is not True:
+                    raise PermissionError('delivery-forbidden')
                 _, validated = self._validate_pg(committed_row['revision_id'])
+                if self.authorize() is not True:
+                    raise PermissionError('delivery-forbidden')
                 return self.public(validated)
             # outcome == 'retry': another replica published concurrently; loop and re-prepare with new ordinal/head.
         raise PermissionError('delivery-publish-cas-exhausted')

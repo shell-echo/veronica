@@ -52,6 +52,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    restart: on-failure:5
     ports:
       - "127.0.0.1:${VERONICA_MULTITENANT_PORT:-8080}:8080"
     volumes:

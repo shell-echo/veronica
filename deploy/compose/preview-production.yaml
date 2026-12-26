@@ -4,34 +4,45 @@
 #   - Mandatory Ed25519 request signature verification (`--ed25519-pubkeys-file`)
 #   - Mandatory remote Boundary-3 conversion worker (`VERONICA_PREVIEW_WORKER_MODE=remote_required`)
 #   - Fail-closed AES-256-GCM envelope (`VERONICA_PREVIEW_USE_AESGCM=1`)
-#   - Fail-closed guard (`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`) preventing unsafe multi-replica
-#     deployment over shared-volume SQLite WAL until the PostgreSQL preview metadata adapter is provisioned.
+#   - Fail-closed guard (`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`) requiring PostgreSQL 18
+#     multi-replica persistence for control plane, projects, preview metadata, and artifact delivery.
 #
 # Honesty notice: Formal Veronica Gate approval (`PlatformIntegrationGate` / `ProductionApproval`)
-# has NOT been executed. Single-writer SQLite preview metadata stores MUST NOT be shared across
-# multiple control-plane hosts; set `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` to fail closed until
-# the shared PostgreSQL preview store adapter is attached.
+# has NOT been executed. Single-writer SQLite stores MUST NOT be shared across multiple
+# control-plane hosts; keep `VERONICA_POSTGRES_DSN` and `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`
+# enabled for multi-replica deployments.
 
 services:
+  # NOTE: PostgreSQL 18 uses a dedicated `veronica_pg18_data` volume mounted at `/var/lib/postgresql`.
+  # Upgrading an existing PostgreSQL 16 `veronica_pg_data` cluster is NOT automatic and requires an
+  # explicit `pg_upgrade` or `pg_dumpall`/`psql` migration before switching to `veronica_pg18_data`.
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     networks:
       - control_data_net
     environment:
       POSTGRES_DB: veronica
       POSTGRES_USER: veronica
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veronica -d veronica"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
-      - veronica_pg_data:/var/lib/postgresql/data
+      - veronica_pg18_data:/var/lib/postgresql
 
   veronica-control:
     build:
       context: ../..
       dockerfile: Dockerfile
     depends_on:
-      - postgres
-      - veronica-preview-worker-1
-      - veronica-preview-worker-2
+      postgres:
+        condition: service_healthy
+      veronica-preview-worker-1:
+        condition: service_healthy
+      veronica-preview-worker-2:
+        condition: service_healthy
     command:
       - serve-asgi
       - --data-dir
@@ -165,6 +176,6 @@ networks:
   frame_public_net:
 
 volumes:
-  veronica_pg_data:
+  veronica_pg18_data:
   control_data:
   shared_preview_store:

@@ -5,13 +5,33 @@
 #
 # Required environment variable:
 #   VERONICA_INTERSERVICE_SECRET (>= 16 chars, never commit real secrets)
+#
+# Optional PostgreSQL 18 multi-replica profile (`--profile postgres`):
+#   POSTGRES_PASSWORD (required when enabling `--profile postgres`)
+#   VERONICA_POSTGRES_DSN (defaults to local SQLite when unset; set to postgresql://... for PG 18)
+#   VERONICA_BUILD_TARGET (defaults to `a3` which includes SHA256-locked `asyncpg`; set `core` for SQLite-only)
 
 services:
+  postgres:
+    image: postgres:18-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: veronica
+      POSTGRES_USER: veronica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veronica -d veronica"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - multitenant_pg18_data:/var/lib/postgresql
+
   multitenant:
     build:
       context: ../..
       dockerfile: Dockerfile
-      target: core
+      target: ${VERONICA_BUILD_TARGET:-a3}
     command:
       - serve-multitenant
       - --data-dir
@@ -24,11 +44,15 @@ services:
     environment:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+      VERONICA_POSTGRES_DSN: ${VERONICA_POSTGRES_DSN:-}
     read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid,nodev
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    restart: on-failure:5
     ports:
       - "127.0.0.1:${VERONICA_MULTITENANT_PORT:-8080}:8080"
     volumes:
@@ -36,3 +60,4 @@ services:
 
 volumes:
   multitenant_data:
+  multitenant_pg18_data:

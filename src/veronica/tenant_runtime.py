@@ -176,7 +176,8 @@ from veronica.preview_http_router import (
 )
 from veronica.preview_service import PreviewPreconditionFailedError, PreviewService
 from veronica.preview_share_service import PreviewShareService
-from veronica.adapters.project_store import SqliteProjectStore
+from veronica.adapters.project_store import PostgresProjectStore, ProjectStorePort, SqliteProjectStore
+from veronica.adapters.postgres_delivery_store import PostgresDeliveryStore
 from veronica.project_http_router import (
     dispatch_project_http_request,
     handle_project_route,
@@ -614,7 +615,9 @@ class MultiTenantPlatformRuntime:
         self._preview_service: Optional[PreviewService] = None
         self._preview_share_service: Optional[PreviewShareService] = None
         self._project_store_lock = threading.RLock()
-        self._project_store: Optional[SqliteProjectStore] = None
+        self._project_store: Optional[ProjectStorePort] = None
+        self._delivery_store_lock = threading.RLock()
+        self._delivery_store: Optional[PostgresDeliveryStore] = None
 
         self._computer_stores_lock = threading.RLock()
         self._computer_stores: Dict[str, ComputerTimelineStore] = {}
@@ -3872,11 +3875,55 @@ class MultiTenantPlatformRuntime:
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
         """BP03R2 cleanup: purge Computer timeline/assets, revoke persisted leases & grants, destroy workspace."""
         preview_erasure_error: Optional[str] = None
+        delivery_erasure_error: Optional[str] = None
+        project_erasure_error: Optional[str] = None
         with self._session_control_lock(tenant_id, session_id):
             self._uploads.erase(tenant_id, session_id)
             self._tool_results.erase(tenant_id, session_id)
             shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
-            ArtifactDelivery.erase(Path(shared_del_dir) if shared_del_dir else self.data_dir, tenant_id, session_id)
+            if self._agent_postgres_dsn is not None:
+                # Fail closed against silent PG delivery bypass: always enforce PG delivery erasure in PG mode.
+                if shared_del_dir:
+                    delivery_erasure_error = 'conflicting-delivery-storage-config'
+                try:
+                    self._get_postgres_delivery_store().erase_session(tenant_id, session_id)
+                except Exception as del_pg_exc:
+                    delivery_erasure_error = f'delivery-pg-erasure-failed:{type(del_pg_exc).__name__}'
+                    import logging
+                    logging.getLogger('veronica.erasure').error(
+                        'postgres delivery erasure failed tenant=%s session=%s err=%s',
+                        tenant_id,
+                        session_id,
+                        type(del_pg_exc).__name__,
+                    )
+            else:
+                try:
+                    ArtifactDelivery.erase(Path(shared_del_dir) if shared_del_dir else self.data_dir, tenant_id, session_id)
+                except Exception as del_fs_exc:
+                    delivery_erasure_error = f'delivery-fs-erasure-failed:{type(del_fs_exc).__name__}'
+                    import logging
+                    logging.getLogger('veronica.erasure').error(
+                        'filesystem delivery erasure failed tenant=%s session=%s err=%s',
+                        tenant_id,
+                        session_id,
+                        type(del_fs_exc).__name__,
+                    )
+            try:
+                if (
+                    self._agent_postgres_dsn is not None
+                    or self._project_store is not None
+                    or (self.data_dir / 'projects.sqlite').exists()
+                ):
+                    self.project_store.purge_session_bindings(tenant_id=tenant_id, session_id=session_id)
+            except Exception as proj_unbind_exc:
+                project_erasure_error = f'project-erasure-failed:{type(proj_unbind_exc).__name__}'
+                import logging
+                logging.getLogger('veronica.erasure').error(
+                    'project session binding cleanup failed tenant=%s session=%s err=%s',
+                    tenant_id,
+                    session_id,
+                    type(proj_unbind_exc).__name__,
+                )
             # P0-04: Always record durable preview erasure even if preview_service was not yet initialized on this replica
             try:
                 self.preview_service.erase_session_previews_internal(
@@ -3994,10 +4041,17 @@ class MultiTenantPlatformRuntime:
         failed_disk_paths = erase_res.get('failed_disk_paths', [])
 
         pending_refs: List[Dict[str, Any]] = [{'kind': 'local_asset', 'id': p} for p in failed_disk_paths]
-        last_err = 'local-asset-unlink-failed' if failed_disk_paths else ''
+        erasure_errors: List[str] = ['local-asset-unlink-failed'] if failed_disk_paths else []
         if preview_erasure_error:
-            pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}'})
-            last_err = preview_erasure_error
+            pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}', 'error': preview_erasure_error})
+            erasure_errors.append(preview_erasure_error)
+        if delivery_erasure_error:
+            pending_refs.append({'kind': 'delivery_session', 'id': f'{tenant_id}:{session_id}', 'error': delivery_erasure_error})
+            erasure_errors.append(delivery_erasure_error)
+        if project_erasure_error:
+            pending_refs.append({'kind': 'project_session_bindings', 'id': f'{tenant_id}:{session_id}', 'error': project_erasure_error})
+            erasure_errors.append(project_erasure_error)
+        last_err = ';'.join(erasure_errors)
 
         if not self._sandbox_provider.is_configured():
             for rid in tracked_recording_ids:
@@ -6344,7 +6398,7 @@ class MultiTenantPlatformRuntime:
                 raw_catalog = backend_skills.catalog()
             except (OSError, PermissionError):
                 raw_catalog = {}
-            # P2-03: Exact tool/profile dependency matching (respecting PG mode disabling present_files)
+            # P2-03: Exact tool/profile dependency matching (present_files backed by SQLite or PostgreSQL delivery store)
             available_skill_tools: set[str] = set()
             has_exec_profile = (
                 (not eff.enforced or eff.allows_sandbox_profile('exec'))
@@ -6363,9 +6417,7 @@ class MultiTenantPlatformRuntime:
             if has_exec_profile:
                 available_skill_tools.update(('sandbox_exec', 'sandbox_python'))
             if has_files_profile:
-                available_skill_tools.update(('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'))
-                if self._agent_postgres_dsn is None:
-                    available_skill_tools.add('present_files')
+                available_skill_tools.update(('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files'))
             for name, spec in sorted(raw_catalog.items()):
                 if permitted is not None and name not in permitted:
                     continue
@@ -9375,12 +9427,15 @@ class MultiTenantPlatformRuntime:
                                       self._session_control_lock(tenant, sid), authorize, delete=delete)
 
     @property
-    def project_store(self) -> SqliteProjectStore:
+    def project_store(self) -> ProjectStorePort:
         with self._project_store_lock:
             if self._closed:
                 raise RuntimeError('runtime-closed')
             if self._project_store is None:
-                self._project_store = SqliteProjectStore(self.data_dir / 'projects.sqlite')
+                if self._agent_postgres_dsn is not None:
+                    self._project_store = PostgresProjectStore(self._agent_postgres_dsn)
+                else:
+                    self._project_store = SqliteProjectStore(self.data_dir / 'projects.sqlite')
             return self._project_store
 
     def dispatch_project_request(
@@ -9877,11 +9932,23 @@ class MultiTenantPlatformRuntime:
             )
             return self._preview_share_service
 
+    def _get_postgres_delivery_store(self) -> PostgresDeliveryStore:
+        with self._delivery_store_lock:
+            if self._closed:
+                raise RuntimeError('runtime-closed')
+            if self._agent_postgres_dsn is None:
+                raise PermissionError('shared-delivery-store-unavailable')
+            if self._delivery_store is None:
+                self._delivery_store = PostgresDeliveryStore(self._agent_postgres_dsn)
+            return self._delivery_store
+
     def _delivery(self, caller, principal, tenant, sid):
-        # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured
+        # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured.
+        # Fail closed if VERONICA_SHARED_DELIVERY_DIR is set alongside PostgreSQL mode so PG persistence/erasure cannot be bypassed.
         shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
-        if self._agent_postgres_dsn is not None and not shared_del_dir:
-            raise PermissionError('shared-delivery-store-unavailable')
+        if self._agent_postgres_dsn is not None and shared_del_dir:
+            raise PermissionError('conflicting-delivery-storage-config')
+        pg_store = self._get_postgres_delivery_store() if self._agent_postgres_dsn is not None else None
 
         def authorize():
             policy = self._effective_tenant_rbac(tenant)
@@ -9893,7 +9960,7 @@ class MultiTenantPlatformRuntime:
                                               is_write=False, require_active_grant=True)
             return True
         root = Path(shared_del_dir) if shared_del_dir else self.data_dir
-        return ArtifactDelivery(root, (tenant, principal, sid), authorize, rules=self._delivery_rules)
+        return ArtifactDelivery(root, (tenant, principal, sid), authorize, rules=self._delivery_rules, pg_store=pg_store)
 
     def session_artifacts(self, caller, principal, tenant, sid, revision=None, action=None, asset_id=None):
         delivery = self._delivery(caller, principal, tenant, sid)
@@ -10000,8 +10067,6 @@ class MultiTenantPlatformRuntime:
         )
         if eff_sandbox_enabled:
             for td in builtin_sandbox_tool_definitions(self._delivery_limit):
-                if td.name == 'present_files' and self._agent_postgres_dsn is not None:
-                    continue
                 if eff_policy.enforced:
                     if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
                         continue
@@ -10086,7 +10151,7 @@ class MultiTenantPlatformRuntime:
         sid = _validate_identifier(session_id, 'session_id')
 
         delivery = None
-        if 'present_files' in seen_names and eff_sandbox_enabled and self._agent_postgres_dsn is None:
+        if 'present_files' in seen_names and eff_sandbox_enabled:
             work_order = _validate_identifier(payload.get('work_order_id'), 'work_order_id')
             delivery = self._delivery(caller_tenant_id, caller_principal_id, t_tenant, sid)
             rules = self._delivery_task_rules.get((t_tenant, sid, work_order), self._delivery_rules)
@@ -10122,7 +10187,7 @@ class MultiTenantPlatformRuntime:
 
             delivery.skill_check = check_skill
 
-        if eff_sandbox_enabled and self._agent_postgres_dsn is None:
+        if eff_sandbox_enabled:
             if delivery is None:
                 delivery = self._delivery(caller_tenant_id, caller_principal_id, t_tenant, sid)
             builtin('artifact_lookup', ['handle'], 'Resolve an exact artifact alias (a1 etc.) or revision. Use latest to list recent aliases.')
@@ -12499,6 +12564,14 @@ class MultiTenantPlatformRuntime:
         if proj_store is not None:
             try:
                 proj_store.close()
+            except Exception:
+                pass
+        with self._delivery_store_lock:
+            del_store = self._delivery_store
+            self._delivery_store = None
+        if del_store is not None:
+            try:
+                del_store.close()
             except Exception:
                 pass
         with self._capability_policy_lock:

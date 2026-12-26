@@ -55,6 +55,7 @@ from veronica.preview_formats import (
     detect_real_format,
     detect_real_format_from_header,
     extract_office_document_pages,
+    inspect_zip_office_file,
     read_delimited_window_streaming,
     search_stream_literal,
 )
@@ -596,6 +597,62 @@ class PreviewShareService:
                         total_shared_bytes += item_byte_len
                     finally:
                         sh.close()
+
+                    # Parity with inline path: streamed sandbox/storage files (> 64 KiB) whose
+                    # format-specific BP03R3 inspection requires full container/DOM validation
+                    # (OOXML, ODF, PDF, PNG, HTML/SVG/JSON within safe bounded limits) must run
+                    # full `detect_real_format` + `check_content_safety` before gating shares.
+                    full_inspect_cap = (
+                        HARD_MAX_INLINE_BYTES
+                        if fmt in ('html', 'svg', 'json')
+                        else min(policy.max_file_bytes, 16 * 1024 * 1024)
+                    )
+                    if (
+                        scan_outcome != 'failed'
+                        and item_byte_len > 0
+                        and item_byte_len <= full_inspect_cap
+                        and fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'image', 'html', 'svg', 'json')
+                    ):
+                        full_bytes = b''.join(
+                            self._preview.derived.read_verified_range(
+                                tenant_id=tenant_id,
+                                scope_id=share_scope,
+                                generation=share_gen,
+                                object_id=chunk_object_id,
+                                start=0,
+                                end=item_byte_len - 1,
+                            )
+                        )
+                        det = detect_real_format(
+                            snapshot.filename, full_bytes, declared_mime=snapshot.declared_mime
+                        )
+                        fmt = det.format
+                        fmt_rule = policy.rule_for(fmt)
+                        if not fmt_rule.allow_preview:
+                            raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
+                        scan_outcome, scan_reason, closure_digest = check_content_safety(
+                            full_bytes, fmt, subject=subject_tag
+                        )
+                        raw = full_bytes
+                    elif scan_outcome != 'failed' and fmt in OFFICE_FORMATS and item_byte_len > full_inspect_cap:
+                        import tempfile as _stf
+                        from pathlib import Path as _Path
+                        with _stf.TemporaryDirectory(prefix='veronica_share_zipchk_') as ztmp:
+                            tmp_zip = _Path(ztmp) / f'pkg.{fmt}'
+                            self._preview.derived.stream_verified_to_file(
+                                tenant_id=tenant_id,
+                                scope_id=share_scope,
+                                generation=share_gen,
+                                object_id=chunk_object_id,
+                                dest_path=tmp_zip,
+                                max_bytes=policy.max_file_bytes,
+                            )
+                            _, _, zip_err = inspect_zip_office_file(tmp_zip)
+                        if zip_err is not None:
+                            scan_outcome = 'failed'
+                            scan_reason = zip_err
+                            closure_digest = ''
+
                     if req.visibility in ('invited_principals', 'public_link'):
                         if scan_outcome != 'passed' or not det.safe_for_preview:
                             raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
@@ -701,7 +758,11 @@ class PreviewShareService:
                 capability_mode = getattr(self._preview.worker, 'capability_mode', 'minimal_local')
 
                 needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
-                if needs_conversion and snapshot.stream_handle is None:
+                use_inline_conversion = (
+                    snapshot.stream_handle is None
+                    or (bool(raw) and (fmt in OFFICE_FORMATS or item_byte_len <= HARD_MAX_INLINE_BYTES))
+                )
+                if needs_conversion and use_inline_conversion:
                     pptx_proj: Optional[Dict[str, Any]] = None
                     worker_max_pages = int(policy.max_pages)
                     if fmt == 'pptx':
@@ -840,8 +901,23 @@ class PreviewShareService:
                 inline_text: Optional[str] = None
                 truncated_rep = snapshot.truncated
                 if det.is_text:
-                    if item_byte_len <= HARD_MAX_INLINE_BYTES and snapshot.stream_handle is None:
-                        inline_text = raw.decode('utf-8-sig', errors='replace')
+                    if item_byte_len <= HARD_MAX_INLINE_BYTES and not snapshot.truncated:
+                        if raw or snapshot.stream_handle is None:
+                            inline_text = raw.decode('utf-8-sig', errors='replace')
+                        elif item_byte_len > 0:
+                            full_inline = b''.join(
+                                self._preview.derived.read_verified_range(
+                                    tenant_id=tenant_id,
+                                    scope_id=share_scope,
+                                    generation=share_gen,
+                                    object_id=chunk_object_id,
+                                    start=0,
+                                    end=item_byte_len - 1,
+                                )
+                            )
+                            inline_text = full_inline.decode('utf-8-sig', errors='replace')
+                        else:
+                            inline_text = ''
                     else:
                         if item_byte_len > 0:
                             def _sh_head(s: int, e: int) -> bytes:

@@ -30,7 +30,12 @@ import zipfile
 from veronica.adapters.preview_annotations_store import AnnotationConflictError
 from veronica.adapters.project_store import ProjectConflictError, SqliteProjectStore
 from veronica.artifact_delivery import ArtifactDelivery
-from veronica.preview_contract import TenantPreviewPolicy
+from veronica.preview_contract import (
+    PreviewSource,
+    SourceSnapshot,
+    StreamedSourceHandle,
+    TenantPreviewPolicy,
+)
 from veronica.preview_service import (
     PreviewForbiddenError,
     PreviewNotFoundError,
@@ -433,6 +438,85 @@ class Wave3FullRegressionTest(unittest.TestCase):
         )
         self.assertEqual(len(after_logs['items']), 0)
         self.assertGreaterEqual(after_logs['summary']['revoked_hit_count'], 1)
+
+    def test_streamed_pptx_over_64kib_public_share_parity(self) -> None:
+        """Streamed >64 KiB sandbox PPTX must achieve full BP03R3 inspection parity on public share."""
+        tenant = 'acme'
+        alice = 'alice'
+        admin = 'admin'
+        sess = 'sess-stream-pptx'
+
+        pol = TenantPreviewPolicy.default().to_dict()
+        pol['allow_external_share'] = True
+        pol['allow_public_link_share'] = True
+        pol['office_engine']['allow_office_present'] = True
+        self.preview.put_preview_policy(
+            tenant_id=tenant,
+            principal_id=admin,
+            payload={'expected_version': 0, 'reason': 'stream-pptx-share', 'policy': pol},
+        )
+
+        # Pad presentation.xml so the valid PPTX exceeds 64 KiB and triggers StreamedSourceHandle path.
+        padded_buf = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(_build_animated_deck_pptx()), 'r') as orig, zipfile.ZipFile(
+            padded_buf, 'w', compression=zipfile.ZIP_STORED
+        ) as out_zf:
+            for name in orig.namelist():
+                data = orig.read(name)
+                if name == 'ppt/presentation.xml':
+                    data = data + (b' ' * 80_000)
+                out_zf.writestr(name, data)
+        raw_pptx = padded_buf.getvalue()
+        self.assertGreater(len(raw_pptx), 65_536)
+        sha = hashlib.sha256(raw_pptx).hexdigest()
+        pptx_path = '/mnt/user-data/outputs/large_animated_deck.pptx'
+        src_dict = {'kind': 'sandbox_file', 'session_id': sess, 'path': pptx_path}
+
+        def _stream_resolver(*, tenant_id, principal_id, session_id, path, max_bytes):
+            return SourceSnapshot(
+                source=PreviewSource.from_payload(src_dict),
+                filename='large_animated_deck.pptx',
+                declared_mime=None,
+                byte_length=len(raw_pptx),
+                version_token=f'sbx:{sha[:32]}:{len(raw_pptx)}',
+                sha256=sha,
+                raw_bytes=None,
+                stream_handle=StreamedSourceHandle(
+                    total_bytes=len(raw_pptx),
+                    header_bytes=raw_pptx[:65536],
+                    stream_factory=lambda: iter([raw_pptx]),
+                ),
+                truncated=False,
+                supports_in_place_write=True,
+                immutable_source=False,
+            )
+
+        self.preview._sandbox_resolver = _stream_resolver
+        share_res = self.shares.create_share(
+            tenant_id=tenant,
+            principal_id=alice,
+            payload={
+                'session_id': sess,
+                'title': 'Streamed >64KiB PPTX Share',
+                'visibility': 'public_link',
+                'allow_download': False,
+                'ttl_seconds': 3600,
+                'items': [src_dict],
+            },
+        )
+        tok = share_res.get('share_token') or share_res['token']
+        pub_view = self.shares.get_public_share_view(token=tok)
+        item_id = pub_view['items'][0]['item_id']
+        pub_desc = self.shares.get_shared_item_descriptor(token=tok, item_id=item_id)
+        self.assertEqual(pub_desc['representation'].get('page_count'), 2)
+        self.assertTrue(pub_desc.get('pages_url_template'))
+        page_ct, page_body, _ = self.shares.get_shared_item_page(token=tok, item_id=item_id, page_index=1)
+        self.assertTrue(page_ct.startswith('application/json') or page_ct.startswith('image/'))
+        self.assertGreater(len(page_body), 0)
+        pub_scene = self.shares.get_shared_presentation_scene(token=tok, item_id=item_id)
+        self.assertEqual(pub_scene['slide_count'], 2)
+        self.assertEqual(pub_scene['slides'][0]['notes'], '')
+        self.assertNotIn('INTERNAL_HIDDEN_SLIDE_SECRET', json.dumps(pub_scene))
 
 
 if __name__ == '__main__':

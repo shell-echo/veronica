@@ -124,13 +124,16 @@ services:
       PREVIEW_WORKER_HOST: 0.0.0.0
       PREVIEW_WORKER_PORT: "8091"
       VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
+      VERONICA_WORKER_MAX_CONCURRENCY: "1"
+      VERONICA_WORKER_MAX_INPUT_BYTES: "268435456"
     read_only: true
     tmpfs:
-      - /tmp:size=512m,noexec,nosuid,nodev
+      - /tmp:size=1024m,noexec,nosuid,nodev
     cap_drop:
       - ALL
     pids_limit: 128
-    mem_limit: 1024m
+    # Container cgroup ceiling covers Python + tmpfs + single LibreOffice/Poppler subprocess
+    mem_limit: 2048m
     security_opt:
       - no-new-privileges:true
 

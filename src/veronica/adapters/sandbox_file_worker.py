@@ -70,6 +70,29 @@ def operate(req, root='/mnt/user-data'):
             return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
         before = version()
+        if op == 'read' and req.get('skip_sha256'):
+            # Fast O(page) streaming read bound to immutable `(dev, ino, size, mtime_ns, ctime_ns)`.
+            require(before is not None, 'not-found')
+            start = req.get('offset', 0)
+            require(start <= before[2], 'invalid-offset')
+            lim = req.get('limit', 2048)
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+            with os.fdopen(fd, 'rb') as handle:
+                info = os.fstat(fd)
+                require(stat.S_ISREG(info.st_mode) and before[:2] == (info.st_dev, info.st_ino), 'source-changed')
+                handle.seek(start)
+                page = handle.read(lim)
+            require(version() == before, 'source-changed')
+            end = start + len(page)
+            try:
+                text = None if req.get('binary') else page.decode()
+            except UnicodeDecodeError:
+                text = None
+            return dict(ok=True, path=path, size=before[2], total_size=before[2], sha256='',
+                        source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                        next_offset=end, eof=end == before[2], is_text=text is not None,
+                        content=text, content_base64=base64.b64encode(page).decode())
+
         old = b''
         if before is not None:
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)

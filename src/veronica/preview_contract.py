@@ -253,11 +253,13 @@ DEFAULT_TRANSPORT_BY_FORMAT: Mapping[str, str] = {
 }
 
 # Hard safety ceilings (cannot be exceeded by tenant or app policy overrides)
-HARD_MAX_FILE_BYTES = 512 * 1024 * 1024        # 512 MiB for streamed/chunked sources
+HARD_MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024   # 4 GiB for streamed/chunked sources
 HARD_MAX_INLINE_BYTES = 2 * 1024 * 1024        # 2 MiB inline text cap
 HARD_MAX_EDIT_BYTES = 4 * 1024 * 1024          # 4 MiB text/source edit payload cap
 HARD_MAX_OFFICE_EDIT_BYTES = 50 * 1024 * 1024  # 50 MiB Boundary-4 Office binary writeback cap
-HARD_MAX_PAGES = 500
+HARD_MAX_PAGES = 5000
+HARD_MAX_RENDER_WINDOW_PAGES = 16
+DEFAULT_RENDER_WINDOW_PAGES = 4
 HARD_MAX_SHEETS = 64
 HARD_MAX_SHEET_ROWS = 50_000
 HARD_MAX_SHEET_COLS = 256
@@ -266,6 +268,25 @@ MAX_REASON_LEN = 240
 DEFAULT_MAX_FILE_BYTES = 64 * 1024 * 1024      # 64 MiB default per-file cap
 DEFAULT_MAX_EDIT_BYTES = 1 * 1024 * 1024       # 1 MiB default edit cap
 DEFAULT_MAX_PAGES = 100
+DEFAULT_MAX_SHARE_TOTAL_BYTES = 256 * 1024 * 1024  # 256 MiB default per-share total bytes cap
+
+STORAGE_BACKINGS: Tuple[str, ...] = (
+    'chunked_store',
+    'live_pinned_range',
+)
+
+RENDER_MODES: Tuple[str, ...] = (
+    'inline',
+    'windowed',
+    'stream_only',
+    'minimal',
+)
+
+DIGEST_KINDS: Tuple[str, ...] = (
+    'scoped_content_digest',
+    'scoped_version_validator',
+    'unavailable',
+)
 
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
 _SAFE_BUCKET_RE = re.compile(r'^[a-z0-9][a-z0-9._-]{1,62}\Z')
@@ -1086,6 +1107,11 @@ class TenantPreviewPolicy:
     allow_share_download: bool = False
     max_share_ttl_seconds: int = DEFAULT_MAX_SHARE_TTL_SECONDS
     max_active_shares_per_tenant: int = DEFAULT_MAX_ACTIVE_SHARES
+    max_share_total_bytes: int = DEFAULT_MAX_SHARE_TOTAL_BYTES
+    pdf_render_window_size: int = DEFAULT_RENDER_WINDOW_PAGES
+    # Reserved fail-closed governance switches (deferred until upstream opaque-transfer/ref ADRs)
+    enable_live_range_passthrough: bool = False
+    allow_share_pinned_ref: bool = False
     office_engine: OfficeEngineConfig = field(default_factory=OfficeEngineConfig.default)
     formats: Mapping[str, FormatPolicyRule] = field(default_factory=_default_format_rules)
 
@@ -1103,6 +1129,10 @@ class TenantPreviewPolicy:
             'allow_share_download': self.allow_share_download,
             'max_share_ttl_seconds': self.max_share_ttl_seconds,
             'max_active_shares_per_tenant': self.max_active_shares_per_tenant,
+            'max_share_total_bytes': self.max_share_total_bytes,
+            'pdf_render_window_size': self.pdf_render_window_size,
+            'enable_live_range_passthrough': self.enable_live_range_passthrough,
+            'allow_share_pinned_ref': self.allow_share_pinned_ref,
             'office_engine': self.office_engine.to_dict(),
             'formats': {k: self.formats[k].to_dict() for k in PREVIEW_FORMATS if k in self.formats},
         }
@@ -1184,6 +1214,31 @@ class TenantPreviewPolicy:
             HARD_MAX_ACTIVE_SHARES,
             'max_active_shares_per_tenant',
         )
+        max_share_total_bytes = _require_int_range(
+            payload.get('max_share_total_bytes', seed.max_share_total_bytes),
+            1024,
+            HARD_MAX_FILE_BYTES,
+            'max_share_total_bytes',
+        )
+        pdf_render_window_size = _require_int_range(
+            payload.get('pdf_render_window_size', seed.pdf_render_window_size),
+            1,
+            HARD_MAX_RENDER_WINDOW_PAGES,
+            'pdf_render_window_size',
+        )
+        enable_live_range_passthrough = _require_bool(
+            payload.get('enable_live_range_passthrough', seed.enable_live_range_passthrough),
+            'enable_live_range_passthrough',
+        )
+        allow_share_pinned_ref = _require_bool(
+            payload.get('allow_share_pinned_ref', seed.allow_share_pinned_ref),
+            'allow_share_pinned_ref',
+        )
+        # Keep deferred high-risk capabilities fail-closed in this architecture phase
+        if enable_live_range_passthrough:
+            raise PreviewContractError('preview-live-range-passthrough-not-enabled')
+        if allow_share_pinned_ref:
+            raise PreviewContractError('preview-share-pinned-ref-not-enabled')
 
         office_engine = OfficeEngineConfig.from_payload(
             payload.get('office_engine'),
@@ -1212,6 +1267,10 @@ class TenantPreviewPolicy:
             allow_share_download=allow_share_download,
             max_share_ttl_seconds=max_share_ttl_seconds,
             max_active_shares_per_tenant=max_active_shares_per_tenant,
+            max_share_total_bytes=max_share_total_bytes,
+            pdf_render_window_size=pdf_render_window_size,
+            enable_live_range_passthrough=enable_live_range_passthrough,
+            allow_share_pinned_ref=allow_share_pinned_ref,
             office_engine=office_engine,
             formats=rules,
         )
@@ -1409,6 +1468,27 @@ class StorageConnectionSpec:
 # ── Narrow Application Ports ─────────────────────────────────────────────────
 
 @dataclass(frozen=True)
+class StreamedSourceHandle:
+    """Lazy, closeable byte-stream handle avoiding full-file materialization in memory."""
+
+    total_bytes: Optional[int]
+    header_bytes: bytes
+    stream_factory: Any  # Callable[[], Iterator[bytes]]
+    verify_after_eof: Optional[Any] = None  # Callable[[], None]
+    close_fn: Optional[Any] = None          # Callable[[], None]
+
+    def open_stream(self) -> Iterator[bytes]:
+        return self.stream_factory()
+
+    def close(self) -> None:
+        if callable(self.close_fn):
+            try:
+                self.close_fn()
+            except Exception:
+                pass
+
+
+@dataclass(frozen=True)
 class SourceSnapshot:
     """Consistent immutable snapshot bound to an exact source version."""
 
@@ -1420,10 +1500,66 @@ class SourceSnapshot:
     sha256: str
     raw_bytes: Optional[bytes] = None
     chunk_object_id: Optional[str] = None
+    stream_handle: Optional[StreamedSourceHandle] = None
     truncated: bool = False
     supports_in_place_write: bool = False
     immutable_source: bool = False
     metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+def authorize_representation_access(
+    *,
+    action: str,
+    fmt: str,
+    scan_outcome: str,
+    truncated: bool,
+    allowed_actions: Mapping[str, Any],
+    allow_raw_pdf_inline: bool = False,
+) -> Tuple[bool, Optional[str]]:
+    """Single authoritative representation access gate aligned with BP03R3 ADR-002/004.
+
+    Ensures `unresolved` never silently escalates to interpreted text/JSON/CSV/interactive HTML
+    or public/invited external sharing, while keeping already-confirmed `failed` denials sticky.
+    """
+    if scan_outcome == 'failed':
+        return False, 'bp03r3-failed'
+    if action == 'download':
+        if not allowed_actions.get('download'):
+            return False, 'preview-download-forbidden'
+        if truncated:
+            return False, 'preview-truncated-download-forbidden'
+        return True, None
+    if action == 'edit_source':
+        if truncated or not allowed_actions.get('render'):
+            return False, 'preview-edit-source-forbidden'
+        if not (
+            allowed_actions.get('edit_in_place')
+            or allowed_actions.get('save_as_new_revision')
+            or allowed_actions.get('save_as_copy')
+        ):
+            return False, 'preview-edit-source-forbidden'
+        if scan_outcome != 'passed' and fmt not in ('html', 'svg'):
+            return False, 'preview-edit-source-scan-unresolved'
+        return True, None
+    if not allowed_actions.get('render'):
+        return False, 'preview-render-forbidden'
+    if action in ('text_window', 'search'):
+        if fmt not in ('code', 'text', 'markdown', 'html', 'svg', 'json', 'yaml', 'csv', 'tsv'):
+            return False, 'preview-window-unsupported-format'
+        if fmt in ('code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv') and scan_outcome != 'passed':
+            return False, 'preview-window-scan-unresolved'
+        return True, None
+    if action == 'raw_inline':
+        if fmt == 'pdf':
+            if not (allow_raw_pdf_inline and scan_outcome == 'passed'):
+                return False, 'preview-raw-pdf-inline-forbidden'
+            return True, None
+        if fmt in ('code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv') and scan_outcome != 'passed':
+            return False, 'preview-inline-scan-unresolved'
+        return True, None
+    if action in ('page', 'sheet', 'poster'):
+        return True, None
+    return False, f'preview-unknown-action:{action}'
 
 
 @runtime_checkable

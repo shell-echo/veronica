@@ -69,6 +69,7 @@ import {
 import { resolvePreviewRenderer } from '@/lib/preview/registry';
 import {
   JsonYamlTreeViewer,
+  LargeTextWindowViewer,
   LineDiffPreview,
   OfficeEngineFrame,
   ProDocumentReader,
@@ -227,8 +228,9 @@ export function PreviewHost({
     fmt === 'yaml' ||
     fmt === 'csv' ||
     fmt === 'tsv';
+  const isStreamingDelimited = (fmt === 'csv' || fmt === 'tsv') && Boolean(descriptor.sheets_url_template);
   const defaultViewMode: 'preview' | 'source' =
-    hasTextSource && (!hasRichView || rep.truncated) ? 'source' : 'preview';
+    isStreamingDelimited ? 'preview' : hasTextSource && (!hasRichView || rep.truncated) ? 'source' : 'preview';
 
   const [viewMode, setViewMode] = useState<'preview' | 'split' | 'source'>(defaultViewMode);
   const [editing, setEditing] = useState(false);
@@ -275,6 +277,8 @@ export function PreviewHost({
   const [showMdToc, setShowMdToc] = useState(false);
   const [activeSheetIdx, setActiveSheetIdx] = useState(0);
   const [sheetOffset, setSheetOffset] = useState(0);
+  const [sheetRetryNonce, setSheetRetryNonce] = useState(0);
+  const sheetOffsetStackRef = useRef<number[]>([]);
   const [sheetData, setSheetData] = useState<SheetPagePayload | null>(null);
   const [sheetLoading, setSheetLoading] = useState(false);
   const [tableFilter, setTableFilter] = useState('');
@@ -352,6 +356,8 @@ export function PreviewHost({
     setShowDiff(false);
     setActiveSheetIdx(0);
     setSheetOffset(0);
+    setSheetRetryNonce(0);
+    sheetOffsetStackRef.current = [];
     setTableFilter('');
     setSortCol(null);
     setSelectedCell(null);
@@ -373,6 +379,7 @@ export function PreviewHost({
     if (scopeChanged) {
       prevSheetScopeRef.current = scopeKey;
       sheetCacheRef.current.clear();
+      sheetOffsetStackRef.current = [];
       // P1-F: Clear stale sheet data immediately on cross-document / version switch!
       setSheetData(null);
     }
@@ -384,7 +391,7 @@ export function PreviewHost({
 
     const cacheKey = `${activeSheetIdx}:${sheetOffset}`;
     const cached = sheetCacheRef.current.get(cacheKey);
-    if (cached) {
+    if (cached && !(cached.rows.length === 0 && cached.has_more)) {
       setSheetData(cached);
       setSheetLoading(false);
       return;
@@ -400,7 +407,10 @@ export function PreviewHost({
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {
-          sheetCacheRef.current.set(cacheKey, res.data);
+          // Never cache empty budget-limited deep-jump responses so user can resume at the same offset (P1-19)
+          if (!(res.data.rows.length === 0 && res.data.has_more)) {
+            sheetCacheRef.current.set(cacheKey, res.data);
+          }
           setSheetData(res.data);
         } else {
           setSheetData(null);
@@ -413,7 +423,7 @@ export function PreviewHost({
     return () => {
       cancelled = true;
     };
-  }, [scopeKey, descriptor.descriptor_id, descriptor.sheets_url_template, activeSheetIdx, sheetOffset, fmt, selection.allowRender]);
+  }, [scopeKey, descriptor.descriptor_id, descriptor.sheets_url_template, activeSheetIdx, sheetOffset, sheetRetryNonce, fmt, selection.allowRender]);
 
   // Manage local non-interactive image/svg+xml Blob URL so SVG gets full ProImageViewer pinch/pan/rotate
   // while remaining strictly script-free and network-free per W3C SVG-as-Image security model.
@@ -980,7 +990,7 @@ export function PreviewHost({
 
         <div className="flex max-w-full flex-wrap items-center gap-1">
           {/* Mode Switcher: Preview / Split (Markdown) / Source */}
-          {hasRichView && !rep.truncated && (
+          {hasRichView && (!rep.truncated || isStreamingDelimited) && (
             <div className="inline-flex items-center rounded-md border bg-background p-0.5">
               <button
                 type="button"
@@ -1332,6 +1342,23 @@ export function PreviewHost({
           onFallbackToPages={
             descriptor.allow_fallback_to_pages !== false ? () => setPreferOfficeEngine(false) : undefined
           }
+        />
+      ) : isTextSourceFormat &&
+        !editing &&
+        (rep.truncated || rep.byte_length > 2 * 1024 * 1024) &&
+        descriptor.text_window_url &&
+        fmt !== 'csv' &&
+        fmt !== 'tsv' ? (
+        <LargeTextWindowViewer
+          key={scopeKey}
+          windowUrl={descriptor.text_window_url}
+          searchUrl={descriptor.search_url}
+          totalBytes={rep.byte_length}
+          csrfToken={csrfToken}
+          scopeKey={scopeKey}
+          zh={zh}
+          structureValidated={descriptor.structure_validated}
+          degradedReason={descriptor.degraded_reason}
         />
       ) : fmt === 'markdown' && viewMode === 'split' && editing ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
@@ -1944,6 +1971,8 @@ export function PreviewHost({
                   onClick={() => {
                     setActiveSheetIdx(idx);
                     setSheetOffset(0);
+                    setSheetRetryNonce(0);
+                    sheetOffsetStackRef.current = [];
                     setSortCol(null);
                     setSelectedCell(null);
                   }}
@@ -1978,29 +2007,65 @@ export function PreviewHost({
                   </span>
                 </div>
               )}
-              {sheetData && sheetData.total_rows > sheetData.limit && (
-                <div className="flex items-center gap-1">
+              {sheetData && (sheetOffset > 0 || sheetData.total_rows > sheetData.limit || sheetData.has_more) && (
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    {sheetData.total_rows_exact === false
+                      ? zh
+                        ? `已索引 ${sheetData.total_rows}+ 行`
+                        : `Indexed ${sheetData.total_rows}+ rows`
+                      : zh
+                        ? `共 ${sheetData.total_rows} 行`
+                        : `${sheetData.total_rows} rows`}
+                  </span>
                   <Button
                     type="button"
                     variant="outline"
                     size="xs"
                     className="h-5 px-1.5"
-                    disabled={sheetOffset === 0}
-                    onClick={() => setSheetOffset((o) => Math.max(0, o - sheetData.limit))}
+                    disabled={sheetOffset === 0 || sheetLoading}
+                    onClick={() => {
+                      const prev = sheetOffsetStackRef.current.pop();
+                      setSheetOffset(prev !== undefined ? prev : Math.max(0, sheetOffset - sheetData.limit));
+                    }}
                   >
                     <ChevronLeft className="size-3" />
                   </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-5 px-1.5"
-                    disabled={sheetOffset + sheetData.limit >= sheetData.total_rows}
-                    onClick={() => setSheetOffset((o) => o + sheetData.limit)}
-                  >
-                    <ChevronRight className="size-3" />
-                  </Button>
+                  {sheetData.rows.length === 0 && sheetData.has_more ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-5 px-2 text-[10px]"
+                      disabled={sheetLoading}
+                      onClick={() => setSheetRetryNonce((n) => n + 1)}
+                    >
+                      {zh ? '继续扫描该页' : 'Continue scan'}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-5 px-1.5"
+                      disabled={sheetLoading || (sheetData.has_more ? sheetData.rows.length === 0 : sheetOffset + sheetData.rows.length >= sheetData.total_rows)}
+                      onClick={() => {
+                        const nextOff = sheetData.next_offset ?? (sheetOffset + sheetData.rows.length);
+                        if (nextOff > sheetOffset) {
+                          sheetOffsetStackRef.current.push(sheetOffset);
+                          setSheetOffset(nextOff);
+                        }
+                      }}
+                    >
+                      <ChevronRight className="size-3" />
+                    </Button>
+                  )}
                 </div>
+              )}
+              {sheetData?.record_too_large && (
+                <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                  {zh ? '存在超长记录，已截断显示' : 'Oversized record truncated'}
+                </span>
               )}
             </div>
           </div>
@@ -2022,6 +2087,7 @@ export function PreviewHost({
           byteLength={rep.byte_length}
           mediaMetadata={rep.media_metadata}
           scopeKey={scopeKey}
+          expectedEtag={rep.etag}
           zh={zh}
         />
       ) : fmt === 'pdf' || fmt === 'docx' || fmt === 'pptx' || fmt === 'odt' || fmt === 'odp' ? (
@@ -2044,7 +2110,13 @@ export function PreviewHost({
           <div className="space-y-0.5">
             <div className="font-mono text-xs font-medium text-foreground">{descriptor.filename}</div>
             <div className="font-mono text-[10.5px] text-muted-foreground">
-              {rep.mime_type} · {formatByteSize(rep.byte_length)} · sha256:{rep.content_digest.slice(0, 12)}
+              {rep.mime_type} · {formatByteSize(rep.byte_length)} ·{' '}
+              {descriptor.digest_kind === 'scoped_content_digest'
+                ? 'scoped-digest'
+                : descriptor.digest_kind === 'scoped_version_validator'
+                  ? 'version-validator'
+                  : 'digest'}
+              :{rep.content_digest.slice(0, 12)}
             </div>
             <div className="text-[11px] text-muted-foreground">
               {zh ? '二进制文件不支持直接预览，仅提供受权下载。' : 'Binary format cannot be previewed inline.'}

@@ -16,7 +16,40 @@ export const dynamic = 'force-dynamic';
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 const MAX_PROXY_BODY_BYTES = 1024 * 1024;
-const MAX_PREVIEW_EDIT_BODY_BYTES = 2 * 1024 * 1024;
+const MAX_PREVIEW_EDIT_BODY_BYTES = 6 * 1024 * 1024;
+const MAX_PREVIEW_EDIT_PLAIN_BYTES = 4 * 1024 * 1024;
+const MAX_PREVIEW_SEARCH_BODY_BYTES = 8 * 1024;
+
+async function readBoundedRequestText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false }> {
+  const clHeader = request.headers.get('content-length');
+  if (clHeader && /^\d+$/.test(clHeader.trim()) && Number(clHeader.trim()) > maxBytes) {
+    return { ok: false };
+  }
+  if (!request.body) return { ok: true, text: '' };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return { ok: true, text: Buffer.concat(chunks, total).toString('utf8') };
+}
 const SAFE_HEADER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SAFE_IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
 const SAFE_IF_MATCH_RE = /^(?:\*|(?:(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}"(?:\s*,\s*(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}")*)|[A-Za-z0-9._:~+=-]{4,256})$/;
@@ -67,14 +100,31 @@ async function handle(request: Request, context: RouteContext) {
     segments[0] === 'preview' &&
     segments[1] === 'descriptors' &&
     (segments[3] === 'edit' || segments[3] === 'save-as');
-  const maxBodyBytes = isPreviewEditRoute ? MAX_PREVIEW_EDIT_BODY_BYTES : MAX_PROXY_BODY_BYTES;
+  const isPreviewSearchRoute =
+    method === 'POST' &&
+    segments.length === 4 &&
+    segments[0] === 'preview' &&
+    segments[1] === 'descriptors' &&
+    segments[3] === 'search';
+  const maxBodyBytes = isPreviewEditRoute
+    ? MAX_PREVIEW_EDIT_BODY_BYTES
+    : isPreviewSearchRoute
+      ? MAX_PREVIEW_SEARCH_BODY_BYTES
+      : MAX_PROXY_BODY_BYTES;
   let body: unknown = undefined;
+  const reqCt = (request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (!['GET', 'HEAD'].includes(method)) {
-    const rawText = await request.text();
-    if (Buffer.byteLength(rawText, 'utf8') > maxBodyBytes) {
+    const readRes = await readBoundedRequestText(request, reqCt === 'text/plain' && isPreviewEditRoute ? MAX_PREVIEW_EDIT_PLAIN_BYTES : maxBodyBytes);
+    if (!readRes.ok) {
       return Response.json({ error: 'request-body-too-large' }, { status: 413 });
     }
-    if (rawText.trim()) {
+    const rawText = readRes.text;
+    if (reqCt === 'text/plain' && isPreviewEditRoute && segments[3] === 'edit') {
+      body = {
+        save_mode: request.headers.get('x-veronica-save-mode')?.trim() || 'in_place_overwrite',
+        content_utf8: rawText,
+      };
+    } else if (rawText.trim()) {
       try {
         body = JSON.parse(rawText);
       } catch {
@@ -133,7 +183,7 @@ async function handle(request: Request, context: RouteContext) {
     (method === 'GET' || method === 'HEAD') &&
     segments[0] === 'preview' &&
     segments[1] === 'descriptors' &&
-    ((segments.length === 4 && (segments[3] === 'content' || segments[3] === 'poster')) ||
+    ((segments.length === 4 && (segments[3] === 'content' || segments[3] === 'poster' || segments[3] === 'edit-source')) ||
       (segments.length === 5 && segments[3] === 'pages'));
 
   const isBinaryComputerAsset =
@@ -218,6 +268,7 @@ async function handle(request: Request, context: RouteContext) {
         'accept-ranges',
         'etag',
         'content-disposition',
+        'x-veronica-version-token',
       ]) {
         const val = upstreamRes.headers.get(hName);
         if (val && !/[\r\n]/.test(val)) outHeaders.set(hName, val);

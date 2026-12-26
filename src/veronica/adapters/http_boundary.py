@@ -507,8 +507,15 @@ class MultiTenantAsgiAdapter:
             if res is not None:
                 if res.stream is not None and method != 'HEAD':
                     if not allow_streaming:
+                        max_buf = 8 * 1024 * 1024
+                        buf = bytearray()
                         try:
-                            collected = b''.join(res.stream.chunks) if res.stream.chunks is not None else b''
+                            if res.stream.chunks is not None:
+                                for piece in res.stream.chunks:
+                                    buf.extend(piece)
+                                    if len(buf) > max_buf:
+                                        return HttpAdapterResponse.json_response(413, {'error': 'non-streaming-response-too-large'})
+                            collected = bytes(buf)
                         finally:
                             res.stream.close()
                         return HttpAdapterResponse(
@@ -568,8 +575,15 @@ class MultiTenantAsgiAdapter:
             if res is not None:
                 if res.stream is not None and method != 'HEAD':
                     if not allow_streaming:
+                        max_buf = 8 * 1024 * 1024
+                        buf = bytearray()
                         try:
-                            collected = b''.join(res.stream.chunks) if res.stream.chunks is not None else b''
+                            if res.stream.chunks is not None:
+                                for piece in res.stream.chunks:
+                                    buf.extend(piece)
+                                    if len(buf) > max_buf:
+                                        return HttpAdapterResponse.json_response(413, {'error': 'non-streaming-response-too-large'})
+                            collected = bytes(buf)
                         finally:
                             res.stream.close()
                         return HttpAdapterResponse(
@@ -2848,6 +2862,9 @@ class MultiTenantAsgiAdapter:
             if resp._range_stream is not None:
                 r_stream = resp._range_stream
                 chunk_iter = r_stream.chunks
+                disconnected = False
+                recv_task: Optional[asyncio.Task[Mapping[str, Any]]] = None
+                next_task: Optional[asyncio.Task[Optional[bytes]]] = None
                 try:
                     await send({
                         'type': 'http.response.start',
@@ -2855,6 +2872,8 @@ class MultiTenantAsgiAdapter:
                         'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in resp.headers],
                     })
                     if chunk_iter is not None:
+                        recv_task = asyncio.create_task(receive())
+
                         def _next_chunk() -> Optional[bytes]:
                             try:
                                 return next(chunk_iter)
@@ -2862,7 +2881,42 @@ class MultiTenantAsgiAdapter:
                                 return None
 
                         while True:
-                            chunk = await asyncio.to_thread(_next_chunk)
+                            next_task = asyncio.create_task(asyncio.to_thread(_next_chunk))
+                            done, _ = await asyncio.wait(
+                                {recv_task, next_task},
+                                return_when=asyncio.FIRST_COMPLETED,
+                            )
+                            if recv_task in done:
+                                try:
+                                    ev = recv_task.result()
+                                except Exception:
+                                    ev = {'type': 'http.disconnect'}
+                                if ev.get('type') == 'http.disconnect':
+                                    disconnected = True
+                                    # Immediately revoke/close lease even while `_next_chunk` thread is blocked (P1-15)
+                                    await asyncio.to_thread(r_stream.close)
+                                    break
+                                recv_task = asyncio.create_task(receive())
+                                if next_task not in done:
+                                    # Continue racing the in-flight chunk read against future disconnects
+                                    while True:
+                                        d2, _ = await asyncio.wait({recv_task, next_task}, return_when=asyncio.FIRST_COMPLETED)
+                                        if recv_task in d2:
+                                            try:
+                                                ev2 = recv_task.result()
+                                            except Exception:
+                                                ev2 = {'type': 'http.disconnect'}
+                                            if ev2.get('type') == 'http.disconnect':
+                                                disconnected = True
+                                                await asyncio.to_thread(r_stream.close)
+                                                break
+                                            recv_task = asyncio.create_task(receive())
+                                        if next_task in d2:
+                                            break
+                                    if disconnected:
+                                        break
+                            chunk = next_task.result()
+                            next_task = None
                             if chunk is None:
                                 break
                             await send({
@@ -2870,17 +2924,26 @@ class MultiTenantAsgiAdapter:
                                 'body': chunk,
                                 'more_body': True,
                             })
-                    await send({
-                        'type': 'http.response.body',
-                        'body': b'',
-                        'more_body': False,
-                    })
+                    if not disconnected:
+                        await send({
+                            'type': 'http.response.body',
+                            'body': b'',
+                            'more_body': False,
+                        })
                 except Exception:
                     self._metrics.record_response(500)
                     # P1-13: Re-raise mid-stream failure so ASGI server aborts connection rather than sending clean EOF
                     raise
                 finally:
+                    if recv_task is not None and not recv_task.done():
+                        recv_task.cancel()
+                        try:
+                            await recv_task
+                        except BaseException:
+                            pass
                     await asyncio.to_thread(r_stream.close)
+                    if next_task is not None and not next_task.done():
+                        next_task.cancel()
                 return
             if resp._file_range is not None:
                 abs_path, r_start, r_end = resp._file_range

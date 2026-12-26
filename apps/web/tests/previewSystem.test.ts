@@ -549,3 +549,102 @@ test('Office engine contract, isolation tier, present action, and origin fail-cl
     PreviewContractValidationError,
   );
 });
+
+test('large-file optional descriptor fields parse validly and reject invalid values fail-closed', () => {
+  const desc = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'huge.log',
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'text',
+        mime_type: 'text/plain; charset=utf-8',
+        isolation_tier: 'trusted_ui',
+        byte_length: 120 * 1024 * 1024,
+        truncated: true,
+        page_count: 120,
+      },
+      allowed_actions: {
+        read: true,
+        probe: true,
+        convert: false,
+        render: true,
+        edit_in_place: false,
+        save_as_new_revision: false,
+        save_as_copy: false,
+        download: true,
+        interactive_html: false,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: [],
+        max_edit_bytes: 0,
+        requires_cas: true,
+        version_token: 'sbx:1234567890abcdef',
+        readonly_reason: 'truncated-preview-readonly',
+      },
+      text_window_url: '/api/tenant/preview/descriptors/pdesc_1234567890/text-window',
+      search_url: '/api/tenant/preview/descriptors/pdesc_1234567890/search',
+      edit_source_url: null,
+      storage_backing: 'chunked_store',
+      render_mode: 'windowed',
+      digest_kind: 'scoped_content_digest',
+      supports_page_thumbnails: true,
+      page_sizes: [
+        { page: 1, width_pt: 612, height_pt: 792 },
+        { page: 2, width_pt: 792, height_pt: 612 },
+      ],
+      edit_limits: {
+        max_source_bytes: 4 * 1024 * 1024,
+        max_output_bytes: 4 * 1024 * 1024,
+        max_uncompressed_bytes: 64 * 1024 * 1024,
+        max_patch_bytes: 2 * 1024 * 1024,
+        save_mode_limits: { in_place_overwrite: 4 * 1024 * 1024 },
+      },
+      structure_validated: false,
+    }),
+  );
+  assert.equal(desc.storage_backing, 'chunked_store');
+  assert.equal(desc.render_mode, 'windowed');
+  assert.equal(desc.digest_kind, 'scoped_content_digest');
+  assert.equal(desc.supports_page_thumbnails, true);
+  assert.equal(desc.page_sizes?.length, 2);
+  assert.equal(desc.structure_validated, false);
+
+  // Non-JSON descriptors emitting structure_validated: null are accepted (P0-01)
+  const nullSv = parsePreviewDescriptor(validDescriptor({ structure_validated: null }));
+  assert.equal(nullSv.structure_validated, undefined);
+
+  // External text_window_url and protocol-relative // URLs rejected fail-closed
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ text_window_url: 'https://evil.example/win' })),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ text_window_url: '//evil.example/win' })),
+    PreviewContractValidationError,
+  );
+  // Non-string array storage_backing rejected (P2-03)
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ storage_backing: ['chunked_store'] })),
+    PreviewContractValidationError,
+  );
+  // Unknown storage_backing rejected
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ storage_backing: 'raw_disk' })),
+    PreviewContractValidationError,
+  );
+  // Unknown render_mode rejected
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ render_mode: 'magic' })),
+    PreviewContractValidationError,
+  );
+  // Missing or invalid page number in page_sizes rejected (P2-03)
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ page_sizes: [{ page: 0, width_pt: 612, height_pt: 792 }] })),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () => parsePreviewDescriptor(validDescriptor({ page_sizes: [{ width_pt: 612, height_pt: 792 }] })),
+    PreviewContractValidationError,
+  );
+});

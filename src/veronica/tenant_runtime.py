@@ -80,8 +80,10 @@ from veronica.adapters.openai_gateway_boundary import (
     parse_openai_responses_request,
 )
 from veronica.adapters.sandbox_boundary import (
+    MAX_CHUNKED_FILE_WRITE_BYTES,
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
+    MAX_INTERNAL_STAGE_WRITE_BYTES,
     MAX_PREVIEW_FILE_READ_BYTES,
     SandboxBoundaryError,
     SandboxLiveModeUpdatePort,
@@ -9516,6 +9518,89 @@ class MultiTenantPlatformRuntime:
                 return requested_app_id
 
             def _resolve_sandbox(*, tenant_id: str, principal_id: str, session_id: str, path: str, max_bytes: int) -> dict:
+                # For large sandbox files (> 1 MiB) use range streaming handle if provider supports it
+                stat_fn = getattr(self._sandbox_provider, 'stat_workspace_file', None)
+                range_fn = getattr(self._sandbox_provider, 'read_workspace_file_range', None)
+                if callable(stat_fn) and callable(range_fn):
+                    t_tenant, sid = self._require_session_for_sandbox(
+                        tenant_id, principal_id, tenant_id, session_id,
+                        is_write=False, require_active_grant=False,
+                        sandbox_permission='sandbox:use', required_profile='files',
+                    )
+                    norm_p = normalize_sandbox_workspace_path(path)
+                    ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+                    try:
+                        st = stat_fn(ws_id, norm_p)
+                        f_size = int(st.get('size') or 0)
+                        if f_size > max_bytes:
+                            raise ValueError('preview-file-exceeds-policy-limit')
+                        if f_size > MAX_PREVIEW_FILE_READ_BYTES:
+                            from veronica.preview_contract import (
+                                PreviewSource as _PS,
+                                SourceSnapshot as _Snap,
+                                StreamedSourceHandle as _SSH,
+                            )
+                            exp_id = {
+                                'dev': int(st['dev']),
+                                'ino': int(st['ino']),
+                                'size': f_size,
+                                'mtime_ns': int(st['mtime_ns']),
+                                'ctime_ns': int(st['ctime_ns']),
+                            }
+                            head_res = range_fn(
+                                ws_id, norm_p, offset=0, length=min(65536, f_size), expected_identity=exp_id
+                            )
+                            head = bytes(head_res['data'])
+                            pre_vt = f"sbxfs:{st['dev']}:{st['ino']}:{st['mtime_ns']}:{st['ctime_ns']}:{f_size}"
+
+                            def _iter_sbx() -> Iterator[bytes]:
+                                off = 0
+                                while off < f_size:
+                                    r_res = range_fn(
+                                        ws_id, norm_p, offset=off, length=min(160 * 1024, f_size - off),
+                                        expected_identity=exp_id,
+                                    )
+                                    chunk = bytes(r_res['data'])
+                                    if not chunk:
+                                        break
+                                    off += len(chunk)
+                                    yield chunk
+                                if off != f_size:
+                                    raise ValueError('source_changed')
+
+                            def _verify_sbx_eof() -> None:
+                                st_eof = stat_fn(ws_id, norm_p)
+                                if (
+                                    not st_eof.get('exists')
+                                    or int(st_eof.get('dev', -1)) != exp_id['dev']
+                                    or int(st_eof.get('ino', -1)) != exp_id['ino']
+                                    or int(st_eof.get('size', -1)) != exp_id['size']
+                                    or int(st_eof.get('mtime_ns', -1)) != exp_id['mtime_ns']
+                                    or int(st_eof.get('ctime_ns', -1)) != exp_id['ctime_ns']
+                                ):
+                                    raise ValueError('source_changed')
+
+                            return _Snap(
+                                source=_PS(kind='sandbox_file', session_id=session_id, path=norm_p),
+                                filename=PurePosixPath(norm_p).name,
+                                declared_mime=None,
+                                byte_length=f_size,
+                                version_token=pre_vt,
+                                sha256='',
+                                raw_bytes=None,
+                                stream_handle=_SSH(
+                                    total_bytes=f_size,
+                                    header_bytes=head,
+                                    stream_factory=_iter_sbx,
+                                    verify_after_eof=_verify_sbx_eof,
+                                ),
+                                truncated=False,
+                                supports_in_place_write=(f_size <= MAX_CHUNKED_FILE_WRITE_BYTES),
+                                immutable_source=False,
+                                metadata={'path': norm_p, 'streamed': True},
+                            )
+                    except SandboxBoundaryError:
+                        pass
                 res = self.read_session_sandbox_file(
                     tenant_id, principal_id, tenant_id, session_id, path=path, max_bytes=max_bytes
                 )
@@ -9558,13 +9643,24 @@ class MultiTenantPlatformRuntime:
                 ws_id = derive_sandbox_workspace_id(t_tenant, sid)
                 # P0-08: Perform baseline CAS check / exclusive creation INSIDE provider flock critical section
                 try:
-                    self._sandbox_provider.write_workspace_file(
-                        ws_id,
-                        norm_path,
-                        data,
-                        expected_version_token=expected_version_token,
-                        create_only=create_only,
-                    )
+                    chunked_fn = getattr(self._sandbox_provider, 'write_workspace_file_chunked', None)
+                    if callable(chunked_fn):
+                        chunked_fn(
+                            ws_id,
+                            norm_path,
+                            data,
+                            expected_version_token=expected_version_token,
+                            create_only=create_only,
+                            max_bytes=MAX_CHUNKED_FILE_WRITE_BYTES,
+                        )
+                    else:
+                        self._sandbox_provider.write_workspace_file(
+                            ws_id,
+                            norm_path,
+                            data,
+                            expected_version_token=expected_version_token,
+                            create_only=create_only,
+                        )
                 except SandboxBoundaryError as exc:
                     if exc.status_code in (409, 412):
                         raise PreviewPreconditionFailedError(exc.error_code, status_code=exc.status_code) from exc
@@ -9662,7 +9758,11 @@ class MultiTenantPlatformRuntime:
                 stage_tag = hashlib.sha256(idempotency_key.encode('utf-8')).hexdigest()[:12]
                 out_path = f'/mnt/user-data/outputs/.preview-rev-{stage_tag}/{safe_name}'
                 ws_id = derive_sandbox_workspace_id(t_tenant, sid)
-                self._sandbox_provider.write_workspace_file(ws_id, out_path, data, create_only=False)
+                chunked_fn = getattr(self._sandbox_provider, 'write_workspace_file_chunked', None)
+                if callable(chunked_fn):
+                    chunked_fn(ws_id, out_path, data, create_only=False, max_bytes=MAX_INTERNAL_STAGE_WRITE_BYTES)
+                else:
+                    self._sandbox_provider.write_workspace_file(ws_id, out_path, data, create_only=False)
 
                 def _exec(**kwargs: Any) -> Dict[str, Any]:
                     return {'exec': self._sandbox_provider.exec_in_workspace(ws_id, **kwargs)}

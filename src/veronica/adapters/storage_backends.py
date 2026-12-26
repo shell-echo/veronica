@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 import socket
 import stat
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 from uuid import uuid4
 import xml.etree.ElementTree as ET
@@ -39,10 +39,12 @@ from veronica.adapters.sandbox_egress_boundary import (
     SandboxEgressError,
 )
 from veronica.preview_contract import (
+    HARD_MAX_INLINE_BYTES,
     PreviewContractError,
     PreviewSource,
     SourceSnapshot,
     StorageConnectionSpec,
+    StreamedSourceHandle,
     normalize_relative_path,
 )
 
@@ -405,6 +407,47 @@ class ObjectStorageAdapter:
             })
         return entries
 
+    def _signed_request_stream(
+        self,
+        conn: StorageConnectionSpec,
+        method: str,
+        bucket: str,
+        key: str,
+        *,
+        query_items: Sequence[Tuple[str, str]] = (),
+        extra_headers: Optional[Mapping[str, str]] = None,
+        max_bytes: Optional[int] = None,
+    ):
+        client, parsed = self._build_client(conn)
+        full_url, netloc, canonical_uri, canonical_query = self._build_object_url(
+            conn, parsed, bucket, key, query_items, gcs_upload=False
+        )
+        creds = self._resolve_auth(conn)
+        headers: Dict[str, str] = dict(extra_headers or {})
+        if conn.provider == 'gcs':
+            if creds.get('bearer_token'):
+                headers['Authorization'] = f"Bearer {creds['bearer_token']}"
+        elif creds.get('access_key') and creds.get('secret_key'):
+            headers = _sign_s3_v4_headers(
+                method=method,
+                host=netloc,
+                canonical_uri=canonical_uri,
+                canonical_query=canonical_query,
+                headers=headers,
+                payload=b'',
+                access_key=creds['access_key'],
+                secret_key=creds['secret_key'],
+                region=conn.region or 'us-east-1',
+                session_token=creds.get('session_token') or None,
+            )
+        return client.request_stream(
+            method,
+            full_url,
+            headers=headers,
+            max_bytes=max_bytes if max_bytes is not None else self._max_response_bytes,
+            chunk_size=256 * 1024,
+        )
+
     def read_snapshot(
         self,
         conn: StorageConnectionSpec,
@@ -427,56 +470,148 @@ class ObjectStorageAdapter:
         elif source.version_id:
             query_items.append(('versionId', source.version_id))
 
-        status, resp_headers, raw = self._signed_request(conn, 'GET', bucket, key, query_items=query_items)
-        if status == 404:
-            raise StorageNotFoundError('storage-object-not-found')
-        if status in (401, 403):
-            raise PermissionError('storage-upstream-forbidden')
-        if status != 200:
-            raise RuntimeError(f'storage-read-http-{status}')
-        if len(raw) > max_bytes:
-            raise ValueError('preview-file-exceeds-policy-limit')
+        # Probe response headers via streaming GET (never loads multi-GiB objects into RAM)
+        ctx = self._signed_request_stream(conn, 'GET', bucket, key, query_items=query_items, max_bytes=max_bytes)
+        status, resp_headers, body_iter = ctx.__enter__()
+        try:
+            if status == 404:
+                raise StorageNotFoundError('storage-object-not-found')
+            if status in (401, 403):
+                raise PermissionError('storage-upstream-forbidden')
+            if status != 200:
+                raise RuntimeError(f'storage-read-http-{status}')
+            raw_cl = (resp_headers.get('content-length') or '').strip()
+            declared_len = int(raw_cl) if raw_cl.isdigit() else None
+            if declared_len is not None and declared_len > max_bytes:
+                raise ValueError('preview-file-exceeds-policy-limit')
 
-        digest = hashlib.sha256(raw).hexdigest()
-        raw_etag = (resp_headers.get('etag') or '').strip().strip('"')
-        raw_gen = (resp_headers.get('x-goog-generation') or '').strip()
-        raw_vid = (resp_headers.get('x-amz-version-id') or source.version_id or '').strip()
-        if conn.provider == 'gcs' and raw_gen:
-            version_token = f'gcsgen:{raw_gen}'
-        elif raw_etag:
-            version_token = f'etag:{raw_etag}'
-        else:
-            version_token = f'sha256:{digest[:32]}'
+            raw_etag = (resp_headers.get('etag') or '').strip().strip('"')
+            raw_gen = (resp_headers.get('x-goog-generation') or '').strip()
+            raw_vid = (resp_headers.get('x-amz-version-id') or source.version_id or '').strip()
+            # Prefer immutable version identifiers (GCS generation) when writing GCS; for S3 keep `etag:`
+            # when conditional overwrite uses `If-Match`, while retaining `x-amz-version-id` in metadata.
+            if conn.provider == 'gcs' and raw_gen:
+                version_token = f'gcsgen:{raw_gen}'
+            elif raw_etag:
+                version_token = f'etag:{raw_etag}'
+            elif raw_vid:
+                version_token = f'vid:{raw_vid}'
+            else:
+                version_token = ''
+            is_historical_version = bool(source.version_id)
+            declared_mime = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
 
-        is_historical_version = bool(source.version_id)
-        declared_mime = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
-        return SourceSnapshot(
-            source=PreviewSource(
-                kind='object_storage',
-                tenant_id=conn.tenant_id,
-                connection_id=conn.connection_id,
-                bucket=bucket,
-                object_key=key,
-                # Keep version_id ONLY when the caller explicitly requested a historical version
-                version_id=source.version_id if is_historical_version else None,
-            ),
-            filename=PurePosixPath(key).name,
-            declared_mime=declared_mime,
-            byte_length=len(raw),
-            version_token=version_token,
-            sha256=digest,
-            raw_bytes=raw,
-            truncated=False,
-            supports_in_place_write=(conn.can_overwrite() and not is_historical_version),
-            immutable_source=is_historical_version,
-            metadata={
-                'bucket': bucket,
-                'object_key': key,
-                'etag': raw_etag,
-                'generation': raw_gen,
-                'version_id': raw_vid,
-            },
-        )
+            # Small objects (<= 2 MiB): materialize raw_bytes immediately for full inline/parse compatibility
+            if declared_len is not None and declared_len <= HARD_MAX_INLINE_BYTES:
+                ram_limit = min(int(max_bytes), HARD_MAX_INLINE_BYTES)
+                chunks: List[bytes] = []
+                total = 0
+                for piece in body_iter:
+                    total += len(piece)
+                    if total > ram_limit:
+                        raise ValueError('preview-file-exceeds-policy-limit')
+                    chunks.append(piece)
+                ctx.__exit__(None, None, None)
+                if total != declared_len:
+                    raise ValueError('storage-short-read')
+                raw = b''.join(chunks)
+                digest = hashlib.sha256(raw).hexdigest()
+                if not version_token:
+                    version_token = f'sha256:{digest[:32]}'
+                return SourceSnapshot(
+                    source=PreviewSource(
+                        kind='object_storage',
+                        tenant_id=conn.tenant_id,
+                        connection_id=conn.connection_id,
+                        bucket=bucket,
+                        object_key=key,
+                        version_id=source.version_id if is_historical_version else None,
+                    ),
+                    filename=PurePosixPath(key).name,
+                    declared_mime=declared_mime,
+                    byte_length=len(raw),
+                    version_token=version_token,
+                    sha256=digest,
+                    raw_bytes=raw,
+                    truncated=False,
+                    supports_in_place_write=(conn.can_overwrite() and not is_historical_version),
+                    immutable_source=is_historical_version,
+                    metadata={
+                        'bucket': bucket,
+                        'object_key': key,
+                        'etag': raw_etag,
+                        'generation': raw_gen,
+                        'version_id': raw_vid,
+                    },
+                )
+
+            # Large / unknown-length objects: read bounded <= 64 KiB header and hand back lazy StreamedSourceHandle
+            head_buf = bytearray()
+            primed: List[bytes] = []
+            while len(head_buf) < 65536:
+                try:
+                    piece = next(body_iter)
+                except StopIteration:
+                    break
+                if not piece:
+                    continue
+                head_buf.extend(piece[:65536 - len(head_buf)])
+                primed.append(piece)
+            head_bytes = bytes(head_buf)
+            # Never fabricate a full-file version token from only the 64 KiB header prefix (P1-04);
+            # leave empty so PreviewService upgrades it to `sha256:<full_digest[:32]>` after EOF.
+            closed_flag = {'done': False}
+
+            def _close_stream() -> None:
+                if not closed_flag['done']:
+                    closed_flag['done'] = True
+                    ctx.__exit__(None, None, None)
+
+            def _open_stream() -> Iterator[bytes]:
+                try:
+                    for p in primed:
+                        yield p
+                    primed.clear()
+                    yield from body_iter
+                finally:
+                    _close_stream()
+
+            return SourceSnapshot(
+                source=PreviewSource(
+                    kind='object_storage',
+                    tenant_id=conn.tenant_id,
+                    connection_id=conn.connection_id,
+                    bucket=bucket,
+                    object_key=key,
+                    version_id=source.version_id if is_historical_version else None,
+                ),
+                filename=PurePosixPath(key).name,
+                declared_mime=declared_mime,
+                byte_length=declared_len if declared_len is not None else len(head_bytes),
+                version_token=version_token,
+                sha256='',
+                raw_bytes=None,
+                stream_handle=StreamedSourceHandle(
+                    total_bytes=declared_len,
+                    header_bytes=head_bytes,
+                    stream_factory=_open_stream,
+                    close_fn=_close_stream,
+                ),
+                truncated=False,
+                supports_in_place_write=(conn.can_overwrite() and not is_historical_version),
+                immutable_source=is_historical_version,
+                metadata={
+                    'bucket': bucket,
+                    'object_key': key,
+                    'etag': raw_etag,
+                    'generation': raw_gen,
+                    'version_id': raw_vid,
+                    'streamed': True,
+                },
+            )
+        except BaseException as exc:
+            ctx.__exit__(type(exc), exc, exc.__traceback__)
+            raise
 
     def write_conditional(
         self,
@@ -576,7 +711,7 @@ class ObjectStorageAdapter:
 
 # ── Governed Cloud File System Adapter (NFS / EFS / CFS / Managed Drive) ─────
 
-MAX_CLOUDFS_CAS_RECHECK_BYTES = 16 * 1024 * 1024
+MAX_CLOUDFS_CAS_RECHECK_BYTES = 64 * 1024 * 1024
 
 
 class CloudFsAdapter:
@@ -635,6 +770,21 @@ class CloudFsAdapter:
     @staticmethod
     def _stat_version_token(st: os.stat_result, sha256_hex: str) -> str:
         return f'fs:{st.st_dev}:{st.st_ino}:{st.st_mtime_ns}:{st.st_size}:{sha256_hex[:16]}'
+
+    @staticmethod
+    def _stream_fd_sha256(fd: int, *, max_bytes: int) -> Tuple[int, str]:
+        hasher = hashlib.sha256()
+        total = 0
+        os.lseek(fd, 0, os.SEEK_SET)
+        while True:
+            piece = os.read(fd, 256 * 1024)
+            if not piece:
+                break
+            total += len(piece)
+            if total > max_bytes:
+                raise ValueError('cloudfs-file-exceeds-limit')
+            hasher.update(piece)
+        return total, hasher.hexdigest()
 
     def probe(self, conn: StorageConnectionSpec) -> Dict[str, Any]:
         started = time.monotonic()
@@ -737,43 +887,117 @@ class CloudFsAdapter:
                     raise PermissionError('cloudfs-non-regular-file-rejected')
                 if st_before.st_size > max_bytes:
                     raise ValueError('preview-file-exceeds-policy-limit')
-                with os.fdopen(file_fd, 'rb', closefd=False) as fp:
-                    data = fp.read(max_bytes + 1)
-                if len(data) > max_bytes:
-                    raise ValueError('preview-file-exceeds-policy-limit')
-                st_after = os.fstat(file_fd)
-                if (
-                    st_after.st_dev != st_before.st_dev
-                    or st_after.st_ino != st_before.st_ino
-                    or st_after.st_mtime_ns != st_before.st_mtime_ns
-                    or st_after.st_size != len(data)
-                ):
-                    raise ValueError('source_changed')
+
+                # Small files (<= 2 MiB): read directly into raw_bytes
+                if st_before.st_size <= HARD_MAX_INLINE_BYTES:
+                    with os.fdopen(file_fd, 'rb', closefd=False) as fp:
+                        data = fp.read(HARD_MAX_INLINE_BYTES + 1)
+                    if len(data) > max_bytes:
+                        raise ValueError('preview-file-exceeds-policy-limit')
+                    st_after = os.fstat(file_fd)
+                    if (
+                        st_after.st_dev != st_before.st_dev
+                        or st_after.st_ino != st_before.st_ino
+                        or st_after.st_mtime_ns != st_before.st_mtime_ns
+                        or st_after.st_ctime_ns != st_before.st_ctime_ns
+                        or st_after.st_size != len(data)
+                    ):
+                        raise ValueError('source_changed')
+                    digest = hashlib.sha256(data).hexdigest()
+                    vt = self._stat_version_token(st_after, digest)
+                    os.close(file_fd)
+                    file_fd = -1
+                    return SourceSnapshot(
+                        source=PreviewSource(
+                            kind='cloud_fs',
+                            tenant_id=conn.tenant_id,
+                            connection_id=conn.connection_id,
+                            relative_path=rel,
+                        ),
+                        filename=parts[-1],
+                        declared_mime=None,
+                        byte_length=len(data),
+                        version_token=vt,
+                        sha256=digest,
+                        raw_bytes=data,
+                        truncated=False,
+                        supports_in_place_write=conn.can_overwrite(),
+                        immutable_source=False,
+                        metadata={'relative_path': rel, 'ino': st_after.st_ino},
+                    )
+
+                # Large files (> 2 MiB): keep fd pinned until stream finishes, checking `(dev, ino, mtime_ns, ctime_ns, size)` at EOF
+                head_bytes = os.pread(file_fd, 65536, 0)
+                fd_holder = {'fd': file_fd}
+                file_fd = -1
+
+                def _close_fd() -> None:
+                    f = fd_holder['fd']
+                    if f >= 0:
+                        fd_holder['fd'] = -1
+                        try:
+                            os.close(f)
+                        except OSError:
+                            pass
+
+                def _verify_after_eof() -> None:
+                    f = fd_holder['fd']
+                    if f < 0:
+                        raise ValueError('source_changed')
+                    st_after = os.fstat(f)
+                    if (
+                        st_after.st_dev != st_before.st_dev
+                        or st_after.st_ino != st_before.st_ino
+                        or st_after.st_mtime_ns != st_before.st_mtime_ns
+                        or st_after.st_ctime_ns != st_before.st_ctime_ns
+                        or st_after.st_size != st_before.st_size
+                    ):
+                        raise ValueError('source_changed')
+
+                def _open_stream() -> Iterator[bytes]:
+                    f = fd_holder['fd']
+                    if f < 0:
+                        raise ValueError('source_changed')
+                    os.lseek(f, 0, os.SEEK_SET)
+                    while True:
+                        piece = os.read(f, 256 * 1024)
+                        if not piece:
+                            break
+                        yield piece
+                    # Keep FD open for finalize_check's verify_after_eof(); StreamedSourceHandle.close() owns closing.
+
+                # Pre-EOF identity token (upgraded by PreviewService using final full SHA-256 to match CAS `_stat_version_token` — P1-01)
+                pre_vt = f'fs-pending:{st_before.st_dev}:{st_before.st_ino}:{st_before.st_mtime_ns}:{st_before.st_size}'
+                return SourceSnapshot(
+                    source=PreviewSource(
+                        kind='cloud_fs',
+                        tenant_id=conn.tenant_id,
+                        connection_id=conn.connection_id,
+                        relative_path=rel,
+                    ),
+                    filename=parts[-1],
+                    declared_mime=None,
+                    byte_length=int(st_before.st_size),
+                    version_token=pre_vt,
+                    sha256='',
+                    raw_bytes=None,
+                    stream_handle=StreamedSourceHandle(
+                        total_bytes=int(st_before.st_size),
+                        header_bytes=head_bytes,
+                        stream_factory=_open_stream,
+                        verify_after_eof=_verify_after_eof,
+                        close_fn=_close_fd,
+                    ),
+                    truncated=False,
+                    supports_in_place_write=conn.can_overwrite(),
+                    immutable_source=False,
+                    metadata={'relative_path': rel, 'ino': st_before.st_ino, 'streamed': True},
+                )
             finally:
-                os.close(file_fd)
+                if file_fd >= 0:
+                    os.close(file_fd)
         finally:
             os.close(parent_fd)
-
-        digest = hashlib.sha256(data).hexdigest()
-        vt = self._stat_version_token(st_after, digest)
-        return SourceSnapshot(
-            source=PreviewSource(
-                kind='cloud_fs',
-                tenant_id=conn.tenant_id,
-                connection_id=conn.connection_id,
-                relative_path=rel,
-            ),
-            filename=parts[-1],
-            declared_mime=None,
-            byte_length=len(data),
-            version_token=vt,
-            sha256=digest,
-            raw_bytes=data,
-            truncated=False,
-            supports_in_place_write=conn.can_overwrite(),
-            immutable_source=False,
-            metadata={'relative_path': rel, 'ino': st_after.st_ino},
-        )
 
     def write_conditional(
         self,
@@ -832,11 +1056,11 @@ class CloudFsAdapter:
                         raise PermissionError('cloudfs-non-regular-file-rejected')
                     if st.st_size > MAX_CLOUDFS_CAS_RECHECK_BYTES:
                         raise StorageConflictError('cloudfs-cas-target-exceeds-recheck-limit', status_code=412)
-                    with os.fdopen(chk_fd, 'rb', closefd=False) as fp:
-                        existing_bytes = fp.read(MAX_CLOUDFS_CAS_RECHECK_BYTES + 1)
-                    if len(existing_bytes) > MAX_CLOUDFS_CAS_RECHECK_BYTES:
-                        raise StorageConflictError('cloudfs-cas-target-exceeds-recheck-limit', status_code=412)
-                    actual_vt = self._stat_version_token(st, hashlib.sha256(existing_bytes).hexdigest())
+                    try:
+                        _, existing_sha = self._stream_fd_sha256(chk_fd, max_bytes=MAX_CLOUDFS_CAS_RECHECK_BYTES)
+                    except ValueError as exc:
+                        raise StorageConflictError('cloudfs-cas-target-exceeds-recheck-limit', status_code=412) from exc
+                    actual_vt = self._stat_version_token(st, existing_sha)
                 finally:
                     os.close(chk_fd)
                 if actual_vt != expected_version_token:

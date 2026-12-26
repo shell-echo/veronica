@@ -11,6 +11,7 @@ Enforces:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import http.client
 import ipaddress
@@ -19,7 +20,7 @@ import re
 import socket
 import ssl
 import threading
-from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 
 
@@ -275,6 +276,99 @@ class PinnedEgressHttpClient:
         self._policy = policy
         self._resolver = resolver
         self._ssl_context = ssl_context or ssl.create_default_context()
+
+    @contextmanager
+    def request_stream(
+        self,
+        method: str,
+        url: str,
+        *,
+        body: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        timeout: Optional[float] = None,
+        max_bytes: Optional[int] = None,
+        chunk_size: int = 256 * 1024,
+    ) -> Iterator[Tuple[int, Dict[str, str], Iterator[bytes]]]:
+        """Yield `(status, resp_headers, chunk_iter)` with IP pinning, zero redirects, and incremental byte caps."""
+        target = self._policy.validate_and_resolve(url, resolver=self._resolver)
+        read_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
+        connect_timeout = min(float(self._policy.connect_timeout_seconds), read_timeout)
+        authority_host = f'[{target.host}]' if ':' in target.host and not target.host.startswith('[') else target.host
+        host_header = (
+            authority_host
+            if (target.scheme == 'https' and target.port == 443) or (target.scheme == 'http' and target.port == 80)
+            else f'{authority_host}:{target.port}'
+        )
+        req_headers: Dict[str, str] = {
+            'Host': host_header,
+            'User-Agent': 'Veronica-Sandbox-Egress/1.0',
+            'Accept-Encoding': 'identity',
+        }
+        if headers:
+            for k, v in headers.items():
+                if k.lower() == 'host':
+                    continue
+                req_headers[str(k)] = str(v)
+        if body is not None and 'Content-Length' not in {k.title() for k in req_headers}:
+            req_headers['Content-Length'] = str(len(body))
+
+        if target.scheme == 'https':
+            conn: http.client.HTTPConnection = _PinnedHTTPSConnection(
+                host=target.host,
+                port=target.port,
+                pinned_ip=target.pinned_ip,
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
+                context=self._ssl_context,
+            )
+        else:
+            conn = _PinnedHTTPConnection(
+                host=target.host,
+                port=target.port,
+                pinned_ip=target.pinned_ip,
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
+            )
+        limit = int(self._policy.max_response_bytes if max_bytes is None else max_bytes)
+        safe_chunk = max(4096, min(int(chunk_size), 1024 * 1024))
+        try:
+            conn.request(method.upper(), target.path_and_query, body=body, headers=req_headers)
+            resp = conn.getresponse()
+            status = int(resp.status)
+            raw_headers_list = resp.getheaders()
+            cl_vals = [v.strip() for k, v in raw_headers_list if k.lower() == 'content-length']
+            te_vals = [v.strip().lower() for k, v in raw_headers_list if k.lower() == 'transfer-encoding']
+            if len(set(cl_vals)) > 1 or (cl_vals and te_vals):
+                raise SandboxEgressError('egress-conflicting-length-headers')
+            declared_len: Optional[int] = None
+            if cl_vals:
+                if not cl_vals[0].isdigit():
+                    raise SandboxEgressError('egress-invalid-content-length')
+                declared_len = int(cl_vals[0])
+                if method.upper() != 'HEAD' and status not in (204, 304) and declared_len > limit:
+                    raise SandboxEgressError('egress-response-too-large', f'max={limit}')
+            resp_headers = {k.lower(): v for k, v in raw_headers_list}
+            if 300 <= status < 400:
+                raise SandboxEgressError('egress-redirect-forbidden', f'status={status}')
+
+            def _iter_body() -> Iterator[bytes]:
+                seen = 0
+                if method.upper() == 'HEAD' or status in (204, 304):
+                    return
+                while True:
+                    piece = resp.read(safe_chunk)
+                    if not piece:
+                        break
+                    seen += len(piece)
+                    if seen > limit:
+                        raise SandboxEgressError('egress-response-too-large', f'max={limit}')
+                    yield piece
+                if declared_len is not None and seen != declared_len:
+                    raise SandboxEgressError('egress-short-read', f'expected={declared_len},got={seen}')
+
+            yield status, resp_headers, _iter_body()
+        finally:
+            conn.close()
 
     def request_bytes(
         self,

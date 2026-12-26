@@ -47,8 +47,12 @@ import {
   fetchOfficeEditModel,
   fetchPreviewDescriptor,
   fetchPreviewPageText,
+  fetchTextWindow,
   generateIdempotencyKey,
+  searchTextByUrl,
   submitOfficeStructuredPatch,
+  type SearchMatchItem,
+  type TextWindowPayload,
 } from '@/lib/preview/api';
 import type {
   OfficeEditModelResponse,
@@ -909,6 +913,7 @@ export function ProMediaPlayer({
   byteLength,
   mediaMetadata,
   scopeKey,
+  expectedEtag,
   zh,
 }: {
   kind: 'video' | 'audio';
@@ -918,16 +923,49 @@ export function ProMediaPlayer({
   byteLength: number;
   mediaMetadata: Record<string, unknown>;
   scopeKey: string;
+  expectedEtag?: string;
   zh: boolean;
 }) {
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const [rate, setRate] = useState<number>(1);
   const [muted, setMuted] = useState(false);
+  const [versionChanged, setVersionChanged] = useState(false);
+  const scopeRef = useRef(scopeKey);
+  const probeSeqRef = useRef(0);
+  scopeRef.current = scopeKey;
 
   useEffect(() => {
+    probeSeqRef.current += 1;
     setRate(1);
     setMuted(false);
+    setVersionChanged(false);
   }, [scopeKey]);
+
+  const probeMediaFailure = useCallback(async () => {
+    const seq = ++probeSeqRef.current;
+    const expectedScope = scopeKey;
+    try {
+      // Deliberately omit AbortSignal on short request (Next.js 16 dev rule)
+      const res = await fetch(src, {
+        method: 'HEAD',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: expectedEtag ? { 'If-Match': expectedEtag } : undefined,
+      });
+      if (probeSeqRef.current !== seq || scopeRef.current !== expectedScope) return;
+      const gotEtag = res.headers.get('etag');
+      if (
+        res.status === 412 ||
+        res.status === 404 ||
+        res.status === 403 ||
+        (expectedEtag && gotEtag && gotEtag !== expectedEtag)
+      ) {
+        setVersionChanged(true);
+      }
+    } catch {
+      // leave standard media error state
+    }
+  }, [src, scopeKey, expectedEtag]);
 
   const applyRate = (next: number) => {
     setRate(next);
@@ -1025,6 +1063,12 @@ export function ProMediaPlayer({
         </div>
       </div>
 
+      {versionChanged && (
+        <div className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="size-3.5 shrink-0" />
+          <span>{zh ? '源媒体版本已变更或访问已失效，请刷新文件预览后重试。' : 'Media version changed or access expired — please refresh preview.'}</span>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-5">
         {kind === 'video' ? (
           <video
@@ -1038,6 +1082,7 @@ export function ProMediaPlayer({
             preload="metadata"
             playsInline
             muted={muted}
+            onError={() => void probeMediaFailure()}
             onLoadedMetadata={(e) => {
               e.currentTarget.playbackRate = rate;
             }}
@@ -1058,6 +1103,7 @@ export function ProMediaPlayer({
               controls
               preload="metadata"
               muted={muted}
+              onError={() => void probeMediaFailure()}
               onLoadedMetadata={(e) => {
                 e.currentTarget.playbackRate = rate;
               }}
@@ -1113,7 +1159,10 @@ export function ProDocumentReader({
   const [pdfFailedPages, setPdfFailedPages] = useState<Record<number, boolean>>({});
   const [pdfSidebarTab, setPdfSidebarTab] = useState<'thumbs' | 'outline'>('thumbs');
 
-  // Per-scopeKey in-memory page cache (evicted & all blob: URLs revoked immediately on scopeKey change / unmount — P1-07)
+  // Per-scopeKey dual-track LRU page cache bounded by count + compressed bytes + decoded pixel budget
+  const MAX_FULL_PAGES = 16;
+  const MAX_COMPRESSED_BYTES = 24 * 1024 * 1024;
+  const MAX_DECODED_PIXELS = 48_000_000;
   const pageCacheRef = useRef<
     Map<
       number,
@@ -1128,10 +1177,62 @@ export function ProDocumentReader({
           naturalHeight?: number;
         };
         textLayer: { title?: string; text?: string; notes?: string } | null;
+        compressedBytes: number;
+        decodedPixels: number;
       }
     >
   >(new Map());
   const inflightPagesRef = useRef<Set<number>>(new Set());
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+
+  const evictPageCacheIfNeeded = useCallback(
+    (protectPage?: number) => {
+      const cache = pageCacheRef.current;
+      let totalBytes = 0;
+      let totalPixels = 0;
+      for (const e of cache.values()) {
+        totalBytes += e.compressedBytes;
+        totalPixels += e.decodedPixels;
+      }
+      const visCenter = currentPageRef.current;
+      // Pass 1: Evict oldest non-protected pages (preserve protectPage and visible viewport ±2)
+      for (const key of Array.from(cache.keys())) {
+        if (cache.size <= MAX_FULL_PAGES && totalBytes <= MAX_COMPRESSED_BYTES && totalPixels <= MAX_DECODED_PIXELS) {
+          return;
+        }
+        if (key === protectPage || Math.abs(key - visCenter) <= 2) continue;
+        const entry = cache.get(key);
+        if (!entry) continue;
+        cache.delete(key);
+        totalBytes -= entry.compressedBytes;
+        totalPixels -= entry.decodedPixels;
+        if (entry.content.kind === 'image' && entry.content.url) {
+          URL.revokeObjectURL(entry.content.url);
+        }
+      }
+      // Pass 2: If byte/pixel budget is STILL exceeded by ultra-high-res protected neighbors, evict furthest non-active pages
+      if (totalBytes > MAX_COMPRESSED_BYTES || totalPixels > MAX_DECODED_PIXELS) {
+        const candidates = Array.from(cache.keys())
+          .filter((k) => k !== protectPage && k !== visCenter)
+          .sort((a, b) => Math.abs(b - visCenter) - Math.abs(a - visCenter));
+        for (const key of candidates) {
+          if (totalBytes <= MAX_COMPRESSED_BYTES && totalPixels <= MAX_DECODED_PIXELS) {
+            break;
+          }
+          const entry = cache.get(key);
+          if (!entry) continue;
+          cache.delete(key);
+          totalBytes -= entry.compressedBytes;
+          totalPixels -= entry.decodedPixels;
+          if (entry.content.kind === 'image' && entry.content.url) {
+            URL.revokeObjectURL(entry.content.url);
+          }
+        }
+      }
+    },
+    [],
+  );
   const activeScopeKeyRef = useRef(scopeKey);
   const pageReqSeqRef = useRef(0);
   const scrollSurfaceRef = useRef<HTMLDivElement | null>(null);
@@ -1432,7 +1533,12 @@ export function ProDocumentReader({
   const fetchAndCachePage = useCallback(
     async (pageNum: number, expectedScope: string, template: string) => {
       const existing = pageCacheRef.current.get(pageNum);
-      if (existing) return existing;
+      if (existing) {
+        // Refresh Map insertion order on cache hit for true LRU eviction (P1-20)
+        pageCacheRef.current.delete(pageNum);
+        pageCacheRef.current.set(pageNum, existing);
+        return existing;
+      }
       const url = template.replace('{page}', String(pageNum));
       const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (activeScopeKeyRef.current !== expectedScope) return null;
@@ -1466,8 +1572,11 @@ export function ProDocumentReader({
         const entry = {
           content: { kind: 'image' as const, url: blobUrl, naturalWidth, naturalHeight },
           textLayer: null as { title?: string; text?: string; notes?: string } | null,
+          compressedBytes: blob.size,
+          decodedPixels: (naturalWidth || 0) * (naturalHeight || 0),
         };
         pageCacheRef.current.set(pageNum, entry);
+        evictPageCacheIfNeeded(pageNum);
         if (pageNum === 1 && naturalWidth && naturalHeight) {
           setPdfPageAspect(naturalWidth / naturalHeight);
         }
@@ -1489,12 +1598,15 @@ export function ProDocumentReader({
       const entry = {
         content: { kind: 'text' as const, title: doc.title, text: doc.text || '', notes: doc.notes },
         textLayer: { title: doc.title, text: doc.text || '', notes: doc.notes },
+        compressedBytes: (doc.text || '').length,
+        decodedPixels: 0,
       };
       pageCacheRef.current.set(pageNum, entry);
+      evictPageCacheIfNeeded(pageNum);
       setCacheTick((t) => t + 1);
       return entry;
     },
-    [],
+    [evictPageCacheIfNeeded],
   );
 
   // Deduplicated lazy loader for continuous PDF scrolling
@@ -1502,7 +1614,14 @@ export function ProDocumentReader({
     (pageNum: number) => {
       const template = descriptor.pages_url_template;
       if (!template || pageNum < 1 || (totalPages > 0 && pageNum > totalPages)) return;
-      if (pageCacheRef.current.has(pageNum) || inflightPagesRef.current.has(pageNum)) return;
+      const existing = pageCacheRef.current.get(pageNum);
+      if (existing) {
+        // Refresh Map insertion order on continuous-scroll cache hit for true LRU (P1-20)
+        pageCacheRef.current.delete(pageNum);
+        pageCacheRef.current.set(pageNum, existing);
+        return;
+      }
+      if (inflightPagesRef.current.has(pageNum)) return;
       const expectedScope = scopeKey;
       inflightPagesRef.current.add(pageNum);
       void fetchAndCachePage(pageNum, expectedScope, template)
@@ -1803,6 +1922,18 @@ export function ProDocumentReader({
     () => (isContinuousPdf ? Array.from({ length: totalPages }, (_, i) => i + 1) : []),
     [isContinuousPdf, totalPages],
   );
+  const pageSizeAspectMap = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const entry of descriptor.page_sizes ?? []) {
+      if (entry.width_pt > 0 && entry.height_pt > 0) {
+        m.set(entry.page, entry.width_pt / entry.height_pt);
+      }
+    }
+    return m;
+  }, [descriptor.page_sizes]);
+  const virtualizePdf = isContinuousPdf && totalPages > 24;
+  const virtualMinPage = Math.max(1, currentPage - 4);
+  const virtualMaxPage = Math.min(totalPages, currentPage + 4);
 
   return (
     <div ref={stageRef} data-testid="pro-document-reader" className={cn('flex min-h-0 flex-1 overflow-hidden', presenting && 'bg-zinc-950 text-zinc-100')}>
@@ -1869,10 +2000,13 @@ export function ProDocumentReader({
                   {pdfPageNumbers.map((pg) => {
                     const active = pg === currentPage;
                     const cached = pageCacheRef.current.get(pg);
-                    const thumbSrc =
-                      cached?.content.kind === 'image' && cached.content.url
+                    const basePageUrl = descriptor.pages_url_template?.replace('{page}', String(pg));
+                    const thumbSrc = descriptor.supports_page_thumbnails && basePageUrl
+                      ? `${basePageUrl}${basePageUrl.includes('?') ? '&' : '?'}thumb=1`
+                      : cached?.content.kind === 'image' && cached.content.url
                         ? cached.content.url
-                        : descriptor.pages_url_template?.replace('{page}', String(pg));
+                        : basePageUrl;
+                    const thumbRatio = pageSizeAspectMap.get(pg) ?? pdfPageAspect;
                     return (
                       <button
                         key={pg}
@@ -1884,7 +2018,7 @@ export function ProDocumentReader({
                         )}
                       >
                         <div
-                          style={{ aspectRatio: String(pdfPageAspect) }}
+                          style={{ aspectRatio: String(thumbRatio) }}
                           className={cn(
                             'w-28 overflow-hidden rounded-md bg-muted/30 shadow-sm transition-all',
                             active
@@ -2299,12 +2433,13 @@ export function ProDocumentReader({
               data-cache-tick={cacheTick}
             >
               {pdfPageNumbers.map((pg) => {
-                const cached = pageCacheRef.current.get(pg);
+                const isVirtualizedOut = virtualizePdf && (pg < virtualMinPage || pg > virtualMaxPage);
+                const cached = isVirtualizedOut ? undefined : pageCacheRef.current.get(pg);
                 const failed = Boolean(pdfFailedPages[pg]);
                 const pageRatio =
                   cached?.content.naturalWidth && cached?.content.naturalHeight
                     ? cached.content.naturalWidth / cached.content.naturalHeight
-                    : pdfPageAspect;
+                    : pageSizeAspectMap.get(pg) ?? pdfPageAspect;
                 const isOddRot = rotation % 180 !== 0;
                 const visualRatio = isOddRot ? 1 / pageRatio : pageRatio;
                 const pageStyle: React.CSSProperties =
@@ -2332,7 +2467,14 @@ export function ProDocumentReader({
                     style={pageStyle}
                     className="relative flex shrink-0 scroll-mt-3 flex-col items-center justify-center"
                   >
-                    {cached?.content.kind === 'image' && cached.content.url ? (
+                    {isVirtualizedOut ? (
+                      <div
+                        style={{ aspectRatio: String(visualRatio) }}
+                        className="flex w-full items-center justify-center rounded-md border border-border/30 bg-muted/20 font-mono text-[11px] text-muted-foreground/60"
+                      >
+                        {pg} / {totalPages}
+                      </div>
+                    ) : cached?.content.kind === 'image' && cached.content.url ? (
                       <div
                         style={
                           isOddRot
@@ -3284,4 +3426,278 @@ export function extractMarkdownHeadings(markdown: string): Array<{ level: number
     }
   }
   return out;
+}
+
+// ── 8. Large Text / Log / JSON Server-Windowed Reader (O(1) DOM RAM) ─────────
+
+export function LargeTextWindowViewer({
+  windowUrl,
+  searchUrl,
+  totalBytes,
+  csrfToken,
+  scopeKey,
+  zh,
+  structureValidated,
+  degradedReason,
+}: {
+  windowUrl: string;
+  searchUrl?: string | null;
+  totalBytes: number;
+  csrfToken?: string;
+  scopeKey: string;
+  zh: boolean;
+  structureValidated?: boolean | null;
+  degradedReason?: string | null;
+}) {
+  const WINDOW_SIZE = 64 * 1024;
+  const [win, setWin] = useState<TextWindowPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wrap, setWrap] = useState(true);
+  const [query, setQuery] = useState('');
+  const [caseSensitive, setCaseSensitive] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [matches, setMatches] = useState<SearchMatchItem[]>([]);
+  const [matchesCapped, setMatchesCapped] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searchCursor, setSearchCursor] = useState<number>(0);
+  const [searchEof, setSearchEof] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
+  const searchSeqRef = useRef(0);
+  const activeSearchSigRef = useRef<string>('');
+  const scopeRef = useRef(scopeKey);
+  scopeRef.current = scopeKey;
+
+  const loadWindow = useCallback(
+    async (mode: 'head' | 'tail' | 'window', offset = 0) => {
+      const seq = ++reqSeqRef.current;
+      const expectedScope = scopeKey;
+      setLoading(true);
+      setError(null);
+      const res = await fetchTextWindow(windowUrl, { mode, offset, limit: WINDOW_SIZE });
+      if (reqSeqRef.current !== seq || scopeRef.current !== expectedScope) return;
+      setLoading(false);
+      if (!res.ok) {
+        setError(res.error || 'text-window-failed');
+        return;
+      }
+      setWin(res.data);
+    },
+    [windowUrl, scopeKey],
+  );
+
+  useEffect(() => {
+    searchSeqRef.current += 1;
+    activeSearchSigRef.current = '';
+    setWin(null);
+    setError(null);
+    setSearching(false);
+    setHasSearched(false);
+    setMatches([]);
+    setMatchesCapped(false);
+    setSearchCursor(0);
+    setSearchEof(false);
+    setSearchError(null);
+    void loadWindow('head', 0);
+  }, [scopeKey, loadWindow]);
+
+  const runSearch = useCallback(
+    async (startOffset: number, append: boolean) => {
+      const qTrim = query.trim();
+      if (!searchUrl || !qTrim) return;
+      const sig = `${caseSensitive ? 'cs' : 'ci'}:${qTrim}`;
+      const effectiveOffset = append && activeSearchSigRef.current === sig ? startOffset : 0;
+      const effectiveAppend = append && activeSearchSigRef.current === sig;
+      activeSearchSigRef.current = sig;
+      const mySeq = ++searchSeqRef.current;
+      setSearching(true);
+      setHasSearched(true);
+      setSearchError(null);
+      const expectedScope = scopeKey;
+      const res = await searchTextByUrl(
+        searchUrl,
+        { query: qTrim, offset: effectiveOffset, case_sensitive: caseSensitive, max_matches: 50, scan_budget_bytes: 16 * 1024 * 1024 },
+        csrfToken,
+      );
+      if (searchSeqRef.current !== mySeq || scopeRef.current !== expectedScope) return;
+      setSearching(false);
+      if (!res.ok) {
+        setSearchError(res.error || 'search-failed');
+        return;
+      }
+      setMatches((prev) => {
+        if (!effectiveAppend) {
+          setMatchesCapped(res.data.matches.length > 500);
+          return res.data.matches.slice(0, 500);
+        }
+        // Rolling 500-match window: preserve 100% of newly scanned matches while dropping oldest hits (P1-18)
+        const merged = [...prev, ...res.data.matches];
+        if (merged.length > 500) {
+          setMatchesCapped(true);
+          return merged.slice(-500);
+        }
+        return merged;
+      });
+      setSearchCursor(res.data.next_offset);
+      setSearchEof(res.data.eof);
+    },
+    [searchUrl, query, caseSensitive, scopeKey, csrfToken],
+  );
+
+  const pct = win && totalBytes > 0 ? Math.round((win.start_byte / totalBytes) * 100) : 0;
+
+  return (
+    <div data-testid="large-text-window-viewer" className="flex min-h-0 flex-1 flex-col bg-background">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-2.5 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline" className="h-5 gap-1 font-mono text-[9.5px]">
+            <Lock className="size-2.5" />
+            {zh ? '大文件流式窗口只读' : 'Streamed Read-Only Window'}
+          </Badge>
+          {structureValidated === false && (
+            <Badge variant="outline" className="h-5 border-amber-500/40 bg-amber-500/10 text-[9.5px] text-amber-700 dark:text-amber-300">
+              {zh ? '超大 JSON（结构未全量校验）' : 'Large JSON (structure unvalidated)'}
+            </Badge>
+          )}
+          {degradedReason === 'large-json-windowed-readonly' && structureValidated !== false && (
+            <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400">{degradedReason}</span>
+          )}
+          <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+            {win
+              ? `${formatBytesCompact(win.start_byte)} – ${formatBytesCompact(win.end_byte)} / ${formatBytesCompact(win.total_bytes || totalBytes)}`
+              : formatBytesCompact(totalBytes)}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" variant="outline" size="xs" className="h-6 px-2 text-[10px]" disabled={loading || Boolean(win?.bof)} onClick={() => void loadWindow('head', 0)}>
+            {zh ? '开头' : 'Head'}
+          </Button>
+          <Button type="button" variant="outline" size="xs" className="h-6 px-1.5 text-[10px]" disabled={loading || Boolean(win?.bof)} onClick={() => void loadWindow('window', win?.prev_offset ?? 0)}>
+            <ChevronLeft className="size-3" />
+          </Button>
+          <Button type="button" variant="outline" size="xs" className="h-6 px-1.5 text-[10px]" disabled={loading || Boolean(win?.eof)} onClick={() => void loadWindow('window', win?.next_offset ?? 0)}>
+            <ChevronRight className="size-3" />
+          </Button>
+          <Button type="button" variant="outline" size="xs" className="h-6 px-2 text-[10px]" disabled={loading || Boolean(win?.eof)} onClick={() => void loadWindow('tail', 0)}>
+            {zh ? '末尾' : 'Tail'}
+          </Button>
+          <Button type="button" variant={wrap ? 'secondary' : 'outline'} size="xs" className="h-6 px-2 text-[10px]" onClick={() => setWrap((w) => !w)}>
+            {zh ? '换行' : 'Wrap'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Byte-offset scrubber + POST literal search bar */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/15 px-2.5 py-1.5 text-[10.5px]">
+        <div className="flex min-w-36 flex-1 items-center gap-2">
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, totalBytes - WINDOW_SIZE)}
+            step={Math.max(1024, Math.floor(totalBytes / 200))}
+            value={Math.min(win?.start_byte ?? 0, Math.max(0, totalBytes - WINDOW_SIZE))}
+            onChange={(e) => void loadWindow('window', Number(e.target.value))}
+            className="h-1.5 flex-1 accent-primary"
+          />
+          <span className="w-9 text-right font-mono text-[10px] tabular-nums text-muted-foreground">{pct}%</span>
+        </div>
+
+        {searchUrl && (
+          <form
+            className="flex flex-wrap items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runSearch(0, false);
+            }}
+          >
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setHasSearched(false);
+                setSearchCursor(0);
+                setSearchEof(false);
+              }}
+              placeholder={zh ? '流式检索（字面量）…' : 'Search literal…'}
+              className="h-6 w-40 rounded border bg-background px-2 text-[11px] outline-none focus:border-primary"
+            />
+            <Button
+              type="button"
+              variant={caseSensitive ? 'secondary' : 'outline'}
+              size="xs"
+              className="h-6 px-1.5 font-mono text-[9.5px]"
+              onClick={() => {
+                setCaseSensitive((c) => !c);
+                setHasSearched(false);
+                setSearchCursor(0);
+                setSearchEof(false);
+              }}
+              title={zh ? '区分大小写（关闭仅支持 ASCII 折叠）' : 'Case sensitive (off = ASCII fold)'}
+            >
+              Aa
+            </Button>
+            <Button type="submit" variant="outline" size="xs" className="h-6 gap-1 px-2 text-[10px]" disabled={searching || !query.trim()}>
+              {searching ? <Loader2 className="size-2.5 animate-spin" /> : <Search className="size-2.5" />}
+              {zh ? '检索' : 'Find'}
+            </Button>
+            {hasSearched && !searchEof && (
+              <Button type="button" variant="ghost" size="xs" className="h-6 px-2 text-[10px]" disabled={searching} onClick={() => void runSearch(searchCursor, true)}>
+                {matchesCapped
+                  ? zh
+                    ? '下一批 16 MB'
+                    : 'Next +16 MB batch'
+                  : zh
+                    ? '继续扫 16 MB'
+                    : 'Scan +16 MB'}
+              </Button>
+            )}
+          </form>
+        )}
+      </div>
+
+      {searchError && (
+        <div className="shrink-0 border-b bg-destructive/10 px-3 py-1 text-[10.5px] text-destructive">{searchError}</div>
+      )}
+
+      {matches.length > 0 && (
+        <div className="max-h-28 shrink-0 overflow-auto border-b bg-muted/10 px-2.5 py-1">
+          <div className="mb-1 text-[10px] text-muted-foreground">
+            {zh
+              ? `命中 ${matches.length} 条${matchesCapped ? '（已达显示上限 500）' : ''}${searchEof ? '（已扫至末尾）' : '（未到末尾，可继续扫描）'}`
+              : `${matches.length} match(es)${matchesCapped ? ' (display cap 500)' : ''}${searchEof ? ' (EOF)' : ' (more)'}`}
+          </div>
+          <div className="space-y-0.5">
+            {matches.map((m, idx) => (
+              <button
+                key={`${m.byte_offset}-${idx}`}
+                type="button"
+                onClick={() => void loadWindow('window', Math.max(0, m.byte_offset - 256))}
+                className="flex w-full cursor-pointer items-center gap-2 rounded px-1.5 py-0.5 text-left font-mono text-[10px] hover:bg-muted"
+              >
+                <span className="shrink-0 text-primary tabular-nums">@{formatBytesCompact(m.byte_offset)}</span>
+                <span className="truncate text-muted-foreground">{m.snippet}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-auto bg-background p-3">
+        {loading && !win ? (
+          <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            {zh ? '加载窗口切片…' : 'Loading window slice…'}
+          </div>
+        ) : error ? (
+          <div className="flex h-full items-center justify-center text-xs text-destructive">{error}</div>
+        ) : (
+          <pre className={cn('font-mono text-[11.5px] leading-relaxed text-foreground', wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre')}>
+            {win?.text ?? ''}
+          </pre>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -399,6 +399,29 @@ export interface PreviewJobDescriptor {
   capability_mode: string;
 }
 
+export const STORAGE_BACKINGS = ['chunked_store', 'live_pinned_range'] as const;
+export type StorageBacking = (typeof STORAGE_BACKINGS)[number];
+
+export const RENDER_MODES = ['inline', 'windowed', 'stream_only', 'minimal'] as const;
+export type RenderMode = (typeof RENDER_MODES)[number];
+
+export const DIGEST_KINDS = ['scoped_content_digest', 'scoped_version_validator', 'unavailable'] as const;
+export type DigestKind = (typeof DIGEST_KINDS)[number];
+
+export interface PageSizeEntry {
+  page: number;
+  width_pt: number;
+  height_pt: number;
+}
+
+export interface EffectiveEditLimits {
+  max_source_bytes: number;
+  max_output_bytes: number;
+  max_uncompressed_bytes: number;
+  max_patch_bytes: number;
+  save_mode_limits: Record<string, number>;
+}
+
 export interface PreviewDescriptor {
   schema_version: number;
   descriptor_id: string;
@@ -414,6 +437,16 @@ export interface PreviewDescriptor {
   pages_url_template?: string | null;
   sheets_url_template?: string | null;
   poster_url?: string | null;
+  text_window_url?: string | null;
+  search_url?: string | null;
+  edit_source_url?: string | null;
+  storage_backing?: StorageBacking;
+  render_mode?: RenderMode;
+  digest_kind?: DigestKind;
+  supports_page_thumbnails?: boolean;
+  page_sizes?: PageSizeEntry[];
+  edit_limits?: EffectiveEditLimits | null;
+  structure_validated?: boolean;
   job?: PreviewJobDescriptor | null;
   policy_version: number;
   session_generation: number;
@@ -462,6 +495,10 @@ export interface TenantPreviewPolicyData {
   allow_share_download?: boolean;
   max_share_ttl_seconds?: number;
   max_active_shares_per_tenant?: number;
+  max_share_total_bytes?: number;
+  pdf_render_window_size?: number;
+  enable_live_range_passthrough?: boolean;
+  allow_share_pinned_ref?: boolean;
   office_engine?: OfficeEngineConfigData;
   formats: Record<PreviewFormat, FormatPolicyRule>;
 }
@@ -544,6 +581,99 @@ function assertRelativeApiUrl(val: unknown, field: string): string {
     throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
   }
   return val;
+}
+
+function assertOptionalStrictRelativeApiUrl(val: unknown, field: string, requiredSuffix?: string): string | null {
+  if (val === null || val === undefined || val === '') return null;
+  if (
+    typeof val !== 'string' ||
+    (!val.startsWith('/api/tenant/') && !val.startsWith('/api/share/')) ||
+    val.startsWith('//') ||
+    val.includes('..') ||
+    val.includes('\\') ||
+    /[\r\n]/.test(val)
+  ) {
+    throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
+  }
+  if (requiredSuffix) {
+    const pathOnly = val.split('?', 1)[0] ?? '';
+    if (!pathOnly.endsWith(requiredSuffix)) {
+      throw new PreviewContractValidationError(`preview-unsafe-url:${field}`);
+    }
+  }
+  return val;
+}
+
+const STORAGE_BACKING_SET = new Set<string>(STORAGE_BACKINGS);
+const RENDER_MODE_SET = new Set<string>(RENDER_MODES);
+const DIGEST_KIND_SET = new Set<string>(DIGEST_KINDS);
+
+function parseOptionalInt(val: unknown, field: string, min: number, max: number, fallback: number): number {
+  if (val === undefined) return fallback;
+  if (typeof val !== 'number' || !Number.isInteger(val) || val < min || val > max) {
+    throw new PreviewContractValidationError(`preview-invalid-range:${field}`);
+  }
+  return val;
+}
+
+function parseRequiredInt(val: unknown, field: string, min: number, max: number): number {
+  if (typeof val !== 'number' || !Number.isInteger(val) || val < min || val > max) {
+    throw new PreviewContractValidationError(`preview-invalid-range:${field}`);
+  }
+  return val;
+}
+
+function parseOptionalPageSizes(raw: unknown): PageSizeEntry[] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw)) {
+    throw new PreviewContractValidationError('preview-invalid-page-sizes');
+  }
+  if (raw.length > 5000) {
+    throw new PreviewContractValidationError('preview-invalid-page-sizes');
+  }
+  return raw.map((item) => {
+    const o = assertObject(item, 'preview-invalid-page-size-entry');
+    const page = parseRequiredInt(o.page, 'page_sizes.page', 1, 5000);
+    const widthPt = o.width_pt;
+    const heightPt = o.height_pt;
+    if (
+      typeof widthPt !== 'number' ||
+      !Number.isFinite(widthPt) ||
+      widthPt <= 0 ||
+      widthPt > 20000 ||
+      typeof heightPt !== 'number' ||
+      !Number.isFinite(heightPt) ||
+      heightPt <= 0 ||
+      heightPt > 20000
+    ) {
+      throw new PreviewContractValidationError('preview-invalid-page-size-dims');
+    }
+    return { page, width_pt: widthPt, height_pt: heightPt };
+  });
+}
+
+function parseOptionalEditLimits(raw: unknown): EffectiveEditLimits | null {
+  if (raw === undefined || raw === null) return null;
+  const o = assertObject(raw, 'preview-invalid-edit-limits');
+  const maxSource = parseOptionalInt(o.max_source_bytes, 'edit_limits.max_source_bytes', 0, 4 * 1024 * 1024 * 1024, 0);
+  const maxOutput = parseOptionalInt(o.max_output_bytes, 'edit_limits.max_output_bytes', 0, 4 * 1024 * 1024 * 1024, 0);
+  const maxUncomp = parseOptionalInt(o.max_uncompressed_bytes, 'edit_limits.max_uncompressed_bytes', 0, 4 * 1024 * 1024 * 1024, 0);
+  const maxPatch = parseOptionalInt(o.max_patch_bytes, 'edit_limits.max_patch_bytes', 0, 64 * 1024 * 1024, 0);
+  const rawSaveLimits = assertObject(o.save_mode_limits ?? {}, 'preview-invalid-save-mode-limits');
+  const saveModeLimits: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rawSaveLimits)) {
+    if (!SAVE_MODE_SET.has(k) || typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
+      throw new PreviewContractValidationError('preview-invalid-save-mode-limits');
+    }
+    saveModeLimits[k] = v;
+  }
+  return {
+    max_source_bytes: maxSource,
+    max_output_bytes: maxOutput,
+    max_uncompressed_bytes: maxUncomp,
+    max_patch_bytes: maxPatch,
+    save_mode_limits: saveModeLimits,
+  };
 }
 
 function assertOptionalRelativeApiUrl(val: unknown): string | null {
@@ -879,6 +1009,40 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
     pages_url_template: assertOptionalRelativeApiUrl(obj.pages_url_template),
     sheets_url_template: assertOptionalRelativeApiUrl(obj.sheets_url_template),
     poster_url: assertOptionalRelativeApiUrl(obj.poster_url),
+    text_window_url: assertOptionalStrictRelativeApiUrl(obj.text_window_url, 'text_window_url', '/text-window'),
+    search_url: assertOptionalStrictRelativeApiUrl(obj.search_url, 'search_url', '/search'),
+    edit_source_url: assertOptionalStrictRelativeApiUrl(obj.edit_source_url, 'edit_source_url', '/edit-source'),
+    storage_backing: (() => {
+      if (obj.storage_backing === undefined || obj.storage_backing === null) return undefined;
+      if (typeof obj.storage_backing !== 'string' || !STORAGE_BACKING_SET.has(obj.storage_backing)) {
+        throw new PreviewContractValidationError('preview-unknown-enum:storage_backing', String(obj.storage_backing));
+      }
+      return obj.storage_backing as StorageBacking;
+    })(),
+    render_mode: (() => {
+      if (obj.render_mode === undefined || obj.render_mode === null) return undefined;
+      if (typeof obj.render_mode !== 'string' || !RENDER_MODE_SET.has(obj.render_mode)) {
+        throw new PreviewContractValidationError('preview-unknown-enum:render_mode', String(obj.render_mode));
+      }
+      return obj.render_mode as RenderMode;
+    })(),
+    digest_kind: (() => {
+      if (obj.digest_kind === undefined || obj.digest_kind === null) return undefined;
+      if (typeof obj.digest_kind !== 'string' || !DIGEST_KIND_SET.has(obj.digest_kind)) {
+        throw new PreviewContractValidationError('preview-unknown-enum:digest_kind', String(obj.digest_kind));
+      }
+      return obj.digest_kind as DigestKind;
+    })(),
+    supports_page_thumbnails:
+      obj.supports_page_thumbnails === undefined
+        ? undefined
+        : assertBool(obj.supports_page_thumbnails, 'supports_page_thumbnails'),
+    page_sizes: parseOptionalPageSizes(obj.page_sizes),
+    edit_limits: parseOptionalEditLimits(obj.edit_limits),
+    structure_validated:
+      obj.structure_validated === undefined || obj.structure_validated === null
+        ? undefined
+        : assertBool(obj.structure_validated, 'structure_validated'),
     job: (obj.job as PreviewJobDescriptor | null) ?? null,
     policy_version: Number(obj.policy_version ?? 0),
     session_generation: Number(obj.session_generation ?? 1),

@@ -18,6 +18,38 @@ const SHARE_TOKEN_RE = /^vshr_[A-Za-z0-9_-]{32,96}$/;
 const SAFE_SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const UNLOCK_COOKIE_TTL_SECONDS = 15 * 60; // 15 minutes
 const MAX_UNLOCK_BODY_BYTES = 4096;
+const MAX_SEARCH_BODY_BYTES = 8192;
+
+async function readBoundedShareText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false }> {
+  const cl = request.headers.get('content-length');
+  if (cl && /^\d+$/.test(cl.trim()) && Number(cl.trim()) > maxBytes) {
+    return { ok: false };
+  }
+  if (!request.body) return { ok: true, text: '' };
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore
+        }
+        return { ok: false };
+      }
+      parts.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return { ok: true, text: Buffer.concat(parts, total).toString('utf8') };
+}
 
 // Defense-in-depth: never serve untrusted HTML/SVG/XHTML/Office inline on Studio same-origin
 const SAFE_INLINE_SHARE_MIMES = new Set([
@@ -262,10 +294,11 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       if (!sameOrigin.ok) {
         return jsonShareResponse({ error: sameOrigin.error }, 403);
       }
-      const rawText = await request.text();
-      if (Buffer.byteLength(rawText, 'utf8') > MAX_UNLOCK_BODY_BYTES) {
+      const readRes = await readBoundedShareText(request, MAX_UNLOCK_BODY_BYTES);
+      if (!readRes.ok) {
         return jsonShareResponse({ error: 'request-body-too-large' }, 413);
       }
+      const rawText = readRes.text;
       let parsed: Record<string, unknown> = {};
       try {
         parsed = rawText.trim() ? (JSON.parse(rawText) as Record<string, unknown>) : {};
@@ -326,6 +359,49 @@ async function handle(request: Request, context: RouteContext): Promise<Response
         return jsonShareResponse(upstream.data, upstream.status);
       }
 
+      // GET /items/<item_id>/text-window
+      if (path.length === 3 && sub === 'text-window') {
+        if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
+        const wMode = url.searchParams.get('mode') ?? 'window';
+        const wOff = url.searchParams.get('offset') ?? '0';
+        const wLim = url.searchParams.get('limit') ?? '65536';
+        const upstream = await veronicaPublicShareRequest(
+          'GET',
+          token,
+          `/items/${encodeURIComponent(itemId)}/text-window?mode=${encodeURIComponent(wMode)}&offset=${encodeURIComponent(wOff)}&limit=${encodeURIComponent(wLim)}`,
+          undefined,
+          { signal: request.signal, visitor },
+        );
+        return jsonShareResponse(upstream.data, upstream.status);
+      }
+
+      // POST /items/<item_id>/search
+      if (path.length === 3 && sub === 'search') {
+        if (method !== 'POST') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
+        const sameOrigin = verifySameOrigin(request);
+        if (!sameOrigin.ok) {
+          return jsonShareResponse({ error: sameOrigin.error }, 403);
+        }
+        const readRes = await readBoundedShareText(request, MAX_SEARCH_BODY_BYTES);
+        if (!readRes.ok) {
+          return jsonShareResponse({ error: 'request-body-too-large' }, 413);
+        }
+        let sBody: Record<string, unknown> = {};
+        try {
+          sBody = readRes.text.trim() ? (JSON.parse(readRes.text) as Record<string, unknown>) : {};
+        } catch {
+          return jsonShareResponse({ error: 'invalid-json-body' }, 400);
+        }
+        const upstream = await veronicaPublicShareRequest(
+          'POST',
+          token,
+          `/items/${encodeURIComponent(itemId)}/search`,
+          sBody,
+          { signal: request.signal, visitor },
+        );
+        return jsonShareResponse(upstream.data, upstream.status);
+      }
+
       // Streamed binary/media/page/poster endpoints: GET / HEAD
       const isContent = path.length === 3 && sub === 'content';
       const isPoster = path.length === 3 && sub === 'poster';
@@ -336,11 +412,12 @@ async function handle(request: Request, context: RouteContext): Promise<Response
           return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         }
         const dlParam = isContent && url.searchParams.get('download') === '1' ? '?download=1' : '';
+        const thumbParam = isPage && url.searchParams.get('thumb') === '1' ? '?thumb=1' : '';
         const subPath = isContent
           ? `/items/${encodeURIComponent(itemId)}/content${dlParam}`
           : isPoster
             ? `/items/${encodeURIComponent(itemId)}/poster`
-            : `/items/${encodeURIComponent(itemId)}/pages/${path[3]}`;
+            : `/items/${encodeURIComponent(itemId)}/pages/${path[3]}${thumbParam}`;
 
         const upstreamRes = await veronicaPublicShareStreamRequest(
           method as 'GET' | 'HEAD',

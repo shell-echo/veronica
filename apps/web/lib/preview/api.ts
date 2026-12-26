@@ -33,10 +33,48 @@ export interface SheetPagePayload {
   headers: string[];
   rows: Array<Array<{ type: string; value: unknown; display: string }>>;
   total_rows: number;
+  total_rows_exact?: boolean;
+  has_more?: boolean;
+  record_too_large?: boolean;
   offset: number;
+  next_offset?: number;
   limit: number;
   truncated: boolean;
   has_formulas: boolean;
+}
+
+export interface TextWindowPayload {
+  schema_version: number;
+  mode: 'head' | 'tail' | 'window';
+  start_byte: number;
+  end_byte: number;
+  total_bytes: number;
+  prev_offset: number;
+  next_offset: number;
+  bof: boolean;
+  eof: boolean;
+  text: string;
+  truncated_line: boolean;
+  etag: string;
+  structure_validated?: boolean | null;
+}
+
+export interface SearchMatchItem {
+  byte_offset: number;
+  byte_length: number;
+  snippet: string;
+}
+
+export interface SearchTextPayload {
+  schema_version: number;
+  matches: SearchMatchItem[];
+  start_offset: number;
+  next_offset: number;
+  scanned_bytes: number;
+  total_bytes: number;
+  case_sensitive: boolean;
+  eof: boolean;
+  etag: string;
 }
 
 export interface PreviewPolicyResponse {
@@ -485,5 +523,58 @@ export async function fetchSharedItemDescriptor(
       status: 502,
       error: err instanceof Error ? err.message : 'share-descriptor-invalid',
     };
+  }
+}
+
+/** Short request helper: deliberately omits AbortSignal for Next.js 16 dev-mode stability. */
+export async function fetchTextWindow(
+  windowUrl: string,
+  params: { mode?: 'head' | 'tail' | 'window'; offset?: number; limit?: number },
+) {
+  const qs = new URLSearchParams();
+  if (params.mode) qs.set('mode', params.mode);
+  if (params.offset !== undefined) qs.set('offset', String(Math.max(0, Math.floor(params.offset))));
+  if (params.limit !== undefined) qs.set('limit', String(Math.max(1024, Math.min(262144, Math.floor(params.limit)))));
+  const sep = windowUrl.includes('?') ? '&' : '?';
+  return apiJson<TextWindowPayload>(`${windowUrl}${sep}${qs.toString()}`, { method: 'GET' });
+}
+
+/** Bounded streaming literal search (POST body keeps query strings out of URL logs). */
+export async function searchTextByUrl(
+  searchUrl: string,
+  payload: {
+    query: string;
+    offset?: number;
+    case_sensitive?: boolean;
+    max_matches?: number;
+    scan_budget_bytes?: number;
+  },
+  csrfToken?: string,
+) {
+  return apiJson<SearchTextPayload>(searchUrl, {
+    method: 'POST',
+    csrfToken,
+    body: {
+      query: payload.query,
+      offset: Math.max(0, Math.floor(payload.offset ?? 0)),
+      case_sensitive: payload.case_sensitive ?? true,
+      max_matches: payload.max_matches ?? 50,
+      scan_budget_bytes: payload.scan_budget_bytes ?? 16 * 1024 * 1024,
+    },
+  });
+}
+
+/** Fetch full authorized editable UTF-8 text source (for files between inline 2 MiB and edit cap 4 MiB). */
+export async function fetchEditSourceText(
+  editSourceUrl: string,
+): Promise<{ ok: true; text: string; versionToken?: string } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(editSourceUrl, { method: 'GET', credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return { ok: false, error: `edit-source-${res.status}` };
+    const text = await res.text();
+    const versionToken = res.headers.get('x-veronica-version-token') ?? undefined;
+    return { ok: true, text, versionToken };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'edit-source-failed' };
   }
 }

@@ -76,6 +76,9 @@ export async function veronicaTenantRequest<T = unknown>(
     'X-Veronica-Tenant-Id': identity.tenantId,
     'X-Veronica-Principal-Id': identity.principalId,
   };
+  if (rawBody) {
+    boundHeaders['Content-Type'] = 'application/json; charset=utf-8';
+  }
   const signedHeaders = signVeronicaV2Headers(getSigner(), {
     method,
     path: upstreamPath,
@@ -87,7 +90,7 @@ export async function veronicaTenantRequest<T = unknown>(
     ...signedHeaders,
     Accept: 'application/json',
   };
-  if (rawBody) {
+  if (rawBody && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json; charset=utf-8';
   }
 

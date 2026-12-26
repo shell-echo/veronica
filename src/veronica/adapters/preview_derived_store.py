@@ -41,8 +41,25 @@ from veronica.preview_contract import (
 )
 
 
-DEFAULT_CHUNK_SIZE = 256 * 1024  # 256 KiB immutable verified chunks
-_ENVELOPE_MAGIC = b'VPCE01'      # Veronica Preview Chunk Envelope v1
+DEFAULT_CHUNK_SIZE = 256 * 1024       # 256 KiB for <= 64 MiB objects
+LARGE_CHUNK_SIZE = 1024 * 1024         # 1 MiB for > 64 MiB objects
+LARGE_CHUNK_THRESHOLD = 64 * 1024 * 1024
+MANIFEST_PAGE_ENTRIES = 256            # Segmented manifest page size (avoids full manifest parse on Range)
+_ENVELOPE_MAGIC = b'VPCE01'            # Veronica Preview Chunk Envelope v1
+
+
+def choose_chunk_size(expected_total_bytes: Optional[int] = None, default_size: int = DEFAULT_CHUNK_SIZE) -> int:
+    if expected_total_bytes is not None and int(expected_total_bytes) > LARGE_CHUNK_THRESHOLD:
+        return LARGE_CHUNK_SIZE
+    return max(4096, int(default_size))
+
+
+def _fast_xor(a: bytes, b: bytes) -> bytes:
+    """Zero-dependency big-endian integer XOR (100% byte-identical to per-byte zip XOR, ~50x faster)."""
+    n = len(a)
+    if n == 0:
+        return b''
+    return (int.from_bytes(a, 'big') ^ int.from_bytes(b, 'big')).to_bytes(n, 'big')
 
 
 # ── Pluggable Cryptographic Envelope Port ────────────────────────────────────
@@ -89,7 +106,7 @@ class StdlibEtMCryptoEnvelope:
         enc_key = _hkdf_sha256(key, nonce, b'veronica-preview-enc', 32)
         mac_key = _hkdf_sha256(key, nonce, b'veronica-preview-mac', 32)
         ks = self._keystream(enc_key, nonce, len(plaintext))
-        ct = bytes(a ^ b for a, b in zip(plaintext, ks))
+        ct = _fast_xor(plaintext, ks)
         tag = hmac.new(mac_key, _ENVELOPE_MAGIC + nonce + struct.pack('>I', len(aad)) + aad + ct, hashlib.sha256).digest()
         return _ENVELOPE_MAGIC + nonce + tag + ct
 
@@ -108,7 +125,7 @@ class StdlibEtMCryptoEnvelope:
         if not hmac.compare_digest(tag, expected_tag):
             raise PermissionError('crypto-envelope-auth-failed')
         ks = self._keystream(enc_key, nonce, len(ct))
-        return bytes(a ^ b for a, b in zip(ct, ks))
+        return _fast_xor(ct, ks)
 
 
 class AesGcmCryptoEnvelope:
@@ -171,6 +188,7 @@ class SessionGenerationKeyStore:
         if cleanup_hook is not None:
             self._cleanup_hooks.append(cleanup_hook)
         self._lock = threading.RLock()
+        self._is_pg = pg_conn is not None
         self._closed = False
         if pg_conn is not None:
             self._conn: Any = pg_conn
@@ -588,6 +606,7 @@ class EncryptedChunkedDerivedStore:
         self._key_store = key_store
         self._chunk_size = max(4096, int(chunk_size))
         self._lock = threading.RLock()
+        self._is_pg = pg_conn is not None
         self._closed = False
         if pg_conn is not None:
             self._conn: Any = pg_conn
@@ -619,10 +638,63 @@ class EncryptedChunkedDerivedStore:
                     chunk_size INTEGER NOT NULL,
                     manifest_sealed BLOB NOT NULL,
                     metadata_json TEXT NOT NULL,
+                    state TEXT NOT NULL DEFAULT 'ready',
                     invalidated INTEGER NOT NULL DEFAULT 0,
                     created_at REAL NOT NULL
                 )
                 """
+            )
+            co_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(chunked_objects)').fetchall()}
+            if co_cols and 'state' not in co_cols:
+                self._conn.execute("ALTER TABLE chunked_objects ADD COLUMN state TEXT NOT NULL DEFAULT 'ready'")
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS chunked_manifest_pages (
+                    object_id TEXT NOT NULL,
+                    page_index INTEGER NOT NULL,
+                    tenant_id TEXT NOT NULL,
+                    scope_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    page_sealed BLOB NOT NULL,
+                    PRIMARY KEY (object_id, page_index)
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS derived_pages (
+                    cache_key TEXT NOT NULL,
+                    page_num INTEGER NOT NULL,
+                    variant TEXT NOT NULL,
+                    state TEXT NOT NULL DEFAULT 'ready',
+                    tenant_id TEXT NOT NULL,
+                    scope_id TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    source_key TEXT NOT NULL,
+                    source_version_token TEXT NOT NULL DEFAULT '',
+                    source_seq INTEGER NOT NULL DEFAULT 0,
+                    render_profile TEXT NOT NULL DEFAULT '',
+                    mime_type TEXT NOT NULL,
+                    width INTEGER NOT NULL DEFAULT 0,
+                    height INTEGER NOT NULL DEFAULT 0,
+                    sha256 TEXT NOT NULL,
+                    byte_length INTEGER NOT NULL,
+                    storage_backend TEXT NOT NULL DEFAULT 'local_fs',
+                    storage_location_id TEXT NOT NULL DEFAULT '',
+                    storage_relpath TEXT,
+                    inline_sealed BLOB,
+                    invalidated INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY (cache_key, page_num, variant)
+                )
+                """
+            )
+            self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_derived_pages_scope ON derived_pages (tenant_id, scope_id, generation)'
+            )
+            self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_derived_pages_source ON derived_pages (tenant_id, scope_id, source_key)'
             )
             self._conn.execute(
                 """
@@ -655,11 +727,15 @@ class EncryptedChunkedDerivedStore:
                     session_generation INTEGER NOT NULL,
                     error_code TEXT,
                     capability_mode TEXT NOT NULL,
+                    attempt_status TEXT NOT NULL DEFAULT '',
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
                 )
                 """
             )
+            pj_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(preview_jobs)').fetchall()}
+            if pj_cols and 'attempt_status' not in pj_cols:
+                self._conn.execute("ALTER TABLE preview_jobs ADD COLUMN attempt_status TEXT NOT NULL DEFAULT ''")
             self._conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_chunked_scope ON chunked_objects (tenant_id, scope_id, generation)'
             )
@@ -691,46 +767,146 @@ class EncryptedChunkedDerivedStore:
         metadata: Mapping[str, Any],
     ) -> Dict[str, Any]:
         """Store an immutable encrypted chunked object with per-chunk SHA-256 manifest."""
+        csize = choose_chunk_size(len(data), self._chunk_size)
+
+        def _slices() -> Iterator[bytes]:
+            if not data:
+                return
+            for off in range(0, len(data), csize):
+                yield data[off:off + csize]
+
+        return self.put_chunked_stream(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=generation,
+            object_key=object_key,
+            chunks=_slices(),
+            expected_total_bytes=len(data),
+            metadata=metadata,
+            chunk_size_override=csize,
+        )
+
+    def put_chunked_stream(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_key: str,
+        chunks: Iterator[bytes],
+        max_bytes: Optional[int] = None,
+        expected_total_bytes: Optional[int] = None,
+        metadata: Mapping[str, Any],
+        chunk_size_override: Optional[int] = None,
+        on_chunk_plaintext: Optional[Callable[[bytes], None]] = None,
+        finalize_check: Optional[Callable[[int, str], Mapping[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Stream-encrypt an arbitrarily large object in O(chunk_size) RAM with segmented manifest pages."""
         if self._key_store.is_erased(tenant_id, scope_id, generation):
             raise PermissionError('session-generation-erased')
 
+        csize = (
+            max(4096, int(chunk_size_override))
+            if chunk_size_override is not None
+            else choose_chunk_size(expected_total_bytes, self._chunk_size)
+        )
         object_id = 'chk_' + uuid4().hex
         obj_dir = self._scope_dir(tenant_id, scope_id, generation) / object_id
         obj_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
 
-        total_sha = hashlib.sha256(data).hexdigest()
-        chunks_meta: List[Dict[str, Any]] = []
+        total_hasher = hashlib.sha256()
+        total_bytes = 0
+        pending_buf = bytearray()
+        manifest_pages: List[Tuple[int, bytes]] = []
+        page_entries: List[Dict[str, Any]] = []
         offset = 0
         idx = 0
-        try:
-            while offset < len(data) or (len(data) == 0 and idx == 0):
-                piece = data[offset:offset + self._chunk_size]
-                piece_sha = hashlib.sha256(piece).hexdigest()
-                aad = f'chunk|{tenant_id}|{scope_id}|{generation}|{object_id}|{idx}|{len(piece)}|{piece_sha}'.encode('utf-8')
-                sealed = self._key_store.seal(tenant_id, scope_id, generation, aad=aad, plaintext=piece)
-                c_path = self._chunk_path(tenant_id, scope_id, generation, object_id, idx)
-                fd = os.open(c_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o400)
-                with os.fdopen(fd, 'wb') as fp:
-                    fp.write(sealed)
-                    fp.flush()
-                    os.fsync(fd)
-                chunks_meta.append({
-                    'index': idx,
-                    'offset': offset,
-                    'length': len(piece),
-                    'sha256': piece_sha,
-                })
-                offset += len(piece)
-                idx += 1
-                if len(data) == 0:
-                    break
 
+        def _flush_piece(piece: bytes) -> None:
+            nonlocal offset, idx, page_entries
+            if on_chunk_plaintext is not None and piece:
+                on_chunk_plaintext(piece)
+            total_hasher.update(piece)
+            piece_sha = hashlib.sha256(piece).hexdigest()
+            aad = f'chunk|{tenant_id}|{scope_id}|{generation}|{object_id}|{idx}|{len(piece)}|{piece_sha}'.encode('utf-8')
+            sealed = self._key_store.seal(tenant_id, scope_id, generation, aad=aad, plaintext=piece)
+            c_path = self._chunk_path(tenant_id, scope_id, generation, object_id, idx)
+            fd = os.open(c_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o400)
+            with os.fdopen(fd, 'wb') as fp:
+                fp.write(sealed)
+                fp.flush()
+                os.fsync(fd)
+            entry = {
+                'index': idx,
+                'offset': offset,
+                'length': len(piece),
+                'sha256': piece_sha,
+            }
+            page_entries.append(entry)
+            if len(page_entries) >= MANIFEST_PAGE_ENTRIES:
+                p_idx = len(manifest_pages)
+                p_aad = f'mpage|{tenant_id}|{scope_id}|{generation}|{object_id}|{p_idx}'.encode('utf-8')
+                p_sealed = self._key_store.seal(
+                    tenant_id,
+                    scope_id,
+                    generation,
+                    aad=p_aad,
+                    plaintext=json.dumps(page_entries, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                )
+                manifest_pages.append((p_idx, p_sealed))
+                page_entries = []
+            offset += len(piece)
+            idx += 1
+
+        try:
+            for incoming in chunks:
+                if not incoming:
+                    continue
+                if self._key_store.is_erased(tenant_id, scope_id, generation):
+                    raise PermissionError('session-generation-erased')
+                total_bytes += len(incoming)
+                if max_bytes is not None and total_bytes > max_bytes:
+                    raise ValueError('preview-file-exceeds-policy-limit')
+                pending_buf.extend(incoming)
+                while len(pending_buf) >= csize:
+                    piece = bytes(pending_buf[:csize])
+                    del pending_buf[:csize]
+                    _flush_piece(piece)
+            if pending_buf or idx == 0:
+                _flush_piece(bytes(pending_buf))
+                pending_buf.clear()
+
+            if expected_total_bytes is not None and total_bytes != int(expected_total_bytes):
+                raise ValueError('stream-length-mismatch')
+
+            if page_entries:
+                p_idx = len(manifest_pages)
+                p_aad = f'mpage|{tenant_id}|{scope_id}|{generation}|{object_id}|{p_idx}'.encode('utf-8')
+                p_sealed = self._key_store.seal(
+                    tenant_id,
+                    scope_id,
+                    generation,
+                    aad=p_aad,
+                    plaintext=json.dumps(page_entries, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                )
+                manifest_pages.append((p_idx, p_sealed))
+                page_entries = []
+
+            total_sha = total_hasher.hexdigest()
+            extra_meta: Dict[str, Any] = dict(metadata)
+            if finalize_check is not None:
+                extra_meta.update(dict(finalize_check(total_bytes, total_sha)))
+
+            # Compact header manifest stores segmented page counts (keeps DB row tiny even for 4 GiB objects!)
             manifest_doc = {
                 'object_id': object_id,
-                'total_bytes': len(data),
+                'segmented': True,
+                'page_entries': MANIFEST_PAGE_ENTRIES,
+                'page_count': len(manifest_pages),
+                'chunk_count': idx,
+                'total_bytes': total_bytes,
                 'total_sha256': total_sha,
-                'chunk_size': self._chunk_size,
-                'chunks': chunks_meta,
+                'chunk_size': csize,
             }
             manifest_aad = f'manifest|{tenant_id}|{scope_id}|{generation}|{object_id}'.encode('utf-8')
             manifest_sealed = self._key_store.seal(
@@ -741,18 +917,23 @@ class EncryptedChunkedDerivedStore:
                 plaintext=json.dumps(manifest_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
             )
 
-            # Atomic generation check before committing object metadata (blocks late commit after erasure)
+            # Atomic cross-replica generation fence before committing object metadata (P1-05)
             with self._lock:
-                if self._key_store.is_erased(tenant_id, scope_id, generation):
-                    raise PermissionError('session-generation-erased')
                 with self._conn:
+                    if self._is_pg:
+                        self._conn.execute(
+                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                            (f'veronica:scope:{tenant_id}:{scope_id}',),
+                        )
+                    if self._key_store.is_erased(tenant_id, scope_id, generation):
+                        raise PermissionError('session-generation-erased')
                     self._conn.execute(
                         """
                         INSERT INTO chunked_objects (
                             object_id, tenant_id, scope_id, generation, source_key,
                             total_bytes, total_sha256, chunk_size, manifest_sealed, metadata_json,
-                            invalidated, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                            state, invalidated, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready', 0, ?)
                         """,
                         (
                             object_id,
@@ -760,23 +941,34 @@ class EncryptedChunkedDerivedStore:
                             scope_id,
                             generation,
                             object_key,
-                            len(data),
+                            total_bytes,
                             total_sha,
-                            self._chunk_size,
+                            csize,
                             manifest_sealed,
-                            json.dumps(dict(metadata), sort_keys=True, separators=(',', ':')),
+                            json.dumps(extra_meta, sort_keys=True, separators=(',', ':')),
                             time.time(),
                         ),
                     )
+                    for p_idx, p_sealed in manifest_pages:
+                        self._conn.execute(
+                            """
+                            INSERT INTO chunked_manifest_pages (
+                                object_id, page_index, tenant_id, scope_id, generation, page_sealed
+                            ) VALUES (?, ?, ?, ?, ?, ?)
+                            """,
+                            (object_id, p_idx, tenant_id, scope_id, generation, p_sealed),
+                        )
         except BaseException:
             shutil.rmtree(obj_dir, ignore_errors=True)
             raise
 
         return {
             'object_id': object_id,
-            'total_bytes': len(data),
+            'total_bytes': total_bytes,
             'total_sha256': total_sha,
-            'chunk_count': len(chunks_meta),
+            'chunk_count': idx,
+            'chunk_size': csize,
+            'metadata': extra_meta,
         }
 
     def get_chunked_object_info(
@@ -807,6 +999,34 @@ class EncryptedChunkedDerivedStore:
             'metadata': json.loads(row['metadata_json'] or '{}'),
         }
 
+    def _load_manifest_page(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_id: str,
+        page_index: int,
+    ) -> List[Dict[str, Any]]:
+        with self._lock:
+            prow = self._conn.execute(
+                """
+                SELECT page_sealed FROM chunked_manifest_pages
+                WHERE object_id = ? AND page_index = ? AND tenant_id = ? AND scope_id = ? AND generation = ?
+                """,
+                (object_id, page_index, tenant_id, scope_id, generation),
+            ).fetchone()
+        if prow is None:
+            raise PermissionError('chunk-manifest-page-missing')
+        p_aad = f'mpage|{tenant_id}|{scope_id}|{generation}|{object_id}|{page_index}'.encode('utf-8')
+        raw = self._key_store.unseal(
+            tenant_id, scope_id, generation, aad=p_aad, ciphertext=bytes(prow['page_sealed'])
+        )
+        parsed = json.loads(raw.decode('utf-8'))
+        if not isinstance(parsed, list):
+            raise PermissionError('chunk-manifest-page-invalid')
+        return parsed
+
     def read_verified_range(
         self,
         *,
@@ -818,18 +1038,21 @@ class EncryptedChunkedDerivedStore:
         end: int,
         lease_check: Optional[Callable[[int], None]] = None,
     ) -> Iterator[bytes]:
-        """Stream `[start, end]` inclusive, decrypting and SHA-256 verifying every chunk before yielding."""
+        """Stream `[start, end]` inclusive, decrypting and SHA-256 verifying every chunk before yielding.
+
+        For segmented manifests, decrypts ONLY the manifest page(s) intersecting `[start, end]` (O(1) lookup).
+        """
         if self._key_store.is_erased(tenant_id, scope_id, generation):
             raise PermissionError('session-generation-erased')
         with self._lock:
             row = self._conn.execute(
                 """
-                SELECT total_bytes, manifest_sealed, invalidated FROM chunked_objects
+                SELECT total_bytes, chunk_size, manifest_sealed, invalidated, state FROM chunked_objects
                 WHERE object_id = ? AND tenant_id = ? AND scope_id = ? AND generation = ?
                 """,
                 (object_id, tenant_id, scope_id, generation),
             ).fetchone()
-        if row is None or int(row['invalidated']) != 0:
+        if row is None or int(row['invalidated']) != 0 or str(row['state'] or 'ready') != 'ready':
             raise PermissionError('chunked-object-invalidated')
 
         manifest_aad = f'manifest|{tenant_id}|{scope_id}|{generation}|{object_id}'.encode('utf-8')
@@ -844,21 +1067,18 @@ class EncryptedChunkedDerivedStore:
             raise ValueError('chunk-range-out-of-bounds')
 
         emitted = 0
-        for chunk_meta in manifest['chunks']:
+
+        def _emit_chunk(chunk_meta: Mapping[str, Any]) -> Optional[bytes]:
+            nonlocal emitted
             c_off = int(chunk_meta['offset'])
             c_len = int(chunk_meta['length'])
             c_end = c_off + c_len - 1
-            if c_end < start:
-                continue
-            if c_off > end:
-                break
-
-            # Re-verify erasure & revocation lease before every chunk
+            if c_end < start or c_off > end:
+                return None
             if self._key_store.is_erased(tenant_id, scope_id, generation):
                 raise PermissionError('session-generation-erased-mid-stream')
             if lease_check is not None:
                 lease_check(emitted)
-
             c_idx = int(chunk_meta['index'])
             c_sha = str(chunk_meta['sha256'])
             c_path = self._chunk_path(tenant_id, scope_id, generation, object_id, c_idx)
@@ -868,21 +1088,102 @@ class EncryptedChunkedDerivedStore:
                     sealed = fp.read()
             except OSError as exc:
                 raise PermissionError('chunk-missing-or-unreadable') from exc
-
             aad = f'chunk|{tenant_id}|{scope_id}|{generation}|{object_id}|{c_idx}|{c_len}|{c_sha}'.encode('utf-8')
             plain = self._key_store.unseal(tenant_id, scope_id, generation, aad=aad, ciphertext=sealed)
             if len(plain) != c_len or hashlib.sha256(plain).hexdigest() != c_sha:
                 raise PermissionError('chunk-integrity-violation')
-
             slice_start = max(0, start - c_off)
             slice_end = min(c_len, (end - c_off) + 1)
             piece = plain[slice_start:slice_end]
             emitted += len(piece)
-            yield piece
+            return piece
+
+        if manifest.get('segmented'):
+            csize = max(1, int(manifest['chunk_size']))
+            per_page = max(1, int(manifest.get('page_entries') or MANIFEST_PAGE_ENTRIES))
+            first_chunk = start // csize
+            last_chunk = end // csize
+            first_page = first_chunk // per_page
+            last_page = last_chunk // per_page
+            for p_idx in range(first_page, last_page + 1):
+                entries = self._load_manifest_page(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=generation,
+                    object_id=object_id,
+                    page_index=p_idx,
+                )
+                for chunk_meta in entries:
+                    c_i = int(chunk_meta['index'])
+                    if c_i < first_chunk:
+                        continue
+                    if c_i > last_chunk:
+                        break
+                    piece = _emit_chunk(chunk_meta)
+                    if piece is not None:
+                        yield piece
+        else:
+            for chunk_meta in manifest['chunks']:
+                c_off = int(chunk_meta['offset'])
+                c_len = int(chunk_meta['length'])
+                if c_off + c_len - 1 < start:
+                    continue
+                if c_off > end:
+                    break
+                piece = _emit_chunk(chunk_meta)
+                if piece is not None:
+                    yield piece
 
         expected_len = (end - start) + 1
         if emitted != expected_len:
             raise PermissionError('chunk-short-read-violation')
+
+    def stream_verified_to_file(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        object_id: str,
+        dest_path: Path,
+        max_bytes: Optional[int] = None,
+    ) -> Tuple[int, str]:
+        """Write an entire encrypted chunked object straight to `dest_path` in O(chunk_size) RAM."""
+        info = self.get_chunked_object_info(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=generation,
+            object_id=object_id,
+        )
+        total = int(info['total_bytes'])
+        if max_bytes is not None and total > max_bytes:
+            raise ValueError('preview-file-exceeds-policy-limit')
+        h = hashlib.sha256()
+        written = 0
+        fd = os.open(dest_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, 'wb') as fp:
+            if total > 0:
+                for piece in self.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=generation,
+                    object_id=object_id,
+                    start=0,
+                    end=total - 1,
+                ):
+                    fp.write(piece)
+                    h.update(piece)
+                    written += len(piece)
+            fp.flush()
+            os.fsync(fd)
+        sha = h.hexdigest()
+        if written != total or sha != str(info['total_sha256']):
+            try:
+                dest_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise PermissionError('chunk-integrity-violation')
+        return written, sha
 
     # ── Scope-Bound Derived Preview Cache (Zero Cross-Session Dedup) ─────────
 
@@ -942,11 +1243,16 @@ class EncryptedChunkedDerivedStore:
             plaintext=json.dumps(dict(payload), sort_keys=True, separators=(',', ':')).encode('utf-8'),
         )
         with self._lock:
-            if self._key_store.is_erased(tenant_id, scope_id, generation):
-                return False
-            if current_version_check is not None and not current_version_check():
-                return False
             with self._conn:
+                if self._is_pg:
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                if self._key_store.is_erased(tenant_id, scope_id, generation):
+                    return False
+                if current_version_check is not None and not current_version_check():
+                    return False
                 self._conn.execute(
                     """
                     INSERT INTO derived_cache (
@@ -1000,9 +1306,259 @@ class EncryptedChunkedDerivedStore:
         raw = self._key_store.unseal(tenant_id, scope_id, generation, aad=aad, ciphertext=bytes(row['payload_sealed']))
         return json.loads(raw.decode('utf-8'))
 
+    # ── Two-Phase Per-Page Encrypted Derived Storage (`derived_pages`) ───────
+
+    def _pages_dir(self, tenant_id: str, scope_id: str, generation: int, cache_key: str) -> Path:
+        ck_tag = hashlib.sha256(cache_key.encode('utf-8')).hexdigest()[:24]
+        return self._scope_dir(tenant_id, scope_id, generation) / f'pages_{ck_tag}'
+
+    def put_derived_page(
+        self,
+        *,
+        cache_key: str,
+        page_num: int,
+        variant: str,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        source_key: str,
+        source_version_token: str,
+        source_seq: int,
+        render_profile: str,
+        mime_type: str,
+        data: bytes,
+        width: int = 0,
+        height: int = 0,
+        current_version_check: Optional[Callable[[], bool]] = None,
+    ) -> bool:
+        """Two-phase sealed page publish: stage unique file -> seal/fsync -> DB fence -> atomic publish."""
+        if variant not in ('full', 'thumb', 'text'):
+            raise ValueError(f'invalid-derived-page-variant:{variant}')
+        if page_num < 1:
+            raise ValueError('invalid-derived-page-num')
+        if self._key_store.is_erased(tenant_id, scope_id, generation):
+            return False
+        sha = hashlib.sha256(data).hexdigest()
+        aad = f'dpage|{tenant_id}|{scope_id}|{generation}|{cache_key}|{page_num}|{variant}|{render_profile}|{len(data)}|{sha}'.encode('utf-8')
+        sealed = self._key_store.seal(tenant_id, scope_id, generation, aad=aad, plaintext=data)
+        now = time.time()
+
+        storage_relpath: Optional[str] = None
+        inline_sealed: Optional[bytes] = None
+        tmp_path: Optional[Path] = None
+        final_path: Optional[Path] = None
+        committed = False
+        won_row = False
+        try:
+            if variant == 'text':
+                inline_sealed = sealed
+            else:
+                pdir = self._pages_dir(tenant_id, scope_id, generation, cache_key)
+                pdir.mkdir(parents=True, mode=0o700, exist_ok=True)
+                nonce = uuid4().hex[:12]
+                final_name = f'p_{page_num:05d}_{variant}_{nonce}.enc'
+                final_path = pdir / final_name
+                tmp_path = pdir / f'.stage_{page_num:05d}_{variant}_{nonce}.tmp'
+                storage_relpath = str(final_path.relative_to(self._blobs_dir))
+                fd = os.open(tmp_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o400)
+                with os.fdopen(fd, 'wb') as fp:
+                    fp.write(sealed)
+                    fp.flush()
+                    os.fsync(fd)
+                os.replace(tmp_path, final_path)
+                tmp_path = None
+
+            pending_won = False
+            with self._lock:
+                with self._conn:
+                    if self._is_pg:
+                        self._conn.execute(
+                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                            (f'veronica:scope:{tenant_id}:{scope_id}',),
+                        )
+                    if self._key_store.is_erased(tenant_id, scope_id, generation):
+                        return False
+                    if current_version_check is not None and not current_version_check():
+                        return False
+                    # Replace row atomically ONLY when previously invalidated (`invalidated = 1`),
+                    # allowing self-healing recovery after corruption/eviction without overwriting live peers (P1-07).
+                    cur = self._conn.execute(
+                        """
+                        INSERT INTO derived_pages (
+                            cache_key, page_num, variant, state, tenant_id, scope_id, generation,
+                            source_key, source_version_token, source_seq, render_profile,
+                            mime_type, width, height, sha256, byte_length,
+                            storage_backend, storage_location_id, storage_relpath, inline_sealed,
+                            invalidated, created_at, updated_at
+                        ) VALUES (?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_fs', ?, ?, ?, 0, ?, ?)
+                        ON CONFLICT (cache_key, page_num, variant) DO UPDATE SET
+                            state = 'ready',
+                            source_version_token = EXCLUDED.source_version_token,
+                            source_seq = EXCLUDED.source_seq,
+                            render_profile = EXCLUDED.render_profile,
+                            mime_type = EXCLUDED.mime_type,
+                            width = EXCLUDED.width,
+                            height = EXCLUDED.height,
+                            sha256 = EXCLUDED.sha256,
+                            byte_length = EXCLUDED.byte_length,
+                            storage_backend = EXCLUDED.storage_backend,
+                            storage_location_id = EXCLUDED.storage_location_id,
+                            storage_relpath = EXCLUDED.storage_relpath,
+                            inline_sealed = EXCLUDED.inline_sealed,
+                            invalidated = 0,
+                            updated_at = EXCLUDED.updated_at
+                        WHERE derived_pages.invalidated = 1
+                        """,
+                        (
+                            cache_key,
+                            int(page_num),
+                            variant,
+                            tenant_id,
+                            scope_id,
+                            generation,
+                            source_key,
+                            source_version_token,
+                            int(source_seq),
+                            render_profile,
+                            mime_type,
+                            int(width),
+                            int(height),
+                            sha,
+                            len(data),
+                            str(self._blobs_dir.name),
+                            storage_relpath,
+                            inline_sealed,
+                            now,
+                            now,
+                        ),
+                    )
+                    if cur.rowcount == 1:
+                        pending_won = True
+                        committed = True
+                    else:
+                        existing = self._conn.execute(
+                            """
+                            SELECT invalidated FROM derived_pages
+                            WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?
+                            """,
+                            (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
+                        ).fetchone()
+                        if existing is not None and int(existing['invalidated']) == 0:
+                            committed = True
+                # Only transfer file ownership AFTER `with self._conn:` committed cleanly (P1-06)
+                won_row = pending_won
+            return committed
+        finally:
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            if not won_row and final_path is not None:
+                try:
+                    final_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+    def get_derived_page(
+        self,
+        *,
+        cache_key: str,
+        page_num: int,
+        variant: str,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+    ) -> Optional[Dict[str, Any]]:
+        if self._key_store.is_erased(tenant_id, scope_id, generation):
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT mime_type, width, height, sha256, byte_length, render_profile, storage_relpath, inline_sealed
+                FROM derived_pages
+                WHERE cache_key = ? AND page_num = ? AND variant = ?
+                  AND tenant_id = ? AND scope_id = ? AND generation = ?
+                  AND invalidated = 0 AND state = 'ready'
+                """,
+                (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
+            ).fetchone()
+        if row is None:
+            return None
+        if variant == 'text':
+            sealed = bytes(row['inline_sealed'] or b'')
+        else:
+            rel = str(row['storage_relpath'] or '')
+            if not rel or '..' in rel or rel.startswith('/'):
+                return None
+            target = (self._blobs_dir / rel).resolve()
+            if not str(target).startswith(str(self._blobs_dir.resolve()) + os.sep):
+                return None
+            try:
+                fd = os.open(target, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+                with os.fdopen(fd, 'rb') as fp:
+                    sealed = fp.read()
+            except OSError:
+                with self._lock:
+                    with self._conn:
+                        self._conn.execute(
+                            'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
+                            (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
+                        )
+                return None
+        aad = f"dpage|{tenant_id}|{scope_id}|{generation}|{cache_key}|{page_num}|{variant}|{row['render_profile']}|{int(row['byte_length'])}|{row['sha256']}".encode('utf-8')
+        try:
+            plain = self._key_store.unseal(tenant_id, scope_id, generation, aad=aad, ciphertext=sealed)
+        except PermissionError:
+            with self._lock:
+                with self._conn:
+                    self._conn.execute(
+                        'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
+                        (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
+                    )
+            return None
+        if len(plain) != int(row['byte_length']) or hashlib.sha256(plain).hexdigest() != str(row['sha256']):
+            with self._lock:
+                with self._conn:
+                    self._conn.execute(
+                        'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
+                        (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
+                    )
+            return None
+        return {
+            'page': int(page_num),
+            'variant': variant,
+            'mime_type': str(row['mime_type']),
+            'width': int(row['width']),
+            'height': int(row['height']),
+            'sha256': str(row['sha256']),
+            'data': plain,
+        }
+
+    def invalidate_object_id(self, *, tenant_id: str, scope_id: str, generation: int, object_id: str) -> None:
+        """Roll back and physically remove a single newly ingested object without disturbing prior versions (P1-09)."""
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    'DELETE FROM chunked_manifest_pages WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND object_id = ?',
+                    (tenant_id, scope_id, generation, object_id),
+                )
+                self._conn.execute(
+                    'DELETE FROM chunked_objects WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND object_id = ?',
+                    (tenant_id, scope_id, generation, object_id),
+                )
+        obj_dir = self._scope_dir(tenant_id, scope_id, generation) / object_id
+        shutil.rmtree(obj_dir, ignore_errors=True)
+
     def invalidate_scope_source(self, *, tenant_id: str, scope_id: str, source_key: str) -> int:
         with self._lock:
             with self._conn:
+                if self._is_pg:
+                    # Use the exact same single-bigint scope lock space as put_derived_payload/put_derived_page/purge (P1-05)
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
                 c1 = self._conn.execute(
                     'UPDATE chunked_objects SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
@@ -1011,7 +1567,11 @@ class EncryptedChunkedDerivedStore:
                     'UPDATE derived_cache SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
                 ).rowcount
-        return int(c1) + int(c2)
+                c3 = self._conn.execute(
+                    'UPDATE derived_pages SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                ).rowcount
+        return int(c1) + int(c2) + int(c3)
 
     def purge_erased_generations(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
         """Physical cleanup hook called by `SessionGenerationKeyStore` on erasure & retry."""
@@ -1020,13 +1580,30 @@ class EncryptedChunkedDerivedStore:
                 'SELECT DISTINCT generation FROM chunked_objects WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
                 (tenant_id, scope_id, erased_generation),
             ).fetchall()
-            gens = {int(r['generation']) for r in rows}
+            dp_rows = self._conn.execute(
+                'SELECT DISTINCT generation FROM derived_pages WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                (tenant_id, scope_id, erased_generation),
+            ).fetchall()
+            gens = {int(r['generation']) for r in rows} | {int(r['generation']) for r in dp_rows}
             gens.add(erased_generation)
             for g in gens:
                 sdir = self._scope_dir(tenant_id, scope_id, g)
                 if sdir.exists():
                     shutil.rmtree(sdir)
             with self._conn:
+                if self._is_pg:
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                self._conn.execute(
+                    'DELETE FROM chunked_manifest_pages WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                    (tenant_id, scope_id, erased_generation),
+                )
+                self._conn.execute(
+                    'DELETE FROM derived_pages WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                    (tenant_id, scope_id, erased_generation),
+                )
                 self._conn.execute(
                     'DELETE FROM chunked_objects WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
                     (tenant_id, scope_id, erased_generation),
@@ -1039,7 +1616,7 @@ class EncryptedChunkedDerivedStore:
                     """
                     UPDATE preview_jobs SET state = 'revoked', error_code = 'session-erased', updated_at = ?
                     WHERE tenant_id = ? AND scope_id = ? AND session_generation <= ?
-                      AND state IN ('queued', 'running', 'completed')
+                      AND state IN ('queued', 'running', 'cancel_requested', 'publishing', 'completed')
                     """,
                     (time.time(), tenant_id, scope_id, erased_generation),
                 )

@@ -32,6 +32,7 @@ from uuid import uuid4
 from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     HARD_MAX_INLINE_BYTES,
+    HARD_MAX_PAGES,
     AllowedActions,
     EditCapability,
     PreviewContractError,
@@ -39,10 +40,14 @@ from veronica.preview_contract import (
     Representation,
 )
 from veronica.preview_formats import (
+    StreamingContentScanner,
+    align_utf8_window_slice,
     check_content_safety,
     default_representation_profile,
     detect_real_format,
-    parse_delimited_table,
+    detect_real_format_from_header,
+    read_delimited_window_streaming,
+    search_stream_literal,
 )
 from veronica.preview_worker_service import CONVERTER_VERSION
 from veronica.preview_service import (
@@ -302,9 +307,10 @@ class PreviewShareService:
                     self._db.rollback()
                 raise
 
-        # Resolve, BP03R3-scan, and immutably snapshot each shared item under `share:<share_id>`
+        # Resolve, BP03R3-scan, and immutably snapshot each shared item under `share:<share_id>` (stream_copy only)
         created_items: List[Dict[str, Any]] = []
         created_descriptors: List[Tuple[str, Dict[str, Any], bytes, str, str, str, Optional[str]]] = []
+        total_shared_bytes = 0
         try:
             share_gen = self._preview.keys.current_generation(tenant_id, share_scope)
             for sort_idx, src in enumerate(req.items):
@@ -321,50 +327,116 @@ class PreviewShareService:
                     source=src,
                     max_bytes=policy.max_file_bytes,
                 )
-                raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
-                det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
-                fmt = det.format
-                fmt_rule = policy.rule_for(fmt)
-                if not fmt_rule.allow_preview:
-                    raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
-
-                subject_tag = f'share|{tenant_id}|{share_id}|{share_gen}|{sort_idx}|{snapshot.version_token}'
-                scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
-
-                # Strict BP03R3 gate: external/public shares MUST pass content safety inspection cleanly!
-                if req.visibility in ('invited_principals', 'public_link'):
-                    if scan_outcome != 'passed' or not det.safe_for_preview:
-                        raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
-                else:
-                    if scan_outcome == 'failed' or not det.safe_for_preview:
-                        raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+                # P1-11: External/public shares MUST cover complete, non-truncated content!
+                if req.visibility in ('invited_principals', 'public_link') and snapshot.truncated:
+                    raise PreviewForbiddenError('share-item-truncated-forbidden')
 
                 item_id = 'sitem_' + uuid4().hex[:16]
                 src_key = f'share_snapshot:{share_id}:{item_id}'
-                chunk_info = self._preview.derived.put_chunked_object(
-                    tenant_id=tenant_id,
-                    scope_id=share_scope,
-                    generation=share_gen,
-                    object_key=src_key,
-                    data=raw,
-                    metadata={
-                        'filename': snapshot.filename,
-                        'format': fmt,
-                        'mime_type': det.mime_type,
-                        'source_version': snapshot.version_token,
-                    },
-                )
-                chunk_object_id = chunk_info['object_id']
+                raw = b''
+                if snapshot.stream_handle is not None:
+                    sh = snapshot.stream_handle
+                    try:
+                        est_len = int(sh.total_bytes if sh.total_bytes is not None else snapshot.byte_length)
+                        if total_shared_bytes + est_len > policy.max_share_total_bytes:
+                            raise PreviewForbiddenError('share-total-bytes-quota-exceeded')
+                        det = detect_real_format_from_header(
+                            snapshot.filename, sh.header_bytes, est_len, declared_mime=snapshot.declared_mime
+                        )
+                        fmt = det.format
+                        fmt_rule = policy.rule_for(fmt)
+                        if not fmt_rule.allow_preview:
+                            raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
+                        subject_tag = f'share|{tenant_id}|{share_id}|{share_gen}|{sort_idx}|{snapshot.version_token}'
+                        scanner = StreamingContentScanner(fmt, subject=subject_tag)
+
+                        def _fin_share(actual_len: int, _sha: str) -> Dict[str, Any]:
+                            if sh.verify_after_eof is not None:
+                                sh.verify_after_eof()
+                            so, sr, cl, _ = scanner.finalize(expected_bytes=sh.total_bytes if sh.total_bytes is not None else actual_len)
+                            return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
+
+                        remaining_quota = max(0, policy.max_share_total_bytes - total_shared_bytes)
+                        chunk_info = self._preview.derived.put_chunked_stream(
+                            tenant_id=tenant_id,
+                            scope_id=share_scope,
+                            generation=share_gen,
+                            object_key=src_key,
+                            chunks=sh.open_stream(),
+                            max_bytes=min(policy.max_file_bytes, remaining_quota),
+                            expected_total_bytes=sh.total_bytes,
+                            metadata={
+                                'filename': snapshot.filename,
+                                'format': fmt,
+                                'mime_type': det.mime_type,
+                                'source_version': snapshot.version_token,
+                            },
+                            on_chunk_plaintext=scanner.feed,
+                            finalize_check=_fin_share,
+                        )
+                        item_byte_len = int(chunk_info['total_bytes'])
+                        item_sha256 = str(chunk_info['total_sha256'])
+                        scan_outcome = str(chunk_info['metadata'].get('scan_outcome') or 'unresolved')
+                        scan_reason = str(chunk_info['metadata'].get('scan_reason') or 'unresolved')
+                        closure_digest = str(chunk_info['metadata'].get('closure_digest') or '')
+                        chunk_object_id = chunk_info['object_id']
+                        total_shared_bytes += item_byte_len
+                    finally:
+                        sh.close()
+                    if req.visibility in ('invited_principals', 'public_link'):
+                        if scan_outcome != 'passed' or not det.safe_for_preview:
+                            raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+                    else:
+                        if scan_outcome == 'failed' or not det.safe_for_preview:
+                            raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+                else:
+                    raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+                    if total_shared_bytes + len(raw) > policy.max_share_total_bytes:
+                        raise PreviewForbiddenError('share-total-bytes-quota-exceeded')
+                    det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
+                    fmt = det.format
+                    fmt_rule = policy.rule_for(fmt)
+                    if not fmt_rule.allow_preview:
+                        raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
+
+                    subject_tag = f'share|{tenant_id}|{share_id}|{share_gen}|{sort_idx}|{snapshot.version_token}'
+                    scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+
+                    # Strict BP03R3 gate: external/public shares MUST pass content safety inspection cleanly!
+                    if req.visibility in ('invited_principals', 'public_link'):
+                        if scan_outcome != 'passed' or not det.safe_for_preview:
+                            raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+                    else:
+                        if scan_outcome == 'failed' or not det.safe_for_preview:
+                            raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
+
+                    chunk_info = self._preview.derived.put_chunked_object(
+                        tenant_id=tenant_id,
+                        scope_id=share_scope,
+                        generation=share_gen,
+                        object_key=src_key,
+                        data=raw,
+                        metadata={
+                            'filename': snapshot.filename,
+                            'format': fmt,
+                            'mime_type': det.mime_type,
+                            'source_version': snapshot.version_token,
+                        },
+                    )
+                    chunk_object_id = chunk_info['object_id']
+                    item_byte_len = len(raw)
+                    item_sha256 = snapshot.sha256
+                    total_shared_bytes += item_byte_len
 
                 # Scoped opaque validators (completely isolated from origin session ETags/IDs!)
                 opaque_tag = self._preview.keys.derive_scope_hmac(
                     tenant_id,
                     share_scope,
                     share_gen,
-                    f'share-rep|{item_id}|{snapshot.version_token}|{snapshot.sha256}|{policy_ver}',
+                    f'share-rep|{item_id}|{snapshot.version_token}|{item_sha256}|{policy_ver}',
                 )
                 scoped_digest = self._preview.keys.derive_scope_hmac(
-                    tenant_id, share_scope, share_gen, f'digest|{snapshot.sha256}'
+                    tenant_id, share_scope, share_gen, f'digest|{item_sha256}'
                 )
                 descriptor_id = 'psdesc_' + uuid4().hex
                 rep_id = 'psrep_' + opaque_tag[:24]
@@ -386,7 +458,7 @@ class PreviewShareService:
                             tenant_id=tenant_id,
                             principal_id=principal_id,
                             source=src,
-                            closure_digest=closure_digest or snapshot.sha256,
+                            closure_digest=closure_digest or item_sha256,
                         )
                     )
 
@@ -406,20 +478,24 @@ class PreviewShareService:
                 converter_ver: Optional[str] = None
                 degraded_reason: Optional[str] = None
                 page_count: Optional[int] = None
+                page_sizes: List[Dict[str, Any]] = []
+                render_pdf_object_id: Optional[str] = None
+                render_pdf_sha256: Optional[str] = None
+                supports_page_thumbs = False
                 sheet_names: Tuple[str, ...] = ()
                 outline: List[Dict[str, Any]] = []
                 media_meta: Dict[str, Any] = dict(det.media_metadata)
                 capability_mode = getattr(self._preview.worker, 'capability_mode', 'minimal_local')
 
                 needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
-                if needs_conversion:
+                if needs_conversion and snapshot.stream_handle is None:
                     derived_cache_key = self._preview.derived.build_cache_key(
                         tenant_id=tenant_id,
                         scope_id=share_scope,
                         session_generation=share_gen,
                         source_kind='share_snapshot',
                         immutable_source_version=snapshot.version_token,
-                        content_and_closure_digest=closure_digest or snapshot.sha256,
+                        content_and_closure_digest=closure_digest or item_sha256,
                         converter_id=f'worker-{fmt}',
                         converter_version=CONVERTER_VERSION,
                         font_locale_profile='C.UTF-8',
@@ -467,14 +543,89 @@ class PreviewShareService:
                             media_meta.update(conv_res['media_metadata'])
                     else:
                         degraded_reason = str(conv_res.get('error') or 'conversion-failed')
+                elif needs_conversion and snapshot.stream_handle is not None and fmt in ('pdf', 'video', 'audio') and hasattr(self._preview.worker, 'probe_file'):
+                    import tempfile as _tf
+                    from pathlib import Path as _Path
+                    from veronica.preview_worker_service import RemotePreviewWorkerClient as _RemoteClient
+                    derived_cache_key = self._preview.derived.build_cache_key(
+                        tenant_id=tenant_id,
+                        scope_id=share_scope,
+                        session_generation=share_gen,
+                        source_kind='share_snapshot',
+                        immutable_source_version=snapshot.version_token,
+                        content_and_closure_digest=closure_digest or item_sha256,
+                        converter_id=f'worker-{fmt}',
+                        converter_version=CONVERTER_VERSION,
+                        font_locale_profile='C.UTF-8',
+                        output_spec=f'pages:{policy.max_pages}',
+                        policy_version=policy_ver,
+                        auth_projection=f'share:{req.visibility}:dl:{int(effective_download_grant)}',
+                    )
+                    with _tf.TemporaryDirectory(prefix='veronica_sh_probe_') as ptmp:
+                        tmp_src = _Path(ptmp) / f'input.{fmt}'
+                        self._preview.derived.stream_verified_to_file(
+                            tenant_id=tenant_id, scope_id=share_scope, generation=share_gen,
+                            object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
+                        )
+                        try:
+                            if isinstance(self._preview.worker, _RemoteClient):
+                                probe_res = self._preview.worker.probe_file(
+                                    tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1, policy_version=policy_ver,
+                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=item_sha256,
+                                )
+                            else:
+                                probe_res = self._preview.worker.probe_file(
+                                    tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1,
+                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
+                                )
+                        except Exception as exc:
+                            probe_res = {'ok': False, 'error': str(exc)[:120]}
+                    if probe_res.get('ok'):
+                        if fmt == 'pdf' and int(probe_res.get('page_count') or 0) > 0:
+                            page_count = min(int(probe_res['page_count']), int(policy.max_pages), HARD_MAX_PAGES)
+                            page_sizes = list(probe_res.get('page_sizes') or [])[:page_count]
+                            render_pdf_object_id = chunk_object_id
+                            render_pdf_sha256 = item_sha256
+                            supports_page_thumbs = True
+                            probe_res['render_pdf_object_id'] = chunk_object_id
+                            probe_res['render_pdf_sha256'] = item_sha256
+                        self._preview.derived.put_derived_payload(
+                            cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=share_scope,
+                            generation=share_gen, source_key=src_key, source_version_token=snapshot.version_token,
+                            payload=probe_res,
+                        )
+                        derived_payload = probe_res
+                        converter_id = probe_res.get('converter_id')
+                        converter_ver = probe_res.get('converter_version')
+                        capability_mode = str(probe_res.get('capability_mode') or capability_mode)
+                        degraded_reason = probe_res.get('degraded_reason')
+                        if isinstance(probe_res.get('media_metadata'), dict):
+                            media_meta.update(probe_res['media_metadata'])
+                    else:
+                        degraded_reason = str(probe_res.get('error') or 'probe-failed')
 
                 inline_text: Optional[str] = None
                 truncated_rep = snapshot.truncated
                 if det.is_text:
-                    if len(raw) <= HARD_MAX_INLINE_BYTES:
+                    if item_byte_len <= HARD_MAX_INLINE_BYTES and snapshot.stream_handle is None:
                         inline_text = raw.decode('utf-8-sig', errors='replace')
                     else:
-                        inline_text = raw[:HARD_MAX_INLINE_BYTES].decode('utf-8-sig', errors='replace')
+                        if item_byte_len > 0:
+                            def _sh_head(s: int, e: int) -> bytes:
+                                return b''.join(
+                                    self._preview.derived.read_verified_range(
+                                        tenant_id=tenant_id, scope_id=share_scope, generation=share_gen,
+                                        object_id=chunk_object_id, start=s, end=e,
+                                    )
+                                )
+                            try:
+                                inline_text = align_utf8_window_slice(
+                                    _sh_head, item_byte_len, offset=0, limit=min(HARD_MAX_INLINE_BYTES, 256 * 1024), mode='head'
+                                )['text']
+                            except ValueError:
+                                inline_text = ''
+                        else:
+                            inline_text = ''
                         truncated_rep = True
                         if fmt in ('html', 'svg'):
                             isolation_tier = 'trusted_ui'
@@ -519,7 +670,7 @@ class PreviewShareService:
                     mime_type=det.mime_type,
                     transport_kind=transport_kind,
                     isolation_tier=isolation_tier,
-                    byte_length=len(raw),
+                    byte_length=item_byte_len,
                     version_token=share_version_token,
                     etag=opaque_etag,
                     content_digest=scoped_digest,
@@ -563,12 +714,30 @@ class PreviewShareService:
                         if (derived_payload and derived_payload.get('poster_png_base64'))
                         else None
                     ),
+                    'text_window_url': (
+                        f'/api/share/{{token}}/items/{item_id}/text-window'
+                        if (det.is_text and (scan_outcome == 'passed' or fmt in ('html', 'svg')))
+                        else None
+                    ),
+                    'search_url': (
+                        f'/api/share/{{token}}/items/{item_id}/search'
+                        if (det.is_text and (scan_outcome == 'passed' or fmt in ('html', 'svg')))
+                        else None
+                    ),
+                    'storage_backing': 'chunked_store',
+                    'render_mode': 'windowed' if ((det.is_text and truncated_rep) or supports_page_thumbs) else ('stream_only' if fmt in ('video', 'audio') else ('inline' if det.is_text else 'minimal')),
+                    'digest_kind': 'scoped_content_digest',
+                    'supports_page_thumbnails': supports_page_thumbs,
+                    'page_sizes': page_sizes if page_sizes else None,
                     'job': None,
                     'policy_version': policy_ver,
                     'session_generation': share_gen,
                     'capability_mode': capability_mode,
                     'degraded_reason': rep.degraded_reason,
                     '_scan_outcome': scan_outcome,
+                    '_render_pdf_object_id': render_pdf_object_id,
+                    '_render_pdf_sha256': render_pdf_sha256,
+                    '_pdf_window_size': policy.pdf_render_window_size,
                 }
                 desc_aad = f'descriptor|{tenant_id}|{share_scope}|{share_scope}|{share_gen}|{descriptor_id}'.encode('utf-8')
                 desc_sealed = self._preview.keys.seal(
@@ -589,7 +758,7 @@ class PreviewShareService:
                     'descriptor_id': descriptor_id,
                     'filename': snapshot.filename,
                     'format': fmt,
-                    'byte_length': len(raw),
+                    'byte_length': item_byte_len,
                     'allow_download': item_can_download,
                 })
 
@@ -1384,7 +1553,7 @@ class PreviewShareService:
     def _materialize_share_urls(doc: Mapping[str, Any], token: str) -> Dict[str, Any]:
         quoted = urlparse.quote(token, safe='')
         out = {k: v for k, v in doc.items() if not str(k).startswith('_')}
-        for k in ('content_url', 'download_url', 'pages_url_template', 'sheets_url_template', 'poster_url'):
+        for k in ('content_url', 'download_url', 'pages_url_template', 'sheets_url_template', 'poster_url', 'text_window_url', 'search_url'):
             val = out.get(k)
             if isinstance(val, str):
                 out[k] = val.replace('{token}', quoted)
@@ -1623,6 +1792,7 @@ class PreviewShareService:
         token: str,
         item_id: str,
         page_index: int,
+        thumb: bool = False,
         visitor_tenant_id: Optional[str] = None,
         visitor_principal_id: Optional[str] = None,
         visitor_session_id: Optional[str] = None,
@@ -1641,20 +1811,50 @@ class PreviewShareService:
         cache_key = desc_row['derived_cache_key']
         if not cache_key:
             raise PreviewNotFoundError('preview-pages-unavailable')
+        variant = 'thumb' if thumb else 'full'
+        dp = self._preview.derived.get_derived_page(
+            cache_key=cache_key, page_num=page_index, variant=variant,
+            tenant_id=str(grant_row['tenant_id']), scope_id=str(desc_row['scope_id']), generation=int(desc_row['session_generation']),
+        )
+        if dp is not None:
+            return str(dp['mime_type']), bytes(dp['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
         derived = self._preview.derived.get_derived_payload(
             cache_key=cache_key,
             tenant_id=str(grant_row['tenant_id']),
             scope_id=str(desc_row['scope_id']),
             generation=int(desc_row['session_generation']),
         )
+        if derived is not None:
+            rendered_pages = derived.get('rendered_pages') or []
+            if rendered_pages:
+                if page_index < 1 or page_index > len(rendered_pages):
+                    raise PreviewNotFoundError('preview-page-out-of-range')
+                pg = rendered_pages[page_index - 1]
+                return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'page': page_index, 'etag': desc_row['opaque_etag']}
+        pdf_obj_id = doc.get('_render_pdf_object_id') or (derived or {}).get('render_pdf_object_id')
+        pdf_sha = doc.get('_render_pdf_sha256') or (derived or {}).get('render_pdf_sha256')
+        total_pages = int((doc.get('representation') or {}).get('page_count') or 0)
+        if isinstance(pdf_obj_id, str) and isinstance(pdf_sha, str) and total_pages > 0 and 1 <= page_index <= total_pages:
+            rendered = self._preview._render_pdf_window_singleflight(
+                tenant_id=str(grant_row['tenant_id']),
+                scope_id=str(desc_row['scope_id']),
+                generation=int(desc_row['session_generation']),
+                cache_key=cache_key,
+                source_key=str(desc_row['source_key']),
+                source_version_token=str(desc_row['source_version_token']),
+                source_seq=0,
+                policy_version=int(desc_row['policy_version']),
+                pdf_object_id=pdf_obj_id,
+                pdf_sha256=pdf_sha,
+                page_num=page_index,
+                total_pages=total_pages,
+                window_size=int(doc.get('_pdf_window_size') or 4),
+                variant=variant,
+            )
+            if rendered is not None:
+                return str(rendered['mime_type']), bytes(rendered['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
         if derived is None:
             raise PreviewNotFoundError('preview-pages-unavailable')
-        rendered_pages = derived.get('rendered_pages') or []
-        if rendered_pages:
-            if page_index < 1 or page_index > len(rendered_pages):
-                raise PreviewNotFoundError('preview-page-out-of-range')
-            pg = rendered_pages[page_index - 1]
-            return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'page': page_index, 'etag': desc_row['opaque_etag']}
         text_pages = derived.get('text_pages') or []
         if text_pages:
             if page_index < 1 or page_index > len(text_pages):
@@ -1665,6 +1865,104 @@ class PreviewShareService:
             ).encode('utf-8')
             return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag']}
         raise PreviewNotFoundError('preview-pages-unavailable')
+
+    def get_shared_item_text_window(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        mode: str = 'window',
+        offset: int = 0,
+        limit: int = 65536,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        safe_mode = str(mode or 'window').strip().lower()
+        if safe_mode not in ('head', 'tail', 'window'):
+            raise PreviewContractError('preview-invalid-window-mode', safe_mode)
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token, item_id=item_id, visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id, visitor_session_id=visitor_session_id,
+            passcode=passcode, passcode_verified=passcode_verified,
+        )
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        if fmt not in ('code', 'text', 'markdown', 'html', 'svg', 'json', 'yaml', 'csv', 'tsv'):
+            raise PreviewForbiddenError('preview-window-unsupported-format')
+        if fmt not in ('html', 'svg') and scan_outcome != 'passed':
+            raise PreviewForbiddenError('preview-window-scan-unresolved')
+        tenant_id = str(grant_row['tenant_id'])
+        scope_id = str(desc_row['scope_id'])
+        gen = int(desc_row['session_generation'])
+        obj_id = str(desc_row['chunk_object_id'])
+
+        def _read_s(s: int, e: int) -> bytes:
+            return b''.join(
+                self._preview.derived.read_verified_range(
+                    tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                    object_id=obj_id, start=s, end=e,
+                )
+            )
+
+        res = align_utf8_window_slice(_read_s, int(rep['byte_length']), offset=offset, limit=limit, mode=safe_mode)
+        res.update({'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION, 'etag': str(desc_row['opaque_etag'])})
+        return res
+
+    def search_shared_item_text(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        query: str,
+        offset: int = 0,
+        case_sensitive: bool = True,
+        max_matches: int = 50,
+        scan_budget_bytes: int = 16 * 1024 * 1024,
+        time_budget_ms: int = 1500,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token, item_id=item_id, visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id, visitor_session_id=visitor_session_id,
+            passcode=passcode, passcode_verified=passcode_verified,
+        )
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        if fmt not in ('code', 'text', 'markdown', 'html', 'svg', 'json', 'yaml', 'csv', 'tsv'):
+            raise PreviewForbiddenError('preview-search-unsupported-format')
+        if fmt not in ('html', 'svg') and scan_outcome != 'passed':
+            raise PreviewForbiddenError('preview-search-scan-unresolved')
+        tenant_id = str(grant_row['tenant_id'])
+        scope_id = str(desc_row['scope_id'])
+        gen = int(desc_row['session_generation'])
+        obj_id = str(desc_row['chunk_object_id'])
+
+        def _iter_r(s: int, e: int):
+            return self._preview.derived.read_verified_range(
+                tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                object_id=obj_id, start=s, end=e,
+            )
+
+        def _chk() -> None:
+            if self._preview.keys.is_erased(tenant_id, scope_id, gen):
+                raise PreviewNotFoundError('share-not-found')
+
+        res = search_stream_literal(
+            _iter_r, int(rep['byte_length']), query=query, start_offset=offset,
+            case_sensitive=case_sensitive, max_matches=max_matches,
+            scan_budget_bytes=scan_budget_bytes, time_budget_ms=time_budget_ms, cancel_check=_chk,
+        )
+        res.update({'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION, 'etag': str(desc_row['opaque_etag'])})
+        return res
 
     def get_shared_item_sheet(
         self,
@@ -1696,23 +1994,16 @@ class PreviewShareService:
         if fmt in ('csv', 'tsv'):
             if sheet_index != 0:
                 raise PreviewNotFoundError('preview-sheet-not-found')
-            raw = (
-                b''.join(
-                    self._preview.derived.read_verified_range(
-                        tenant_id=tenant_id,
-                        scope_id=str(desc_row['scope_id']),
-                        generation=int(desc_row['session_generation']),
-                        object_id=str(desc_row['chunk_object_id']),
-                        start=0,
-                        end=max(0, int(doc['representation']['byte_length']) - 1),
-                    )
-                )
-                if int(doc['representation']['byte_length']) > 0
-                else b''
-            )
-            return parse_delimited_table(
-                raw.decode('utf-8-sig', errors='replace'),
-                delimiter='\t' if fmt == 'tsv' else ',',
+            return self._preview._read_csv_with_checkpoints(
+                tenant_id=tenant_id,
+                scope_id=str(desc_row['scope_id']),
+                generation=int(desc_row['session_generation']),
+                source_key=str(desc_row['source_key']),
+                source_version_token=str(desc_row['source_version_token']),
+                source_seq=0,
+                object_id=str(desc_row['chunk_object_id']),
+                fmt=fmt,
+                total_bytes=int(doc['representation']['byte_length']),
                 offset=safe_offset,
                 limit=safe_limit,
             )

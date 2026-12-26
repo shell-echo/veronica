@@ -194,10 +194,53 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         chunk_size INTEGER NOT NULL,
         manifest_sealed BYTEA NOT NULL,
         metadata_json TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'ready',
         invalidated INTEGER NOT NULL DEFAULT 0,
         created_at DOUBLE PRECISION NOT NULL
     )
     """,
+    "ALTER TABLE chunked_objects ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'ready'",
+    """
+    CREATE TABLE IF NOT EXISTS chunked_manifest_pages (
+        object_id TEXT NOT NULL,
+        page_index INTEGER NOT NULL,
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        page_sealed BYTEA NOT NULL,
+        PRIMARY KEY (object_id, page_index)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS derived_pages (
+        cache_key TEXT NOT NULL,
+        page_num INTEGER NOT NULL,
+        variant TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'ready',
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        source_version_token TEXT NOT NULL DEFAULT '',
+        source_seq BIGINT NOT NULL DEFAULT 0,
+        render_profile TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL,
+        width INTEGER NOT NULL DEFAULT 0,
+        height INTEGER NOT NULL DEFAULT 0,
+        sha256 TEXT NOT NULL,
+        byte_length BIGINT NOT NULL,
+        storage_backend TEXT NOT NULL DEFAULT 'local_fs',
+        storage_location_id TEXT NOT NULL DEFAULT '',
+        storage_relpath TEXT,
+        inline_sealed BYTEA,
+        invalidated INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (cache_key, page_num, variant)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_derived_pages_scope ON derived_pages (tenant_id, scope_id, generation)',
+    'CREATE INDEX IF NOT EXISTS idx_derived_pages_source ON derived_pages (tenant_id, scope_id, source_key)',
     """
     CREATE TABLE IF NOT EXISTS derived_cache (
         cache_key TEXT PRIMARY KEY,
@@ -226,10 +269,12 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         session_generation INTEGER NOT NULL,
         error_code TEXT,
         capability_mode TEXT NOT NULL,
+        attempt_status TEXT NOT NULL DEFAULT '',
         created_at DOUBLE PRECISION NOT NULL,
         updated_at DOUBLE PRECISION NOT NULL
     )
     """,
+    "ALTER TABLE preview_jobs ADD COLUMN IF NOT EXISTS attempt_status TEXT NOT NULL DEFAULT ''",
     'CREATE INDEX IF NOT EXISTS idx_chunked_scope ON chunked_objects (tenant_id, scope_id, generation)',
     'CREATE INDEX IF NOT EXISTS idx_derived_scope ON derived_cache (tenant_id, scope_id, source_key)',
     """

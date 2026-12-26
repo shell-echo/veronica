@@ -15,18 +15,20 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
+import hashlib
 import io
 import json
 from pathlib import PurePosixPath
 import posixpath
 import re
 import struct
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+import time
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 import xml.etree.ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 import zlib
 
-from veronica.adapters.artifact_scan_boundary import DENY as SCAN_DENY_RE, inspect_content
+from veronica.adapters.artifact_scan_boundary import DENY as SCAN_DENY_RE, PRIVATE as SCAN_PRIVATE_RE, inspect_content, valid_image
 from veronica.preview_contract import (
     DEFAULT_EDIT_MODE_BY_FORMAT,
     DEFAULT_ISOLATION_TIER_BY_FORMAT,
@@ -39,14 +41,31 @@ from veronica.preview_contract import (
 
 # ── Executable Safety Budgets ────────────────────────────────────────────────
 
-MAX_ZIP_MEMBERS = 2048
-MAX_ZIP_UNCOMPRESSED_BYTES = 48 * 1024 * 1024  # 48 MiB
-MAX_ZIP_COMPRESSION_RATIO = 100.0
+@dataclass(frozen=True)
+class ArchiveInspectionBudget:
+    """Single authoritative archive budget shared by detection, scanning, and patching."""
+
+    max_members: int = 2048
+    max_xml_uncompressed_bytes: int = 48 * 1024 * 1024     # 48 MiB strict XML/rels budget
+    max_media_uncompressed_bytes: int = 256 * 1024 * 1024  # 256 MiB read-only media budget
+    max_edit_uncompressed_bytes: int = 64 * 1024 * 1024    # 64 MiB editing/patching budget
+    max_compression_ratio: float = 100.0
+    max_member_read_bytes: int = 48 * 1024 * 1024
+    max_timeout_seconds: float = 10.0
+
+
+DEFAULT_ARCHIVE_BUDGET = ArchiveInspectionBudget()
+
+MAX_ZIP_MEMBERS = DEFAULT_ARCHIVE_BUDGET.max_members
+MAX_ZIP_UNCOMPRESSED_BYTES = DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes
+MAX_ZIP_COMPRESSION_RATIO = DEFAULT_ARCHIVE_BUDGET.max_compression_ratio
 MAX_IMAGE_PIXELS = 12_000_000
 MAX_IMAGE_DIMENSION = 16_384
 MAX_GIF_FRAMES = 300
 MAX_JSON_DEPTH = 32
 MAX_CSV_ROWS_PAGE = 500
+MAX_CSV_FIELD_BYTES = 128 * 1024
+MAX_CSV_RECORD_BYTES = 512 * 1024
 MAX_OFFICE_OUTLINE_ITEMS = 200
 MAX_OFFICE_TEXT_BYTES = 2 * 1024 * 1024
 
@@ -265,6 +284,87 @@ def inspect_media_container(data: bytes, ext: str) -> Tuple[Optional[str], Optio
         return 'audio', 'audio/mpeg', {'container': 'mp3', 'browser_playable': True, 'seekable': True}, None
 
     return None, None, {}, None
+
+
+def inspect_zip_office_file(file_path: Path) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    """Bounded disk-backed ZIP/Office security inspection (never reads full archive into RAM)."""
+    try:
+        with open(file_path, 'rb') as fp:
+            sig = fp.read(4)
+        if sig not in (b'PK\x03\x04', b'PK\x05\x06'):
+            return None, None, None
+        with ZipFile(file_path) as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_ZIP_MEMBERS:
+                return None, None, 'archive-member-limit-exceeded'
+            xml_uncompressed = 0
+            total_uncompressed = 0
+            seen_names = set()
+            max_total_uncompressed = (
+                DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes
+                + DEFAULT_ARCHIVE_BUDGET.max_media_uncompressed_bytes
+            )
+            for info in infos:
+                if info.flag_bits & 1:
+                    return None, None, 'archive-encrypted-rejected'
+                name = info.filename
+                if '\\' in name or name.startswith('/') or '..' in PurePosixPath(name).parts:
+                    return None, None, 'archive-unsafe-path'
+                if (info.external_attr >> 28) == 10:
+                    return None, None, 'archive-symlink-rejected'
+                if name in seen_names:
+                    return None, None, 'archive-duplicate-member'
+                seen_names.add(name)
+                low = name.lower()
+                if 'vbaproject' in low or 'activex' in low or 'externallinks/' in low:
+                    return None, None, 'office-macro-or-external-link-rejected'
+                fsize = max(0, int(info.file_size))
+                total_uncompressed += fsize
+                if total_uncompressed > max_total_uncompressed:
+                    return None, None, 'archive-uncompressed-limit-exceeded'
+                if info.compress_size > 0 and (fsize / float(info.compress_size)) > MAX_ZIP_COMPRESSION_RATIO:
+                    return None, None, 'archive-bomb-ratio-exceeded'
+                if low.endswith(('.xml', '.rels')):
+                    xml_uncompressed += fsize
+                    if xml_uncompressed > DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes:
+                        return None, None, 'archive-xml-uncompressed-limit-exceeded'
+                    with zf.open(info, 'r') as mf:
+                        rem = min(fsize, DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes) + 1
+                        acc = bytearray()
+                        while rem > 0:
+                            chunk = mf.read(min(65536, rem))
+                            if not chunk:
+                                break
+                            acc.extend(chunk)
+                            if len(acc) > DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes:
+                                return None, None, 'archive-xml-member-too-large'
+                            rem -= len(chunk)
+                        if (
+                            SCAN_DENY_RE.search(acc)
+                            or b'<!ENTITY' in acc.upper()
+                            or re.search(rb'<!DOCTYPE\s+[^>]*SYSTEM', acc, re.I)
+                            or _TARGET_MODE_EXT_RE.search(acc)
+                        ):
+                            return None, None, 'office-unsafe-xml-or-external-ref'
+            if '[Content_Types].xml' in seen_names:
+                ct = zf.read('[Content_Types].xml')
+                if b'presentationml' in ct or 'ppt/presentation.xml' in seen_names:
+                    return 'pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', None
+                if b'spreadsheetml' in ct or 'xl/workbook.xml' in seen_names:
+                    return 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', None
+                if b'wordprocessingml' in ct or 'word/document.xml' in seen_names:
+                    return 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', None
+            if 'mimetype' in seen_names:
+                mt = zf.read('mimetype').strip().decode('ascii', errors='ignore').lower()
+                if mt == 'application/vnd.oasis.opendocument.text':
+                    return 'odt', mt, None
+                if mt == 'application/vnd.oasis.opendocument.presentation':
+                    return 'odp', mt, None
+                if mt == 'application/vnd.oasis.opendocument.spreadsheet':
+                    return 'ods', mt, None
+        return None, None, 'archive-unrecognized-office-package'
+    except (BadZipFile, OSError, ValueError):
+        return None, None, 'archive-corrupt-or-unreadable'
 
 
 # ── Bounded Office Archive Safety & Detection ────────────────────────────────
@@ -530,7 +630,8 @@ def check_content_safety(data: bytes, fmt: str, *, subject: str) -> Tuple[str, s
     """Run BP03R3 content inspection; returns tri-state `(outcome, reason, closure_digest)`.
 
     `outcome` is strictly one of `'passed' | 'unresolved' | 'failed'`.
-    Never upgrades `'unresolved'` into `'passed'`.
+    Never upgrades `'unresolved'` into `'passed'`. Already-confirmed `'failed'`
+    findings take precedence over subsequent timeouts.
     """
     if SCAN_DENY_RE.search(data):
         return 'failed', 'bp03r3-blocked-signature', ''
@@ -544,11 +645,22 @@ def check_content_safety(data: bytes, fmt: str, *, subject: str) -> Tuple[str, s
             return 'failed', 'bp03r3-unsafe-yaml-tag', ''
 
     if fmt == 'json':
+        if len(data) > 2 * 1024 * 1024:
+            # Oversized JSON skips recursive json.loads(); never masquerade as validated JSON `passed`.
+            if b'\x00' in data:
+                return 'failed', 'bp03r3-invalid-json-nul', ''
+            try:
+                data.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                return 'failed', 'bp03r3-invalid-utf8', ''
+            if SCAN_PRIVATE_RE.search(data):
+                return 'failed', 'bp03r3-blocked-signature', ''
+            return 'unresolved', 'large-json-structure-unvalidated', hashlib.sha256(data).hexdigest()
         try:
             txt = data.decode('utf-8-sig')
             if txt.strip():
                 _validate_json_depth(json.loads(txt), 0)
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
             return 'failed', f'bp03r3-invalid-json:{exc}', ''
 
     rep_map = {
@@ -591,7 +703,896 @@ def check_content_safety(data: bytes, fmt: str, *, subject: str) -> Tuple[str, s
             return 'failed', 'pdf-encrypted-rejected', ''
         obs = inspect_content(data, 'pdf', subject=subject)
         return obs.outcome, obs.reason, obs.closure
-    return 'passed', 'inspected', ''
+    if fmt == 'image':
+        if data.startswith(b'\x89PNG\r\n\x1a\n'):
+            if valid_image(data, 'png'):
+                closure = hashlib.sha256(b'png\0' + hashlib.sha256(data).digest()).hexdigest()
+                return 'passed', 'inspected', closure
+            if SCAN_PRIVATE_RE.search(data):
+                return 'failed', 'bp03r3-blocked-signature', ''
+            return 'unresolved', 'image-decode-unverified', ''
+        if SCAN_PRIVATE_RE.search(data):
+            return 'failed', 'bp03r3-blocked-signature', ''
+        return 'unresolved', 'format-header-inspected-only', ''
+    # Never default-return `passed` for uninspected binary/media containers (ADR-BP03R3-004).
+    if SCAN_PRIVATE_RE.search(data):
+        return 'failed', 'bp03r3-blocked-signature', ''
+    return 'unresolved', 'format-header-inspected-only', ''
+
+
+def validate_png_bytes(data: bytes) -> bool:
+    """Strictly verify PNG signature, IHDR, CRCs, zlib decompression budget, and IEND."""
+    return valid_image(data, 'png')
+
+
+# ── Header-Based Detection & Stateful Streaming Content Scanner ──────────────
+
+def detect_real_format_from_header(
+    filename: str,
+    head_bytes: bytes,
+    total_bytes: int,
+    *,
+    declared_mime: Optional[str] = None,
+) -> FormatDetectionResult:
+    """Detect real format using only a bounded header prefix (<= 64 KiB) for large streams."""
+    ext = _ext_of(filename)
+    if any(head_bytes.startswith(sig) for sig in _EXECUTABLE_MAGICS):
+        return FormatDetectionResult(
+            format='binary',
+            mime_type='application/octet-stream',
+            is_text=False,
+            safe_for_preview=False,
+            safety_reason='executable-binary-blocked',
+            conflict_detected=bool(ext and ext not in ('bin', 'exe', 'so', 'dylib', 'wasm')),
+        )
+    if head_bytes.startswith(b'%PDF-'):
+        return FormatDetectionResult(
+            format='pdf',
+            mime_type='application/pdf',
+            is_text=False,
+            safe_for_preview=True,
+            safety_reason='ok',
+            conflict_detected=bool(ext and ext != 'pdf'),
+            media_metadata={'estimated_pages': 0, 'stream_detected': True},
+        )
+    if head_bytes.startswith((b'PK\x03\x04', b'PK\x05\x06')):
+        office_ext_map = {
+            'docx': ('docx', MIME_BY_FORMAT['docx']),
+            'pptx': ('pptx', MIME_BY_FORMAT['pptx']),
+            'xlsx': ('xlsx', MIME_BY_FORMAT['xlsx']),
+            'odt': ('odt', MIME_BY_FORMAT['odt']),
+            'odp': ('odp', MIME_BY_FORMAT['odp']),
+            'ods': ('ods', MIME_BY_FORMAT['ods']),
+        }
+        if ext in office_ext_map:
+            o_fmt, o_mime = office_ext_map[ext]
+            return FormatDetectionResult(format=o_fmt, mime_type=o_mime, is_text=False, safe_for_preview=True)
+        return FormatDetectionResult(
+            format='binary', mime_type='application/zip', is_text=False, safe_for_preview=True, safety_reason='unknown-zip-binary-fallback'
+        )
+    img_mime, img_meta, img_err = inspect_image_header(head_bytes)
+    if img_mime is not None:
+        if img_err is not None and img_err != 'malformed-jpeg-no-sof':
+            return FormatDetectionResult(
+                format='image', mime_type=img_mime, is_text=False, safe_for_preview=False, safety_reason=img_err, media_metadata=img_meta
+            )
+        return FormatDetectionResult(
+            format='image', mime_type=img_mime, is_text=False, safe_for_preview=True, media_metadata=img_meta
+        )
+    m_kind, m_mime, m_meta, m_err = inspect_media_container(head_bytes, ext)
+    if m_err is not None:
+        return FormatDetectionResult(format='binary', mime_type='application/octet-stream', is_text=False, safe_for_preview=False, safety_reason=m_err)
+    if m_kind is not None and m_mime is not None:
+        return FormatDetectionResult(format=m_kind, mime_type=m_mime, is_text=False, safe_for_preview=True, media_metadata=m_meta)
+    if b'\x00' in head_bytes:
+        return FormatDetectionResult(format='binary', mime_type='application/octet-stream', is_text=False, safe_for_preview=True, safety_reason='binary-content')
+    # Trim up to 3 trailing bytes if the prefix cut through a multibyte UTF-8 codepoint
+    sample = head_bytes
+    utf8_ok = False
+    for trim in range(4):
+        cand = sample if trim == 0 else sample[:-trim]
+        try:
+            cand.decode('utf-8-sig')
+            sample = cand
+            utf8_ok = True
+            break
+        except UnicodeDecodeError:
+            continue
+    if not utf8_ok:
+        return FormatDetectionResult(format='binary', mime_type='application/octet-stream', is_text=False, safe_for_preview=True, safety_reason='non-utf8-binary-fallback')
+    if ext in (_IMAGE_EXTS | _VIDEO_EXTS | _AUDIO_EXTS | {'pdf', 'docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'}):
+        return FormatDetectionResult(format='binary', mime_type='application/octet-stream', is_text=False, safe_for_preview=False, safety_reason='extension-magic-mismatch', conflict_detected=True)
+    text_head = sample.decode('utf-8-sig', errors='ignore').lstrip()[:256].lower()
+    if ext == 'svg' or text_head.startswith('<svg') or ('<svg' in text_head and text_head.startswith('<?xml')):
+        return FormatDetectionResult(format='svg', mime_type='image/svg+xml', is_text=True, safe_for_preview=True)
+    if ext in _HTML_EXTS or text_head.startswith('<!doctype html') or text_head.startswith('<html'):
+        return FormatDetectionResult(format='html', mime_type='text/html; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext in _MARKDOWN_EXTS:
+        return FormatDetectionResult(format='markdown', mime_type='text/markdown; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext in _JSON_EXTS:
+        return FormatDetectionResult(format='json', mime_type='application/json; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext in _YAML_EXTS:
+        return FormatDetectionResult(format='yaml', mime_type='application/yaml; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext == 'csv':
+        return FormatDetectionResult(format='csv', mime_type='text/csv; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext == 'tsv':
+        return FormatDetectionResult(format='tsv', mime_type='text/tab-separated-values; charset=utf-8', is_text=True, safe_for_preview=True)
+    if ext in _TEXT_EXTS or not ext:
+        return FormatDetectionResult(format='text', mime_type='text/plain; charset=utf-8', is_text=True, safe_for_preview=True)
+    return FormatDetectionResult(format='code', mime_type='text/plain; charset=utf-8', is_text=True, safe_for_preview=True)
+
+
+# Stateful incremental signature detector handling cross-chunk boundaries without assuming fixed 512B cap
+_FIXED_DENY_TOKENS: Tuple[bytes, ...] = (
+    b'eicar-standard-antivirus-test-file',
+    b'vbaproject',
+    b'application/vnd.ms-office.activex',
+)
+_PRIVATE_KEY_HEADER_RE = re.compile(rb'-----BEGIN [^\r\n]*PRIVATE KEY', re.I)
+_BEARER_SCAN_RE = re.compile(rb'Bearer [A-Za-z0-9._-]{24,}', re.I)
+_AKIA_SCAN_RE = re.compile(rb'AKIA[A-Z0-9]{16}', re.I)
+_TARGET_MODE_EXT_RE = re.compile(rb'TargetMode\s*=\s*["\x27]External', re.I)
+_DOCTYPE_SYS_RE = re.compile(rb'<!(?:ENTITY|DOCTYPE\s+[^>]*SYSTEM)', re.I)
+_PDF_ACTIVE_STREAM_RE = re.compile(rb'/(?:JavaScript|JS|Launch|OpenAction|AA|EmbeddedFile|Encrypt|RichMedia|URI|ObjStm)\b')
+_YAML_DANGEROUS_BYTES_RE = re.compile(rb'!!(?:python|ruby|perl|java|js|php|exec|map:)|!<tag:yaml\.org,2002:python', re.I)
+
+
+class StreamingContentScanner:
+    """Stateful O(1)-memory BP03R3 scanner covering chunk-split literals, UTF-8, NUL, and coverage proof."""
+
+    def __init__(self, fmt: str, *, subject: str, timeout_seconds: float = 30.0) -> None:
+        self._fmt = fmt
+        self._subject = subject
+        self._timeout = max(0.5, float(timeout_seconds))
+        self._started = time.monotonic()
+        self._sha = hashlib.sha256()
+        self._total_bytes = 0
+        self._failed_reason: Optional[str] = None
+        self._timed_out = False
+        self._has_nul = False
+        self._utf8_invalid = False
+        self._utf8_tail = b''
+        # Maintain 16 KiB overlap tail for finite-span signatures & regexes
+        self._tail = b''
+        self._max_tail = 16 * 1024
+        # Stateful scanners for unbounded-span patterns (PEM BEGIN..PRIVATE KEY, <!DOCTYPE..SYSTEM, TargetMode..External)
+        self._in_begin_hdr = False
+        self._begin_tail = b''
+        self._in_doctype = False
+        self._doctype_tail = b''
+        self._target_mode_stage = 0  # 0=idle, 1=saw targetmode, 2=saw '=', 3=saw quote, 4=matching 'external'
+        self._target_mode_pos = 0
+        self._saw_pdf_stream = False
+        self._saw_pdf_hash = False
+        self._saw_pdf_encrypt = False
+        self._saw_pdf_active = False
+
+    def _feed_unbounded_stateful(self, combined: bytes, start_idx: int) -> None:
+        """Advance stateful matchers strictly over newly arrived bytes `combined[start_idx:]`."""
+        new_bytes = combined[start_idx:]
+        up_new = new_bytes.upper()
+        # Small boundary slice (`<= 16 B` before `start_idx`) catches tokens split across chunk edges
+        edge_lo = max(0, start_idx - 12)
+        up_edge = combined[edge_lo:].upper()
+        edge_delta = start_idx - edge_lo
+        # 1. Arbitrarily long `-----BEGIN ... PRIVATE KEY` on one line
+        i = 0
+        n = len(up_new)
+        while i < n:
+            if self._in_begin_hdr:
+                nl_r = up_new.find(b'\r', i)
+                nl_n = up_new.find(b'\n', i)
+                cands = [x for x in (nl_r, nl_n) if x >= 0]
+                end = min(cands) if cands else n
+                seg = self._begin_tail + up_new[i:end]
+                if b'PRIVATE KEY' in seg:
+                    self._failed_reason = 'bp03r3-blocked-signature'
+                    return
+                if cands:
+                    self._in_begin_hdr = False
+                    self._begin_tail = b''
+                    i = end + 1
+                else:
+                    self._begin_tail = seg[-32:]
+                    break
+            else:
+                rel = up_edge.find(b'-----BEGIN', max(0, edge_delta + i - 10))
+                if rel < 0:
+                    break
+                after = max(i, rel + 10 - edge_delta)
+                self._in_begin_hdr = True
+                self._begin_tail = b''
+                i = after
+
+        # 2. Arbitrarily long `<!DOCTYPE ... SYSTEM`
+        j = 0
+        while j < n:
+            if self._in_doctype:
+                gt = up_new.find(b'>', j)
+                end = gt if gt >= 0 else n
+                seg = self._doctype_tail + up_new[j:end]
+                if b'SYSTEM' in seg:
+                    self._failed_reason = 'bp03r3-blocked-signature'
+                    return
+                if gt >= 0:
+                    self._in_doctype = False
+                    self._doctype_tail = b''
+                    j = gt + 1
+                else:
+                    self._doctype_tail = seg[-16:]
+                    break
+            else:
+                rel = up_edge.find(b'<!DOCTYPE', max(0, edge_delta + j - 10))
+                if rel < 0:
+                    break
+                after_pos = rel + 9
+                if after_pos < len(up_edge) and up_edge[after_pos:after_pos + 1] in (b' ', b'\t', b'\r', b'\n'):
+                    self._in_doctype = True
+                    self._doctype_tail = b''
+                    j = max(j, after_pos + 1 - edge_delta)
+                else:
+                    break
+
+        # 3. Arbitrarily spaced `TargetMode\s*=\s*["']External` (provably terminating; catches chunk-split token)
+        ext_tok = b'EXTERNAL'
+        idx = 0
+        search_from = max(0, edge_delta - 9)
+        while idx < n:
+            if self._target_mode_stage == 0:
+                min_pos = max(search_from, edge_delta + idx - (9 if idx == 0 else 0))
+                rel = up_edge.find(b'TARGETMODE', min_pos)
+                if rel < 0:
+                    break
+                search_from = rel + 10
+                self._target_mode_stage = 1
+                idx = max(idx, rel + 10 - edge_delta)
+                continue
+            b = up_new[idx]
+            if self._target_mode_stage == 1:
+                if b not in (32, 9, 10, 13):
+                    if b == ord('='):
+                        self._target_mode_stage = 2
+                        idx += 1
+                    else:
+                        self._target_mode_stage = 0
+                        search_from = max(search_from, edge_delta + idx)
+                        if b != ord('T'):
+                            idx += 1
+                    continue
+            elif self._target_mode_stage == 2:
+                if b not in (32, 9, 10, 13):
+                    if b in (34, 39):
+                        self._target_mode_stage = 3
+                        self._target_mode_pos = 0
+                        idx += 1
+                    else:
+                        self._target_mode_stage = 0
+                        search_from = max(search_from, edge_delta + idx)
+                        if b != ord('T'):
+                            idx += 1
+                    continue
+            elif self._target_mode_stage == 3:
+                if b == ext_tok[self._target_mode_pos]:
+                    self._target_mode_pos += 1
+                    if self._target_mode_pos == len(ext_tok):
+                        self._failed_reason = 'bp03r3-blocked-signature'
+                        return
+                    idx += 1
+                    continue
+                self._target_mode_stage = 0
+                search_from = max(search_from, edge_delta + idx)
+                if b != ord('T'):
+                    idx += 1
+                continue
+            idx += 1
+
+    def feed(self, chunk: bytes) -> None:
+        if not chunk:
+            return
+        self._sha.update(chunk)
+        self._total_bytes += len(chunk)
+        if time.monotonic() - self._started >= self._timeout:
+            self._timed_out = True
+        if self._failed_reason is not None:
+            return
+
+        if b'\x00' in chunk:
+            self._has_nul = True
+
+        # Incremental strict UTF-8 check for text formats
+        if self._fmt in ('code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv', 'html', 'svg') and not self._utf8_invalid:
+            data = self._utf8_tail + chunk
+            if self._total_bytes == len(chunk) and data.startswith(b'\xef\xbb\xbf'):
+                data = data[3:]
+            # Try decoding while preserving incomplete trailing sequence (up to 3 bytes)
+            ok = False
+            for trim in range(4):
+                cand = data if trim == 0 else data[:-trim]
+                try:
+                    cand.decode('utf-8')
+                    self._utf8_tail = b'' if trim == 0 else data[-trim:]
+                    ok = True
+                    break
+                except UnicodeDecodeError as exc:
+                    if trim == 0 and exc.reason != 'unexpected end of data':
+                        break
+                    continue
+            if not ok:
+                self._utf8_invalid = True
+
+        # Windowed scan with 16 KiB overlap for finite-span signatures + unbounded stateful trackers
+        tail_len = len(self._tail)
+        combined = self._tail + chunk
+        if (
+            SCAN_DENY_RE.search(combined)
+            or SCAN_PRIVATE_RE.search(combined)
+            or _PRIVATE_KEY_HEADER_RE.search(combined)
+            or _BEARER_SCAN_RE.search(combined)
+            or _AKIA_SCAN_RE.search(combined)
+            or _TARGET_MODE_EXT_RE.search(combined)
+            or _DOCTYPE_SYS_RE.search(combined)
+        ):
+            self._failed_reason = 'bp03r3-blocked-signature'
+            return
+        low = combined.lower()
+        for tok in _FIXED_DENY_TOKENS:
+            if tok in low:
+                self._failed_reason = 'bp03r3-blocked-signature'
+                return
+        self._feed_unbounded_stateful(combined, tail_len)
+        if self._failed_reason is not None:
+            return
+
+        if self._fmt == 'yaml' and _YAML_DANGEROUS_BYTES_RE.search(combined):
+            self._failed_reason = 'bp03r3-unsafe-yaml-tag'
+            return
+        if self._fmt == 'pdf':
+            if b'/Encrypt' in combined:
+                self._saw_pdf_encrypt = True
+                self._failed_reason = 'pdf-encrypted-rejected'
+                return
+            if _PDF_ACTIVE_STREAM_RE.search(combined):
+                self._saw_pdf_active = True
+                self._failed_reason = 'active-pdf'
+                return
+            if b'stream' in combined:
+                self._saw_pdf_stream = True
+            if b'#' in chunk:
+                self._saw_pdf_hash = True
+
+        self._tail = combined[-self._max_tail:]
+
+    def finalize(self, *, expected_bytes: Optional[int] = None) -> Tuple[str, str, str, str]:
+        """Return `(outcome, reason, closure_digest, total_sha256)`.
+
+        Confirmed `failed` findings ALWAYS take precedence over timeout/unresolved.
+        """
+        digest = self._sha.hexdigest()
+        closure = hashlib.sha256(self._fmt.encode('utf-8') + b'\0' + self._sha.digest()).hexdigest()
+        if self._failed_reason is not None:
+            return 'failed', self._failed_reason, closure, digest
+        if expected_bytes is not None and self._total_bytes != expected_bytes:
+            return 'unresolved', 'truncated-stream-eof', closure, digest
+        if self._timed_out:
+            return 'unresolved', 'timeout', closure, digest
+        if self._fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+            if self._has_nul:
+                return 'unresolved', 'binary-text', closure, digest
+            if self._utf8_invalid or self._utf8_tail:
+                return 'failed', 'bp03r3-invalid-utf8', closure, digest
+            return 'passed', 'inspected', closure, digest
+        if self._fmt == 'json':
+            if self._has_nul:
+                return 'unresolved', 'binary-text', closure, digest
+            if self._utf8_invalid or self._utf8_tail:
+                return 'failed', 'bp03r3-invalid-utf8', closure, digest
+            # Large streaming JSON skips recursive syntax/depth parsing -> honest `unresolved`
+            return 'unresolved', 'large-json-structure-unvalidated', closure, digest
+        if self._fmt in ('html', 'svg'):
+            return 'unresolved', 'large-markup-closure-unverified', closure, digest
+        if self._fmt == 'pdf':
+            if self._saw_pdf_encrypt or self._saw_pdf_active:
+                return 'failed', 'active-pdf', closure, digest
+            if self._saw_pdf_stream or self._saw_pdf_hash:
+                return 'unresolved', 'unsupported-pdf-region', closure, digest
+            return 'passed', 'inspected', closure, digest
+        # Binary, video, audio, large images, Office > inline budget: require dedicated parser for `passed`
+        return 'unresolved', 'format-header-inspected-only', closure, digest
+
+
+# ── Strict Half-Open `[start_byte, end_byte)` UTF-8 Windowing & Search ───────
+
+def _is_utf8_cont(b: int) -> bool:
+    return 0x80 <= b <= 0xBF
+
+
+def _utf8_char_len(lead: int) -> int:
+    if lead < 0x80:
+        return 1
+    if 0xC2 <= lead <= 0xDF:
+        return 2
+    if 0xE0 <= lead <= 0xEF:
+        return 3
+    if 0xF0 <= lead <= 0xF4:
+        return 4
+    return 0
+
+
+def align_utf8_window_slice(
+    read_range_fn: Callable[[int, int], bytes],
+    total_bytes: int,
+    *,
+    offset: int,
+    limit: int,
+    mode: str = 'window',
+) -> Dict[str, Any]:
+    """Read a strictly non-overlapping, non-duplicating UTF-8 window `[start_byte, end_byte)`.
+
+    Extra context bytes (`<= 3`) are inspected solely to find codepoint boundaries and are
+    NEVER included in the returned text; `next_offset` always equals `end_byte`.
+    """
+    safe_total = max(0, int(total_bytes))
+    safe_limit = max(4, min(int(limit), 256 * 1024))
+    if safe_total == 0:
+        return {
+            'mode': mode,
+            'start_byte': 0,
+            'end_byte': 0,
+            'total_bytes': 0,
+            'prev_offset': 0,
+            'next_offset': 0,
+            'bof': True,
+            'eof': True,
+            'text': '',
+            'truncated_line': False,
+        }
+
+    if mode == 'head':
+        raw_start = 0
+    elif mode == 'tail':
+        raw_start = max(0, safe_total - safe_limit)
+    else:
+        raw_start = max(0, min(int(offset), safe_total))
+
+    if raw_start >= safe_total:
+        return {
+            'mode': mode,
+            'start_byte': safe_total,
+            'end_byte': safe_total,
+            'total_bytes': safe_total,
+            'prev_offset': max(0, safe_total - safe_limit),
+            'next_offset': safe_total,
+            'bof': False,
+            'eof': True,
+            'text': '',
+            'truncated_line': False,
+        }
+
+    raw_end = min(safe_total, raw_start + safe_limit)
+    ctx_start = max(0, raw_start - 3)
+    ctx_end = min(safe_total, raw_end + 3)
+    buf = read_range_fn(ctx_start, ctx_end - 1)
+    if len(buf) != (ctx_end - ctx_start):
+        raise ValueError('text-window-short-read')
+
+    # Advance start to a valid UTF-8 codepoint boundary (skipping up to 3 continuation bytes inside window)
+    rel_start = raw_start - ctx_start
+    rel_end = raw_end - ctx_start
+    while rel_start < rel_end and _is_utf8_cont(buf[rel_start]):
+        rel_start += 1
+    actual_start = ctx_start + rel_start
+
+    # Trim incomplete trailing UTF-8 sequence starting inside [rel_start, rel_end) that extends past rel_end
+    adj_end = rel_end
+    if actual_start < raw_end and raw_end < safe_total:
+        probe = rel_end - 1
+        back = 0
+        while probe >= rel_start and back < 3 and _is_utf8_cont(buf[probe]):
+            probe -= 1
+            back += 1
+        if probe >= rel_start:
+            needed = _utf8_char_len(buf[probe])
+            if needed > (rel_end - probe):
+                adj_end = probe
+    actual_end = ctx_start + adj_end
+    if actual_end < actual_start:
+        actual_end = actual_start
+
+    window_bytes = buf[rel_start:adj_end]
+    # Strip UTF-8 BOM only at byte 0
+    truncated_line = False
+    if mode == 'tail' and actual_start > 0:
+        nl = window_bytes.find(b'\n')
+        if nl >= 0 and nl + 1 < len(window_bytes):
+            actual_start += nl + 1
+            window_bytes = window_bytes[nl + 1:]
+        elif nl < 0:
+            truncated_line = True
+    try:
+        text = window_bytes.decode('utf-8-sig' if actual_start == 0 else 'utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError('text-window-invalid-utf8') from exc
+
+    if '\n' not in text and (actual_end < safe_total or actual_start > 0):
+        truncated_line = True
+
+    return {
+        'mode': mode,
+        'start_byte': actual_start,
+        'end_byte': actual_end,
+        'total_bytes': safe_total,
+        'prev_offset': max(0, actual_start - safe_limit),
+        'next_offset': actual_end,
+        'bof': actual_start == 0,
+        'eof': actual_end >= safe_total,
+        'text': text,
+        'truncated_line': truncated_line,
+    }
+
+
+def _ascii_lower_bytes(data: bytes) -> bytes:
+    """1:1 byte-length-preserving ASCII lowercase fold (avoids Unicode casefold offset drift)."""
+    out = bytearray(data)
+    for idx, val in enumerate(out):
+        if 65 <= val <= 90:
+            out[idx] = val + 32
+    return bytes(out)
+
+
+def search_stream_literal(
+    iter_chunks_fn: Callable[[int, int], Iterator[bytes]],
+    total_bytes: int,
+    *,
+    query: str,
+    start_offset: int = 0,
+    case_sensitive: bool = True,
+    max_matches: int = 50,
+    scan_budget_bytes: int = 16 * 1024 * 1024,
+    time_budget_ms: int = 1500,
+    cancel_check: Optional[Callable[[], None]] = None,
+) -> Dict[str, Any]:
+    """Bounded streaming literal search with exact byte offsets (case-sensitive or ASCII-folded)."""
+    if not isinstance(query, str) or not query or len(query) > 256:
+        raise ValueError('search-invalid-query')
+    if not case_sensitive and not query.isascii():
+        raise ValueError('search-non-ascii-case-insensitive-unsupported')
+    q_bytes = query.encode('utf-8')
+    needle = q_bytes if case_sensitive else _ascii_lower_bytes(q_bytes)
+    safe_total = max(0, int(total_bytes))
+    cur_start = max(0, min(int(start_offset), safe_total))
+    safe_max = max(1, min(int(max_matches), 100))
+    safe_budget = max(4096, min(int(scan_budget_bytes), 64 * 1024 * 1024))
+    deadline = time.monotonic() + (max(100, min(int(time_budget_ms), 3000)) / 1000.0)
+    scan_end = min(safe_total, cur_start + safe_budget)
+
+    matches: List[Dict[str, Any]] = []
+    if cur_start >= safe_total or not needle:
+        return {
+            'matches': [],
+            'start_offset': cur_start,
+            'next_offset': safe_total,
+            'scanned_bytes': 0,
+            'total_bytes': safe_total,
+            'case_sensitive': case_sensitive,
+            'eof': True,
+        }
+
+    ctx_pad = 96
+    overlap = bytearray()
+    overlap_offset = cur_start
+    scanned = 0
+    cursor_next = cur_start
+    eof = False
+
+    for chunk in iter_chunks_fn(cur_start, scan_end - 1):
+        if cancel_check is not None:
+            cancel_check()
+        if time.monotonic() >= deadline:
+            break
+        if not chunk:
+            continue
+        buf = bytes(overlap) + chunk
+        buf_folded = buf if case_sensitive else _ascii_lower_bytes(buf)
+        base_pos = overlap_offset
+        search_from = 0
+        # Avoid re-reporting matches that already started before cur_start or previous reported end
+        while len(matches) < safe_max:
+            idx = buf_folded.find(needle, search_from)
+            if idx < 0:
+                break
+            abs_pos = base_pos + idx
+            if abs_pos >= cursor_next and abs_pos < scan_end:
+                snip_l = max(0, idx - ctx_pad)
+                snip_r = min(len(buf), idx + len(needle) + ctx_pad)
+                snip_bytes = buf[snip_l:snip_r]
+                # Trim incomplete UTF-8 at snippet edges
+                while snip_bytes and _is_utf8_cont(snip_bytes[0]):
+                    snip_bytes = snip_bytes[1:]
+                matches.append({
+                    'byte_offset': abs_pos,
+                    'byte_length': len(needle),
+                    'snippet': snip_bytes.decode('utf-8', errors='replace')[:240],
+                })
+                cursor_next = abs_pos + len(needle)
+            search_from = idx + 1
+
+        scanned += len(chunk)
+        next_tail_len = min(len(buf), max(len(needle) - 1, 0) + ctx_pad)
+        overlap = bytearray(buf[len(buf) - next_tail_len:])
+        overlap_offset = base_pos + len(buf) - next_tail_len
+        if len(matches) >= safe_max:
+            break
+        cursor_next = max(cursor_next, base_pos + len(buf) - max(len(needle) - 1, 0))
+
+    if len(matches) >= safe_max:
+        next_off = matches[-1]['byte_offset'] + matches[-1]['byte_length']
+        eof = next_off >= safe_total
+    elif cur_start + scanned >= safe_total:
+        next_off = safe_total
+        eof = True
+    else:
+        # Preserve `len(needle) - 1` overlap across scan-budget boundaries so split matches are never dropped (P1-18)
+        raw_next = cur_start + scanned
+        back = max(len(needle) - 1, 0)
+        next_off = max(cur_start + 1, raw_next - back) if raw_next > cur_start else cur_start
+        eof = next_off >= safe_total
+    return {
+        'matches': matches,
+        'start_offset': cur_start,
+        'next_offset': next_off,
+        'scanned_bytes': scanned,
+        'total_bytes': safe_total,
+        'case_sensitive': case_sensitive,
+        'eof': eof,
+    }
+
+
+def read_delimited_window_streaming(
+    iter_chunks_fn: Callable[[int, int], Iterator[bytes]],
+    total_bytes: int,
+    *,
+    delimiter: str = ',',
+    offset: int = 0,
+    limit: int = 200,
+    checkpoint_offset: int = 0,
+    checkpoint_record: int = 0,
+    headers_hint: Optional[List[str]] = None,
+    max_scan_bytes: int = 16 * 1024 * 1024,
+    time_budget_ms: int = 2000,
+) -> Dict[str, Any]:
+    """Stream RFC 4180 CSV/TSV rows with strict per-field/record/scan budgets and safe record checkpoints."""
+    safe_total = max(0, int(total_bytes))
+    safe_offset = max(0, int(offset))
+    safe_limit = max(1, min(int(limit), MAX_CSV_ROWS_PAGE))
+    safe_scan = max(65536, min(int(max_scan_bytes), 64 * 1024 * 1024))
+    deadline = time.monotonic() + (max(100, min(int(time_budget_ms), 5000)) / 1000.0)
+    delim_b = delimiter.encode('utf-8')[0]
+
+    if safe_total == 0:
+        return {
+            'sheet_name': 'Sheet1',
+            'headers': [],
+            'rows': [],
+            'total_rows': 0,
+            'total_rows_exact': True,
+            'has_more': False,
+            'offset': 0,
+            'limit': safe_limit,
+            'truncated': False,
+            'has_formulas': False,
+            'checkpoints': [],
+        }
+
+    scan_start = max(0, min(int(checkpoint_offset), safe_total))
+    rec_no = max(0, int(checkpoint_record)) if scan_start > 0 else 0
+    headers: List[str] = list(headers_hint) if (headers_hint and scan_start > 0) else []
+    page_rows: List[List[Dict[str, Any]]] = []
+    checkpoints: List[Dict[str, Any]] = []
+    truncated = False
+    has_more = False
+    reached_eof = False
+    record_too_large = False
+    scanned = 0
+
+    in_quotes = False
+    saw_quote_in_quoted = False
+    pending_cr = False
+    pending_cp_rec: Optional[int] = None
+    last_completed_rec = rec_no
+    last_completed_off = scan_start
+    cur_field = bytearray()
+    cur_record: List[str] = []
+    cur_record_bytes = 0
+    abs_pos = scan_start
+    stripped_bom = scan_start > 0
+
+    def _record_checkpoint(r_no: int, next_byte_off: int) -> None:
+        nonlocal last_completed_rec, last_completed_off
+        if next_byte_off > last_completed_off and r_no >= last_completed_rec:
+            last_completed_rec = r_no
+            last_completed_off = next_byte_off
+        if r_no > 0 and r_no % 1000 == 0:
+            if not checkpoints or checkpoints[-1]['record_number'] != r_no:
+                checkpoints.append({'record_number': r_no, 'next_record_byte_offset': next_byte_off})
+
+    def _finish_record(next_byte_off: int, *, defer_checkpoint: bool = False) -> bool:
+        nonlocal cur_record_bytes, pending_cp_rec, truncated
+        if len(cur_record) < HARD_MAX_SHEET_COLS:
+            cur_record.append(cur_field.decode('utf-8', errors='replace'))
+        else:
+            truncated = True
+        cur_field.clear()
+        keep_going = _emit_record(next_byte_off, defer_checkpoint=defer_checkpoint)
+        cur_record.clear()
+        cur_record_bytes = 0
+        if defer_checkpoint:
+            pending_cp_rec = rec_no
+        return keep_going
+
+    def _emit_record(next_byte_off: int, *, defer_checkpoint: bool = False) -> bool:
+        nonlocal rec_no, headers, has_more, truncated
+        if rec_no == 0 and not headers:
+            headers = [f or f'col_{i + 1}' for i, f in enumerate(cur_record[:HARD_MAX_SHEET_COLS])]
+        else:
+            data_idx = rec_no - 1
+            if data_idx >= safe_offset:
+                if len(page_rows) < safe_limit:
+                    col_n = max(len(headers), min(len(cur_record), HARD_MAX_SHEET_COLS))
+                    while len(headers) < col_n:
+                        headers.append(f'col_{len(headers) + 1}')
+                    page_rows.append([
+                        _infer_typed_cell(cur_record[c] if c < len(cur_record) else '')
+                        for c in range(col_n)
+                    ])
+                else:
+                    has_more = True
+                    return False
+        rec_no += 1
+        if not defer_checkpoint:
+            _record_checkpoint(rec_no, next_byte_off)
+        return True
+
+    stop = False
+    scan_end = min(safe_total, scan_start + safe_scan)
+    for chunk in iter_chunks_fn(scan_start, scan_end - 1):
+        if time.monotonic() >= deadline:
+            truncated = True
+            has_more = True
+            break
+        if not stripped_bom and chunk.startswith(b'\xef\xbb\xbf'):
+            chunk = chunk[3:]
+            abs_pos += 3
+        stripped_bom = True
+        scanned += len(chunk)
+        i = 0
+        n = len(chunk)
+        while i < n:
+            b = chunk[i]
+            if pending_cr:
+                pending_cr = False
+                if b == 10:  # CRLF split across chunk boundary: advance checkpoint past LF
+                    if pending_cp_rec is not None:
+                        _record_checkpoint(pending_cp_rec, abs_pos + i + 1)
+                        pending_cp_rec = None
+                    i += 1
+                    continue
+                if pending_cp_rec is not None:
+                    _record_checkpoint(pending_cp_rec, abs_pos + i)
+                    pending_cp_rec = None
+            cur_record_bytes += 1
+            if cur_record_bytes > MAX_CSV_RECORD_BYTES:
+                record_too_large = True
+                truncated = True
+                stop = True
+                break
+            if in_quotes:
+                if saw_quote_in_quoted:
+                    if b == 34:  # escaped quote ""
+                        if len(cur_field) < MAX_CSV_FIELD_BYTES:
+                            cur_field.append(34)
+                        else:
+                            truncated = True
+                        saw_quote_in_quoted = False
+                        i += 1
+                        continue
+                    in_quotes = False
+                    saw_quote_in_quoted = False
+                    # Fall through to handle delimiter / newline
+                elif b == 34:
+                    saw_quote_in_quoted = True
+                    i += 1
+                    continue
+                else:
+                    if len(cur_field) < MAX_CSV_FIELD_BYTES:
+                        cur_field.append(b)
+                    else:
+                        truncated = True
+                    i += 1
+                    continue
+            if b == 34 and not cur_field:
+                in_quotes = True
+                i += 1
+                continue
+            if b == delim_b:
+                if len(cur_record) < HARD_MAX_SHEET_COLS:
+                    cur_record.append(cur_field.decode('utf-8', errors='replace'))
+                else:
+                    truncated = True
+                cur_field.clear()
+                i += 1
+                continue
+            if b == 13:  # CR or CRLF ends logical record (RFC 4180 + classic CR)
+                if i + 1 < n and chunk[i + 1] == 10:
+                    next_off = abs_pos + i + 2
+                    if not _finish_record(next_off, defer_checkpoint=False):
+                        stop = True
+                        break
+                    i += 2
+                    continue
+                # CR at end of chunk (or standalone CR followed by next byte in same chunk):
+                # defer checkpoint offset until next byte clarifies CR vs CRLF!
+                is_chunk_end = (i + 1 >= n)
+                next_off = abs_pos + i + 1
+                if not _finish_record(next_off, defer_checkpoint=is_chunk_end):
+                    stop = True
+                    break
+                if is_chunk_end:
+                    pending_cr = True
+                i += 1
+                continue
+            if b == 10:  # LF ends complete logical record
+                next_off = abs_pos + i + 1
+                if not _finish_record(next_off, defer_checkpoint=False):
+                    stop = True
+                    break
+                i += 1
+                continue
+            if len(cur_field) < MAX_CSV_FIELD_BYTES:
+                cur_field.append(b)
+            else:
+                truncated = True
+            i += 1
+        abs_pos += n
+        if stop:
+            break
+
+    if pending_cr and pending_cp_rec is not None and abs_pos >= safe_total:
+        _record_checkpoint(pending_cp_rec, safe_total)
+        pending_cp_rec = None
+
+    if not stop and abs_pos >= safe_total:
+        reached_eof = True
+        # Emit trailing unterminated record including empty quoted record like `""` (cur_record_bytes > 0)
+        if cur_field or cur_record or cur_record_bytes > 0:
+            if len(cur_record) < HARD_MAX_SHEET_COLS:
+                cur_record.append(cur_field.decode('utf-8', errors='replace'))
+            _emit_record(safe_total, defer_checkpoint=False)
+    elif not stop:
+        has_more = True
+        truncated = True
+
+    # Always emit a trailing checkpoint for the last completed record so deep jumps advance monotonically
+    if last_completed_rec > 0 and last_completed_off > scan_start and last_completed_off < safe_total:
+        if not checkpoints or checkpoints[-1]['record_number'] != last_completed_rec:
+            checkpoints.append({'record_number': last_completed_rec, 'next_record_byte_offset': last_completed_off})
+
+    data_rows_seen = max(0, rec_no - 1) if (reached_eof and not has_more) else max(safe_offset + len(page_rows), max(0, rec_no - 1))
+    return {
+        'sheet_name': 'Sheet1',
+        'headers': headers,
+        'rows': page_rows,
+        'total_rows': data_rows_seen,
+        'total_rows_exact': reached_eof and not has_more and not record_too_large and not truncated,
+        'has_more': has_more,
+        'offset': safe_offset,
+        'next_offset': safe_offset + len(page_rows),
+        'limit': safe_limit,
+        'truncated': truncated or has_more,
+        'record_too_large': record_too_large,
+        'has_formulas': False,
+        'checkpoints': checkpoints,
+        'scanned_bytes': scanned,
+    }
 
 
 def _validate_json_depth(val: Any, depth: int) -> None:

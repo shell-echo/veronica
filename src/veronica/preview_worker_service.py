@@ -45,16 +45,434 @@ from veronica.adapters.signature_boundary import InMemoryNonceStore, NonceStoreP
 from veronica.multi_process_topology import InterserviceAuthVerifier
 from veronica.preview_formats import (
     detect_real_format,
+    detect_real_format_from_header,
     extract_office_document_pages,
     inspect_image_header,
     parse_ods_workbook,
     parse_xlsx_workbook,
+    validate_png_bytes,
 )
 
-CONVERTER_VERSION = 'veronica-preview-worker-1.1'
+CONVERTER_VERSION = 'veronica-preview-worker-1.2'
 MAX_OUTPUT_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_TOTAL_OUTPUT_BYTES = 48 * 1024 * 1024
+MAX_WORKER_INPUT_BYTES = int(os.environ.get('VERONICA_WORKER_MAX_INPUT_BYTES', str(256 * 1024 * 1024)))
+MAX_WORKER_STAGE_TOTAL_BYTES = int(os.environ.get('VERONICA_WORKER_MAX_STAGE_TOTAL_BYTES', str(512 * 1024 * 1024)))
+MAX_SUBPROCESS_PIPE_BYTES = 2 * 1024 * 1024
 DEFAULT_TASK_TIMEOUT_SECONDS = 25.0
+CANCEL_TOMBSTONE_TTL_SECONDS = 120.0
+WORKER_STAGE_TTL_SECONDS = 300.0
+MIN_FREE_DISK_BYTES = 64 * 1024 * 1024
+
+# Strict VPWG01 binary page-window framing constants
+VPWG01_MAGIC = b'VPWG01'
+MAX_VPWG_MANIFEST_BYTES = 1 * 1024 * 1024
+MAX_VPWG_WINDOW_PAGES = 16
+MAX_VPWG_PAGE_TEXT_BYTES = 128 * 1024
+MAX_VPWG_WINDOW_TEXT_BYTES = 512 * 1024
+ALLOWED_RENDER_DPIS = frozenset((48, 144))
+_SAFE_RENDERED_PNG_ANCILLARY = frozenset(((b'pHYs', 9), (b'sRGB', 1), (b'gAMA', 4), (b'cHRM', 32)))
+
+
+def _canonicalize_rendered_png(raw_png: bytes) -> Optional[bytes]:
+    """Strip non-visual metadata chunks (e.g. macOS ImageIO `eXIf`/`tEXt`) after CRC verification.
+
+    Keeps only structural & colorimetric chunks accepted by BP03R3's strict `valid_image` gate.
+    """
+    import zlib as _zlib
+    if not raw_png.startswith(b'\x89PNG\r\n\x1a\n'):
+        return None
+    out = bytearray(raw_png[:8])
+    offset = 8
+    saw_idat = False
+    for i in range(4096):
+        if offset + 12 > len(raw_png):
+            return None
+        n = int.from_bytes(raw_png[offset:offset + 4], 'big')
+        tag = raw_png[offset + 4:offset + 8]
+        payload = raw_png[offset + 8:offset + 8 + n]
+        end = offset + 12 + n
+        if end > len(raw_png):
+            return None
+        crc = int.from_bytes(raw_png[end - 4:end], 'big')
+        if (_zlib.crc32(tag + payload) & 0xFFFFFFFF) != crc:
+            return None
+        if i == 0:
+            if tag != b'IHDR' or n != 13:
+                return None
+            out.extend(raw_png[offset:end])
+        elif tag == b'IDAT':
+            saw_idat = True
+            out.extend(raw_png[offset:end])
+        elif tag == b'IEND':
+            if n != 0 or end != len(raw_png) or not saw_idat:
+                return None
+            out.extend(raw_png[offset:end])
+            return bytes(out)
+        elif not saw_idat and (tag, n) in _SAFE_RENDERED_PNG_ANCILLARY:
+            out.extend(raw_png[offset:end])
+        # Non-visual metadata chunks (eXIf, tEXt, iTXt, zTXt, tIME, etc.) are intentionally dropped
+        offset = end
+    return None
+
+
+def _check_free_disk_bytes(directory: Path, required_bytes: int) -> None:
+    st = os.statvfs(str(directory))
+    avail = int(st.f_bavail) * int(st.f_frsize)
+    if avail < required_bytes + MIN_FREE_DISK_BYTES:
+        raise OSError('worker-insufficient-tmp-space')
+
+
+class _WorkerDiskBudget:
+    """Atomic in-process disk reservation counter preventing concurrent uploads from exhausting tmpfs."""
+
+    def __init__(
+        self,
+        max_bytes: int = int(os.environ.get('VERONICA_WORKER_DISK_BUDGET_BYTES', str(1024 * 1024 * 1024))),
+    ) -> None:
+        self._max = max(int(max_bytes), MAX_WORKER_INPUT_BYTES * 2 + 64 * 1024 * 1024)
+        self._lock = threading.Lock()
+        self._reserved = 0
+
+    def reserve(self, directory: Path, needed_bytes: int) -> bool:
+        if needed_bytes <= 0:
+            return True
+        with self._lock:
+            if self._reserved + needed_bytes > self._max:
+                return False
+            try:
+                _check_free_disk_bytes(directory, self._reserved + needed_bytes)
+            except OSError:
+                return False
+            self._reserved += needed_bytes
+            return True
+
+    def release(self, amount: int) -> None:
+        if amount <= 0:
+            return
+        with self._lock:
+            self._reserved = max(0, self._reserved - amount)
+
+
+def _read_exact_bounded(read_fn: Callable[[int], bytes], n: int, *, code: str = 'vpwg-truncated-stream') -> bytes:
+    out = bytearray()
+    while len(out) < n:
+        piece = read_fn(min(65536, n - len(out)))
+        if not piece:
+            raise PermissionError(code)
+        out.extend(piece)
+    return bytes(out)
+
+
+def encode_vpwg_frame(manifest: Mapping[str, Any], page_pngs: Sequence[bytes]) -> bytes:
+    """Encode validated page images into zero-base64 `VPWG01` framed binary stream."""
+    m_raw = json.dumps(dict(manifest), sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+    if len(m_raw) > MAX_VPWG_MANIFEST_BYTES:
+        raise ValueError('vpwg-manifest-too-large')
+    pages_meta = manifest.get('pages') or []
+    if len(pages_meta) != len(page_pngs) or len(page_pngs) > MAX_VPWG_WINDOW_PAGES:
+        raise ValueError('vpwg-page-count-mismatch')
+    out = bytearray()
+    out.extend(VPWG01_MAGIC)
+    out.extend(len(m_raw).to_bytes(4, 'big'))
+    out.extend(m_raw)
+    total_img = 0
+    for png in page_pngs:
+        if len(png) > MAX_OUTPUT_IMAGE_BYTES:
+            raise ValueError('vpwg-page-too-large')
+        total_img += len(png)
+        if total_img > MAX_TOTAL_OUTPUT_BYTES:
+            raise ValueError('vpwg-window-too-large')
+        out.extend(png)
+    return bytes(out)
+
+
+def decode_vpwg_frame_stream(
+    read_fn: Callable[[int], bytes],
+    *,
+    expected_job_id: str,
+    expected_tenant_id: str,
+    expected_attempt: int,
+    expected_policy_version: int,
+    expected_input_sha256: str,
+    expected_pages: Sequence[int],
+    expected_dpi: Optional[int] = None,
+) -> Tuple[Dict[str, Any], List[Tuple[int, bytes, Dict[str, Any]]]]:
+    """Decode & strictly validate a `VPWG01` frame stream with zero trailing bytes."""
+    magic = _read_exact_bounded(read_fn, 6, code='vpwg-invalid-magic')
+    if magic != VPWG01_MAGIC:
+        raise PermissionError('vpwg-invalid-magic')
+    mlen = int.from_bytes(_read_exact_bounded(read_fn, 4, code='vpwg-manifest-len-missing'), 'big')
+    if mlen <= 0 or mlen > MAX_VPWG_MANIFEST_BYTES:
+        raise PermissionError('vpwg-manifest-len-out-of-bounds')
+    m_raw = _read_exact_bounded(read_fn, mlen, code='vpwg-manifest-truncated')
+    try:
+        manifest = json.loads(m_raw.decode('utf-8'), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))
+    except Exception as exc:
+        raise PermissionError('vpwg-manifest-invalid-json') from exc
+    if not isinstance(manifest, dict):
+        raise PermissionError('vpwg-manifest-must-be-object')
+    res_attempt = manifest.get('attempt')
+    res_pv = manifest.get('policy_version')
+    res_dpi = manifest.get('dpi')
+    if (
+        manifest.get('job_id') != expected_job_id
+        or manifest.get('tenant_id') != expected_tenant_id
+        or type(res_attempt) is not int
+        or res_attempt != expected_attempt
+        or type(res_pv) is not int
+        or res_pv != expected_policy_version
+        or manifest.get('input_sha256') != expected_input_sha256
+        or (expected_dpi is not None and (type(res_dpi) is not int or res_dpi != int(expected_dpi)))
+    ):
+        raise PermissionError('vpwg-manifest-ownership-mismatch')
+    pages_meta = manifest.get('pages')
+    if not isinstance(pages_meta, list) or len(pages_meta) > MAX_VPWG_WINDOW_PAGES:
+        raise PermissionError('vpwg-invalid-pages-list')
+    seen_pages: List[int] = []
+    total_img = 0
+    total_txt = 0
+    for pm in pages_meta:
+        if not isinstance(pm, dict):
+            raise PermissionError('vpwg-invalid-page-entry')
+        pno = pm.get('page')
+        blen = pm.get('byte_len')
+        w = pm.get('width', 0)
+        h = pm.get('height', 0)
+        sha = pm.get('sha256')
+        if type(pno) is not int or pno < 1 or type(blen) is not int or blen <= 0 or blen > MAX_OUTPUT_IMAGE_BYTES:
+            raise PermissionError('vpwg-invalid-page-bounds')
+        if type(w) is not int or type(h) is not int or w <= 0 or h <= 0:
+            raise PermissionError('vpwg-invalid-page-dims')
+        if not isinstance(sha, str) or len(sha) != 64:
+            raise PermissionError('vpwg-invalid-page-sha')
+        txt = pm.get('text', '')
+        if txt is not None and not isinstance(txt, str):
+            raise PermissionError('vpwg-invalid-page-text')
+        txt_b = len((txt or '').encode('utf-8'))
+        if txt_b > MAX_VPWG_PAGE_TEXT_BYTES:
+            raise PermissionError('vpwg-page-text-too-large')
+        total_txt += txt_b
+        total_img += blen
+        if total_txt > MAX_VPWG_WINDOW_TEXT_BYTES or total_img > MAX_TOTAL_OUTPUT_BYTES:
+            raise PermissionError('vpwg-window-budget-exceeded')
+        seen_pages.append(pno)
+    if len(set(seen_pages)) != len(seen_pages) or seen_pages != list(expected_pages):
+        raise PermissionError('vpwg-page-sequence-mismatch')
+
+    decoded_pages: List[Tuple[int, bytes, Dict[str, Any]]] = []
+    for pm in pages_meta:
+        blen = int(pm['byte_len'])
+        png = _read_exact_bounded(read_fn, blen, code='vpwg-page-bytes-truncated')
+        if hashlib.sha256(png).hexdigest() != str(pm['sha256']).lower():
+            raise PermissionError('vpwg-page-sha-mismatch')
+        mime, img_meta, img_err = inspect_image_header(png)
+        if mime != 'image/png' or img_err is not None or not validate_png_bytes(png):
+            raise PermissionError('vpwg-page-invalid-png')
+        if img_meta.get('width') != int(pm['width']) or img_meta.get('height') != int(pm['height']):
+            raise PermissionError('vpwg-page-dims-mismatch')
+        decoded_pages.append((int(pm['page']), png, pm))
+
+    trailing = read_fn(1)
+    if trailing:
+        raise PermissionError('vpwg-trailing-bytes-rejected')
+    return manifest, decoded_pages
+
+
+class WorkerStageStore:
+    """Ephemeral TTL + disk-budget bounded staging store with in-use lease pinning & background TTL reaper."""
+
+    def __init__(self, *, max_total_bytes: int = MAX_WORKER_STAGE_TOTAL_BYTES, ttl_seconds: float = WORKER_STAGE_TTL_SECONDS) -> None:
+        self._dir = Path(tempfile.mkdtemp(prefix='veronica_wstage_'))
+        os.chmod(self._dir, 0o700)
+        self._max_total = int(max_total_bytes)
+        self._ttl = float(ttl_seconds)
+        self._lock = threading.RLock()
+        self._entries: Dict[str, Dict[str, Any]] = {}
+        self._purged_scopes: Dict[Tuple[str, str], Tuple[int, float]] = {}
+        self._used_bytes = 0
+        self._stop_ev = threading.Event()
+        self._reaper = threading.Thread(target=self._reap_loop, name='veronica-wstage-reaper', daemon=True)
+        self._reaper.start()
+
+    def _reap_loop(self) -> None:
+        step = max(0.5, min(15.0, self._ttl / 4.0))
+        while not self._stop_ev.wait(step):
+            with self._lock:
+                self._evict_expired_or_lru(0)
+
+    def _evict_expired_or_lru(self, need_bytes: int = 0) -> None:
+        now = time.monotonic()
+        expired = [k for k, v in self._entries.items() if now >= v['expires_at'] and int(v.get('in_use', 0)) == 0]
+        for k in expired:
+            self._remove_locked(k)
+        if need_bytes > 0 and self._used_bytes + need_bytes > self._max_total:
+            by_age = sorted(self._entries.items(), key=lambda kv: kv[1]['last_used'])
+            for k, v in by_age:
+                if self._used_bytes + need_bytes <= self._max_total:
+                    break
+                if int(v.get('in_use', 0)) > 0:
+                    continue
+                self._remove_locked(k)
+
+    def _remove_locked(self, stage_id: str, *, raise_on_io_error: bool = False) -> None:
+        ent = self._entries.get(stage_id)
+        if ent is None:
+            return
+        # Unlink file BEFORE popping index so retry after a transient I/O error still sees the entry (P0-06)
+        try:
+            Path(ent['path']).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            if raise_on_io_error:
+                raise
+            # Keep entry indexed on transient unlink failure so subsequent purge/reap retries unlink (P0-06)
+            return
+        self._entries.pop(stage_id, None)
+        self._used_bytes = max(0, self._used_bytes - int(ent['size']))
+
+    def put_file(
+        self,
+        *,
+        tenant_id: str,
+        scope_hash: str,
+        input_sha256: str,
+        src_path: Path,
+        size: int,
+        session_generation: int = 0,
+        upload_started_mono: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            tomb = self._purged_scopes.get((tenant_id, scope_hash))
+            if tomb is not None:
+                erased_gen, purged_at = tomb
+                if (
+                    (session_generation > 0 and erased_gen > 0 and session_generation <= erased_gen)
+                    or (upload_started_mono is not None and upload_started_mono <= purged_at)
+                ):
+                    try:
+                        Path(src_path).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    raise PermissionError('worker-stage-scope-purged')
+            self._evict_expired_or_lru(size)
+            if size > self._max_total or (self._used_bytes + size > self._max_total):
+                raise ValueError('worker-stage-file-too-large')
+            stage_id = 'wstg_' + os.urandom(16).hex()
+            dst = self._dir / stage_id
+            shutil.move(str(src_path), str(dst))
+            os.chmod(dst, 0o400)
+            now_m = time.monotonic()
+            now_w = time.time()
+            self._entries[stage_id] = {
+                'tenant_id': tenant_id,
+                'scope_hash': scope_hash,
+                'input_sha256': input_sha256,
+                'session_generation': int(session_generation),
+                'path': str(dst),
+                'size': int(size),
+                'in_use': 0,
+                'purged': False,
+                'last_used': now_m,
+                'expires_at': now_m + self._ttl,
+            }
+            self._used_bytes += int(size)
+            return {
+                'stage_id': stage_id,
+                'input_sha256': input_sha256,
+                'byte_length': int(size),
+                'expires_at': int(now_w + self._ttl),
+            }
+
+    def resolve_path(self, *, stage_id: str, tenant_id: str, scope_hash: str, input_sha256: str) -> Optional[Path]:
+        with self._lock:
+            self._evict_expired_or_lru(0)
+            ent = self._entries.get(stage_id)
+            if ent is None or ent.get('purged'):
+                return None
+            if (
+                ent['tenant_id'] != tenant_id
+                or ent['scope_hash'] != scope_hash
+                or ent['input_sha256'] != input_sha256
+            ):
+                return None
+            p = Path(ent['path'])
+            if not p.is_file() or p.is_symlink():
+                self._remove_locked(stage_id)
+                return None
+            ent['last_used'] = time.monotonic()
+            return p
+
+    def acquire_path(self, *, stage_id: str, tenant_id: str, scope_hash: str, input_sha256: str) -> Optional[Path]:
+        """Pin a staged file against LRU eviction until `release_path()` is called."""
+        with self._lock:
+            self._evict_expired_or_lru(0)
+            ent = self._entries.get(stage_id)
+            if ent is None or ent.get('purged'):
+                return None
+            if (
+                ent['tenant_id'] != tenant_id
+                or ent['scope_hash'] != scope_hash
+                or ent['input_sha256'] != input_sha256
+            ):
+                return None
+            p = Path(ent['path'])
+            if not p.is_file() or p.is_symlink():
+                self._remove_locked(stage_id)
+                return None
+            ent['in_use'] = int(ent.get('in_use', 0)) + 1
+            ent['last_used'] = time.monotonic()
+            return p
+
+    def release_path(self, stage_id: str) -> None:
+        with self._lock:
+            ent = self._entries.get(stage_id)
+            if ent is None:
+                return
+            ent['in_use'] = max(0, int(ent.get('in_use', 0)) - 1)
+            if ent['in_use'] == 0 and (ent.get('purged') or time.monotonic() >= ent['expires_at']):
+                self._remove_locked(stage_id)
+
+    def purge_scope(self, *, tenant_id: str, scope_hash: str, erased_generation: int = 0) -> Tuple[int, int]:
+        """Record a scope purge fence, unlink staged files (surfacing I/O failures), and report `(removed, in_use_pending)`."""
+        with self._lock:
+            now_m = time.monotonic()
+            prev = self._purged_scopes.get((tenant_id, scope_hash))
+            prev_gen = prev[0] if prev is not None else 0
+            self._purged_scopes[(tenant_id, scope_hash)] = (max(prev_gen, int(erased_generation)), now_m)
+            # Prune very old tombstones beyond 2x TTL if table grows large
+            if len(self._purged_scopes) > 8192:
+                cutoff = now_m - max(600.0, self._ttl * 2.0)
+                for sk in [k for k, v in self._purged_scopes.items() if v[1] < cutoff]:
+                    self._purged_scopes.pop(sk, None)
+            keys = [
+                k for k, v in self._entries.items()
+                if v['tenant_id'] == tenant_id
+                and v['scope_hash'] == scope_hash
+                and (erased_generation <= 0 or int(v.get('session_generation') or 0) <= erased_generation)
+            ]
+            in_use_pending = 0
+            for k in keys:
+                ent = self._entries.get(k)
+                if ent is not None and int(ent.get('in_use', 0)) > 0:
+                    ent['purged'] = True
+                    in_use_pending += 1
+                    try:
+                        Path(ent['path']).unlink()
+                    except FileNotFoundError:
+                        pass
+                else:
+                    self._remove_locked(k, raise_on_io_error=True)
+            return len(keys), in_use_pending
+
+    def close(self) -> None:
+        self._stop_ev.set()
+        self._reaper.join(timeout=2.0)
+        with self._lock:
+            for k in list(self._entries.keys()):
+                self._remove_locked(k)
+            shutil.rmtree(self._dir, ignore_errors=True)
 
 
 def _poppler_exact_crop_args(out_info: bytes, *, render_pages: int, dpi: int = 144) -> List[str]:
@@ -132,11 +550,17 @@ def probe_host_converter_capabilities() -> Dict[str, Any]:
     }
 
 
-def _apply_child_rlimits(cpu_seconds: int = 20, max_mem_mb: int = 1536) -> None:
+def _apply_child_rlimits(
+    cpu_seconds: int = 20,
+    max_mem_mb: int = 1536,
+    max_file_bytes: int = MAX_WORKER_INPUT_BYTES,
+) -> None:
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
         resource.setrlimit(resource.RLIMIT_NOFILE, (512, 512))
+        fsize = max(16 * 1024 * 1024, int(max_file_bytes))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
         if sys.platform.startswith('linux'):
             mem_bytes = max_mem_mb * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
@@ -151,8 +575,10 @@ def run_isolated_command(
     task_home: Path,
     timeout_seconds: float = DEFAULT_TASK_TIMEOUT_SECONDS,
     cancel_event: Optional[threading.Event] = None,
+    max_output_bytes: int = MAX_SUBPROCESS_PIPE_BYTES,
+    max_file_bytes: int = MAX_WORKER_INPUT_BYTES,
 ) -> Tuple[int, bytes, bytes]:
-    """Run a subprocess in its own process group with clean env & guaranteed process-tree reaping."""
+    """Run a subprocess in its own process group with bounded pipes & guaranteed process-tree reaping."""
     clean_env = {
         'HOME': str(task_home),
         'TMPDIR': str(task_home),
@@ -169,31 +595,68 @@ def run_isolated_command(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
-        preexec_fn=_apply_child_rlimits if os.name == 'posix' else None,
+        preexec_fn=(lambda: _apply_child_rlimits(max_file_bytes=max_file_bytes)) if os.name == 'posix' else None,
     )
+    saved_pgid = proc.pid
+    out_buf = bytearray()
+    err_buf = bytearray()
+    overflow = threading.Event()
+
+    def _drain(stream: Any, target: bytearray) -> None:
+        try:
+            while True:
+                piece = stream.read(16384)
+                if not piece:
+                    break
+                if len(target) + len(piece) > max_output_bytes:
+                    overflow.set()
+                    break
+                target.extend(piece)
+        except Exception:
+            pass
+
+    t_out = threading.Thread(target=_drain, args=(proc.stdout, out_buf), daemon=True)
+    t_err = threading.Thread(target=_drain, args=(proc.stderr, err_buf), daemon=True)
+    t_out.start()
+    t_err.start()
     deadline = time.monotonic() + float(timeout_seconds)
     try:
-        while True:
+        while proc.poll() is None:
             if cancel_event is not None and cancel_event.is_set():
-                _kill_process_group(proc)
+                _kill_process_group(proc, saved_pgid=saved_pgid)
                 raise InterruptedError('conversion-cancelled')
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                _kill_process_group(proc)
+            if overflow.is_set():
+                _kill_process_group(proc, saved_pgid=saved_pgid)
+                raise RuntimeError('conversion-output-pipe-overflow')
+            if time.monotonic() >= deadline:
+                _kill_process_group(proc, saved_pgid=saved_pgid)
                 raise TimeoutError('conversion-timeout')
-            try:
-                stdout, stderr = proc.communicate(timeout=min(0.25, remaining))
-                return int(proc.returncode or 0), stdout, stderr
-            except subprocess.TimeoutExpired:
-                continue
+            time.sleep(0.05)
+        # Reap any lingering descendant holding stdout/stderr open past main exit (P1-14)
+        t_out.join(timeout=1.0)
+        t_err.join(timeout=1.0)
+        if t_out.is_alive() or t_err.is_alive():
+            _kill_process_group(proc, saved_pgid=saved_pgid)
+            t_out.join(timeout=1.0)
+            t_err.join(timeout=1.0)
+        if overflow.is_set():
+            raise RuntimeError('conversion-output-pipe-overflow')
+        return int(proc.returncode or 0), bytes(out_buf), bytes(err_buf)
     except BaseException:
-        _kill_process_group(proc)
+        _kill_process_group(proc, saved_pgid=saved_pgid)
         raise
+    finally:
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except Exception:
+                    pass
 
 
-def _kill_process_group(proc: subprocess.Popen[bytes]) -> None:
+def _kill_process_group(proc: subprocess.Popen[bytes], *, saved_pgid: Optional[int] = None) -> None:
     try:
-        pgid = os.getpgid(proc.pid)
+        pgid = saved_pgid if saved_pgid is not None else os.getpgid(proc.pid)
         os.killpg(pgid, signal.SIGKILL)
     except Exception:
         try:
@@ -218,7 +681,11 @@ class IsolatedLocalConversionWorker:
         self._timeout = float(timeout_seconds)
         self._force_minimal = bool(force_minimal)
         self._cancel_lock = threading.RLock()
-        self._active_cancels: Dict[Tuple[str, str], threading.Event] = {}
+        self._active_cancels: Dict[Tuple[str, str, int], threading.Event] = {}
+        self._cancel_tombstones: Dict[Tuple[str, str, int], float] = {}
+        self._legacy_cancel_tombstones: Dict[Tuple[str, str], float] = {}
+        max_conc = max(1, int(os.environ.get('VERONICA_WORKER_MAX_CONCURRENCY', '1')))
+        self._heavy_sem = threading.BoundedSemaphore(max_conc)
         if self._force_minimal:
             # P0-13: Never probe host binaries when forced into minimal_local mode
             self._caps = {
@@ -245,14 +712,423 @@ class IsolatedLocalConversionWorker:
     def capability_mode(self) -> str:
         return str(self._caps['capability_mode'])
 
-    def cancel_job(self, *, tenant_id: str, job_id: str) -> bool:
-        """Signal an in-flight local conversion subprocess tree to terminate immediately."""
+    def _prune_cancel_tombstones_locked(self) -> None:
+        now = time.monotonic()
+        for k in [k for k, exp in self._cancel_tombstones.items() if now >= exp]:
+            self._cancel_tombstones.pop(k, None)
+        for k in [k for k, exp in self._legacy_cancel_tombstones.items() if now >= exp]:
+            self._legacy_cancel_tombstones.pop(k, None)
+
+    def _register_cancel_event(self, tenant_id: str, job_id: str, attempt: int, cancel_event: Optional[threading.Event] = None) -> Tuple[Tuple[str, str, int], threading.Event]:
+        ev = cancel_event if cancel_event is not None else threading.Event()
+        key = (tenant_id, job_id, int(attempt))
         with self._cancel_lock:
-            ev = self._active_cancels.get((tenant_id, job_id))
-            if ev is not None:
+            self._prune_cancel_tombstones_locked()
+            if key in self._cancel_tombstones or (tenant_id, job_id) in self._legacy_cancel_tombstones:
                 ev.set()
-                return True
-        return False
+            self._active_cancels[key] = ev
+        return key, ev
+
+    def cancel_job(self, *, tenant_id: str, job_id: str, attempt: Optional[int] = None) -> bool:
+        """Signal matching active subprocess tree(s) and record TTL tombstone for pre-registration cancels."""
+        now = time.monotonic()
+        hit = False
+        with self._cancel_lock:
+            self._prune_cancel_tombstones_locked()
+            if attempt is not None:
+                key = (tenant_id, job_id, int(attempt))
+                self._cancel_tombstones[key] = now + CANCEL_TOMBSTONE_TTL_SECONDS
+                ev = self._active_cancels.get(key)
+                if ev is not None:
+                    ev.set()
+                    hit = True
+            else:
+                self._legacy_cancel_tombstones[(tenant_id, job_id)] = now + CANCEL_TOMBSTONE_TTL_SECONDS
+                for key, ev in self._active_cancels.items():
+                    if key[0] == tenant_id and key[1] == job_id:
+                        ev.set()
+                        hit = True
+        return hit
+
+    def probe_file(
+        self,
+        *,
+        tenant_id: str,
+        job_id: str,
+        attempt: int,
+        filename: str,
+        file_path: Path,
+        detected_format: str,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Dict[str, Any]:
+        """Lightweight metadata probe from a file on disk (never reads entire file into RAM)."""
+        key, ev = self._register_cancel_event(tenant_id, job_id, attempt, cancel_event)
+        try:
+            st = os.stat(file_path)
+            with open(file_path, 'rb') as fp:
+                head = fp.read(65536)
+            det = detect_real_format_from_header(filename, head, int(st.st_size))
+            if not det.safe_for_preview:
+                return {'ok': False, 'error': det.safety_reason, 'converter_id': 'format-guard', 'converter_version': CONVERTER_VERSION, 'capability_mode': self.capability_mode}
+            if detected_format == 'pdf':
+                pdfinfo = self._caps['paths'].get('pdfinfo')
+                if pdfinfo:
+                    with self._heavy_sem:
+                        with tempfile.TemporaryDirectory(prefix='veronica_probe_') as tmp:
+                            rc, out, _ = run_isolated_command(
+                                [pdfinfo, str(file_path)],
+                                cwd=Path(tmp),
+                                task_home=Path(tmp),
+                                timeout_seconds=min(10.0, self._timeout),
+                                cancel_event=ev,
+                            )
+                    if rc == 0:
+                        m = re.search(rb'^Pages:\s+(\d+)', out, re.M)
+                        total_pages = int(m.group(1)) if m else 0
+                        sizes: List[Dict[str, Any]] = []
+                        if total_pages > 0:
+                            capped_pages = min(total_pages, 5000)
+                            if capped_pages > 1:
+                                with self._heavy_sem:
+                                    with tempfile.TemporaryDirectory(prefix='veronica_probesz_') as sztmp:
+                                        rc_sz, out_sz, _ = run_isolated_command(
+                                            [pdfinfo, '-f', '1', '-l', str(capped_pages), str(file_path)],
+                                            cwd=Path(sztmp),
+                                            task_home=Path(sztmp),
+                                            timeout_seconds=min(10.0, self._timeout),
+                                            cancel_event=ev,
+                                        )
+                                if rc_sz == 0:
+                                    for pm in re.finditer(rb'^Page\s+(\d+)\s+size:\s*([0-9.]+)\s*x\s*([0-9.]+)\s*pts', out_sz, re.M):
+                                        sizes.append({'page': int(pm.group(1)), 'width_pt': float(pm.group(2)), 'height_pt': float(pm.group(3))})
+                            if not sizes:
+                                sz_m = re.search(rb'^Page size:\s*([0-9.]+)\s*x\s*([0-9.]+)\s*pts', out, re.M)
+                                if sz_m:
+                                    w_pt, h_pt = float(sz_m.group(1)), float(sz_m.group(2))
+                                    for p_i in range(1, capped_pages + 1):
+                                        sizes.append({'page': p_i, 'width_pt': w_pt, 'height_pt': h_pt})
+                        return {
+                            'ok': True,
+                            'converter_id': 'isolated-poppler-probe',
+                            'converter_version': CONVERTER_VERSION,
+                            'capability_mode': 'isolated_full',
+                            'page_count': total_pages,
+                            'page_sizes': sizes,
+                            'media_metadata': det.media_metadata,
+                            'degraded_reason': None,
+                        }
+                macos_swift = self._caps['paths'].get('macos_swift')
+                if macos_swift and sys.platform == 'darwin':
+                    probe_swift = (
+                        'import Foundation\nimport PDFKit\n'
+                        'guard CommandLine.arguments.count >= 2 else { exit(2) }\n'
+                        'guard let doc = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1])) else { exit(3) }\n'
+                        'let total = doc.pageCount\n'
+                        'print("PAGES:\\(total)")\n'
+                        'let cap = min(total, 5000)\n'
+                        'for i in 0..<cap {\n'
+                        '  if let page = doc.page(at: i) {\n'
+                        '    let b = page.bounds(for: .mediaBox)\n'
+                        '    print("SIZE:\\(i + 1):\\(b.width):\\(b.height)")\n'
+                        '  }\n'
+                        '}\n'
+                    )
+                    with self._heavy_sem:
+                        with tempfile.TemporaryDirectory(prefix='veronica_pkprobe_') as tmp:
+                            root = Path(tmp)
+                            sf = root / 'probe.swift'
+                            sf.write_text(probe_swift, encoding='utf-8')
+                            mc = root / 'mc'
+                            mc.mkdir(mode=0o700)
+                            rc, out, _ = run_isolated_command(
+                                [macos_swift, '-module-cache-path', str(mc), str(sf), str(file_path)],
+                                cwd=root, task_home=root, timeout_seconds=min(15.0, self._timeout), cancel_event=ev,
+                            )
+                    if rc == 0:
+                        m = re.search(rb'^PAGES:(\d+)', out, re.M)
+                        total_pages = int(m.group(1)) if m else 0
+                        sizes = [
+                            {'page': int(sm.group(1)), 'width_pt': float(sm.group(2)), 'height_pt': float(sm.group(3))}
+                            for sm in re.finditer(rb'^SIZE:(\d+):([0-9.]+):([0-9.]+)', out, re.M)
+                        ]
+                        return {
+                            'ok': True,
+                            'converter_id': 'isolated-macos-pdfkit-probe',
+                            'converter_version': CONVERTER_VERSION,
+                            'capability_mode': 'isolated_full',
+                            'page_count': total_pages,
+                            'page_sizes': sizes,
+                            'media_metadata': det.media_metadata,
+                            'degraded_reason': None,
+                        }
+                return {
+                    'ok': True,
+                    'converter_id': 'stdlib-pdf-probe',
+                    'converter_version': CONVERTER_VERSION,
+                    'capability_mode': 'minimal_local',
+                    'page_count': 0,
+                    'page_sizes': [],
+                    'media_metadata': det.media_metadata,
+                    'degraded_reason': 'poppler-unavailable-pdf-raster-deferred',
+                }
+            if detected_format in ('video', 'audio'):
+                ffprobe = self._caps['paths'].get('ffprobe')
+                if ffprobe:
+                    with self._heavy_sem:
+                        with tempfile.TemporaryDirectory(prefix='veronica_mprobe_') as tmp:
+                            rc, out, _ = run_isolated_command(
+                                [ffprobe, '-v', 'error', '-protocol_whitelist', 'file,pipe', '-print_format', 'json', '-show_format', '-show_streams', str(file_path)],
+                                cwd=Path(tmp), task_home=Path(tmp), timeout_seconds=min(15.0, self._timeout), cancel_event=ev,
+                            )
+                    if rc == 0:
+                        doc = json.loads(out.decode('utf-8'))
+                        fmt_info = doc.get('format') or {}
+                        streams = doc.get('streams') or []
+                        fmt_name = str(fmt_info.get('format_name') or '')
+                        if any(bad in fmt_name.lower() for bad in ('hls', 'applehttp', 'concat', 'rtsp', 'http')):
+                            return {'ok': False, 'error': 'media-playlist-or-network-format-rejected'}
+                        v_codecs = [str(s.get('codec_name') or '') for s in streams if s.get('codec_type') == 'video']
+                        a_codecs = [str(s.get('codec_name') or '') for s in streams if s.get('codec_type') == 'audio']
+                        dur = float(fmt_info.get('duration') or 0.0)
+                        return {
+                            'ok': True,
+                            'converter_id': 'isolated-ffprobe',
+                            'converter_version': CONVERTER_VERSION,
+                            'capability_mode': 'isolated_full',
+                            'media_metadata': {
+                                'container': fmt_name,
+                                'duration_seconds': round(dur, 3),
+                                'video_codecs': v_codecs,
+                                'audio_codecs': a_codecs,
+                                'browser_playable': bool(
+                                    all(c in ('h264', 'vp8', 'vp9', 'av1') for c in v_codecs)
+                                    and all(c in ('aac', 'mp3', 'opus', 'vorbis', 'flac', 'pcm_s16le', 'pcm_u8') for c in a_codecs)
+                                ),
+                                'seekable': True,
+                            },
+                            'degraded_reason': None,
+                        }
+                return {
+                    'ok': True,
+                    'converter_id': 'stdlib-media-header',
+                    'converter_version': CONVERTER_VERSION,
+                    'capability_mode': 'minimal_local',
+                    'media_metadata': det.media_metadata,
+                    'degraded_reason': 'ffprobe-unavailable-container-header-only',
+                }
+            return {
+                'ok': True,
+                'converter_id': 'stdlib-header-probe',
+                'converter_version': CONVERTER_VERSION,
+                'capability_mode': self.capability_mode,
+                'media_metadata': det.media_metadata,
+                'degraded_reason': None,
+            }
+        finally:
+            with self._cancel_lock:
+                if self._active_cancels.get(key) is ev:
+                    self._active_cancels.pop(key, None)
+
+    def render_pdf_window_from_file(
+        self,
+        *,
+        tenant_id: str,
+        job_id: str,
+        attempt: int,
+        pdf_path: Path,
+        page_start: int,
+        page_end: int,
+        dpi: int = 144,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[bool, List[Tuple[int, bytes, Dict[str, Any]]], str]:
+        """Render bounded page window `[page_start, page_end]` directly from `pdf_path` on disk."""
+        if dpi not in ALLOWED_RENDER_DPIS:
+            return False, [], 'render-invalid-dpi'
+        if page_start < 1 or page_end < page_start or (page_end - page_start + 1) > MAX_VPWG_WINDOW_PAGES:
+            return False, [], 'render-window-out-of-bounds'
+        key, ev = self._register_cancel_event(tenant_id, job_id, attempt, cancel_event)
+        pdftoppm = self._caps['paths'].get('pdftoppm')
+        pdfinfo = self._caps['paths'].get('pdfinfo')
+        try:
+            with self._heavy_sem:
+                if pdftoppm and pdfinfo:
+                    with tempfile.TemporaryDirectory(prefix='veronica_pwin_') as tmp:
+                        root = Path(tmp)
+                        rc_i, out_i, _ = run_isolated_command(
+                            [pdfinfo, '-f', str(page_start), '-l', str(page_end), str(pdf_path)],
+                            cwd=root, task_home=root, timeout_seconds=min(10.0, self._timeout), cancel_event=ev,
+                        )
+                        if rc_i != 0:
+                            return False, [], 'pdfinfo-failed'
+                        crop_args = _poppler_exact_crop_args(out_i, render_pages=(page_end - page_start + 1), dpi=dpi)
+                        rc_p, _, _ = run_isolated_command(
+                            [pdftoppm, '-png', '-r', str(dpi), *crop_args, '-f', str(page_start), '-l', str(page_end), str(pdf_path), str(root / 'page')],
+                            cwd=root, task_home=root, timeout_seconds=self._timeout, cancel_event=ev,
+                        )
+                        if rc_p != 0:
+                            return False, [], 'pdftoppm-failed'
+                        page_files = sorted(root.glob('page-*.png'))
+                        expected_cnt = page_end - page_start + 1
+                        if len(page_files) != expected_cnt:
+                            return False, [], 'pdf-render-page-count-mismatch'
+                        out_pages: List[Tuple[int, bytes, Dict[str, Any]]] = []
+                        total_out = 0
+                        for offset_idx, pf in enumerate(page_files):
+                            pno = page_start + offset_idx
+                            st = os.lstat(pf)
+                            if not os.path.isfile(pf) or pf.is_symlink() or st.st_size > MAX_OUTPUT_IMAGE_BYTES:
+                                return False, [], 'pdf-render-page-invalid-or-too-large'
+                            total_out += int(st.st_size)
+                            if total_out > MAX_TOTAL_OUTPUT_BYTES:
+                                return False, [], 'pdf-render-total-output-budget-exceeded'
+                            raw_png = _canonicalize_rendered_png(pf.read_bytes())
+                            if raw_png is None or not validate_png_bytes(raw_png):
+                                return False, [], 'pdf-render-invalid-png-output'
+                            mime, img_meta, img_err = inspect_image_header(raw_png)
+                            if mime != 'image/png' or img_err is not None:
+                                return False, [], 'pdf-render-invalid-png-output'
+                            out_pages.append((pno, raw_png, {
+                                'page': pno,
+                                'mime_type': 'image/png',
+                                'width': int(img_meta.get('width') or 0),
+                                'height': int(img_meta.get('height') or 0),
+                                'byte_len': len(raw_png),
+                                'sha256': hashlib.sha256(raw_png).hexdigest(),
+                                'text': '',
+                            }))
+                        return True, out_pages, ''
+                macos_swift = self._caps['paths'].get('macos_swift')
+                if macos_swift and sys.platform == 'darwin':
+                    scale = round(dpi / 72.0, 3)
+                    swift_script = (
+                        'import Foundation\nimport PDFKit\nimport CoreGraphics\nimport ImageIO\n'
+                        'let args = CommandLine.arguments\n'
+                        'guard args.count >= 6, let pStart = Int(args[3]), let pEnd = Int(args[4]), let sc = Double(args[5]), pStart >= 1, pEnd >= pStart else { exit(2) }\n'
+                        'guard let doc = PDFDocument(url: URL(fileURLWithPath: args[1])) else { exit(3) }\n'
+                        'let outDir = URL(fileURLWithPath: args[2], isDirectory: true)\n'
+                        'let cs = CGColorSpaceCreateDeviceRGB()\n'
+                        'let bi = CGImageAlphaInfo.premultipliedLast.rawValue\n'
+                        'for p in pStart...min(pEnd, doc.pageCount) {\n'
+                        '  guard let page = doc.page(at: p - 1) else { exit(5) }\n'
+                        '  let box = page.bounds(for: .mediaBox)\n'
+                        '  let w = max(1, min(3200, Int(ceil(box.width * CGFloat(sc)))))\n'
+                        '  let h = max(1, min(4800, Int(ceil(box.height * CGFloat(sc)))))\n'
+                        '  guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: cs, bitmapInfo: bi) else { exit(6) }\n'
+                        '  ctx.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)\n'
+                        '  ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))\n'
+                        '  ctx.scaleBy(x: CGFloat(w) / max(1, box.width), y: CGFloat(h) / max(1, box.height))\n'
+                        '  ctx.translateBy(x: -box.origin.x, y: -box.origin.y)\n'
+                        '  page.draw(with: .mediaBox, to: ctx)\n'
+                        '  guard let img = ctx.makeImage() else { exit(7) }\n'
+                        '  let dst = outDir.appendingPathComponent(String(format: "page-%05d.png", p))\n'
+                        '  guard let d = CGImageDestinationCreateWithURL(dst as CFURL, "public.png" as CFString, 1, nil) else { exit(8) }\n'
+                        '  CGImageDestinationAddImage(d, img, nil)\n'
+                        '  if !CGImageDestinationFinalize(d) { exit(9) }\n'
+                        '}\n'
+                    )
+                    with tempfile.TemporaryDirectory(prefix='veronica_pkwin_') as tmp:
+                        root = Path(tmp)
+                        sf = root / 'win.swift'
+                        sf.write_text(swift_script, encoding='utf-8')
+                        mc = root / 'mc'
+                        mc.mkdir(mode=0o700)
+                        rc, _, _ = run_isolated_command(
+                            [macos_swift, '-module-cache-path', str(mc), str(sf), str(pdf_path), str(root), str(page_start), str(page_end), str(scale)],
+                            cwd=root, task_home=root, timeout_seconds=self._timeout, cancel_event=ev,
+                        )
+                        if rc != 0:
+                            return False, [], 'macos-pdfkit-failed'
+                        page_files = sorted(root.glob('page-*.png'))
+                        if len(page_files) != (page_end - page_start + 1):
+                            return False, [], 'pdf-render-page-count-mismatch'
+                        out_pages = []
+                        total_out = 0
+                        for offset_idx, pf in enumerate(page_files):
+                            pno = page_start + offset_idx
+                            st = os.lstat(pf)
+                            if pf.is_symlink() or st.st_size > MAX_OUTPUT_IMAGE_BYTES:
+                                return False, [], 'pdf-render-page-invalid-or-too-large'
+                            total_out += int(st.st_size)
+                            if total_out > MAX_TOTAL_OUTPUT_BYTES:
+                                return False, [], 'pdf-render-total-output-budget-exceeded'
+                            raw_png = _canonicalize_rendered_png(pf.read_bytes())
+                            if raw_png is None or not validate_png_bytes(raw_png):
+                                return False, [], 'pdf-render-invalid-png-output'
+                            mime, img_meta, img_err = inspect_image_header(raw_png)
+                            if mime != 'image/png' or img_err is not None:
+                                return False, [], 'pdf-render-invalid-png-output'
+                            out_pages.append((pno, raw_png, {
+                                'page': pno,
+                                'mime_type': 'image/png',
+                                'width': int(img_meta.get('width') or 0),
+                                'height': int(img_meta.get('height') or 0),
+                                'byte_len': len(raw_png),
+                                'sha256': hashlib.sha256(raw_png).hexdigest(),
+                                'text': '',
+                            }))
+                        return True, out_pages, ''
+                return False, [], 'pdf-rasterizer-unavailable'
+        finally:
+            with self._cancel_lock:
+                if self._active_cancels.get(key) is ev:
+                    self._active_cancels.pop(key, None)
+
+    def convert_office_to_pdf_file(
+        self,
+        *,
+        tenant_id: str,
+        job_id: str,
+        attempt: int,
+        src_path: Path,
+        ext: str,
+        dest_pdf: Path,
+        cancel_event: Optional[threading.Event] = None,
+        max_pdf_bytes: int = MAX_WORKER_INPUT_BYTES,
+    ) -> Tuple[bool, str]:
+        """Convert an Office file on disk to a normalized PDF file on disk via isolated LibreOffice."""
+        soffice = self._caps['paths'].get('soffice')
+        if not soffice:
+            return False, 'libreoffice-unavailable'
+        safe_ext = re.sub(r'[^a-z0-9]', '', ext.lower())
+        if safe_ext not in ('docx', 'pptx', 'odt', 'odp', 'xlsx', 'ods'):
+            return False, 'office-invalid-extension'
+        eff_pdf_cap = min(MAX_WORKER_INPUT_BYTES, max(16 * 1024 * 1024, int(max_pdf_bytes)))
+        key, ev = self._register_cancel_event(tenant_id, job_id, attempt, cancel_event)
+        try:
+            with self._heavy_sem:
+                with tempfile.TemporaryDirectory(prefix='veronica_lo2pdf_') as tmp:
+                    root = Path(tmp)
+                    profile_dir = root / 'lo_profile'
+                    profile_dir.mkdir(mode=0o700)
+                    in_file = root / f'input.{safe_ext}'
+                    try:
+                        os.link(src_path, in_file)
+                    except OSError:
+                        shutil.copyfile(src_path, in_file)
+                    rc, _, _ = run_isolated_command(
+                        [
+                            soffice, '--headless', '--nologo', '--nofirststartwizard', '--norestore',
+                            f'-env:UserInstallation=file://{profile_dir}',
+                            '--convert-to', 'pdf', '--outdir', str(root), str(in_file),
+                        ],
+                        cwd=root, task_home=root, timeout_seconds=self._timeout, cancel_event=ev,
+                        max_file_bytes=eff_pdf_cap,
+                    )
+                    pdf_out = root / 'input.pdf'
+                    if rc != 0 or not pdf_out.is_file() or pdf_out.is_symlink():
+                        return False, 'office-pdf-conversion-failed'
+                    st = os.lstat(pdf_out)
+                    if st.st_size > eff_pdf_cap:
+                        return False, 'office-pdf-output-too-large'
+                    with open(pdf_out, 'rb') as fp:
+                        if not fp.read(5).startswith(b'%PDF-'):
+                            return False, 'office-invalid-pdf-output'
+                    shutil.move(str(pdf_out), str(dest_pdf))
+                    return True, ''
+        finally:
+            with self._cancel_lock:
+                if self._active_cancels.get(key) is ev:
+                    self._active_cancels.pop(key, None)
 
     def probe_and_convert(
         self,
@@ -269,10 +1145,7 @@ class IsolatedLocalConversionWorker:
         max_pages: int,
         cancel_event: Optional[threading.Event] = None,
     ) -> Dict[str, Any]:
-        ev = cancel_event if cancel_event is not None else threading.Event()
-        key = (tenant_id, job_id)
-        with self._cancel_lock:
-            self._active_cancels[key] = ev
+        key, ev = self._register_cancel_event(tenant_id, job_id, attempt, cancel_event)
         try:
             return self._probe_and_convert_inner(
                 tenant_id=tenant_id,
@@ -930,10 +1803,13 @@ class RemotePreviewWorkerClient:
                     raise PermissionError('worker-output-invalid-png')
         return result
 
-    def cancel_job(self, *, tenant_id: str, job_id: str) -> bool:
+    def cancel_job(self, *, tenant_id: str, job_id: str, attempt: Optional[int] = None) -> bool:
         """Propagate job cancellation to Boundary-3 remote worker (broadcasting to configured peer replicas)."""
         path = f'/internal/v1/jobs/{job_id}/cancel'
-        body = json.dumps({'tenant_id': tenant_id, 'job_id': job_id}, sort_keys=True, separators=(',', ':')).encode('utf-8')
+        payload_doc: Dict[str, Any] = {'tenant_id': tenant_id, 'job_id': job_id}
+        if attempt is not None:
+            payload_doc['attempt'] = int(attempt)
+        body = json.dumps(payload_doc, sort_keys=True, separators=(',', ':')).encode('utf-8')
         raw_peers = os.environ.get('VERONICA_PREVIEW_WORKER_PEERS', '').strip()
         targets: List[str] = [self._base_url]
         if raw_peers:
@@ -948,6 +1824,8 @@ class RemotePreviewWorkerClient:
                 'X-Veronica-Job-Id': job_id,
                 'X-Veronica-Expires-At': str(int(time.time()) + 30),
             }
+            if attempt is not None:
+                bound['X-Veronica-Attempt'] = str(int(attempt))
             headers = sign_worker_dispatch_headers(
                 secret=self._secret,
                 method='POST',
@@ -966,6 +1844,288 @@ class RemotePreviewWorkerClient:
                 continue
         return any_cancelled
 
+    def _stream_binary_post(
+        self,
+        *,
+        path: str,
+        bound_headers: Mapping[str, str],
+        file_path: Optional[Path] = None,
+        content_type: str = 'application/octet-stream',
+        timeout: Optional[float] = None,
+    ) -> Any:
+        """Send a raw binary file stream with Sig v2 bound to `X-Veronica-Input-Sha256` (O(1) client RAM)."""
+        import http.client
+        from urllib import parse as _urlparse
+
+        parsed = _urlparse.urlsplit(self._base_url)
+        conn_cls = http.client.HTTPSConnection if parsed.scheme == 'https' else http.client.HTTPConnection
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        file_size = os.path.getsize(file_path) if file_path is not None else 0
+        # Sig v2 signs empty payload digest + mandatory bound `X-Veronica-Input-Sha256`;
+        # server independently streams body to disk and verifies full SHA-256 matches header.
+        headers = sign_worker_dispatch_headers(
+            secret=self._secret,
+            method='POST',
+            path=path,
+            body=b'',
+            bound_headers=bound_headers,
+        )
+        headers['Content-Type'] = content_type
+        headers['Content-Length'] = str(file_size)
+        headers['X-Veronica-Stream-Body-Hash'] = 'header-sha256'
+        conn = conn_cls(parsed.hostname or '127.0.0.1', port=port, timeout=timeout or self._timeout)
+        conn.putrequest('POST', path)
+        for k, v in headers.items():
+            conn.putheader(k, v)
+        conn.endheaders()
+        if file_path is not None and file_size > 0:
+            with open(file_path, 'rb') as fp:
+                while True:
+                    piece = fp.read(256 * 1024)
+                    if not piece:
+                        break
+                    conn.send(piece)
+        resp = conn.getresponse()
+        return conn, resp
+
+    def stage_pdf_stream(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        job_id: str,
+        attempt: int,
+        policy_version: int,
+        input_sha256: str,
+        file_path: Path,
+        session_generation: int = 0,
+    ) -> Dict[str, Any]:
+        """Stream a verified PDF file to Worker's ephemeral TTL stage store for repeated window renders."""
+        path = '/internal/v1/stage'
+        expires_at = int(time.time()) + int(self._timeout)
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
+        bound = {
+            'X-Veronica-Tenant-Id': tenant_id,
+            'X-Veronica-Scope-Hash': scope_hash,
+            'X-Veronica-Job-Id': job_id,
+            'X-Veronica-Attempt': str(int(attempt)),
+            'X-Veronica-Expires-At': str(expires_at),
+            'X-Veronica-Policy-Version': str(int(policy_version)),
+            'X-Veronica-Input-Sha256': input_sha256,
+        }
+        if int(session_generation) > 0:
+            bound['X-Veronica-Session-Generation'] = str(int(session_generation))
+        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=file_path, content_type='application/pdf')
+        try:
+            if resp.status != 200:
+                raise RuntimeError(f'worker-stage-http-{resp.status}')
+            doc = json.loads(resp.read(65536).decode('utf-8'))
+        finally:
+            conn.close()
+        if doc.get('input_sha256') != input_sha256 or not doc.get('stage_id'):
+            raise PermissionError('worker-stage-response-invalid')
+        return doc
+
+    def probe_file(
+        self,
+        *,
+        tenant_id: str,
+        job_id: str,
+        attempt: int,
+        policy_version: int,
+        filename: str,
+        file_path: Path,
+        detected_format: str,
+        input_sha256: str,
+    ) -> Dict[str, Any]:
+        """Probe file metadata via Worker's streaming binary `/internal/v1/probe` endpoint."""
+        path = '/internal/v1/probe'
+        expires_at = int(time.time()) + int(self._timeout)
+        bound = {
+            'X-Veronica-Tenant-Id': tenant_id,
+            'X-Veronica-Job-Id': job_id,
+            'X-Veronica-Attempt': str(int(attempt)),
+            'X-Veronica-Expires-At': str(expires_at),
+            'X-Veronica-Policy-Version': str(int(policy_version)),
+            'X-Veronica-Input-Sha256': input_sha256,
+            'X-Veronica-Format': detected_format,
+            'X-Veronica-Filename': re.sub(r'[^A-Za-z0-9._-]', '_', Path(filename).name)[:120] or 'doc',
+        }
+        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=file_path, content_type='application/octet-stream')
+        try:
+            raw = resp.read(2 * 1024 * 1024 + 1)
+            if len(raw) > 2 * 1024 * 1024:
+                raise PermissionError('worker-probe-response-too-large')
+        finally:
+            conn.close()
+        res = json.loads(raw.decode('utf-8'))
+        if (
+            res.get('job_id') != job_id
+            or res.get('tenant_id') != tenant_id
+            or res.get('input_sha256') != input_sha256
+            or type(res.get('attempt')) is not int
+            or res.get('attempt') != attempt
+            or type(res.get('policy_version')) is not int
+            or res.get('policy_version') != int(policy_version)
+        ):
+            raise PermissionError('worker-probe-manifest-mismatch')
+        return res
+
+    def convert_to_pdf_file(
+        self,
+        *,
+        tenant_id: str,
+        job_id: str,
+        attempt: int,
+        policy_version: int,
+        detected_format: str,
+        input_sha256: str,
+        src_path: Path,
+        dest_pdf: Path,
+    ) -> Tuple[bool, str, str]:
+        """Stream Office doc to `/internal/v1/convert-to-pdf` and stream raw PDF directly to `dest_pdf`."""
+        path = '/internal/v1/convert-to-pdf'
+        expires_at = int(time.time()) + int(self._timeout)
+        bound = {
+            'X-Veronica-Tenant-Id': tenant_id,
+            'X-Veronica-Job-Id': job_id,
+            'X-Veronica-Attempt': str(int(attempt)),
+            'X-Veronica-Expires-At': str(expires_at),
+            'X-Veronica-Policy-Version': str(int(policy_version)),
+            'X-Veronica-Input-Sha256': input_sha256,
+            'X-Veronica-Format': detected_format,
+        }
+        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=src_path, content_type='application/octet-stream')
+        try:
+            if resp.status != 200:
+                return False, '', f'worker-convert-pdf-http-{resp.status}'
+            expected_out_sha = (resp.getheader('X-Veronica-Output-Sha256') or '').strip().lower()
+            raw_cl = (resp.getheader('Content-Length') or '').strip()
+            expected_len = int(raw_cl) if raw_cl.isdigit() else None
+            if len(expected_out_sha) != 64:
+                return False, '', 'worker-pdf-output-digest-missing'
+            h = hashlib.sha256()
+            written = 0
+            fd = os.open(dest_pdf, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, 'wb') as fp:
+                while True:
+                    piece = resp.read(256 * 1024)
+                    if not piece:
+                        break
+                    written += len(piece)
+                    if written > MAX_WORKER_INPUT_BYTES:
+                        raise PermissionError('worker-pdf-output-too-large')
+                    h.update(piece)
+                    fp.write(piece)
+                fp.flush()
+                os.fsync(fd)
+            got_sha = h.hexdigest()
+            if (expected_len is not None and written != expected_len) or got_sha != expected_out_sha:
+                dest_pdf.unlink(missing_ok=True)
+                return False, '', 'worker-pdf-output-digest-mismatch'
+            with open(dest_pdf, 'rb') as fp:
+                if not fp.read(5).startswith(b'%PDF-'):
+                    dest_pdf.unlink(missing_ok=True)
+                    return False, '', 'worker-invalid-pdf-output'
+            return True, got_sha, ''
+        finally:
+            conn.close()
+
+    def render_pdf_window(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        job_id: str,
+        attempt: int,
+        policy_version: int,
+        input_sha256: str,
+        page_start: int,
+        page_end: int,
+        dpi: int = 144,
+        pdf_path: Optional[Path] = None,
+        stage_id: Optional[str] = None,
+    ) -> Tuple[Dict[str, Any], List[Tuple[int, bytes, Dict[str, Any]]]]:
+        """Invoke `/internal/v1/render-window` and decode strictly validated `VPWG01` frame."""
+        if not stage_id and pdf_path is None:
+            raise ValueError('render-window-requires-pdf-or-stage-id')
+        path = '/internal/v1/render-window'
+        expires_at = int(time.time()) + int(self._timeout)
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
+        bound = {
+            'X-Veronica-Tenant-Id': tenant_id,
+            'X-Veronica-Scope-Hash': scope_hash,
+            'X-Veronica-Job-Id': job_id,
+            'X-Veronica-Attempt': str(int(attempt)),
+            'X-Veronica-Expires-At': str(expires_at),
+            'X-Veronica-Policy-Version': str(int(policy_version)),
+            'X-Veronica-Input-Sha256': input_sha256,
+            'X-Veronica-Page-Start': str(int(page_start)),
+            'X-Veronica-Page-End': str(int(page_end)),
+            'X-Veronica-Render-Dpi': str(int(dpi)),
+        }
+        if stage_id:
+            bound['X-Veronica-Stage-Id'] = stage_id
+        conn, resp = self._stream_binary_post(
+            path=path,
+            bound_headers=bound,
+            file_path=None if stage_id else pdf_path,
+            content_type='application/pdf',
+        )
+        try:
+            if resp.status == 404 and stage_id:
+                raise FileNotFoundError('worker-stage-not-found')
+            if resp.status != 200:
+                raise RuntimeError(f'worker-render-window-http-{resp.status}')
+            return decode_vpwg_frame_stream(
+                resp.read,
+                expected_job_id=job_id,
+                expected_tenant_id=tenant_id,
+                expected_attempt=int(attempt),
+                expected_policy_version=int(policy_version),
+                expected_input_sha256=input_sha256,
+                expected_pages=list(range(int(page_start), int(page_end) + 1)),
+                expected_dpi=int(dpi),
+            )
+        finally:
+            conn.close()
+
+    def purge_scope(self, *, tenant_id: str, scope_id: str, erased_generation: int = 0) -> bool:
+        """Broadcast Sig v2 stage purge to all worker replicas; returns False if any replica fails or has active renders (BP03R2)."""
+        path = '/internal/v1/scopes/purge'
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
+        body = json.dumps(
+            {'tenant_id': tenant_id, 'scope_hash': scope_hash, 'erased_generation': int(erased_generation)},
+            sort_keys=True, separators=(',', ':'),
+        ).encode('utf-8')
+        raw_peers = os.environ.get('VERONICA_PREVIEW_WORKER_PEERS', '').strip()
+        targets: List[str] = [self._base_url]
+        if raw_peers:
+            for item in raw_peers.split(','):
+                ep = item.strip().rstrip('/')
+                if ep and ep not in targets:
+                    targets.append(ep)
+        all_ok = True
+        for base_url in targets:
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Scope-Hash': scope_hash,
+                'X-Veronica-Expires-At': str(int(time.time()) + 30),
+            }
+            headers = sign_worker_dispatch_headers(
+                secret=self._secret, method='POST', path=path, body=body, bound_headers=bound
+            )
+            headers['Content-Type'] = 'application/json; charset=utf-8'
+            req = urlrequest.Request(f'{base_url}{path}', data=body, headers=headers, method='POST')
+            try:
+                with urlrequest.urlopen(req, timeout=min(self._timeout, 5.0)) as resp:
+                    doc = json.loads(resp.read(65536).decode('utf-8'))
+                    if resp.status != 200 or not doc.get('ok') or int(doc.get('in_use_pending') or 0) > 0:
+                        all_ok = False
+            except Exception:
+                all_ok = False
+        return all_ok
+
 
 def create_preview_worker_server(
     *,
@@ -981,8 +2141,23 @@ def create_preview_worker_server(
         nonce_store=nonce_store or InMemoryNonceStore(),
     )
     local_worker = worker or IsolatedLocalConversionWorker()
+    stage_store = WorkerStageStore()
+    disk_budget = _WorkerDiskBudget()
+
+    def _collect_unique_headers(raw_hdrs: Any) -> Dict[str, str]:
+        """Convert raw HTTPMessage headers while strictly rejecting duplicate security headers (P0-08)."""
+        pairs = list(raw_hdrs.items())
+        seen: Dict[str, str] = {}
+        for k, v in pairs:
+            lk = str(k).strip().lower()
+            if lk in seen:
+                if lk in ('content-length', 'content-type', 'transfer-encoding') or lk.startswith('x-veronica-'):
+                    raise PermissionError(f'worker-duplicate-header:{lk}')
+            seen[lk] = str(v).strip()
+        return seen
 
     class _Handler(BaseHTTPRequestHandler):
+        timeout = 30.0
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
 
@@ -1008,13 +2183,63 @@ def create_preview_worker_server(
             self._send_json(404, {'error': 'not-found'})
 
         def do_POST(self) -> None:
+            try:
+                uh = _collect_unique_headers(self.headers)
+            except PermissionError as exc:
+                self._send_json(400, {'error': str(exc)})
+                return
+
+            # BP03R2 scope purge endpoint: POST /internal/v1/scopes/purge
+            if self.path == '/internal/v1/scopes/purge':
+                try:
+                    length = int(uh.get('content-length') or '0')
+                except ValueError:
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
+                if length <= 0 or length > 16 * 1024:
+                    self._send_json(413, {'error': 'payload-too-large'})
+                    return
+                body = self.rfile.read(length)
+                try:
+                    verifier.verify(
+                        'POST', self.path, list(self.headers.items()), body,
+                        extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Scope-Hash', 'X-Veronica-Expires-At'),
+                        require_v2=True,
+                    )
+                    if int(uh.get('x-veronica-expires-at') or '0') < int(time.time()):
+                        self._send_json(401, {'error': 'worker-task-expired'})
+                        return
+                except PermissionError as exc:
+                    self._send_json(401, {'error': str(exc)})
+                    return
+                req_doc = json.loads(body.decode('utf-8'))
+                tid = str(req_doc.get('tenant_id') or '')
+                sh = str(req_doc.get('scope_hash') or '')
+                erased_gen = int(req_doc.get('erased_generation') or 0)
+                if tid != uh.get('x-veronica-tenant-id') or sh != uh.get('x-veronica-scope-hash'):
+                    self._send_json(403, {'error': 'worker-purge-header-mismatch'})
+                    return
+                try:
+                    removed, in_use_pending = stage_store.purge_scope(
+                        tenant_id=tid, scope_hash=sh, erased_generation=erased_gen
+                    )
+                except OSError:
+                    self._send_json(500, {'ok': False, 'error': 'worker-stage-purge-io-error'})
+                    return
+                self._send_json(200, {'ok': True, 'removed': removed, 'in_use_pending': in_use_pending})
+                return
+
             # Active job cancellation endpoint: POST /internal/v1/jobs/<job_id>/cancel
             if self.path.startswith('/internal/v1/jobs/') and self.path.endswith('/cancel'):
                 job_id_seg = self.path[len('/internal/v1/jobs/'):-len('/cancel')].strip('/')
                 if not job_id_seg or '/' in job_id_seg:
                     self._send_json(400, {'error': 'invalid-job-id'})
                     return
-                length = int(self.headers.get('Content-Length') or '0')
+                try:
+                    length = int(uh.get('content-length') or '0')
+                except ValueError:
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
                 if length <= 0 or length > 64 * 1024:
                     self._send_json(413, {'error': 'payload-too-large'})
                     return
@@ -1023,7 +2248,7 @@ def create_preview_worker_server(
                     verifier.verify(
                         'POST',
                         self.path,
-                        {k: v for k, v in self.headers.items()},
+                        list(self.headers.items()),
                         body,
                         extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Job-Id', 'X-Veronica-Expires-At'),
                         require_v2=True,
@@ -1034,12 +2259,222 @@ def create_preview_worker_server(
                 req_doc = json.loads(body.decode('utf-8'))
                 tid = str(req_doc.get('tenant_id') or '')
                 jid = str(req_doc.get('job_id') or '')
-                if tid != self.headers.get('X-Veronica-Tenant-Id') or jid != job_id_seg or jid != self.headers.get('X-Veronica-Job-Id'):
+                if tid != uh.get('x-veronica-tenant-id') or jid != job_id_seg or jid != uh.get('x-veronica-job-id'):
                     self._send_json(403, {'error': 'worker-cancel-header-mismatch'})
                     return
-                cancelled = local_worker.cancel_job(tenant_id=tid, job_id=jid)
+                raw_attempt = req_doc.get('attempt')
+                cancelled = local_worker.cancel_job(
+                    tenant_id=tid,
+                    job_id=jid,
+                    attempt=int(raw_attempt) if type(raw_attempt) is int else None,
+                )
                 self._send_json(200, {'ok': True, 'job_id': jid, 'cancelled': cancelled})
                 return
+
+            # Streamed binary endpoints: /stage, /probe, /convert-to-pdf, /render-window
+            if self.path in ('/internal/v1/stage', '/internal/v1/probe', '/internal/v1/convert-to-pdf', '/internal/v1/render-window'):
+                try:
+                    length = int(uh.get('content-length') or '0')
+                except ValueError:
+                    self._send_json(400, {'error': 'invalid-content-length'})
+                    return
+                if length < 0 or length > MAX_WORKER_INPUT_BYTES:
+                    self._send_json(413, {'error': 'payload-too-large'})
+                    return
+                if self.path == '/internal/v1/stage':
+                    req_hdrs: Tuple[str, ...] = (
+                        'X-Veronica-Tenant-Id', 'X-Veronica-Scope-Hash', 'X-Veronica-Job-Id',
+                        'X-Veronica-Attempt', 'X-Veronica-Expires-At', 'X-Veronica-Policy-Version', 'X-Veronica-Input-Sha256',
+                    )
+                    if uh.get('x-veronica-session-generation'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Session-Generation',)
+                elif self.path == '/internal/v1/probe':
+                    req_hdrs = (
+                        'X-Veronica-Tenant-Id', 'X-Veronica-Job-Id', 'X-Veronica-Attempt',
+                        'X-Veronica-Expires-At', 'X-Veronica-Policy-Version', 'X-Veronica-Input-Sha256',
+                        'X-Veronica-Format', 'X-Veronica-Filename',
+                    )
+                elif self.path == '/internal/v1/convert-to-pdf':
+                    req_hdrs = (
+                        'X-Veronica-Tenant-Id', 'X-Veronica-Job-Id', 'X-Veronica-Attempt',
+                        'X-Veronica-Expires-At', 'X-Veronica-Policy-Version', 'X-Veronica-Input-Sha256', 'X-Veronica-Format',
+                    )
+                else:
+                    req_hdrs = (
+                        'X-Veronica-Tenant-Id', 'X-Veronica-Scope-Hash', 'X-Veronica-Job-Id',
+                        'X-Veronica-Attempt', 'X-Veronica-Expires-At', 'X-Veronica-Policy-Version',
+                        'X-Veronica-Input-Sha256', 'X-Veronica-Page-Start', 'X-Veronica-Page-End', 'X-Veronica-Render-Dpi',
+                    )
+                    if uh.get('x-veronica-stage-id'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Stage-Id',)
+                try:
+                    verifier.verify(
+                        'POST', self.path, list(self.headers.items()), b'',
+                        extra_signed_headers=req_hdrs, require_v2=True,
+                    )
+                    if int(uh.get('x-veronica-expires-at') or '0') < int(time.time()):
+                        self._send_json(401, {'error': 'worker-task-expired'})
+                        return
+                except PermissionError as exc:
+                    self._send_json(401, {'error': str(exc)})
+                    return
+
+                tid = uh['x-veronica-tenant-id']
+                jid = uh['x-veronica-job-id']
+                att = int(uh['x-veronica-attempt'])
+                pv = int(uh['x-veronica-policy-version'])
+                exp_sha = uh['x-veronica-input-sha256'].lower()
+                pinned_stage_id: Optional[str] = None
+                reserved_bytes = 0
+                upload_started_mono = time.monotonic()
+
+                try:
+                    with tempfile.TemporaryDirectory(prefix='veronica_wbin_') as wtmp:
+                        wroot = Path(wtmp)
+                        streamed_len = 0
+                        if self.path == '/internal/v1/render-window' and uh.get('x-veronica-stage-id'):
+                            stg_id = uh['x-veronica-stage-id']
+                            scope_hash = uh['x-veronica-scope-hash']
+                            staged_p = stage_store.acquire_path(stage_id=stg_id, tenant_id=tid, scope_hash=scope_hash, input_sha256=exp_sha)
+                            if staged_p is None:
+                                self._send_json(404, {'error': 'worker-stage-not-found'})
+                                return
+                            pinned_stage_id = stg_id
+                            in_path = staged_p
+                            # Reserve PNG output workspace even when input comes from stage store (P1-13)
+                            if not disk_budget.reserve(wroot, MAX_TOTAL_OUTPUT_BYTES):
+                                self._send_json(507, {'error': 'worker-insufficient-tmp-space'})
+                                return
+                            reserved_bytes = MAX_TOTAL_OUTPUT_BYTES
+                        else:
+                            if length <= 0:
+                                self._send_json(400, {'error': 'empty-input-body'})
+                                return
+                            convert_pdf_cap = MAX_WORKER_INPUT_BYTES
+                            if self.path == '/internal/v1/convert-to-pdf':
+                                # Bind RLIMIT_FSIZE & reservation together so small and 256 MiB inputs stay strictly within budget (P1-13)
+                                convert_pdf_cap = min(MAX_WORKER_INPUT_BYTES, max(64 * 1024 * 1024, length * 2))
+                                need_disk = length + convert_pdf_cap + 32 * 1024 * 1024
+                            elif self.path == '/internal/v1/render-window':
+                                need_disk = length + MAX_TOTAL_OUTPUT_BYTES
+                            else:
+                                need_disk = length
+                            if not disk_budget.reserve(wroot, need_disk):
+                                self._send_json(507, {'error': 'worker-insufficient-tmp-space'})
+                                return
+                            reserved_bytes = need_disk
+                            in_path = wroot / 'input.bin'
+                            h_in = hashlib.sha256()
+                            fd = os.open(in_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+                            with os.fdopen(fd, 'wb') as fp:
+                                remaining = length
+                                while remaining > 0:
+                                    piece = self.rfile.read(min(262144, remaining))
+                                    if not piece:
+                                        break
+                                    fp.write(piece)
+                                    h_in.update(piece)
+                                    streamed_len += len(piece)
+                                    remaining -= len(piece)
+                            if streamed_len != length or h_in.hexdigest() != exp_sha:
+                                self._send_json(400, {'error': 'worker-input-digest-mismatch'})
+                                return
+
+                        if self.path == '/internal/v1/stage':
+                            scope_hash = uh['x-veronica-scope-hash']
+                            sess_gen = int(uh.get('x-veronica-session-generation') or '0')
+                            try:
+                                meta = stage_store.put_file(
+                                    tenant_id=tid,
+                                    scope_hash=scope_hash,
+                                    input_sha256=exp_sha,
+                                    src_path=in_path,
+                                    size=streamed_len,
+                                    session_generation=sess_gen,
+                                    upload_started_mono=upload_started_mono,
+                                )
+                                self._send_json(200, meta)
+                            except PermissionError as exc:
+                                self._send_json(409, {'error': str(exc)})
+                            except ValueError as exc:
+                                self._send_json(413, {'error': str(exc)})
+                            return
+
+                        if self.path == '/internal/v1/probe':
+                            fmt = uh['x-veronica-format']
+                            fname = uh['x-veronica-filename']
+                            res = local_worker.probe_file(tenant_id=tid, job_id=jid, attempt=att, filename=fname, file_path=in_path, detected_format=fmt)
+                            res.update({'job_id': jid, 'tenant_id': tid, 'attempt': att, 'policy_version': pv, 'input_sha256': exp_sha})
+                            self._send_json(200 if res.get('ok') else 422, res)
+                            return
+
+                        if self.path == '/internal/v1/convert-to-pdf':
+                            fmt = uh['x-veronica-format']
+                            dest_pdf = wroot / 'out.pdf'
+                            ok, err = local_worker.convert_office_to_pdf_file(
+                                tenant_id=tid, job_id=jid, attempt=att, src_path=in_path, ext=fmt,
+                                dest_pdf=dest_pdf, max_pdf_bytes=convert_pdf_cap,
+                            )
+                            if not ok or not dest_pdf.is_file():
+                                self._send_json(422, {'ok': False, 'error': err})
+                                return
+                            pdf_sz = os.path.getsize(dest_pdf)
+                            h_out = hashlib.sha256()
+                            with open(dest_pdf, 'rb') as fp:
+                                while True:
+                                    b = fp.read(262144)
+                                    if not b:
+                                        break
+                                    h_out.update(b)
+                            out_sha = h_out.hexdigest()
+                            self.send_response(200)
+                            self.send_header('Content-Type', 'application/pdf')
+                            self.send_header('Content-Length', str(pdf_sz))
+                            self.send_header('X-Veronica-Output-Sha256', out_sha)
+                            self.send_header('Cache-Control', 'no-store')
+                            self.send_header('X-Content-Type-Options', 'nosniff')
+                            self.end_headers()
+                            with open(dest_pdf, 'rb') as fp:
+                                while True:
+                                    b = fp.read(262144)
+                                    if not b:
+                                        break
+                                    self.wfile.write(b)
+                            return
+
+                        p_start = int(uh['x-veronica-page-start'])
+                        p_end = int(uh['x-veronica-page-end'])
+                        dpi = int(uh['x-veronica-render-dpi'])
+                        ok, pages, err = local_worker.render_pdf_window_from_file(
+                            tenant_id=tid, job_id=jid, attempt=att, pdf_path=in_path,
+                            page_start=p_start, page_end=p_end, dpi=dpi,
+                        )
+                        if not ok:
+                            self._send_json(422, {'ok': False, 'error': err})
+                            return
+                        manifest = {
+                            'job_id': jid,
+                            'tenant_id': tid,
+                            'attempt': att,
+                            'policy_version': pv,
+                            'input_sha256': exp_sha,
+                            'dpi': dpi,
+                            'pages': [meta for _, _, meta in pages],
+                        }
+                        frame = encode_vpwg_frame(manifest, [png for _, png, _ in pages])
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/x-veronica-pages')
+                        self.send_header('Content-Length', str(len(frame)))
+                        self.send_header('Cache-Control', 'no-store')
+                        self.send_header('X-Content-Type-Options', 'nosniff')
+                        self.end_headers()
+                        self.wfile.write(frame)
+                        return
+                finally:
+                    if pinned_stage_id is not None:
+                        stage_store.release_path(pinned_stage_id)
+                    if reserved_bytes > 0:
+                        disk_budget.release(reserved_bytes)
 
             if self.path != '/internal/v1/convert':
                 self._send_json(404, {'error': 'not-found'})
@@ -1107,7 +2542,17 @@ def create_preview_worker_server(
             except Exception as exc:
                 self._send_json(500, {'ok': False, 'error': str(exc)[:160]})
 
-    return ThreadingHTTPServer((host, port), _Handler)
+    srv = ThreadingHTTPServer((host, port), _Handler)
+    orig_close = srv.server_close
+
+    def _close_with_stages() -> None:
+        try:
+            stage_store.close()
+        finally:
+            orig_close()
+
+    srv.server_close = _close_with_stages  # type: ignore[method-assign]
+    return srv
 
 
 if __name__ == '__main__':

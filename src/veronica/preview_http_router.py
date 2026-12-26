@@ -43,7 +43,9 @@ from veronica.preview_share_service import (
     ShareRateLimitedError,
 )
 
-MAX_PREVIEW_EDIT_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB max HTTP body for preview edit / save-as
+MAX_PREVIEW_EDIT_BODY_BYTES = 6 * 1024 * 1024  # 6 MiB JSON body (4 MiB UTF-8 raw text/plain also supported)
+MAX_PREVIEW_EDIT_PLAIN_BYTES = 4 * 1024 * 1024
+MAX_PREVIEW_SEARCH_BODY_BYTES = 8 * 1024
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,10 @@ def preview_max_body_bytes(method: str, path: str, default_max: int) -> int:
     parts = [p for p in path_only.split('/') if p]
     if is_preview_or_storage_route(parts) and m in ('PUT', 'POST') and len(parts) == 7 and parts[3] == 'preview' and parts[4] == 'descriptors' and parts[6] in ('edit', 'save-as'):
         return max(default_max, MAX_PREVIEW_EDIT_BODY_BYTES)
+    if is_preview_or_storage_route(parts) and m == 'POST' and len(parts) == 7 and parts[3] == 'preview' and parts[4] == 'descriptors' and parts[6] == 'search':
+        return max(default_max, MAX_PREVIEW_SEARCH_BODY_BYTES)
+    if is_public_share_route(parts) and m == 'POST' and len(parts) == 7 and parts[4] == 'items' and parts[6] == 'search':
+        return max(default_max, MAX_PREVIEW_SEARCH_BODY_BYTES)
     if is_office_protocol_route(parts) and m in ('PUT', 'POST'):
         return max(default_max, MAX_OFFICE_CALLBACK_BYTES)
     return default_max
@@ -109,8 +115,13 @@ def preview_extra_signed_headers(path: str, headers: Mapping[str, str]) -> Tuple
     path_only = path.split('?', 1)[0]
     parts = [p for p in path_only.split('/') if p]
     if is_preview_or_storage_route(parts):
-        candidates = ('Range', 'If-Range', 'If-Match', 'If-None-Match', 'X-Veronica-Idempotency-Key')
-        mandatory: Tuple[str, ...] = ()
+        candidates = ('Range', 'If-Range', 'If-Match', 'If-None-Match', 'X-Veronica-Idempotency-Key', 'X-Veronica-Save-Mode')
+        # Bind Content-Type on `/edit` so intermediaries cannot flip JSON vs raw text/plain interpretation (P1-16)
+        mandatory: Tuple[str, ...] = (
+            ('Content-Type',)
+            if (len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'edit')
+            else ()
+        )
     elif is_public_share_route(parts):
         mandatory = ('X-Veronica-Share-Access',)
         candidates = (
@@ -468,12 +479,14 @@ def dispatch_preview_http_request(
             if len(parts) == 8 and parts[4] == 'descriptors' and parts[6] == 'pages' and m == 'GET':
                 page_idx = int(parts[7])
                 prefer_text = (qs.get('format') or [''])[0].strip().lower() == 'text'
+                thumb_flag = (qs.get('thumb') or ['0'])[0].strip().lower() in ('1', 'true', 'yes')
                 ct, raw, meta = svc.get_page_resource(
                     tenant_id=target_tenant,
                     principal_id=caller_principal,
                     descriptor_id=parts[5],
                     page_index=page_idx,
                     prefer_text=prefer_text,
+                    thumb=thumb_flag,
                 )
                 return PreviewHttpResult(
                     status_code=200,
@@ -486,6 +499,58 @@ def dispatch_preview_http_request(
                         ('cross-origin-resource-policy', 'same-origin'),
                     ),
                     body=raw,
+                )
+
+            # GET /preview/descriptors/<id>/text-window
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'text-window' and m == 'GET':
+                w_mode = (qs.get('mode') or ['window'])[0].strip().lower()
+                w_off = int((qs.get('offset') or ['0'])[0] or '0')
+                w_lim = int((qs.get('limit') or ['65536'])[0] or '65536')
+                return _json_result(200, svc.get_text_window(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    mode=w_mode,
+                    offset=w_off,
+                    limit=w_lim,
+                ))
+
+            # POST /preview/descriptors/<id>/search (sensitive queries stay out of URL logs)
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'search' and m == 'POST':
+                if len(raw_body) > MAX_PREVIEW_SEARCH_BODY_BYTES:
+                    return _json_result(413, {'error': 'search-body-too-large'})
+                sp = _parse_json_object(raw_body)
+                return _json_result(200, svc.search_text(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                    query=str(sp.get('query') or sp.get('q') or ''),
+                    offset=int(sp.get('offset') or 0),
+                    case_sensitive=bool(sp.get('case_sensitive', True)),
+                    max_matches=int(sp.get('max_matches') or 50),
+                    scan_budget_bytes=int(sp.get('scan_budget_bytes') or (16 * 1024 * 1024)),
+                    time_budget_ms=int(sp.get('time_budget_ms') or 1500),
+                ))
+
+            # GET /preview/descriptors/<id>/edit-source
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'edit-source' and m == 'GET':
+                raw_src, src_etag, src_vt = svc.get_edit_source(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                )
+                return PreviewHttpResult(
+                    status_code=200,
+                    headers=(
+                        ('content-type', 'text/plain; charset=utf-8'),
+                        ('content-length', str(len(raw_src))),
+                        ('etag', src_etag),
+                        ('x-veronica-version-token', src_vt),
+                        ('cache-control', 'no-store, private'),
+                        ('x-content-type-options', 'nosniff'),
+                        ('cross-origin-resource-policy', 'same-origin'),
+                    ),
+                    body=raw_src,
                 )
 
             # GET /preview/descriptors/<id>/sheets/<sheet>
@@ -527,7 +592,22 @@ def dispatch_preview_http_request(
             if len(parts) == 7 and parts[4] == 'descriptors' and (
                 (parts[6] == 'edit' and m == 'PUT') or (parts[6] == 'save-as' and m == 'POST')
             ):
-                payload = _parse_json_object(raw_body)
+                ct_hdr = (_header_get(headers, 'Content-Type') or '').split(';', 1)[0].strip().lower()
+                if parts[6] == 'edit' and ct_hdr not in ('application/json', 'text/plain'):
+                    return _json_result(415, {'error': 'preview-edit-unsupported-content-type'})
+                if ct_hdr == 'text/plain' and parts[6] == 'edit':
+                    if len(raw_body) > MAX_PREVIEW_EDIT_PLAIN_BYTES:
+                        return _json_result(413, {'error': 'preview-edit-content-too-large'})
+                    try:
+                        decoded_text = raw_body.decode('utf-8')
+                    except UnicodeDecodeError:
+                        return _json_result(400, {'error': 'preview-edit-invalid-utf8'})
+                    payload = {
+                        'save_mode': (_header_get(headers, 'X-Veronica-Save-Mode') or 'in_place_overwrite').strip(),
+                        'content_utf8': decoded_text,
+                    }
+                else:
+                    payload = _parse_json_object(raw_body)
                 res = svc.apply_edit(
                     tenant_id=target_tenant,
                     principal_id=caller_principal,
@@ -840,10 +920,12 @@ def dispatch_public_share_http_request(
             # GET /items/<item_id>/pages/<page>
             if len(parts) == 8 and sub == 'pages' and m == 'GET':
                 page_idx = int(parts[7])
+                thumb_flag = (qs.get('thumb') or ['0'])[0].strip().lower() in ('1', 'true', 'yes')
                 ct, raw, meta = share_svc.get_shared_item_page(
                     token=token,
                     item_id=item_id,
                     page_index=page_idx,
+                    thumb=thumb_flag,
                     visitor_tenant_id=visitor_tenant,
                     visitor_principal_id=visitor_principal,
                     visitor_session_id=visitor_session_id,
@@ -862,6 +944,45 @@ def dispatch_public_share_http_request(
                     ) + _PUBLIC_SHARE_SECURITY_HEADERS,
                     body=raw,
                 )
+
+            # GET /items/<item_id>/text-window
+            if len(parts) == 7 and sub == 'text-window' and m == 'GET':
+                w_mode = (qs.get('mode') or ['window'])[0].strip().lower()
+                w_off = int((qs.get('offset') or ['0'])[0] or '0')
+                w_lim = int((qs.get('limit') or ['65536'])[0] or '65536')
+                return _json_result(200, share_svc.get_shared_item_text_window(
+                    token=token,
+                    item_id=item_id,
+                    mode=w_mode,
+                    offset=w_off,
+                    limit=w_lim,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                ), extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+
+            # POST /items/<item_id>/search
+            if len(parts) == 7 and sub == 'search' and m == 'POST':
+                if len(raw_body) > MAX_PREVIEW_SEARCH_BODY_BYTES:
+                    return _json_result(413, {'error': 'search-body-too-large'}, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
+                sp = _parse_json_object(raw_body)
+                return _json_result(200, share_svc.search_shared_item_text(
+                    token=token,
+                    item_id=item_id,
+                    query=str(sp.get('query') or sp.get('q') or ''),
+                    offset=int(sp.get('offset') or 0),
+                    case_sensitive=bool(sp.get('case_sensitive', True)),
+                    max_matches=int(sp.get('max_matches') or 50),
+                    scan_budget_bytes=int(sp.get('scan_budget_bytes') or (16 * 1024 * 1024)),
+                    time_budget_ms=int(sp.get('time_budget_ms') or 1500),
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                ), extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
             # GET /items/<item_id>/sheets/<sheet>
             if len(parts) == 8 and sub == 'sheets' and m == 'GET':

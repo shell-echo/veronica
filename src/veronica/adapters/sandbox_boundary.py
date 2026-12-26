@@ -42,8 +42,11 @@ MAX_PREVIEW_FILE_READ_BYTES = 1024 * 1024
 # Bounded to 160 KiB raw (~218 KiB base64 JSON) per exec call so stdout stays
 # safely below shell-echo/sandbox's 256 KiB MaxExecOutputBytes ceiling.
 _READ_CHUNK_RAW_BYTES = 160 * 1024
-# Bounded to 44 KiB raw (~59 KiB base64 JSON) so every upload stays safely under HTTP MAX_BODY_BYTES (64 KiB).
+# Bounded to 44 KiB raw (~59 KiB base64 JSON) so legacy single-request HTTP uploads stay under 64 KiB.
 MAX_FILE_WRITE_BYTES = 44 * 1024
+# Transactional chunked atomic writeback ceilings (exec-chunked, never sent in one HTTP 64 KiB body).
+MAX_CHUNKED_FILE_WRITE_BYTES = 4 * 1024 * 1024        # 4 MiB online preview text/code edit ceiling
+MAX_INTERNAL_STAGE_WRITE_BYTES = 16 * 1024 * 1024     # 16 MiB trusted internal delivery staging ceiling
 MAX_LIST_FILES_ENTRIES = 200
 _WRITE_CHUNK_RAW_BYTES = 12 * 1024
 DEFAULT_HTTP_TIMEOUT_SECONDS = 30.0
@@ -1229,6 +1232,295 @@ class ShellEchoSandboxAdapter:
             'content_base64': b64,
         }
 
+    def stat_workspace_file(self, workspace_id: str, path: str) -> Dict[str, Any]:
+        """Inspect file metadata safely via `dir_fd + O_NOFOLLOW` without reading contents."""
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        py_script = '\n'.join([
+            'import json, os, stat, sys',
+            'p = sys.argv[1]',
+            'parts = p[len("/mnt/user-data/"):].split("/")',
+            'df = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
+            'cur = os.open("/mnt/user-data", df)',
+            'try:',
+            '    for seg in parts[:-1]:',
+            '        nxt = os.open(seg, df, dir_fd=cur); os.close(cur); cur = nxt',
+            '    st = os.stat(parts[-1], dir_fd=cur, follow_symlinks=False)',
+            '    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
+            '        sys.stderr.write("sandbox-not-regular-file\\n"); sys.exit(2)',
+            '    print(json.dumps({"exists": True, "size": int(st.st_size), "dev": int(st.st_dev), "ino": int(st.st_ino), "mtime_ns": int(st.st_mtime_ns), "ctime_ns": int(st.st_ctime_ns)}))',
+            'except FileNotFoundError:',
+            '    print(json.dumps({"exists": False, "size": 0}))',
+            'finally:',
+            '    os.close(cur)',
+        ])
+        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)}'
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
+            raise SandboxBoundaryError(502, 'sandbox-stat-failed', str(raw_res.get('stderr') or 'stat failed'))
+        parsed = json.loads(stdout)
+        if not parsed.get('exists'):
+            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+        return parsed
+
+    def read_workspace_file_range(
+        self,
+        workspace_id: str,
+        path: str,
+        *,
+        offset: int,
+        length: int = _READ_CHUNK_RAW_BYTES,
+        expected_identity: Optional[Mapping[str, int]] = None,
+    ) -> Dict[str, Any]:
+        """Read a bounded byte slice (`<= 160 KiB`) safely via `dir_fd + O_NOFOLLOW`."""
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        off = max(0, int(offset))
+        lim = max(1, min(int(length), _READ_CHUNK_RAW_BYTES))
+        py_script = '\n'.join([
+            'import base64, json, os, stat, sys',
+            'p, off, lim = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])',
+            'parts = p[len("/mnt/user-data/"):].split("/")',
+            'df = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
+            'nf = getattr(os, "O_NOFOLLOW", 0)',
+            'cur = os.open("/mnt/user-data", df)',
+            'try:',
+            '    for seg in parts[:-1]:',
+            '        nxt = os.open(seg, df, dir_fd=cur); os.close(cur); cur = nxt',
+            '    fd = os.open(parts[-1], os.O_RDONLY | nf, dir_fd=cur)',
+            '    with os.fdopen(fd, "rb") as fh:',
+            '        st = os.fstat(fd)',
+            '        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
+            '            sys.stderr.write("sandbox-not-regular-file\\n"); sys.exit(2)',
+            '        if off > 0: fh.seek(off)',
+            '        raw = fh.read(lim)',
+            '        st2 = os.fstat(fd)',
+            '        if (int(st.st_dev), int(st.st_ino), int(st.st_size), int(st.st_mtime_ns), int(st.st_ctime_ns)) != (int(st2.st_dev), int(st2.st_ino), int(st2.st_size), int(st2.st_mtime_ns), int(st2.st_ctime_ns)):',
+            '            sys.stderr.write("source_changed\\n"); sys.exit(45)',
+            '    print(json.dumps({"size": int(st2.st_size), "dev": int(st2.st_dev), "ino": int(st2.st_ino), "mtime_ns": int(st2.st_mtime_ns), "ctime_ns": int(st2.st_ctime_ns), "eof": off + len(raw) >= int(st2.st_size), "content_base64": base64.b64encode(raw).decode("ascii")}))',
+            'except FileNotFoundError:',
+            '    sys.stderr.write("sandbox-file-not-found\\n"); sys.exit(44)',
+            'finally:',
+            '    os.close(cur)',
+        ])
+        cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {off} {lim}'
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
+        rc = int(raw_res.get('exit_code', 1))
+        if rc == 44:
+            raise SandboxBoundaryError(404, 'sandbox-file-not-found', f'file not found: {norm_path}')
+        if rc == 45:
+            raise ValueError('source_changed')
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if rc != 0 or not stdout:
+            raise SandboxBoundaryError(502, 'sandbox-read-range-failed', str(raw_res.get('stderr') or 'read range failed'))
+        parsed = json.loads(stdout)
+        if expected_identity is not None:
+            for fk in ('dev', 'ino', 'size', 'mtime_ns', 'ctime_ns'):
+                if fk in expected_identity and int(parsed.get(fk, -1)) != int(expected_identity[fk]):
+                    raise ValueError('source_changed')
+        chunk_b64 = str(parsed.get('content_base64') or '')
+        data = base64.b64decode(chunk_b64.encode('ascii'), validate=True) if chunk_b64 else b''
+        if len(data) > lim:
+            raise SandboxBoundaryError(502, 'sandbox-read-range-overflow')
+        parsed['data'] = data
+        return parsed
+
+    def write_workspace_file_chunked(
+        self,
+        workspace_id: str,
+        path: str,
+        content_bytes: bytes,
+        *,
+        expected_version_token: Optional[str] = None,
+        create_only: bool = False,
+        max_bytes: int = MAX_CHUNKED_FILE_WRITE_BYTES,
+    ) -> Dict[str, Any]:
+        """Transactional cross-exec chunked atomic write (`BEGIN / WRITE / COMMIT / ABORT`).
+
+        Enforces `dir_fd + O_NOFOLLOW` traversal, temp-file inode identity binding,
+        `expected_offset` + per-chunk SHA-256 idempotency, streaming 64 KiB final & CAS
+        SHA-256 verification inside `flock(LOCK_EX)`, and guaranteed temp cleanup on error.
+        """
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        norm_path = normalize_sandbox_workspace_path(path)
+        if norm_path in WORKSPACE_ALLOWED_ROOTS:
+            raise ValueError('sandbox-cannot-write-root-directory')
+        if not isinstance(content_bytes, (bytes, bytearray)):
+            raise ValueError('sandbox-write-file-invalid-bytes')
+        raw = bytes(content_bytes)
+        cap = max(MAX_FILE_WRITE_BYTES, min(int(max_bytes), MAX_INTERNAL_STAGE_WRITE_BYTES))
+        if len(raw) > cap:
+            raise ValueError('sandbox-write-file-too-large')
+
+        upload_id = secrets.token_hex(12)
+        tmp_name = f'.vrn-tx-{upload_id}'
+        expected_sha256 = hashlib.sha256(raw).hexdigest()
+        expected_len = len(raw)
+        tx_script = '\n'.join([
+            'import base64, fcntl, hashlib, json, os, stat, sys',
+            'op, p, tmp_n, uid = sys.argv[1:5]',
+            'parts = p[len("/mnt/user-data/"):].split("/")',
+            'df = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
+            'nf = getattr(os, "O_NOFOLLOW", 0)',
+            'top = os.open("/mnt/user-data", df)',
+            'fcntl.flock(top, fcntl.LOCK_EX)',
+            'cur = top',
+            'try:',
+            '    for seg in parts[:-1]:',
+            '        if op == "BEGIN":',
+            '            try: nxt = os.open(seg, df, dir_fd=cur)',
+            '            except FileNotFoundError:',
+            '                os.mkdir(seg, 0o700, dir_fd=cur)',
+            '                nxt = os.open(seg, df, dir_fd=cur)',
+            '        else:',
+            '            nxt = os.open(seg, df, dir_fd=cur)',
+            '        if cur != top: os.close(cur)',
+            '        cur = nxt',
+            '    base_n = parts[-1]',
+            '    meta_n = tmp_n + ".meta"',
+            '    def _sha_fd(fd):',
+            '        h = hashlib.sha256(); n = 0; os.lseek(fd, 0, os.SEEK_SET)',
+            '        while True:',
+            '            b = os.read(fd, 65536)',
+            '            if not b: break',
+            '            n += len(b); h.update(b)',
+            '        return n, h.hexdigest()',
+            '    if op == "BEGIN":',
+            '        fd = os.open(tmp_n, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nf, 0o600, dir_fd=cur)',
+            '        st = os.fstat(fd); os.close(fd)',
+            '        m = {"uid": uid, "ino": int(st.st_ino), "dev": int(st.st_dev)}',
+            '        mfd = os.open(meta_n, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nf, 0o600, dir_fd=cur)',
+            '        with os.fdopen(mfd, "w") as mf: mf.write(json.dumps(m))',
+            '        os.fsync(cur); print(json.dumps({"ok": True, "offset": 0, "ino": m["ino"]}))',
+            '    elif op == "WRITE":',
+            '        exp_off, c_sha, b64 = int(sys.argv[5]), sys.argv[6], sys.argv[7]',
+            '        mfd = os.open(meta_n, os.O_RDONLY | nf, dir_fd=cur)',
+            '        with os.fdopen(mfd, "r") as mf: m = json.load(mf)',
+            '        if m.get("uid") != uid: sys.exit(21)',
+            '        chunk = base64.b64decode(b64.encode("ascii"), validate=True)',
+            '        if hashlib.sha256(chunk).hexdigest() != c_sha: sys.exit(22)',
+            '        fd = os.open(tmp_n, os.O_RDWR | nf, dir_fd=cur)',
+            '        try:',
+            '            st = os.fstat(fd)',
+            '            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or int(st.st_ino) != int(m["ino"]) or int(st.st_dev) != int(m["dev"]): sys.exit(21)',
+            '            if int(st.st_size) == exp_off + len(chunk):',
+            '                os.lseek(fd, exp_off, os.SEEK_SET)',
+            '                if hashlib.sha256(os.read(fd, len(chunk))).hexdigest() != c_sha: sys.exit(23)',
+            '            elif int(st.st_size) == exp_off:',
+            '                os.lseek(fd, exp_off, os.SEEK_SET); os.write(fd, chunk); os.fsync(fd)',
+            '            else: sys.exit(23)',
+            '        finally: os.close(fd)',
+            '        print(json.dumps({"ok": True, "offset": exp_off + len(chunk)}))',
+            '    elif op == "COMMIT":',
+            '        exp_len, exp_sha, exp_vt, c_only = int(sys.argv[5]), sys.argv[6], sys.argv[7], sys.argv[8]',
+            '        mfd = os.open(meta_n, os.O_RDONLY | nf, dir_fd=cur)',
+            '        with os.fdopen(mfd, "r") as mf: m = json.load(mf)',
+            '        if m.get("uid") != uid: sys.exit(21)',
+            '        vfd = os.open(tmp_n, os.O_RDONLY | nf, dir_fd=cur)',
+            '        try:',
+            '            st = os.fstat(vfd)',
+            '            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or int(st.st_ino) != int(m["ino"]) or int(st.st_dev) != int(m["dev"]): sys.exit(21)',
+            '            got_len, got_sha = _sha_fd(vfd)',
+            '        finally: os.close(vfd)',
+            '        if got_len != exp_len or got_sha != exp_sha:',
+            '            os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(19)',
+            '        if c_only == "1":',
+            '            try: os.link(tmp_n, base_n, src_dir_fd=cur, dst_dir_fd=cur)',
+            '            except FileExistsError:',
+            '                os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(17)',
+            '            os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); os.fsync(cur)',
+            '        else:',
+            '            if exp_vt:',
+            '                try: rfd = os.open(base_n, os.O_RDONLY | nf, dir_fd=cur)',
+            '                except FileNotFoundError:',
+            '                    os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(18)',
+            '                try:',
+            '                    rst = os.fstat(rfd)',
+            '                    if not stat.S_ISREG(rst.st_mode) or rst.st_nlink != 1:',
+            '                        os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(2)',
+            '                    cur_len, cur_sha = _sha_fd(rfd)',
+            '                finally: os.close(rfd)',
+            '                if f"sbx:{cur_sha[:32]}:{cur_len}" != exp_vt:',
+            '                    os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(18)',
+            '            else:',
+            '                try:',
+            '                    rst = os.lstat(base_n, dir_fd=cur)',
+            '                    if not stat.S_ISREG(rst.st_mode) or rst.st_nlink != 1:',
+            '                        os.unlink(tmp_n, dir_fd=cur); os.unlink(meta_n, dir_fd=cur); sys.exit(2)',
+            '                except FileNotFoundError: pass',
+            '            os.replace(tmp_n, base_n, src_dir_fd=cur, dst_dir_fd=cur)',
+            '            os.unlink(meta_n, dir_fd=cur); os.fsync(cur)',
+            '        print(json.dumps({"ok": True, "size": got_len, "sha256": got_sha}))',
+            '    elif op == "ABORT":',
+            '        try:',
+            '            mfd = os.open(meta_n, os.O_RDONLY | nf, dir_fd=cur)',
+            '            with os.fdopen(mfd, "r") as mf: m = json.load(mf)',
+            '            if m.get("uid") == uid:',
+            '                st = os.lstat(tmp_n, dir_fd=cur)',
+            '                if int(st.st_ino) == int(m["ino"]) and int(st.st_dev) == int(m["dev"]):',
+            '                    os.unlink(tmp_n, dir_fd=cur)',
+            '                os.unlink(meta_n, dir_fd=cur)',
+            '        except FileNotFoundError: pass',
+            '        print(json.dumps({"ok": True}))',
+            'finally:',
+            '    if cur != top: os.close(cur)',
+            '    os.close(top)',
+        ])
+
+        def _exec_tx(*args: str) -> Dict[str, Any]:
+            cmd = 'python3 -c ' + ' '.join(shlex.quote(x) for x in (tx_script, *args))
+            if len(cmd.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
+                raise ValueError('sandbox-exec-command-too-large')
+            res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=20)
+            rr = res.get('result') if isinstance(res.get('result'), dict) else {}
+            rc = int(rr.get('exit_code', 1))
+            if rc == 17:
+                raise SandboxBoundaryError(409, 'sandbox-target-already-exists', 'target file already exists')
+            if rc == 18:
+                raise SandboxBoundaryError(412, 'sandbox-cas-version-mismatch', 'baseline version mismatch')
+            if rc != 0:
+                raise SandboxBoundaryError(502, 'sandbox-write-file-failed', str(rr.get('stderr') or f'tx-rc-{rc}'))
+            out = str(rr.get('stdout') or '').strip()
+            return json.loads(out) if out else {'ok': True}
+
+        begun = False
+        try:
+            _exec_tx('BEGIN', norm_path, tmp_name, upload_id)
+            begun = True
+            off = 0
+            while off < expected_len:
+                piece = raw[off:off + _WRITE_CHUNK_RAW_BYTES]
+                p_sha = hashlib.sha256(piece).hexdigest()
+                b64 = base64.b64encode(piece).decode('ascii')
+                _exec_tx('WRITE', norm_path, tmp_name, upload_id, str(off), p_sha, b64)
+                off += len(piece)
+            _exec_tx(
+                'COMMIT',
+                norm_path,
+                tmp_name,
+                upload_id,
+                str(expected_len),
+                expected_sha256,
+                expected_version_token or '',
+                '1' if create_only else '0',
+            )
+            begun = False
+            return {
+                'path': norm_path,
+                'bytes_written': expected_len,
+                'sha256': expected_sha256,
+                'version_token': f'sbx:{expected_sha256[:32]}:{expected_len}',
+            }
+        finally:
+            if begun:
+                try:
+                    _exec_tx('ABORT', norm_path, tmp_name, upload_id)
+                except Exception:
+                    pass
+
     def write_workspace_file(
         self,
         workspace_id: str,
@@ -1238,120 +1530,19 @@ class ShellEchoSandboxAdapter:
         expected_version_token: Optional[str] = None,
         create_only: bool = False,
     ) -> Dict[str, Any]:
-        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
-        norm_path = normalize_sandbox_workspace_path(path)
-        if norm_path in WORKSPACE_ALLOWED_ROOTS:
-            raise ValueError('sandbox-cannot-write-root-directory')
+        """Legacy bounded single-file upload (`<= 44 KiB`), backed by transactional chunked atomic write."""
         if not isinstance(content_bytes, (bytes, bytearray)):
             raise ValueError('sandbox-write-file-invalid-bytes')
-        raw = bytes(content_bytes)
-        if len(raw) > MAX_FILE_WRITE_BYTES:
+        if len(content_bytes) > MAX_FILE_WRITE_BYTES:
             raise ValueError('sandbox-write-file-too-large')
-        chunks = [raw[i : i + _WRITE_CHUNK_RAW_BYTES] for i in range(0, len(raw), _WRITE_CHUNK_RAW_BYTES)] or [b'']
-        tmp_suffix = secrets.token_hex(8)
-        tmp_path = f'{norm_path}.vrn-tmp-{tmp_suffix}'
-        expected_sha256 = hashlib.sha256(raw).hexdigest()
-        expected_len = str(len(raw))
-        py_script = '\n'.join([
-            'import base64, errno, fcntl, hashlib, os, stat, sys',
-            'lock_fd = os.open("/mnt/user-data", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)',
-            'fcntl.flock(lock_fd, fcntl.LOCK_EX)',
-            'ROOTS = ("/mnt/user-data/workspace", "/mnt/user-data/uploads", "/mnt/user-data/outputs")',
-            'p, tmp_p, mode, b64, commit, exp_vt, c_only, exp_sha, exp_len = sys.argv[1:10]',
-            'parent = os.path.dirname(p)',
-            'base_name = os.path.basename(p)',
-            'tmp_name = os.path.basename(tmp_p)',
-            'rp_pre = os.path.realpath(parent)',
-            'if not any(rp_pre == r or rp_pre.startswith(r + "/") for r in ROOTS):',
-            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
-            'os.makedirs(parent, exist_ok=True)',
-            'rp_parent = os.path.realpath(parent)',
-            'if not any(rp_parent == r or rp_parent.startswith(r + "/") for r in ROOTS):',
-            '    sys.stderr.write("sandbox-symlink-escape\\n"); sys.exit(2)',
-            'dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)',
-            'dir_fd = os.open(rp_parent, dir_flags)',
-            'try:',
-            '    nofollow = getattr(os, "O_NOFOLLOW", 0)',
-            '    if mode == "wb":',
-            '        fd = os.open(tmp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow, 0o600, dir_fd=dir_fd)',
-            '    else:',
-            '        fd = os.open(tmp_name, os.O_WRONLY | os.O_APPEND | nofollow, dir_fd=dir_fd)',
-            '    with os.fdopen(fd, "wb") as fh:',
-            '        fh.write(base64.b64decode(b64))',
-            '        fh.flush()',
-            '        os.fsync(fh.fileno())',
-            '    if commit == "1":',
-            '        vfd = os.open(tmp_name, os.O_RDONLY | nofollow, dir_fd=dir_fd)',
-            '        with os.fdopen(vfd, "rb") as vfh:',
-            '            staged_bytes = vfh.read(int(exp_len) + 1)',
-            '        if len(staged_bytes) != int(exp_len) or hashlib.sha256(staged_bytes).hexdigest() != exp_sha:',
-            '            os.unlink(tmp_name, dir_fd=dir_fd)',
-            '            sys.stderr.write("sandbox-staged-integrity-mismatch\\n"); sys.exit(19)',
-            '        if c_only == "1":',
-            '            try:',
-            '                os.link(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
-            '            except FileExistsError:',
-            '                os.unlink(tmp_name, dir_fd=dir_fd)',
-            '                sys.stderr.write("sandbox-target-already-exists\\n"); sys.exit(17)',
-            '            os.unlink(tmp_name, dir_fd=dir_fd)',
-            '            os.fsync(dir_fd)',
-            '        else:',
-            '            if exp_vt:',
-            '                try:',
-            '                    rfd = os.open(base_name, os.O_RDONLY | nofollow, dir_fd=dir_fd)',
-            '                except FileNotFoundError:',
-            '                    os.unlink(tmp_name, dir_fd=dir_fd)',
-            '                    sys.stderr.write("sandbox-cas-target-missing\\n"); sys.exit(18)',
-            '                with os.fdopen(rfd, "rb") as rfh:',
-            '                    st_r = os.fstat(rfd)',
-            '                    if not stat.S_ISREG(st_r.st_mode) or st_r.st_nlink != 1:',
-            '                        os.unlink(tmp_name, dir_fd=dir_fd)',
-            '                        sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
-            '                    cur = rfh.read(16 * 1024 * 1024 + 1)',
-            '                cur_vt = "sbx:" + hashlib.sha256(cur).hexdigest()[:32] + ":" + str(len(cur))',
-            '                if cur_vt != exp_vt:',
-            '                    os.unlink(tmp_name, dir_fd=dir_fd)',
-            '                    sys.stderr.write("sandbox-cas-version-mismatch\\n"); sys.exit(18)',
-            '            else:',
-            '                try:',
-            '                    st = os.lstat(base_name, dir_fd=dir_fd)',
-            '                    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:',
-            '                        os.unlink(tmp_name, dir_fd=dir_fd)',
-            '                        sys.stderr.write("sandbox-symlink-disallowed\\n"); sys.exit(2)',
-            '                except FileNotFoundError:',
-            '                    pass',
-            '            os.replace(tmp_name, base_name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)',
-            '            os.fsync(dir_fd)',
-            'finally:',
-            '    os.close(dir_fd)',
-        ])
-        last_idx = len(chunks) - 1
-        for idx, chunk in enumerate(chunks):
-            mode = 'wb' if idx == 0 else 'ab'
-            commit_flag = '1' if idx == last_idx else '0'
-            b64 = base64.b64encode(chunk).decode('ascii')
-            cmd = (
-                f'python3 -c {shlex.quote(py_script)} '
-                f'{shlex.quote(norm_path)} {shlex.quote(tmp_path)} {mode} {shlex.quote(b64)} {commit_flag} '
-                f'{shlex.quote(expected_version_token or "")} {"1" if create_only else "0"} '
-                f'{shlex.quote(expected_sha256)} {shlex.quote(expected_len)}'
-            )
-            exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
-            raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
-            rc = int(raw_res.get('exit_code', 1))
-            if rc == 17:
-                raise SandboxBoundaryError(409, 'sandbox-target-already-exists', 'target file already exists')
-            if rc == 18:
-                raise SandboxBoundaryError(412, 'sandbox-cas-version-mismatch', 'baseline version mismatch')
-            if rc != 0:
-                raise SandboxBoundaryError(
-                    502, 'sandbox-write-file-failed', str(raw_res.get('stderr') or 'write file failed')
-                )
-        return {
-            'path': norm_path,
-            'bytes_written': len(raw),
-            'sha256': hashlib.sha256(raw).hexdigest(),
-        }
+        return self.write_workspace_file_chunked(
+            workspace_id,
+            path,
+            content_bytes,
+            expected_version_token=expected_version_token,
+            create_only=create_only,
+            max_bytes=MAX_FILE_WRITE_BYTES,
+        )
 
     def capture_slot_frame(
         self,

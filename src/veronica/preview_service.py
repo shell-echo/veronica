@@ -30,6 +30,7 @@ from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Seque
 from urllib import parse as urlparse
 from uuid import uuid4
 
+from veronica.adapters.artifact_blob_boundary import MAX_BYTES as DELIVERY_MAX_BYTES
 from veronica.adapters.office_engine_boundary import (
     MAX_OFFICE_CALLBACK_BYTES,
     OfficeEngineSessionManager,
@@ -42,7 +43,10 @@ from veronica.adapters.preview_postgres_store import (
     PostgresPreviewConnection,
     SharedPostgresPreviewProxy,
 )
-from veronica.adapters.sandbox_boundary import MAX_FILE_WRITE_BYTES as SANDBOX_MAX_FILE_WRITE_BYTES
+from veronica.adapters.sandbox_boundary import (
+    MAX_CHUNKED_FILE_WRITE_BYTES as SANDBOX_MAX_EDIT_BYTES,
+    MAX_FILE_WRITE_BYTES as SANDBOX_MAX_FILE_WRITE_BYTES,
+)
 from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
 from veronica.adapters.storage_backends import (
     CloudFsAdapter,
@@ -63,23 +67,32 @@ from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     AllowedActions,
     DEFAULT_EDIT_MODE_BY_FORMAT,
+    DEFAULT_RENDER_WINDOW_PAGES,
     EditCapability,
     EditRequest,
     EditResult,
     HARD_MAX_INLINE_BYTES,
     OFFICE_FORMATS,
+    HARD_MAX_PAGES,
     PreviewContractError,
     PreviewJob,
     PreviewSource,
     Representation,
     SourceSnapshot,
     WRITABLE_OFFICE_FORMATS,
+    authorize_representation_access,
 )
 from veronica.preview_formats import (
+    StreamingContentScanner,
+    align_utf8_window_slice,
     check_content_safety,
     default_representation_profile,
     detect_real_format,
-    parse_delimited_table,
+    detect_real_format_from_header,
+    inspect_zip_office_file,
+    read_delimited_window_streaming,
+    search_stream_literal,
+    validate_png_bytes,
 )
 from veronica.preview_worker_service import (
     CONVERTER_VERSION,
@@ -267,10 +280,15 @@ class PreviewService:
             self._pg_conn = PostgresPreviewConnection(postgres_dsn)
             self._owns_pg_conn = True
 
-        if os.environ.get('VERONICA_PREVIEW_REQUIRE_SHARED_PG', '').strip() == '1' and self._pg_conn is None:
-            raise RuntimeError(
-                'preview-shared-postgres-adapter-required: SQLite WAL preview stores are forbidden in multi-replica production mode'
-            )
+        if os.environ.get('VERONICA_PREVIEW_REQUIRE_SHARED_PG', '').strip() == '1':
+            if self._pg_conn is None:
+                raise RuntimeError(
+                    'preview-shared-postgres-adapter-required: SQLite WAL preview stores are forbidden in multi-replica production mode'
+                )
+            if not os.environ.get('VERONICA_SHARED_PREVIEW_DIR', '').strip():
+                raise RuntimeError(
+                    'preview-shared-dir-required-for-pg-replicas: VERONICA_SHARED_PREVIEW_DIR must be configured for shared encrypted chunks/pages'
+                )
 
         self._root = Path(data_dir).resolve() / 'preview_service'
         self._root.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -325,6 +343,10 @@ class PreviewService:
         self._lock = threading.RLock()
         self._active_leases: Dict[str, Dict[str, Any]] = {}
         self._bg_threads: List[threading.Thread] = []
+        # Singleflight table strictly protects map access only (never held across I/O/DB/Worker waits)
+        self._sf_lock = threading.Lock()
+        self._sf_flights: Dict[Tuple[str, str, str, str, int, int], Dict[str, Any]] = {}
+        self._worker_stages: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
 
         if pg_proxy is not None:
             self._db: Any = pg_proxy
@@ -447,8 +469,22 @@ class PreviewService:
         return 'postgresql' if self._pg_conn is not None else 'sqlite'
 
     def _purge_erased_scope_records(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
-        """Physically remove encrypted descriptors, source versions, leases, Office sessions & idempotency receipts."""
+        """Physically remove encrypted descriptors, source versions, leases, Office sessions, worker stages & receipts."""
         self.office_sessions.revoke_for_scope(tenant_id, scope_id)
+        # Clear local worker stage handle references for this scope
+        with self._sf_lock:
+            stale_keys = [k for k in self._worker_stages if k[0] == tenant_id and k[1] == scope_id]
+            for k in stale_keys:
+                self._worker_stages.pop(k, None)
+        # BP03R2: Confirm remote worker plaintext staging dir purge (with generation fence) before allowing verified_erased (P0-06)
+        purge_fn = getattr(self.worker, 'purge_scope', None)
+        if callable(purge_fn):
+            try:
+                ok_purge = purge_fn(tenant_id=tenant_id, scope_id=scope_id, erased_generation=erased_generation)
+            except TypeError:
+                ok_purge = purge_fn(tenant_id=tenant_id, scope_id=scope_id)
+            if not ok_purge:
+                raise RuntimeError('preview-worker-stage-purge-pending')
         with self._lock:
             with self._db:
                 self._db.execute(
@@ -929,72 +965,190 @@ class PreviewService:
             source=source,
             max_bytes=policy.max_file_bytes,
         )
-        raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+        src_key = _source_key(source)
+        subject_tag = f'{tenant_id}|{scope_id}|{gen}|{src_key}|{snapshot.version_token}'
 
-        # 1. Real format detection
+        # 1. Real format detection + BP03R3 scan + encrypted chunked storage (streaming O(1) RAM for large files!)
         self._require_auth(
             tenant_id=tenant_id, principal_id=principal_id, action='probe', source=source, app_id=effective_app_id
         )
-        det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
-        fmt = det.format
-        fmt_rule = policy.rule_for(fmt)
+        raw = b''
+        structure_validated: Optional[bool] = None
+        if snapshot.stream_handle is not None:
+            sh = snapshot.stream_handle
+            try:
+                det = detect_real_format_from_header(
+                    snapshot.filename,
+                    sh.header_bytes,
+                    int(sh.total_bytes if sh.total_bytes is not None else snapshot.byte_length),
+                    declared_mime=snapshot.declared_mime,
+                )
+                fmt = det.format
+                fmt_rule = policy.rule_for(fmt)
+                if not fmt_rule.allow_preview and not fmt_rule.allow_download:
+                    raise PreviewForbiddenError('preview-and-download-forbidden')
 
-        # 2. Tri-state BP03R3 content safety inspection (passed | unresolved | failed)
-        subject_tag = f'{tenant_id}|{scope_id}|{gen}|{_source_key(source)}|{snapshot.version_token}'
-        scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+                scanner = StreamingContentScanner(fmt, subject=subject_tag)
 
-        # Static isolated render allowed when scan is not 'failed' (HTML/SVG/Office/PDF stay in strict sandbox/derived UI);
-        # interactive HTML & raw PDF inline strictly require scan_outcome == 'passed'.
-        static_safe = det.safe_for_preview and scan_outcome != 'failed'
-        if fmt in ('code', 'text', 'markdown', 'json', 'yaml', 'csv', 'tsv'):
-            static_safe = det.safe_for_preview and scan_outcome == 'passed'
+                def _finalize_stream(total_len: int, _total_sha: str) -> Dict[str, Any]:
+                    if sh.verify_after_eof is not None:
+                        sh.verify_after_eof()
+                    so, sr, cl, _ = scanner.finalize(expected_bytes=sh.total_bytes if sh.total_bytes is not None else total_len)
+                    return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
 
-        can_preview = (
-            fmt_rule.allow_preview
-            and static_safe
-            and self._authorize(
-                tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
+                chunk_info = self.derived.put_chunked_stream(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=gen,
+                    object_key=src_key,
+                    chunks=sh.open_stream(),
+                    max_bytes=policy.max_file_bytes,
+                    expected_total_bytes=sh.total_bytes,
+                    metadata={
+                        'filename': snapshot.filename,
+                        'format': fmt,
+                        'mime_type': det.mime_type,
+                        'source_version': snapshot.version_token,
+                    },
+                    on_chunk_plaintext=scanner.feed,
+                    finalize_check=_finalize_stream,
+                )
+                chunk_object_id = chunk_info['object_id']
+                total_byte_len = int(chunk_info['total_bytes'])
+                final_raw_sha = str(chunk_info['total_sha256'])
+                scan_outcome = str(chunk_info['metadata'].get('scan_outcome') or 'unresolved')
+                scan_reason = str(chunk_info['metadata'].get('scan_reason') or 'unresolved')
+                closure_digest = str(chunk_info['metadata'].get('closure_digest') or '')
+                if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
+                    structure_validated = False
+                # Upgrade pending stream version tokens using full verified SHA-256 BEFORE recording source_versions (P1-01/02/04/09)
+                vt_cur = str(snapshot.version_token or '')
+                if vt_cur.startswith('fs-pending:'):
+                    parts_vt = vt_cur.split(':')
+                    upgraded_vt = f'fs:{parts_vt[1]}:{parts_vt[2]}:{parts_vt[3]}:{total_byte_len}:{final_raw_sha[:16]}'
+                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                elif vt_cur.startswith('sbxfs:'):
+                    upgraded_vt = f'sbx:{final_raw_sha[:32]}:{total_byte_len}'
+                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                elif not vt_cur:
+                    upgraded_vt = f'sha256:{final_raw_sha[:32]}'
+                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                # P0-05: Enforce bounded ZIP/Office archive checks on streamed Office files before preview/conversion/edit
+                if fmt in OFFICE_FORMATS:
+                    import tempfile as _ztf
+                    with _ztf.TemporaryDirectory(prefix='veronica_zipchk_') as ztmp:
+                        tmp_zip = Path(ztmp) / f'pkg.{fmt}'
+                        self.derived.stream_verified_to_file(
+                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                            object_id=chunk_object_id, dest_path=tmp_zip, max_bytes=policy.max_file_bytes,
+                        )
+                        _, _, zip_err = inspect_zip_office_file(tmp_zip)
+                    if zip_err is not None:
+                        scan_outcome = 'failed'
+                        scan_reason = zip_err
+                        closure_digest = ''
+            finally:
+                sh.close()
+
+            static_safe = det.safe_for_preview and scan_outcome != 'failed'
+            if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+                static_safe = det.safe_for_preview and scan_outcome == 'passed'
+            elif fmt == 'json':
+                # Large JSON is degraded strictly to read-only text window (never fake JSON `passed`)
+                static_safe = det.safe_for_preview and scan_outcome != 'failed' and scan_reason == 'large-json-structure-unvalidated'
+            can_preview = (
+                fmt_rule.allow_preview
+                and static_safe
+                and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
+                )
             )
-        )
-        can_download = (
-            fmt_rule.allow_download
-            and scan_outcome != 'failed'
-            and not snapshot.truncated
-            and self._authorize(
-                tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
+            can_download = (
+                fmt_rule.allow_download
+                and scan_outcome != 'failed'
+                and not snapshot.truncated
+                and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
+                )
             )
-        )
-        # P0-01: If neither preview nor download is authorized, fail closed immediately without storing bytes
-        if not can_preview and not can_download:
-            raise PreviewForbiddenError('preview-and-download-forbidden')
+            if not can_preview and not can_download:
+                # P1-09: Roll back ONLY the newly ingested object without disturbing prior good versions or source_versions seq
+                self.derived.invalidate_object_id(
+                    tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
+                )
+                raise PreviewForbiddenError('preview-and-download-forbidden')
+            # Record final upgraded deterministic version_token once so repeated resolves preserve seq (P1-09)
+            snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
+        else:
+            raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+            total_byte_len = len(raw)
+            final_raw_sha = snapshot.sha256
+            det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
+            fmt = det.format
+            fmt_rule = policy.rule_for(fmt)
 
-        # 3. Record persistent source version with monotonic seq & store immutable encrypted chunked snapshot
-        src_key = _source_key(source)
-        snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
+            # 2. Tri-state BP03R3 content safety inspection (passed | unresolved | failed)
+            scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+            if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
+                structure_validated = False
+            elif fmt == 'json' and scan_outcome == 'passed':
+                structure_validated = True
 
-        chunk_info = self.derived.put_chunked_object(
-            tenant_id=tenant_id,
-            scope_id=scope_id,
-            generation=gen,
-            object_key=src_key,
-            data=raw,
-            metadata={
-                'filename': snapshot.filename,
-                'format': fmt,
-                'mime_type': det.mime_type,
-                'source_version': snapshot.version_token,
-            },
-        )
-        chunk_object_id = chunk_info['object_id']
+            # Static isolated render allowed when scan is not 'failed' (HTML/SVG/Office/PDF stay in strict sandbox/derived UI);
+            # interactive HTML & raw PDF inline strictly require scan_outcome == 'passed'.
+            static_safe = det.safe_for_preview and scan_outcome != 'failed'
+            if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+                static_safe = det.safe_for_preview and scan_outcome == 'passed'
+            elif fmt == 'json':
+                static_safe = det.safe_for_preview and (
+                    scan_outcome == 'passed' or scan_reason == 'large-json-structure-unvalidated'
+                )
+
+            can_preview = (
+                fmt_rule.allow_preview
+                and static_safe
+                and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
+                )
+            )
+            can_download = (
+                fmt_rule.allow_download
+                and scan_outcome != 'failed'
+                and not snapshot.truncated
+                and self._authorize(
+                    tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
+                )
+            )
+            # P0-01: If neither preview nor download is authorized, fail closed immediately without storing bytes
+            if not can_preview and not can_download:
+                raise PreviewForbiddenError('preview-and-download-forbidden')
+
+            # 3. Record persistent source version with monotonic seq & store immutable encrypted chunked snapshot
+            snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
+
+            chunk_info = self.derived.put_chunked_object(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=gen,
+                object_key=src_key,
+                data=raw,
+                metadata={
+                    'filename': snapshot.filename,
+                    'format': fmt,
+                    'mime_type': det.mime_type,
+                    'source_version': snapshot.version_token,
+                },
+            )
+            chunk_object_id = chunk_info['object_id']
 
         # 4. Scope-bound opaque representation ID, ETag, and scoped digest (prevents cross-session probing)
         opaque_tag = self.keys.derive_scope_hmac(
             tenant_id,
             scope_id,
             gen,
-            f'rep|{src_key}|{snapshot.version_token}|{snapshot.sha256}|{policy_ver}',
+            f'rep|{src_key}|{snapshot.version_token}|{final_raw_sha}|{policy_ver}',
         )
-        scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{snapshot.sha256}')
+        scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{final_raw_sha}')
         descriptor_id = 'pdesc_' + uuid4().hex
         rep_id = 'prep_' + opaque_tag[:24]
         opaque_etag = f'"{opaque_tag[:32]}"'
@@ -1008,7 +1162,7 @@ class PreviewService:
                         tenant_id=tenant_id,
                         principal_id=principal_id,
                         source=source,
-                        closure_digest=closure_digest or snapshot.sha256,
+                        closure_digest=closure_digest or final_raw_sha,
                     )
                 )
             elif source.kind in ('delivery_revision', 'sandbox_file'):
@@ -1031,6 +1185,9 @@ class PreviewService:
         converter_ver: Optional[str] = None
         degraded_reason: Optional[str] = None
         page_count: Optional[int] = None
+        page_sizes: List[Dict[str, Any]] = []
+        render_pdf_object_id: Optional[str] = None
+        supports_page_thumbs = False
         sheet_names: Tuple[str, ...] = ()
         outline: List[Dict[str, Any]] = []
         media_meta: Dict[str, Any] = dict(det.media_metadata)
@@ -1048,7 +1205,7 @@ class PreviewService:
                 session_generation=gen,
                 source_kind=source.kind,
                 immutable_source_version=snapshot.version_token,
-                content_and_closure_digest=closure_digest or snapshot.sha256,
+                content_and_closure_digest=closure_digest or final_raw_sha,
                 converter_id=f'worker-{fmt}',
                 converter_version=CONVERTER_VERSION,
                 font_locale_profile='C.UTF-8',
@@ -1064,6 +1221,177 @@ class PreviewService:
             )
             if cached is not None:
                 derived_payload = cached
+                if isinstance(cached.get('page_sizes'), list):
+                    page_sizes = list(cached['page_sizes'])
+                if isinstance(cached.get('render_pdf_object_id'), str):
+                    render_pdf_object_id = str(cached['render_pdf_object_id'])
+                    supports_page_thumbs = True
+            elif snapshot.stream_handle is not None or (fmt == 'pdf' and total_byte_len > HARD_MAX_INLINE_BYTES):
+                # Large streamed PDF / media / Office: probe metadata via disk temp file (zero full-file RAM!)
+                now = time.time()
+                job_id = 'pjob_' + uuid4().hex
+                job_obj = PreviewJob(
+                    job_id=job_id,
+                    descriptor_id=descriptor_id,
+                    state='running',
+                    attempt=1,
+                    converter_id=f'worker-{fmt}',
+                    source_version_token=snapshot.version_token,
+                    policy_version=policy_ver,
+                    session_generation=gen,
+                    created_at=now,
+                    updated_at=now,
+                    capability_mode=capability_mode,
+                )
+                self.derived.create_job(job_obj, tenant_id=tenant_id, scope_id=scope_id, source_key=src_key)
+                def _still_current_probe() -> bool:
+                    cur_job = self.derived.get_job(tenant_id, job_id)
+                    if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
+                        return False
+                    return self._is_source_version_current(
+                        tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
+                    )
+
+                if fmt in ('pdf', 'video', 'audio') and hasattr(self.worker, 'probe_file'):
+                    import tempfile as _tf
+                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_probe_') as ptmp:
+                        tmp_src = Path(ptmp) / f'input.{fmt}'
+                        self.derived.stream_verified_to_file(
+                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                            object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
+                        )
+                        try:
+                            if isinstance(self.worker, RemotePreviewWorkerClient):
+                                probe_res = self.worker.probe_file(
+                                    tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=final_raw_sha,
+                                )
+                            else:
+                                probe_res = self.worker.probe_file(
+                                    tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
+                                )
+                        except Exception as exc:
+                            probe_res = {'ok': False, 'error': str(exc)[:120]}
+                    if probe_res.get('ok'):
+                        if fmt == 'pdf' and int(probe_res.get('page_count') or 0) > 0:
+                            render_pdf_object_id = chunk_object_id
+                            supports_page_thumbs = True
+                            probe_res['render_pdf_object_id'] = chunk_object_id
+                            probe_res['render_pdf_sha256'] = final_raw_sha
+                            page_sizes = list(probe_res.get('page_sizes') or [])
+                        stored = self.derived.put_derived_payload(
+                            cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                            source_key=src_key, source_version_token=snapshot.version_token, payload=probe_res,
+                            current_version_check=_still_current_probe,
+                        )
+                        if not stored:
+                            self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                            raise PreviewForbiddenError('preview-stale-or-erased-during-probe')
+                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                        derived_payload = probe_res
+                    else:
+                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(probe_res.get('error') or 'probe-failed'))
+                        degraded_reason = str(probe_res.get('error') or 'probe-failed')
+                elif fmt in ('docx', 'pptx', 'odt', 'odp') and (
+                    hasattr(self.worker, 'convert_to_pdf_file') or hasattr(self.worker, 'convert_office_to_pdf_file')
+                ) and hasattr(self.worker, 'probe_file'):
+                    import tempfile as _tf
+                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_lo2pdf_') as otmp:
+                        tmp_office = Path(otmp) / f'input.{fmt}'
+                        tmp_pdf = Path(otmp) / 'normalized.pdf'
+                        self.derived.stream_verified_to_file(
+                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                            object_id=chunk_object_id, dest_path=tmp_office, max_bytes=policy.max_file_bytes,
+                        )
+                        conv_ok = False
+                        conv_err = 'libreoffice-unavailable'
+                        try:
+                            if isinstance(self.worker, RemotePreviewWorkerClient):
+                                conv_ok, _, conv_err = self.worker.convert_to_pdf_file(
+                                    tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                    detected_format=fmt, input_sha256=final_raw_sha, src_path=tmp_office, dest_pdf=tmp_pdf,
+                                )
+                            else:
+                                conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
+                                    tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                    src_path=tmp_office, ext=fmt, dest_pdf=tmp_pdf,
+                                )
+                        except Exception as exc:
+                            conv_ok = False
+                            conv_err = str(exc)[:120]
+                        if conv_ok and tmp_pdf.is_file():
+                            # Independently BP03R3-scan the converted PDF before storing or rendering (ADR-BP03R3-004)
+                            pdf_scanner = StreamingContentScanner('pdf', subject=f'{subject_tag}|converted-pdf')
+
+                            def _pdf_chunks() -> Iterator[bytes]:
+                                with open(tmp_pdf, 'rb') as fp:
+                                    while True:
+                                        b = fp.read(256 * 1024)
+                                        if not b:
+                                            break
+                                        yield b
+
+                            pdf_size = int(os.path.getsize(tmp_pdf))
+
+                            def _fin_pdf(actual_len: int, _sha: str) -> Dict[str, Any]:
+                                so, sr, cl, _ = pdf_scanner.finalize(expected_bytes=actual_len)
+                                return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
+
+                            pdf_obj = self.derived.put_chunked_stream(
+                                tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                object_key=f'{src_key}:normalized_pdf',
+                                chunks=_pdf_chunks(), max_bytes=policy.max_file_bytes,
+                                expected_total_bytes=pdf_size,
+                                metadata={'format': 'pdf', 'mime_type': 'application/pdf', 'source_version': snapshot.version_token},
+                                on_chunk_plaintext=pdf_scanner.feed,
+                                finalize_check=_fin_pdf,
+                            )
+                            pdf_scan_out = str(pdf_obj['metadata'].get('scan_outcome') or 'unresolved')
+                            if pdf_scan_out == 'failed':
+                                self.derived.invalidate_object_id(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=str(pdf_obj['object_id'])
+                                )
+                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code='converted-pdf-bp03r3-failed')
+                                degraded_reason = 'converted-pdf-bp03r3-failed'
+                            else:
+                                pdf_sha = str(pdf_obj['total_sha256'])
+                                if isinstance(self.worker, RemotePreviewWorkerClient):
+                                    probe_res = self.worker.probe_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                        filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf', input_sha256=pdf_sha,
+                                    )
+                                else:
+                                    probe_res = self.worker.probe_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                        filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf',
+                                    )
+                                if probe_res.get('ok') and int(probe_res.get('page_count') or 0) > 0:
+                                    render_pdf_object_id = str(pdf_obj['object_id'])
+                                    supports_page_thumbs = True
+                                    probe_res['render_pdf_object_id'] = render_pdf_object_id
+                                    probe_res['render_pdf_sha256'] = pdf_sha
+                                    probe_res['converter_id'] = 'isolated-libreoffice-windowed'
+                                    page_sizes = list(probe_res.get('page_sizes') or [])
+                                    stored = self.derived.put_derived_payload(
+                                        cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                        source_key=src_key, source_version_token=snapshot.version_token, payload=probe_res,
+                                        current_version_check=_still_current_probe,
+                                    )
+                                    if not stored:
+                                        self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                                        raise PreviewForbiddenError('preview-stale-or-erased-during-probe')
+                                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                    derived_payload = probe_res
+                                else:
+                                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                    degraded_reason = str(probe_res.get('error') or 'office-pdf-probe-failed')
+                        else:
+                            job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                            degraded_reason = conv_err or 'large-binary-download-or-stream-only'
+                else:
+                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                    degraded_reason = 'large-binary-download-or-stream-only'
             else:
                 now = time.time()
                 job_id = 'pjob_' + uuid4().hex
@@ -1083,7 +1411,7 @@ class PreviewService:
                 self.derived.create_job(job_obj, tenant_id=tenant_id, scope_id=scope_id, source_key=src_key)
                 if async_conversion:
                     # Async mode: issue running descriptor immediately and run conversion in background with anti-resurrection guard
-                    pending_async_job: Optional[Dict[str, Any]] = {
+                    pending_async_job = {
                         'job_id': job_id,
                         'cache_key': derived_cache_key,
                         'raw': raw,
@@ -1149,7 +1477,8 @@ class PreviewService:
             capability_mode = str(derived_payload.get('capability_mode') or capability_mode)
             degraded_reason = derived_payload.get('degraded_reason')
             if isinstance(derived_payload.get('page_count'), int):
-                page_count = int(derived_payload['page_count'])
+                # Enforce policy.max_pages & HARD_MAX_PAGES ceiling for all PDFs including windowed probes (P1-10)
+                page_count = min(int(derived_payload['page_count']), int(policy.max_pages), HARD_MAX_PAGES)
             if isinstance(derived_payload.get('sheet_names'), list):
                 sheet_names = tuple(str(s) for s in derived_payload['sheet_names'])
             if isinstance(derived_payload.get('outline'), list):
@@ -1189,31 +1518,77 @@ class PreviewService:
                 ):
                     base_edit_mode = 'office_session'
 
-        # 6. Compute inline representation & truncation BEFORE EditCapability (NEW-P1-12)
+        # 6. Compute inline representation & truncation BEFORE EditCapability (NEW-P1-12, P1-17)
         inline_text: Optional[str] = None
         truncated_rep = snapshot.truncated
         if det.is_text and can_preview:
-            if len(raw) <= HARD_MAX_INLINE_BYTES:
-                inline_text = raw.decode('utf-8-sig', errors='replace')
+            if total_byte_len <= HARD_MAX_INLINE_BYTES and not snapshot.truncated:
+                if snapshot.stream_handle is None:
+                    inline_text = raw.decode('utf-8-sig', errors='replace')
+                elif total_byte_len > 0:
+                    full_inline_bytes = b''.join(
+                        self.derived.read_verified_range(
+                            tenant_id=tenant_id,
+                            scope_id=scope_id,
+                            generation=gen,
+                            object_id=chunk_object_id,
+                            start=0,
+                            end=total_byte_len - 1,
+                        )
+                    )
+                    inline_text = full_inline_bytes.decode('utf-8-sig', errors='replace')
+                else:
+                    inline_text = ''
             else:
-                inline_text = raw[:HARD_MAX_INLINE_BYTES].decode('utf-8-sig', errors='replace')
+                if total_byte_len > 0:
+                    def _head_slice(s: int, e: int) -> bytes:
+                        return b''.join(
+                            self.derived.read_verified_range(
+                                tenant_id=tenant_id,
+                                scope_id=scope_id,
+                                generation=gen,
+                                object_id=chunk_object_id,
+                                start=s,
+                                end=e,
+                            )
+                        )
+                    try:
+                        head_win = align_utf8_window_slice(
+                            _head_slice, total_byte_len, offset=0, limit=min(HARD_MAX_INLINE_BYTES, 256 * 1024), mode='head'
+                        )
+                        inline_text = head_win['text']
+                    except ValueError:
+                        inline_text = ''
+                else:
+                    inline_text = ''
                 truncated_rep = True
                 if fmt in ('html', 'svg'):
                     isolation_tier = 'trusted_ui'
                     interactive_permitted = False
+                if fmt == 'json' and structure_validated is False:
+                    degraded_reason = degraded_reason or 'large-json-windowed-readonly'
 
-        # 7. Compute effective EditCapability (intersecting policy, truncation, source write cap & authorization)
+        # 7. Compute unified effective EditCapability & per-save-mode ceilings (P1-09, P1-10, P1-17)
+        office_patch_limits = OfficePatchLimits()
         effective_max_edit_bytes = (
             min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
             if base_edit_mode == 'office_session'
             else policy.max_edit_bytes
         )
-        if source.kind in ('sandbox_file', 'delivery_revision') and base_edit_mode != 'office_session':
-            effective_max_edit_bytes = min(effective_max_edit_bytes, SANDBOX_MAX_FILE_WRITE_BYTES)
+        if source.kind == 'sandbox_file' and base_edit_mode != 'office_session':
+            effective_max_edit_bytes = min(effective_max_edit_bytes, SANDBOX_MAX_EDIT_BYTES)
+        elif source.kind == 'delivery_revision' and base_edit_mode != 'office_session':
+            effective_max_edit_bytes = min(effective_max_edit_bytes, DELIVERY_MAX_BYTES)
 
+        can_edit_size = total_byte_len <= effective_max_edit_bytes
+        if fmt == 'json' and structure_validated is False:
+            can_edit_size = False
+
+        # Complete sources up to effective_max_edit_bytes (<= 4 MiB API) are editable via GET /edit-source + PUT /edit;
+        # browser inline UI still gates on `!rep.truncated` (<= 2 MiB) so > 2 MiB stays read-only in LargeTextWindowViewer.
         edit_mode = (
             base_edit_mode
-            if (fmt_rule.allow_edit and can_preview and not truncated_rep and len(raw) <= effective_max_edit_bytes)
+            if (fmt_rule.allow_edit and can_preview and not snapshot.truncated and can_edit_size)
             else 'none'
         )
         save_modes: List[str] = []
@@ -1223,10 +1598,16 @@ class PreviewService:
             readonly_reason = 'format-readonly'
         elif not fmt_rule.allow_edit:
             readonly_reason = 'policy-edit-disabled'
-        elif truncated_rep:
+        elif fmt == 'json' and structure_validated is False:
+            readonly_reason = 'large-json-windowed-readonly'
+        elif snapshot.truncated or (truncated_rep and not can_edit_size):
             readonly_reason = 'truncated-preview-readonly'
-        elif len(raw) > effective_max_edit_bytes:
-            readonly_reason = 'exceeds-edit-size-limit'
+        elif total_byte_len > effective_max_edit_bytes:
+            readonly_reason = (
+                'exceeds-sandbox-write-limit'
+                if source.kind == 'sandbox_file' and SANDBOX_MAX_EDIT_BYTES < policy.max_edit_bytes
+                else 'exceeds-edit-size-limit'
+            )
 
         if edit_mode != 'none':
             if snapshot.immutable_source:
@@ -1292,7 +1673,7 @@ class PreviewService:
             mime_type=det.mime_type,
             transport_kind=transport_kind,
             isolation_tier=isolation_tier,
-            byte_length=len(raw),
+            byte_length=total_byte_len,
             version_token=snapshot.version_token,
             etag=opaque_etag,
             content_digest=scoped_digest,
@@ -1309,8 +1690,10 @@ class PreviewService:
 
         base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
 
-        # Backwards-compatible Native Office Structured Patch capability (independent of remote Office engines!)
+        # Backwards-compatible Native Office Structured Patch capability with honest per-destination ceilings (P1-10)
         office_patch_cap: Optional[Dict[str, Any]] = None
+        save_mode_limits: Dict[str, int] = {}
+        office_max_src = min(policy.max_file_bytes, office_patch_limits.max_source_bytes, MAX_OFFICE_CALLBACK_BYTES)
         if (
             fmt in WRITABLE_OFFICE_FORMATS
             and fmt in SUPPORTED_PATCH_OPERATIONS
@@ -1318,23 +1701,33 @@ class PreviewService:
             and fmt_rule.allow_edit
             and not truncated_rep
             and source.kind != 'share_snapshot'
-            and len(raw) <= min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
+            and total_byte_len <= office_max_src
         ):
             patch_save_modes: List[str] = []
             if snapshot.immutable_source:
-                if source.kind == 'delivery_revision' and self._delivery_publisher is not None and self._authorize(
-                    tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
+                if (
+                    source.kind == 'delivery_revision'
+                    and self._delivery_publisher is not None
+                    and total_byte_len <= min(office_max_src, DELIVERY_MAX_BYTES)
+                    and self._authorize(
+                        tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
+                    )
                 ):
                     patch_save_modes.append('save_as_new_revision')
+                    save_mode_limits['save_as_new_revision'] = min(office_max_src, DELIVERY_MAX_BYTES)
             else:
                 if snapshot.supports_in_place_write and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
                 ):
-                    patch_save_modes.append('in_place_overwrite')
-                if source.kind == 'sandbox_file' and self._authorize(
+                    in_place_cap = min(office_max_src, SANDBOX_MAX_EDIT_BYTES) if source.kind == 'sandbox_file' else office_max_src
+                    if total_byte_len <= in_place_cap:
+                        patch_save_modes.append('in_place_overwrite')
+                        save_mode_limits['in_place_overwrite'] = in_place_cap
+                if source.kind == 'sandbox_file' and total_byte_len <= min(office_max_src, SANDBOX_MAX_EDIT_BYTES) and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
                     patch_save_modes.append('save_as_copy')
+                    save_mode_limits['save_as_copy'] = min(office_max_src, SANDBOX_MAX_EDIT_BYTES)
                 elif (
                     source.kind in ('cloud_fs', 'object_storage')
                     and policy.allow_external_save_as
@@ -1346,19 +1739,36 @@ class PreviewService:
                     )
                 ):
                     patch_save_modes.append('save_as_copy')
+                    save_mode_limits['save_as_copy'] = office_max_src
             if patch_save_modes:
+                effective_patch_src_cap = max(save_mode_limits.values())
                 office_patch_cap = {
                     'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
                     'model_url': f'{base_api}/office-edit-model',
                     'patch_url': f'{base_api}/office-patch',
                     'operations': list(SUPPORTED_PATCH_OPERATIONS[fmt]),
                     'save_modes': patch_save_modes,
-                    'max_source_bytes': min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES),
-                    'max_patch_bytes': OfficePatchLimits().max_patch_bytes,
-                    'max_operations': OfficePatchLimits().max_operations,
+                    'max_source_bytes': effective_patch_src_cap,
+                    'max_patch_bytes': office_patch_limits.max_patch_bytes,
+                    'max_operations': office_patch_limits.max_operations,
                     'requires_cas': True,
                     'version_token': snapshot.version_token,
                 }
+
+        is_windowed_text = det.is_text and can_preview and (truncated_rep or total_byte_len > HARD_MAX_INLINE_BYTES)
+        can_text_window = det.is_text and can_preview and (scan_outcome == 'passed' or (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated') or fmt in ('html', 'svg'))
+        render_mode = (
+            'windowed'
+            if (is_windowed_text or supports_page_thumbs)
+            else ('stream_only' if fmt in ('video', 'audio') else ('inline' if det.is_text else 'minimal'))
+        )
+        edit_limits_doc = {
+            'max_source_bytes': int(office_patch_cap['max_source_bytes']) if office_patch_cap else int(effective_max_edit_bytes),
+            'max_output_bytes': int(office_patch_cap['max_source_bytes']) if office_patch_cap else int(effective_max_edit_bytes),
+            'max_uncompressed_bytes': int(office_patch_limits.max_total_uncompressed),
+            'max_patch_bytes': int(office_patch_limits.max_patch_bytes),
+            'save_mode_limits': save_mode_limits if save_mode_limits else {m: int(effective_max_edit_bytes) for m in save_modes},
+        }
 
         descriptor_doc: Dict[str, Any] = {
             'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
@@ -1375,6 +1785,15 @@ class PreviewService:
             'pages_url_template': f'{base_api}/pages/{{page}}' if (can_preview and allow_fallback_to_pages and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))) else None,
             'sheets_url_template': f'{base_api}/sheets/{{sheet}}' if (can_preview and allow_fallback_to_pages and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))) else None,
             'poster_url': f'{base_api}/poster' if (can_preview and derived_payload and derived_payload.get('poster_png_base64')) else None,
+            'text_window_url': f'{base_api}/text-window' if can_text_window else None,
+            'search_url': f'{base_api}/search' if can_text_window else None,
+            'edit_source_url': f'{base_api}/edit-source' if (edit_mode != 'none' and edit_mode != 'office_session') else None,
+            'storage_backing': 'chunked_store',
+            'render_mode': render_mode,
+            'digest_kind': 'scoped_content_digest',
+            'supports_page_thumbnails': supports_page_thumbs,
+            'page_sizes': page_sizes if page_sizes else None,
+            'edit_limits': edit_limits_doc,
             'office_engine_provider': office_engine_provider,
             'office_session_url': f'{base_api}/office-session' if (can_preview and has_remote_office_engine) else None,
             'office_patch': office_patch_cap,
@@ -1385,8 +1804,17 @@ class PreviewService:
             'capability_mode': capability_mode,
             'degraded_reason': rep.degraded_reason,
             '_scan_outcome': scan_outcome,
-            '_raw_sha256': snapshot.sha256,
+            '_scan_reason': scan_reason,
+            '_raw_sha256': final_raw_sha,
+            '_source_truncated': bool(snapshot.truncated),
+            '_render_pdf_object_id': render_pdf_object_id,
+            '_render_pdf_sha256': (derived_payload or {}).get('render_pdf_sha256') or (final_raw_sha if fmt == 'pdf' else None),
+            '_pdf_window_size': policy.pdf_render_window_size,
+            '_source_seq': snap_seq,
         }
+        # Only emit `structure_validated` on JSON descriptors (P0-01)
+        if structure_validated is not None:
+            descriptor_doc['structure_validated'] = bool(structure_validated)
 
         # Encrypt descriptor payload under per-generation key (P0-03) and check current version atomically (P0-12)
         desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{gen}|{descriptor_id}'.encode('utf-8')
@@ -1727,19 +2155,24 @@ class PreviewService:
         fmt = str(rep['format'])
         scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
 
-        if download:
-            if not actions.get('download') or scan_outcome == 'failed':
-                raise PreviewForbiddenError('preview-download-forbidden')
-        else:
-            # P0-01: Enforce render permission & prevent same-origin inline HTML/SVG/Office/unapproved PDF bypass!
-            if not actions.get('render') or scan_outcome == 'failed':
-                raise PreviewForbiddenError('preview-render-forbidden')
-            if fmt == 'pdf':
-                policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
-                if not (policy.allow_raw_pdf_inline and scan_outcome == 'passed'):
-                    raise PreviewForbiddenError('preview-raw-pdf-inline-forbidden')
-            elif fmt not in _SAFE_INLINE_STREAM_FORMATS:
-                raise PreviewForbiddenError('preview-inline-content-forbidden-for-format')
+        policy_eff = None
+        if not download and fmt == 'pdf':
+            policy_eff, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+
+        # Check source completeness (not inline preview window truncation) for full downloads (P1-17)
+        source_truncated = bool(doc.get('_source_truncated', rep.get('truncated', False)))
+        auth_ok, auth_reason = authorize_representation_access(
+            action='download' if download else 'raw_inline',
+            fmt=fmt,
+            scan_outcome=scan_outcome,
+            truncated=source_truncated if download else bool(rep.get('truncated', False)),
+            allowed_actions=actions,
+            allow_raw_pdf_inline=bool(policy_eff.allow_raw_pdf_inline) if policy_eff else False,
+        )
+        if not auth_ok:
+            raise PreviewForbiddenError(auth_reason or 'preview-content-forbidden')
+        if not download and fmt != 'pdf' and fmt not in _SAFE_INLINE_STREAM_FORMATS:
+            raise PreviewForbiddenError('preview-inline-content-forbidden-for-format')
 
         scope_id = str(row['scope_id'])
         gen = int(row['session_generation'])
@@ -1898,7 +2331,152 @@ class PreviewService:
             _on_close=_release_lease,
         )
 
-    # ── Paginated Sub-Resources (All Enforce render Permission) ──────────────
+    # ── Paginated Sub-Resources, Singleflight Window Rendering & Text Windows ─
+
+    def _render_pdf_window_singleflight(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        cache_key: str,
+        source_key: str,
+        source_version_token: str,
+        source_seq: int,
+        policy_version: int,
+        pdf_object_id: str,
+        pdf_sha256: str,
+        page_num: int,
+        total_pages: int,
+        window_size: int,
+        variant: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Render aligned page window `[w_start, w_end]` with map-only Singleflight coalescing."""
+        dpi = 48 if variant == 'thumb' else 144
+        w_sz = max(1, min(int(window_size or DEFAULT_RENDER_WINDOW_PAGES), 16))
+        w_start = ((page_num - 1) // w_sz) * w_sz + 1
+        w_end = min(total_pages, w_start + w_sz - 1)
+        render_profile = f'dpi={dpi}'
+        sf_key = (tenant_id, scope_id, cache_key, variant, w_start, w_end)
+
+        is_leader = False
+        with self._sf_lock:
+            flight = self._sf_flights.get(sf_key)
+            if flight is None:
+                flight = {'event': threading.Event(), 'error': None}
+                self._sf_flights[sf_key] = flight
+                is_leader = True
+
+        if not is_leader:
+            flight['event'].wait(timeout=45.0)
+            return self.derived.get_derived_page(
+                cache_key=cache_key, page_num=page_num, variant=variant,
+                tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+            )
+
+        try:
+            def _still_current() -> bool:
+                return self._is_source_version_current(
+                    tenant_id, scope_id, source_key, source_version_token, generation, expected_seq=source_seq
+                )
+
+            if self.keys.is_erased(tenant_id, scope_id, generation):
+                return None
+
+            import tempfile as _tf
+            job_id = 'pwin_' + uuid4().hex
+            rendered_pages: List[Tuple[int, bytes, Dict[str, Any]]] = []
+            if isinstance(self.worker, RemotePreviewWorkerClient):
+                stage_key = (tenant_id, scope_id, pdf_sha256)
+                stage_info = self._worker_stages.get(stage_key)
+                stage_id = str(stage_info['stage_id']) if (stage_info and time.time() < float(stage_info.get('expires_at', 0)) - 10) else None
+                tried_stage = bool(stage_id)
+                if stage_id:
+                    try:
+                        _, rendered_pages = self.worker.render_pdf_window(
+                            tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                            policy_version=policy_version, input_sha256=pdf_sha256,
+                            page_start=w_start, page_end=w_end, dpi=dpi, stage_id=stage_id,
+                        )
+                    except FileNotFoundError:
+                        self._worker_stages.pop(stage_key, None)
+                        stage_id = None
+                if not stage_id and (not tried_stage or not rendered_pages):
+                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_win_') as wtmp:
+                        tmp_pdf = Path(wtmp) / 'doc.pdf'
+                        self.derived.stream_verified_to_file(
+                            tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                            object_id=pdf_object_id, dest_path=tmp_pdf,
+                        )
+                        try:
+                            stg = self.worker.stage_pdf_stream(
+                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                policy_version=policy_version, input_sha256=pdf_sha256, file_path=tmp_pdf,
+                                session_generation=generation,
+                            )
+                            if not self.keys.is_erased(tenant_id, scope_id, generation):
+                                self._worker_stages[stage_key] = stg
+                                stage_id = str(stg['stage_id'])
+                            else:
+                                stage_id = None
+                        except Exception:
+                            stage_id = None
+                        try:
+                            _, rendered_pages = self.worker.render_pdf_window(
+                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                policy_version=policy_version, input_sha256=pdf_sha256,
+                                page_start=w_start, page_end=w_end, dpi=dpi,
+                                pdf_path=None if stage_id else tmp_pdf,
+                                stage_id=stage_id,
+                            )
+                        except FileNotFoundError:
+                            # LB routed render to a peer replica without the newly staged file: fall back once to direct upload (P1-11)
+                            self._worker_stages.pop(stage_key, None)
+                            _, rendered_pages = self.worker.render_pdf_window(
+                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                policy_version=policy_version, input_sha256=pdf_sha256,
+                                page_start=w_start, page_end=w_end, dpi=dpi,
+                                pdf_path=tmp_pdf,
+                                stage_id=None,
+                            )
+            elif hasattr(self.worker, 'render_pdf_window_from_file'):
+                with _tf.TemporaryDirectory(prefix='veronica_ctrl_win_') as wtmp:
+                    tmp_pdf = Path(wtmp) / 'doc.pdf'
+                    self.derived.stream_verified_to_file(
+                        tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                        object_id=pdf_object_id, dest_path=tmp_pdf,
+                    )
+                    ok, rendered_pages, err = self.worker.render_pdf_window_from_file(
+                        tenant_id=tenant_id, job_id=job_id, attempt=1, pdf_path=tmp_pdf,
+                        page_start=w_start, page_end=w_end, dpi=dpi,
+                    )
+                    if not ok:
+                        raise RuntimeError(err or 'window-render-failed')
+            else:
+                return None
+
+            for pno, png_bytes, pmeta in rendered_pages:
+                if not validate_png_bytes(png_bytes):
+                    raise PermissionError('window-render-invalid-png')
+                self.derived.put_derived_page(
+                    cache_key=cache_key, page_num=int(pno), variant=variant,
+                    tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                    source_key=source_key, source_version_token=source_version_token, source_seq=source_seq,
+                    render_profile=render_profile, mime_type='image/png', data=png_bytes,
+                    width=int(pmeta.get('width') or 0), height=int(pmeta.get('height') or 0),
+                    current_version_check=_still_current if source_seq > 0 else None,
+                )
+            return self.derived.get_derived_page(
+                cache_key=cache_key, page_num=page_num, variant=variant,
+                tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+            )
+        except Exception as exc:
+            flight['error'] = str(exc)[:120]
+            return None
+        finally:
+            with self._sf_lock:
+                self._sf_flights.pop(sf_key, None)
+            flight['event'].set()
 
     def get_page_resource(
         self,
@@ -1908,6 +2486,7 @@ class PreviewService:
         descriptor_id: str,
         page_index: int,
         prefer_text: bool = False,
+        thumb: bool = False,
     ) -> Tuple[str, bytes, Dict[str, Any]]:
         row, doc, _ = self._load_authorized_descriptor(
             tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
@@ -1918,29 +2497,345 @@ class PreviewService:
             raise PreviewForbiddenError('preview-office-fallback-forbidden-fail-closed')
         if page_index < 1:
             raise PreviewNotFoundError('preview-page-not-found')
+        total_pages = int((doc.get('representation') or {}).get('page_count') or 0)
+        if total_pages > 0 and page_index > total_pages:
+            raise PreviewNotFoundError('preview-page-not-found')
         cache_key = row['derived_cache_key']
         if not cache_key:
             raise PreviewNotFoundError('preview-pages-unavailable')
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        variant = 'text' if prefer_text else ('thumb' if thumb else 'full')
+
+        # 1. Fast O(1) lookup in per-page sealed derived_pages store
+        if not prefer_text:
+            dp = self.derived.get_derived_page(
+                cache_key=cache_key, page_num=page_index, variant=variant,
+                tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+            )
+            if dp is not None:
+                return str(dp['mime_type']), bytes(dp['data']), {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant}
+
+        # 2. Legacy whole-payload derived_cache lookup (backward compatible with small/mock workers)
         derived = self.derived.get_derived_payload(
             cache_key=cache_key,
             tenant_id=tenant_id,
-            scope_id=str(row['scope_id']),
-            generation=int(row['session_generation']),
+            scope_id=scope_id,
+            generation=gen,
         )
-        if not derived:
-            raise PreviewNotFoundError('preview-pages-expired')
-        if prefer_text:
+        if derived:
+            if prefer_text:
+                for tp in derived.get('text_pages') or []:
+                    if int(tp.get('page') or 0) == page_index:
+                        return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
+                raise PreviewNotFoundError('preview-page-text-not-found')
+            for pg in derived.get('rendered_pages') or []:
+                if int(pg.get('page') or 0) == page_index and pg.get('data_base64'):
+                    return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'etag': str(row['opaque_etag']), 'page': page_index}
+
+        # 3. On-demand Singleflight windowed render for large PDF / normalized Office PDF
+        pdf_obj_id = doc.get('_render_pdf_object_id') or (derived or {}).get('render_pdf_object_id')
+        pdf_sha = doc.get('_render_pdf_sha256') or (derived or {}).get('render_pdf_sha256') or doc.get('_raw_sha256')
+        if not prefer_text and isinstance(pdf_obj_id, str) and isinstance(pdf_sha, str) and total_pages > 0:
+            rendered = self._render_pdf_window_singleflight(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=gen,
+                cache_key=cache_key,
+                source_key=str(row['source_key']),
+                source_version_token=str(row['source_version_token']),
+                source_seq=int(doc.get('_source_seq') or 0),
+                policy_version=int(row['policy_version']),
+                pdf_object_id=pdf_obj_id,
+                pdf_sha256=pdf_sha,
+                page_num=page_index,
+                total_pages=total_pages,
+                window_size=int(doc.get('_pdf_window_size') or DEFAULT_RENDER_WINDOW_PAGES),
+                variant=variant,
+            )
+            if rendered is not None:
+                return str(rendered['mime_type']), bytes(rendered['data']), {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant}
+
+        if derived:
             for tp in derived.get('text_pages') or []:
                 if int(tp.get('page') or 0) == page_index:
                     return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
-            raise PreviewNotFoundError('preview-page-text-not-found')
-        for pg in derived.get('rendered_pages') or []:
-            if int(pg.get('page') or 0) == page_index and pg.get('data_base64'):
-                return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'etag': str(row['opaque_etag']), 'page': page_index}
-        for tp in derived.get('text_pages') or []:
-            if int(tp.get('page') or 0) == page_index:
-                return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
         raise PreviewNotFoundError('preview-page-not-found')
+
+    def get_text_window(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        mode: str = 'window',
+        offset: int = 0,
+        limit: int = 65536,
+    ) -> Dict[str, Any]:
+        """Return a strictly half-open `[start_byte, end_byte)` UTF-8 text slice from encrypted chunks."""
+        safe_mode = str(mode or 'window').strip().lower()
+        if safe_mode not in ('head', 'tail', 'window'):
+            raise PreviewContractError('preview-invalid-window-mode', safe_mode)
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
+        )
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        scan_reason = str(doc.get('_scan_reason') or '')
+        effective_scan = 'passed' if (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated' and scan_outcome != 'failed') else scan_outcome
+        ok, reason = authorize_representation_access(
+            action='text_window', fmt=fmt, scan_outcome=effective_scan,
+            truncated=bool(rep.get('truncated', False)), allowed_actions=doc.get('allowed_actions') or {},
+        )
+        if not ok:
+            raise PreviewForbiddenError(reason or 'preview-window-forbidden')
+
+        total = int(rep['byte_length'])
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        obj_id = str(row['chunk_object_id'])
+
+        def _read_slice(s: int, e: int) -> bytes:
+            return b''.join(
+                self.derived.read_verified_range(
+                    tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                    object_id=obj_id, start=s, end=e,
+                )
+            )
+
+        res = align_utf8_window_slice(_read_slice, total, offset=offset, limit=limit, mode=safe_mode)
+        res.update({
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'descriptor_id': descriptor_id,
+            'etag': str(row['opaque_etag']),
+            'structure_validated': doc.get('structure_validated'),
+        })
+        return res
+
+    def search_text(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+        query: str,
+        offset: int = 0,
+        case_sensitive: bool = True,
+        max_matches: int = 50,
+        scan_budget_bytes: int = 16 * 1024 * 1024,
+        time_budget_ms: int = 1500,
+    ) -> Dict[str, Any]:
+        """Bounded streaming literal search over encrypted chunks (sensitive query stays in POST body)."""
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='render'
+        )
+        rep = doc['representation']
+        fmt = str(rep['format'])
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        scan_reason = str(doc.get('_scan_reason') or '')
+        effective_scan = 'passed' if (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated' and scan_outcome != 'failed') else scan_outcome
+        ok, reason = authorize_representation_access(
+            action='search', fmt=fmt, scan_outcome=effective_scan,
+            truncated=bool(rep.get('truncated', False)), allowed_actions=doc.get('allowed_actions') or {},
+        )
+        if not ok:
+            raise PreviewForbiddenError(reason or 'preview-search-forbidden')
+
+        total = int(rep['byte_length'])
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        obj_id = str(row['chunk_object_id'])
+
+        def _iter_range(s: int, e: int) -> Iterator[bytes]:
+            return self.derived.read_verified_range(
+                tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                object_id=obj_id, start=s, end=e,
+            )
+
+        def _cancel_check() -> None:
+            if self.keys.is_erased(tenant_id, scope_id, gen):
+                raise PreviewForbiddenError('preview-scope-erased')
+
+        res = search_stream_literal(
+            _iter_range,
+            total,
+            query=query,
+            start_offset=offset,
+            case_sensitive=case_sensitive,
+            max_matches=max_matches,
+            scan_budget_bytes=scan_budget_bytes,
+            time_budget_ms=time_budget_ms,
+            cancel_check=_cancel_check,
+        )
+        res.update({
+            'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+            'descriptor_id': descriptor_id,
+            'etag': str(row['opaque_etag']),
+        })
+        return res
+
+    def get_edit_source(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Tuple[bytes, str, str]:
+        """Return full UTF-8 editable bytes (`<= edit_capability.max_edit_bytes`) only when authorized."""
+        row, doc, _ = self._load_authorized_descriptor(
+            tenant_id=tenant_id, principal_id=principal_id, descriptor_id=descriptor_id, action='read'
+        )
+        rep = doc['representation']
+        edit_cap = doc.get('edit_capability') or {}
+        if edit_cap.get('edit_mode') in (None, 'none', 'office_session'):
+            raise PreviewForbiddenError('preview-edit-source-not-editable')
+        ok, reason = authorize_representation_access(
+            action='edit_source', fmt=str(rep['format']), scan_outcome=str(doc.get('_scan_outcome') or 'unresolved'),
+            truncated=bool(doc.get('_source_truncated', rep.get('truncated', False))), allowed_actions=doc.get('allowed_actions') or {},
+        )
+        if not ok:
+            raise PreviewForbiddenError(reason or 'preview-edit-source-forbidden')
+        max_edit = int(edit_cap.get('max_edit_bytes') or 0)
+        total = int(rep['byte_length'])
+        if total > max_edit:
+            raise PreviewForbiddenError('preview-edit-source-exceeds-limit')
+        raw = self._read_descriptor_raw_bytes(
+            tenant_id=tenant_id, scope_id=str(row['scope_id']), generation=int(row['session_generation']),
+            object_id=str(row['chunk_object_id']), max_bytes=max_edit,
+        )
+        return raw, str(row['opaque_etag']), str(row['source_version_token'])
+
+    def _read_csv_with_checkpoints(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        source_key: str,
+        source_version_token: str,
+        source_seq: int,
+        object_id: str,
+        fmt: str,
+        total_bytes: int,
+        offset: int,
+        limit: int,
+    ) -> Dict[str, Any]:
+        """Serve deep CSV/TSV pages using scope-encrypted checkpoints persisted in `derived_cache`."""
+        cp_cache_key = self.derived.build_cache_key(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            session_generation=generation,
+            source_kind='csv_checkpoints',
+            immutable_source_version=source_version_token,
+            content_and_closure_digest=object_id,
+            converter_id=f'csv-cp-{fmt}',
+            converter_version='v1',
+            font_locale_profile='C.UTF-8',
+            output_spec='checkpoints',
+            policy_version=0,
+            auth_projection='csv',
+        )
+        cp_doc = self.derived.get_derived_payload(
+            cache_key=cp_cache_key,
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=generation,
+        )
+        headers_hint: List[str] = list(cp_doc.get('headers') or []) if isinstance(cp_doc, dict) else []
+        cp_map: Dict[int, int] = {}
+        if isinstance(cp_doc, dict) and isinstance(cp_doc.get('checkpoints'), list):
+            for item in cp_doc['checkpoints']:
+                if isinstance(item, dict):
+                    rn = item.get('record_number')
+                    bo = item.get('next_record_byte_offset')
+                    if type(rn) is int and type(bo) is int and rn > 0 and 0 < bo < total_bytes:
+                        cp_map[rn] = bo
+
+        def _iter_range(s: int, e: int) -> Iterator[bytes]:
+            return self.derived.read_verified_range(
+                tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                object_id=object_id, start=s, end=e,
+            )
+
+        delimiter = '\t' if fmt == 'tsv' else ','
+        target_rec = offset + 1  # data row `offset` lives at record index `offset + 1` (record 0 = headers)
+        overall_deadline = time.monotonic() + 3.0
+        dirty = False
+        result: Optional[Dict[str, Any]] = None
+
+        # Up to 4 bounded 16 MiB checkpoint-advancing hops per request (handles deep jumps cleanly)
+        for _ in range(4):
+            if self.keys.is_erased(tenant_id, scope_id, generation):
+                raise PreviewForbiddenError('preview-scope-erased')
+            # Pick highest known checkpoint with `record_number <= target_rec`
+            best_rec = 0
+            best_off = 0
+            if headers_hint:
+                for rn, bo in cp_map.items():
+                    if rn <= target_rec and rn > best_rec:
+                        best_rec = rn
+                        best_off = bo
+            rem_ms = max(250, int((overall_deadline - time.monotonic()) * 1000))
+            step = read_delimited_window_streaming(
+                _iter_range,
+                total_bytes,
+                delimiter=delimiter,
+                offset=offset,
+                limit=limit,
+                checkpoint_offset=best_off,
+                checkpoint_record=best_rec,
+                headers_hint=headers_hint if best_rec > 0 else None,
+                max_scan_bytes=16 * 1024 * 1024,
+                time_budget_ms=min(2000, rem_ms),
+            )
+            result = step
+            if not headers_hint and step.get('headers'):
+                headers_hint = list(step['headers'])
+                dirty = True
+            for cp in step.get('checkpoints') or []:
+                rn = cp.get('record_number')
+                bo = cp.get('next_record_byte_offset')
+                if type(rn) is int and type(bo) is int and rn > 0 and 0 < bo < total_bytes:
+                    if cp_map.get(rn) != bo:
+                        cp_map[rn] = bo
+                        dirty = True
+            # Stop once target rows are returned, EOF/error hit, budget exhausted, or no forward progress toward target_rec
+            progressed = any(best_rec < rn <= target_rec for rn in cp_map)
+            if step['rows'] or not step['has_more'] or step.get('record_too_large') or time.monotonic() >= overall_deadline or not progressed:
+                break
+
+        if dirty and headers_hint:
+            # Cap stored checkpoints to <= 4096 entries by thinning evenly if needed
+            sorted_cps = sorted(cp_map.items())
+            if len(sorted_cps) > 4096:
+                stride = max(2, len(sorted_cps) // 2048)
+                sorted_cps = sorted_cps[::stride] + ([sorted_cps[-1]] if sorted_cps[-1] not in sorted_cps[::stride] else [])
+            def _ver_chk() -> bool:
+                if source_seq <= 0:
+                    return not self.keys.is_erased(tenant_id, scope_id, generation)
+                return self._is_source_version_current(
+                    tenant_id, scope_id, source_key, source_version_token, generation, expected_seq=source_seq
+                )
+            self.derived.put_derived_payload(
+                cache_key=cp_cache_key,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=generation,
+                source_key=source_key,
+                source_version_token=source_version_token,
+                payload={
+                    'headers': headers_hint,
+                    'checkpoints': [{'record_number': r, 'next_record_byte_offset': o} for r, o in sorted_cps],
+                },
+                current_version_check=_ver_chk,
+            )
+
+        assert result is not None
+        # Do not expose internal raw byte-offset checkpoint table in public sheet API response
+        out = dict(result)
+        out.pop('checkpoints', None)
+        return out
 
     def get_sheet_resource(
         self,
@@ -1966,19 +2861,16 @@ class PreviewService:
         if fmt in ('csv', 'tsv'):
             if sheet_index != 0:
                 raise PreviewNotFoundError('preview-sheet-not-found')
-            raw = b''.join(
-                self.derived.read_verified_range(
-                    tenant_id=tenant_id,
-                    scope_id=str(row['scope_id']),
-                    generation=int(row['session_generation']),
-                    object_id=str(row['chunk_object_id']),
-                    start=0,
-                    end=max(0, int(doc['representation']['byte_length']) - 1),
-                )
-            ) if int(doc['representation']['byte_length']) > 0 else b''
-            return parse_delimited_table(
-                raw.decode('utf-8-sig', errors='replace'),
-                delimiter='\t' if fmt == 'tsv' else ',',
+            return self._read_csv_with_checkpoints(
+                tenant_id=tenant_id,
+                scope_id=str(row['scope_id']),
+                generation=int(row['session_generation']),
+                source_key=str(row['source_key']),
+                source_version_token=str(row['source_version_token']),
+                source_seq=int(doc.get('_source_seq') or 0),
+                object_id=str(row['chunk_object_id']),
+                fmt=fmt,
+                total_bytes=int(doc['representation']['byte_length']),
                 offset=safe_offset,
                 limit=safe_limit,
             )
@@ -2047,12 +2939,15 @@ class PreviewService:
         return count
 
     def _invalidate_source_state(self, tenant_id: str, scope_id: str, source_key: str, *, new_version_token: str) -> None:
+        # Advance persistent source_versions FIRST so any concurrent stale writer fails its version check (P1-05)
+        self._record_source_version(tenant_id, scope_id, source_key, new_version_token)
         self._revoke_source_leases(tenant_id, scope_id, source_key)
         cancelled_jobs = self.derived.cancel_for_source(tenant_id, scope_id, source_key)
         if cancelled_jobs:
             self._propagate_worker_cancel(tenant_id, cancelled_jobs)
         self.derived.invalidate_scope_source(tenant_id=tenant_id, scope_id=scope_id, source_key=source_key)
-        self._record_source_version(tenant_id, scope_id, source_key, new_version_token)
+        # Also invalidate any normalized PDF derived object for large Office sources (P1-08)
+        self.derived.invalidate_scope_source(tenant_id=tenant_id, scope_id=scope_id, source_key=f'{source_key}:normalized_pdf')
         with self._lock:
             with self._db:
                 self._db.execute(
@@ -2268,7 +3163,7 @@ class PreviewService:
             raise PreviewMethodNotAllowedError('preview-immutable-delivery-cannot-overwrite-in-place')
         if req.save_mode == 'save_as_new_revision' and source.kind != 'delivery_revision':
             raise PreviewMethodNotAllowedError('preview-save-as-new-revision-requires-delivery-source')
-        if rep.get('truncated'):
+        if doc.get('_source_truncated', rep.get('truncated')):
             raise PreviewPreconditionFailedError('preview-cannot-write-truncated-content', status_code=409)
         if DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none') == 'none' or edit_cap.get('edit_mode') == 'none':
             raise PreviewMethodNotAllowedError('preview-format-readonly')
@@ -2282,11 +3177,11 @@ class PreviewService:
         data = req.content_utf8.encode('utf-8')
         effective_edit_cap = min(policy.max_edit_bytes, int(edit_cap.get('max_edit_bytes') or policy.max_edit_bytes))
         if req.save_mode == 'in_place_overwrite' and source.kind == 'sandbox_file':
-            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_EDIT_BYTES)
         if req.save_mode == 'save_as_new_revision':
-            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+            effective_edit_cap = min(effective_edit_cap, DELIVERY_MAX_BYTES)
         if req.save_mode == 'save_as_copy' and req.target_source and req.target_source.kind == 'sandbox_file':
-            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_FILE_WRITE_BYTES)
+            effective_edit_cap = min(effective_edit_cap, SANDBOX_MAX_EDIT_BYTES)
         if len(data) > effective_edit_cap:
             raise PreviewContractError('preview-edit-exceeds-policy-limit')
 
@@ -2854,7 +3749,7 @@ class PreviewService:
             raise PreviewMethodNotAllowedError('preview-immutable-delivery-cannot-overwrite-in-place')
         if save_mode == 'save_as_new_revision' and source.kind != 'delivery_revision':
             raise PreviewMethodNotAllowedError('preview-save-as-new-revision-requires-delivery-source')
-        if rep.get('truncated'):
+        if doc.get('_source_truncated', rep.get('truncated')):
             raise PreviewPreconditionFailedError('preview-cannot-write-truncated-content', status_code=409)
         if allow_native_patch:
             if patch_cap is None:
@@ -2869,6 +3764,14 @@ class PreviewService:
 
         policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=app_id)
         max_bytes = min(policy.max_file_bytes, MAX_OFFICE_CALLBACK_BYTES)
+        if allow_native_patch:
+            max_bytes = min(max_bytes, OfficePatchLimits().max_output_bytes)
+        if save_mode == 'in_place_overwrite' and source.kind == 'sandbox_file':
+            max_bytes = min(max_bytes, SANDBOX_MAX_EDIT_BYTES)
+        elif save_mode == 'save_as_new_revision':
+            max_bytes = min(max_bytes, DELIVERY_MAX_BYTES)
+        elif save_mode == 'save_as_copy' and source.kind == 'sandbox_file':
+            max_bytes = min(max_bytes, SANDBOX_MAX_EDIT_BYTES)
         if len(raw_bytes) > max_bytes:
             raise PreviewContractError('office-write-exceeds-policy-limit')
 

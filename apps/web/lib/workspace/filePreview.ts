@@ -1,8 +1,10 @@
 export type FilePreviewKind = 'code' | 'markdown' | 'html' | 'csv' | 'image' | 'svg' | 'pdf' | 'binary';
 
-/** Matches Veronica backend MAX_FILE_WRITE_BYTES (44 KiB) to stay under HTTP 64 KiB cap. */
+/** Matches Veronica backend MAX_FILE_WRITE_BYTES (44 KiB) for legacy single-request HTTP upload. */
 export const MAX_EDITABLE_FILE_BYTES = 44 * 1024;
-/** Matches Veronica backend MAX_PREVIEW_FILE_READ_BYTES (1 MiB). */
+/** Matches Veronica backend MAX_CHUNKED_FILE_WRITE_BYTES (4 MiB) for transactional chunked preview edits. */
+export const MAX_CHUNKED_EDITABLE_FILE_BYTES = 4 * 1024 * 1024;
+/** Matches Veronica backend MAX_PREVIEW_FILE_READ_BYTES (1 MiB) for single-call preview read. */
 export const MAX_BINARY_PREVIEW_BYTES = 1024 * 1024;
 
 const RASTER_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'ico']);

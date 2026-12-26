@@ -27,6 +27,8 @@ def snapshot(path, execute):
     expected = None
     while True:
         req = dict(operation='read', path=path, offset=len(data), limit=96 * 1024, binary=True)
+        if expected is not None:
+            req['skip_sha256'] = True
         try:
             page = execute_file_op(req, execute, ledger=None, session=None, call_id='')
             if not page['ok']:
@@ -39,16 +41,20 @@ def snapshot(path, execute):
             if reason == 'source-changed' or (expected is not None and lost_source):
                 raise ValueError('source_changed') from None
             raise
-        version = (page['sha256'], page['total_size'], page['source_version'])
         if expected is None:
-            expected = version
-        if version != expected or not 0 <= version[1] <= MAX_BYTES:
+            expected = (page['sha256'], page['total_size'], page['source_version'])
+        else:
+            if page['total_size'] != expected[1] or page['source_version'] != expected[2]:
+                raise ValueError('source_changed')
+            if page.get('sha256') and page['sha256'] != expected[0]:
+                raise ValueError('source_changed')
+        if not 0 <= expected[1] <= MAX_BYTES:
             raise ValueError('source_changed')
         raw = base64.b64decode(page['content_base64'], validate=True)
         if len(raw) > req['limit'] or (not raw and not page['eof']):
             raise ValueError('source_changed')
         data.extend(raw)
-        if len(data) > version[1] or len(data) != page['next_offset']:
+        if len(data) > expected[1] or len(data) != page['next_offset']:
             raise ValueError('source_changed')
         if page['eof']:
             break
@@ -88,6 +94,35 @@ class ArtifactBlobs:
         if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
             raise PermissionError('blob-mismatch')
         return data
+
+    def open_blob_stream(self, revision, size, digest, *, chunk_size=256 * 1024):
+        """Stream-read an immutable delivery blob verifying exact size and SHA-256 at EOF."""
+        path = self._path(revision)
+
+        def _gen():
+            hasher = hashlib.sha256()
+            seen = 0
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+                with os.fdopen(fd, 'rb') as handle:
+                    info = os.fstat(fd)
+                    if not stat.S_ISREG(info.st_mode) or info.st_size != size or size > MAX_BYTES:
+                        raise PermissionError('blob-mismatch')
+                    while True:
+                        piece = handle.read(chunk_size)
+                        if not piece:
+                            break
+                        seen += len(piece)
+                        if seen > size:
+                            raise PermissionError('blob-mismatch')
+                        hasher.update(piece)
+                        yield piece
+            except OSError:
+                raise PermissionError('delivery-unavailable') from None
+            if seen != size or hasher.hexdigest() != digest:
+                raise PermissionError('blob-mismatch')
+
+        return _gen()
 
     def delete(self, revision):
         self._path(revision).unlink(missing_ok=True)

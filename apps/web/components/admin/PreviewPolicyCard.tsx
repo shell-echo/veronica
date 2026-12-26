@@ -358,12 +358,12 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                 <Input
                   type="number"
                   min={1}
-                  max={512}
+                  max={4096}
                   disabled={!effectiveCanManage}
                   value={Math.max(1, Math.round(draft.max_file_bytes / (1024 * 1024)))}
                   onChange={(e) =>
                     setDraft((p) =>
-                      p ? { ...p, max_file_bytes: Math.max(1, Math.min(512, Number(e.target.value) || 1)) * 1024 * 1024 } : p,
+                      p ? { ...p, max_file_bytes: Math.max(1, Math.min(4096, Number(e.target.value) || 1)) * 1024 * 1024 } : p,
                     )
                   }
                   className="h-8 font-mono text-xs"
@@ -392,12 +392,12 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                 <Input
                   type="number"
                   min={1}
-                  max={500}
+                  max={5000}
                   disabled={!effectiveCanManage}
                   value={draft.max_pages}
                   onChange={(e) =>
                     setDraft((p) =>
-                      p ? { ...p, max_pages: Math.max(1, Math.min(500, Number(e.target.value) || 1)) } : p,
+                      p ? { ...p, max_pages: Math.max(1, Math.min(5000, Number(e.target.value) || 1)) } : p,
                     )
                   }
                   className="h-8 font-mono text-xs"

@@ -790,6 +790,43 @@ class PreviewService:
                     'DELETE FROM preview_office_sessions WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
                 )
+                # P0-04 #1: Purge preview_share_access_logs directly inside PreviewService before WAL
+                # checkpoint so startup erasure replay cleans logs even before PreviewShareService inits.
+                has_share_logs = (
+                    self._pg_conn is not None
+                    or self._db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preview_share_access_logs'"
+                    ).fetchone()
+                    is not None
+                )
+                if has_share_logs:
+                    if scope_id.startswith('share:'):
+                        sid = scope_id[len('share:'):]
+                        self._db.execute(
+                            'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND (share_id = ? OR (share_scope_id = ? AND generation <= ?))',
+                            (tenant_id, sid, scope_id, int(erased_generation)),
+                        )
+                    elif scope_id.startswith('session:'):
+                        origin_sid = scope_id[len('session:'):]
+                        has_share_grants = (
+                            self._pg_conn is not None
+                            or self._db.execute(
+                                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'preview_share_grants'"
+                            ).fetchone()
+                            is not None
+                        )
+                        if has_share_grants:
+                            self._db.execute(
+                                """
+                                DELETE FROM preview_share_access_logs
+                                WHERE tenant_id = ?
+                                  AND share_id IN (
+                                      SELECT share_id FROM preview_share_grants
+                                      WHERE tenant_id = ? AND session_id = ?
+                                  )
+                                """,
+                                (tenant_id, tenant_id, origin_sid),
+                            )
             # BP03R2: Purge encrypted annotation rows before WAL checkpoint; any failure keeps cleanup_pending
             self.annotations.purge_scope(tenant_id, scope_id, erased_generation)
             if self._pg_conn is None:

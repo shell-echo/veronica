@@ -62,6 +62,8 @@ export interface IsolatedPreviewProps {
   transparentCanvas?: boolean;
   /** Render image-style transparency checkerboard inside the sandboxed SVG canvas. */
   checkerboard?: boolean;
+  /** When true, explicitly deny fullscreen inside embedded HTML/SVG iframes (P1-11). */
+  enforcedWatermark?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export function IsolatedPreview({
   scopeKey = '',
   transparentCanvas = false,
   checkerboard = false,
+  enforcedWatermark = false,
 }: IsolatedPreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [frameSrc, setFrameSrc] = useState('');
@@ -216,6 +219,7 @@ export function IsolatedPreview({
           title={title}
           sandbox=""
           referrerPolicy="no-referrer"
+          allow={enforcedWatermark ? "fullscreen 'none'" : undefined}
           srcDoc={safe}
           className={transparentCanvas ? 'min-h-0 w-full flex-1 border-0 bg-transparent' : 'min-h-0 w-full flex-1 border-0 bg-white'}
         />
@@ -227,6 +231,7 @@ export function IsolatedPreview({
           title={title}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
+          allow={enforcedWatermark ? "fullscreen 'none'" : undefined}
           {...({ credentialless: true } as Record<string, unknown>)}
           src={frameSrc}
           className={

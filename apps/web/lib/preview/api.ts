@@ -794,18 +794,17 @@ export async function patchDocumentAnnotation(
 export async function deleteDocumentAnnotation(
   descriptorId: string,
   annotationId: string,
-  options?: { expectedVersion?: number; csrfToken?: string },
+  options: { expectedVersion: number; csrfToken?: string },
 ) {
-  const qs =
-    options?.expectedVersion !== undefined
-      ? `?expected_version=${encodeURIComponent(String(options.expectedVersion))}`
-      : '';
+  const qs = `?expected_version=${encodeURIComponent(String(options.expectedVersion))}`;
   return apiJson<{ ok: boolean; deleted: boolean; annotation_id: string }>(
     `/api/tenant/preview/descriptors/${encodeURIComponent(descriptorId)}/annotations/${encodeURIComponent(annotationId)}${qs}`,
     {
       method: 'DELETE',
-      csrfToken: options?.csrfToken,
-      body: options?.expectedVersion !== undefined ? { expected_version: options.expectedVersion } : undefined,
+      csrfToken: options.csrfToken,
+      body: { expected_version: options.expectedVersion },
     },
   );
 }
+
+export const deletePreviewAnnotation = deleteDocumentAnnotation;

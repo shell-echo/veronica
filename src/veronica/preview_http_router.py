@@ -671,6 +671,12 @@ def dispatch_preview_http_request(
                         raw_q = (qs.get('expected_version') or [''])[0].strip()
                         if raw_q:
                             exp_ver = int(raw_q)
+                    if exp_ver is None:
+                        im_hdr = (_header_get(headers, 'If-Match') or '').strip()
+                        if im_hdr and not im_hdr.startswith(('W/', 'w/')):
+                            cleaned_im = im_hdr.strip('"').strip()
+                            if cleaned_im.isdigit():
+                                exp_ver = int(cleaned_im)
                     deleted = svc.delete_annotation(
                         tenant_id=target_tenant,
                         principal_id=caller_principal,
@@ -975,20 +981,21 @@ def dispatch_public_share_http_request(
         or ''
     ).strip() or None
 
-    # P1-09: Verify HMAC-signed visitor context header whenever supplied (fail closed on tampered IP)
-    verified_client_ip = raw_client_ip
-    if visitor_sig is not None:
+    # P1-09 #1: Fail closed — NEVER trust raw X-Veronica-Visitor-Client-Ip unless
+    # X-Veronica-Share-Visitor-Sig is present AND verified against a configured HMAC secret.
+    verified_client_ip = 'unverified'
+    if raw_client_ip and visitor_sig is not None:
         hmac_secret = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
         if not hmac_secret:
             auth_verifier = getattr(runtime, 'interservice_auth', None)
             hmac_secret = str(getattr(auth_verifier, '_shared_secret', '') or '').strip()
-        if hmac_secret:
+        if len(hmac_secret) >= 16:
             canonical_vctx = (
-                f'v1|{visitor_tenant or ""}|{visitor_principal or ""}|{visitor_session_id or ""}|{raw_client_ip or ""}'
+                f'v1|{visitor_tenant or ""}|{visitor_principal or ""}|{visitor_session_id or ""}|{raw_client_ip}'
             ).encode('utf-8')
             expected_sig = hmac.new(hmac_secret.encode('utf-8'), canonical_vctx, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(visitor_sig.lower(), expected_sig):
-                verified_client_ip = 'unverified'
+            if hmac.compare_digest(visitor_sig.lower(), expected_sig):
+                verified_client_ip = raw_client_ip
 
     try:
         if (_header_get(headers, 'X-Veronica-Share-Access') or '').strip() != 'public':

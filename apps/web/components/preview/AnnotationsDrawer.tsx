@@ -97,14 +97,18 @@ export function AnnotationsDrawer({
   const [editDraft, setEditDraft] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const reqSeqRef = useRef(0);
+  // P1-06: Monotonic generation & active descriptor guard prevents stale async callbacks overwriting state
+  const reqGenRef = useRef(0);
+  const activeDescRef = useRef(descriptorId);
+  activeDescRef.current = descriptorId;
 
   const loadAnnotations = useCallback(async () => {
-    const mySeq = ++reqSeqRef.current;
+    const myGen = ++reqGenRef.current;
+    const targetDescId = descriptorId;
     setLoading(true);
     setError(null);
-    const res = await listDocumentAnnotations(descriptorId);
-    if (reqSeqRef.current !== mySeq) return;
+    const res = await listDocumentAnnotations(targetDescId);
+    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
     setLoading(false);
     if (!res.ok) {
       setError(res.error || `HTTP ${res.status}`);
@@ -116,10 +120,21 @@ export function AnnotationsDrawer({
   }, [descriptorId, onOpenCountChange]);
 
   useEffect(() => {
+    // Immediately clear previous document's items & drafts before loading next descriptor
+    reqGenRef.current += 1;
+    setItems([]);
+    setError(null);
+    setBody('');
     setAnchorKind(defaultAnchorKindForFormat(format));
     setAnchorValue('');
     setEditingId(null);
+    setEditDraft('');
+    setBusyId(null);
+    setSubmitting(false);
     void loadAnnotations();
+    return () => {
+      reqGenRef.current += 1;
+    };
   }, [descriptorId, format, loadAnnotations]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -138,13 +153,16 @@ export function AnnotationsDrawer({
       anchor.cell = v.toUpperCase().slice(0, 24);
     }
 
+    const myGen = reqGenRef.current;
+    const targetDescId = descriptorId;
     setSubmitting(true);
     setError(null);
     const res = await createDocumentAnnotation(
-      descriptorId,
+      targetDescId,
       { anchor_kind: anchorKind, anchor, body: trimmed },
       { csrfToken },
     );
+    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
     setSubmitting(false);
     if (!res.ok) {
       setError(
@@ -164,15 +182,18 @@ export function AnnotationsDrawer({
 
   const handleToggleResolve = async (ann: DocumentAnnotationRecord) => {
     if (busyId) return;
+    const myGen = reqGenRef.current;
+    const targetDescId = descriptorId;
     const nextState = ann.state === 'open' ? 'resolved' : 'open';
     setBusyId(ann.annotation_id);
     setError(null);
     const res = await patchDocumentAnnotation(
-      descriptorId,
+      targetDescId,
       ann.annotation_id,
       { expected_version: ann.version, state: nextState },
       { csrfToken },
     );
+    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
     setBusyId(null);
     if (!res.ok) {
       if (res.status === 409) {
@@ -189,14 +210,17 @@ export function AnnotationsDrawer({
   const handleSaveEdit = async (ann: DocumentAnnotationRecord) => {
     const trimmed = editDraft.trim();
     if (!trimmed || busyId) return;
+    const myGen = reqGenRef.current;
+    const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
     setError(null);
     const res = await patchDocumentAnnotation(
-      descriptorId,
+      targetDescId,
       ann.annotation_id,
       { expected_version: ann.version, body: trimmed },
       { csrfToken },
     );
+    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
     setBusyId(null);
     if (!res.ok) {
       if (res.status === 403) {
@@ -218,12 +242,15 @@ export function AnnotationsDrawer({
 
   const handleDelete = async (ann: DocumentAnnotationRecord) => {
     if (busyId) return;
+    const myGen = reqGenRef.current;
+    const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
     setError(null);
-    const res = await deleteDocumentAnnotation(descriptorId, ann.annotation_id, {
+    const res = await deleteDocumentAnnotation(targetDescId, ann.annotation_id, {
       expectedVersion: ann.version,
       csrfToken,
     });
+    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
     setBusyId(null);
     if (!res.ok) {
       if (res.status === 403) {

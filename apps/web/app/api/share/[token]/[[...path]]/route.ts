@@ -112,9 +112,13 @@ function checkRateLimit(bucketKey: string, limit: number): boolean {
 }
 
 function clientIpFromRequest(request: Request): string {
+  // P1-09 #1: Only trust proxy forwarding headers when explicitly opted in via VERONICA_TRUST_PROXY_HEADERS=1
+  if (process.env.VERONICA_TRUST_PROXY_HEADERS !== '1') {
+    return 'unverified';
+  }
   const xff = request.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0].trim() || 'unknown';
-  return request.headers.get('x-real-ip')?.trim() || 'local';
+  if (xff) return xff.split(',')[0].trim() || 'unverified';
+  return request.headers.get('x-real-ip')?.trim() || 'unverified';
 }
 
 function getUnlockSecret(): Buffer | null {

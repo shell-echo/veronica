@@ -286,7 +286,13 @@ class Wave2BWatermarkTest(unittest.TestCase):
             rt,
             method='GET',
             path=f'/v1/public/shares/{tok}',
-            headers={'X-Veronica-Share-Access': 'public', 'X-Veronica-Visitor-Client-Ip': '203.0.113.10'},
+            headers={
+                'X-Veronica-Share-Access': 'public',
+                'X-Veronica-Visitor-Client-Ip': '203.0.113.10',
+                'X-Veronica-Share-Visitor-Sig': _sign_visitor_ctx(
+                    rt.interservice_auth._shared_secret, client_ip='203.0.113.10'
+                ),
+            },
             raw_body=b'',
         )
         assert res_sh is not None
@@ -533,15 +539,186 @@ class Wave2BShareAuditAndAnomalyTest(unittest.TestCase):
         )
         assert r_bad is not None and r_bad.status_code == 200
 
+        # P1-09 #1: Missing X-Veronica-Share-Visitor-Sig MUST also force 'unverified' (never trust raw IP header!)
+        r_missing_sig = dispatch_public_share_http_request(
+            rt,
+            method='GET',
+            path=f'/v1/public/shares/{tok}',
+            headers={
+                'X-Veronica-Share-Access': 'public',
+                'X-Veronica-Visitor-Client-Ip': '198.51.100.88',
+            },
+            raw_body=b'',
+        )
+        assert r_missing_sig is not None and r_missing_sig.status_code == 200
+
+        # Missing HMAC secret on runtime -> MUST also force 'unverified'
+        rt_no_secret = _DummyRuntime(self.svc, self.share_svc, rbac_policy=self.rbac, shared_secret='')
+        r_no_secret = dispatch_public_share_http_request(
+            rt_no_secret,
+            method='GET',
+            path=f'/v1/public/shares/{tok}',
+            headers={
+                'X-Veronica-Share-Access': 'public',
+                'X-Veronica-Visitor-Client-Ip': '198.51.100.99',
+                'X-Veronica-Share-Visitor-Sig': good_sig,
+            },
+            raw_body=b'',
+        )
+        assert r_no_secret is not None and r_no_secret.status_code == 200
+
         logs = self.share_svc.get_share_access_logs(
             tenant_id='t1', share_id=share_id, principal_id='owner-alice'
         )
         expected_real_hash = self.share_svc._hash_client_ip('t1', share_id, '198.51.100.77')
         expected_unverified_hash = self.share_svc._hash_client_ip('t1', share_id, 'unverified')
+        spoofed_88_hash = self.share_svc._hash_client_ip('t1', share_id, '198.51.100.88')
+        spoofed_99_hash = self.share_svc._hash_client_ip('t1', share_id, '198.51.100.99')
         seen_hashes = [it['client_ip_hash'] for it in logs['items']]
         self.assertIn(expected_real_hash, seen_hashes)
-        self.assertIn(expected_unverified_hash, seen_hashes)
+        self.assertEqual(seen_hashes.count(expected_unverified_hash), 3)
+        self.assertNotIn(spoofed_88_hash, seen_hashes)
+        self.assertNotIn(spoofed_99_hash, seen_hashes)
         self.assertNotEqual(expected_real_hash, expected_unverified_hash)
+
+    def test_startup_replay_purges_share_logs_before_share_service_init(self) -> None:
+        """P0-04 #1: Startup erasure replay in PreviewService purges preview_share_access_logs even before PreviewShareService is created."""
+        created = self._create_public_share(session_id='s-replay')
+        tok = created['share_token']
+        share_id = created['share_id']
+        self.share_svc.get_public_share_view(token=tok, client_ip='203.0.113.42', user_agent='PreCrashUA')
+        self.assertEqual(
+            int(
+                self.svc._db.execute(
+                    'SELECT COUNT(*) FROM preview_share_access_logs WHERE share_id = ?', (share_id,)
+                ).fetchone()[0]
+            ),
+            1,
+        )
+
+        # Simulate a pending erasure disposition recorded for the origin session BEFORE crash/restart
+        # (key marked erased with cleanup_pending obligation while share access logs still existed)
+        now = time.time()
+        with self.svc._lock:
+            with self.svc.keys._conn:
+                self.svc.keys._conn.execute(
+                    """
+                    INSERT INTO session_generations
+                        (tenant_id, scope_id, current_generation, erasure_state, erased_below_generation, last_reason, updated_at)
+                    VALUES ('t1', 'session:s-replay', 2, 'cleanup_pending', 1, 'crash-recovery', ?)
+                    ON CONFLICT (tenant_id, scope_id) DO UPDATE SET
+                        current_generation = 2, erasure_state = 'cleanup_pending', erased_below_generation = 1
+                    """,
+                    (now,),
+                )
+                self.svc.keys._conn.execute(
+                    """
+                    INSERT INTO erasure_obligations
+                        (obligation_id, tenant_id, scope_id, erased_generation, state, attempts, last_error, reason, created_at, updated_at)
+                    VALUES ('obl_replay_1', 't1', 'session:s-replay', 1, 'cleanup_pending', 1, 'crash', 'crash-recovery', ?, ?)
+                    """,
+                    (now, now),
+                )
+
+        # Close and reopen ONLY PreviewService (do NOT instantiate PreviewShareService!)
+        self.svc.close()
+        restarted_svc = PreviewService(self.data_dir)
+        self.svc = restarted_svc
+        remaining = int(
+            restarted_svc._db.execute(
+                'SELECT COUNT(*) FROM preview_share_access_logs WHERE share_id = ?', (share_id,)
+            ).fetchone()[0]
+        )
+        self.assertEqual(remaining, 0)
+
+    def test_origin_session_erasure_blocks_identifiable_audit_inserts_even_on_expired_share(self) -> None:
+        """P0-04 #2: When origin session is erased, even expired/denied hits NEVER insert visitor PII into preview_share_access_logs."""
+        created = self._create_public_share(session_id='s-origin-erased', ttl=60)
+        tok = created['share_token']
+        share_id = created['share_id']
+
+        # Force share into expired state AND erase origin session directly in keys (without cascading grant state yet)
+        with self.svc._lock:
+            with self.svc._db:
+                self.svc._db.execute(
+                    "UPDATE preview_share_grants SET state = 'expired', expires_at = ? WHERE share_id = ?",
+                    (time.time() - 10.0, share_id),
+                )
+        self.svc.keys.erase_scope('t1', 'session:s-origin-erased', reason='origin-erased')
+
+        with self.assertRaises(PreviewNotFoundError):
+            self.share_svc.get_public_share_view(
+                token=tok, client_ip='203.0.113.123', user_agent='ShouldNotBeLogged/1.0'
+            )
+
+        # Zero rows in preview_share_access_logs, and revoked_hit_count incremented!
+        log_cnt = int(
+            self.svc._db.execute(
+                'SELECT COUNT(*) FROM preview_share_access_logs WHERE share_id = ?', (share_id,)
+            ).fetchone()[0]
+        )
+        self.assertEqual(log_cnt, 0)
+        ctr = self.svc._db.execute(
+            'SELECT revoked_hit_count FROM preview_share_erased_counters WHERE tenant_id = ? AND share_id = ?',
+            ('t1', share_id),
+        ).fetchone()
+        self.assertIsNotNone(ctr)
+        self.assertGreaterEqual(int(ctr['revoked_hit_count']), 1)
+
+    def test_pg_mode_shared_audit_salt_consistent_across_replicas(self) -> None:
+        """P1-09 #2: Multi-replica PostgreSQL mode converges on one shared DB salt without replica-local files."""
+        import os
+        import sqlite3
+
+        shared_db = sqlite3.connect(':memory:', check_same_thread=False)
+        shared_db.row_factory = sqlite3.Row
+        shared_db.execute(
+            """
+            CREATE TABLE preview_share_runtime_config (
+                config_key TEXT PRIMARY KEY,
+                config_value BLOB NOT NULL,
+                created_at REAL NOT NULL
+            )
+            """
+        )
+
+        # Temporarily clear env vars that could override salt derivation
+        saved_salt = os.environ.pop('VERONICA_SHARE_AUDIT_SALT', None)
+        saved_inter = os.environ.pop('VERONICA_INTERSERVICE_SECRET', None)
+        try:
+            with tempfile.TemporaryDirectory() as d1, tempfile.TemporaryDirectory() as d2:
+                # Build two fake replica preview services sharing `shared_db` with `_pg_conn` non-None
+                class _StubKeys:
+                    def add_cleanup_hook(self, _fn):
+                        pass
+
+                class _ReplicaPreview:
+                    def __init__(self, root: Path):
+                        self._pg_conn = object()
+                        self._lock = self_lock
+                        self._db = shared_db
+                        self._root = root
+                        self.keys = _StubKeys()
+
+                import threading
+                self_lock = threading.RLock()
+                r1 = PreviewShareService(_ReplicaPreview(Path(d1)))  # type: ignore[arg-type]
+                r2 = PreviewShareService(_ReplicaPreview(Path(d2)))  # type: ignore[arg-type]
+
+                self.assertEqual(r1._audit_salt, r2._audit_salt)
+                self.assertEqual(
+                    r1._hash_client_ip('t1', 'shr_1', '198.51.100.5'),
+                    r2._hash_client_ip('t1', 'shr_1', '198.51.100.5'),
+                )
+                # Verify neither replica created a replica-local `.share_audit_salt` file
+                self.assertFalse((Path(d1) / '.share_audit_salt').exists())
+                self.assertFalse((Path(d2) / '.share_audit_salt').exists())
+        finally:
+            shared_db.close()
+            if saved_salt is not None:
+                os.environ['VERONICA_SHARE_AUDIT_SALT'] = saved_salt
+            if saved_inter is not None:
+                os.environ['VERONICA_INTERSERVICE_SECRET'] = saved_inter
 
     def test_bp03r2_erasure_purges_logs_and_post_revoke_hits_only_increment_counters(self) -> None:
         created = self._create_public_share(session_id='s-erase')
@@ -685,6 +862,18 @@ class Wave2BEncryptedAnnotationsTest(unittest.TestCase):
                 principal_id='bob',
                 descriptor_id=desc_bob['descriptor_id'],
                 annotation_id=ann_id,
+                expected_version=1,
+                is_admin=False,
+            )
+
+        # P1-07: DELETE without expected_version MUST fail closed with 428 Precondition Required
+        with self.assertRaises(AnnotationPreconditionRequiredError):
+            self.svc.delete_annotation(
+                tenant_id='t1',
+                principal_id='alice',
+                descriptor_id=desc_alice['descriptor_id'],
+                annotation_id=ann_id,
+                expected_version=None,
                 is_admin=False,
             )
 
@@ -759,6 +948,20 @@ class Wave2BEncryptedAnnotationsTest(unittest.TestCase):
 
         # Admin resolves own descriptor on v2 and deletes Alice's annotation via HTTP DELETE
         desc_admin_v2 = self._resolve_for('admin-user')
+        # Missing expected_version -> 428 Precondition Required (P1-07)
+        r_del_428 = dispatch_preview_http_request(
+            self.rt,
+            method='DELETE',
+            path=f'/v1/tenants/t1/preview/descriptors/{desc_admin_v2["descriptor_id"]}/annotations/{http_ann["annotation_id"]}',
+            headers={},
+            raw_body=b'',
+            caller_tenant='t1',
+            caller_principal='admin-user',
+        )
+        assert r_del_428 is not None
+        self.assertEqual(r_del_428.status_code, 428)
+
+        # Stale expected_version -> 409 Conflict
         r_del_conflict = dispatch_preview_http_request(
             self.rt,
             method='DELETE',
@@ -771,11 +974,12 @@ class Wave2BEncryptedAnnotationsTest(unittest.TestCase):
         assert r_del_conflict is not None
         self.assertEqual(r_del_conflict.status_code, 409)
 
+        # Valid If-Match header ("1") -> 200 OK
         r_del_ok = dispatch_preview_http_request(
             self.rt,
             method='DELETE',
-            path=f'/v1/tenants/t1/preview/descriptors/{desc_admin_v2["descriptor_id"]}/annotations/{http_ann["annotation_id"]}?expected_version=1',
-            headers={},
+            path=f'/v1/tenants/t1/preview/descriptors/{desc_admin_v2["descriptor_id"]}/annotations/{http_ann["annotation_id"]}',
+            headers={'If-Match': '"1"'},
             raw_body=b'',
             caller_tenant='t1',
             caller_principal='admin-user',

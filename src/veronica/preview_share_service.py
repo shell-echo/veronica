@@ -237,6 +237,30 @@ class PreviewShareService:
         env_inter = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
         if len(env_inter) >= 16:
             return hashlib.sha256(b'veronica-share-audit-salt-v1|' + env_inter.encode('utf-8')).digest()
+        # P1-09 #2: In multi-replica PostgreSQL mode, NEVER fall back to replica-local file or random salt!
+        # Atomically converge all replicas on a single shared salt stored in PostgreSQL.
+        if self._preview._pg_conn is not None:
+            candidate = secrets.token_bytes(32)
+            now = time.time()
+            try:
+                with self._lock:
+                    with self._db:
+                        self._db.execute(
+                            """
+                            INSERT INTO preview_share_runtime_config (config_key, config_value, created_at)
+                            VALUES ('share_audit_salt_v1', ?, ?)
+                            ON CONFLICT (config_key) DO NOTHING
+                            """,
+                            (candidate, now),
+                        )
+                        row = self._db.execute(
+                            "SELECT config_value FROM preview_share_runtime_config WHERE config_key = 'share_audit_salt_v1'"
+                        ).fetchone()
+                if row is None or len(bytes(row['config_value'])) < 32:
+                    raise RuntimeError('preview-share-pg-audit-salt-unavailable')
+                return bytes(row['config_value'])[:32]
+            except Exception as exc:
+                raise RuntimeError('preview-share-pg-audit-salt-unavailable') from exc
         salt_file = self._preview._root / '.share_audit_salt'
         try:
             if salt_file.exists() and not salt_file.is_symlink():
@@ -1416,11 +1440,22 @@ class PreviewShareService:
             self._db.execute('BEGIN IMMEDIATE')
             try:
                 grow = self._db.execute(
-                    'SELECT state FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
+                    'SELECT state, session_id FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
                     (tenant_id, share_id),
                 ).fetchone()
-                if grow is None or str(grow['state']) in ('revoked', 'cascaded_revoked') or self._preview.keys.is_erased(tenant_id, share_scope, gen):
-                    # Re-check inside tx: revoked/erased shares must NEVER collect visitor details
+                origin_session_erased = bool(
+                    grow is not None
+                    and grow['session_id']
+                    and self._preview.keys.is_erased(tenant_id, f"session:{grow['session_id']}")
+                )
+                if (
+                    grow is None
+                    or str(grow['state']) in ('revoked', 'cascaded_revoked')
+                    or self._preview.keys.is_erased(tenant_id, share_scope, gen)
+                    or origin_session_erased
+                ):
+                    # P0-04 #2: Check BOTH share-scope and origin-session erasure; revoked/erased shares
+                    # MUST NEVER collect identifiable visitor details!
                     self._db.execute(
                         """
                         INSERT INTO preview_share_erased_counters (
@@ -1812,13 +1847,17 @@ class PreviewShareService:
         tenant_id = str(row['tenant_id'])
         share_id = str(row['share_id'])
         share_scope = f'share:{share_id}'
+        origin_scope = f"session:{row['session_id']}" if row['session_id'] else ''
+        either_erased = self._preview.keys.is_erased(tenant_id, share_scope) or (
+            bool(origin_scope) and self._preview.keys.is_erased(tenant_id, origin_scope)
+        )
         state = str(row['state'])
         if state != 'active':
-            if state in ('revoked', 'cascaded_revoked'):
+            if state in ('revoked', 'cascaded_revoked') or either_erased:
                 self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
             elif state == 'expired':
                 self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, expired=True)
-                if record_denial and not self._preview.keys.is_erased(tenant_id, share_scope):
+                if record_denial:
                     self._record_share_access_event(
                         tenant_id=tenant_id,
                         share_id=share_id,
@@ -1842,18 +1881,21 @@ class PreviewShareService:
                         (share_id,),
                     )
                     self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
-            self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, expired=True)
-            if record_denial and not self._preview.keys.is_erased(tenant_id, share_scope):
-                self._record_share_access_event(
-                    tenant_id=tenant_id,
-                    share_id=share_id,
-                    event_kind='expired_hit',
-                    outcome='expired',
-                    reason_code='share-expired',
-                    viewer_principal_id=visitor_principal_id,
-                    client_ip=client_ip,
-                    user_agent=user_agent,
-                )
+            if either_erased:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
+            else:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, expired=True)
+                if record_denial:
+                    self._record_share_access_event(
+                        tenant_id=tenant_id,
+                        share_id=share_id,
+                        event_kind='expired_hit',
+                        outcome='expired',
+                        reason_code='share-expired',
+                        viewer_principal_id=visitor_principal_id,
+                        client_ip=client_ip,
+                        user_agent=user_agent,
+                    )
             raise PreviewNotFoundError('share-not-found')
 
         # 1b. P1-02: Enforce visitor-bound counted-view lease & grace window for ALL max_views-capped shares

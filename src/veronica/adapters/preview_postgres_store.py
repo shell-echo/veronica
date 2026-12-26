@@ -506,6 +506,13 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS preview_share_runtime_config (
+        config_key TEXT PRIMARY KEY,
+        config_value BYTEA NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS preview_annotations (
         annotation_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,

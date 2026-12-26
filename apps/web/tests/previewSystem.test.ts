@@ -928,4 +928,17 @@ test('Wave 2B: watermark policy/descriptor parsing, share manifest watermark, an
   assert.ok(proViewersSrc.includes('nodownload nofullscreen'));
   assert.ok(proViewersSrc.includes('disablePictureInPicture'));
   assert.ok(proViewersSrc.includes('DynamicWatermarkOverlay'));
+  assert.ok(proViewersSrc.includes("fullscreen 'none'"));
+  assert.ok(proViewersSrc.includes('controlled-video-bar'));
+  assert.ok(proViewersSrc.includes('controls={!enforcedWatermark}'));
+
+  const isoSrc = fs.readFileSync(path.resolve(dir, '../components/workspace/IsolatedPreview.tsx'), 'utf8');
+  assert.ok(isoSrc.includes("fullscreen 'none'"));
+
+  const shareRouteSrc = fs.readFileSync(path.resolve(dir, '../app/api/share/[token]/[[...path]]/route.ts'), 'utf8');
+  assert.ok(shareRouteSrc.includes("VERONICA_TRUST_PROXY_HEADERS !== '1'"));
+  assert.ok(shareRouteSrc.includes("return 'unverified'"));
+
+  const pubViewerSrc = fs.readFileSync(path.resolve(dir, '../components/share/PublicShareViewer.tsx'), 'utf8');
+  assert.ok(pubViewerSrc.includes('<DynamicWatermarkOverlay watermark={view.watermark} />\n          <main'));
 });

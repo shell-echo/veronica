@@ -562,9 +562,11 @@ class PreviewAnnotationsStore:
         is_admin: bool = False,
         expected_version: Optional[Any] = None,
     ) -> Dict[str, Any]:
-        if expected_version is not None:
-            if type(expected_version) is not int or expected_version < 1:
-                raise PreviewContractError('annotation-invalid-expected-version')
+        # P1-07: Always require explicit expected_version (428 when omitted) and version-qualified CAS DELETE
+        if expected_version is None:
+            raise AnnotationPreconditionRequiredError('annotation-expected-version-required')
+        if type(expected_version) is not int or expected_version < 1:
+            raise PreviewContractError('annotation-invalid-expected-version')
 
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
@@ -590,36 +592,26 @@ class PreviewAnnotationsStore:
                 if not is_admin and str(row['author_principal_id']) != caller_principal_id:
                     self._db.rollback()
                     raise AnnotationForbiddenError('annotation-delete-forbidden')
-                if expected_version is not None:
-                    cur = self._db.execute(
-                        """
-                        DELETE FROM preview_annotations
-                        WHERE annotation_id = ? AND tenant_id = ? AND scope_id = ?
-                          AND generation = ? AND source_key = ? AND version_token = ?
-                          AND version = ?
-                        """,
-                        (
-                            annotation_id,
-                            tenant_id,
-                            scope_id,
-                            int(generation),
-                            source_key,
-                            version_token,
-                            expected_version,
-                        ),
-                    )
-                    if cur.rowcount != 1:
-                        self._db.rollback()
-                        raise AnnotationConflictError('annotation-version-conflict', status_code=409)
-                else:
-                    self._db.execute(
-                        """
-                        DELETE FROM preview_annotations
-                        WHERE annotation_id = ? AND tenant_id = ? AND scope_id = ?
-                          AND generation = ? AND source_key = ? AND version_token = ?
-                        """,
-                        (annotation_id, tenant_id, scope_id, int(generation), source_key, version_token),
-                    )
+                cur = self._db.execute(
+                    """
+                    DELETE FROM preview_annotations
+                    WHERE annotation_id = ? AND tenant_id = ? AND scope_id = ?
+                      AND generation = ? AND source_key = ? AND version_token = ?
+                      AND version = ?
+                    """,
+                    (
+                        annotation_id,
+                        tenant_id,
+                        scope_id,
+                        int(generation),
+                        source_key,
+                        version_token,
+                        expected_version,
+                    ),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    raise AnnotationConflictError('annotation-version-conflict', status_code=409)
                 self._db.commit()
             except BaseException:
                 if self._db.in_transaction:

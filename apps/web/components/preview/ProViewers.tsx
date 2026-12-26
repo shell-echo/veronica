@@ -23,6 +23,7 @@ import {
   Maximize2,
   Minimize2,
   PanelLeft,
+  Pause,
   Pencil,
   PictureInPicture2,
   Play,
@@ -415,7 +416,7 @@ export function OfficeEngineFrame({
             }}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
             referrerPolicy="no-referrer"
-            allow={enforcedWatermark ? 'clipboard-read; clipboard-write' : 'fullscreen; clipboard-read; clipboard-write'}
+            allow={enforcedWatermark ? "fullscreen 'none'; clipboard-read; clipboard-write" : 'fullscreen; clipboard-read; clipboard-write'}
             className="h-full w-full border-0 bg-background"
           />
         </div>
@@ -427,7 +428,7 @@ export function OfficeEngineFrame({
             srcDoc={onlyOfficeSrcDoc}
             sandbox="allow-scripts allow-forms allow-popups allow-downloads"
             referrerPolicy="no-referrer"
-            allow={enforcedWatermark ? undefined : 'fullscreen'}
+            allow={enforcedWatermark ? "fullscreen 'none'" : 'fullscreen'}
             className="h-full w-full border-0 bg-white"
           />
         </div>
@@ -438,7 +439,7 @@ export function OfficeEngineFrame({
           title={descriptor.filename}
           sandbox="allow-scripts allow-same-origin allow-forms"
           referrerPolicy="no-referrer"
-          allow={enforcedWatermark ? undefined : 'fullscreen'}
+          allow={enforcedWatermark ? "fullscreen 'none'" : 'fullscreen'}
           className="h-full w-full border-0 bg-white"
         />
       ) : null}
@@ -1016,6 +1017,7 @@ export function ProMediaPlayer({
   scopeKey,
   expectedEtag,
   enforcedWatermark = false,
+  fullscreenTargetRef,
   zh,
 }: {
   kind: 'video' | 'audio';
@@ -1027,11 +1029,16 @@ export function ProMediaPlayer({
   scopeKey: string;
   expectedEtag?: string;
   enforcedWatermark?: boolean;
+  fullscreenTargetRef?: React.RefObject<HTMLElement | null>;
   zh: boolean;
 }) {
+  const playerRootRef = useRef<HTMLDivElement | null>(null);
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
   const [rate, setRate] = useState<number>(1);
   const [muted, setMuted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
   const [versionChanged, setVersionChanged] = useState(false);
   const scopeRef = useRef(scopeKey);
   const probeSeqRef = useRef(0);
@@ -1041,8 +1048,38 @@ export function ProMediaPlayer({
     probeSeqRef.current += 1;
     setRate(1);
     setMuted(false);
+    setPlaying(false);
+    setCurrentTime(0);
+    setDurationSec(0);
     setVersionChanged(false);
   }, [scopeKey]);
+
+  const togglePlayPause = () => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => undefined);
+    } else {
+      el.pause();
+    }
+  };
+
+  const handleSeek = (nextSec: number) => {
+    const el = mediaRef.current;
+    if (!el || !Number.isFinite(nextSec)) return;
+    el.currentTime = Math.max(0, Math.min(durationSec || nextSec, nextSec));
+    setCurrentTime(el.currentTime);
+  };
+
+  const handleOuterFullscreen = () => {
+    const el = fullscreenTargetRef?.current || playerRootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void el.requestFullscreen?.().catch(() => undefined);
+    }
+  };
 
   const probeMediaFailure = useCallback(async () => {
     const seq = ++probeSeqRef.current;
@@ -1129,7 +1166,7 @@ export function ProMediaPlayer({
   }
 
   return (
-    <div data-testid="pro-media-player" className="flex min-h-0 flex-1 flex-col bg-muted/10">
+    <div ref={playerRootRef} data-testid="pro-media-player" className="flex min-h-0 flex-1 flex-col bg-muted/10">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-2.5 py-1 text-[10.5px]">
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
           {kind === 'video' ? <Film className="size-3 text-violet-500" /> : <FileAudio className="size-3 text-fuchsia-500" />}
@@ -1174,25 +1211,83 @@ export function ProMediaPlayer({
       )}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-5">
         {kind === 'video' ? (
-          <video
-            key={scopeKey}
-            ref={(el) => {
-              mediaRef.current = el;
-            }}
-            src={src}
-            poster={posterUrl || undefined}
-            controls
-            controlsList={enforcedWatermark ? 'nodownload nofullscreen' : undefined}
-            disablePictureInPicture={enforcedWatermark || undefined}
-            preload="metadata"
-            playsInline
-            muted={muted}
-            onError={() => void probeMediaFailure()}
-            onLoadedMetadata={(e) => {
-              e.currentTarget.playbackRate = rate;
-            }}
-            className="max-h-full max-w-full bg-black"
-          />
+          <div className="flex max-h-full max-w-full flex-col items-center gap-2">
+            <video
+              key={scopeKey}
+              ref={(el) => {
+                mediaRef.current = el;
+              }}
+              src={src}
+              poster={posterUrl || undefined}
+              controls={!enforcedWatermark}
+              controlsList={enforcedWatermark ? 'nodownload nofullscreen' : undefined}
+              disablePictureInPicture={enforcedWatermark || undefined}
+              preload="metadata"
+              playsInline
+              muted={muted}
+              onClick={enforcedWatermark ? togglePlayPause : undefined}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onEnded={() => setPlaying(false)}
+              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+              onError={() => void probeMediaFailure()}
+              onLoadedMetadata={(e) => {
+                e.currentTarget.playbackRate = rate;
+                setDurationSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
+              }}
+              className={cn('max-h-[calc(100%-3rem)] max-w-full bg-black', enforcedWatermark && 'cursor-pointer')}
+            />
+            {enforcedWatermark && (
+              <div
+                data-testid="controlled-video-bar"
+                className="flex w-full max-w-2xl items-center gap-2 rounded-lg border bg-card/95 px-2.5 py-1.5 text-[11px] shadow-xs"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 shrink-0"
+                  onClick={togglePlayPause}
+                  title={playing ? (zh ? '暂停' : 'Pause') : zh ? '播放' : 'Play'}
+                >
+                  {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                </Button>
+                <input
+                  type="range"
+                  aria-label={zh ? '播放进度' : 'Seek timeline'}
+                  min={0}
+                  max={durationSec > 0 ? durationSec : 1}
+                  step={0.1}
+                  value={Math.min(currentTime, durationSec > 0 ? durationSec : 1)}
+                  onChange={(e) => handleSeek(Number(e.target.value))}
+                  className="h-1.5 min-w-0 flex-1 cursor-pointer accent-primary"
+                />
+                <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                  {formatDuration(currentTime) || '0:00'} / {formatDuration(durationSec) || '0:00'}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 shrink-0"
+                  onClick={toggleMute}
+                  title={zh ? '静音/取消静音' : 'Mute / Unmute'}
+                >
+                  {muted ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 shrink-0"
+                  onClick={handleOuterFullscreen}
+                  title={zh ? '受控全屏（保留水印）' : 'Contained Fullscreen (Watermark Preserved)'}
+                >
+                  <Maximize2 className="size-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
           <div className="w-full max-w-lg space-y-3 rounded-xl border bg-card p-5 shadow-xs">
             <div className="flex items-center gap-2 text-xs font-medium">

@@ -441,6 +441,7 @@ export function PreviewHost({
       return;
     }
     const mySeq = ++annCountSeqRef.current;
+    setOpenAnnotationCount(0);
     void listDocumentAnnotations(descriptor.descriptor_id).then((res) => {
       if (annCountSeqRef.current !== mySeq) return;
       if (res.ok && typeof res.data.open_count === 'number') {
@@ -1786,6 +1787,7 @@ export function PreviewHost({
               scopeKey={scopeKey}
               transparentCanvas={fmt === 'svg'}
               checkerboard={fmt === 'svg' && svgCheckerboard}
+              enforcedWatermark={enforcedWatermark}
             />
           </div>
         </div>
@@ -2382,6 +2384,7 @@ export function PreviewHost({
           scopeKey={scopeKey}
           expectedEtag={rep.etag}
           enforcedWatermark={enforcedWatermark}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
           zh={zh}
         />
       ) : fmt === 'pdf' || fmt === 'docx' || fmt === 'pptx' || fmt === 'odt' || fmt === 'odp' ? (
@@ -2445,6 +2448,7 @@ export function PreviewHost({
       </div>
       {canAnnotate && annotationsOpen && (
         <AnnotationsDrawer
+          key={scopeKey}
           descriptorId={descriptor.descriptor_id}
           format={fmt}
           csrfToken={csrfToken}

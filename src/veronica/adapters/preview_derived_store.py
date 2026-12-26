@@ -595,6 +595,7 @@ class EncryptedChunkedDerivedStore:
         *,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
         pg_conn: Optional[Any] = None,
+        lock: Optional[threading.RLock] = None,
     ) -> None:
         raw_root = Path(root_dir)
         if raw_root.is_symlink():
@@ -605,7 +606,7 @@ class EncryptedChunkedDerivedStore:
         self._blobs_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
         self._key_store = key_store
         self._chunk_size = max(4096, int(chunk_size))
-        self._lock = threading.RLock()
+        self._lock = lock if lock is not None else threading.RLock()
         self._is_pg = pg_conn is not None
         self._closed = False
         if pg_conn is not None:
@@ -1681,6 +1682,7 @@ class EncryptedChunkedDerivedStore:
         validation_profile: str,
         expected_total_bytes: Optional[int] = None,
         expected_sha256: Optional[str] = None,
+        expected_source_epoch: Optional[int] = None,
         min_source_epoch: Optional[int] = None,
     ) -> Optional[Dict[str, Any]]:
         """Fail-closed lookup of an AEAD-sealed verified ingest record + encrypted chunk manifest check."""
@@ -1700,8 +1702,15 @@ class EncryptedChunkedDerivedStore:
             ).fetchone()
         if row is None:
             return None
-        if min_source_epoch is not None and int(row['source_epoch']) < int(min_source_epoch):
+        row_epoch = int(row['source_epoch'])
+        if min_source_epoch is not None and row_epoch < int(min_source_epoch):
             return None
+        if expected_source_epoch is not None:
+            if int(expected_source_epoch) == 0:
+                if row_epoch not in (0, 1):
+                    return None
+            elif row_epoch != int(expected_source_epoch):
+                return None
 
         aad = (
             f'ingest_cache|{tenant_id}|{scope_id}|{generation}|{source_key}|{content_key}|{validation_profile}'
@@ -1716,6 +1725,19 @@ class EncryptedChunkedDerivedStore:
         if not isinstance(parsed, dict):
             return None
         if str(parsed.get('scan_outcome') or '') == 'failed' or bool(parsed.get('truncated', False)):
+            return None
+
+        # P1-7: Explicitly verify AEAD-authenticated source_epoch against BOTH SQL row and expected epoch!
+        raw_unsealed_epoch = parsed.get('source_epoch')
+        if type(raw_unsealed_epoch) is not int or raw_unsealed_epoch != row_epoch:
+            return None
+        if expected_source_epoch is not None:
+            if int(expected_source_epoch) == 0:
+                if raw_unsealed_epoch not in (0, 1):
+                    return None
+            elif raw_unsealed_epoch != int(expected_source_epoch):
+                return None
+        if min_source_epoch is not None and raw_unsealed_epoch < int(min_source_epoch):
             return None
 
         obj_id = str(parsed.get('object_id') or '')

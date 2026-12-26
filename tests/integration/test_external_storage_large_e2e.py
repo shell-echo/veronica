@@ -169,6 +169,8 @@ class _LocalSigV4S3Server:
         self.short_read_keys: set[tuple[str, str]] = set()
         self.overflow_keys: set[tuple[str, str]] = set()
         self.chunked_unknown_len_keys: set[tuple[str, str]] = set()
+        self.omit_get_version_id_keys: set[tuple[str, str]] = set()
+        self.head_override_length: dict[tuple[str, str], int] = {}
         self._server = self._build_server()
         self.port = int(self._server.server_address[1])
         self.endpoint_url = f'http://127.0.0.1:{self.port}'
@@ -319,10 +321,12 @@ class _LocalSigV4S3Server:
                 self.send_header('Content-Type', rec['content_type'])
                 self.send_header('ETag', self._format_etag(rec))
                 self.send_header('x-amz-version-id', rec['version_id'])
-                if (bucket, key) not in parent.chunked_unknown_len_keys:
+                if (bucket, key) in parent.head_override_length:
+                    self.send_header('Content-Length', str(parent.head_override_length[(bucket, key)]))
+                elif (bucket, key) not in parent.chunked_unknown_len_keys:
                     self.send_header('Content-Length', str(size))
                 else:
-                    self.send_header('Content-Length', '0')
+                    self.send_header('Connection', 'close')
                 self.end_headers()
                 # Trigger optional HEAD-vs-GET object replacement race right after HEAD completes
                 with parent._lock:
@@ -384,7 +388,8 @@ class _LocalSigV4S3Server:
                 self.send_response(200)
                 self.send_header('Content-Type', rec['content_type'])
                 self.send_header('ETag', self._format_etag(rec))
-                self.send_header('x-amz-version-id', rec['version_id'])
+                if (bucket, key) not in parent.omit_get_version_id_keys:
+                    self.send_header('x-amz-version-id', rec['version_id'])
                 if is_chunked:
                     self.send_header('Transfer-Encoding', 'chunked')
                     self.send_header('Connection', 'close')
@@ -1484,6 +1489,422 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
                 time.sleep(0.05)
             self.assertEqual(rev_state, 'revoked')
         finally:
+            svc.close()
+
+    def test_p0_atomic_descriptor_insert_erasure_barrier_and_sandbox_fail_closed(self) -> None:
+        from veronica.adapters.sandbox_boundary import SandboxBoundaryError
+
+        # ── P0 #1 & P0 #2: Atomic descriptor insert + BP03R2 local plaintext erasure barrier ──
+        svc = self._make_service('svc_review_p0')
+        try:
+            # P0 #1: Stale/erased _insert_descriptor_if_current rejects atomically without inserting row
+            gen = svc.keys.current_generation('acme', 'session:s_p0')
+            seq, epoch = svc._record_source_version_fenced('acme', 'session:s_p0', 'sandbox_file:s_p0:/a.txt', 'v1')
+            ok_stale = svc._insert_descriptor_if_current(
+                descriptor_id='pdesc_stale_1',
+                tenant_id='acme',
+                principal_id='alice',
+                scope_id='session:s_p0',
+                generation=gen,
+                source_key='sandbox_file:s_p0:/a.txt',
+                version_token='v1',
+                expected_seq=seq + 1,  # wrong seq -> MUST reject!
+                expected_epoch=epoch,
+                chunk_object_id='obj1',
+                opaque_etag='"e1"',
+                desc_sealed=b'sealed',
+                derived_cache_key=None,
+                app_id=None,
+                policy_ver=1,
+                policy_fp='fp',
+                conn_version=0,
+            )
+            self.assertFalse(ok_stale)
+            row_check = svc._db.execute('SELECT 1 FROM preview_descriptors WHERE descriptor_id = ?', ('pdesc_stale_1',)).fetchone()
+            self.assertIsNone(row_check)
+
+            # P0 #2: Active plaintext temp dir blocks verified_erased until task exits & temp dir is purged!
+            task_entered = threading.Event()
+            release_task = threading.Event()
+            saw_cancel = {'cancelled': False}
+            temp_dir_holder: dict[str, Path] = {}
+
+            def _long_plaintext_task() -> None:
+                with svc._track_plaintext_work(
+                    tenant_id='acme', scope_id='session:s_p0', generation=gen, kind='test_worker', job_id='j_p0'
+                ) as wctx:
+                    td = Path(tempfile.mkdtemp(prefix='veronica_p0_test_'))
+                    (td / 'secret.txt').write_bytes(b'TOP_SECRET_PLAINTEXT')
+                    wctx['register_temp_dir'](td)
+                    temp_dir_holder['path'] = td
+                    task_entered.set()
+                    # Wait longer than the erasure barrier's short wait_timeout
+                    release_task.wait(timeout=10.0)
+                    saw_cancel['cancelled'] = wctx['cancel_event'].is_set()
+                    wctx['cleanup_temp_dir'](td)
+
+            t = threading.Thread(target=_long_plaintext_task)
+            t.start()
+            self.assertTrue(task_entered.wait(timeout=3.0))
+
+            # Run erasure while task + plaintext file are still active -> MUST NOT report verified_erased!
+            ev = svc.erase_session_previews(
+                tenant_id='acme', session_id='s_p0', actor_principal_id='admin', reason='p0-barrier-test'
+            )
+            self.assertEqual(ev['state'], 'cleanup_pending')
+            self.assertFalse(ev['verified_erased'])
+            self.assertTrue(ev['cleanup_pending'])
+
+            # Release worker so it sees cancellation and cleans up temp dir, then retry pending cleanups
+            release_task.set()
+            t.join(timeout=5.0)
+            self.assertTrue(saw_cancel['cancelled'])
+            self.assertFalse(temp_dir_holder['path'].exists())
+
+            svc.keys.retry_pending_cleanups()
+            after_status = svc.get_session_erasure_status(tenant_id='acme', session_id='s_p0')
+            self.assertTrue(after_status['verified_erased'])
+            self.assertFalse(after_status['cleanup_pending'])
+        finally:
+            svc.close()
+
+        # ── P0 #3: tenant_runtime._resolve_sandbox MUST NEVER fall back on SandboxBoundaryError ──
+        sbx_dir = self.root / 'p0_sbx_hardlink'
+        sbx = _LocalExecSandboxAdapter(sbx_dir)
+        target_file = sbx_dir / 'real.txt'
+        target_file.write_bytes(b'secret')
+        hardlink = sbx_dir / 'link.txt'
+        os.link(target_file, hardlink)
+
+        # Direct boundary check proves st_nlink > 1 raises SandboxBoundaryError
+        with self.assertRaises(SandboxBoundaryError):
+            sbx.stat_digest_and_peek_workspace_file('ws-p0', '/mnt/user-data/workspace/link.txt')
+
+        # Also verify tenant_runtime source code does NOT swallow SandboxBoundaryError into read_session_sandbox_file
+        tr_src = Path(__file__).resolve().parents[2] / 'src' / 'veronica' / 'tenant_runtime.py'
+        tr_text = tr_src.read_text(encoding='utf-8')
+        idx = tr_text.index('def _resolve_sandbox(')
+        snippet = tr_text[idx:idx + 6000]
+        self.assertNotIn('except SandboxBoundaryError', snippet)
+
+    def test_p1_cas_epoch_tamper_borrowed_ownership_and_s3_header_pinning(self) -> None:
+        # ── P1 #5 (seq CAS), P1 #6 (borrowed ownership surrender), P1 #7 (AEAD epoch tamper) ──
+        svc = self._make_service('svc_review_p1_a')
+        try:
+            gen = svc.keys.current_generation('acme', 'session:s_p1')
+            src_key = 'sandbox_file:s_p1:/doc.txt'
+
+            # P1 #5: Reader A captures (start_epoch=0, start_seq=0); Reader B finishes first with v2 (seq=1);
+            # Reader A then tries to record older v1 with expected_start_seq=0 -> MUST fail closed with CAS conflict!
+            start_epoch, start_seq = svc._get_source_epoch_and_seq('acme', 'session:s_p1', src_key)
+            self.assertEqual((start_epoch, start_seq), (0, 0))
+            seq_b, ep_b = svc._record_source_version_fenced(
+                'acme', 'session:s_p1', src_key, 'v2',
+                expected_start_epoch=start_epoch, expected_start_seq=start_seq, generation=gen,
+            )
+            self.assertEqual((seq_b, ep_b), (1, 1))
+            with self.assertRaisesRegex(PreviewForbiddenError, 'preview-stale-read-cas-conflict'):
+                svc._record_source_version_fenced(
+                    'acme', 'session:s_p1', src_key, 'v1',
+                    expected_start_epoch=start_epoch, expected_start_seq=start_seq, generation=gen,
+                )
+
+            # P1 #7: Tampering SQL source_ingest_cache.source_epoch must fail closed on unseal verification!
+            payload_bytes = b'hello-epoch-bound-ingest\n' * 100
+            cinfo = svc.derived.put_chunked_object(
+                tenant_id='acme', scope_id='session:s_p1', generation=gen,
+                object_key=src_key, data=payload_bytes, metadata={'format': 'text'},
+            )
+            ok_put = svc.derived.put_verified_ingest_record(
+                tenant_id='acme', scope_id='session:s_p1', generation=gen,
+                source_key=src_key, content_key='ck_p1_7', validation_profile='full_inline_v1',
+                object_id=cinfo['object_id'], total_bytes=cinfo['total_bytes'],
+                total_sha256=cinfo['total_sha256'], source_epoch=1,
+                payload={'format': 'text', 'mime_type': 'text/plain', 'is_text': True, 'safe_for_preview': True,
+                         'scan_outcome': 'passed', 'scan_reason': 'inspected', 'truncated': False},
+            )
+            self.assertTrue(ok_put)
+            # Untampered read succeeds for expected_source_epoch=1
+            rec_ok = svc.derived.get_verified_ingest_record(
+                tenant_id='acme', scope_id='session:s_p1', generation=gen,
+                source_key=src_key, content_key='ck_p1_7', validation_profile='full_inline_v1',
+                expected_source_epoch=1,
+            )
+            self.assertIsNotNone(rec_ok)
+            # Tamper SQL column source_epoch from 1 -> 2 (AEAD plaintext still has source_epoch=1)
+            with svc.derived._lock:
+                with svc.derived._conn:
+                    svc.derived._conn.execute(
+                        'UPDATE source_ingest_cache SET source_epoch = 2 WHERE source_key = ? AND content_key = ?',
+                        (src_key, 'ck_p1_7'),
+                    )
+            rec_tampered = svc.derived.get_verified_ingest_record(
+                tenant_id='acme', scope_id='session:s_p1', generation=gen,
+                source_key=src_key, content_key='ck_p1_7', validation_profile='full_inline_v1',
+                expected_source_epoch=2,
+            )
+            self.assertIsNone(rec_tampered)
+
+            # P1 #6: After publishing into source_ingest_cache, a subsequent failure before descriptor publish
+            # MUST NOT invalidate the shared chunk object!
+            self.s3.put_object('datasets', 'p1_6/shared.txt', b'shared-content-p1-6\n' * 64, content_type='text/plain')
+            orig_insert = svc._insert_descriptor_if_current
+            fail_once = {'armed': True}
+
+            def _fail_first_insert(**kw):
+                if fail_once['armed']:
+                    fail_once['armed'] = False
+                    return False
+                return orig_insert(**kw)
+
+            svc._insert_descriptor_if_current = _fail_first_insert  # type: ignore[method-assign]
+            try:
+                with self.assertRaisesRegex(PreviewForbiddenError, 'preview-stale-or-erased-before-publish'):
+                    svc.resolve_preview(
+                        tenant_id='acme', principal_id='alice',
+                        source_payload={
+                            'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                            'bucket': 'datasets', 'object_key': 'p1_6/shared.txt',
+                        },
+                    )
+            finally:
+                svc._insert_descriptor_if_current = orig_insert  # type: ignore[method-assign]
+
+            # Warm second call MUST still hit the intact shared chunk object (0 S3 GETs!)
+            self.s3.reset_counters()
+            d_warm = svc.resolve_preview(
+                tenant_id='acme', principal_id='alice',
+                source_payload={
+                    'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                    'bucket': 'datasets', 'object_key': 'p1_6/shared.txt',
+                },
+            )
+            self.assertEqual(self.s3.get_count, 0)
+            self.assertIn('shared-content-p1-6', d_warm['inline_text'])
+
+            # P1 #8a: S3 GET omitting x-amz-version-id when version was pinned/requested MUST fail closed (`source_changed`)!
+            rec_v = self.s3.put_object('datasets', 'p1_8/omit_vid.txt', b'versioned-body', content_type='text/plain')
+            self.s3.omit_get_version_id_keys.add(('datasets', 'p1_8/omit_vid.txt'))
+            with self.assertRaisesRegex(ValueError, 'source_changed'):
+                svc.resolve_preview(
+                    tenant_id='acme', principal_id='alice',
+                    source_payload={
+                        'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                        'bucket': 'datasets', 'object_key': 'p1_8/omit_vid.txt', 'version_id': rec_v['version_id'],
+                    },
+                )
+
+            # P1 #8b: Chunked GET whose streamed length != pinned HEAD Content-Length MUST fail closed (`source_changed`)!
+            chunked_mismatch = b'M' * (2_400_000)
+            self.s3.put_object('datasets', 'p1_8/len_mismatch.log', chunked_mismatch, content_type='text/plain')
+            self.s3.chunked_unknown_len_keys.add(('datasets', 'p1_8/len_mismatch.log'))
+            self.s3.head_override_length[('datasets', 'p1_8/len_mismatch.log')] = len(chunked_mismatch) + 4096
+            with self.assertRaisesRegex(ValueError, 'source_changed'):
+                svc.resolve_preview(
+                    tenant_id='acme', principal_id='alice',
+                    source_payload={
+                        'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                        'bucket': 'datasets', 'object_key': 'p1_8/len_mismatch.log',
+                    },
+                )
+        finally:
+            svc.close()
+
+    def test_p1_async_reauth_atomic_commit_fail_closed_edit_gate_and_pool_quota(self) -> None:
+        pdf_bytes = _make_simple_pdf(2)
+        allow_convert = {'ok': True}
+        conv_done = threading.Event()
+        release_after_conv = threading.Event()
+        probe2_called = {'count': 0}
+        fail_worker = {'fail': False}
+        block_worker = threading.Event()
+        worker_entered = threading.Event()
+
+        class _StepWorker:
+            capability_mode = 'full_isolated'
+
+            def convert_office_to_pdf_file(self, *, src_path, dest_pdf, **kw):
+                worker_entered.set()
+                if block_worker.is_set():
+                    release_after_conv.wait(timeout=5.0)
+                if fail_worker['fail']:
+                    return False, 'simulated-office-worker-failure'
+                Path(dest_pdf).write_bytes(pdf_bytes)
+                conv_done.set()
+                release_after_conv.wait(timeout=5.0)
+                return True, None
+
+            def probe_file(self, **kw):
+                probe2_called['count'] += 1
+                return {
+                    'ok': True, 'page_count': 2,
+                    'page_sizes': [{'page': 1, 'width_pt': 612, 'height_pt': 792}, {'page': 2, 'width_pt': 612, 'height_pt': 792}],
+                    'converter_id': 'step-worker', 'converter_version': '1', 'capability_mode': 'full_isolated',
+                }
+
+            def probe_and_convert(self, **kw):
+                worker_entered.set()
+                if block_worker.is_set():
+                    release_after_conv.wait(timeout=5.0)
+                if fail_worker['fail']:
+                    return {'ok': False, 'error': 'simulated-inline-failure'}
+                return {
+                    'ok': True, 'page_count': 2,
+                    'converter_id': 'step-inline', 'converter_version': '1', 'capability_mode': 'full_isolated',
+                }
+
+        svc = self._make_service(
+            'svc_review_p1_b',
+            conversion_worker=_StepWorker(),
+            action_authorizer=lambda **kw: allow_convert['ok'] if kw.get('action') == 'convert' else True,
+        )
+        # Tighten bounded async quota for P1 #12 test
+        svc._async_job_sem = threading.BoundedSemaphore(1)
+
+        class _MockRuntime:
+            preview_service = svc
+
+            @staticmethod
+            def _enforce_tenant_lifecycle(_t: str, *, is_write: bool = False) -> None:
+                return
+
+            @staticmethod
+            def _effective_tenant_rbac(_t: str):
+                return None
+
+        try:
+            svc.put_preview_policy(
+                tenant_id='acme', principal_id='admin',
+                payload={
+                    'expected_version': 1,
+                    'reason': 'p1-office-fc',
+                    'policy': {
+                        'max_file_bytes': 64 * 1024 * 1024,
+                        'office_engine': {'provider': 'raster_worker', 'fallback_policy': 'fail_closed'},
+                    },
+                },
+            )
+
+            # ── P1 #9 & P1 #11 (pending edit gate) & P1 #12 (quota 429) ──
+            docx1 = _make_minimal_docx(extra_pad_bytes=2_320_000)
+            self.s3.put_object('datasets', 'p1_9/doc1.docx', docx1, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            self.s3.put_object('datasets', 'p1_9/doc2.docx', _make_minimal_docx(extra_pad_bytes=2_330_000), content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+
+            d1 = svc.resolve_preview(
+                tenant_id='acme', principal_id='alice',
+                source_payload={
+                    'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                    'bucket': 'datasets', 'object_key': 'p1_9/doc1.docx',
+                },
+                async_conversion=True,
+            )
+            # P1 #11: Pending fail_closed Office descriptor MUST NOT grant edit capabilities!
+            self.assertIsNone(d1.get('office_patch'))
+            self.assertEqual(d1['edit_capability']['edit_mode'], 'none')
+            self.assertFalse(d1['allowed_actions']['edit_in_place'])
+            with self.assertRaisesRegex(PreviewForbiddenError, 'office-fail-closed-edit-blocked'):
+                svc.get_office_edit_model(tenant_id='acme', principal_id='alice', descriptor_id=d1['descriptor_id'])
+
+            self.assertTrue(conv_done.wait(timeout=3.0))
+
+            # P1 #12: With quota=1 saturated, a second async request MUST return HTTP 429 cleanly!
+            res_429 = dispatch_preview_http_request(
+                _MockRuntime(), method='POST', path='/v1/tenants/acme/preview/resolve', headers={},
+                raw_body=json.dumps({
+                    'source': {
+                        'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                        'bucket': 'datasets', 'object_key': 'p1_9/doc2.docx',
+                    },
+                    'async': True,
+                }).encode('utf-8'),
+                caller_tenant='acme', caller_principal='alice',
+            )
+            self.assertEqual(res_429.status_code, 429)
+
+            # P1 #9: Revoke `convert` AFTER Office->PDF conversion and BEFORE second `probe_file` dispatch!
+            allow_convert['ok'] = False
+            release_after_conv.set()
+            jid1 = d1['job']['job_id']
+            deadline = time.monotonic() + 5.0
+            st1 = ''
+            while time.monotonic() < deadline:
+                jr = svc.derived.get_job_record('acme', jid1)
+                st1 = jr['state'] if jr else ''
+                if st1 in ('completed', 'failed', 'revoked'):
+                    break
+                time.sleep(0.03)
+            self.assertEqual(st1, 'revoked')
+            self.assertEqual(probe2_called['count'], 0)
+
+            # ── P1 #11 (on failure, revoke ALL render & edit capabilities on descriptor) ──
+            allow_convert['ok'] = True
+            fail_worker['fail'] = True
+            block_worker.clear()
+            release_after_conv.set()
+            docx_fail = _make_minimal_docx(extra_pad_bytes=2_340_000)
+            self.s3.put_object('datasets', 'p1_11/fail.docx', docx_fail, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            d_fail = svc.resolve_preview(
+                tenant_id='acme', principal_id='alice',
+                source_payload={
+                    'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                    'bucket': 'datasets', 'object_key': 'p1_11/fail.docx',
+                },
+                async_conversion=True,
+            )
+            jid_f = d_fail['job']['job_id']
+            deadline = time.monotonic() + 5.0
+            st_f = ''
+            while time.monotonic() < deadline:
+                jr = svc.derived.get_job_record('acme', jid_f)
+                st_f = jr['state'] if jr else ''
+                if st_f in ('completed', 'failed', 'revoked'):
+                    break
+                time.sleep(0.03)
+            self.assertEqual(st_f, 'failed')
+            d_fail_after = svc.get_descriptor(tenant_id='acme', principal_id='alice', descriptor_id=d_fail['descriptor_id'])
+            self.assertFalse(d_fail_after['allowed_actions']['render'])
+            self.assertFalse(d_fail_after['allowed_actions']['edit_in_place'])
+            self.assertIsNone(d_fail_after.get('office_patch'))
+            with self.assertRaisesRegex(PreviewForbiddenError, 'office-fail-closed-edit-blocked'):
+                svc.get_office_edit_model(tenant_id='acme', principal_id='alice', descriptor_id=d_fail['descriptor_id'])
+
+            # ── P1 #10: Descriptor invalidated right before async commit MUST NOT mark job `completed`! ──
+            fail_worker['fail'] = False
+            conv_done.clear()
+            release_after_conv.clear()
+            block_worker.set()
+            worker_entered.clear()
+            docx_inv = _make_minimal_docx(extra_pad_bytes=2_350_000)
+            self.s3.put_object('datasets', 'p1_10/inv.docx', docx_inv, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            d_inv = svc.resolve_preview(
+                tenant_id='acme', principal_id='alice',
+                source_payload={
+                    'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                    'bucket': 'datasets', 'object_key': 'p1_10/inv.docx',
+                },
+                async_conversion=True,
+            )
+            self.assertTrue(worker_entered.wait(timeout=3.0))
+            # Invalidate descriptor row directly while worker is running
+            with svc._lock:
+                with svc._db:
+                    svc._db.execute(
+                        'UPDATE preview_descriptors SET invalidated = 1 WHERE descriptor_id = ?',
+                        (d_inv['descriptor_id'],),
+                    )
+            release_after_conv.set()
+            jid_inv = d_inv['job']['job_id']
+            deadline = time.monotonic() + 5.0
+            st_inv = ''
+            while time.monotonic() < deadline:
+                jr = svc.derived.get_job_record('acme', jid_inv)
+                st_inv = jr['state'] if jr else ''
+                if st_inv in ('completed', 'failed', 'revoked'):
+                    break
+                time.sleep(0.03)
+            self.assertEqual(st_inv, 'revoked')
+        finally:
+            release_after_conv.set()
             svc.close()
 
 

@@ -511,9 +511,16 @@ class ObjectStorageAdapter:
             raw_cl = (resp_headers.get('content-length') or '').strip()
             content_length = int(raw_cl) if raw_cl.isdigit() else None
             raw_gen = (resp_headers.get('x-goog-generation') or '').strip() or None
-            raw_vid = (resp_headers.get('x-amz-version-id') or source.version_id or '').strip() or None
-            if raw_vid == 'null':
-                raw_vid = None
+            # P1-8: Never silently substitute requested source.version_id when HEAD omits x-amz-version-id
+            resp_vid = (resp_headers.get('x-amz-version-id') or '').strip()
+            if resp_vid == 'null':
+                resp_vid = ''
+            if conn.provider == 'gcs':
+                if source.version_id and raw_gen != source.version_id:
+                    raise ValueError('source_changed')
+            elif source.version_id and resp_vid != source.version_id:
+                raise ValueError('source_changed')
+            raw_vid = resp_vid or None
             content_type = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
             checksum_sha256 = (resp_headers.get('x-amz-checksum-sha256') or '').strip() or None
 
@@ -619,19 +626,24 @@ class ObjectStorageAdapter:
             strong_etag, is_weak_etag = self._parse_etag_header(resp_headers.get('etag'))
             raw_etag = strong_etag or ''
             raw_gen = (resp_headers.get('x-goog-generation') or '').strip()
-            raw_vid = (resp_headers.get('x-amz-version-id') or source.version_id or '').strip()
+            # P1-8: Never silently substitute source.version_id when GET omits x-amz-version-id!
+            raw_vid = (resp_headers.get('x-amz-version-id') or '').strip()
             if raw_vid == 'null':
                 raw_vid = ''
 
-            # P1-A1: Re-verify GET response headers match HEAD observation (defeats HEAD-vs-GET object swap race!)
+            # P1-A1 & P1-8: Strictly verify GET response headers match HEAD/requested version & length
             if pinned_etag is not None and (is_weak_etag or strong_etag != pinned_etag):
                 raise ValueError('source_changed')
-            if pinned_vid is not None and raw_vid and raw_vid != pinned_vid:
+            expected_vid = source.version_id or pinned_vid
+            if conn.provider != 'gcs' and expected_vid is not None and raw_vid != expected_vid:
                 raise ValueError('source_changed')
-            if pinned_gen is not None and raw_gen and raw_gen != pinned_gen:
+            expected_gen = (source.version_id if conn.provider == 'gcs' else None) or pinned_gen
+            if expected_gen is not None and raw_gen != expected_gen:
                 raise ValueError('source_changed')
             if pinned_len is not None and declared_len is not None and declared_len != pinned_len:
                 raise ValueError('source_changed')
+
+            effective_len = declared_len if declared_len is not None else pinned_len
 
             # Prefer immutable version identifiers (GCS generation) when writing GCS; for S3 keep `etag:`
             # when conditional overwrite uses `If-Match`, while retaining `x-amz-version-id` in metadata.
@@ -647,13 +659,17 @@ class ObjectStorageAdapter:
             declared_mime = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
 
             # Small objects (<= 2 MiB): materialize raw_bytes immediately for full inline/parse compatibility
-            if declared_len is not None and declared_len <= HARD_MAX_INLINE_BYTES:
+            if effective_len is not None and effective_len <= HARD_MAX_INLINE_BYTES:
                 ram_limit = min(int(max_bytes), HARD_MAX_INLINE_BYTES)
                 chunks: List[bytes] = []
                 total = 0
                 try:
                     for piece in body_iter:
                         total += len(piece)
+                        if pinned_len is not None and total > pinned_len:
+                            raise ValueError('source_changed')
+                        if declared_len is not None and total > declared_len:
+                            raise ValueError('source_changed')
                         if total > ram_limit:
                             raise ValueError('preview-file-exceeds-policy-limit')
                         chunks.append(piece)
@@ -664,8 +680,10 @@ class ObjectStorageAdapter:
                         raise ValueError('storage-short-read') from exc
                     raise
                 ctx.__exit__(None, None, None)
-                if total != declared_len:
+                if declared_len is not None and total != declared_len:
                     raise ValueError('storage-short-read')
+                if pinned_len is not None and total != pinned_len:
+                    raise ValueError('source_changed')
                 raw = b''.join(chunks)
                 digest = hashlib.sha256(raw).hexdigest()
                 if not version_token:
@@ -721,6 +739,7 @@ class ObjectStorageAdapter:
             # Never fabricate a full-file version token from only the 64 KiB header prefix (P1-04);
             # leave empty so PreviewService upgrades it to `sha256:<full_digest[:32]>` after EOF.
             closed_flag = {'done': False}
+            stream_seen = {'bytes': 0}
 
             def _close_stream() -> None:
                 if not closed_flag['done']:
@@ -730,16 +749,22 @@ class ObjectStorageAdapter:
             def _open_stream() -> Iterator[bytes]:
                 try:
                     for p in primed:
+                        stream_seen['bytes'] += len(p)
                         yield p
                     primed.clear()
                     try:
-                        yield from body_iter
+                        for p in body_iter:
+                            stream_seen['bytes'] += len(p)
+                            yield p
                     except SandboxEgressError as exc:
                         if exc.code == 'egress-response-too-large':
                             raise ValueError('preview-file-exceeds-policy-limit') from exc
                         if exc.code == 'egress-short-read':
                             raise ValueError('storage-short-read') from exc
                         raise
+                    # P1-8: Enforce pinned HEAD content_length at EOF even when GET omits Content-Length!
+                    if pinned_len is not None and stream_seen['bytes'] != pinned_len:
+                        raise ValueError('source_changed')
                 finally:
                     _close_stream()
 
@@ -754,12 +779,12 @@ class ObjectStorageAdapter:
                 ),
                 filename=PurePosixPath(key).name,
                 declared_mime=declared_mime,
-                byte_length=declared_len if declared_len is not None else len(head_bytes),
+                byte_length=effective_len if effective_len is not None else len(head_bytes),
                 version_token=version_token,
                 sha256='',
                 raw_bytes=None,
                 stream_handle=StreamedSourceHandle(
-                    total_bytes=declared_len,
+                    total_bytes=effective_len,
                     header_bytes=head_bytes,
                     stream_factory=_open_stream,
                     close_fn=_close_stream,

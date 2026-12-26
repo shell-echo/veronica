@@ -408,6 +408,82 @@ export type RenderMode = (typeof RENDER_MODES)[number];
 export const DIGEST_KINDS = ['scoped_content_digest', 'scoped_version_validator', 'unavailable'] as const;
 export type DigestKind = (typeof DIGEST_KINDS)[number];
 
+export const PRESENTATION_TRANSITION_KINDS = [
+  'none',
+  'fade',
+  'push',
+  'wipe',
+  'split',
+  'cover',
+  'zoom',
+  'morph',
+  'cut',
+] as const;
+export type PresentationTransitionKind = (typeof PRESENTATION_TRANSITION_KINDS)[number];
+
+export interface PresentationBoxPct {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PresentationTransition {
+  kind: PresentationTransitionKind;
+  duration_ms: number;
+  direction: string;
+}
+
+export interface PresentationAnimationEffect {
+  spid: string;
+  label: string;
+  preset_class: 'entrance' | 'emphasis' | 'exit' | 'path';
+  kind: string;
+  preset_id: number;
+  preset_subtype: number;
+  duration_ms: number;
+  delay_ms: number;
+  trigger: 'on_click' | 'with_previous' | 'after_previous';
+  box_pct: PresentationBoxPct | null;
+}
+
+export interface PresentationAnimationStep {
+  step_index: number;
+  trigger: 'on_click' | 'with_previous' | 'after_previous';
+  effects: PresentationAnimationEffect[];
+}
+
+export interface PresentationHotspot {
+  kind: 'slide_jump';
+  target_page: number;
+  box_pct: PresentationBoxPct;
+  label: string;
+}
+
+export interface PresentationSlideScene {
+  page: number;
+  title: string;
+  notes: string;
+  transition: PresentationTransition;
+  steps: PresentationAnimationStep[];
+  hotspots: PresentationHotspot[];
+  unsupported_features: string[];
+}
+
+export interface PresentationScenePayload {
+  schema_version: number;
+  slide_width_emu: number;
+  slide_height_emu: number;
+  aspect_ratio: number;
+  slide_count: number;
+  total_visible_slides: number;
+  truncated: boolean;
+  public_projection: boolean;
+  hidden_slide_count?: number;
+  unsupported_features: string[];
+  slides: PresentationSlideScene[];
+}
+
 export interface PageSizeEntry {
   page: number;
   width_pt: number;
@@ -437,6 +513,7 @@ export interface PreviewDescriptor {
   pages_url_template?: string | null;
   sheets_url_template?: string | null;
   poster_url?: string | null;
+  presentation_scene_url?: string | null;
   text_window_url?: string | null;
   search_url?: string | null;
   edit_source_url?: string | null;
@@ -607,6 +684,160 @@ function assertOptionalStrictRelativeApiUrl(val: unknown, field: string, require
 const STORAGE_BACKING_SET = new Set<string>(STORAGE_BACKINGS);
 const RENDER_MODE_SET = new Set<string>(RENDER_MODES);
 const DIGEST_KIND_SET = new Set<string>(DIGEST_KINDS);
+const PRESENTATION_TRANSITION_SET = new Set<string>(PRESENTATION_TRANSITION_KINDS);
+const ANIM_CLASS_SET = new Set<string>(['entrance', 'emphasis', 'exit', 'path']);
+const ANIM_TRIGGER_SET = new Set<string>(['on_click', 'with_previous', 'after_previous']);
+
+function parsePresentationBoxPct(raw: unknown): PresentationBoxPct | null {
+  if (raw === null || raw === undefined) return null;
+  const o = assertObject(raw, 'preview-invalid-scene-box');
+  const x = Number(o.x);
+  const y = Number(o.y);
+  const w = Number(o.w);
+  const h = Number(o.h);
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h) ||
+    x < 0 ||
+    x > 100 ||
+    y < 0 ||
+    y > 100 ||
+    w < 0 ||
+    w > 100 ||
+    h < 0 ||
+    h > 100
+  ) {
+    throw new PreviewContractValidationError('preview-invalid-scene-box');
+  }
+  return { x, y, w, h };
+}
+
+export function parsePresentationScene(raw: unknown): PresentationScenePayload {
+  const obj = assertObject(raw, 'preview-scene-must-be-object');
+  const sv = assertSchemaVersion(obj);
+  const slideWidthEmu = parseRequiredInt(obj.slide_width_emu, 'scene.slide_width_emu', 1, 1_000_000_000);
+  const slideHeightEmu = parseRequiredInt(obj.slide_height_emu, 'scene.slide_height_emu', 1, 1_000_000_000);
+  const aspectRatio = Number(obj.aspect_ratio);
+  if (!Number.isFinite(aspectRatio) || aspectRatio <= 0 || aspectRatio > 20) {
+    throw new PreviewContractValidationError('preview-invalid-scene-aspect-ratio');
+  }
+  const slideCount = parseRequiredInt(obj.slide_count, 'scene.slide_count', 0, 5000);
+  const totalVisible = parseRequiredInt(obj.total_visible_slides, 'scene.total_visible_slides', 0, 5000);
+  const truncated = assertBool(obj.truncated ?? false, 'scene.truncated');
+  const publicProjection = assertBool(obj.public_projection ?? false, 'scene.public_projection');
+  const unsupportedFeatures = Array.isArray(obj.unsupported_features)
+    ? obj.unsupported_features.map(String)
+    : [];
+  if (!Array.isArray(obj.slides)) {
+    throw new PreviewContractValidationError('preview-invalid-scene-slides');
+  }
+
+  const slides: PresentationSlideScene[] = obj.slides.map((sRaw) => {
+    const sObj = assertObject(sRaw, 'preview-invalid-scene-slide');
+    const page = parseRequiredInt(sObj.page, 'scene.slide.page', 1, 5000);
+    const title = typeof sObj.title === 'string' ? sObj.title : '';
+    const notes = typeof sObj.notes === 'string' ? sObj.notes : '';
+    const tObj = assertObject(sObj.transition ?? { kind: 'none', duration_ms: 0, direction: '' }, 'preview-invalid-scene-transition');
+    const tKind = String(tObj.kind ?? 'none');
+    if (!PRESENTATION_TRANSITION_SET.has(tKind)) {
+      throw new PreviewContractValidationError('preview-unknown-enum:transition.kind', tKind);
+    }
+    const transition: PresentationTransition = {
+      kind: tKind as PresentationTransitionKind,
+      duration_ms: parseOptionalInt(tObj.duration_ms, 'transition.duration_ms', 0, 10000, 0),
+      direction: typeof tObj.direction === 'string' ? tObj.direction : '',
+    };
+
+    const rawSteps = Array.isArray(sObj.steps) ? sObj.steps : [];
+    const steps: PresentationAnimationStep[] = rawSteps.map((stRaw) => {
+      const stObj = assertObject(stRaw, 'preview-invalid-scene-step');
+      const trig = String(stObj.trigger ?? 'on_click');
+      if (!ANIM_TRIGGER_SET.has(trig)) {
+        throw new PreviewContractValidationError('preview-unknown-enum:step.trigger', trig);
+      }
+      const rawEffs = Array.isArray(stObj.effects) ? stObj.effects : [];
+      const effects: PresentationAnimationEffect[] = rawEffs.map((eRaw) => {
+        const eObj = assertObject(eRaw, 'preview-invalid-scene-effect');
+        const pClass = String(eObj.preset_class ?? 'entrance');
+        const eTrig = String(eObj.trigger ?? trig);
+        if (!ANIM_CLASS_SET.has(pClass)) {
+          throw new PreviewContractValidationError('preview-unknown-enum:effect.preset_class', pClass);
+        }
+        if (!ANIM_TRIGGER_SET.has(eTrig)) {
+          throw new PreviewContractValidationError('preview-unknown-enum:effect.trigger', eTrig);
+        }
+        return {
+          spid: String(eObj.spid ?? ''),
+          label: typeof eObj.label === 'string' ? eObj.label : '',
+          preset_class: pClass as PresentationAnimationEffect['preset_class'],
+          kind: typeof eObj.kind === 'string' ? eObj.kind : 'fade',
+          preset_id: parseOptionalInt(eObj.preset_id, 'effect.preset_id', 0, 10000, 10),
+          preset_subtype: parseOptionalInt(eObj.preset_subtype, 'effect.preset_subtype', 0, 10000, 0),
+          duration_ms: parseOptionalInt(eObj.duration_ms, 'effect.duration_ms', 0, 30000, 500),
+          delay_ms: parseOptionalInt(eObj.delay_ms, 'effect.delay_ms', 0, 30000, 0),
+          trigger: eTrig as PresentationAnimationEffect['trigger'],
+          box_pct: parsePresentationBoxPct(eObj.box_pct),
+        };
+      });
+      return {
+        step_index: parseRequiredInt(stObj.step_index, 'step.step_index', 1, 256),
+        trigger: trig as PresentationAnimationStep['trigger'],
+        effects,
+      };
+    });
+
+    const rawHotspots = Array.isArray(sObj.hotspots) ? sObj.hotspots : [];
+    const hotspots: PresentationHotspot[] = [];
+    for (const hRaw of rawHotspots) {
+      const hObj = assertObject(hRaw, 'preview-invalid-scene-hotspot');
+      if (String(hObj.kind ?? '') !== 'slide_jump') {
+        throw new PreviewContractValidationError('preview-unknown-enum:hotspot.kind', String(hObj.kind));
+      }
+      const box = parsePresentationBoxPct(hObj.box_pct);
+      if (!box) {
+        throw new PreviewContractValidationError('preview-invalid-scene-hotspot-box');
+      }
+      const targetPage = parseRequiredInt(hObj.target_page, 'hotspot.target_page', 1, Math.max(1, slideCount));
+      hotspots.push({
+        kind: 'slide_jump',
+        target_page: targetPage,
+        box_pct: box,
+        label: typeof hObj.label === 'string' ? hObj.label : '',
+      });
+    }
+
+    return {
+      page,
+      title,
+      notes: publicProjection ? '' : notes,
+      transition,
+      steps,
+      hotspots,
+      unsupported_features: Array.isArray(sObj.unsupported_features)
+        ? sObj.unsupported_features.map(String)
+        : [],
+    };
+  });
+
+  return {
+    schema_version: sv,
+    slide_width_emu: slideWidthEmu,
+    slide_height_emu: slideHeightEmu,
+    aspect_ratio: aspectRatio,
+    slide_count: slideCount,
+    total_visible_slides: totalVisible,
+    truncated,
+    public_projection: publicProjection,
+    hidden_slide_count:
+      !publicProjection && typeof obj.hidden_slide_count === 'number' && Number.isInteger(obj.hidden_slide_count)
+        ? obj.hidden_slide_count
+        : undefined,
+    unsupported_features: unsupportedFeatures,
+    slides,
+  };
+}
 
 function parseOptionalInt(val: unknown, field: string, min: number, max: number, fallback: number): number {
   if (val === undefined) return fallback;
@@ -1009,6 +1240,11 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
     pages_url_template: assertOptionalRelativeApiUrl(obj.pages_url_template),
     sheets_url_template: assertOptionalRelativeApiUrl(obj.sheets_url_template),
     poster_url: assertOptionalRelativeApiUrl(obj.poster_url),
+    presentation_scene_url: assertOptionalStrictRelativeApiUrl(
+      obj.presentation_scene_url,
+      'presentation_scene_url',
+      '/presentation-scene',
+    ),
     text_window_url: assertOptionalStrictRelativeApiUrl(obj.text_window_url, 'text_window_url', '/text-window'),
     search_url: assertOptionalStrictRelativeApiUrl(obj.search_url, 'search_url', '/search'),
     edit_source_url: assertOptionalStrictRelativeApiUrl(obj.edit_source_url, 'edit_source_url', '/edit-source'),
@@ -1052,7 +1288,15 @@ export function parsePreviewDescriptor(raw: unknown): PreviewDescriptor {
       typeof obj.office_engine_provider === 'string' && OFFICE_PROVIDER_SET.has(obj.office_engine_provider)
         ? (obj.office_engine_provider as OfficeEngineProvider)
         : null,
-    office_session_url: assertOptionalRelativeApiUrl(obj.office_session_url),
+    office_session_url:
+      sourceKind === 'share_snapshot'
+        ? (() => {
+            if (obj.office_session_url !== null && obj.office_session_url !== undefined && obj.office_session_url !== '') {
+              throw new PreviewContractValidationError('preview-share-office-session-forbidden');
+            }
+            return null;
+          })()
+        : assertOptionalRelativeApiUrl(obj.office_session_url),
     office_session: parseOptionalOfficeSession(obj.office_session),
     office_patch: parseOptionalOfficePatch(obj.office_patch),
     allow_fallback_to_pages: typeof obj.allow_fallback_to_pages === 'boolean' ? obj.allow_fallback_to_pages : true,

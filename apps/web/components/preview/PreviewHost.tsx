@@ -62,6 +62,7 @@ import {
 } from '@/lib/preview/api';
 import {
   type OfficeEditModelResponse,
+  type OfficeSessionMode,
   type PreviewDescriptor,
   type PreviewFormat,
   type PreviewSource,
@@ -401,6 +402,7 @@ export function PreviewHost({
   // Native Preview First: only auto-enter remote Office engine when fallback is explicitly disabled (fail_closed).
   const mustUseOfficeEngine = Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false;
   const [preferOfficeEngine, setPreferOfficeEngine] = useState(mustUseOfficeEngine);
+  const [officeInitialMode, setOfficeInitialMode] = useState<OfficeSessionMode>('view');
   const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on');
   const [showDiff, setShowDiff] = useState(false);
   const [showMdToc, setShowMdToc] = useState(false);
@@ -482,6 +484,7 @@ export function PreviewHost({
     }
     setViewMode(defaultViewMode);
     setPreferOfficeEngine(Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false);
+    setOfficeInitialMode('view');
     setShowDiff(false);
     setActiveSheetIdx(0);
     setSheetOffset(0);
@@ -861,7 +864,13 @@ export function PreviewHost({
   };
 
   const isOfficeFormat = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'].includes(fmt);
-  const activeOfficeFrame = Boolean(isOfficeFormat && descriptor.office_session_url && preferOfficeEngine && selection.allowRender);
+  const activeOfficeFrame = Boolean(
+    isOfficeFormat &&
+      descriptor.source.kind !== 'share_snapshot' &&
+      descriptor.office_session_url &&
+      preferOfficeEngine &&
+      selection.allowRender,
+  );
   const hasNativeOfficePatch = Boolean(descriptor.office_patch);
   const canShareCurrentSource = Boolean(
     effectiveSessionId &&
@@ -1564,8 +1573,14 @@ export function PreviewHost({
           descriptor={descriptor}
           csrfToken={csrfToken}
           zh={zh}
+          initialMode={officeInitialMode}
           onFallbackToPages={
-            descriptor.allow_fallback_to_pages !== false ? () => setPreferOfficeEngine(false) : undefined
+            descriptor.allow_fallback_to_pages !== false
+              ? () => {
+                  setOfficeInitialMode('view');
+                  setPreferOfficeEngine(false);
+                }
+              : undefined
           }
         />
       ) : isLargeTextWindowActive && descriptor.text_window_url ? (
@@ -2318,7 +2333,23 @@ export function PreviewHost({
           csrfToken={csrfToken}
           onDescriptorUpdated={onDescriptorUpdated}
           onSwitchToOfficeEngine={
-            isOfficeFormat && descriptor.office_session_url ? () => setPreferOfficeEngine(true) : undefined
+            isOfficeFormat && descriptor.source.kind !== 'share_snapshot' && descriptor.office_session_url
+              ? () => {
+                  setOfficeInitialMode('view');
+                  setPreferOfficeEngine(true);
+                }
+              : undefined
+          }
+          onSwitchToOfficePresent={
+            isOfficeFormat &&
+            descriptor.source.kind !== 'share_snapshot' &&
+            descriptor.office_session_url &&
+            descriptor.allowed_actions.present
+              ? () => {
+                  setOfficeInitialMode('present');
+                  setPreferOfficeEngine(true);
+                }
+              : undefined
           }
         />
       ) : (

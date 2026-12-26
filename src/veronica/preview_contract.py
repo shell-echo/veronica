@@ -1559,7 +1559,38 @@ def authorize_representation_access(
         return True, None
     if action in ('page', 'sheet', 'poster'):
         return True, None
+    if action == 'presentation_scene':
+        return can_access_presentation_scene(
+            fmt=fmt,
+            scan_outcome=scan_outcome,
+            truncated=truncated,
+            allowed_actions=allowed_actions,
+        )
     return False, f'preview-unknown-action:{action}'
+
+
+def can_access_presentation_scene(
+    *,
+    fmt: str,
+    scan_outcome: str,
+    truncated: bool,
+    allowed_actions: Mapping[str, Any],
+    allow_fallback_to_pages: bool = True,
+) -> Tuple[bool, Optional[str]]:
+    """Fail-closed representation access helper for interactive PPTX presentation scenes."""
+    if scan_outcome == 'failed':
+        return False, 'bp03r3-failed'
+    if fmt != 'pptx':
+        return False, 'preview-presentation-scene-unsupported-format'
+    if truncated:
+        return False, 'preview-presentation-scene-truncated-forbidden'
+    if allow_fallback_to_pages is False:
+        return False, 'preview-office-fallback-forbidden-fail-closed'
+    if not allowed_actions.get('render'):
+        return False, 'preview-render-forbidden'
+    if not allowed_actions.get('present'):
+        return False, 'preview-present-forbidden'
+    return True, None
 
 
 @runtime_checkable

@@ -177,6 +177,7 @@ class SessionGenerationKeyStore:
         envelope: Optional[CryptoEnvelopePort] = None,
         cleanup_hook: Optional[Callable[[str, str, int], None]] = None,
         pg_conn: Optional[Any] = None,
+        lock: Optional[threading.RLock] = None,
     ) -> None:
         raw_p = Path(db_path)
         if raw_p.is_symlink():
@@ -187,7 +188,7 @@ class SessionGenerationKeyStore:
         self._cleanup_hooks: List[Callable[[str, str, int], None]] = []
         if cleanup_hook is not None:
             self._cleanup_hooks.append(cleanup_hook)
-        self._lock = threading.RLock()
+        self._lock = lock if lock is not None else threading.RLock()
         self._is_pg = pg_conn is not None
         self._closed = False
         if pg_conn is not None:
@@ -387,6 +388,12 @@ class SessionGenerationKeyStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                if self._is_pg:
+                    # P0-1 & P1-4: Acquire unified scope advisory lock in identical order (`self._lock` -> PG advisory lock)
+                    self._conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
                 row = self._conn.execute(
                     'SELECT current_generation, erased_below_generation FROM session_generations WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),

@@ -132,9 +132,17 @@ def _make_minimal_docx(extra_pad_bytes: int = 0) -> bytes:
             '[Content_Types].xml',
             '<?xml version="1.0" encoding="UTF-8"?>'
             '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
             '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
             '</Types>',
+        )
+        zf.writestr(
+            '_rels/.rels',
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>',
         )
         zf.writestr(
             'word/document.xml',
@@ -1494,9 +1502,13 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
     def test_p0_atomic_descriptor_insert_erasure_barrier_and_sandbox_fail_closed(self) -> None:
         from veronica.adapters.sandbox_boundary import SandboxBoundaryError
 
-        # ── P0 #1 & P0 #2: Atomic descriptor insert + BP03R2 local plaintext erasure barrier ──
+        # ── P0 #1, P1 #4 & P0 #2: Unified single lock, atomic descriptor insert, durable erasure barrier ──
         svc = self._make_service('svc_review_p0')
         try:
+            # P0 #1 & P1 #4: PreviewService, SessionGenerationKeyStore, and DerivedStore share ONE single lock!
+            self.assertIs(svc.keys._lock, svc._lock)
+            self.assertIs(svc.derived._lock, svc._lock)
+
             # P0 #1: Stale/erased _insert_descriptor_if_current rejects atomically without inserting row
             gen = svc.keys.current_generation('acme', 'session:s_p0')
             seq, epoch = svc._record_source_version_fenced('acme', 'session:s_p0', 'sandbox_file:s_p0:/a.txt', 'v1')
@@ -1565,8 +1577,51 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
             after_status = svc.get_session_erasure_status(tenant_id='acme', session_id='s_p0')
             self.assertTrue(after_status['verified_erased'])
             self.assertFalse(after_status['cleanup_pending'])
+
+            # P0 #2 (durable across restart): persist a plaintext temp dir in svc, restart into fresh svc2,
+            # verify erase_session_previews blocks verified_erased while dir cannot be removed, then cleans up!
+            gen_r = svc.keys.current_generation('acme', 'session:s_p0_restart')
+            surviving_td = Path(tempfile.mkdtemp(prefix='veronica_p0_restart_'))
+            (surviving_td / 'leak.txt').write_bytes(b'CRASH_SURVIVING_PLAINTEXT')
+            svc._persist_pending_plaintext_path('acme', 'session:s_p0_restart', gen_r, surviving_td)
         finally:
             svc.close()
+
+        svc2 = PreviewService(
+            self.root / 'svc_review_p0',
+            secret_registry=self.secrets,
+            object_storage_adapter=self.s3_adapter,
+            cloud_fs_adapter=self.cfs_adapter,
+        )
+        try:
+            import shutil as _shutil
+            orig_rmtree = _shutil.rmtree
+            block_delete = {'active': True}
+
+            def _flaky_rmtree(p, *args, **kwargs):
+                if block_delete['active'] and Path(p) == surviving_td:
+                    raise PermissionError('simulated-busy-plaintext-dir')
+                return orig_rmtree(p, *args, **kwargs)
+
+            _shutil.rmtree = _flaky_rmtree  # type: ignore[assignment]
+            try:
+                ev_r = svc2.erase_session_previews(
+                    tenant_id='acme', session_id='s_p0_restart', actor_principal_id='admin', reason='p0-restart-test'
+                )
+                self.assertEqual(ev_r['state'], 'cleanup_pending')
+                self.assertFalse(ev_r['verified_erased'])
+                self.assertTrue(surviving_td.exists())
+            finally:
+                block_delete['active'] = False
+                _shutil.rmtree = orig_rmtree  # type: ignore[assignment]
+
+            svc2.keys.retry_pending_cleanups()
+            st_r = svc2.get_session_erasure_status(tenant_id='acme', session_id='s_p0_restart')
+            self.assertTrue(st_r['verified_erased'])
+            self.assertFalse(st_r['cleanup_pending'])
+            self.assertFalse(surviving_td.exists())
+        finally:
+            svc2.close()
 
         # ── P0 #3: tenant_runtime._resolve_sandbox MUST NEVER fall back on SandboxBoundaryError ──
         sbx_dir = self.root / 'p0_sbx_hardlink'
@@ -1780,6 +1835,9 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
                     'reason': 'p1-office-fc',
                     'policy': {
                         'max_file_bytes': 64 * 1024 * 1024,
+                        'formats': {
+                            'docx': {'allow_preview': True, 'allow_edit': True, 'allow_download': True},
+                        },
                         'office_engine': {'provider': 'raster_worker', 'fallback_policy': 'fail_closed'},
                     },
                 },
@@ -1903,6 +1961,88 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
                     break
                 time.sleep(0.03)
             self.assertEqual(st_inv, 'revoked')
+
+            # ── P1 #10b: Exact SQLite derived_cache trigger failure -> BOTH job AND descriptor MUST report `failed`! ──
+            block_worker.clear()
+            conv_done.clear()
+            release_after_conv.set()
+            with svc.derived._lock:
+                with svc.derived._conn:
+                    svc.derived._conn.execute(
+                        "CREATE TRIGGER fail_cache BEFORE INSERT ON derived_cache BEGIN SELECT RAISE(ABORT, 'test'); END"
+                    )
+            try:
+                docx_trig = _make_minimal_docx(extra_pad_bytes=2_360_000)
+                self.s3.put_object('datasets', 'p1_10/trig.docx', docx_trig, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+                d_trig = svc.resolve_preview(
+                    tenant_id='acme', principal_id='alice',
+                    source_payload={
+                        'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                        'bucket': 'datasets', 'object_key': 'p1_10/trig.docx',
+                    },
+                    async_conversion=True,
+                )
+                jid_t = d_trig['job']['job_id']
+                deadline = time.monotonic() + 5.0
+                st_t = ''
+                while time.monotonic() < deadline:
+                    jr = svc.derived.get_job_record('acme', jid_t)
+                    st_t = jr['state'] if jr else ''
+                    if st_t in ('completed', 'failed', 'revoked'):
+                        break
+                    time.sleep(0.03)
+                self.assertEqual(st_t, 'failed')
+                d_trig_after = svc.get_descriptor(tenant_id='acme', principal_id='alice', descriptor_id=d_trig['descriptor_id'])
+                self.assertEqual(d_trig_after['job']['state'], 'failed')
+                self.assertFalse(d_trig_after['allowed_actions']['render'])
+                self.assertIsNone(d_trig_after.get('office_patch'))
+            finally:
+                with svc.derived._lock:
+                    with svc.derived._conn:
+                        svc.derived._conn.execute('DROP TRIGGER IF EXISTS fail_cache')
+
+            # ── P1 #11b: Editable fail_closed DOCX restores deferred `office_patch` & `edit_capability` on `completed`! ──
+            fail_worker['fail'] = False
+            block_worker.set()
+            conv_done.clear()
+            release_after_conv.clear()
+            worker_entered.clear()
+            docx_ok = _make_minimal_docx(extra_pad_bytes=2_370_000)
+            self.s3.put_object('datasets', 'p1_11/editable_ok.docx', docx_ok, content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            d_ok = svc.resolve_preview(
+                tenant_id='acme', principal_id='alice',
+                source_payload={
+                    'kind': 'object_storage', 'tenant_id': 'acme', 'connection_id': 'conn-s3-main',
+                    'bucket': 'datasets', 'object_key': 'p1_11/editable_ok.docx',
+                },
+                async_conversion=True,
+            )
+            # While running: strictly withheld
+            self.assertIsNone(d_ok.get('office_patch'))
+            self.assertEqual(d_ok['edit_capability']['readonly_reason'], 'office-async-conversion-pending')
+            with self.assertRaisesRegex(PreviewForbiddenError, 'office-fail-closed-edit-blocked'):
+                svc.get_office_edit_model(tenant_id='acme', principal_id='alice', descriptor_id=d_ok['descriptor_id'])
+
+            self.assertTrue(worker_entered.wait(timeout=3.0))
+            release_after_conv.set()
+            jid_ok = d_ok['job']['job_id']
+            deadline = time.monotonic() + 5.0
+            st_ok = ''
+            while time.monotonic() < deadline:
+                jr = svc.derived.get_job_record('acme', jid_ok)
+                st_ok = jr['state'] if jr else ''
+                if st_ok in ('completed', 'failed', 'revoked'):
+                    break
+                time.sleep(0.03)
+            self.assertEqual(st_ok, 'completed')
+            # Directly calling get_descriptor (NO second resolve_preview) MUST expose restored office_patch & allow edit model!
+            d_ok_after = svc.get_descriptor(tenant_id='acme', principal_id='alice', descriptor_id=d_ok['descriptor_id'])
+            self.assertEqual(d_ok_after['job']['state'], 'completed')
+            self.assertIsNotNone(d_ok_after.get('office_patch'))
+            self.assertIn('in_place_overwrite', d_ok_after['office_patch']['save_modes'])
+            self.assertNotEqual(d_ok_after['edit_capability'].get('readonly_reason'), 'office-async-conversion-pending')
+            model = svc.get_office_edit_model(tenant_id='acme', principal_id='alice', descriptor_id=d_ok['descriptor_id'])
+            self.assertEqual(model['descriptor_id'], d_ok['descriptor_id'])
         finally:
             release_after_conv.set()
             svc.close()

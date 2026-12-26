@@ -311,8 +311,8 @@ class PreviewService:
         self._root = Path(data_dir).resolve() / 'preview_service'
         self._root.mkdir(parents=True, mode=0o700, exist_ok=True)
 
-        # P1-4: Single unified lock hierarchy across PreviewService, DerivedStore & ShareService
-        # (`self._lock` -> `self.keys._lock`; NEVER reversed!)
+        # P0-1 & P1-4: Single unified lock hierarchy across PreviewService, KeyStore, DerivedStore & ShareService
+        # (`self._lock` -> optional PG advisory lock; NEVER reversed!)
         self._lock = threading.RLock()
         # P0-2: Dedicated leaf lock for BP03R2 active plaintext temp-dir & conversion task registry
         self._work_lock = threading.Lock()
@@ -331,7 +331,7 @@ class PreviewService:
         pg_proxy = SharedPostgresPreviewProxy(self._pg_conn) if self._pg_conn is not None else None
         self.secret_registry = secret_registry or LogicalSecretRegistry()
         self.governance = PreviewGovernanceStore(self._root / 'governance.sqlite', postgres_dsn=postgres_dsn, pg_conn=pg_proxy)
-        self.keys = SessionGenerationKeyStore(self._root / 'keys.sqlite', pg_conn=pg_proxy)
+        self.keys = SessionGenerationKeyStore(self._root / 'keys.sqlite', pg_conn=pg_proxy, lock=self._lock)
         self.derived = EncryptedChunkedDerivedStore(
             self._root / 'derived',
             self.keys,
@@ -481,6 +481,18 @@ class PreviewService:
                     """
                 )
                 self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+                        tenant_id TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        generation INTEGER NOT NULL,
+                        temp_path TEXT NOT NULL,
+                        created_at REAL NOT NULL,
+                        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+                    )
+                    """
+                )
+                self._db.execute(
                     'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)'
                 )
                 self._db.execute(
@@ -507,6 +519,63 @@ class PreviewService:
         return 'postgresql' if self._pg_conn is not None else 'sqlite'
 
     # ── BP03R2 Plaintext Temp-File & Active Conversion Task Registry (P0-2) ──
+
+    def _persist_pending_plaintext_path(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        path: Path,
+    ) -> None:
+        """Durably record a plaintext temp directory so erasure enforces cleanup even across restarts."""
+        if getattr(self.derived, '_closed', False):
+            return
+        try:
+            with self._lock:
+                with self._db:
+                    self._db.execute(
+                        """
+                        INSERT INTO pending_plaintext_cleanup (tenant_id, scope_id, generation, temp_path, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT (tenant_id, scope_id, generation, temp_path) DO NOTHING
+                        """,
+                        (tenant_id, scope_id, int(generation), str(path), time.time()),
+                    )
+        except Exception:
+            pass
+
+    def _delete_pending_plaintext_path(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        path: Path,
+    ) -> None:
+        """Remove a verified-deleted plaintext temp directory from durable cleanup tracking."""
+        if getattr(self.derived, '_closed', False):
+            return
+        try:
+            with self._lock:
+                with self._db:
+                    self._db.execute(
+                        'DELETE FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND temp_path = ?',
+                        (tenant_id, scope_id, int(generation), str(path)),
+                    )
+        except Exception:
+            pass
+
+    def _list_persisted_plaintext_paths(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+    ) -> List[Tuple[Tuple[str, str, int], Path]]:
+        with self._lock:
+            rows = self._db.execute(
+                'SELECT generation, temp_path FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                (tenant_id, scope_id, int(erased_generation)),
+            ).fetchall()
+        return [((tenant_id, scope_id, int(r['generation'])), Path(str(r['temp_path']))) for r in rows]
 
     @contextmanager
     def _track_plaintext_work(
@@ -539,6 +608,8 @@ class PreviewService:
             if self.keys.is_erased(tenant_id, scope_id, generation) or entry['cancel_event'].is_set():
                 shutil.rmtree(p, ignore_errors=True)
                 raise PreviewForbiddenError('preview-scope-erased')
+            # Persist BEFORE tracking in memory so even an abrupt crash/restart enforces BP03R2 cleanup
+            self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
             with self._work_lock:
                 entry['temp_paths'].add(p)
 
@@ -554,6 +625,10 @@ class PreviewService:
                 entry['temp_paths'].discard(p)
                 if not removed:
                     self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, int(generation)), set()).add(p)
+            if removed:
+                self._delete_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
+            else:
+                self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
 
         entry['register_temp_dir'] = _register_temp_dir
         entry['cleanup_temp_dir'] = _cleanup_temp_dir
@@ -579,7 +654,7 @@ class PreviewService:
         *,
         wait_timeout_seconds: float = 1.5,
     ) -> None:
-        """Cancel active tasks, drain briefly, remove plaintext temp dirs, or fail erasure obligation."""
+        """Cancel active tasks, drain briefly, remove durable & in-memory plaintext temp dirs, or fail erasure obligation."""
         with self._work_lock:
             matching = [
                 e for e in self._active_work.values()
@@ -599,9 +674,10 @@ class PreviewService:
             if rem > 0:
                 e['done_event'].wait(timeout=rem)
 
-        # Re-check active tasks AND any pending plaintext directories on disk
+        # Re-check active tasks AND merge both in-memory and durably persisted pending plaintext directories!
         still_active = 0
-        pending_paths: List[Tuple[Tuple[str, str, int], Path]] = []
+        pending_map: Dict[Tuple[Tuple[str, str, int], str], Path] = {}
+        active_to_persist: List[Tuple[int, Path]] = []
         with self._work_lock:
             for e in self._active_work.values():
                 if (
@@ -610,17 +686,23 @@ class PreviewService:
                     and int(e['generation']) <= int(erased_generation)
                 ):
                     still_active += 1
+                    g_val = int(e['generation'])
                     for p in list(e['temp_paths']):
-                        self._pending_plaintext_cleanup.setdefault(
-                            (tenant_id, scope_id, int(e['generation'])), set()
-                        ).add(p)
+                        self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, g_val), set()).add(p)
+                        active_to_persist.append((g_val, p))
             for key, paths in list(self._pending_plaintext_cleanup.items()):
                 if key[0] == tenant_id and key[1] == scope_id and key[2] <= int(erased_generation):
                     for p in list(paths):
-                        pending_paths.append((key, p))
+                        pending_map[(key, str(p))] = p
+
+        for g_val, p in active_to_persist:
+            self._persist_pending_plaintext_path(tenant_id, scope_id, g_val, p)
+
+        for key, p in self._list_persisted_plaintext_paths(tenant_id, scope_id, erased_generation):
+            pending_map[(key, str(p))] = p
 
         uncleaned = 0
-        for key, p in pending_paths:
+        for (key, _), p in pending_map.items():
             if not p.exists():
                 with self._work_lock:
                     s = self._pending_plaintext_cleanup.get(key)
@@ -628,15 +710,20 @@ class PreviewService:
                         s.discard(p)
                         if not s:
                             self._pending_plaintext_cleanup.pop(key, None)
+                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
                 continue
             try:
                 shutil.rmtree(p)
+                if p.exists():
+                    uncleaned += 1
+                    continue
                 with self._work_lock:
                     s = self._pending_plaintext_cleanup.get(key)
                     if s is not None:
                         s.discard(p)
                         if not s:
                             self._pending_plaintext_cleanup.pop(key, None)
+                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
             except OSError:
                 uncleaned += 1
 
@@ -2466,73 +2553,78 @@ class PreviewService:
 
         # Complete sources up to effective_max_edit_bytes (<= 4 MiB API) are editable via GET /edit-source + PUT /edit;
         # browser inline UI still gates on `!rep.truncated` (<= 2 MiB) so > 2 MiB stays read-only in LargeTextWindowViewer.
-        edit_mode = (
+        eligible_edit_mode = (
             base_edit_mode
             if (
                 fmt_rule.allow_edit
                 and can_preview
-                and not is_office_fail_closed_pending
                 and not is_office_fail_closed_blocked
                 and not snapshot.truncated
                 and can_edit_size
             )
             else 'none'
         )
-        save_modes: List[str] = []
-        readonly_reason: Optional[str] = None
+        eligible_save_modes: List[str] = []
+        eligible_readonly_reason: Optional[str] = None
 
-        if is_office_fail_closed_pending:
-            readonly_reason = 'office-async-conversion-pending'
-        elif is_office_fail_closed_blocked:
-            readonly_reason = degraded_reason or 'office-fail-closed-edit-blocked'
+        if is_office_fail_closed_blocked:
+            eligible_readonly_reason = degraded_reason or 'office-fail-closed-edit-blocked'
         elif base_edit_mode == 'none':
-            readonly_reason = 'format-readonly'
+            eligible_readonly_reason = 'format-readonly'
         elif not fmt_rule.allow_edit:
-            readonly_reason = 'policy-edit-disabled'
+            eligible_readonly_reason = 'policy-edit-disabled'
         elif fmt == 'json' and structure_validated is False:
-            readonly_reason = 'large-json-windowed-readonly'
+            eligible_readonly_reason = 'large-json-windowed-readonly'
         elif snapshot.truncated or (truncated_rep and not can_edit_size):
-            readonly_reason = 'truncated-preview-readonly'
+            eligible_readonly_reason = 'truncated-preview-readonly'
         elif total_byte_len > effective_max_edit_bytes:
-            readonly_reason = (
+            eligible_readonly_reason = (
                 'exceeds-sandbox-write-limit'
                 if source.kind == 'sandbox_file' and SANDBOX_MAX_EDIT_BYTES < policy.max_edit_bytes
                 else 'exceeds-edit-size-limit'
             )
 
-        if edit_mode != 'none':
+        if eligible_edit_mode != 'none':
             if snapshot.immutable_source:
                 if source.kind == 'delivery_revision' and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_new_revision')
+                    eligible_save_modes.append('save_as_new_revision')
                 if self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_copy')
-                readonly_reason = 'immutable-source-save-as-only'
+                    eligible_save_modes.append('save_as_copy')
+                eligible_readonly_reason = 'immutable-source-save-as-only'
             else:
                 if snapshot.supports_in_place_write and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('in_place_overwrite')
+                    eligible_save_modes.append('in_place_overwrite')
                 else:
-                    readonly_reason = 'backend-in-place-overwrite-unavailable'
+                    eligible_readonly_reason = 'backend-in-place-overwrite-unavailable'
                 if self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_copy')
-            if not save_modes:
-                edit_mode = 'none'
-                readonly_reason = readonly_reason or 'no-permitted-save-mode'
+                    eligible_save_modes.append('save_as_copy')
+            if not eligible_save_modes:
+                eligible_edit_mode = 'none'
+                eligible_readonly_reason = eligible_readonly_reason or 'no-permitted-save-mode'
 
-        can_present = bool(
+        eligible_can_present = bool(
             fmt in ('pptx', 'odp')
             and office_cfg.allow_office_present
             and can_preview
-            and not is_office_fail_closed_pending
             and not is_office_fail_closed_blocked
         )
+        # P1-11: Withhold edit capabilities while an Office fail_closed async job is pending,
+        # but preserve eligible capabilities internally so verified `completed` restores them atomically!
+        edit_mode = 'none' if is_office_fail_closed_pending else eligible_edit_mode
+        save_modes: List[str] = [] if is_office_fail_closed_pending else list(eligible_save_modes)
+        readonly_reason: Optional[str] = (
+            'office-async-conversion-pending' if is_office_fail_closed_pending else eligible_readonly_reason
+        )
+        can_present = False if is_office_fail_closed_pending else eligible_can_present
+
         allowed_actions = AllowedActions(
             read=can_preview or can_download,
             probe=True,
@@ -2558,6 +2650,23 @@ class PreviewService:
             requires_cas=True,
             version_token=snapshot.version_token,
             readonly_reason=readonly_reason if edit_mode == 'none' or not allowed_actions.edit_in_place else None,
+        )
+        deferred_advertised_max_edit = (
+            effective_max_edit_bytes
+            if eligible_edit_mode == 'office_session'
+            else min(effective_max_edit_bytes, policy.max_edit_bytes)
+        )
+        deferred_edit_cap = EditCapability(
+            edit_mode=eligible_edit_mode,
+            save_modes=tuple(eligible_save_modes),
+            max_edit_bytes=deferred_advertised_max_edit,
+            requires_cas=True,
+            version_token=snapshot.version_token,
+            readonly_reason=(
+                eligible_readonly_reason
+                if eligible_edit_mode == 'none' or 'in_place_overwrite' not in eligible_save_modes
+                else None
+            ),
         )
 
         if fmt in ('csv', 'tsv') and not sheet_names:
@@ -2588,14 +2697,13 @@ class PreviewService:
         base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
 
         # Backwards-compatible Native Office Structured Patch capability with honest per-destination ceilings (P1-10)
-        office_patch_cap: Optional[Dict[str, Any]] = None
-        save_mode_limits: Dict[str, int] = {}
+        eligible_office_patch_cap: Optional[Dict[str, Any]] = None
+        eligible_save_mode_limits: Dict[str, int] = {}
         office_max_src = min(policy.max_file_bytes, office_patch_limits.max_source_bytes, MAX_OFFICE_CALLBACK_BYTES)
         if (
             fmt in WRITABLE_OFFICE_FORMATS
             and fmt in SUPPORTED_PATCH_OPERATIONS
             and can_preview
-            and not is_office_fail_closed_pending
             and not is_office_fail_closed_blocked
             and fmt_rule.allow_edit
             and not truncated_rep
@@ -2613,7 +2721,7 @@ class PreviewService:
                     )
                 ):
                     patch_save_modes.append('save_as_new_revision')
-                    save_mode_limits['save_as_new_revision'] = min(office_max_src, DELIVERY_MAX_BYTES)
+                    eligible_save_mode_limits['save_as_new_revision'] = min(office_max_src, DELIVERY_MAX_BYTES)
             else:
                 if snapshot.supports_in_place_write and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
@@ -2621,12 +2729,12 @@ class PreviewService:
                     in_place_cap = min(office_max_src, SANDBOX_MAX_EDIT_BYTES) if source.kind == 'sandbox_file' else office_max_src
                     if total_byte_len <= in_place_cap:
                         patch_save_modes.append('in_place_overwrite')
-                        save_mode_limits['in_place_overwrite'] = in_place_cap
+                        eligible_save_mode_limits['in_place_overwrite'] = in_place_cap
                 if source.kind == 'sandbox_file' and total_byte_len <= min(office_max_src, SANDBOX_MAX_EDIT_BYTES) and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
                     patch_save_modes.append('save_as_copy')
-                    save_mode_limits['save_as_copy'] = min(office_max_src, SANDBOX_MAX_EDIT_BYTES)
+                    eligible_save_mode_limits['save_as_copy'] = min(office_max_src, SANDBOX_MAX_EDIT_BYTES)
                 elif (
                     source.kind in ('cloud_fs', 'object_storage')
                     and policy.allow_external_save_as
@@ -2638,10 +2746,10 @@ class PreviewService:
                     )
                 ):
                     patch_save_modes.append('save_as_copy')
-                    save_mode_limits['save_as_copy'] = office_max_src
+                    eligible_save_mode_limits['save_as_copy'] = office_max_src
             if patch_save_modes:
-                effective_patch_src_cap = max(save_mode_limits.values())
-                office_patch_cap = {
+                effective_patch_src_cap = max(eligible_save_mode_limits.values())
+                eligible_office_patch_cap = {
                     'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
                     'model_url': f'{base_api}/office-edit-model',
                     'patch_url': f'{base_api}/office-patch',
@@ -2653,6 +2761,10 @@ class PreviewService:
                     'requires_cas': True,
                     'version_token': snapshot.version_token,
                 }
+
+        office_patch_cap: Optional[Dict[str, Any]] = None if is_office_fail_closed_pending else eligible_office_patch_cap
+        save_mode_limits: Dict[str, int] = {} if is_office_fail_closed_pending else dict(eligible_save_mode_limits)
+        eligible_office_session_url = f'{base_api}/office-session' if (can_preview and has_remote_office_engine and not is_office_fail_closed_blocked) else None
 
         is_windowed_text = det.is_text and can_preview and (truncated_rep or total_byte_len > HARD_MAX_INLINE_BYTES)
         can_text_window = det.is_text and can_preview and (scan_outcome == 'passed' or (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated') or fmt in ('html', 'svg'))
@@ -2668,6 +2780,30 @@ class PreviewService:
             'max_patch_bytes': int(office_patch_limits.max_patch_bytes),
             'save_mode_limits': save_mode_limits if save_mode_limits else {m: int(effective_max_edit_bytes) for m in save_modes},
         }
+        deferred_office_caps: Optional[Dict[str, Any]] = None
+        if is_office_fail_closed_pending:
+            deferred_office_caps = {
+                'edit_capability': deferred_edit_cap.to_dict(),
+                'office_patch': eligible_office_patch_cap,
+                'office_session_url': eligible_office_session_url,
+                'edit_limits': {
+                    'max_source_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
+                    'max_output_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
+                    'max_uncompressed_bytes': int(office_patch_limits.max_total_uncompressed),
+                    'max_patch_bytes': int(office_patch_limits.max_patch_bytes),
+                    'save_mode_limits': (
+                        dict(eligible_save_mode_limits)
+                        if eligible_save_mode_limits
+                        else {m: int(effective_max_edit_bytes) for m in eligible_save_modes}
+                    ),
+                },
+                'allowed_actions_patch': {
+                    'edit_in_place': 'in_place_overwrite' in eligible_save_modes,
+                    'save_as_new_revision': 'save_as_new_revision' in eligible_save_modes,
+                    'save_as_copy': 'save_as_copy' in eligible_save_modes,
+                    'present': eligible_can_present,
+                },
+            }
 
         descriptor_doc: Dict[str, Any] = {
             'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
@@ -2694,7 +2830,7 @@ class PreviewService:
             'page_sizes': page_sizes if page_sizes else None,
             'edit_limits': edit_limits_doc,
             'office_engine_provider': office_engine_provider,
-            'office_session_url': f'{base_api}/office-session' if (can_preview and has_remote_office_engine and not is_office_fail_closed_pending and not is_office_fail_closed_blocked) else None,
+            'office_session_url': None if is_office_fail_closed_pending else eligible_office_session_url,
             'office_patch': office_patch_cap,
             'allow_fallback_to_pages': allow_fallback_to_pages,
             'job': job_obj.to_dict() if job_obj else None,
@@ -2712,6 +2848,7 @@ class PreviewService:
             '_source_seq': snap_seq,
             '_office_fail_closed_pending': bool(is_office_fail_closed_pending),
             '_office_fail_closed_blocked': bool(is_office_fail_closed_blocked),
+            '_deferred_office_capabilities': deferred_office_caps,
         }
         # Only emit `structure_validated` on JSON descriptors (P0-01)
         if structure_validated is not None:
@@ -3014,13 +3151,65 @@ class PreviewService:
                 updated_doc['edit_source_url'] = None
                 updated_doc['_office_fail_closed_pending'] = False
                 updated_doc['_office_fail_closed_blocked'] = True
+                updated_doc.pop('_deferred_office_capabilities', None)
                 rep_d['degraded_reason'] = fail_closed_reason
                 updated_doc['degraded_reason'] = fail_closed_reason
                 updated_doc['pages_url_template'] = None
                 updated_doc['sheets_url_template'] = None
+            elif job_state in ('failed', 'revoked', 'cancelled'):
+                updated_doc.pop('_deferred_office_capabilities', None)
+                if job_error:
+                    rep_d['degraded_reason'] = job_error
+                    updated_doc['degraded_reason'] = job_error
             else:
                 updated_doc['_office_fail_closed_pending'] = False
                 updated_doc['_office_fail_closed_blocked'] = False
+                # P1-11: Restore deferred Office edit/patch/session capabilities upon verified `completed` commit!
+                deferred = updated_doc.pop('_deferred_office_capabilities', None)
+                if isinstance(deferred, Mapping):
+                    mode_action = {
+                        'in_place_overwrite': 'edit_in_place',
+                        'save_as_new_revision': 'save_as_new_revision',
+                        'save_as_copy': 'save_as_copy',
+                    }
+                    # Re-filter deferred save modes against live authorization before restoring!
+                    d_edit = dict(deferred.get('edit_capability') or {})
+                    live_save_modes = [
+                        m for m in (d_edit.get('save_modes') or ())
+                        if m in mode_action and self._authorize(
+                            tenant_id=tenant_id, principal_id=principal_id, action=mode_action[m], source=src_obj, app_id=app_id
+                        )
+                    ]
+                    d_edit['save_modes'] = live_save_modes
+                    if not live_save_modes:
+                        d_edit['edit_mode'] = 'none'
+                    updated_doc['edit_capability'] = d_edit
+                    d_patch = deferred.get('office_patch')
+                    if isinstance(d_patch, Mapping):
+                        p_copy = dict(d_patch)
+                        live_patch_modes = [
+                            m for m in (p_copy.get('save_modes') or ())
+                            if m in mode_action and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action=mode_action[m], source=src_obj, app_id=app_id
+                            )
+                        ]
+                        if live_patch_modes:
+                            p_copy['save_modes'] = live_patch_modes
+                            updated_doc['office_patch'] = p_copy
+                        else:
+                            updated_doc['office_patch'] = None
+                    if deferred.get('office_session_url') is not None:
+                        updated_doc['office_session_url'] = deferred['office_session_url']
+                    if isinstance(deferred.get('edit_limits'), Mapping):
+                        updated_doc['edit_limits'] = dict(deferred['edit_limits'])
+                    a_patch = deferred.get('allowed_actions_patch')
+                    if isinstance(a_patch, Mapping):
+                        actions_d = dict(updated_doc['allowed_actions'])
+                        actions_d['edit_in_place'] = bool(a_patch.get('edit_in_place')) and ('in_place_overwrite' in live_save_modes)
+                        actions_d['save_as_new_revision'] = bool(a_patch.get('save_as_new_revision')) and ('save_as_new_revision' in live_save_modes)
+                        actions_d['save_as_copy'] = bool(a_patch.get('save_as_copy')) and ('save_as_copy' in live_save_modes)
+                        actions_d['present'] = bool(a_patch.get('present'))
+                        updated_doc['allowed_actions'] = actions_d
                 rep_d['role'] = 'derived'
                 if conv_res.get('converter_id'):
                     rep_d['converter_id'] = conv_res['converter_id']
@@ -3193,7 +3382,8 @@ class PreviewService:
                         return False, f'descriptor-commit-error:{str(exc)[:80]}'
                 else:
                     # SQLite: single shared `self._lock` prevents any concurrent reader/writer/erasure interleaving;
-                    # update `preview_descriptors` BEFORE transitioning `preview_jobs` to `completed`!
+                    # P1-10: verify job + version + descriptor first, commit `derived_cache` FIRST (before
+                    # updating `preview_descriptors` to `completed`), then update `preview_descriptors` & `preview_jobs`!
                     jrow = self.derived._conn.execute(
                         'SELECT state, lease_until FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
                         (tenant_id, job_id),
@@ -3213,6 +3403,27 @@ class PreviewService:
                         or (expected_epoch > 0 and int(svrow['source_epoch']) != int(expected_epoch))
                     ):
                         return False, 'stale-or-epoch-changed'
+                    drow = self._db.execute(
+                        'SELECT invalidated FROM preview_descriptors WHERE descriptor_id = ? AND tenant_id = ?',
+                        (descriptor_id, tenant_id),
+                    ).fetchone()
+                    if drow is None or int(drow['invalidated']) != 0:
+                        return False, 'descriptor-unavailable-or-invalidated'
+                    try:
+                        if store_derived:
+                            stored = self.derived.put_derived_payload(
+                                cache_key=cache_key,
+                                tenant_id=tenant_id,
+                                scope_id=scope_id,
+                                generation=generation,
+                                source_key=src_key,
+                                source_version_token=source_version,
+                                payload=conv_res,
+                            )
+                            if not stored:
+                                return False, 'derived-cache-commit-rejected'
+                    except Exception as exc:
+                        return False, f'derived-cache-commit-error:{str(exc)[:80]}'
                     try:
                         with self._db:
                             dcur = self._db.execute(
@@ -3220,27 +3431,17 @@ class PreviewService:
                                 (desc_sealed, descriptor_id, tenant_id),
                             )
                         if dcur.rowcount != 1:
+                            if store_derived:
+                                try:
+                                    with self.derived._conn:
+                                        self.derived._conn.execute(
+                                            'UPDATE derived_cache SET invalidated = 1 WHERE cache_key = ?',
+                                            (cache_key,),
+                                        )
+                                except Exception:
+                                    pass
                             return False, 'descriptor-unavailable-or-invalidated'
                         with self.derived._conn:
-                            if store_derived and derived_sealed is not None:
-                                self.derived._conn.execute(
-                                    """
-                                    INSERT INTO derived_cache (
-                                        cache_key, tenant_id, scope_id, generation, source_key,
-                                        source_version_token, payload_sealed, invalidated, created_at
-                                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
-                                    ON CONFLICT (cache_key) DO UPDATE SET
-                                        tenant_id = excluded.tenant_id,
-                                        scope_id = excluded.scope_id,
-                                        generation = excluded.generation,
-                                        source_key = excluded.source_key,
-                                        source_version_token = excluded.source_version_token,
-                                        payload_sealed = excluded.payload_sealed,
-                                        invalidated = 0,
-                                        created_at = excluded.created_at
-                                    """,
-                                    (cache_key, tenant_id, scope_id, generation, src_key, source_version, derived_sealed, now_ts),
-                                )
                             jcur = self.derived._conn.execute(
                                 """
                                 UPDATE preview_jobs SET state = ?, error_code = ?, updated_at = ?
@@ -3549,12 +3750,34 @@ class PreviewService:
                             except Exception:
                                 pass
                         if commit_err != 'service-closed':
-                            # P1-10: NEVER report `completed` on descriptor update failure — transition to revoked/failed!
-                            term_state = 'failed' if commit_err.startswith(('descriptor-seal-failed:', 'descriptor-commit-error:')) else 'revoked'
-                            try:
-                                self.derived.update_job_state(tenant_id, job_id, term_state, error_code=commit_err[:120])
-                            except Exception:
-                                pass
+                            # P1-10: NEVER report `completed` on derived_cache or descriptor commit failure —
+                            # transition BOTH job AND descriptor cleanly to `failed`/`revoked`!
+                            is_commit_fail = commit_err.startswith((
+                                'derived-cache-commit-error:',
+                                'derived-cache-commit-rejected',
+                                'descriptor-seal-failed:',
+                                'descriptor-commit-error:',
+                            ))
+                            term_state = 'failed' if is_commit_fail else 'revoked'
+                            is_office_fc_err = (
+                                fmt in OFFICE_FORMATS
+                                and office_cfg is not None
+                                and office_cfg.provider == 'raster_worker'
+                                and office_cfg.fallback_policy == 'fail_closed'
+                            )
+                            synced, _ = _commit_async_terminal_state(
+                                cancel_event=cancel_ev,
+                                store_derived=False,
+                                conv_res={},
+                                target_job_state=term_state,
+                                job_error=commit_err[:120],
+                                fail_closed_reason='office-raster-worker-unavailable-fail-closed' if (is_commit_fail and is_office_fc_err) else None,
+                            )
+                            if not synced:
+                                try:
+                                    self.derived.update_job_state(tenant_id, job_id, term_state, error_code=commit_err[:120])
+                                except Exception:
+                                    pass
             finally:
                 if owns_async_sem:
                     self._async_job_sem.release()

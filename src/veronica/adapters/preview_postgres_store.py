@@ -183,6 +183,16 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        temp_path TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS chunked_objects (
         object_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,

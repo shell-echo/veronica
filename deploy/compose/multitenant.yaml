@@ -9,6 +9,7 @@
 # Optional PostgreSQL 18 multi-replica profile (`--profile postgres`):
 #   POSTGRES_PASSWORD (required when enabling `--profile postgres`)
 #   VERONICA_POSTGRES_DSN (defaults to local SQLite when unset; set to postgresql://... for PG 18)
+#   VERONICA_BUILD_TARGET (defaults to `a3` which includes SHA256-locked `asyncpg`; set `core` for SQLite-only)
 
 services:
   postgres:
@@ -24,13 +25,13 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - multitenant_pg_data:/var/lib/postgresql
+      - multitenant_pg18_data:/var/lib/postgresql
 
   multitenant:
     build:
       context: ../..
       dockerfile: Dockerfile
-      target: core
+      target: ${VERONICA_BUILD_TARGET:-a3}
     command:
       - serve-multitenant
       - --data-dir
@@ -45,6 +46,8 @@ services:
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
       VERONICA_POSTGRES_DSN: ${VERONICA_POSTGRES_DSN:-}
     read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid,nodev
     cap_drop:
       - ALL
     security_opt:
@@ -56,4 +59,4 @@ services:
 
 volumes:
   multitenant_data:
-  multitenant_pg_data:
+  multitenant_pg18_data:

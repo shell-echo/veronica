@@ -187,6 +187,17 @@ class CatalogRecord:
     document: str
     entry: Optional[str]
     authority_bundle_seq: int
+    withdrawal_intent_seq: int = 0
+    path: str = ''
+
+
+@dataclass(frozen=True)
+class PublishContext:
+    owner_hash: str
+    generation: int
+    existing_row: Optional[Dict[str, Any]]
+    prev_row: Optional[Dict[str, Any]]
+    expected_max_ordinal: int
 
 
 def capture_authority_bundle(
@@ -334,8 +345,10 @@ POSTGRES_DELIVERY_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         revision TEXT NOT NULL,
         request TEXT NOT NULL,
         ordinal BIGINT NOT NULL,
+        path TEXT NOT NULL DEFAULT '',
         status TEXT NOT NULL,
         withdrawal_pending_reason TEXT,
+        withdrawal_intent_seq BIGINT NOT NULL DEFAULT 0,
         document TEXT NOT NULL,
         entry TEXT,
         authority_bundle_seq BIGINT NOT NULL DEFAULT 0,
@@ -346,6 +359,8 @@ POSTGRES_DELIVERY_SCHEMA_STATEMENTS: Tuple[str, ...] = (
             ON DELETE CASCADE
     )
     """,
+    "ALTER TABLE veronica_delivery_catalog ADD COLUMN IF NOT EXISTS path TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE veronica_delivery_catalog ADD COLUMN IF NOT EXISTS withdrawal_intent_seq BIGINT NOT NULL DEFAULT 0',
     """
     CREATE TABLE IF NOT EXISTS veronica_delivery_task_meta (
         owner_hash TEXT NOT NULL,
@@ -412,6 +427,10 @@ POSTGRES_DELIVERY_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     """
     CREATE INDEX IF NOT EXISTS idx_delivery_catalog_owner_ordinal
         ON veronica_delivery_catalog (owner_hash, ordinal ASC)
+    """,
+    """
+    CREATE INDEX IF NOT EXISTS idx_delivery_catalog_owner_path_ordinal
+        ON veronica_delivery_catalog (owner_hash, path, ordinal DESC)
     """,
 )
 
@@ -637,6 +656,8 @@ class PostgresDeliveryStore:
             document=str(row['document']),
             entry=str(row['entry']) if row['entry'] is not None else None,
             authority_bundle_seq=int(row['authority_bundle_seq']),
+            withdrawal_intent_seq=int(row['withdrawal_intent_seq']) if 'withdrawal_intent_seq' in row else 0,
+            path=str(row['path']) if 'path' in row and row['path'] is not None else '',
         )
 
     @staticmethod
@@ -842,12 +863,11 @@ class PostgresDeliveryStore:
 
         return self._run(_op())
 
-    def commit_publish(
+    def prepare_publish_context(
         self,
         *,
         owner: Tuple[str, str, str],
         expected_generation: int,
-        authorize: Callable[[], Any],
         request: str,
         payload: str,
         path: str,
@@ -857,31 +877,32 @@ class PostgresDeliveryStore:
         previous_revision: Optional[str],
         active_entries: Iterable[str],
         pending_revisions: Iterable[str],
-        blob_entries: Sequence[Tuple[str, int, str, List[Tuple[int, str, bytes]]]],
-        created_at: int,
-        build_and_record: Callable[[int, Optional[Dict[str, Any]], int, str], Tuple[Dict[str, Any], AuthorityBundle]],
-        subject_check: Callable[[Dict[str, Any]], bool],
-    ) -> Tuple[bool, Dict[str, Any]]:
-        """Execute the short, locked PG publish commit transaction.
+    ) -> PublishContext:
+        """Read-only REPEATABLE READ snapshot preparing ordinal & bounded indexed head lookup outside PG locks."""
+        tenant_id, _principal_id, session_id = owner
+        owner_hash = compute_owner_hash(owner)
+        active_list = list(active_entries)
+        active_set = set(active_list)
+        pending_list = list(pending_revisions)
+        pending_set = set(pending_list)
 
-        Returns `(created_new, row_dict)`. If the idempotency `request` already exists with the
-        exact same `payload`, returns `(False, existing_row_dict)` without mutating state.
-        """
-        active_set = set(active_entries)
-        pending_set = set(pending_revisions)
-
-        async def _op() -> Tuple[bool, Dict[str, Any]]:
+        async def _op() -> PublishContext:
             async with self._pool.acquire() as conn:
-                async with conn.transaction():
-                    owner_hash = await self._lock_scope_and_owner(conn, owner)
-                    if authorize() is not True:
-                        raise PermissionError('delivery-forbidden')
-                    generation = await self._ensure_active_scope_and_owner_locked(
-                        conn,
-                        owner,
-                        owner_hash,
-                        expected_generation=expected_generation,
+                async with conn.transaction(isolation='repeatable_read', readonly=True):
+                    scope_row = await conn.fetchrow(
+                        """
+                        SELECT generation, erasure_state FROM veronica_delivery_scopes
+                        WHERE tenant_id = $1 AND session_id = $2
+                        """,
+                        tenant_id,
+                        session_id,
                     )
+                    if scope_row is None or str(scope_row['erasure_state']) != 'active':
+                        raise PermissionError('delivery-session-erased')
+                    generation = int(scope_row['generation'])
+                    if generation != int(expected_generation):
+                        raise PermissionError('delivery-generation-mismatch')
+
                     if task:
                         srow = await conn.fetchrow(
                             """
@@ -910,16 +931,34 @@ class PostgresDeliveryStore:
                         existing = json.loads(str(found['document']))
                         if existing.get('payload') != payload:
                             raise ValueError('delivery-idempotency-conflict')
-                        return False, existing
+                        return PublishContext(
+                            owner_hash=owner_hash,
+                            generation=generation,
+                            existing_row=existing,
+                            prev_row=None,
+                            expected_max_ordinal=0,
+                        )
+
+                    ord_row = await conn.fetchrow(
+                        """
+                        SELECT COALESCE(MAX(ordinal), 0) AS max_ord
+                        FROM veronica_delivery_catalog
+                        WHERE owner_hash = $1 AND generation = $2
+                        """,
+                        owner_hash,
+                        generation,
+                    )
+                    max_ordinal = int(ord_row['max_ord']) if ord_row is not None else 0
 
                     prev: Optional[Dict[str, Any]] = None
                     if previous_revision is not None:
                         prev_row = await conn.fetchrow(
                             """
                             SELECT document, entry FROM veronica_delivery_catalog
-                            WHERE owner_hash = $1 AND revision = $2
+                            WHERE owner_hash = $1 AND generation = $2 AND revision = $3
                             """,
                             owner_hash,
+                            generation,
                             previous_revision,
                         )
                         if prev_row is None:
@@ -933,18 +972,30 @@ class PostgresDeliveryStore:
                             raise PermissionError('delivery-previous-not-active')
                         prev = candidate
                     else:
+                        # Bounded indexed head lookup by (owner_hash, path, ordinal DESC).
                         candidates = await conn.fetch(
                             """
                             SELECT document, entry FROM veronica_delivery_catalog
                             WHERE owner_hash = $1
+                              AND generation = $2
+                              AND path = $3
+                              AND (
+                                  entry = ANY($4::text[])
+                                  OR revision = ANY($5::text[])
+                                  OR $6 = ''
+                              )
                             ORDER BY ordinal DESC
+                            LIMIT 64
                             """,
                             owner_hash,
+                            generation,
+                            path,
+                            active_list,
+                            pending_list,
+                            turn_id,
                         )
                         for cand_row in candidates:
                             candidate = json.loads(str(cand_row['document']))
-                            if candidate.get('path') != path:
-                                continue
                             if (
                                 cand_row['entry'] in active_set
                                 or (not turn_id and not candidate.get('turn_id'))
@@ -952,23 +1003,108 @@ class PostgresDeliveryStore:
                             ):
                                 prev = candidate
                                 break
-                    if prev is not None and not subject_check(prev):
-                        raise PermissionError('delivery-head-drift')
+
+                    return PublishContext(
+                        owner_hash=owner_hash,
+                        generation=generation,
+                        existing_row=None,
+                        prev_row=prev,
+                        expected_max_ordinal=max_ordinal,
+                    )
+
+        return self._run(_op())
+
+    def commit_prepared_publish(
+        self,
+        *,
+        owner: Tuple[str, str, str],
+        expected_generation: int,
+        expected_max_ordinal: int,
+        request: str,
+        payload: str,
+        path: str,
+        task: Optional[str],
+        expected_skill: Optional[Tuple[str, str, str]],
+        previous_revision: Optional[str],
+        row: Dict[str, Any],
+        ordinal: int,
+        bundle: AuthorityBundle,
+        blob_entries: Sequence[Tuple[str, int, str, List[Tuple[int, str, bytes]]]],
+        created_at: int,
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """Short, pure-SQL CAS commit transaction (no SQLite I/O or external callbacks under PG locks).
+
+        Returns `('created', row)`, `('existing', existing_row)`, or `('retry', None)` on ordinal CAS conflict.
+        """
+
+        async def _op() -> Tuple[str, Optional[Dict[str, Any]]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    owner_hash = await self._lock_scope_and_owner(conn, owner)
+                    generation = await self._ensure_active_scope_and_owner_locked(
+                        conn,
+                        owner,
+                        owner_hash,
+                        expected_generation=expected_generation,
+                    )
+                    if bundle.owner_hash != owner_hash or int(bundle.generation) != generation:
+                        raise PermissionError('delivery-authority-bundle-mismatch')
+
+                    if task:
+                        srow = await conn.fetchrow(
+                            """
+                            SELECT payload_json FROM veronica_delivery_task_meta
+                            WHERE owner_hash = $1 AND kind = 'task_skills' AND task_key = $2
+                            """,
+                            owner_hash,
+                            task,
+                        )
+                        current_skill: Optional[Tuple[str, str, str]] = None
+                        if srow is not None:
+                            parsed = json.loads(str(srow['payload_json']))
+                            current_skill = (str(parsed['name']), str(parsed['version']), str(parsed['revision']))
+                        if current_skill != expected_skill:
+                            raise PermissionError('task-skill-changed')
+
+                    found = await conn.fetchrow(
+                        """
+                        SELECT document FROM veronica_delivery_catalog
+                        WHERE owner_hash = $1 AND request = $2
+                        """,
+                        owner_hash,
+                        request,
+                    )
+                    if found is not None:
+                        existing = json.loads(str(found['document']))
+                        if existing.get('payload') != payload:
+                            raise ValueError('delivery-idempotency-conflict')
+                        return 'existing', existing
 
                     ord_row = await conn.fetchrow(
                         """
-                        SELECT COALESCE(MAX(ordinal), 0) + 1 AS next_ord
+                        SELECT COALESCE(MAX(ordinal), 0) AS max_ord
                         FROM veronica_delivery_catalog
-                        WHERE owner_hash = $1
+                        WHERE owner_hash = $1 AND generation = $2
                         """,
                         owner_hash,
+                        generation,
                     )
-                    ordinal = int(ord_row['next_ord']) if ord_row is not None else 1
+                    current_max = int(ord_row['max_ord']) if ord_row is not None else 0
+                    if current_max != int(expected_max_ordinal) or int(ordinal) != current_max + 1:
+                        return 'retry', None
 
-                    row, bundle = build_and_record(ordinal, prev, generation, owner_hash)
-
-                    if authorize() is not True:
-                        raise PermissionError('delivery-forbidden')
+                    if previous_revision is not None:
+                        prev_exists = await conn.fetchrow(
+                            """
+                            SELECT 1 FROM veronica_delivery_catalog
+                            WHERE owner_hash = $1 AND generation = $2 AND revision = $3
+                            """,
+                            owner_hash,
+                            generation,
+                            previous_revision,
+                        )
+                        if prev_exists is None:
+                            raise KeyError('delivery-not-found')
 
                     for blob_id, byte_length, sha256_hex, chunks in blob_entries:
                         validate_revision_id(blob_id)
@@ -1023,20 +1159,22 @@ class PostgresDeliveryStore:
                     await conn.execute(
                         """
                         INSERT INTO veronica_delivery_catalog (
-                            owner_hash, generation, revision, request, ordinal,
-                            status, withdrawal_pending_reason, document, entry, authority_bundle_seq
-                        ) VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, NULL, $8)
+                            owner_hash, generation, revision, request, ordinal, path,
+                            status, withdrawal_pending_reason, withdrawal_intent_seq,
+                            document, entry, authority_bundle_seq
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, 0, $8, NULL, $9)
                         """,
                         owner_hash,
                         generation,
                         row['revision_id'],
                         request,
-                        ordinal,
+                        int(ordinal),
+                        path,
                         str(row['status']),
                         json.dumps(row),
                         bundle.bundle_seq,
                     )
-                    return True, row
+                    return 'created', row
 
         return self._run(_op())
 
@@ -1065,8 +1203,9 @@ class PostgresDeliveryStore:
                     generation = int(scope_row['generation'])
                     cat_row = await conn.fetchrow(
                         """
-                        SELECT owner_hash, generation, revision, request, ordinal,
-                               status, withdrawal_pending_reason, document, entry, authority_bundle_seq
+                        SELECT owner_hash, generation, revision, request, ordinal, path,
+                               status, withdrawal_pending_reason, withdrawal_intent_seq,
+                               document, entry, authority_bundle_seq
                         FROM veronica_delivery_catalog
                         WHERE owner_hash = $1 AND revision = $2 AND generation = $3
                         """,
@@ -1116,8 +1255,9 @@ class PostgresDeliveryStore:
                     generation = int(scope_row['generation'])
                     rows = await conn.fetch(
                         """
-                        SELECT owner_hash, generation, revision, request, ordinal,
-                               status, withdrawal_pending_reason, document, entry, authority_bundle_seq
+                        SELECT owner_hash, generation, revision, request, ordinal, path,
+                               status, withdrawal_pending_reason, withdrawal_intent_seq,
+                               document, entry, authority_bundle_seq
                         FROM veronica_delivery_catalog
                         WHERE owner_hash = $1 AND generation = $2
                         ORDER BY ordinal ASC
@@ -1170,8 +1310,9 @@ class PostgresDeliveryStore:
                     generation = await self._ensure_active_scope_and_owner_locked(conn, owner, owner_hash)
                     cat_row = await conn.fetchrow(
                         """
-                        SELECT owner_hash, generation, revision, request, ordinal,
-                               status, withdrawal_pending_reason, document, entry, authority_bundle_seq
+                        SELECT owner_hash, generation, revision, request, ordinal, path,
+                               status, withdrawal_pending_reason, withdrawal_intent_seq,
+                               document, entry, authority_bundle_seq
                         FROM veronica_delivery_catalog
                         WHERE owner_hash = $1 AND generation = $2 AND revision = $3
                         """,
@@ -1201,7 +1342,8 @@ class PostgresDeliveryStore:
                             await conn.execute(
                                 """
                                 UPDATE veronica_delivery_catalog
-                                SET withdrawal_pending_reason = NULL
+                                SET withdrawal_pending_reason = NULL,
+                                    withdrawal_intent_seq = withdrawal_intent_seq + 1
                                 WHERE owner_hash = $1 AND generation = $2 AND revision = $3
                                 """,
                                 owner_hash,
@@ -1210,8 +1352,9 @@ class PostgresDeliveryStore:
                             )
                         refreshed = await conn.fetchrow(
                             """
-                            SELECT owner_hash, generation, revision, request, ordinal,
-                                   status, withdrawal_pending_reason, document, entry, authority_bundle_seq
+                            SELECT owner_hash, generation, revision, request, ordinal, path,
+                                   status, withdrawal_pending_reason, withdrawal_intent_seq,
+                                   document, entry, authority_bundle_seq
                             FROM veronica_delivery_catalog
                             WHERE owner_hash = $1 AND generation = $2 AND revision = $3
                             """,
@@ -1225,22 +1368,26 @@ class PostgresDeliveryStore:
                     if current_reason == reason and str(cat_row['status']) == 'revoked' and current_pending is None:
                         return self._row_to_catalog(cat_row)
 
+                    # Strict priority: `deleted` dominates all lower-priority withdrawals and can never be downgraded.
                     target_pending = 'deleted' if (current_pending == 'deleted' or reason == 'deleted') else reason
-                    await conn.execute(
-                        """
-                        UPDATE veronica_delivery_catalog
-                        SET withdrawal_pending_reason = $1
-                        WHERE owner_hash = $2 AND generation = $3 AND revision = $4
-                        """,
-                        target_pending,
-                        owner_hash,
-                        generation,
-                        revision,
-                    )
+                    if target_pending != current_pending:
+                        await conn.execute(
+                            """
+                            UPDATE veronica_delivery_catalog
+                            SET withdrawal_pending_reason = $1,
+                                withdrawal_intent_seq = withdrawal_intent_seq + 1
+                            WHERE owner_hash = $2 AND generation = $3 AND revision = $4
+                            """,
+                            target_pending,
+                            owner_hash,
+                            generation,
+                            revision,
+                        )
                     refreshed = await conn.fetchrow(
                         """
-                        SELECT owner_hash, generation, revision, request, ordinal,
-                               status, withdrawal_pending_reason, document, entry, authority_bundle_seq
+                        SELECT owner_hash, generation, revision, request, ordinal, path,
+                               status, withdrawal_pending_reason, withdrawal_intent_seq,
+                               document, entry, authority_bundle_seq
                         FROM veronica_delivery_catalog
                         WHERE owner_hash = $1 AND generation = $2 AND revision = $3
                         """,
@@ -1259,13 +1406,16 @@ class PostgresDeliveryStore:
         owner: Tuple[str, str, str],
         revision: str,
         expected_bundle_seq: int,
+        expected_withdrawal_pending_reason: Optional[str],
+        expected_withdrawal_intent_seq: int,
         new_row: Dict[str, Any],
         new_bundle: AuthorityBundle,
         purge_blob_ids: Sequence[str] = (),
     ) -> bool:
-        """Phase 3 of durable crash-safe withdrawal: atomic CAS on `bundle_seq`, catalog update, and blob purge.
+        """Phase 3 of durable crash-safe withdrawal: atomic CAS on `bundle_seq` + `withdrawal_intent_seq` + `withdrawal_pending_reason`.
 
-        Returns True if CAS succeeded; returns False if another replica already advanced `bundle_seq`.
+        Returns True if CAS succeeded; returns False if another replica advanced `bundle_seq` or
+        upgraded `withdrawal_pending_reason` (e.g. a concurrent `deleted` intent).
         """
         if int(new_bundle.bundle_seq) != int(expected_bundle_seq) + 1:
             raise PermissionError('delivery-authority-bundle-seq-invalid')
@@ -1277,6 +1427,33 @@ class PostgresDeliveryStore:
                     generation = await self._ensure_active_scope_and_owner_locked(conn, owner, owner_hash)
                     if new_bundle.owner_hash != owner_hash or int(new_bundle.generation) != generation:
                         raise PermissionError('delivery-authority-bundle-mismatch')
+
+                    cur_cat = await conn.fetchrow(
+                        """
+                        SELECT authority_bundle_seq, withdrawal_pending_reason, withdrawal_intent_seq
+                        FROM veronica_delivery_catalog
+                        WHERE owner_hash = $1 AND generation = $2 AND revision = $3
+                        """,
+                        owner_hash,
+                        generation,
+                        revision,
+                    )
+                    if cur_cat is None:
+                        raise KeyError('delivery-not-found')
+                    cur_pending = (
+                        str(cur_cat['withdrawal_pending_reason'])
+                        if cur_cat['withdrawal_pending_reason'] is not None
+                        else None
+                    )
+                    # Never allow a non-deleted commit to overwrite or clear a `deleted` intent!
+                    if cur_pending == 'deleted' and new_row.get('reason') != 'deleted':
+                        return False
+                    if (
+                        int(cur_cat['authority_bundle_seq']) != int(expected_bundle_seq)
+                        or int(cur_cat['withdrawal_intent_seq']) != int(expected_withdrawal_intent_seq)
+                        or cur_pending != expected_withdrawal_pending_reason
+                    ):
+                        return False
 
                     bundle_status = await conn.execute(
                         """
@@ -1312,7 +1489,12 @@ class PostgresDeliveryStore:
                             withdrawal_pending_reason = NULL,
                             document = $2,
                             authority_bundle_seq = $3
-                        WHERE owner_hash = $4 AND generation = $5 AND revision = $6 AND authority_bundle_seq = $7
+                        WHERE owner_hash = $4
+                          AND generation = $5
+                          AND revision = $6
+                          AND authority_bundle_seq = $7
+                          AND withdrawal_intent_seq = $8
+                          AND withdrawal_pending_reason IS NOT DISTINCT FROM $9
                         """,
                         str(new_row['status']),
                         json.dumps(new_row),
@@ -1321,6 +1503,8 @@ class PostgresDeliveryStore:
                         generation,
                         revision,
                         int(expected_bundle_seq),
+                        int(expected_withdrawal_intent_seq),
+                        expected_withdrawal_pending_reason,
                     )
                     if _parse_pg_rowcount(cat_status) != 1:
                         raise PermissionError('delivery-catalog-bundle-seq-drift')

@@ -13,6 +13,9 @@
 # enabled for multi-replica deployments.
 
 services:
+  # NOTE: PostgreSQL 18 uses a dedicated `veronica_pg18_data` volume mounted at `/var/lib/postgresql`.
+  # Upgrading an existing PostgreSQL 16 `veronica_pg_data` cluster is NOT automatic and requires an
+  # explicit `pg_upgrade` or `pg_dumpall`/`psql` migration before switching to `veronica_pg18_data`.
   postgres:
     image: postgres:18-alpine
     networks:
@@ -27,7 +30,7 @@ services:
       timeout: 5s
       retries: 5
     volumes:
-      - veronica_pg_data:/var/lib/postgresql
+      - veronica_pg18_data:/var/lib/postgresql
 
   veronica-control:
     build:
@@ -173,6 +176,6 @@ networks:
   frame_public_net:
 
 volumes:
-  veronica_pg_data:
+  veronica_pg18_data:
   control_data:
   shared_preview_store:

@@ -86,6 +86,34 @@ def _worker_rebind_race(
         store.close()
 
 
+def _worker_purge_session_bindings(dsn: str, tenant: str, session_id: str, barrier, queue) -> None:
+    store = PostgresProjectStore(dsn)
+    try:
+        barrier.wait(timeout=15)
+        purged = store.purge_session_bindings(tenant_id=tenant, session_id=session_id)
+        queue.put(('purge', purged))
+    finally:
+        store.close()
+
+
+def _worker_bind_erased_session(dsn: str, tenant: str, principal: str, project_id: str, session_id: str, barrier, queue) -> None:
+    store = PostgresProjectStore(dsn)
+    try:
+        barrier.wait(timeout=15)
+        try:
+            rec = store.bind_session(
+                tenant_id=tenant,
+                owner_principal_id=principal,
+                project_id=project_id,
+                session_id=session_id,
+            )
+            queue.put(('bind_ok', rec.version))
+        except ProjectConflictError as exc:
+            queue.put(('bind_conflict', str(exc)))
+    finally:
+        store.close()
+
+
 def _worker_delete_project(dsn: str, tenant: str, principal: str, project_id: str, barrier, queue) -> None:
     store = PostgresProjectStore(dsn)
     try:
@@ -627,6 +655,161 @@ class LivePostgresMultiReplicaConcurrencyTests(unittest.TestCase):
         finally:
             rt1.close()
             rt2.close()
+
+    def test_08_stale_revocation_cannot_clear_concurrent_deleted_intent(self) -> None:
+        from veronica.adapters.postgres_delivery_store import (
+            capture_authority_bundle,
+            compute_owner_hash,
+            verify_and_materialize_authority_bundle,
+        )
+        from veronica.artifact_authority import ArtifactAuthority
+
+        data = b'Sensitive content requiring irreversible deletion.'
+        (self.sandbox / 'outputs/secret.txt').write_bytes(data)
+        owner = (self.tenant, 'alice', 'sess-del-prio')
+        now_ts = 1800000000
+        d = ArtifactDelivery(self.root / 'delp', owner, lambda: True, clock=lambda: now_ts, pg_store=self.del_store)
+        pub = d.publish('/mnt/user-data/outputs/secret.txt', _sandbox_executor(str(self.sandbox)), key='k-del')
+        rev_id = pub['revision_id']
+
+        # Replica A marks pending 'revoked' (withdrawal_intent_seq=1) and prepares revoked authority bundle
+        cat_rev = self.del_store.mark_withdrawal_pending(owner, rev_id, 'revoked')
+        self.assertEqual(cat_rev.withdrawal_pending_reason, 'revoked')
+        self.assertEqual(cat_rev.withdrawal_intent_seq, 1)
+        fetched = self.del_store.fetch_revision_with_bundle(owner, rev_id)
+        assert fetched is not None and fetched[1] is not None
+        cat_snap, bundle_snap = fetched
+        row_rev = json.loads(cat_snap.document)
+        owner_hash = compute_owner_hash(owner)
+        with tempfile.TemporaryDirectory() as tmp_auth:
+            os.chmod(tmp_auth, 0o700)
+            rev_dir = verify_and_materialize_authority_bundle(
+                bundle_snap,
+                Path(tmp_auth),
+                expected_owner_hash=owner_hash,
+                expected_generation=cat_snap.generation,
+                expected_revision=rev_id,
+                expected_bundle_seq=cat_snap.authority_bundle_seq,
+                expected_subject_digest=row_rev['subject'],
+                expected_decision_digest=row_rev['decision']['digest'],
+            )
+            auth = ArtifactAuthority(Path(tmp_auth), owner, row_rev, now_ts, create=False)
+            with auth.trust.frame_scope():
+                scan = auth.current(require_eligible=True)
+                auth.decide(scan, 'revoked')
+                row_rev['status'] = 'revoked'
+            stale_rev_bundle = capture_authority_bundle(
+                rev_dir,
+                owner_hash=owner_hash,
+                generation=cat_snap.generation,
+                revision=rev_id,
+                bundle_seq=bundle_snap.bundle_seq + 1,
+                subject_digest=row_rev['subject'],
+                decision_digest=row_rev['decision']['digest'],
+            )
+
+        # Concurrently, Replica B persists a higher-priority 'deleted' intent (intent_seq=2)!
+        cat_del = self.del_store.mark_withdrawal_pending(owner, rev_id, 'deleted')
+        self.assertEqual(cat_del.withdrawal_pending_reason, 'deleted')
+        self.assertEqual(cat_del.withdrawal_intent_seq, 2)
+
+        # Lower-priority mark_withdrawal_pending('revoked') MUST NOT downgrade 'deleted'
+        cat_still_del = self.del_store.mark_withdrawal_pending(owner, rev_id, 'revoked')
+        self.assertEqual(cat_still_del.withdrawal_pending_reason, 'deleted')
+
+        # Replica A's stale 'revoked' commit MUST fail CAS and leave 'deleted' intent intact!
+        committed = self.del_store.commit_withdrawal_and_bundle(
+            owner=owner,
+            revision=rev_id,
+            expected_bundle_seq=bundle_snap.bundle_seq,
+            expected_withdrawal_pending_reason='revoked',
+            expected_withdrawal_intent_seq=1,
+            new_row=row_rev,
+            new_bundle=stale_rev_bundle,
+            purge_blob_ids=(),
+        )
+        self.assertFalse(committed)
+        after_stale = self.del_store.fetch_revision_with_bundle(owner, rev_id)
+        assert after_stale is not None
+        self.assertEqual(after_stale[0].withdrawal_pending_reason, 'deleted')
+        self.assertEqual(after_stale[0].withdrawal_intent_seq, 2)
+
+        # Subsequent resolve recovers the 'deleted' intent and permanently purges blobs!
+        final_meta = d.resolve(rev_id)
+        self.assertEqual(final_meta['reason'], 'deleted')
+        self.assertEqual(final_meta['status'], 'revoked')
+        with self.assertRaisesRegex(PermissionError, 'delivery-unavailable|delivery-ineligible'):
+            self.del_store.read_blob(owner, rev_id, len(data), hashlib.sha256(data).hexdigest())
+
+    def test_09_concurrent_purge_session_bindings_vs_bind_session_tombstone_prevents_resurrection(self) -> None:
+        p = self.proj_store.create_project(tenant_id=self.tenant, owner_principal_id='alice', name='TeardownRace')
+        sid = f'sess-race-{uuid4().hex[:8]}'
+        barrier = self._ctx.Barrier(2)
+        q = self._ctx.Queue()
+        p_purge = self._ctx.Process(
+            target=_worker_purge_session_bindings,
+            args=(_TEST_DSN, self.tenant, sid, barrier, q),
+        )
+        p_bind = self._ctx.Process(
+            target=_worker_bind_erased_session,
+            args=(_TEST_DSN, self.tenant, 'alice', p.project_id, sid, barrier, q),
+        )
+        p_purge.start()
+        p_bind.start()
+        p_purge.join(timeout=30)
+        p_bind.join(timeout=30)
+        self.assertEqual(p_purge.exitcode, 0)
+        self.assertEqual(p_bind.exitcode, 0)
+
+        results = dict([q.get(timeout=5), q.get(timeout=5)])
+        self.assertIn('purge', results)
+        # Either bind ran first and purge wiped it (purge==1), or purge ran first and tombstone rejected bind!
+        if 'bind_ok' in results:
+            self.assertEqual(results['purge'], 1)
+        else:
+            self.assertEqual(results['bind_conflict'], 'project-session-erased')
+
+        # In EVERY interleaving, final state MUST have zero bindings and late bind MUST fail closed!
+        final_p = self.proj_store.get_project(tenant_id=self.tenant, owner_principal_id='alice', project_id=p.project_id)
+        assert final_p is not None
+        self.assertEqual(final_p.session_ids, ())
+        with self.assertRaisesRegex(ProjectConflictError, 'project-session-erased'):
+            self.proj_store.bind_session(
+                tenant_id=self.tenant,
+                owner_principal_id='alice',
+                project_id=p.project_id,
+                session_id=sid,
+            )
+
+    def test_10_two_processes_concurrent_distinct_publishes_cas_ordinal_retry(self) -> None:
+        (self.sandbox / 'outputs/doc1.txt').write_text('Document One content')
+        (self.sandbox / 'outputs/doc2.txt').write_text('Document Two content')
+        owner = (self.tenant, 'alice', 'sess-cas-ord')
+        now_ts = 1800000000
+
+        barrier = self._ctx.Barrier(2)
+        q = self._ctx.Queue()
+        p1 = self._ctx.Process(
+            target=_worker_publish_race,
+            args=(_TEST_DSN, str(self.root / 'c1'), str(self.sandbox), owner, '/mnt/user-data/outputs/doc1.txt', 'key-1', now_ts, barrier, q),
+        )
+        p2 = self._ctx.Process(
+            target=_worker_publish_race,
+            args=(_TEST_DSN, str(self.root / 'c2'), str(self.sandbox), owner, '/mnt/user-data/outputs/doc2.txt', 'key-2', now_ts, barrier, q),
+        )
+        p1.start()
+        p2.start()
+        p1.join(timeout=30)
+        p2.join(timeout=30)
+        self.assertEqual(p1.exitcode, 0)
+        self.assertEqual(p2.exitcode, 0)
+
+        r1 = q.get(timeout=5)
+        r2 = q.get(timeout=5)
+        self.assertEqual(r1[0], 'ok', r1)
+        self.assertEqual(r2[0], 'ok', r2)
+        self.assertEqual(sorted([r1[1]['alias'], r2[1]['alias']]), ['a1', 'a2'])
+        self.assertNotEqual(r1[1]['revision_id'], r2[1]['revision_id'])
 
 
 if __name__ == '__main__':

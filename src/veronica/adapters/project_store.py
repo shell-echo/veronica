@@ -203,6 +203,13 @@ class SqliteProjectStore:
                     PRIMARY KEY (tenant_id, owner_principal_id, project_id)
                 );
 
+                CREATE TABLE IF NOT EXISTS workspace_erased_sessions (
+                    tenant_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    erased_at INTEGER NOT NULL,
+                    PRIMARY KEY (tenant_id, session_id)
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_project_sessions_lookup
                     ON workspace_project_sessions (tenant_id, owner_principal_id, project_id, bound_at DESC);
                 """
@@ -530,6 +537,15 @@ class SqliteProjectStore:
         exp_ver = validate_expected_version(expected_version) if expected_version is not None else None
         now = int(time.time())
         with self._write_tx():
+            erased_row = self._conn.execute(
+                """
+                SELECT 1 FROM workspace_erased_sessions
+                WHERE tenant_id = ? AND session_id = ?
+                """,
+                (tid, sid),
+            ).fetchone()
+            if erased_row is not None:
+                raise ProjectConflictError('project-session-erased')
             current = self._get_project_in_tx(tid, oid, proj_id)
             if current is None:
                 raise ProjectNotFoundError('project-not-found')
@@ -712,6 +728,13 @@ class SqliteProjectStore:
         sid = validate_session_id(session_id)
         now = int(time.time())
         with self._write_tx():
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO workspace_erased_sessions (tenant_id, session_id, erased_at)
+                VALUES (?, ?, ?)
+                """,
+                (tid, sid, now),
+            )
             rows = self._conn.execute(
                 """
                 SELECT owner_principal_id, project_id FROM workspace_project_sessions
@@ -752,6 +775,11 @@ def _pg_advisory_lock_keys(scope: str) -> Tuple[int, int]:
 
 
 _PG_PROJECT_SCHEMA_LOCK_KEYS = _pg_advisory_lock_keys('veronica:projects:pg:schema:v1')
+
+
+def _pg_project_session_lock_keys(tenant_id: str, session_id: str) -> Tuple[int, int]:
+    scope = json.dumps(['veronica:projects:pg:session:v1', tenant_id, session_id], separators=(',', ':'))
+    return _pg_advisory_lock_keys(scope)
 
 
 def _pg_project_owner_lock_keys(tenant_id: str, owner_principal_id: str) -> Tuple[int, int]:
@@ -817,6 +845,14 @@ POSTGRES_PROJECT_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         project_id TEXT NOT NULL,
         deleted_at BIGINT NOT NULL,
         PRIMARY KEY (tenant_id, owner_principal_id, project_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS workspace_erased_sessions (
+        tenant_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        erased_at BIGINT NOT NULL,
+        PRIMARY KEY (tenant_id, session_id)
     )
     """,
     """
@@ -989,6 +1025,10 @@ class PostgresProjectStore:
             created_at=int(row['created_at']),
             updated_at=int(row['updated_at']),
         )
+
+    async def _acquire_session_xact_lock(self, conn: Any, tenant_id: str, session_id: str) -> None:
+        k1, k2 = _pg_project_session_lock_keys(tenant_id, session_id)
+        await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', k1, k2)
 
     async def _acquire_owner_xact_lock(self, conn: Any, tenant_id: str, owner_principal_id: str) -> None:
         k1, k2 = _pg_project_owner_lock_keys(tenant_id, owner_principal_id)
@@ -1306,7 +1346,19 @@ class PostgresProjectStore:
         async def _op() -> ProjectRecord:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    # Strict lock ordering: session lock BEFORE owner lock (matches purge_session_bindings).
+                    await self._acquire_session_xact_lock(conn, tid, sid)
                     await self._acquire_owner_xact_lock(conn, tid, oid)
+                    erased = await conn.fetchrow(
+                        """
+                        SELECT 1 FROM workspace_erased_sessions
+                        WHERE tenant_id = $1 AND session_id = $2
+                        """,
+                        tid,
+                        sid,
+                    )
+                    if erased is not None:
+                        raise ProjectConflictError('project-session-erased')
                     current = await self._get_project_in_tx(conn, tid, oid, proj_id)
                     if current is None:
                         raise ProjectNotFoundError('project-not-found')
@@ -1585,6 +1637,19 @@ class PostgresProjectStore:
         async def _op() -> int:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    # Strict lock ordering: session lock BEFORE owner lock(s) in sorted order.
+                    await self._acquire_session_xact_lock(conn, tid, sid)
+                    await conn.execute(
+                        """
+                        INSERT INTO workspace_erased_sessions (tenant_id, session_id, erased_at)
+                        VALUES ($1, $2, $3)
+                        ON CONFLICT (tenant_id, session_id)
+                        DO UPDATE SET erased_at = EXCLUDED.erased_at
+                        """,
+                        tid,
+                        sid,
+                        now,
+                    )
                     owner_rows = await conn.fetch(
                         """
                         SELECT DISTINCT owner_principal_id FROM workspace_project_sessions

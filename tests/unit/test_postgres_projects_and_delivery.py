@@ -223,13 +223,20 @@ class PostgresProjectStoreUnitTests(unittest.TestCase):
         self.assertEqual(len(sess_fetches), 1)
         self.assertEqual(len(sess_fetches[0][2][2]), 1)
 
-        # purge_session_bindings removes s1 and bumps proj_b version (2 -> 3)
+        # purge_session_bindings removes s1, tombstones s1, and bumps proj_b version (2 -> 3)
+        self._log.clear()
         purged = self.store.purge_session_bindings(tenant_id='acme', session_id='s1')
         self.assertEqual(purged, 1)
         p2_after = self.store.get_project(tenant_id='acme', owner_principal_id='alice', project_id='proj_b')
         assert p2_after is not None
         self.assertEqual(p2_after.session_ids, ())
         self.assertEqual(p2_after.version, 3)
+
+        # P1 #2: Session tombstone permanently blocks late bind_session after purge_session_bindings
+        with self.assertRaisesRegex(ProjectConflictError, 'project-session-erased'):
+            self.store.bind_session(tenant_id='acme', owner_principal_id='alice', project_id='proj_b', session_id='s1')
+        with self.assertRaisesRegex(ProjectConflictError, 'project-session-erased'):
+            self.store.bind_session(tenant_id='acme', owner_principal_id='alice', project_id='proj_a', session_id='s1')
 
         # Delete + tombstone blocks recreate ABA forever
         with self.assertRaises(ProjectConflictError):
@@ -252,6 +259,9 @@ class PostgresProjectStoreUnitTests(unittest.TestCase):
                 self.assertEqual(after.session_ids, ())
                 self.assertEqual(after.version, 3)
                 self.assertEqual(sq.purge_session_bindings(tenant_id='acme', session_id='sess-z'), 0)
+                # P1 #2: SQLite erased session tombstone also rejects late bind_session
+                with self.assertRaisesRegex(ProjectConflictError, 'project-session-erased'):
+                    sq.bind_session(tenant_id='acme', owner_principal_id='alice', project_id=p.project_id, session_id='sess-z')
             finally:
                 sq.close()
 
@@ -491,6 +501,65 @@ class RuntimePostgresWiringUnitTests(unittest.TestCase):
                 fake_del.close.assert_called_once()
                 self.assertIsNone(rt._project_store)
                 self.assertIsNone(rt._delivery_store)
+
+    def test_p1_conflicting_shared_delivery_dir_and_distinct_erasure_obligations(self) -> None:
+        import os
+        from veronica.adapters.platform_state_boundary import SqliteSharedPlatformStateStore
+        from veronica.adapters.sandbox_boundary import ShellEchoSandboxAdapter
+        from veronica.tenant_runtime import MultiTenantPlatformRuntime
+
+        fake_proj = MagicMock()
+        fake_proj.purge_session_bindings.side_effect = RuntimeError('pg-proj-down')
+        fake_del = MagicMock()
+        fake_del.erase_session.side_effect = RuntimeError('pg-del-down')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sb = ShellEchoSandboxAdapter('http://127.0.0.1:1')
+            sb.destroy_workspace = MagicMock(return_value={})
+            plat_store = SqliteSharedPlatformStateStore(root / 'plat.sqlite')
+            with (
+                patch('veronica.tenant_runtime.PostgresProjectStore', return_value=fake_proj),
+                patch('veronica.tenant_runtime.PostgresDeliveryStore', return_value=fake_del),
+            ):
+                rt = MultiTenantPlatformRuntime(
+                    root / 'rt',
+                    sandbox_provider=sb,
+                    agent_postgres_dsn='postgresql://veronica:pw@127.0.0.1:5432/veronica',
+                    platform_state_store=plat_store,
+                )
+                try:
+                    # P1 #5: VERONICA_SHARED_DELIVERY_DIR alongside PG DSN fails closed!
+                    with patch.dict(os.environ, {'VERONICA_SHARED_DELIVERY_DIR': str(root / 'shared')}):
+                        with self.assertRaisesRegex(PermissionError, 'conflicting-delivery-storage-config'):
+                            rt._delivery('acme', 'alice', 'acme', 'sess-conflict')
+
+                    # P1 #3: Distinct delivery_session & project_session_bindings deferred obligations
+                    # even when preview erasure succeeds!
+                    recorded_jobs: list = []
+                    fake_comp = MagicMock()
+                    fake_comp.erase_session.return_value = {
+                        'tracked_leases': [],
+                        'tracked_recording_ids': [],
+                        'failed_disk_paths': [],
+                    }
+                    fake_comp.record_erasure_job.side_effect = lambda **kw: recorded_jobs.append(kw)
+                    fake_prev = MagicMock()
+                    fake_prev.erase_session_previews_internal.return_value = None
+                    with (
+                        patch.object(rt, '_get_computer_store', return_value=fake_comp),
+                        patch.object(rt, '_preview_service', fake_prev),
+                    ):
+                        status = rt._teardown_session_sandbox_best_effort('acme', 'sess-err')
+                    self.assertEqual(status, 'deferred_erasure_job')
+                    self.assertEqual(len(recorded_jobs), 1)
+                    kinds = {ref['kind'] for ref in recorded_jobs[0]['pending_refs']}
+                    self.assertIn('delivery_session', kinds)
+                    self.assertIn('project_session_bindings', kinds)
+                    self.assertNotIn('preview_session', kinds)
+                finally:
+                    rt.close()
+                    plat_store.close()
 
 
 if __name__ == '__main__':

@@ -172,7 +172,7 @@ class ArtifactDelivery:
         if withdraw is not None:
             pg.mark_withdrawal_pending(self.owner, revision, withdraw)
 
-        for _attempt in range(4):
+        for _attempt in range(6):
             fetched = pg.fetch_revision_with_bundle(self.owner, revision)
             if fetched is None:
                 raise KeyError('delivery-not-found')
@@ -207,14 +207,21 @@ class ArtifactDelivery:
                     recovered = authority.recover_withdrawals()
                     scan = authority.current(require_eligible=row['status'] == 'available')
                     pending_reason = cat_rec.withdrawal_pending_reason
+                    expected_pending = pending_reason
+                    expected_intent_seq = cat_rec.withdrawal_intent_seq
                     effective_withdraw = pending_reason or withdraw
                     if withdraw == 'deleted' or pending_reason == 'deleted':
                         effective_withdraw = 'deleted'
                     if not effective_withdraw and row['status'] == 'available' and now >= scan.valid_until:
                         effective_withdraw = 'expired'
-                        pg.mark_withdrawal_pending(self.owner, revision, 'expired')
+                        marked = pg.mark_withdrawal_pending(self.owner, revision, 'expired')
+                        expected_pending = marked.withdrawal_pending_reason
+                        expected_intent_seq = marked.withdrawal_intent_seq
+                        if expected_pending == 'deleted':
+                            # Concurrent `deleted` intent won; re-read immediately with `deleted` priority.
+                            continue
 
-                    mutated = bool(recovered) or (pending_reason is not None)
+                    mutated = bool(recovered) or (expected_pending is not None)
                     if effective_withdraw and row.get('reason') not in (effective_withdraw, 'deleted'):
                         authority.decide(scan, effective_withdraw)
                         row['status'] = 'revoked'
@@ -241,6 +248,8 @@ class ArtifactDelivery:
                         owner=self.owner,
                         revision=revision,
                         expected_bundle_seq=bundle.bundle_seq,
+                        expected_withdrawal_pending_reason=expected_pending,
+                        expected_withdrawal_intent_seq=expected_intent_seq,
                         new_row=row,
                         new_bundle=new_bundle,
                         purge_blob_ids=purge_blob_ids,
@@ -318,7 +327,30 @@ class ArtifactDelivery:
             resources=resources,
         )
 
-        def _build_and_record(ordinal, prev, generation, owner_hash):
+        # Lock-free prepare -> SQLite authority backup in caller thread -> pure-SQL CAS commit with retry.
+        for _attempt in range(6):
+            ctx = pg.prepare_publish_context(
+                owner=self.owner,
+                expected_generation=captured_gen,
+                request=request,
+                payload=payload,
+                path=path,
+                turn_id=turn_id,
+                task=self.task,
+                expected_skill=self.skill,
+                previous_revision=previous_revision,
+                active_entries=self.active_entries,
+                pending_revisions=self.pending_revisions,
+            )
+            if ctx.existing_row is not None:
+                _, validated = self._validate_pg(ctx.existing_row['revision_id'])
+                return self.public(validated)
+
+            prev = ctx.prev_row
+            if prev is not None and _subject(prev) != prev.get('subject'):
+                raise PermissionError('delivery-head-drift')
+
+            ordinal = ctx.expected_max_ordinal + 1
             row = dict(
                 artifact_id=prev['artifact_id'] if prev else 'art_' + uuid4().hex,
                 previous=prev['revision_id'] if prev else None,
@@ -366,6 +398,8 @@ class ArtifactDelivery:
                     safety_refs=self.safety_refs,
                 )
             row['subject'] = _subject(row)
+
+            # Build r36 authority stores and SQLite backup OUTSIDE any PG lock or asyncpg event loop.
             with tempfile.TemporaryDirectory(prefix='veronica-pg-pub-') as tmp_dir:
                 os.chmod(tmp_dir, 0o700)
                 tmp_root = Path(tmp_dir)
@@ -374,38 +408,43 @@ class ArtifactDelivery:
                     authority.record(observation)
                 bundle = capture_authority_bundle(
                     tmp_root / revision,
-                    owner_hash=owner_hash,
-                    generation=generation,
+                    owner_hash=ctx.owner_hash,
+                    generation=ctx.generation,
                     revision=revision,
                     bundle_seq=1,
                     subject_digest=row['subject'],
                     decision_digest=row['decision']['digest'],
                 )
-            return row, bundle
 
-        created_new, row = pg.commit_publish(
-            owner=self.owner,
-            expected_generation=captured_gen,
-            authorize=self.authorize,
-            request=request,
-            payload=payload,
-            path=path,
-            turn_id=turn_id,
-            task=self.task,
-            expected_skill=self.skill,
-            previous_revision=previous_revision,
-            active_entries=self.active_entries,
-            pending_revisions=self.pending_revisions,
-            blob_entries=blob_entries,
-            created_at=now,
-            build_and_record=_build_and_record,
-            subject_check=lambda prev_row: _subject(prev_row) == prev_row.get('subject'),
-        )
-        if not created_new:
-            _, validated = self._validate_pg(row['revision_id'])
-            return self.public(validated)
-        self.pending_revisions.add(row['revision_id'])
-        return self.public(row)
+            if self.authorize() is not True:
+                raise PermissionError('delivery-forbidden')
+
+            outcome, committed_row = pg.commit_prepared_publish(
+                owner=self.owner,
+                expected_generation=captured_gen,
+                expected_max_ordinal=ctx.expected_max_ordinal,
+                request=request,
+                payload=payload,
+                path=path,
+                task=self.task,
+                expected_skill=self.skill,
+                previous_revision=previous_revision,
+                row=row,
+                ordinal=ordinal,
+                bundle=bundle,
+                blob_entries=blob_entries,
+                created_at=now,
+            )
+            if outcome == 'created':
+                assert committed_row is not None
+                self.pending_revisions.add(committed_row['revision_id'])
+                return self.public(committed_row)
+            if outcome == 'existing':
+                assert committed_row is not None
+                _, validated = self._validate_pg(committed_row['revision_id'])
+                return self.public(validated)
+            # outcome == 'retry': another replica published concurrently; loop and re-prepare with new ordinal/head.
+        raise PermissionError('delivery-publish-cas-exhausted')
 
     def publish(self, path, execute, *, key, expected_sha256=None, title='', description='', turn_id='', call_id='', execution_id='', previous_revision=None):
         path = output_path(path)

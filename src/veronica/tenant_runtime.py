@@ -3875,15 +3875,20 @@ class MultiTenantPlatformRuntime:
     def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
         """BP03R2 cleanup: purge Computer timeline/assets, revoke persisted leases & grants, destroy workspace."""
         preview_erasure_error: Optional[str] = None
+        delivery_erasure_error: Optional[str] = None
+        project_erasure_error: Optional[str] = None
         with self._session_control_lock(tenant_id, session_id):
             self._uploads.erase(tenant_id, session_id)
             self._tool_results.erase(tenant_id, session_id)
             shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
-            if self._agent_postgres_dsn is not None and not shared_del_dir:
+            if self._agent_postgres_dsn is not None:
+                # Fail closed against silent PG delivery bypass: always enforce PG delivery erasure in PG mode.
+                if shared_del_dir:
+                    delivery_erasure_error = 'conflicting-delivery-storage-config'
                 try:
                     self._get_postgres_delivery_store().erase_session(tenant_id, session_id)
                 except Exception as del_pg_exc:
-                    preview_erasure_error = f'delivery-pg-erasure-failed:{type(del_pg_exc).__name__}'
+                    delivery_erasure_error = f'delivery-pg-erasure-failed:{type(del_pg_exc).__name__}'
                     import logging
                     logging.getLogger('veronica.erasure').error(
                         'postgres delivery erasure failed tenant=%s session=%s err=%s',
@@ -3892,7 +3897,17 @@ class MultiTenantPlatformRuntime:
                         type(del_pg_exc).__name__,
                     )
             else:
-                ArtifactDelivery.erase(Path(shared_del_dir) if shared_del_dir else self.data_dir, tenant_id, session_id)
+                try:
+                    ArtifactDelivery.erase(Path(shared_del_dir) if shared_del_dir else self.data_dir, tenant_id, session_id)
+                except Exception as del_fs_exc:
+                    delivery_erasure_error = f'delivery-fs-erasure-failed:{type(del_fs_exc).__name__}'
+                    import logging
+                    logging.getLogger('veronica.erasure').error(
+                        'filesystem delivery erasure failed tenant=%s session=%s err=%s',
+                        tenant_id,
+                        session_id,
+                        type(del_fs_exc).__name__,
+                    )
             try:
                 if (
                     self._agent_postgres_dsn is not None
@@ -3901,8 +3916,9 @@ class MultiTenantPlatformRuntime:
                 ):
                     self.project_store.purge_session_bindings(tenant_id=tenant_id, session_id=session_id)
             except Exception as proj_unbind_exc:
+                project_erasure_error = f'project-erasure-failed:{type(proj_unbind_exc).__name__}'
                 import logging
-                logging.getLogger('veronica.erasure').warning(
+                logging.getLogger('veronica.erasure').error(
                     'project session binding cleanup failed tenant=%s session=%s err=%s',
                     tenant_id,
                     session_id,
@@ -4025,10 +4041,17 @@ class MultiTenantPlatformRuntime:
         failed_disk_paths = erase_res.get('failed_disk_paths', [])
 
         pending_refs: List[Dict[str, Any]] = [{'kind': 'local_asset', 'id': p} for p in failed_disk_paths]
-        last_err = 'local-asset-unlink-failed' if failed_disk_paths else ''
+        erasure_errors: List[str] = ['local-asset-unlink-failed'] if failed_disk_paths else []
         if preview_erasure_error:
-            pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}'})
-            last_err = preview_erasure_error
+            pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}', 'error': preview_erasure_error})
+            erasure_errors.append(preview_erasure_error)
+        if delivery_erasure_error:
+            pending_refs.append({'kind': 'delivery_session', 'id': f'{tenant_id}:{session_id}', 'error': delivery_erasure_error})
+            erasure_errors.append(delivery_erasure_error)
+        if project_erasure_error:
+            pending_refs.append({'kind': 'project_session_bindings', 'id': f'{tenant_id}:{session_id}', 'error': project_erasure_error})
+            erasure_errors.append(project_erasure_error)
+        last_err = ';'.join(erasure_errors)
 
         if not self._sandbox_provider.is_configured():
             for rid in tracked_recording_ids:
@@ -9920,13 +9943,12 @@ class MultiTenantPlatformRuntime:
             return self._delivery_store
 
     def _delivery(self, caller, principal, tenant, sid):
-        # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured
+        # P1-20: Keep delivery directory decoupled from derived preview cache directory unless explicitly configured.
+        # Fail closed if VERONICA_SHARED_DELIVERY_DIR is set alongside PostgreSQL mode so PG persistence/erasure cannot be bypassed.
         shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
-        pg_store = (
-            self._get_postgres_delivery_store()
-            if (self._agent_postgres_dsn is not None and not shared_del_dir)
-            else None
-        )
+        if self._agent_postgres_dsn is not None and shared_del_dir:
+            raise PermissionError('conflicting-delivery-storage-config')
+        pg_store = self._get_postgres_delivery_store() if self._agent_postgres_dsn is not None else None
 
         def authorize():
             policy = self._effective_tenant_rbac(tenant)

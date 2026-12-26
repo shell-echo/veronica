@@ -65,7 +65,15 @@ class DeliveryLimitsTest(unittest.TestCase):
         self.assertTrue(result['human_takeover_required'])
         self.assertEqual(stopped, ['auth_required'])
         self.assertEqual(result['error'], 'AUTH_REQUIRED')
-        self.assertTrue(result['result_ref'].startswith('tr_'))
+        # Sensitive auth-gate snapshots after typed input are suppressed rather than echoed or spilled.
+        self.assertNotIn('snapshot', result)
+
+        # Non-typing browser actions hitting an auth gate with oversized visible_text still spill cleanly
+        # while preserving takeover signaling.
+        click_result = dispatch('sandbox_browser_action', dict(kind='click', ref=1))
+        self.assertTrue(click_result['human_takeover_required'])
+        self.assertEqual(click_result['error'], 'AUTH_REQUIRED')
+        self.assertTrue(click_result['result_ref'].startswith('tr_'))
 
     def test_length_batch_never_executes_and_usage_settles(self):
         caps = []

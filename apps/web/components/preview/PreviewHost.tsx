@@ -234,6 +234,15 @@ export function PreviewHost({
 
   const [viewMode, setViewMode] = useState<'preview' | 'split' | 'source'>(defaultViewMode);
   const [editing, setEditing] = useState(false);
+  const isLargeTextWindowActive = Boolean(
+    isTextSourceFormat &&
+      !editing &&
+      (rep.truncated || rep.byte_length > 2 * 1024 * 1024) &&
+      descriptor.text_window_url &&
+      (!(fmt === 'csv' || fmt === 'tsv') || viewMode === 'source'),
+  );
+  const isFullStreamingView =
+    isLargeTextWindowActive || (isStreamingDelimited && viewMode === 'preview');
   const [draft, setDraft] = useState(inlineText);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -1055,7 +1064,10 @@ export function PreviewHost({
           )}
 
           {/* Code / Text Word Wrap toggle */}
-          {hasTextSource && (viewMode === 'source' || editing || fmt === 'code' || fmt === 'text') && !showDiff && (
+          {hasTextSource &&
+            (viewMode === 'source' || editing || fmt === 'code' || fmt === 'text') &&
+            !showDiff &&
+            !isLargeTextWindowActive && (
             <Button
               type="button"
               variant={wordWrap === 'on' ? 'secondary' : 'outline'}
@@ -1168,7 +1180,7 @@ export function PreviewHost({
             </Button>
           )}
 
-          {descriptor.inline_text !== null && descriptor.inline_text !== undefined && (
+          {descriptor.inline_text !== null && descriptor.inline_text !== undefined && !rep.truncated && (
             <Button type="button" variant="ghost" size="icon-sm" className="size-6" onClick={() => void handleCopy()}>
               {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
             </Button>
@@ -1192,13 +1204,28 @@ export function PreviewHost({
       </div>
 
       {/* Status & Safety Banners */}
-      {rep.truncated && (
+      {rep.truncated && !isFullStreamingView && (
         <div className="flex shrink-0 items-center gap-1.5 border-b border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[10.5px] text-amber-700 dark:text-amber-300">
           <AlertTriangle className="size-3 shrink-0" />
           <span>
+            {fmt === 'html' || fmt === 'svg'
+              ? zh
+                ? '文件超出在线渲染上限，内容已截断并切换为只读源码展示；如需完整查看请下载原文件。'
+                : 'File exceeds inline render limit; showing truncated read-only source. Download for the full file.'
+              : zh
+                ? '内容超出单次内联预览上限，当前仅展示前段内容（只读）；如需完整查看请下载原文件。'
+                : 'Content exceeds inline preview limit; showing a read-only excerpt. Download for the full file.'}
+          </span>
+        </div>
+      )}
+
+      {rep.truncated && isLargeTextWindowActive && (fmt === 'html' || fmt === 'svg') && (
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 bg-muted/40 px-2.5 py-1 text-[10.5px] text-muted-foreground">
+          <AlertTriangle className="size-3 shrink-0 text-amber-500" />
+          <span>
             {zh
-              ? '内容超出在线预览上限已截断，禁止原地写回；HTML/SVG 强制仅展示源码。'
-              : 'Preview truncated due to size limit. In-place save disabled; HTML/SVG forced to source-only.'}
+              ? '文件超出直接渲染上限，已切换为大文件流式源码只读查看；如需完整渲染请下载原文件。'
+              : 'File exceeds direct render limit; showing full streaming source in read-only mode. Download for full rendering.'}
           </span>
         </div>
       )}
@@ -1343,12 +1370,7 @@ export function PreviewHost({
             descriptor.allow_fallback_to_pages !== false ? () => setPreferOfficeEngine(false) : undefined
           }
         />
-      ) : isTextSourceFormat &&
-        !editing &&
-        (rep.truncated || rep.byte_length > 2 * 1024 * 1024) &&
-        descriptor.text_window_url &&
-        fmt !== 'csv' &&
-        fmt !== 'tsv' ? (
+      ) : isLargeTextWindowActive && descriptor.text_window_url ? (
         <LargeTextWindowViewer
           key={scopeKey}
           windowUrl={descriptor.text_window_url}

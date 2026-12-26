@@ -27,10 +27,12 @@ import {
   PictureInPicture2,
   Play,
   Presentation,
+  Pointer,
   RotateCcw,
   RotateCw,
   Save,
   Search,
+  Sparkles,
   StickyNote,
   Volume2,
   VolumeX,
@@ -45,6 +47,7 @@ import { cn } from '@/lib/utils';
 import {
   createOfficeSession,
   fetchOfficeEditModel,
+  fetchPresentationScene,
   fetchPreviewDescriptor,
   fetchPreviewPageText,
   fetchTextWindow,
@@ -58,6 +61,9 @@ import type {
   OfficeEditModelResponse,
   OfficeSessionInfo,
   OfficeSessionMode,
+  PresentationScenePayload,
+  PresentationSlideScene,
+  PresentationTransition,
   PreviewDescriptor,
   SaveMode,
 } from '@/lib/preview/contract';
@@ -104,11 +110,13 @@ export function OfficeEngineFrame({
   descriptor,
   csrfToken,
   zh,
+  initialMode = 'view',
   onFallbackToPages,
 }: {
   descriptor: PreviewDescriptor;
   csrfToken?: string;
   zh: boolean;
+  initialMode?: OfficeSessionMode;
   onFallbackToPages?: () => void;
 }) {
   const sessionUrl = descriptor.office_session_url;
@@ -116,13 +124,22 @@ export function OfficeEngineFrame({
   const canEdit = Boolean(actions.edit_in_place && descriptor.edit_capability.edit_mode === 'office_session');
   const canPresent = Boolean(actions.present);
 
-  const [mode, setMode] = useState<OfficeSessionMode>('view');
+  const safeInitialMode: OfficeSessionMode =
+    initialMode === 'present' && canPresent
+      ? 'present'
+      : initialMode === 'edit' && canEdit
+        ? 'edit'
+        : 'view';
+
+  const [mode, setMode] = useState<OfficeSessionMode>(safeInitialMode);
   const [session, setSession] = useState<OfficeSessionInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [frameKey, setFrameKey] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wopiFormRef = useRef<HTMLFormElement | null>(null);
+  const wopiIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const presentTriggeredRef = useRef(false);
   const reqSeqRef = useRef(0);
   const activeDescIdRef = useRef(descriptor.descriptor_id);
   activeDescIdRef.current = descriptor.descriptor_id;
@@ -132,12 +149,84 @@ export function OfficeEngineFrame({
     [descriptor.descriptor_id, frameKey],
   );
 
-  // Reset mode safely to 'view' whenever descriptor changes (P1-06)
+  // Reset mode safely whenever descriptor or requested initialMode changes (P1-06)
   useEffect(() => {
-    setMode('view');
+    setMode(safeInitialMode);
     setSession(null);
     setError(null);
-  }, [descriptor.descriptor_id]);
+    presentTriggeredRef.current = false;
+  }, [descriptor.descriptor_id, safeInitialMode]);
+
+  const sendCollaboraPresentAction = useCallback(() => {
+    if (!session || session.engine_provider !== 'collabora_wopi' || mode !== 'present' || !session.frame_origin) {
+      return;
+    }
+    const win = wopiIframeRef.current?.contentWindow;
+    if (!win) return;
+    let targetOrigin: string;
+    try {
+      targetOrigin = new URL(session.frame_origin).origin;
+    } catch {
+      return;
+    }
+    try {
+      win.postMessage(JSON.stringify({ MessageId: 'Host_PostmessageReady' }), targetOrigin);
+      win.postMessage(JSON.stringify({ MessageId: 'Action_Presentation' }), targetOrigin);
+      presentTriggeredRef.current = true;
+    } catch {
+      // ignore cross-origin postMessage startup race; will retry on App_LoadingStatus
+    }
+  }, [session, mode]);
+
+  // Collabora WOPI PostMessage handshake for 1-click Pro Slideshow presentation mode
+  useEffect(() => {
+    if (!session || session.engine_provider !== 'collabora_wopi' || mode !== 'present' || !session.frame_origin) {
+      return;
+    }
+    let expectedOrigin: string;
+    try {
+      expectedOrigin = new URL(session.frame_origin).origin;
+    } catch {
+      return;
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== expectedOrigin) return;
+      let parsed: Record<string, unknown> | null = null;
+      if (typeof event.data === 'string') {
+        try {
+          const obj = JSON.parse(event.data);
+          if (obj && typeof obj === 'object') parsed = obj as Record<string, unknown>;
+        } catch {
+          return;
+        }
+      } else if (event.data && typeof event.data === 'object') {
+        parsed = event.data as Record<string, unknown>;
+      }
+      if (!parsed) return;
+      const msgId = String(parsed.MessageId ?? '');
+      const status = String((parsed.Values as Record<string, unknown> | undefined)?.Status ?? '');
+      if (msgId === 'App_LoadingStatus' && status === 'Document_Loaded' && !presentTriggeredRef.current) {
+        sendCollaboraPresentAction();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [session, mode, sendCollaboraPresentAction]);
+
+  // Clean fullscreen exit back to native viewer when in present mode
+  useEffect(() => {
+    if (mode !== 'present' || !onFallbackToPages) return;
+    let wasFullscreen = Boolean(document.fullscreenElement);
+    const onFsChange = () => {
+      const nowFs = Boolean(document.fullscreenElement);
+      if (wasFullscreen && !nowFs) {
+        onFallbackToPages();
+      }
+      wasFullscreen = nowFs;
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [mode, onFallbackToPages]);
 
   const launchSession = useCallback(
     async (targetMode: OfficeSessionMode) => {
@@ -311,9 +400,15 @@ export function OfficeEngineFrame({
               ))}
           </form>
           <iframe
+            ref={wopiIframeRef}
             key={iframeName}
             name={iframeName}
             title={descriptor.filename}
+            onLoad={() => {
+              if (mode === 'present') {
+                sendCollaboraPresentAction();
+              }
+            }}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
             referrerPolicy="no-referrer"
             allow="fullscreen; clipboard-read; clipboard-write"
@@ -1116,6 +1211,664 @@ export function ProMediaPlayer({
   );
 }
 
+// ── 3b. Cinema Native Slide Player (Poppler High-DPI + OOXML Scene Engine) ──
+
+const NATIVE_SLIDE_KEYFRAMES_CSS = `
+@keyframes vrn-slide-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vrn-slide-push-left { from { transform: translateX(100%); opacity: 0.6; } to { transform: translateX(0); opacity: 1; } }
+@keyframes vrn-slide-push-right { from { transform: translateX(-100%); opacity: 0.6; } to { transform: translateX(0); opacity: 1; } }
+@keyframes vrn-slide-push-up { from { transform: translateY(100%); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+@keyframes vrn-slide-push-down { from { transform: translateY(-100%); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+@keyframes vrn-slide-wipe-left { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-wipe-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-wipe-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-wipe-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-split-h { from { clip-path: inset(50% 0 50% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-split-v { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes vrn-slide-cover-left { from { transform: translateX(35%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes vrn-slide-zoom { from { transform: scale(0.86); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes vrn-slide-morph { from { transform: scale(0.95); opacity: 0.25; filter: blur(2px); } to { transform: scale(1); opacity: 1; filter: blur(0); } }
+@keyframes vrn-anim-reveal-ring {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.85); border-color: rgba(56, 189, 248, 0.95); opacity: 1; }
+  70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); border-color: rgba(56, 189, 248, 0.55); opacity: 0.85; }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); border-color: rgba(56, 189, 248, 0); opacity: 0; }
+}
+@keyframes vrn-anim-emphasis-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(251, 191, 36, 0.45); }
+  50% { transform: scale(1.025); box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.95), 0 0 28px rgba(251, 191, 36, 0.65); }
+}
+`;
+
+function resolveTransitionAnimationCss(
+  transition: PresentationTransition | undefined,
+  navDir: 'next' | 'prev',
+): string | undefined {
+  if (!transition || transition.kind === 'none') return undefined;
+  const dur = Math.max(100, Math.min(3000, transition.duration_ms || 500));
+  const dir = transition.direction || (navDir === 'prev' ? 'right' : 'left');
+  switch (transition.kind) {
+    case 'cut':
+      return `vrn-slide-fade ${Math.min(120, dur)}ms linear both`;
+    case 'fade':
+      return `vrn-slide-fade ${dur}ms ease-out both`;
+    case 'push': {
+      const kf =
+        dir === 'right'
+          ? 'vrn-slide-push-right'
+          : dir === 'up'
+            ? 'vrn-slide-push-up'
+            : dir === 'down'
+              ? 'vrn-slide-push-down'
+              : 'vrn-slide-push-left';
+      return `${kf} ${dur}ms cubic-bezier(0.22, 1, 0.36, 1) both`;
+    }
+    case 'wipe': {
+      const kf =
+        dir === 'right'
+          ? 'vrn-slide-wipe-right'
+          : dir === 'up'
+            ? 'vrn-slide-wipe-up'
+            : dir === 'down'
+              ? 'vrn-slide-wipe-down'
+              : 'vrn-slide-wipe-left';
+      return `${kf} ${dur}ms ease-out both`;
+    }
+    case 'split':
+      return `${dir === 'vertical' ? 'vrn-slide-split-v' : 'vrn-slide-split-h'} ${dur}ms ease-out both`;
+    case 'cover':
+      return `vrn-slide-cover-left ${dur}ms cubic-bezier(0.22, 1, 0.36, 1) both`;
+    case 'zoom':
+      return `vrn-slide-zoom ${dur}ms cubic-bezier(0.16, 1, 0.3, 1) both`;
+    case 'morph':
+      return `vrn-slide-morph ${dur}ms cubic-bezier(0.25, 0.8, 0.25, 1) both`;
+    default:
+      return undefined;
+  }
+}
+
+export function NativeSlidePlayer({
+  descriptor,
+  scene,
+  currentPage,
+  totalPages,
+  pageContent,
+  pageTextLayer,
+  nextSlideThumbUrl,
+  zh,
+  onSelectPage,
+  onExit,
+  onSwitchToOfficePresent,
+}: {
+  descriptor: PreviewDescriptor;
+  scene: PresentationScenePayload | null;
+  currentPage: number;
+  totalPages: number;
+  pageContent: {
+    kind: 'image' | 'text';
+    url?: string;
+    text?: string;
+    title?: string;
+    notes?: string;
+  } | null;
+  pageTextLayer: { title?: string; text?: string; notes?: string } | null;
+  nextSlideThumbUrl?: string | null;
+  zh: boolean;
+  onSelectPage: (page: number) => void;
+  onExit: () => void;
+  onSwitchToOfficePresent?: () => void;
+}) {
+  const playerRootRef = useRef<HTMLDivElement | null>(null);
+  const canvasBoxRef = useRef<HTMLDivElement | null>(null);
+  const [navDir, setNavDir] = useState<'next' | 'prev'>('next');
+  const [currentStep, setCurrentStep] = useState(0);
+  const [laserEnabled, setLaserEnabled] = useState(false);
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  const [showPresenterDrawer, setShowPresenterDrawer] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  const effectiveTotalPages = Math.max(1, totalPages || scene?.slide_count || 1);
+  const activeSlideScene: PresentationSlideScene | null = useMemo(() => {
+    if (!scene) return null;
+    return scene.slides.find((s) => s.page === currentPage) ?? null;
+  }, [scene, currentPage]);
+
+  const totalSteps = activeSlideScene?.steps.length ?? 0;
+  const aspectRatio = scene?.aspect_ratio && scene.aspect_ratio > 0 ? scene.aspect_ratio : 16 / 9;
+
+  // On public shares (`public_projection === true`), speaker notes are stripped and drawer is omitted when no notes exist
+  const isPublicShare = Boolean(scene?.public_projection || descriptor.source.kind === 'share_snapshot');
+  const activeNotes = isPublicShare
+    ? ''
+    : (activeSlideScene?.notes || pageTextLayer?.notes || pageContent?.notes || '').trim();
+  const hasAnyDeckNotes = useMemo(() => {
+    if (isPublicShare) return false;
+    if (activeNotes) return true;
+    return Boolean(scene?.slides.some((s) => Boolean(s.notes && s.notes.trim())));
+  }, [isPublicShare, activeNotes, scene]);
+
+  // Timer
+  useEffect(() => {
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Track browser fullscreen state on outer player container
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    const el = playerRootRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    } else {
+      void el.requestFullscreen?.().catch(() => undefined);
+    }
+  }, []);
+
+  const handleExit = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+    onExit();
+  }, [onExit]);
+
+  const stepForward = useCallback(() => {
+    if (currentStep < totalSteps) {
+      setCurrentStep((s) => s + 1);
+      return;
+    }
+    if (currentPage < effectiveTotalPages) {
+      setNavDir('next');
+      setCurrentStep(0);
+      onSelectPage(currentPage + 1);
+    }
+  }, [currentStep, totalSteps, currentPage, effectiveTotalPages, onSelectPage]);
+
+  const stepBackward = useCallback(() => {
+    if (currentStep > 0) {
+      setCurrentStep((s) => s - 1);
+      return;
+    }
+    if (currentPage > 1) {
+      const prevPage = currentPage - 1;
+      const prevSteps = scene?.slides.find((s) => s.page === prevPage)?.steps.length ?? 0;
+      setNavDir('prev');
+      setCurrentStep(prevSteps);
+      onSelectPage(prevPage);
+    }
+  }, [currentStep, currentPage, scene, onSelectPage]);
+
+  const jumpToPage = useCallback(
+    (targetPage: number) => {
+      const clamped = Math.max(1, Math.min(effectiveTotalPages, targetPage));
+      setNavDir(clamped < currentPage ? 'prev' : 'next');
+      setCurrentStep(0);
+      onSelectPage(clamped);
+    },
+    [effectiveTotalPages, currentPage, onSelectPage],
+  );
+
+  // Cinema keyboard shortcuts: Space/→/↓ step forward, ←/↑ step backward, L laser, N notes, F fullscreen, Esc exit
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'Enter') {
+        e.preventDefault();
+        stepForward();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Backspace') {
+        e.preventDefault();
+        stepBackward();
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setLaserEnabled((v) => !v);
+      } else if (e.key === 'n' || e.key === 'N') {
+        if (hasAnyDeckNotes) {
+          e.preventDefault();
+          setShowPresenterDrawer((v) => !v);
+        }
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        handleExit();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stepForward, stepBackward, hasAnyDeckNotes, toggleFullscreen, handleExit]);
+
+  const transitionAnim = resolveTransitionAnimationCss(activeSlideScene?.transition, navDir);
+  const activeUnsupported = scene?.unsupported_features ?? [];
+
+  return (
+    <div
+      ref={playerRootRef}
+      data-testid="native-slide-player"
+      className="fixed inset-0 z-50 flex flex-col bg-zinc-950 text-zinc-100 select-none"
+    >
+      <style>{NATIVE_SLIDE_KEYFRAMES_CSS}</style>
+
+      {/* Top Cinema Control Bar */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-950/90 px-4 py-2 text-xs backdrop-blur-md">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Presentation className="size-4 shrink-0 text-sky-400" />
+          <span className="truncate font-medium text-zinc-100">{descriptor.filename}</span>
+          <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+            {currentPage} / {effectiveTotalPages}
+          </span>
+          {totalSteps > 0 && (
+            <span
+              data-testid="native-slide-step-indicator"
+              className="rounded-md border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-300"
+            >
+              {zh ? `步进 ${currentStep} / ${totalSteps}` : `Step ${currentStep} / ${totalSteps}`}
+            </span>
+          )}
+          {activeSlideScene?.transition && activeSlideScene.transition.kind !== 'none' && (
+            <span className="hidden rounded bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[10px] uppercase text-zinc-400 sm:inline">
+              {activeSlideScene.transition.kind}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="hidden items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300 sm:inline-flex">
+            <Clock className="size-3 text-sky-400" />
+            {formatDuration(elapsedSec) || '0:00'}
+          </span>
+
+          <Button
+            type="button"
+            variant={laserEnabled ? 'default' : 'outline'}
+            size="xs"
+            className={cn(
+              'h-7 gap-1 border-zinc-700 text-[11px]',
+              laserEnabled ? 'bg-rose-600 text-white hover:bg-rose-500' : 'bg-zinc-900 text-zinc-200 hover:bg-zinc-800',
+            )}
+            onClick={() => setLaserEnabled((v) => !v)}
+            title={zh ? '激光笔 (L)' : 'Laser Pointer (L)'}
+          >
+            <Pointer className="size-3" />
+            {zh ? '激光笔' : 'Laser'} (L)
+          </Button>
+
+          {hasAnyDeckNotes && (
+            <Button
+              type="button"
+              variant={showPresenterDrawer ? 'default' : 'outline'}
+              size="xs"
+              className={cn(
+                'h-7 gap-1 border-zinc-700 text-[11px]',
+                showPresenterDrawer ? 'bg-sky-600 text-white hover:bg-sky-500' : 'bg-zinc-900 text-zinc-200 hover:bg-zinc-800',
+              )}
+              onClick={() => setShowPresenterDrawer((v) => !v)}
+              title={zh ? '演讲者视图 (N)' : 'Presenter Notes (N)'}
+            >
+              <StickyNote className="size-3" />
+              {zh ? '备注' : 'Notes'} (N)
+            </Button>
+          )}
+
+          {onSwitchToOfficePresent && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-7 gap-1 border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-300 hover:bg-amber-500/20"
+              onClick={() => {
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => undefined);
+                }
+                onSwitchToOfficePresent();
+              }}
+            >
+              <Sparkles className="size-3" />
+              {activeUnsupported.length > 0
+                ? zh
+                  ? '含高级特效 · 切换专业放映'
+                  : 'Advanced FX · Pro Slideshow'
+                : zh
+                  ? '专业引擎放映'
+                  : 'Pro Slideshow'}
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="h-7 gap-1 border-zinc-700 bg-zinc-900 text-[11px] text-zinc-200 hover:bg-zinc-800"
+            onClick={toggleFullscreen}
+            title={zh ? '全屏 (F)' : 'Fullscreen (F)'}
+          >
+            {isFullscreen ? <Minimize2 className="size-3" /> : <Maximize2 className="size-3" />}
+            {isFullscreen ? (zh ? '退出全屏' : 'Exit FS') : zh ? '全屏' : 'Full'} (F)
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="h-7 gap-1 border-zinc-700 bg-zinc-900 text-[11px] text-zinc-200 hover:bg-zinc-800"
+            onClick={handleExit}
+          >
+            <X className="size-3" />
+            {zh ? '退出' : 'Exit'} (Esc)
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Cinema Stage + Optional Presenter Drawer */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          className={cn(
+            'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-zinc-950 p-4 sm:p-8',
+            laserEnabled && 'cursor-none',
+          )}
+          onClick={stepForward}
+        >
+          {/* Left / Right stage click navigation arrows */}
+          <button
+            type="button"
+            aria-label={zh ? '上一步/上一页' : 'Previous'}
+            disabled={currentPage <= 1 && currentStep <= 0}
+            onClick={(e) => {
+              e.stopPropagation();
+              stepBackward();
+            }}
+            className="absolute top-1/2 left-4 z-20 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-black/50 text-white/80 backdrop-blur-xs transition-all hover:bg-black/80 hover:text-white disabled:opacity-20"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label={zh ? '下一步/下一页' : 'Next'}
+            disabled={currentPage >= effectiveTotalPages && currentStep >= totalSteps}
+            onClick={(e) => {
+              e.stopPropagation();
+              stepForward();
+            }}
+            className="absolute top-1/2 right-4 z-20 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-black/50 text-white/80 backdrop-blur-xs transition-all hover:bg-black/80 hover:text-white disabled:opacity-20"
+          >
+            <ChevronRight className="size-5" />
+          </button>
+
+          {/* Animated Slide Frame */}
+          <div
+            key={`slide-${currentPage}`}
+            ref={canvasBoxRef}
+            style={{
+              aspectRatio: String(aspectRatio),
+              maxHeight: '100%',
+              maxWidth: '100%',
+              animation: transitionAnim,
+            }}
+            onPointerMove={(e) => {
+              if (!laserEnabled || !canvasBoxRef.current) return;
+              const rect = canvasBoxRef.current.getBoundingClientRect();
+              setLaserPos({
+                x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100,
+                y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * 100,
+              });
+            }}
+            onPointerLeave={() => {
+              if (laserEnabled) setLaserPos(null);
+            }}
+            className="relative h-full max-h-[calc(100vh-8rem)] w-auto max-w-full overflow-hidden rounded-xl bg-zinc-900 shadow-[0_24px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/10"
+          >
+            {pageContent?.kind === 'image' && pageContent.url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={pageContent.url}
+                alt={`${descriptor.filename} slide ${currentPage}`}
+                draggable={false}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-10 text-white">
+                <div className="space-y-3">
+                  <div className="font-mono text-xs uppercase tracking-widest text-sky-400">
+                    SLIDE {String(currentPage).padStart(2, '0')}
+                  </div>
+                  <h2 className="text-3xl font-bold tracking-tight">
+                    {activeSlideScene?.title || pageContent?.title || `Slide ${currentPage}`}
+                  </h2>
+                </div>
+                {pageContent?.text && (
+                  <pre className="my-4 flex-1 overflow-auto whitespace-pre-wrap break-words font-sans text-base leading-relaxed text-slate-200">
+                    {pageContent.text}
+                  </pre>
+                )}
+                <div className="flex items-center justify-between border-t border-white/10 pt-3 font-mono text-xs text-slate-400">
+                  <span>{descriptor.filename}</span>
+                  <span>
+                    {currentPage} / {effectiveTotalPages}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Click-Stepped OOXML Animation Overlays at exact box_pct coordinates */}
+            {activeSlideScene && activeSlideScene.steps.length > 0 && (
+              <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+                {activeSlideScene.steps.map((step) =>
+                  step.effects.map((eff, eIdx) => {
+                    if (!eff.box_pct) return null;
+                    const { x, y, w, h } = eff.box_pct;
+                    const baseStyle: React.CSSProperties = {
+                      left: `${x}%`,
+                      top: `${y}%`,
+                      width: `${w}%`,
+                      height: `${h}%`,
+                      transitionDuration: `${Math.max(160, Math.min(1200, eff.duration_ms || 400))}ms`,
+                      transitionDelay: `${Math.min(500, eff.delay_ms || 0)}ms`,
+                    };
+
+                    if (eff.preset_class === 'entrance') {
+                      const revealed = step.step_index <= currentStep;
+                      const justRevealed = step.step_index === currentStep;
+                      return (
+                        <div
+                          key={`s${step.step_index}-e${eIdx}-${eff.spid}`}
+                          data-anim-step={step.step_index}
+                          data-anim-state={revealed ? 'revealed' : 'pending'}
+                          style={baseStyle}
+                          className={cn(
+                            'absolute rounded-md transition-all',
+                            !revealed
+                              ? 'bg-zinc-950/90 backdrop-blur-md ring-1 ring-white/10'
+                              : justRevealed
+                                ? 'border-2 border-sky-400 bg-transparent'
+                                : 'opacity-0',
+                          )}
+                        >
+                          {justRevealed && (
+                            <div
+                              style={{ animation: 'vrn-anim-reveal-ring 750ms ease-out forwards' }}
+                              className="h-full w-full rounded-md border-2 border-sky-400"
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+
+                    if (eff.preset_class === 'emphasis' && step.step_index === currentStep) {
+                      return (
+                        <div
+                          key={`s${step.step_index}-e${eIdx}-${eff.spid}`}
+                          data-anim-step={step.step_index}
+                          data-anim-state="emphasis"
+                          style={{
+                            ...baseStyle,
+                            animation: 'vrn-anim-emphasis-pulse 900ms ease-in-out 2',
+                          }}
+                          className="absolute rounded-md border-2 border-amber-400 bg-amber-400/10"
+                        />
+                      );
+                    }
+
+                    if (eff.preset_class === 'exit' && step.step_index <= currentStep) {
+                      return (
+                        <div
+                          key={`s${step.step_index}-e${eIdx}-${eff.spid}`}
+                          data-anim-step={step.step_index}
+                          data-anim-state="exited"
+                          style={baseStyle}
+                          className="absolute rounded-md bg-zinc-950/85 backdrop-blur-xs transition-opacity"
+                        />
+                      );
+                    }
+
+                    if (eff.preset_class === 'path' && step.step_index === currentStep) {
+                      return (
+                        <div
+                          key={`s${step.step_index}-e${eIdx}-${eff.spid}`}
+                          data-anim-step={step.step_index}
+                          data-anim-state="path"
+                          style={baseStyle}
+                          className="absolute rounded-md border-2 border-dashed border-violet-400 bg-violet-500/10"
+                        />
+                      );
+                    }
+
+                    return null;
+                  }),
+                )}
+              </div>
+            )}
+
+            {/* Internal Verified Slide-Jump Hotspots */}
+            {activeSlideScene && activeSlideScene.hotspots.length > 0 && (
+              <div className="pointer-events-none absolute inset-0 z-20">
+                {activeSlideScene.hotspots.map((hs, hIdx) => (
+                  <button
+                    key={`hs-${hIdx}-${hs.target_page}`}
+                    type="button"
+                    data-testid="slide-jump-hotspot"
+                    style={{
+                      left: `${hs.box_pct.x}%`,
+                      top: `${hs.box_pct.y}%`,
+                      width: `${hs.box_pct.w}%`,
+                      height: `${hs.box_pct.h}%`,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      jumpToPage(hs.target_page);
+                    }}
+                    title={
+                      zh
+                        ? `跳转至第 ${hs.target_page} 页${hs.label ? ` · ${hs.label}` : ''}`
+                        : `Jump to Slide ${hs.target_page}${hs.label ? ` · ${hs.label}` : ''}`
+                    }
+                    className="pointer-events-auto absolute cursor-pointer rounded-md border border-sky-400/35 bg-sky-400/5 transition-all hover:border-sky-300 hover:bg-sky-400/20 hover:shadow-[0_0_16px_rgba(56,189,248,0.45)] focus:outline-none focus:ring-2 focus:ring-sky-400"
+                  >
+                    <span className="sr-only">
+                      {zh ? `跳转至第 ${hs.target_page} 页` : `Go to slide ${hs.target_page}`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Glowing Laser Pointer Overlay */}
+            {laserEnabled && laserPos && (
+              <div
+                data-testid="native-slide-laser"
+                style={{
+                  left: `${laserPos.x}%`,
+                  top: `${laserPos.y}%`,
+                }}
+                className="pointer-events-none absolute z-30 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500 shadow-[0_0_14px_4px_rgba(244,63,94,0.95),0_0_28px_8px_rgba(244,63,94,0.55)] ring-2 ring-white/80"
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Presenter Notes + Next-Slide Preview + Timer Drawer (workspace only when notes exist) */}
+        {hasAnyDeckNotes && showPresenterDrawer && (
+          <aside
+            data-testid="native-slide-presenter-drawer"
+            className="flex w-80 shrink-0 flex-col border-l border-zinc-800 bg-zinc-900/95 p-4 text-xs"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-zinc-800 pb-2">
+              <span className="font-semibold uppercase tracking-wider text-zinc-300">
+                {zh ? '演讲者视图' : 'Presenter View'}
+              </span>
+              <span className="inline-flex items-center gap-1 font-mono text-sky-300">
+                <Clock className="size-3" />
+                {formatDuration(elapsedSec) || '0:00'}
+              </span>
+            </div>
+
+            {currentPage < effectiveTotalPages && (
+              <div className="mb-4 space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {zh ? `下一页预览（第 ${currentPage + 1} 页）` : `Next Slide (#${currentPage + 1})`}
+                </div>
+                <div
+                  style={{ aspectRatio: String(aspectRatio) }}
+                  className="overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950"
+                >
+                  {nextSlideThumbUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={nextSlideThumbUrl}
+                      alt={`Next slide ${currentPage + 1}`}
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center px-3 text-center text-[11px] text-zinc-400">
+                      {scene?.slides.find((s) => s.page === currentPage + 1)?.title ||
+                        (zh ? `第 ${currentPage + 1} 页` : `Slide ${currentPage + 1}`)}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex min-h-0 flex-1 flex-col space-y-1.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                {zh ? `第 ${currentPage} 页演讲者备注` : `Slide ${currentPage} Notes`}
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 whitespace-pre-wrap text-[12px] leading-relaxed text-zinc-200">
+                {activeNotes || (zh ? '（本页无演讲者备注）' : '(No speaker notes for this slide)')}
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Bottom Hint Bar */}
+      <div className="flex shrink-0 items-center justify-between border-t border-zinc-800/80 bg-zinc-950/90 px-4 py-1.5 text-[10.5px] text-zinc-400">
+        <span>
+          {zh
+            ? '空格 / → / 点击：下一步或翻页 · ←：上一步 · L：激光笔 · F：全屏 · Esc：退出'
+            : 'Space / → / Click: Next step or slide · ←: Back · L: Laser · F: Fullscreen · Esc: Exit'}
+          {hasAnyDeckNotes ? (zh ? ' · N：演讲者备注' : ' · N: Notes') : ''}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-zinc-800">
+            <div
+              className="h-full bg-sky-400 transition-all duration-200"
+              style={{ width: `${Math.round((currentPage / effectiveTotalPages) * 100)}%` }}
+            />
+          </div>
+          <span className="font-mono text-[10px] text-zinc-300">
+            {currentPage}/{effectiveTotalPages}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── 4. Pro Document & Presentation Reader (PDF / DOCX / PPTX / ODT / ODP) ────
 
 export function ProDocumentReader({
@@ -1125,6 +1878,7 @@ export function ProDocumentReader({
   csrfToken,
   onDescriptorUpdated,
   onSwitchToOfficeEngine,
+  onSwitchToOfficePresent,
 }: {
   descriptor: PreviewDescriptor;
   scopeKey: string;
@@ -1132,6 +1886,7 @@ export function ProDocumentReader({
   csrfToken?: string;
   onDescriptorUpdated?: (next: PreviewDescriptor) => void;
   onSwitchToOfficeEngine?: () => void;
+  onSwitchToOfficePresent?: () => void;
 }) {
   const fmt = descriptor.representation.format;
   const totalPages = descriptor.representation.page_count ?? 0;
@@ -1270,7 +2025,9 @@ export function ProDocumentReader({
   const [presenting, setPresenting] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [presentationScene, setPresentationScene] = useState<PresentationScenePayload | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const sceneReqSeqRef = useRef(0);
 
   // Veronica Native Structured OOXML Quick Editor (PPTX / DOCX)
   const officePatch = descriptor.office_patch ?? null;
@@ -1315,6 +2072,8 @@ export function ProDocumentReader({
     setShowOutline(fmt === 'pdf' ? Boolean(descriptor.outline && descriptor.outline.length > 0) : true);
     setPresenting(false);
     setShowNotes(false);
+    setPresentationScene(null);
+    sceneReqSeqRef.current += 1;
     setShowTextSearch(false);
     setTextQuery('');
     setQuickEditOpen(false);
@@ -1505,24 +2264,38 @@ export function ProDocumentReader({
     return () => window.clearInterval(id);
   }, [presenting, showNotes]);
 
-  // Keyboard navigation for slide decks (always active when focus is not inside an input/textarea)
+  // Fetch hardened OOXML Presentation Scene when available (no AbortSignal for Next.js 16 dev stability)
   useEffect(() => {
-    if (!isSlideDeck && !presenting) return;
+    const sceneUrl = descriptor.presentation_scene_url;
+    if (!isSlideDeck || !sceneUrl) {
+      setPresentationScene(null);
+      return;
+    }
+    const mySeq = ++sceneReqSeqRef.current;
+    const expectedScope = scopeKey;
+    void fetchPresentationScene(sceneUrl).then((res) => {
+      if (sceneReqSeqRef.current !== mySeq || activeScopeKeyRef.current !== expectedScope) return;
+      if (res.ok) {
+        setPresentationScene(res.scene);
+      }
+    });
+  }, [isSlideDeck, descriptor.presentation_scene_url, scopeKey]);
+
+  // Keyboard navigation for slide decks (when NativeSlidePlayer is open, it owns all keyboard navigation)
+  useEffect(() => {
+    if (!isSlideDeck || presenting) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isEditingInput =
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      if (isEditingInput && !presenting) return;
-      if (e.key === 'ArrowRight' || (presenting && e.key === ' ') || e.key === 'PageDown') {
+      if (isEditingInput) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         setCurrentPage((p) => (totalPages > 0 ? Math.min(totalPages, p + 1) : p));
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         setCurrentPage((p) => Math.max(1, p - 1));
-      } else if (e.key === 'Escape' && presenting) {
-        setPresenting(false);
-        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -1819,14 +2592,11 @@ export function ProDocumentReader({
   }, [scopeKey, descriptor.pages_url_template, currentPage, totalPages, fetchAndCachePage]);
 
   const togglePresentation = () => {
-    const next = !presenting;
-    setPresenting(next);
-    if (next) {
-      setElapsedSec(0);
-      void stageRef.current?.requestFullscreen?.().catch(() => undefined);
-    } else if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-    }
+    setPresenting((prev) => {
+      const next = !prev;
+      if (next) setElapsedSec(0);
+      return next;
+    });
   };
 
   const commitPageJump = () => {
@@ -2303,26 +3073,64 @@ export function ProDocumentReader({
             )}
             {isSlideDeck && (
               <>
-                <Button
-                  type="button"
-                  variant={showNotes ? 'secondary' : 'outline'}
-                  size="xs"
-                  className="h-6 gap-1 px-2 text-[10px]"
-                  onClick={() => setShowNotes((v) => !v)}
-                >
-                  <StickyNote className="size-2.5" />
-                  {zh ? '演讲者备注' : 'Notes'}
-                </Button>
-                {descriptor.allowed_actions.present && (
+                {descriptor.source.kind !== 'share_snapshot' && (
                   <Button
                     type="button"
-                    variant={presenting ? 'default' : 'outline'}
+                    variant={showNotes ? 'secondary' : 'outline'}
                     size="xs"
                     className="h-6 gap-1 px-2 text-[10px]"
-                    onClick={togglePresentation}
+                    onClick={() => setShowNotes((v) => !v)}
                   >
-                    {presenting ? <Minimize2 className="size-2.5" /> : <Play className="size-2.5" />}
-                    {presenting ? (zh ? '退出演示' : 'Exit') : zh ? '全屏放映' : 'Present'}
+                    <StickyNote className="size-2.5" />
+                    {zh ? '演讲者备注' : 'Notes'}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  data-testid="native-present-btn"
+                  variant={presenting ? 'default' : 'outline'}
+                  size="xs"
+                  className="h-6 gap-1 px-2 text-[10px]"
+                  onClick={togglePresentation}
+                >
+                  {presenting ? <Minimize2 className="size-2.5" /> : <Play className="size-2.5" />}
+                  {presenting ? (zh ? '退出演示' : 'Exit') : zh ? '原生放映' : 'Present'}
+                </Button>
+                {onSwitchToOfficePresent && !presenting && (
+                  <Button
+                    type="button"
+                    data-testid="pro-slideshow-btn"
+                    variant="outline"
+                    size="xs"
+                    className={cn(
+                      'h-6 gap-1 px-2 text-[10px]',
+                      presentationScene &&
+                        presentationScene.unsupported_features.length > 0 &&
+                        'border-amber-500/50 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300',
+                    )}
+                    onClick={() => {
+                      if (quickEditDirtyCount > 0) {
+                        toast.warning(
+                          zh
+                            ? '请先保存或取消当前快速编辑中的未保存更改。'
+                            : 'Please save or cancel unsaved quick edits first.',
+                        );
+                        return;
+                      }
+                      onSwitchToOfficePresent();
+                    }}
+                  >
+                    {presentationScene && presentationScene.unsupported_features.length > 0 ? (
+                      <>
+                        <Sparkles className="size-2.5" />
+                        {zh ? '含高级特效 · 切换专业放映' : 'Advanced FX · Pro Slideshow'}
+                      </>
+                    ) : (
+                      <>
+                        <Presentation className="size-2.5" />
+                        {zh ? '专业引擎放映' : 'Pro Slideshow'}
+                      </>
+                    )}
                   </Button>
                 )}
               </>
@@ -2845,7 +3653,7 @@ export function ProDocumentReader({
         </div>
 
         {/* Presenter Notes & Timer Bar */}
-        {isSlideDeck && showNotes && (
+        {isSlideDeck && showNotes && descriptor.source.kind !== 'share_snapshot' && (
           <div className={cn('flex shrink-0 items-start justify-between gap-3 border-t px-3 py-2 text-xs', presenting ? 'border-zinc-800 bg-zinc-900' : 'bg-muted/25')}>
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -2862,6 +3670,36 @@ export function ProDocumentReader({
           </div>
         )}
       </div>
+
+      {/* Native Cinema Slide Player Overlay */}
+      {isSlideDeck && presenting && (
+        <NativeSlidePlayer
+          descriptor={descriptor}
+          scene={presentationScene}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageContent={pageContent}
+          pageTextLayer={pageTextLayer}
+          nextSlideThumbUrl={
+            currentPage < totalPages && descriptor.pages_url_template
+              ? pageCacheRef.current.get(currentPage + 1)?.content.kind === 'image'
+                ? pageCacheRef.current.get(currentPage + 1)?.content.url
+                : descriptor.pages_url_template.replace('{page}', String(currentPage + 1))
+              : null
+          }
+          zh={zh}
+          onSelectPage={(pg) => setCurrentPage(pg)}
+          onExit={() => setPresenting(false)}
+          onSwitchToOfficePresent={
+            onSwitchToOfficePresent
+              ? () => {
+                  setPresenting(false);
+                  onSwitchToOfficePresent();
+                }
+              : undefined
+          }
+        />
+      )}
 
       {/* Veronica Native Structured OOXML Quick Editor Side Drawer (PPTX / DOCX) */}
       {quickEditOpen && !presenting && (

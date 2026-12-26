@@ -27,6 +27,7 @@ from veronica.adapters.storage_connection_store import (
 )
 from veronica.office_ooxml_patch import OfficePatchError
 from veronica.preview_contract import PreviewContractError
+from veronica.preview_presentation_scene import PresentationSceneError
 from veronica.preview_service import (
     PreparedRangeStream,
     PreviewForbiddenError,
@@ -193,6 +194,11 @@ def _error_result(exc: Exception, *, head_only: bool = False) -> PreviewHttpResu
     elif isinstance(exc, PreviewGovernanceConflictError):
         status, doc = 409, {'error': str(exc)}
     elif isinstance(exc, OfficePatchError):
+        status = exc.status_code
+        doc = {'error': exc.code}
+        if exc.detail:
+            doc['detail'] = exc.detail
+    elif isinstance(exc, PresentationSceneError):
         status = exc.status_code
         doc = {'error': exc.code}
         if exc.detail:
@@ -596,6 +602,15 @@ def dispatch_preview_http_request(
                     ),
                     body=raw,
                 )
+
+            # GET /preview/descriptors/<id>/presentation-scene
+            if len(parts) == 7 and parts[4] == 'descriptors' and parts[6] == 'presentation-scene' and m == 'GET':
+                scene = svc.get_presentation_scene(
+                    tenant_id=target_tenant,
+                    principal_id=caller_principal,
+                    descriptor_id=parts[5],
+                )
+                return _json_result(200, scene)
 
             # PUT /preview/descriptors/<id>/edit  &  POST /preview/descriptors/<id>/save-as
             if len(parts) == 7 and parts[4] == 'descriptors' and (
@@ -1035,6 +1050,19 @@ def dispatch_public_share_http_request(
                     ) + _PUBLIC_SHARE_SECURITY_HEADERS,
                     body=raw,
                 )
+
+            # GET /items/<item_id>/presentation-scene
+            if len(parts) == 7 and sub == 'presentation-scene' and m == 'GET':
+                scene = share_svc.get_shared_presentation_scene(
+                    token=token,
+                    item_id=item_id,
+                    visitor_tenant_id=visitor_tenant,
+                    visitor_principal_id=visitor_principal,
+                    visitor_session_id=visitor_session_id,
+                    passcode=passcode_header,
+                    passcode_verified=passcode_verified,
+                )
+                return _json_result(200, scene, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
 
         return _json_result(404, {'error': 'share-not-found'}, extra_headers=_PUBLIC_SHARE_SECURITY_HEADERS)
     except Exception as exc:

@@ -38,7 +38,9 @@ from veronica.preview_contract import (
     PreviewContractError,
     PreviewSource,
     Representation,
+    can_access_presentation_scene,
 )
+from veronica.preview_presentation_scene import extract_presentation_scene
 from veronica.preview_formats import (
     StreamingContentScanner,
     align_utf8_window_slice,
@@ -714,6 +716,11 @@ class PreviewShareService:
                         if (derived_payload and derived_payload.get('poster_png_base64'))
                         else None
                     ),
+                    'presentation_scene_url': (
+                        f'/api/share/{{token}}/items/{item_id}/presentation-scene'
+                        if (fmt == 'pptx' and allowed_actions.render and not truncated_rep)
+                        else None
+                    ),
                     'text_window_url': (
                         f'/api/share/{{token}}/items/{item_id}/text-window'
                         if (det.is_text and (scan_outcome == 'passed' or fmt in ('html', 'svg')))
@@ -735,6 +742,7 @@ class PreviewShareService:
                     'capability_mode': capability_mode,
                     'degraded_reason': rep.degraded_reason,
                     '_scan_outcome': scan_outcome,
+                    '_raw_sha256': item_sha256,
                     '_render_pdf_object_id': render_pdf_object_id,
                     '_render_pdf_sha256': render_pdf_sha256,
                     '_pdf_window_size': policy.pdf_render_window_size,
@@ -1553,7 +1561,19 @@ class PreviewShareService:
     def _materialize_share_urls(doc: Mapping[str, Any], token: str) -> Dict[str, Any]:
         quoted = urlparse.quote(token, safe='')
         out = {k: v for k, v in doc.items() if not str(k).startswith('_')}
-        for k in ('content_url', 'download_url', 'pages_url_template', 'sheets_url_template', 'poster_url', 'text_window_url', 'search_url'):
+        # P0-01: Public/shared projections must NEVER expose workspace Office engine sessions
+        out.pop('office_session_url', None)
+        out.pop('office_session', None)
+        for k in (
+            'content_url',
+            'download_url',
+            'pages_url_template',
+            'sheets_url_template',
+            'poster_url',
+            'presentation_scene_url',
+            'text_window_url',
+            'search_url',
+        ):
             val = out.get(k)
             if isinstance(val, str):
                 out[k] = val.replace('{token}', quoted)
@@ -2059,3 +2079,94 @@ class PreviewShareService:
         if not b64:
             raise PreviewNotFoundError('preview-poster-unavailable')
         return 'image/png', base64.b64decode(b64, validate=True), str(desc_row['opaque_etag'])
+
+    def get_shared_presentation_scene(
+        self,
+        *,
+        token: str,
+        item_id: str,
+        visitor_tenant_id: Optional[str] = None,
+        visitor_principal_id: Optional[str] = None,
+        visitor_session_id: Optional[str] = None,
+        passcode: Optional[str] = None,
+        passcode_verified: bool = False,
+    ) -> Dict[str, Any]:
+        """Extract & cache a public-projected PPTX presentation scene (strips notes & hidden slides)."""
+        grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
+            token=token,
+            item_id=item_id,
+            visitor_tenant_id=visitor_tenant_id,
+            visitor_principal_id=visitor_principal_id,
+            visitor_session_id=visitor_session_id,
+            passcode=passcode,
+            passcode_verified=passcode_verified,
+        )
+        rep = doc.get('representation') or {}
+        fmt = str(rep.get('format') or '')
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        ok_scene, deny_reason = can_access_presentation_scene(
+            fmt=fmt,
+            scan_outcome=scan_outcome,
+            truncated=bool(rep.get('truncated')),
+            allowed_actions=doc.get('allowed_actions') or {},
+            allow_fallback_to_pages=True,
+        )
+        if not ok_scene:
+            raise PreviewForbiddenError(deny_reason or 'preview-presentation-scene-forbidden')
+
+        tenant_id = str(grant_row['tenant_id'])
+        share_scope = str(desc_row['scope_id'])
+        gen = int(desc_row['session_generation'])
+        src_key = str(desc_row['source_key'])
+        ver_token = str(desc_row['source_version_token'])
+        policy_ver = int(desc_row['policy_version'])
+
+        live_policy, _, _, _, _ = self._preview.governance.resolve_effective_policy(
+            tenant_id, app_id=grant_row['app_id']
+        )
+        eff_max_pages = min(int(rep.get('page_count') or live_policy.max_pages), int(live_policy.max_pages), HARD_MAX_PAGES)
+        closure_or_sha = str(rep.get('closure_digest') or doc.get('_raw_sha256') or '')
+        sk_tag = hashlib.sha256(src_key.encode('utf-8')).hexdigest()[:16]
+
+        scene_cache_key = self._preview.derived.build_cache_key(
+            tenant_id=tenant_id,
+            scope_id=share_scope,
+            session_generation=gen,
+            source_kind='share_snapshot',
+            immutable_source_version=ver_token,
+            content_and_closure_digest=closure_or_sha,
+            converter_id='presentation-scene-v1',
+            converter_version='1',
+            font_locale_profile='C.UTF-8',
+            output_spec=f'pages:{eff_max_pages}:proj:public:sk:{sk_tag}',
+            policy_version=policy_ver,
+            auth_projection='share:render:1',
+        )
+        cached = self._preview.derived.get_derived_payload(
+            cache_key=scene_cache_key,
+            tenant_id=tenant_id,
+            scope_id=share_scope,
+            generation=gen,
+        )
+        if cached is not None:
+            return cached
+
+        raw = self._preview._read_descriptor_raw_bytes(
+            tenant_id=tenant_id,
+            scope_id=share_scope,
+            generation=gen,
+            object_id=str(desc_row['chunk_object_id']),
+            max_bytes=int(live_policy.max_file_bytes),
+        )
+        scene = extract_presentation_scene(raw, max_pages=eff_max_pages, public_projection=True)
+        self._preview.derived.put_derived_payload(
+            cache_key=scene_cache_key,
+            tenant_id=tenant_id,
+            scope_id=share_scope,
+            generation=gen,
+            source_key=src_key,
+            source_version_token=ver_token,
+            payload=scene,
+            current_version_check=lambda: not self._preview.keys.is_erased(tenant_id, share_scope, gen),
+        )
+        return scene

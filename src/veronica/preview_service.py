@@ -85,7 +85,9 @@ from veronica.preview_contract import (
     SourceSnapshot,
     WRITABLE_OFFICE_FORMATS,
     authorize_representation_access,
+    can_access_presentation_scene,
 )
+from veronica.preview_presentation_scene import extract_presentation_scene
 from veronica.preview_formats import (
     FormatDetectionResult,
     StreamingContentScanner,
@@ -2765,6 +2767,17 @@ class PreviewService:
         office_patch_cap: Optional[Dict[str, Any]] = None if is_office_fail_closed_pending else eligible_office_patch_cap
         save_mode_limits: Dict[str, int] = {} if is_office_fail_closed_pending else dict(eligible_save_mode_limits)
         eligible_office_session_url = f'{base_api}/office-session' if (can_preview and has_remote_office_engine and not is_office_fail_closed_blocked) else None
+        eligible_presentation_scene_url = (
+            f'{base_api}/presentation-scene'
+            if (
+                fmt == 'pptx'
+                and can_preview
+                and allow_fallback_to_pages
+                and not snapshot.truncated
+                and not is_office_fail_closed_blocked
+            )
+            else None
+        )
 
         is_windowed_text = det.is_text and can_preview and (truncated_rep or total_byte_len > HARD_MAX_INLINE_BYTES)
         can_text_window = det.is_text and can_preview and (scan_outcome == 'passed' or (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated') or fmt in ('html', 'svg'))
@@ -2786,6 +2799,7 @@ class PreviewService:
                 'edit_capability': deferred_edit_cap.to_dict(),
                 'office_patch': eligible_office_patch_cap,
                 'office_session_url': eligible_office_session_url,
+                'presentation_scene_url': eligible_presentation_scene_url,
                 'edit_limits': {
                     'max_source_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
                     'max_output_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
@@ -2820,6 +2834,7 @@ class PreviewService:
             'pages_url_template': f'{base_api}/pages/{{page}}' if (can_preview and allow_fallback_to_pages and (page_count or fmt in ('pdf', 'docx', 'pptx', 'odt', 'odp'))) else None,
             'sheets_url_template': f'{base_api}/sheets/{{sheet}}' if (can_preview and allow_fallback_to_pages and (sheet_names or fmt in ('xlsx', 'ods', 'csv', 'tsv'))) else None,
             'poster_url': f'{base_api}/poster' if (can_preview and derived_payload and derived_payload.get('poster_png_base64')) else None,
+            'presentation_scene_url': None if is_office_fail_closed_pending else eligible_presentation_scene_url,
             'text_window_url': f'{base_api}/text-window' if can_text_window else None,
             'search_url': f'{base_api}/search' if can_text_window else None,
             'edit_source_url': f'{base_api}/edit-source' if (edit_mode != 'none' and edit_mode != 'office_session') else None,
@@ -3156,6 +3171,7 @@ class PreviewService:
                 updated_doc['degraded_reason'] = fail_closed_reason
                 updated_doc['pages_url_template'] = None
                 updated_doc['sheets_url_template'] = None
+                updated_doc['presentation_scene_url'] = None
             elif job_state in ('failed', 'revoked', 'cancelled'):
                 updated_doc.pop('_deferred_office_capabilities', None)
                 if job_error:
@@ -3200,6 +3216,8 @@ class PreviewService:
                             updated_doc['office_patch'] = None
                     if deferred.get('office_session_url') is not None:
                         updated_doc['office_session_url'] = deferred['office_session_url']
+                    if deferred.get('presentation_scene_url') is not None:
+                        updated_doc['presentation_scene_url'] = deferred['presentation_scene_url']
                     if isinstance(deferred.get('edit_limits'), Mapping):
                         updated_doc['edit_limits'] = dict(deferred['edit_limits'])
                     a_patch = deferred.get('allowed_actions_patch')
@@ -4269,6 +4287,104 @@ class PreviewService:
                 if int(tp.get('page') or 0) == page_index:
                     return 'application/json; charset=utf-8', json.dumps(tp, ensure_ascii=False).encode('utf-8'), {'etag': str(row['opaque_etag']), 'page': page_index}
         raise PreviewNotFoundError('preview-page-not-found')
+
+    def get_presentation_scene(
+        self,
+        *,
+        tenant_id: str,
+        principal_id: str,
+        descriptor_id: str,
+    ) -> Dict[str, Any]:
+        """Extract & cache a scope-bound interactive presentation scene for an authorized PPTX descriptor."""
+        row, doc, source = self._load_authorized_descriptor(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            descriptor_id=descriptor_id,
+            action='render',
+        )
+        self._require_auth(
+            tenant_id=tenant_id,
+            principal_id=principal_id,
+            action='read',
+            source=source,
+            app_id=row['app_id'],
+        )
+        if doc.get('_office_fail_closed_pending') or doc.get('_office_fail_closed_blocked'):
+            raise PreviewForbiddenError('preview-office-fail-closed-blocked')
+
+        rep = doc.get('representation') or {}
+        fmt = str(rep.get('format') or '')
+        scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
+        is_truncated = bool(doc.get('_source_truncated') or rep.get('truncated'))
+        ok_scene, deny_reason = can_access_presentation_scene(
+            fmt=fmt,
+            scan_outcome=scan_outcome,
+            truncated=is_truncated,
+            allowed_actions=doc.get('allowed_actions') or {},
+            allow_fallback_to_pages=doc.get('allow_fallback_to_pages', True),
+        )
+        if not ok_scene:
+            raise PreviewForbiddenError(deny_reason or 'preview-presentation-scene-forbidden')
+
+        policy, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        eff_max_pages = min(int(rep.get('page_count') or policy.max_pages), int(policy.max_pages), HARD_MAX_PAGES)
+        scope_id = str(row['scope_id'])
+        gen = int(row['session_generation'])
+        src_key = str(row['source_key'])
+        ver_token = str(row['source_version_token'])
+        policy_ver = int(row['policy_version'])
+        source_seq = int(doc.get('_source_seq') or 0)
+        closure_or_sha = str(rep.get('closure_digest') or doc.get('_raw_sha256') or '')
+        sk_tag = hashlib.sha256(src_key.encode('utf-8')).hexdigest()[:16]
+
+        scene_cache_key = self.derived.build_cache_key(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            session_generation=gen,
+            source_kind=source.kind,
+            immutable_source_version=ver_token,
+            content_and_closure_digest=closure_or_sha,
+            converter_id='presentation-scene-v1',
+            converter_version='1',
+            font_locale_profile='C.UTF-8',
+            output_spec=f'pages:{eff_max_pages}:proj:ws:sk:{sk_tag}',
+            policy_version=policy_ver,
+            auth_projection='render:1',
+        )
+        cached = self.derived.get_derived_payload(
+            cache_key=scene_cache_key,
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+        )
+        if cached is not None:
+            return cached
+
+        raw = self._read_descriptor_raw_bytes(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            object_id=str(row['chunk_object_id']),
+            max_bytes=int(policy.max_file_bytes),
+        )
+        scene = extract_presentation_scene(raw, max_pages=eff_max_pages, public_projection=False)
+
+        def _still_current() -> bool:
+            return self._is_source_version_current(
+                tenant_id, scope_id, src_key, ver_token, gen, expected_seq=source_seq
+            )
+
+        self.derived.put_derived_payload(
+            cache_key=scene_cache_key,
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            source_key=src_key,
+            source_version_token=ver_token,
+            payload=scene,
+            current_version_check=_still_current,
+        )
+        return scene
 
     def get_text_window(
         self,

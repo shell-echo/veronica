@@ -342,6 +342,19 @@ async function handle(request: Request, context: RouteContext): Promise<Response
         return jsonShareResponse(upstream.data, upstream.status);
       }
 
+      // GET /items/<item_id>/presentation-scene
+      if (path.length === 3 && sub === 'presentation-scene') {
+        if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
+        const upstream = await veronicaPublicShareRequest(
+          'GET',
+          token,
+          `/items/${encodeURIComponent(itemId)}/presentation-scene`,
+          undefined,
+          { signal: request.signal, visitor },
+        );
+        return jsonShareResponse(upstream.data, upstream.status);
+      }
+
       // GET /items/<item_id>/sheets/<sheet>
       if (path.length === 4 && sub === 'sheets') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);

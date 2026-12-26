@@ -8,6 +8,7 @@
 import { apiJson } from '@/lib/studioApi';
 import {
   parseOfficeSessionResponse,
+  parsePresentationScene,
   parsePreviewDescriptor,
   type EditResult,
   type OfficeEditModelResponse,
@@ -15,6 +16,7 @@ import {
   type OfficePatchReceipt,
   type OfficeSessionInfo,
   type OfficeSessionMode,
+  type PresentationScenePayload,
   type PreviewDescriptor,
   type PreviewJobDescriptor,
   type PreviewSource,
@@ -259,6 +261,25 @@ export async function fetchOfficeEditModel(
     return { ok: false, status: res.status, error: res.error || `office-edit-model-${res.status}` };
   }
   return { ok: true, data: res.data };
+}
+
+/** Fetch interactive PPTX presentation scene (deliberately omits AbortSignal for Next.js 16 dev stability). */
+export async function fetchPresentationScene(
+  sceneUrl: string,
+): Promise<{ ok: true; scene: PresentationScenePayload } | { ok: false; status: number; error: string }> {
+  const res = await apiJson<unknown>(sceneUrl, { method: 'GET' });
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: res.error || `presentation-scene-${res.status}` };
+  }
+  try {
+    return { ok: true, scene: parsePresentationScene(res.data) };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : 'presentation-scene-contract-invalid',
+    };
+  }
 }
 
 export async function submitOfficeStructuredPatch(params: {

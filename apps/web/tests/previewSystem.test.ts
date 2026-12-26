@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseOfficeSessionResponse,
+  parsePresentationScene,
   parsePreviewDescriptor,
   resolveEffectiveIsolationTier,
   PreviewContractValidationError,
@@ -647,4 +648,196 @@ test('large-file optional descriptor fields parse validly and reject invalid val
     () => parsePreviewDescriptor(validDescriptor({ page_sizes: [{ width_pt: 612, height_pt: 792 }] })),
     PreviewContractValidationError,
   );
+});
+
+test('presentation_scene_url, parsePresentationScene, share P0-01 isolation, and share proxy allowlist', async () => {
+  const tok = 'vshr_' + 'b'.repeat(43);
+
+  // 1. Workspace descriptor accepts /api/tenant/.../presentation-scene
+  const wsPptx = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'deck.pptx',
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'pptx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        transport_kind: 'derived_artifact',
+        isolation_tier: 'trusted_ui',
+        page_count: 3,
+      },
+      allowed_actions: {
+        ...(validDescriptor().allowed_actions as object),
+        interactive_html: false,
+        present: true,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: [],
+        max_edit_bytes: 0,
+        requires_cas: true,
+        version_token: 'sbx:1234567890abcdef',
+        readonly_reason: null,
+      },
+      inline_text: null,
+      presentation_scene_url: '/api/tenant/preview/descriptors/pdesc_1234567890/presentation-scene',
+    }),
+  );
+  assert.equal(
+    wsPptx.presentation_scene_url,
+    '/api/tenant/preview/descriptors/pdesc_1234567890/presentation-scene',
+  );
+
+  // Rejects external URL or wrong suffix for presentation_scene_url
+  assert.throws(
+    () =>
+      parsePreviewDescriptor(
+        validDescriptor({ presentation_scene_url: 'https://evil.example/presentation-scene' }),
+      ),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () =>
+      parsePreviewDescriptor(
+        validDescriptor({ presentation_scene_url: '/api/tenant/preview/descriptors/pdesc_1/wrong' }),
+      ),
+    PreviewContractValidationError,
+  );
+
+  // 2. Shared descriptor accepts /api/share/.../presentation-scene and rejects office_session_url (P0-01)
+  const sharePptx = parsePreviewDescriptor(
+    validDescriptor({
+      filename: 'shared-deck.pptx',
+      source: { kind: 'share_snapshot', share_id: 'shr_2', item_id: 'sitem_2' },
+      representation: {
+        ...(validDescriptor().representation as object),
+        format: 'pptx',
+        mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        transport_kind: 'derived_artifact',
+        isolation_tier: 'trusted_ui',
+        page_count: 2,
+      },
+      allowed_actions: {
+        read: true,
+        probe: true,
+        convert: false,
+        render: true,
+        edit_in_place: false,
+        save_as_new_revision: false,
+        save_as_copy: false,
+        download: false,
+        interactive_html: false,
+        present: false,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: [],
+        max_edit_bytes: 0,
+        requires_cas: true,
+        version_token: 'sv1:1234567890abcdef',
+        readonly_reason: 'shared-snapshot-readonly',
+      },
+      inline_text: null,
+      content_url: `/api/share/${tok}/items/sitem_2/content`,
+      download_url: `/api/share/${tok}/items/sitem_2/content?download=1`,
+      presentation_scene_url: `/api/share/${tok}/items/sitem_2/presentation-scene`,
+    }),
+  );
+  assert.equal(sharePptx.presentation_scene_url, `/api/share/${tok}/items/sitem_2/presentation-scene`);
+  assert.equal(sharePptx.office_session_url, null);
+
+  assert.throws(
+    () =>
+      parsePreviewDescriptor({
+        ...sharePptx,
+        office_session_url: '/api/tenant/preview/descriptors/pdesc_1/office-session',
+      }),
+    PreviewContractValidationError,
+  );
+
+  // 3. parsePresentationScene validates transitions, steps, hotspots, and public projection
+  const parsedScene = parsePresentationScene({
+    schema_version: 1,
+    slide_width_emu: 12192000,
+    slide_height_emu: 6858000,
+    aspect_ratio: 1.7778,
+    slide_count: 2,
+    total_visible_slides: 2,
+    truncated: false,
+    public_projection: true,
+    unsupported_features: ['3d_model'],
+    slides: [
+      {
+        page: 1,
+        title: 'Intro',
+        notes: 'should-be-stripped-on-public',
+        transition: { kind: 'morph', duration_ms: 850, direction: '' },
+        steps: [
+          {
+            step_index: 1,
+            trigger: 'on_click',
+            effects: [
+              {
+                spid: '11',
+                label: 'KPI',
+                preset_class: 'entrance',
+                kind: 'fade',
+                preset_id: 10,
+                preset_subtype: 0,
+                duration_ms: 500,
+                delay_ms: 0,
+                trigger: 'on_click',
+                box_pct: { x: 10, y: 20, w: 40, h: 15 },
+              },
+            ],
+          },
+        ],
+        hotspots: [
+          {
+            kind: 'slide_jump',
+            target_page: 2,
+            box_pct: { x: 10, y: 80, w: 20, h: 10 },
+            label: 'Go to slide 2',
+          },
+        ],
+        unsupported_features: ['3d_model'],
+      },
+    ],
+  });
+  assert.equal(parsedScene.slides[0].notes, '');
+  assert.equal(parsedScene.slides[0].transition.kind, 'morph');
+  assert.equal(parsedScene.slides[0].hotspots[0].target_page, 2);
+
+  // Rejects unknown transition enum or out-of-bounds hotspot target
+  assert.throws(
+    () =>
+      parsePresentationScene({
+        ...parsedScene,
+        slides: [{ ...parsedScene.slides[0], transition: { kind: 'teleport', duration_ms: 500, direction: '' } }],
+      }),
+    PreviewContractValidationError,
+  );
+  assert.throws(
+    () =>
+      parsePresentationScene({
+        ...parsedScene,
+        slides: [
+          {
+            ...parsedScene.slides[0],
+            hotspots: [{ kind: 'slide_jump', target_page: 99, box_pct: { x: 0, y: 0, w: 10, h: 10 }, label: 'Bad' }],
+          },
+        ],
+      }),
+    PreviewContractValidationError,
+  );
+
+  // 4. Verify public share Next.js proxy route explicitly allowlists presentation-scene
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const shareRoutePath = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    '../app/api/share/[token]/[[...path]]/route.ts',
+  );
+  const shareRouteSource = fs.readFileSync(shareRoutePath, 'utf8');
+  assert.ok(shareRouteSource.includes("sub === 'presentation-scene'"));
+  assert.ok(shareRouteSource.includes('/presentation-scene'));
 });

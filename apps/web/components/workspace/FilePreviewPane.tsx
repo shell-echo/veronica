@@ -98,6 +98,18 @@ export function FilePreviewPane({
   const kind = useMemo(() => detectFilePreviewKind(file.path, file.is_text), [file.path, file.is_text]);
   const monacoLang = useMemo(() => detectMonacoLanguage(file.path), [file.path]);
 
+  const useAsyncConversion = useMemo(
+    () =>
+      kind === 'pdf' ||
+      ext === 'docx' ||
+      ext === 'pptx' ||
+      ext === 'odt' ||
+      ext === 'odp' ||
+      ext === 'xlsx' ||
+      ext === 'ods',
+    [kind, ext],
+  );
+
   // Prefer server-governed unified PreviewHost when sessionId is provided (handles PDF/Office/Media/CAS edit)
   useEffect(() => {
     const sessionChanged = prevUnifiedSessionRef.current !== sessionId;
@@ -121,7 +133,7 @@ export function FilePreviewPane({
     let cancelled = false;
     void resolvePreviewDescriptor(
       { kind: 'sandbox_file', session_id: sessionId, path: file.path },
-      { csrfToken },
+      { csrfToken, asyncConversion: useAsyncConversion },
     ).then((res) => {
       if (cancelled) return;
       setUnifiedSwitching(false);
@@ -143,7 +155,7 @@ export function FilePreviewPane({
     return () => {
       cancelled = true;
     };
-  }, [sessionId, file.path, file.size, csrfToken]);
+  }, [sessionId, file.path, file.size, csrfToken, useAsyncConversion]);
 
   const isBinaryMediaKind = kind === 'image' || kind === 'pdf' || kind === 'binary';
   const hasRenderedPreview =
@@ -321,7 +333,7 @@ export function FilePreviewPane({
             if (!sessionId) return;
             const res = await resolvePreviewDescriptor(
               { kind: 'sandbox_file', session_id: sessionId, path: file.path },
-              { csrfToken },
+              { csrfToken, asyncConversion: useAsyncConversion },
             );
             if (res.ok) setUnifiedDescriptor(res.descriptor);
           }}

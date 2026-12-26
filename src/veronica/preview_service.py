@@ -17,16 +17,20 @@ Hardened orchestration invariants:
 from __future__ import annotations
 
 import base64
+import concurrent.futures
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import sqlite3
+import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 from urllib import parse as urlparse
 from uuid import uuid4
 
@@ -83,6 +87,7 @@ from veronica.preview_contract import (
     authorize_representation_access,
 )
 from veronica.preview_formats import (
+    FormatDetectionResult,
     StreamingContentScanner,
     align_utf8_window_slice,
     check_content_safety,
@@ -140,6 +145,15 @@ class PreviewMethodNotAllowedError(ValueError):
     """HTTP 405 Method Not Allowed (e.g. attempting in-place overwrite on immutable delivery)."""
 
 
+class PreviewOverloadError(RuntimeError):
+    """HTTP 429 Too Many Requests when bounded async conversion capacity is saturated."""
+
+    def __init__(self, code: str = 'preview-async-job-quota-exceeded', *, status_code: int = 429) -> None:
+        self.code = code
+        self.status_code = status_code
+        super().__init__(code)
+
+
 @dataclass
 class PreparedRangeStream:
     """Prepared RFC 9110 streaming response with explicit lease cleanup."""
@@ -176,7 +190,9 @@ def _source_key(source: PreviewSource) -> str:
     if source.kind == 'snippet':
         return f'snippet:{source.session_id}:{source.branch_id or ""}:{source.message_id}:{source.snippet_index or 0}'
     if source.kind == 'object_storage':
-        return f'obj:{source.tenant_id}:{source.connection_id}:{source.bucket or ""}:{source.object_key}'
+        norm_bucket = (source.bucket or '').strip().lower()
+        ver_part = f':v={source.version_id}' if source.version_id else ':latest'
+        return f'obj:{source.tenant_id}:{source.connection_id}:{norm_bucket}:{source.object_key}{ver_part}'
     return f'cfs:{source.tenant_id}:{source.connection_id}:{source.relative_path}'
 
 
@@ -272,6 +288,8 @@ class PreviewService:
         app_id_resolver: Optional[Callable[..., Optional[str]]] = None,
         interactive_html_approver: Optional[Callable[..., bool]] = None,
         defer_startup_replay: bool = False,
+        max_async_workers: int = 4,
+        max_active_async_jobs: int = 16,
     ) -> None:
         self._owns_pg_conn = False
         self._pg_conn: Optional[Any] = pg_conn
@@ -293,15 +311,33 @@ class PreviewService:
         self._root = Path(data_dir).resolve() / 'preview_service'
         self._root.mkdir(parents=True, mode=0o700, exist_ok=True)
 
+        # P0-1 & P1-4: Single unified lock hierarchy across PreviewService, KeyStore, DerivedStore & ShareService
+        # (`self._lock` -> optional PG advisory lock; NEVER reversed!)
+        self._lock = threading.RLock()
+        # P0-2: Dedicated leaf lock for BP03R2 active plaintext temp-dir & conversion task registry
+        self._work_lock = threading.Lock()
+        self._active_work: Dict[str, Dict[str, Any]] = {}
+        self._pending_plaintext_cleanup: Dict[Tuple[str, str, int], Set[Path]] = {}
+        # P1-12: Bounded async worker pool & active job quota
+        self._closing = False
+        self._async_max_workers = max(1, int(max_async_workers))
+        self._async_max_active = max(1, int(max_active_async_jobs))
+        self._async_job_sem = threading.BoundedSemaphore(self._async_max_active)
+        self._async_executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=self._async_max_workers,
+            thread_name_prefix='veronica-preview-async',
+        )
+
         pg_proxy = SharedPostgresPreviewProxy(self._pg_conn) if self._pg_conn is not None else None
         self.secret_registry = secret_registry or LogicalSecretRegistry()
         self.governance = PreviewGovernanceStore(self._root / 'governance.sqlite', postgres_dsn=postgres_dsn, pg_conn=pg_proxy)
-        self.keys = SessionGenerationKeyStore(self._root / 'keys.sqlite', pg_conn=pg_proxy)
+        self.keys = SessionGenerationKeyStore(self._root / 'keys.sqlite', pg_conn=pg_proxy, lock=self._lock)
         self.derived = EncryptedChunkedDerivedStore(
             self._root / 'derived',
             self.keys,
             chunk_size=chunk_size,
             pg_conn=pg_proxy,
+            lock=self._lock,
         )
         self.object_storage = object_storage_adapter or ObjectStorageAdapter(
             secret_registry=self.secret_registry,
@@ -340,9 +376,7 @@ class PreviewService:
         self._app_id_resolver = app_id_resolver
         self._interactive_html_approver = interactive_html_approver
 
-        self._lock = threading.RLock()
         self._active_leases: Dict[str, Dict[str, Any]] = {}
-        self._bg_threads: List[threading.Thread] = []
         # Singleflight table strictly protects map access only (never held across I/O/DB/Worker waits)
         self._sf_lock = threading.Lock()
         self._sf_flights: Dict[Tuple[str, str, str, str, int, int], Dict[str, Any]] = {}
@@ -404,11 +438,15 @@ class PreviewService:
                         source_key TEXT NOT NULL,
                         version_token TEXT NOT NULL,
                         seq INTEGER NOT NULL DEFAULT 1,
+                        source_epoch INTEGER NOT NULL DEFAULT 1,
                         updated_at REAL NOT NULL,
                         PRIMARY KEY (tenant_id, scope_id, source_key)
                     )
                     """
                 )
+                sv_cols = {r['name'] for r in self._db.execute('PRAGMA table_info(source_versions)').fetchall()}
+                if sv_cols and 'source_epoch' not in sv_cols:
+                    self._db.execute('ALTER TABLE source_versions ADD COLUMN source_epoch INTEGER NOT NULL DEFAULT 1')
                 self._db.execute(
                     """
                     CREATE TABLE IF NOT EXISTS edit_idempotency (
@@ -443,6 +481,18 @@ class PreviewService:
                     """
                 )
                 self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+                        tenant_id TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        generation INTEGER NOT NULL,
+                        temp_path TEXT NOT NULL,
+                        created_at REAL NOT NULL,
+                        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+                    )
+                    """
+                )
+                self._db.execute(
                     'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)'
                 )
                 self._db.execute(
@@ -468,6 +518,220 @@ class PreviewService:
     def storage_backend(self) -> str:
         return 'postgresql' if self._pg_conn is not None else 'sqlite'
 
+    # ── BP03R2 Plaintext Temp-File & Active Conversion Task Registry (P0-2) ──
+
+    def _persist_pending_plaintext_path(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        path: Path,
+    ) -> None:
+        """Durably record a plaintext temp directory so erasure enforces cleanup even across restarts."""
+        if getattr(self.derived, '_closed', False):
+            return
+        try:
+            with self._lock:
+                with self._db:
+                    self._db.execute(
+                        """
+                        INSERT INTO pending_plaintext_cleanup (tenant_id, scope_id, generation, temp_path, created_at)
+                        VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT (tenant_id, scope_id, generation, temp_path) DO NOTHING
+                        """,
+                        (tenant_id, scope_id, int(generation), str(path), time.time()),
+                    )
+        except Exception:
+            pass
+
+    def _delete_pending_plaintext_path(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        path: Path,
+    ) -> None:
+        """Remove a verified-deleted plaintext temp directory from durable cleanup tracking."""
+        if getattr(self.derived, '_closed', False):
+            return
+        try:
+            with self._lock:
+                with self._db:
+                    self._db.execute(
+                        'DELETE FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND temp_path = ?',
+                        (tenant_id, scope_id, int(generation), str(path)),
+                    )
+        except Exception:
+            pass
+
+    def _list_persisted_plaintext_paths(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+    ) -> List[Tuple[Tuple[str, str, int], Path]]:
+        with self._lock:
+            rows = self._db.execute(
+                'SELECT generation, temp_path FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                (tenant_id, scope_id, int(erased_generation)),
+            ).fetchall()
+        return [((tenant_id, scope_id, int(r['generation'])), Path(str(r['temp_path']))) for r in rows]
+
+    @contextmanager
+    def _track_plaintext_work(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        kind: str,
+        job_id: Optional[str] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        """Register active plaintext temp dirs / conversion tasks inside the BP03R2 erasure barrier."""
+        if self.keys.is_erased(tenant_id, scope_id, generation):
+            raise PreviewForbiddenError('preview-scope-erased')
+        work_id = uuid4().hex
+        entry: Dict[str, Any] = {
+            'work_id': work_id,
+            'tenant_id': tenant_id,
+            'scope_id': scope_id,
+            'generation': int(generation),
+            'kind': kind,
+            'job_id': job_id,
+            'cancel_event': threading.Event(),
+            'done_event': threading.Event(),
+            'temp_paths': set(),
+        }
+
+        def _register_temp_dir(path: Path) -> None:
+            p = Path(path)
+            if self.keys.is_erased(tenant_id, scope_id, generation) or entry['cancel_event'].is_set():
+                shutil.rmtree(p, ignore_errors=True)
+                raise PreviewForbiddenError('preview-scope-erased')
+            # Persist BEFORE tracking in memory so even an abrupt crash/restart enforces BP03R2 cleanup
+            self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
+            with self._work_lock:
+                entry['temp_paths'].add(p)
+
+        def _cleanup_temp_dir(path: Path) -> None:
+            p = Path(path)
+            removed = True
+            if p.exists():
+                try:
+                    shutil.rmtree(p)
+                except OSError:
+                    removed = not p.exists()
+            with self._work_lock:
+                entry['temp_paths'].discard(p)
+                if not removed:
+                    self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, int(generation)), set()).add(p)
+            if removed:
+                self._delete_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
+            else:
+                self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
+
+        entry['register_temp_dir'] = _register_temp_dir
+        entry['cleanup_temp_dir'] = _cleanup_temp_dir
+
+        with self._work_lock:
+            self._active_work[work_id] = entry
+        try:
+            yield entry
+        finally:
+            with self._work_lock:
+                remaining = list(entry['temp_paths'])
+            for p in remaining:
+                _cleanup_temp_dir(p)
+            with self._work_lock:
+                self._active_work.pop(work_id, None)
+                entry['done_event'].set()
+
+    def _drain_and_purge_plaintext_work(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+        *,
+        wait_timeout_seconds: float = 1.5,
+    ) -> None:
+        """Cancel active tasks, drain briefly, remove durable & in-memory plaintext temp dirs, or fail erasure obligation."""
+        with self._work_lock:
+            matching = [
+                e for e in self._active_work.values()
+                if e['tenant_id'] == tenant_id
+                and e['scope_id'] == scope_id
+                and int(e['generation']) <= int(erased_generation)
+            ]
+            for e in matching:
+                e['cancel_event'].set()
+            job_ids = [str(e['job_id']) for e in matching if e.get('job_id')]
+        if job_ids:
+            self._propagate_worker_cancel(tenant_id, job_ids)
+
+        deadline = time.monotonic() + max(0.05, float(wait_timeout_seconds))
+        for e in matching:
+            rem = deadline - time.monotonic()
+            if rem > 0:
+                e['done_event'].wait(timeout=rem)
+
+        # Re-check active tasks AND merge both in-memory and durably persisted pending plaintext directories!
+        still_active = 0
+        pending_map: Dict[Tuple[Tuple[str, str, int], str], Path] = {}
+        active_to_persist: List[Tuple[int, Path]] = []
+        with self._work_lock:
+            for e in self._active_work.values():
+                if (
+                    e['tenant_id'] == tenant_id
+                    and e['scope_id'] == scope_id
+                    and int(e['generation']) <= int(erased_generation)
+                ):
+                    still_active += 1
+                    g_val = int(e['generation'])
+                    for p in list(e['temp_paths']):
+                        self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, g_val), set()).add(p)
+                        active_to_persist.append((g_val, p))
+            for key, paths in list(self._pending_plaintext_cleanup.items()):
+                if key[0] == tenant_id and key[1] == scope_id and key[2] <= int(erased_generation):
+                    for p in list(paths):
+                        pending_map[(key, str(p))] = p
+
+        for g_val, p in active_to_persist:
+            self._persist_pending_plaintext_path(tenant_id, scope_id, g_val, p)
+
+        for key, p in self._list_persisted_plaintext_paths(tenant_id, scope_id, erased_generation):
+            pending_map[(key, str(p))] = p
+
+        uncleaned = 0
+        for (key, _), p in pending_map.items():
+            if not p.exists():
+                with self._work_lock:
+                    s = self._pending_plaintext_cleanup.get(key)
+                    if s is not None:
+                        s.discard(p)
+                        if not s:
+                            self._pending_plaintext_cleanup.pop(key, None)
+                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
+                continue
+            try:
+                shutil.rmtree(p)
+                if p.exists():
+                    uncleaned += 1
+                    continue
+                with self._work_lock:
+                    s = self._pending_plaintext_cleanup.get(key)
+                    if s is not None:
+                        s.discard(p)
+                        if not s:
+                            self._pending_plaintext_cleanup.pop(key, None)
+                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
+            except OSError:
+                uncleaned += 1
+
+        if still_active > 0:
+            raise RuntimeError(f'preview-erasure-active-tasks-pending:{still_active}')
+        if uncleaned > 0:
+            raise RuntimeError(f'preview-erasure-plaintext-temp-pending:{uncleaned}')
+
     def _purge_erased_scope_records(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
         """Physically remove encrypted descriptors, source versions, leases, Office sessions, worker stages & receipts."""
         self.office_sessions.revoke_for_scope(tenant_id, scope_id)
@@ -476,6 +740,8 @@ class PreviewService:
             stale_keys = [k for k in self._worker_stages if k[0] == tenant_id and k[1] == scope_id]
             for k in stale_keys:
                 self._worker_stages.pop(k, None)
+        # P0-2: Cancel and confirm cleanup of all local active plaintext temp dirs & tasks before verified_erased
+        self._drain_and_purge_plaintext_work(tenant_id, scope_id, erased_generation)
         # BP03R2: Confirm remote worker plaintext staging dir purge (with generation fence) before allowing verified_erased (P0-06)
         purge_fn = getattr(self.worker, 'purge_scope', None)
         if callable(purge_fn):
@@ -514,6 +780,12 @@ class PreviewService:
                     raise RuntimeError('preview-descriptors-wal-checkpoint-busy')
 
     def close(self) -> None:
+        # P1-12: Stop accepting new async jobs, signal active work, and drain bounded pool BEFORE closing DBs
+        self._closing = True
+        with self._work_lock:
+            for e in self._active_work.values():
+                e['cancel_event'].set()
+        self._async_executor.shutdown(wait=True, cancel_futures=True)
         with self._lock:
             self._active_leases.clear()
             if self._pg_conn is None:
@@ -525,7 +797,36 @@ class PreviewService:
             self._pg_conn.close()
             self._pg_conn = None
 
-    # ── Persistent Source Version Registry (Prevents Late Conversion Resurrection) ──
+    # ── Persistent Source Version & Monotonic Epoch Registry ─────────────────
+
+    def _get_source_epoch_and_seq(self, tenant_id: str, scope_id: str, source_key: str) -> Tuple[int, int]:
+        with self._lock:
+            row = self._db.execute(
+                'SELECT source_epoch, seq FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                (tenant_id, scope_id, source_key),
+            ).fetchone()
+        if row is None:
+            return 0, 0
+        return int(row['source_epoch']), int(row['seq'])
+
+    def _get_source_epoch(self, tenant_id: str, scope_id: str, source_key: str) -> int:
+        epoch, _ = self._get_source_epoch_and_seq(tenant_id, scope_id, source_key)
+        return epoch
+
+    def _is_source_epoch_valid(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        source_key: str,
+        start_epoch: int,
+        generation: int,
+    ) -> bool:
+        if self.keys.is_erased(tenant_id, scope_id, generation):
+            return False
+        cur_epoch = self._get_source_epoch(tenant_id, scope_id, source_key)
+        if start_epoch == 0:
+            return cur_epoch in (0, 1)
+        return cur_epoch == start_epoch
 
     def _record_source_version(
         self,
@@ -534,32 +835,186 @@ class PreviewService:
         source_key: str,
         version_token: str,
     ) -> int:
+        seq, _ = self._record_source_version_fenced(
+            tenant_id, scope_id, source_key, version_token, bump_epoch=False
+        )
+        return seq
+
+    def _record_source_version_fenced(
+        self,
+        tenant_id: str,
+        scope_id: str,
+        source_key: str,
+        version_token: str,
+        *,
+        bump_epoch: bool = False,
+        expected_start_epoch: Optional[int] = None,
+        expected_start_seq: Optional[int] = None,
+        generation: Optional[int] = None,
+    ) -> Tuple[int, int]:
+        """Record version_token and enforce/advance monotonic `(source_epoch, seq)` CAS.
+
+        P1-5: Reads pass `(expected_start_epoch, expected_start_seq)` captured BEFORE reading
+        the external source. If a write bumped `source_epoch` OR a faster newer read already
+        advanced `seq` with a different `version_token`, the stale read fails closed!
+        """
         now = time.time()
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                if self._pg_conn is not None:
+                    self._db.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                if generation is not None and self.keys.is_erased(tenant_id, scope_id, generation):
+                    self._db.rollback()
+                    raise PreviewForbiddenError('preview-scope-erased')
                 row = self._db.execute(
-                    'SELECT version_token, seq FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    'SELECT version_token, seq, source_epoch FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
                 ).fetchone()
+                if bump_epoch:
+                    if row is None:
+                        seq = 1
+                        epoch = 2
+                        self._db.execute(
+                            'INSERT INTO source_versions (tenant_id, scope_id, source_key, version_token, seq, source_epoch, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                            (tenant_id, scope_id, source_key, version_token, seq, epoch, now),
+                        )
+                    else:
+                        seq = int(row['seq']) + 1
+                        epoch = int(row['source_epoch']) + 1
+                        self._db.execute(
+                            'UPDATE source_versions SET version_token = ?, seq = ?, source_epoch = ?, updated_at = ? WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                            (version_token, seq, epoch, now, tenant_id, scope_id, source_key),
+                        )
+                    self._db.commit()
+                    return seq, epoch
+
                 if row is None:
+                    if expected_start_epoch is not None and expected_start_epoch != 0:
+                        self._db.rollback()
+                        raise PreviewForbiddenError('preview-stale-or-erased-before-publish')
+                    if expected_start_seq is not None and expected_start_seq != 0:
+                        self._db.rollback()
+                        raise PreviewForbiddenError('preview-stale-read-cas-conflict')
                     seq = 1
+                    epoch = 1
                     self._db.execute(
-                        'INSERT INTO source_versions (tenant_id, scope_id, source_key, version_token, seq, updated_at) VALUES (?, ?, ?, ?, 1, ?)',
+                        'INSERT INTO source_versions (tenant_id, scope_id, source_key, version_token, seq, source_epoch, updated_at) VALUES (?, ?, ?, ?, 1, 1, ?)',
                         (tenant_id, scope_id, source_key, version_token, now),
                     )
-                elif str(row['version_token']) == version_token:
-                    seq = int(row['seq'])
                 else:
-                    seq = int(row['seq']) + 1
-                    self._db.execute(
-                        'UPDATE source_versions SET version_token = ?, seq = ?, updated_at = ? WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
-                        (version_token, seq, now, tenant_id, scope_id, source_key),
-                    )
+                    cur_epoch = int(row['source_epoch'])
+                    cur_seq = int(row['seq'])
+                    cur_vt = str(row['version_token'])
+                    if expected_start_epoch is not None:
+                        if expected_start_epoch == 0:
+                            if cur_epoch > 1:
+                                self._db.rollback()
+                                raise PreviewForbiddenError('preview-stale-or-erased-before-publish')
+                        elif cur_epoch != expected_start_epoch:
+                            self._db.rollback()
+                            raise PreviewForbiddenError('preview-stale-or-erased-before-publish')
+                    epoch = cur_epoch
+                    if cur_vt == version_token:
+                        seq = cur_seq
+                    else:
+                        # P1-5: CAS on seq prevents a slower older read from overwriting a newer observed version!
+                        if expected_start_seq is not None and cur_seq != expected_start_seq:
+                            self._db.rollback()
+                            raise PreviewForbiddenError('preview-stale-read-cas-conflict')
+                        seq = cur_seq + 1
+                        self._db.execute(
+                            'UPDATE source_versions SET version_token = ?, seq = ?, updated_at = ? WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                            (version_token, seq, now, tenant_id, scope_id, source_key),
+                        )
                 self._db.commit()
-                return seq
+                return seq, epoch
             except BaseException:
-                self._db.rollback()
+                if self._db.in_transaction:
+                    self._db.rollback()
+                raise
+
+    def _insert_descriptor_if_current(
+        self,
+        *,
+        descriptor_id: str,
+        tenant_id: str,
+        principal_id: str,
+        scope_id: str,
+        generation: int,
+        source_key: str,
+        version_token: str,
+        expected_seq: int,
+        expected_epoch: int,
+        chunk_object_id: str,
+        opaque_etag: str,
+        desc_sealed: bytes,
+        derived_cache_key: Optional[str],
+        app_id: Optional[str],
+        policy_ver: int,
+        policy_fp: str,
+        conn_version: int,
+    ) -> bool:
+        """P0-1: Atomically verify generation + `(version_token, seq, source_epoch)` AND insert descriptor in one tx."""
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                if self._pg_conn is not None:
+                    self._db.execute(
+                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                        (f'veronica:scope:{tenant_id}:{scope_id}',),
+                    )
+                if self.keys.is_erased(tenant_id, scope_id, generation):
+                    self._db.rollback()
+                    return False
+                row = self._db.execute(
+                    'SELECT version_token, seq, source_epoch FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                    (tenant_id, scope_id, source_key),
+                ).fetchone()
+                if (
+                    row is None
+                    or str(row['version_token']) != version_token
+                    or int(row['seq']) != int(expected_seq)
+                    or int(row['source_epoch']) != int(expected_epoch)
+                ):
+                    self._db.rollback()
+                    return False
+                self._db.execute(
+                    """
+                    INSERT INTO preview_descriptors (
+                        descriptor_id, tenant_id, principal_id, scope_id, session_generation,
+                        source_key, source_version_token, chunk_object_id, opaque_etag,
+                        descriptor_sealed, derived_cache_key, app_id, policy_version,
+                        policy_fingerprint, connection_version, invalidated, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        descriptor_id,
+                        tenant_id,
+                        principal_id,
+                        scope_id,
+                        generation,
+                        source_key,
+                        version_token,
+                        chunk_object_id,
+                        opaque_etag,
+                        desc_sealed,
+                        derived_cache_key,
+                        app_id,
+                        policy_ver,
+                        policy_fp,
+                        conn_version,
+                        time.time(),
+                    ),
+                )
+                self._db.commit()
+                return True
+            except BaseException:
+                if self._db.in_transaction:
+                    self._db.rollback()
                 raise
 
     def _is_source_version_current(
@@ -571,17 +1026,20 @@ class PreviewService:
         generation: int,
         *,
         expected_seq: Optional[int] = None,
+        expected_epoch: Optional[int] = None,
     ) -> bool:
         if self.keys.is_erased(tenant_id, scope_id, generation):
             return False
         with self._lock:
             row = self._db.execute(
-                'SELECT version_token, seq FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                'SELECT version_token, seq, source_epoch FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                 (tenant_id, scope_id, source_key),
             ).fetchone()
         if row is None or str(row['version_token']) != version_token:
             return False
         if expected_seq is not None and int(row['seq']) != expected_seq:
+            return False
+        if expected_epoch is not None and int(row['source_epoch']) != expected_epoch:
             return False
         return True
 
@@ -819,11 +1277,14 @@ class PreviewService:
         principal_id: str,
         source: PreviewSource,
         max_bytes: int,
+        pinned_stat: Optional[Mapping[str, Any]] = None,
     ) -> SourceSnapshot:
         if source.kind == 'object_storage':
             if source.tenant_id != tenant_id:
                 raise PreviewForbiddenError('storage-cross-tenant-forbidden')
             conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            if pinned_stat is not None:
+                return self.object_storage.read_snapshot(conn, source, max_bytes=max_bytes, pinned_stat=pinned_stat)
             return self.object_storage.read_snapshot(conn, source, max_bytes=max_bytes)
 
         if source.kind == 'cloud_fs':
@@ -943,8 +1404,12 @@ class PreviewService:
             source=source,
             requested_app_id=app_id,
         )
+        # Stage 1 Authorization (P0-A3): full action + source-specific + policy checks BEFORE consulting cache
         self._require_auth(
             tenant_id=tenant_id, principal_id=principal_id, action='read', source=source, app_id=effective_app_id
+        )
+        self._require_auth(
+            tenant_id=tenant_id, principal_id=principal_id, action='probe', source=source, app_id=effective_app_id
         )
 
         scope_id = _scope_id_for_source(source, principal_id)
@@ -957,422 +1422,770 @@ class PreviewService:
         )
         policy_fp = self._build_policy_fingerprint(policy_src, tenant_rec, app_rec)
         conn_version = 0
-        if source.kind in ('object_storage', 'cloud_fs'):
-            conn_version = int(self.governance.get_connection(tenant_id, source.connection_id or '').version)
-        snapshot = self._resolve_snapshot(
-            tenant_id=tenant_id,
-            principal_id=principal_id,
-            source=source,
-            max_bytes=policy.max_file_bytes,
-        )
-        src_key = _source_key(source)
-        subject_tag = f'{tenant_id}|{scope_id}|{gen}|{src_key}|{snapshot.version_token}'
-
-        # 1. Real format detection + BP03R3 scan + encrypted chunked storage (streaming O(1) RAM for large files!)
-        self._require_auth(
-            tenant_id=tenant_id, principal_id=principal_id, action='probe', source=source, app_id=effective_app_id
-        )
-        raw = b''
-        structure_validated: Optional[bool] = None
-        if snapshot.stream_handle is not None:
-            sh = snapshot.stream_handle
+        canonical_source = source
+        obj_conn = None
+        if source.kind == 'object_storage':
+            if source.tenant_id != tenant_id:
+                raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+            obj_conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            if not obj_conn.can_read():
+                raise PermissionError('storage-connection-read-forbidden')
+            chosen_bucket, norm_key = self.object_storage._select_bucket_and_key(
+                obj_conn, bucket=source.bucket, object_key=source.object_key or '', allow_empty_key=False
+            )
+            canonical_source = PreviewSource(
+                kind='object_storage',
+                tenant_id=source.tenant_id,
+                connection_id=source.connection_id,
+                bucket=chosen_bucket,
+                object_key=norm_key,
+                version_id=source.version_id,
+            )
+            conn_version = int(obj_conn.version)
+        elif source.kind == 'cloud_fs':
+            if source.tenant_id != tenant_id:
+                raise PreviewForbiddenError('storage-cross-tenant-forbidden')
+            cfs_conn = self.governance.get_connection(tenant_id, source.connection_id or '')
+            if not cfs_conn.can_read():
+                raise PermissionError('storage-connection-read-forbidden')
+            self.cloud_fs._resolve_root(cfs_conn)
+            norm_rel = self.cloud_fs._check_subpath_allowed(cfs_conn, source.relative_path or '')
+            if not norm_rel:
+                raise PreviewContractError('cloudfs-empty-relative-path')
+            canonical_source = PreviewSource(
+                kind='cloud_fs',
+                tenant_id=source.tenant_id,
+                connection_id=source.connection_id,
+                relative_path=norm_rel,
+            )
+            conn_version = int(cfs_conn.version)
+        elif source.kind == 'delivery_revision' and self._delivery_validator is not None:
             try:
-                det = detect_real_format_from_header(
-                    snapshot.filename,
-                    sh.header_bytes,
-                    int(sh.total_bytes if sh.total_bytes is not None else snapshot.byte_length),
-                    declared_mime=snapshot.declared_mime,
+                active = self._delivery_validator(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=source.session_id,
+                    revision_id=source.revision_id,
                 )
-                fmt = det.format
-                fmt_rule = policy.rule_for(fmt)
-                if not fmt_rule.allow_preview and not fmt_rule.allow_download:
-                    raise PreviewForbiddenError('preview-and-download-forbidden')
+            except Exception as exc:
+                raise PreviewForbiddenError('preview-delivery-no-longer-active') from exc
+            if not active:
+                raise PreviewForbiddenError('preview-delivery-no-longer-active')
 
-                scanner = StreamingContentScanner(fmt, subject=subject_tag)
+        src_key = _source_key(canonical_source)
+        # P0-A4/P1-5: Capture monotonic (source_epoch, seq) BEFORE metadata/HEAD/ingest
+        start_epoch, start_seq = self._get_source_epoch_and_seq(tenant_id, scope_id, src_key)
 
-                def _finalize_stream(total_len: int, _total_sha: str) -> Dict[str, Any]:
-                    if sh.verify_after_eof is not None:
-                        sh.verify_after_eof()
-                    so, sr, cl, _ = scanner.finalize(expected_bytes=sh.total_bytes if sh.total_bytes is not None else total_len)
-                    return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
+        borrowed_chunk_object = False
+        cached_ingest: Optional[Dict[str, Any]] = None
+        ingest_content_key = ''
+        validation_profile = ''
+        pinned_obj_stat: Optional[Dict[str, Any]] = None
+        snapshot: Optional[SourceSnapshot] = None
 
-                chunk_info = self.derived.put_chunked_stream(
+        # Fast-path HEAD for object_storage: enables 0-byte warm Verified Ingest Cache hits!
+        if canonical_source.kind == 'object_storage' and obj_conn is not None and hasattr(self.object_storage, 'stat_object'):
+            pinned_obj_stat = self.object_storage.stat_object(obj_conn, canonical_source)
+            if pinned_obj_stat.get('supported'):
+                head_len = pinned_obj_stat.get('content_length')
+                if head_len is not None and int(head_len) > policy.max_file_bytes:
+                    raise ValueError('preview-file-exceeds-policy-limit')
+                s_etag = pinned_obj_stat.get('etag')
+                s_vid = str(pinned_obj_stat.get('version_id') or '')
+                s_gen = str(pinned_obj_stat.get('generation') or '')
+                s_sha = str(pinned_obj_stat.get('checksum_sha256') or '')
+                if head_len is not None:
+                    validation_profile = 'full_inline_v1' if int(head_len) <= HARD_MAX_INLINE_BYTES else 'streamed_v1'
+                    if obj_conn.provider == 'gcs' and s_gen:
+                        ingest_content_key = f'gcsgen:{s_gen}:len:{int(head_len)}'
+                    elif s_sha and s_etag:
+                        ingest_content_key = f's3sha256:{s_sha}:etag:{s_etag}:vid:{s_vid}:len:{int(head_len)}'
+                    elif s_etag:
+                        ingest_content_key = f's3etag:{s_etag}:vid:{s_vid}:len:{int(head_len)}'
+                if ingest_content_key and validation_profile:
+                    cached_ingest = self.derived.get_verified_ingest_record(
+                        tenant_id=tenant_id,
+                        scope_id=scope_id,
+                        generation=gen,
+                        source_key=src_key,
+                        content_key=ingest_content_key,
+                        validation_profile=validation_profile,
+                        expected_total_bytes=int(head_len) if head_len is not None else None,
+                        expected_source_epoch=start_epoch,
+                    )
+                    if cached_ingest is not None:
+                        is_hist = bool(canonical_source.version_id)
+                        snapshot = SourceSnapshot(
+                            source=canonical_source,
+                            filename=PurePosixPath(canonical_source.object_key or '').name,
+                            declared_mime=pinned_obj_stat.get('content_type'),
+                            byte_length=int(cached_ingest['total_bytes']),
+                            version_token=str(
+                                cached_ingest.get('source_version_token')
+                                or pinned_obj_stat.get('version_token')
+                                or f"sha256:{str(cached_ingest['total_sha256'])[:32]}"
+                            ),
+                            sha256=str(cached_ingest['total_sha256']),
+                            raw_bytes=None,
+                            stream_handle=None,
+                            truncated=False,
+                            supports_in_place_write=(obj_conn.can_overwrite() and not is_hist),
+                            immutable_source=is_hist,
+                            metadata={
+                                'bucket': canonical_source.bucket,
+                                'object_key': canonical_source.object_key,
+                                'etag': s_etag or '',
+                                'generation': s_gen,
+                                'version_id': s_vid,
+                                'cache_hit': True,
+                            },
+                        )
+                        borrowed_chunk_object = True
+
+        if snapshot is None:
+            snapshot = self._resolve_snapshot(
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                source=canonical_source,
+                max_bytes=policy.max_file_bytes,
+                pinned_stat=pinned_obj_stat,
+            )
+            if snapshot.stream_handle is not None:
+                st_total = snapshot.stream_handle.total_bytes
+                validation_profile = (
+                    'full_inline_v1'
+                    if (st_total is not None and int(st_total) <= HARD_MAX_INLINE_BYTES)
+                    else 'streamed_v1'
+                )
+            else:
+                validation_profile = 'full_inline_v1'
+            if not ingest_content_key and snapshot.sha256 and not snapshot.truncated:
+                ingest_content_key = f'sha256:{snapshot.sha256}:len:{int(snapshot.byte_length)}'
+            if ingest_content_key and not snapshot.truncated:
+                cached_ingest = self.derived.get_verified_ingest_record(
                     tenant_id=tenant_id,
                     scope_id=scope_id,
                     generation=gen,
-                    object_key=src_key,
-                    chunks=sh.open_stream(),
-                    max_bytes=policy.max_file_bytes,
-                    expected_total_bytes=sh.total_bytes,
-                    metadata={
-                        'filename': snapshot.filename,
-                        'format': fmt,
-                        'mime_type': det.mime_type,
-                        'source_version': snapshot.version_token,
-                    },
-                    on_chunk_plaintext=scanner.feed,
-                    finalize_check=_finalize_stream,
+                    source_key=src_key,
+                    content_key=ingest_content_key,
+                    validation_profile=validation_profile,
+                    expected_total_bytes=int(snapshot.byte_length) if snapshot.sha256 else None,
+                    expected_sha256=snapshot.sha256 or None,
+                    expected_source_epoch=start_epoch,
                 )
-                chunk_object_id = chunk_info['object_id']
-                total_byte_len = int(chunk_info['total_bytes'])
-                final_raw_sha = str(chunk_info['total_sha256'])
-                scan_outcome = str(chunk_info['metadata'].get('scan_outcome') or 'unresolved')
-                scan_reason = str(chunk_info['metadata'].get('scan_reason') or 'unresolved')
-                closure_digest = str(chunk_info['metadata'].get('closure_digest') or '')
-                if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
-                    structure_validated = False
-                # Upgrade pending stream version tokens using full verified SHA-256 BEFORE recording source_versions (P1-01/02/04/09)
-                vt_cur = str(snapshot.version_token or '')
-                if vt_cur.startswith('fs-pending:'):
-                    parts_vt = vt_cur.split(':')
-                    upgraded_vt = f'fs:{parts_vt[1]}:{parts_vt[2]}:{parts_vt[3]}:{total_byte_len}:{final_raw_sha[:16]}'
-                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
-                elif vt_cur.startswith('sbxfs:'):
-                    upgraded_vt = f'sbx:{final_raw_sha[:32]}:{total_byte_len}'
-                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
-                elif not vt_cur:
-                    upgraded_vt = f'sha256:{final_raw_sha[:32]}'
-                    snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
-                # P0-05: Enforce bounded ZIP/Office archive checks on streamed Office files before preview/conversion/edit
-                if fmt in OFFICE_FORMATS:
-                    import tempfile as _ztf
-                    with _ztf.TemporaryDirectory(prefix='veronica_zipchk_') as ztmp:
-                        tmp_zip = Path(ztmp) / f'pkg.{fmt}'
-                        self.derived.stream_verified_to_file(
-                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
-                            object_id=chunk_object_id, dest_path=tmp_zip, max_bytes=policy.max_file_bytes,
-                        )
-                        _, _, zip_err = inspect_zip_office_file(tmp_zip)
-                    if zip_err is not None:
-                        scan_outcome = 'failed'
-                        scan_reason = zip_err
-                        closure_digest = ''
-            finally:
-                sh.close()
+                if cached_ingest is not None:
+                    # Warm verified cache hit: NEVER open the stream handle (0 range RPCs!)
+                    if snapshot.stream_handle is not None:
+                        snapshot.stream_handle.close()
+                    if str(snapshot.version_token or '').startswith(('fs-pending:', 'sbxfs:')) or not snapshot.version_token:
+                        cached_vt = str(cached_ingest.get('source_version_token') or '')
+                        if cached_vt:
+                            snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': cached_vt})
+                    borrowed_chunk_object = True
 
-            static_safe = det.safe_for_preview and scan_outcome != 'failed'
-            if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
-                static_safe = det.safe_for_preview and scan_outcome == 'passed'
-            elif fmt == 'json':
-                # Large JSON is degraded strictly to read-only text window (never fake JSON `passed`)
-                static_safe = det.safe_for_preview and scan_outcome != 'failed' and scan_reason == 'large-json-structure-unvalidated'
-            can_preview = (
-                fmt_rule.allow_preview
-                and static_safe
-                and self._authorize(
-                    tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
-                )
-            )
-            can_download = (
-                fmt_rule.allow_download
-                and scan_outcome != 'failed'
-                and not snapshot.truncated
-                and self._authorize(
-                    tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
-                )
-            )
-            if not can_preview and not can_download:
-                # P1-09: Roll back ONLY the newly ingested object without disturbing prior good versions or source_versions seq
-                self.derived.invalidate_object_id(
-                    tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
-                )
-                raise PreviewForbiddenError('preview-and-download-forbidden')
-            # Record final upgraded deterministic version_token once so repeated resolves preserve seq (P1-09)
-            snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
-        else:
-            raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
-            total_byte_len = len(raw)
-            final_raw_sha = snapshot.sha256
-            det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
-            fmt = det.format
-            fmt_rule = policy.rule_for(fmt)
+        assert snapshot is not None
+        subject_tag = f'{tenant_id}|{scope_id}|{gen}|{src_key}|{snapshot.version_token}'
 
-            # 2. Tri-state BP03R3 content safety inspection (passed | unresolved | failed)
-            scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
-            if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
-                structure_validated = False
-            elif fmt == 'json' and scan_outcome == 'passed':
-                structure_validated = True
+        raw = b''
+        structure_validated: Optional[bool] = None
+        zip_checked = False
+        is_streamed_large = False
+        tee_dir_path: Optional[Path] = None
+        tee_file_path: Optional[Path] = None
+        async_sem_acquired = False
 
-            # Static isolated render allowed when scan is not 'failed' (HTML/SVG/Office/PDF stay in strict sandbox/derived UI);
-            # interactive HTML & raw PDF inline strictly require scan_outcome == 'passed'.
-            static_safe = det.safe_for_preview and scan_outcome != 'failed'
-            if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
-                static_safe = det.safe_for_preview and scan_outcome == 'passed'
-            elif fmt == 'json':
-                static_safe = det.safe_for_preview and (
-                    scan_outcome == 'passed' or scan_reason == 'large-json-structure-unvalidated'
-                )
-
-            can_preview = (
-                fmt_rule.allow_preview
-                and static_safe
-                and self._authorize(
-                    tenant_id=tenant_id, principal_id=principal_id, action='render', source=source, app_id=effective_app_id
-                )
-            )
-            can_download = (
-                fmt_rule.allow_download
-                and scan_outcome != 'failed'
-                and not snapshot.truncated
-                and self._authorize(
-                    tenant_id=tenant_id, principal_id=principal_id, action='download', source=source, app_id=effective_app_id
-                )
-            )
-            # P0-01: If neither preview nor download is authorized, fail closed immediately without storing bytes
-            if not can_preview and not can_download:
-                raise PreviewForbiddenError('preview-and-download-forbidden')
-
-            # 3. Record persistent source version with monotonic seq & store immutable encrypted chunked snapshot
-            snap_seq = self._record_source_version(tenant_id, scope_id, src_key, snapshot.version_token)
-
-            chunk_info = self.derived.put_chunked_object(
-                tenant_id=tenant_id,
-                scope_id=scope_id,
-                generation=gen,
-                object_key=src_key,
-                data=raw,
-                metadata={
-                    'filename': snapshot.filename,
-                    'format': fmt,
-                    'mime_type': det.mime_type,
-                    'source_version': snapshot.version_token,
-                },
-            )
-            chunk_object_id = chunk_info['object_id']
-
-        # 4. Scope-bound opaque representation ID, ETag, and scoped digest (prevents cross-session probing)
-        opaque_tag = self.keys.derive_scope_hmac(
-            tenant_id,
-            scope_id,
-            gen,
-            f'rep|{src_key}|{snapshot.version_token}|{final_raw_sha}|{policy_ver}',
-        )
-        scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{final_raw_sha}')
-        descriptor_id = 'pdesc_' + uuid4().hex
-        rep_id = 'prep_' + opaque_tag[:24]
-        opaque_etag = f'"{opaque_tag[:32]}"'
-
-        transport_kind, isolation_tier, base_edit_mode = default_representation_profile(fmt)
-        interactive_permitted = False
-        if fmt == 'html' and not snapshot.truncated and policy.allow_interactive_html and scan_outcome == 'passed':
-            if self._interactive_html_approver is not None:
-                interactive_permitted = bool(
-                    self._interactive_html_approver(
-                        tenant_id=tenant_id,
-                        principal_id=principal_id,
-                        source=source,
-                        closure_digest=closure_digest or final_raw_sha,
+        with self._track_plaintext_work(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=gen,
+            kind='resolve_ingest',
+        ) as work_ctx:
+            try:
+                if cached_ingest is not None:
+                    # Reconstruct exact verified metadata & tri-state BP03R3 scan result (never upgrade unresolved -> passed!)
+                    det = FormatDetectionResult(
+                        format=str(cached_ingest['format']),
+                        mime_type=str(cached_ingest['mime_type']),
+                        is_text=bool(cached_ingest.get('is_text', False)),
+                        safe_for_preview=bool(cached_ingest.get('safe_for_preview', True)),
+                        safety_reason=str(cached_ingest.get('safety_reason') or 'ok'),
+                        conflict_detected=bool(cached_ingest.get('conflict_detected', False)),
+                        media_metadata=dict(cached_ingest.get('media_metadata') or {}),
                     )
-                )
-            elif source.kind in ('delivery_revision', 'sandbox_file'):
-                interactive_permitted = bool(closure_digest) and scan_reason == 'inspected'
+                    fmt = det.format
+                    fmt_rule = policy.rule_for(fmt)
+                    chunk_object_id = str(cached_ingest['object_id'])
+                    total_byte_len = int(cached_ingest['total_bytes'])
+                    final_raw_sha = str(cached_ingest['total_sha256'])
+                    scan_outcome = str(cached_ingest.get('scan_outcome') or 'unresolved')
+                    scan_reason = str(cached_ingest.get('scan_reason') or 'unresolved')
+                    closure_digest = str(cached_ingest.get('closure_digest') or '')
+                    structure_validated = cached_ingest.get('structure_validated')
+                    zip_checked = bool(cached_ingest.get('zip_checked', False))
+                    is_streamed_large = (validation_profile == 'streamed_v1') or (total_byte_len > HARD_MAX_INLINE_BYTES)
 
-        if fmt in ('html', 'svg'):
-            if snapshot.truncated:
-                isolation_tier = 'trusted_ui'
-                interactive_permitted = False
-            elif fmt == 'html' and interactive_permitted:
-                isolation_tier = 'isolated_origin_iframe'
-            else:
-                isolation_tier = 'static_sandbox_iframe'
-
-        # 5. Derived conversion / probing (with atomic version + generation anti-resurrection guard)
-        derived_cache_key: Optional[str] = None
-        derived_payload: Optional[Dict[str, Any]] = None
-        job_obj: Optional[PreviewJob] = None
-        converter_id: Optional[str] = None
-        converter_ver: Optional[str] = None
-        degraded_reason: Optional[str] = None
-        page_count: Optional[int] = None
-        page_sizes: List[Dict[str, Any]] = []
-        render_pdf_object_id: Optional[str] = None
-        supports_page_thumbs = False
-        sheet_names: Tuple[str, ...] = ()
-        outline: List[Dict[str, Any]] = []
-        media_meta: Dict[str, Any] = dict(det.media_metadata)
-        capability_mode = getattr(self.worker, 'capability_mode', 'minimal_local')
-
-        needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
-        pending_async_job: Optional[Dict[str, Any]] = None
-        if needs_conversion and can_preview:
-            self._require_auth(
-                tenant_id=tenant_id, principal_id=principal_id, action='convert', source=source, app_id=effective_app_id
-            )
-            derived_cache_key = self.derived.build_cache_key(
-                tenant_id=tenant_id,
-                scope_id=scope_id,
-                session_generation=gen,
-                source_kind=source.kind,
-                immutable_source_version=snapshot.version_token,
-                content_and_closure_digest=closure_digest or final_raw_sha,
-                converter_id=f'worker-{fmt}',
-                converter_version=CONVERTER_VERSION,
-                font_locale_profile='C.UTF-8',
-                output_spec=f'pages:{policy.max_pages}',
-                policy_version=policy_ver,
-                auth_projection=f'dl:{int(can_download)}',
-            )
-            cached = self.derived.get_derived_payload(
-                cache_key=derived_cache_key,
-                tenant_id=tenant_id,
-                scope_id=scope_id,
-                generation=gen,
-            )
-            if cached is not None:
-                derived_payload = cached
-                if isinstance(cached.get('page_sizes'), list):
-                    page_sizes = list(cached['page_sizes'])
-                if isinstance(cached.get('render_pdf_object_id'), str):
-                    render_pdf_object_id = str(cached['render_pdf_object_id'])
-                    supports_page_thumbs = True
-            elif snapshot.stream_handle is not None or (fmt == 'pdf' and total_byte_len > HARD_MAX_INLINE_BYTES):
-                # Large streamed PDF / media / Office: probe metadata via disk temp file (zero full-file RAM!)
-                now = time.time()
-                job_id = 'pjob_' + uuid4().hex
-                job_obj = PreviewJob(
-                    job_id=job_id,
-                    descriptor_id=descriptor_id,
-                    state='running',
-                    attempt=1,
-                    converter_id=f'worker-{fmt}',
-                    source_version_token=snapshot.version_token,
-                    policy_version=policy_ver,
-                    session_generation=gen,
-                    created_at=now,
-                    updated_at=now,
-                    capability_mode=capability_mode,
-                )
-                self.derived.create_job(job_obj, tenant_id=tenant_id, scope_id=scope_id, source_key=src_key)
-                def _still_current_probe() -> bool:
-                    cur_job = self.derived.get_job(tenant_id, job_id)
-                    if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
-                        return False
-                    return self._is_source_version_current(
-                        tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
+                    static_safe = det.safe_for_preview and scan_outcome != 'failed'
+                    if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+                        static_safe = det.safe_for_preview and scan_outcome == 'passed'
+                    elif fmt == 'json':
+                        static_safe = det.safe_for_preview and (
+                            scan_outcome == 'passed' or scan_reason == 'large-json-structure-unvalidated'
+                        )
+                    can_preview = (
+                        fmt_rule.allow_preview
+                        and static_safe
+                        and self._authorize(
+                            tenant_id=tenant_id, principal_id=principal_id, action='render', source=canonical_source, app_id=effective_app_id
+                        )
                     )
-
-                if fmt in ('pdf', 'video', 'audio') and hasattr(self.worker, 'probe_file'):
-                    import tempfile as _tf
-                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_probe_') as ptmp:
-                        tmp_src = Path(ptmp) / f'input.{fmt}'
-                        self.derived.stream_verified_to_file(
-                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
-                            object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
+                    can_download = (
+                        fmt_rule.allow_download
+                        and scan_outcome != 'failed'
+                        and not snapshot.truncated
+                        and self._authorize(
+                            tenant_id=tenant_id, principal_id=principal_id, action='download', source=canonical_source, app_id=effective_app_id
                         )
+                    )
+                    if not can_preview and not can_download:
+                        # P1-A3: Borrowed shared chunk object MUST NEVER be invalidated on caller denial!
+                        raise PreviewForbiddenError('preview-and-download-forbidden')
+                    snap_seq, effective_epoch = self._record_source_version_fenced(
+                        tenant_id,
+                        scope_id,
+                        src_key,
+                        snapshot.version_token,
+                        bump_epoch=False,
+                        expected_start_epoch=start_epoch,
+                        expected_start_seq=start_seq,
+                        generation=gen,
+                    )
+                else:
+                    # Cold miss: if a lazy stream handle covers <= HARD_MAX_INLINE_BYTES, materialize once for full inline parity
+                    materialized_raw: Optional[bytes] = None
+                    if (
+                        snapshot.stream_handle is not None
+                        and snapshot.stream_handle.total_bytes is not None
+                        and int(snapshot.stream_handle.total_bytes) <= HARD_MAX_INLINE_BYTES
+                    ):
+                        sh_inline = snapshot.stream_handle
                         try:
-                            if isinstance(self.worker, RemotePreviewWorkerClient):
-                                probe_res = self.worker.probe_file(
-                                    tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
-                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=final_raw_sha,
-                                )
-                            else:
-                                probe_res = self.worker.probe_file(
-                                    tenant_id=tenant_id, job_id=job_id, attempt=1,
-                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
-                                )
-                        except Exception as exc:
-                            probe_res = {'ok': False, 'error': str(exc)[:120]}
-                    if probe_res.get('ok'):
-                        if fmt == 'pdf' and int(probe_res.get('page_count') or 0) > 0:
-                            render_pdf_object_id = chunk_object_id
-                            supports_page_thumbs = True
-                            probe_res['render_pdf_object_id'] = chunk_object_id
-                            probe_res['render_pdf_sha256'] = final_raw_sha
-                            page_sizes = list(probe_res.get('page_sizes') or [])
-                        stored = self.derived.put_derived_payload(
-                            cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=scope_id, generation=gen,
-                            source_key=src_key, source_version_token=snapshot.version_token, payload=probe_res,
-                            current_version_check=_still_current_probe,
-                        )
-                        if not stored:
-                            self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
-                            raise PreviewForbiddenError('preview-stale-or-erased-during-probe')
-                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
-                        derived_payload = probe_res
-                    else:
-                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(probe_res.get('error') or 'probe-failed'))
-                        degraded_reason = str(probe_res.get('error') or 'probe-failed')
-                elif fmt in ('docx', 'pptx', 'odt', 'odp') and (
-                    hasattr(self.worker, 'convert_to_pdf_file') or hasattr(self.worker, 'convert_office_to_pdf_file')
-                ) and hasattr(self.worker, 'probe_file'):
-                    import tempfile as _tf
-                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_lo2pdf_') as otmp:
-                        tmp_office = Path(otmp) / f'input.{fmt}'
-                        tmp_pdf = Path(otmp) / 'normalized.pdf'
-                        self.derived.stream_verified_to_file(
-                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
-                            object_id=chunk_object_id, dest_path=tmp_office, max_bytes=policy.max_file_bytes,
-                        )
-                        conv_ok = False
-                        conv_err = 'libreoffice-unavailable'
+                            ram_cap = min(int(policy.max_file_bytes), HARD_MAX_INLINE_BYTES)
+                            buf = bytearray()
+                            for piece in sh_inline.open_stream():
+                                if not piece:
+                                    continue
+                                buf.extend(piece)
+                                if len(buf) > ram_cap:
+                                    raise ValueError('preview-file-exceeds-policy-limit')
+                            if sh_inline.verify_after_eof is not None:
+                                sh_inline.verify_after_eof()
+                            if len(buf) != int(sh_inline.total_bytes):
+                                raise ValueError('source_changed')
+                            materialized_raw = bytes(buf)
+                            m_sha = hashlib.sha256(materialized_raw).hexdigest()
+                            if snapshot.sha256 and m_sha != snapshot.sha256:
+                                raise ValueError('source_changed')
+                            snapshot = SourceSnapshot(
+                                **{
+                                    **snapshot.__dict__,
+                                    'raw_bytes': materialized_raw,
+                                    'stream_handle': None,
+                                    'sha256': m_sha,
+                                    'byte_length': len(materialized_raw),
+                                }
+                            )
+                        finally:
+                            sh_inline.close()
+
+                    if snapshot.stream_handle is not None:
+                        is_streamed_large = True
+                        sh = snapshot.stream_handle
+                        chunk_object_id = ''
                         try:
-                            if isinstance(self.worker, RemotePreviewWorkerClient):
-                                conv_ok, _, conv_err = self.worker.convert_to_pdf_file(
-                                    tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
-                                    detected_format=fmt, input_sha256=final_raw_sha, src_path=tmp_office, dest_pdf=tmp_pdf,
+                            det = detect_real_format_from_header(
+                                snapshot.filename,
+                                sh.header_bytes,
+                                int(sh.total_bytes if sh.total_bytes is not None else snapshot.byte_length),
+                                declared_mime=snapshot.declared_mime,
+                            )
+                            fmt = det.format
+                            fmt_rule = policy.rule_for(fmt)
+                            if not fmt_rule.allow_preview and not fmt_rule.allow_download:
+                                raise PreviewForbiddenError('preview-and-download-forbidden')
+
+                            scanner = StreamingContentScanner(fmt, subject=subject_tag)
+
+                            # Single-pass plaintext tee into a BP03R2-tracked 0700 temp dir on cold miss (P0-2)
+                            needs_disk_tee = (
+                                (fmt in OFFICE_FORMATS)
+                                or (
+                                    not async_conversion
+                                    and fmt in ('pdf', 'video', 'audio')
+                                    and hasattr(self.worker, 'probe_file')
                                 )
-                            else:
-                                conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
-                                    tenant_id=tenant_id, job_id=job_id, attempt=1,
-                                    src_path=tmp_office, ext=fmt, dest_pdf=tmp_pdf,
+                            )
+                            tee_fp = None
+                            tee_fd = -1
+                            tee_bytes = 0
+                            tee_hasher = hashlib.sha256()
+                            if needs_disk_tee:
+                                tee_dir_path = Path(tempfile.mkdtemp(prefix='veronica_tee_'))
+                                os.chmod(tee_dir_path, 0o700)
+                                work_ctx['register_temp_dir'](tee_dir_path)
+                                tee_file_path = tee_dir_path / f'input.{fmt}'
+                                tee_fd = os.open(
+                                    tee_file_path,
+                                    os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY,
+                                    0o600,
                                 )
-                        except Exception as exc:
-                            conv_ok = False
-                            conv_err = str(exc)[:120]
-                        if conv_ok and tmp_pdf.is_file():
-                            # Independently BP03R3-scan the converted PDF before storing or rendering (ADR-BP03R3-004)
-                            pdf_scanner = StreamingContentScanner('pdf', subject=f'{subject_tag}|converted-pdf')
+                                tee_fp = os.fdopen(tee_fd, 'wb')
 
-                            def _pdf_chunks() -> Iterator[bytes]:
-                                with open(tmp_pdf, 'rb') as fp:
-                                    while True:
-                                        b = fp.read(256 * 1024)
-                                        if not b:
-                                            break
-                                        yield b
+                            def _on_chunk(piece: bytes) -> None:
+                                nonlocal tee_bytes
+                                if work_ctx['cancel_event'].is_set():
+                                    raise PreviewForbiddenError('preview-scope-erased')
+                                scanner.feed(piece)
+                                if tee_fp is not None and piece:
+                                    tee_fp.write(piece)
+                                    tee_hasher.update(piece)
+                                    tee_bytes += len(piece)
 
-                            pdf_size = int(os.path.getsize(tmp_pdf))
-
-                            def _fin_pdf(actual_len: int, _sha: str) -> Dict[str, Any]:
-                                so, sr, cl, _ = pdf_scanner.finalize(expected_bytes=actual_len)
+                            def _finalize_stream(total_len: int, _total_sha: str) -> Dict[str, Any]:
+                                if sh.verify_after_eof is not None:
+                                    sh.verify_after_eof()
+                                so, sr, cl, _ = scanner.finalize(expected_bytes=sh.total_bytes if sh.total_bytes is not None else total_len)
                                 return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
 
-                            pdf_obj = self.derived.put_chunked_stream(
-                                tenant_id=tenant_id, scope_id=scope_id, generation=gen,
-                                object_key=f'{src_key}:normalized_pdf',
-                                chunks=_pdf_chunks(), max_bytes=policy.max_file_bytes,
-                                expected_total_bytes=pdf_size,
-                                metadata={'format': 'pdf', 'mime_type': 'application/pdf', 'source_version': snapshot.version_token},
-                                on_chunk_plaintext=pdf_scanner.feed,
-                                finalize_check=_fin_pdf,
-                            )
-                            pdf_scan_out = str(pdf_obj['metadata'].get('scan_outcome') or 'unresolved')
-                            if pdf_scan_out == 'failed':
-                                self.derived.invalidate_object_id(
-                                    tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=str(pdf_obj['object_id'])
+                            try:
+                                chunk_info = self.derived.put_chunked_stream(
+                                    tenant_id=tenant_id,
+                                    scope_id=scope_id,
+                                    generation=gen,
+                                    object_key=src_key,
+                                    chunks=sh.open_stream(),
+                                    max_bytes=policy.max_file_bytes,
+                                    expected_total_bytes=sh.total_bytes,
+                                    metadata={
+                                        'filename': snapshot.filename,
+                                        'format': fmt,
+                                        'mime_type': det.mime_type,
+                                        'source_version': snapshot.version_token,
+                                    },
+                                    on_chunk_plaintext=_on_chunk,
+                                    finalize_check=_finalize_stream,
                                 )
-                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code='converted-pdf-bp03r3-failed')
-                                degraded_reason = 'converted-pdf-bp03r3-failed'
-                            else:
-                                pdf_sha = str(pdf_obj['total_sha256'])
-                                if isinstance(self.worker, RemotePreviewWorkerClient):
-                                    probe_res = self.worker.probe_file(
-                                        tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
-                                        filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf', input_sha256=pdf_sha,
+                            finally:
+                                if tee_fp is not None:
+                                    try:
+                                        tee_fp.flush()
+                                        os.fsync(tee_fp.fileno())
+                                    except OSError:
+                                        pass
+                                    tee_fp.close()
+
+                            chunk_object_id = chunk_info['object_id']
+                            total_byte_len = int(chunk_info['total_bytes'])
+                            final_raw_sha = str(chunk_info['total_sha256'])
+                            if snapshot.sha256 and final_raw_sha != snapshot.sha256:
+                                self.derived.invalidate_object_id(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
+                                )
+                                raise ValueError('source_changed')
+                            if tee_file_path is not None:
+                                if tee_bytes != total_byte_len or tee_hasher.hexdigest() != final_raw_sha:
+                                    self.derived.invalidate_object_id(
+                                        tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
                                     )
+                                    raise PermissionError('preview-tee-integrity-mismatch')
+
+                            scan_outcome = str(chunk_info['metadata'].get('scan_outcome') or 'unresolved')
+                            scan_reason = str(chunk_info['metadata'].get('scan_reason') or 'unresolved')
+                            closure_digest = str(chunk_info['metadata'].get('closure_digest') or '')
+                            if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
+                                structure_validated = False
+                            vt_cur = str(snapshot.version_token or '')
+                            if vt_cur.startswith('fs-pending:'):
+                                parts_vt = vt_cur.split(':')
+                                upgraded_vt = f'fs:{parts_vt[1]}:{parts_vt[2]}:{parts_vt[3]}:{total_byte_len}:{final_raw_sha[:16]}'
+                                snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                            elif vt_cur.startswith('sbxfs:'):
+                                upgraded_vt = f'sbx:{final_raw_sha[:32]}:{total_byte_len}'
+                                snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                            elif not vt_cur:
+                                upgraded_vt = f'sha256:{final_raw_sha[:32]}'
+                                snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
+                            if fmt in OFFICE_FORMATS:
+                                assert tee_file_path is not None
+                                _, _, zip_err = inspect_zip_office_file(tee_file_path)
+                                zip_checked = True
+                                if zip_err is not None:
+                                    scan_outcome = 'failed'
+                                    scan_reason = zip_err
+                                    closure_digest = ''
+                        finally:
+                            sh.close()
+
+                        static_safe = det.safe_for_preview and scan_outcome != 'failed'
+                        if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+                            static_safe = det.safe_for_preview and scan_outcome == 'passed'
+                        elif fmt == 'json':
+                            static_safe = det.safe_for_preview and scan_outcome != 'failed' and scan_reason == 'large-json-structure-unvalidated'
+                        can_preview = (
+                            fmt_rule.allow_preview
+                            and static_safe
+                            and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action='render', source=canonical_source, app_id=effective_app_id
+                            )
+                        )
+                        can_download = (
+                            fmt_rule.allow_download
+                            and scan_outcome != 'failed'
+                            and not snapshot.truncated
+                            and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action='download', source=canonical_source, app_id=effective_app_id
+                            )
+                        )
+                        if not can_preview and not can_download:
+                            self.derived.invalidate_object_id(
+                                tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
+                            )
+                            raise PreviewForbiddenError('preview-and-download-forbidden')
+                        try:
+                            snap_seq, effective_epoch = self._record_source_version_fenced(
+                                tenant_id,
+                                scope_id,
+                                src_key,
+                                snapshot.version_token,
+                                bump_epoch=False,
+                                expected_start_epoch=start_epoch,
+                                expected_start_seq=start_seq,
+                                generation=gen,
+                            )
+                        except BaseException:
+                            self.derived.invalidate_object_id(
+                                tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
+                            )
+                            raise
+                    else:
+                        raw = snapshot.raw_bytes if snapshot.raw_bytes is not None else b''
+                        total_byte_len = len(raw)
+                        final_raw_sha = snapshot.sha256 or hashlib.sha256(raw).hexdigest()
+                        det = detect_real_format(snapshot.filename, raw, declared_mime=snapshot.declared_mime)
+                        fmt = det.format
+                        fmt_rule = policy.rule_for(fmt)
+
+                        scan_outcome, scan_reason, closure_digest = check_content_safety(raw, fmt, subject=subject_tag)
+                        if fmt in OFFICE_FORMATS:
+                            zip_checked = True
+                        if fmt == 'json' and scan_reason == 'large-json-structure-unvalidated':
+                            structure_validated = False
+                        elif fmt == 'json' and scan_outcome == 'passed':
+                            structure_validated = True
+
+                        static_safe = det.safe_for_preview and scan_outcome != 'failed'
+                        if fmt in ('code', 'text', 'markdown', 'yaml', 'csv', 'tsv'):
+                            static_safe = det.safe_for_preview and scan_outcome == 'passed'
+                        elif fmt == 'json':
+                            static_safe = det.safe_for_preview and (
+                                scan_outcome == 'passed' or scan_reason == 'large-json-structure-unvalidated'
+                            )
+
+                        can_preview = (
+                            fmt_rule.allow_preview
+                            and static_safe
+                            and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action='render', source=canonical_source, app_id=effective_app_id
+                            )
+                        )
+                        can_download = (
+                            fmt_rule.allow_download
+                            and scan_outcome != 'failed'
+                            and not snapshot.truncated
+                            and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action='download', source=canonical_source, app_id=effective_app_id
+                            )
+                        )
+                        if not can_preview and not can_download:
+                            raise PreviewForbiddenError('preview-and-download-forbidden')
+
+                        snap_seq, effective_epoch = self._record_source_version_fenced(
+                            tenant_id,
+                            scope_id,
+                            src_key,
+                            snapshot.version_token,
+                            bump_epoch=False,
+                            expected_start_epoch=start_epoch,
+                            expected_start_seq=start_seq,
+                            generation=gen,
+                        )
+                        chunk_info = self.derived.put_chunked_object(
+                            tenant_id=tenant_id,
+                            scope_id=scope_id,
+                            generation=gen,
+                            object_key=src_key,
+                            data=raw,
+                            metadata={
+                                'filename': snapshot.filename,
+                                'format': fmt,
+                                'mime_type': det.mime_type,
+                                'source_version': snapshot.version_token,
+                            },
+                        )
+                        chunk_object_id = chunk_info['object_id']
+
+                    # Populate AEAD-sealed Verified Ingest Cache on cold miss (never failed or truncated; epoch-fenced!)
+                    cache_key_to_store = ingest_content_key
+                    if not cache_key_to_store and canonical_source.kind != 'object_storage' and not snapshot.truncated:
+                        cache_key_to_store = f'sha256:{final_raw_sha}:len:{total_byte_len}'
+                    if cache_key_to_store and scan_outcome != 'failed' and not snapshot.truncated:
+                        # P1-4: Unified lock hierarchy (self._lock == derived._lock); P1-6: surrender exclusive ownership on publish!
+                        published_cache = self.derived.put_verified_ingest_record(
+                            tenant_id=tenant_id,
+                            scope_id=scope_id,
+                            generation=gen,
+                            source_key=src_key,
+                            content_key=cache_key_to_store,
+                            validation_profile=validation_profile or ('streamed_v1' if is_streamed_large else 'full_inline_v1'),
+                            object_id=chunk_object_id,
+                            total_bytes=total_byte_len,
+                            total_sha256=final_raw_sha,
+                            source_epoch=effective_epoch,
+                            payload={
+                                'format': fmt,
+                                'mime_type': det.mime_type,
+                                'is_text': det.is_text,
+                                'safe_for_preview': det.safe_for_preview,
+                                'safety_reason': det.safety_reason,
+                                'conflict_detected': det.conflict_detected,
+                                'media_metadata': dict(det.media_metadata),
+                                'scan_outcome': scan_outcome,
+                                'scan_reason': scan_reason,
+                                'closure_digest': closure_digest,
+                                'structure_validated': structure_validated,
+                                'zip_checked': zip_checked,
+                                'source_version_token': snapshot.version_token,
+                                'truncated': False,
+                            },
+                            current_epoch_check=lambda: self._is_source_epoch_valid(
+                                tenant_id, scope_id, src_key, effective_epoch, gen
+                            ),
+                        )
+                        if published_cache:
+                            borrowed_chunk_object = True
+
+                # 4. Scope-bound opaque representation ID, ETag, and scoped digest (prevents cross-session probing)
+                opaque_tag = self.keys.derive_scope_hmac(
+                    tenant_id,
+                    scope_id,
+                    gen,
+                    f'rep|{src_key}|{snapshot.version_token}|{final_raw_sha}|{policy_ver}',
+                )
+                scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{final_raw_sha}')
+                descriptor_id = 'pdesc_' + uuid4().hex
+                rep_id = 'prep_' + opaque_tag[:24]
+                opaque_etag = f'"{opaque_tag[:32]}"'
+
+                transport_kind, isolation_tier, base_edit_mode = default_representation_profile(fmt)
+                interactive_permitted = False
+                if fmt == 'html' and not snapshot.truncated and policy.allow_interactive_html and scan_outcome == 'passed':
+                    if self._interactive_html_approver is not None:
+                        interactive_permitted = bool(
+                            self._interactive_html_approver(
+                                tenant_id=tenant_id,
+                                principal_id=principal_id,
+                                source=canonical_source,
+                                closure_digest=closure_digest or final_raw_sha,
+                            )
+                        )
+                    elif canonical_source.kind in ('delivery_revision', 'sandbox_file'):
+                        interactive_permitted = bool(closure_digest) and scan_reason == 'inspected'
+
+                if fmt in ('html', 'svg'):
+                    if snapshot.truncated:
+                        isolation_tier = 'trusted_ui'
+                        interactive_permitted = False
+                    elif fmt == 'html' and interactive_permitted:
+                        isolation_tier = 'isolated_origin_iframe'
+                    else:
+                        isolation_tier = 'static_sandbox_iframe'
+
+                # 5. Derived conversion / probing (with atomic version + epoch + generation anti-resurrection guard)
+                derived_cache_key: Optional[str] = None
+                derived_payload: Optional[Dict[str, Any]] = None
+                job_obj: Optional[PreviewJob] = None
+                converter_id: Optional[str] = None
+                converter_ver: Optional[str] = None
+                degraded_reason: Optional[str] = None
+                page_count: Optional[int] = None
+                page_sizes: List[Dict[str, Any]] = []
+                render_pdf_object_id: Optional[str] = None
+                supports_page_thumbs = False
+                sheet_names: Tuple[str, ...] = ()
+                outline: List[Dict[str, Any]] = []
+                media_meta: Dict[str, Any] = dict(det.media_metadata)
+                capability_mode = getattr(self.worker, 'capability_mode', 'minimal_local')
+
+                needs_conversion = fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'pdf', 'video', 'audio')
+                pending_async_job: Optional[Dict[str, Any]] = None
+                if needs_conversion and can_preview:
+                    self._require_auth(
+                        tenant_id=tenant_id, principal_id=principal_id, action='convert', source=canonical_source, app_id=effective_app_id
+                    )
+                    derived_cache_key = self.derived.build_cache_key(
+                        tenant_id=tenant_id,
+                        scope_id=scope_id,
+                        session_generation=gen,
+                        source_kind=canonical_source.kind,
+                        immutable_source_version=snapshot.version_token,
+                        content_and_closure_digest=closure_digest or final_raw_sha,
+                        converter_id=f'worker-{fmt}',
+                        converter_version=CONVERTER_VERSION,
+                        font_locale_profile='C.UTF-8',
+                        output_spec=f'pages:{policy.max_pages}',
+                        policy_version=policy_ver,
+                        auth_projection=f'dl:{int(can_download)}',
+                    )
+                    cached = self.derived.get_derived_payload(
+                        cache_key=derived_cache_key,
+                        tenant_id=tenant_id,
+                        scope_id=scope_id,
+                        generation=gen,
+                    )
+                    if cached is not None:
+                        derived_payload = cached
+                        if isinstance(cached.get('page_sizes'), list):
+                            page_sizes = list(cached['page_sizes'])
+                        if isinstance(cached.get('render_pdf_object_id'), str):
+                            render_pdf_object_id = str(cached['render_pdf_object_id'])
+                            supports_page_thumbs = True
+                    elif is_streamed_large or (fmt == 'pdf' and total_byte_len > HARD_MAX_INLINE_BYTES):
+                        now = time.time()
+                        job_id = 'pjob_' + uuid4().hex
+                        can_stream_probe = fmt in ('pdf', 'video', 'audio') and hasattr(self.worker, 'probe_file')
+                        can_stream_office = (
+                            fmt in ('docx', 'pptx', 'odt', 'odp')
+                            and (
+                                hasattr(self.worker, 'convert_to_pdf_file')
+                                or hasattr(self.worker, 'convert_office_to_pdf_file')
+                            )
+                            and hasattr(self.worker, 'probe_file')
+                        )
+                        if async_conversion and (can_stream_probe or can_stream_office):
+                            # P1-12: Enforce bounded active-job semaphore before creating async job
+                            if self._closing or not self._async_job_sem.acquire(blocking=False):
+                                raise PreviewOverloadError('preview-async-job-quota-exceeded', status_code=429)
+                            async_sem_acquired = True
+                            job_obj = PreviewJob(
+                                job_id=job_id,
+                                descriptor_id=descriptor_id,
+                                state='running',
+                                attempt=1,
+                                converter_id=f'worker-{fmt}',
+                                source_version_token=snapshot.version_token,
+                                policy_version=policy_ver,
+                                session_generation=gen,
+                                created_at=now,
+                                updated_at=now,
+                                capability_mode=capability_mode,
+                            )
+                            self.derived.create_job(
+                                job_obj,
+                                tenant_id=tenant_id,
+                                scope_id=scope_id,
+                                source_key=src_key,
+                                lease_until=now + 120.0,
+                                source_epoch=effective_epoch,
+                                policy_fingerprint=policy_fp,
+                            )
+                            pending_async_job = {
+                                'mode': 'streamed_probe' if can_stream_probe else 'streamed_office_pdf',
+                                'job_id': job_id,
+                                'cache_key': derived_cache_key,
+                                'chunk_object_id': chunk_object_id,
+                                'raw_sha256': final_raw_sha,
+                                'max_file_bytes': policy.max_file_bytes,
+                                'filename': snapshot.filename,
+                                'fmt': fmt,
+                                'max_pages': policy.max_pages,
+                                'session_id': canonical_source.session_id or scope_id,
+                                'source': canonical_source,
+                                'app_id': effective_app_id,
+                                'policy_fp': policy_fp,
+                                'conn_version': conn_version,
+                                'source_epoch': effective_epoch,
+                                'subject_tag': subject_tag,
+                                'office_cfg': policy.office_engine,
+                            }
+                        else:
+                            job_obj = PreviewJob(
+                                job_id=job_id,
+                                descriptor_id=descriptor_id,
+                                state='running',
+                                attempt=1,
+                                converter_id=f'worker-{fmt}',
+                                source_version_token=snapshot.version_token,
+                                policy_version=policy_ver,
+                                session_generation=gen,
+                                created_at=now,
+                                updated_at=now,
+                                capability_mode=capability_mode,
+                            )
+                            self.derived.create_job(
+                                job_obj,
+                                tenant_id=tenant_id,
+                                scope_id=scope_id,
+                                source_key=src_key,
+                                lease_until=now + 120.0,
+                                source_epoch=effective_epoch,
+                                policy_fingerprint=policy_fp,
+                            )
+
+                            def _still_current_probe() -> bool:
+                                cur_job = self.derived.get_job(tenant_id, job_id)
+                                if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
+                                    return False
+                                return self._is_source_version_current(
+                                    tenant_id, scope_id, src_key, snapshot.version_token, gen,
+                                    expected_seq=snap_seq, expected_epoch=effective_epoch,
+                                )
+
+                            if can_stream_probe:
+                                tmp_probe_path: Optional[Path] = None
+                                if tee_file_path is not None and tee_file_path.is_file():
+                                    tmp_src = tee_file_path
                                 else:
-                                    probe_res = self.worker.probe_file(
-                                        tenant_id=tenant_id, job_id=job_id, attempt=1,
-                                        filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf',
+                                    tmp_probe_path = Path(tempfile.mkdtemp(prefix='veronica_ctrl_probe_'))
+                                    os.chmod(tmp_probe_path, 0o700)
+                                    work_ctx['register_temp_dir'](tmp_probe_path)
+                                    tmp_src = tmp_probe_path / f'input.{fmt}'
+                                    self.derived.stream_verified_to_file(
+                                        tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                        object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
                                     )
-                                if probe_res.get('ok') and int(probe_res.get('page_count') or 0) > 0:
-                                    render_pdf_object_id = str(pdf_obj['object_id'])
-                                    supports_page_thumbs = True
-                                    probe_res['render_pdf_object_id'] = render_pdf_object_id
-                                    probe_res['render_pdf_sha256'] = pdf_sha
-                                    probe_res['converter_id'] = 'isolated-libreoffice-windowed'
-                                    page_sizes = list(probe_res.get('page_sizes') or [])
+                                try:
+                                    try:
+                                        if isinstance(self.worker, RemotePreviewWorkerClient):
+                                            probe_res = self.worker.probe_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                                filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=final_raw_sha,
+                                            )
+                                        else:
+                                            probe_res = self.worker.probe_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                                filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
+                                            )
+                                    except Exception as exc:
+                                        probe_res = {'ok': False, 'error': str(exc)[:120]}
+                                finally:
+                                    if tmp_probe_path is not None:
+                                        work_ctx['cleanup_temp_dir'](tmp_probe_path)
+                                if probe_res.get('ok'):
+                                    if fmt == 'pdf' and int(probe_res.get('page_count') or 0) > 0:
+                                        render_pdf_object_id = chunk_object_id
+                                        supports_page_thumbs = True
+                                        probe_res['render_pdf_object_id'] = chunk_object_id
+                                        probe_res['render_pdf_sha256'] = final_raw_sha
+                                        page_sizes = list(probe_res.get('page_sizes') or [])
                                     stored = self.derived.put_derived_payload(
                                         cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=scope_id, generation=gen,
                                         source_key=src_key, source_version_token=snapshot.version_token, payload=probe_res,
@@ -1384,92 +2197,235 @@ class PreviewService:
                                     job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
                                     derived_payload = probe_res
                                 else:
-                                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
-                                    degraded_reason = str(probe_res.get('error') or 'office-pdf-probe-failed')
-                        else:
-                            job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
-                            degraded_reason = conv_err or 'large-binary-download-or-stream-only'
-                else:
-                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
-                    degraded_reason = 'large-binary-download-or-stream-only'
-            else:
-                now = time.time()
-                job_id = 'pjob_' + uuid4().hex
-                job_obj = PreviewJob(
-                    job_id=job_id,
-                    descriptor_id=descriptor_id,
-                    state='running',
-                    attempt=1,
-                    converter_id=f'worker-{fmt}',
-                    source_version_token=snapshot.version_token,
-                    policy_version=policy_ver,
-                    session_generation=gen,
-                    created_at=now,
-                    updated_at=now,
-                    capability_mode=capability_mode,
-                )
-                self.derived.create_job(job_obj, tenant_id=tenant_id, scope_id=scope_id, source_key=src_key)
-                if async_conversion:
-                    # Async mode: issue running descriptor immediately and run conversion in background with anti-resurrection guard
-                    pending_async_job = {
-                        'job_id': job_id,
-                        'cache_key': derived_cache_key,
-                        'raw': raw,
-                        'filename': snapshot.filename,
-                        'fmt': fmt,
-                        'max_pages': policy.max_pages,
-                        'session_id': source.session_id or scope_id,
-                    }
-                else:
-                    pending_async_job = None
-                    try:
-                        conv_res = self.worker.probe_and_convert(
-                            tenant_id=tenant_id,
-                            session_id=source.session_id or scope_id,
-                            job_id=job_id,
-                            attempt=1,
-                            source_version=snapshot.version_token,
-                            policy_version=policy_ver,
-                            filename=snapshot.filename,
-                            data=raw,
-                            detected_format=fmt,
-                            max_pages=policy.max_pages,
-                        )
-                    except Exception as exc:
-                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
-                        conv_res = {'ok': False, 'error': str(exc)[:120]}
+                                    job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(probe_res.get('error') or 'probe-failed'))
+                                    degraded_reason = str(probe_res.get('error') or 'probe-failed')
+                            elif can_stream_office:
+                                otmp_path = Path(tempfile.mkdtemp(prefix='veronica_ctrl_lo2pdf_'))
+                                os.chmod(otmp_path, 0o700)
+                                work_ctx['register_temp_dir'](otmp_path)
+                                try:
+                                    tmp_pdf = otmp_path / 'normalized.pdf'
+                                    if tee_file_path is not None and tee_file_path.is_file():
+                                        tmp_office = tee_file_path
+                                    else:
+                                        tmp_office = otmp_path / f'input.{fmt}'
+                                        self.derived.stream_verified_to_file(
+                                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                            object_id=chunk_object_id, dest_path=tmp_office, max_bytes=policy.max_file_bytes,
+                                        )
+                                    conv_ok = False
+                                    conv_err = 'libreoffice-unavailable'
+                                    try:
+                                        if isinstance(self.worker, RemotePreviewWorkerClient):
+                                            conv_ok, _, conv_err = self.worker.convert_to_pdf_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                                detected_format=fmt, input_sha256=final_raw_sha, src_path=tmp_office, dest_pdf=tmp_pdf,
+                                            )
+                                        else:
+                                            conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                                src_path=tmp_office, ext=fmt, dest_pdf=tmp_pdf,
+                                            )
+                                    except Exception as exc:
+                                        conv_ok = False
+                                        conv_err = str(exc)[:120]
+                                    if conv_ok and tmp_pdf.is_file():
+                                        pdf_scanner = StreamingContentScanner('pdf', subject=f'{subject_tag}|converted-pdf')
 
-                    if conv_res.get('ok'):
-                        def _still_current() -> bool:
-                            cur_job = self.derived.get_job(tenant_id, job_id)
-                            if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
-                                return False
-                            return self._is_source_version_current(
-                                tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
+                                        def _pdf_chunks() -> Iterator[bytes]:
+                                            with open(tmp_pdf, 'rb') as fp:
+                                                while True:
+                                                    b = fp.read(256 * 1024)
+                                                    if not b:
+                                                        break
+                                                    yield b
+
+                                        pdf_size = int(os.path.getsize(tmp_pdf))
+
+                                        def _fin_pdf(actual_len: int, _sha: str) -> Dict[str, Any]:
+                                            so, sr, cl, _ = pdf_scanner.finalize(expected_bytes=actual_len)
+                                            return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
+
+                                        pdf_obj = self.derived.put_chunked_stream(
+                                            tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                            object_key=f'{src_key}:normalized_pdf',
+                                            chunks=_pdf_chunks(), max_bytes=policy.max_file_bytes,
+                                            expected_total_bytes=pdf_size,
+                                            metadata={'format': 'pdf', 'mime_type': 'application/pdf', 'source_version': snapshot.version_token},
+                                            on_chunk_plaintext=pdf_scanner.feed,
+                                            finalize_check=_fin_pdf,
+                                        )
+                                        pdf_scan_out = str(pdf_obj['metadata'].get('scan_outcome') or 'unresolved')
+                                        if pdf_scan_out == 'failed':
+                                            self.derived.invalidate_object_id(
+                                                tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=str(pdf_obj['object_id'])
+                                            )
+                                            job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code='converted-pdf-bp03r3-failed')
+                                            degraded_reason = 'converted-pdf-bp03r3-failed'
+                                        else:
+                                            pdf_sha = str(pdf_obj['total_sha256'])
+                                            if isinstance(self.worker, RemotePreviewWorkerClient):
+                                                probe_res = self.worker.probe_file(
+                                                    tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                                    filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf', input_sha256=pdf_sha,
+                                                )
+                                            else:
+                                                probe_res = self.worker.probe_file(
+                                                    tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                                    filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf',
+                                                )
+                                            if probe_res.get('ok') and int(probe_res.get('page_count') or 0) > 0:
+                                                render_pdf_object_id = str(pdf_obj['object_id'])
+                                                supports_page_thumbs = True
+                                                probe_res['render_pdf_object_id'] = render_pdf_object_id
+                                                probe_res['render_pdf_sha256'] = pdf_sha
+                                                probe_res['converter_id'] = 'isolated-libreoffice-windowed'
+                                                page_sizes = list(probe_res.get('page_sizes') or [])
+                                                stored = self.derived.put_derived_payload(
+                                                    cache_key=derived_cache_key, tenant_id=tenant_id, scope_id=scope_id, generation=gen,
+                                                    source_key=src_key, source_version_token=snapshot.version_token, payload=probe_res,
+                                                    current_version_check=_still_current_probe,
+                                                )
+                                                if not stored:
+                                                    self.derived.invalidate_object_id(
+                                                        tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=str(pdf_obj['object_id'])
+                                                    )
+                                                    self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                                                    raise PreviewForbiddenError('preview-stale-or-erased-during-probe')
+                                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                                derived_payload = probe_res
+                                            else:
+                                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                                degraded_reason = str(probe_res.get('error') or 'office-pdf-probe-failed')
+                                    else:
+                                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                        degraded_reason = conv_err or 'large-binary-download-or-stream-only'
+                                finally:
+                                    work_ctx['cleanup_temp_dir'](otmp_path)
+                            else:
+                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                degraded_reason = 'large-binary-download-or-stream-only'
+                    else:
+                        if not raw and total_byte_len > 0:
+                            raw = b''.join(
+                                self.derived.read_verified_range(
+                                    tenant_id=tenant_id,
+                                    scope_id=scope_id,
+                                    generation=gen,
+                                    object_id=chunk_object_id,
+                                    start=0,
+                                    end=total_byte_len - 1,
+                                )
                             )
-
-                        stored = self.derived.put_derived_payload(
-                            cache_key=derived_cache_key,
+                        if async_conversion:
+                            if self._closing or not self._async_job_sem.acquire(blocking=False):
+                                raise PreviewOverloadError('preview-async-job-quota-exceeded', status_code=429)
+                            async_sem_acquired = True
+                        now = time.time()
+                        job_id = 'pjob_' + uuid4().hex
+                        init_state = 'running'
+                        job_obj = PreviewJob(
+                            job_id=job_id,
+                            descriptor_id=descriptor_id,
+                            state=init_state,
+                            attempt=1,
+                            converter_id=f'worker-{fmt}',
+                            source_version_token=snapshot.version_token,
+                            policy_version=policy_ver,
+                            session_generation=gen,
+                            created_at=now,
+                            updated_at=now,
+                            capability_mode=capability_mode,
+                        )
+                        self.derived.create_job(
+                            job_obj,
                             tenant_id=tenant_id,
                             scope_id=scope_id,
-                            generation=gen,
                             source_key=src_key,
-                            source_version_token=snapshot.version_token,
-                            payload=conv_res,
-                            current_version_check=_still_current,
+                            lease_until=now + 120.0,
+                            source_epoch=effective_epoch,
+                            policy_fingerprint=policy_fp,
                         )
-                        if not stored:
-                            self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
-                            raise PreviewForbiddenError('preview-stale-or-erased-during-conversion')
-                        job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
-                        derived_payload = conv_res
-                    else:
-                        job_obj = self.derived.update_job_state(
-                            tenant_id, job_id, 'failed', error_code=str(conv_res.get('error') or 'conversion-failed')
-                        )
-                        degraded_reason = str(conv_res.get('error') or 'conversion-failed')
-        else:
-            pending_async_job = None
+                        if async_conversion:
+                            pending_async_job = {
+                                'mode': 'inline',
+                                'job_id': job_id,
+                                'cache_key': derived_cache_key,
+                                'raw': raw,
+                                'chunk_object_id': chunk_object_id,
+                                'raw_sha256': final_raw_sha,
+                                'max_file_bytes': policy.max_file_bytes,
+                                'filename': snapshot.filename,
+                                'fmt': fmt,
+                                'max_pages': policy.max_pages,
+                                'session_id': canonical_source.session_id or scope_id,
+                                'source': canonical_source,
+                                'app_id': effective_app_id,
+                                'policy_fp': policy_fp,
+                                'conn_version': conn_version,
+                                'source_epoch': effective_epoch,
+                                'subject_tag': subject_tag,
+                                'office_cfg': policy.office_engine,
+                            }
+                        else:
+                            pending_async_job = None
+                            try:
+                                conv_res = self.worker.probe_and_convert(
+                                    tenant_id=tenant_id,
+                                    session_id=canonical_source.session_id or scope_id,
+                                    job_id=job_id,
+                                    attempt=1,
+                                    source_version=snapshot.version_token,
+                                    policy_version=policy_ver,
+                                    filename=snapshot.filename,
+                                    data=raw,
+                                    detected_format=fmt,
+                                    max_pages=policy.max_pages,
+                                )
+                            except Exception as exc:
+                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
+                                conv_res = {'ok': False, 'error': str(exc)[:120]}
+
+                            if conv_res.get('ok'):
+                                def _still_current() -> bool:
+                                    cur_job = self.derived.get_job(tenant_id, job_id)
+                                    if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
+                                        return False
+                                    return self._is_source_version_current(
+                                        tenant_id, scope_id, src_key, snapshot.version_token, gen,
+                                        expected_seq=snap_seq, expected_epoch=effective_epoch,
+                                    )
+
+                                stored = self.derived.put_derived_payload(
+                                    cache_key=derived_cache_key,
+                                    tenant_id=tenant_id,
+                                    scope_id=scope_id,
+                                    generation=gen,
+                                    source_key=src_key,
+                                    source_version_token=snapshot.version_token,
+                                    payload=conv_res,
+                                    current_version_check=_still_current,
+                                )
+                                if not stored:
+                                    self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
+                                    raise PreviewForbiddenError('preview-stale-or-erased-during-conversion')
+                                job_obj = self.derived.update_job_state(tenant_id, job_id, 'completed')
+                                derived_payload = conv_res
+                            else:
+                                job_obj = self.derived.update_job_state(
+                                    tenant_id, job_id, 'failed', error_code=str(conv_res.get('error') or 'conversion-failed')
+                                )
+                                degraded_reason = str(conv_res.get('error') or 'conversion-failed')
+                else:
+                    pending_async_job = None
+            except BaseException:
+                if async_sem_acquired:
+                    async_sem_acquired = False
+                    self._async_job_sem.release()
+                raise
+            finally:
+                if tee_dir_path is not None:
+                    work_ctx['cleanup_temp_dir'](tee_dir_path)
 
         if derived_payload is not None:
             converter_id = derived_payload.get('converter_id')
@@ -1497,17 +2453,26 @@ class PreviewService:
         # P1-E: Only block page/sheet fallback when a REMOTE Office engine is configured with fail_closed;
         # `raster_worker` uses pages/sheets as its primary render path when healthy!
         allow_fallback_to_pages = not (has_remote_office_engine and office_cfg.fallback_policy == 'fail_closed')
+        is_office_fail_closed_pending = False
+        is_office_fail_closed_blocked = False
         if fmt in OFFICE_FORMATS and can_preview:
             if office_cfg.fallback_policy == 'fail_closed':
                 if office_cfg.provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice') and not office_cfg.endpoint_url:
                     can_preview = False
+                    is_office_fail_closed_blocked = True
                     degraded_reason = 'office-engine-fail-closed'
-                elif office_cfg.provider == 'raster_worker' and (
-                    derived_payload is None or capability_mode == 'minimal_local'
+                elif office_cfg.provider == 'raster_worker' and pending_async_job is not None:
+                    # P1-11: While Office fail_closed async conversion is in flight, withhold all edit capabilities!
+                    is_office_fail_closed_pending = True
+                elif (
+                    office_cfg.provider == 'raster_worker'
+                    and pending_async_job is None
+                    and (derived_payload is None or capability_mode == 'minimal_local')
                 ):
                     can_preview = False
+                    is_office_fail_closed_blocked = True
                     degraded_reason = 'office-raster-worker-unavailable-fail-closed'
-            if can_preview and has_remote_office_engine:
+            if can_preview and has_remote_office_engine and not is_office_fail_closed_pending:
                 isolation_tier = 'office_engine_frame'
                 # P1-04 & P1-09: Only OOXML formats with full BP03R3 scan + full writeback providers support editing
                 if (
@@ -1517,13 +2482,15 @@ class PreviewService:
                     and fmt_rule.allow_edit
                 ):
                     base_edit_mode = 'office_session'
+        elif fmt in OFFICE_FORMATS and office_cfg.fallback_policy == 'fail_closed' and not can_preview:
+            is_office_fail_closed_blocked = True
 
         # 6. Compute inline representation & truncation BEFORE EditCapability (NEW-P1-12, P1-17)
         inline_text: Optional[str] = None
         truncated_rep = snapshot.truncated
         if det.is_text and can_preview:
             if total_byte_len <= HARD_MAX_INLINE_BYTES and not snapshot.truncated:
-                if snapshot.stream_handle is None:
+                if snapshot.stream_handle is None and (raw or total_byte_len == 0):
                     inline_text = raw.decode('utf-8-sig', errors='replace')
                 elif total_byte_len > 0:
                     full_inline_bytes = b''.join(
@@ -1586,56 +2553,78 @@ class PreviewService:
 
         # Complete sources up to effective_max_edit_bytes (<= 4 MiB API) are editable via GET /edit-source + PUT /edit;
         # browser inline UI still gates on `!rep.truncated` (<= 2 MiB) so > 2 MiB stays read-only in LargeTextWindowViewer.
-        edit_mode = (
+        eligible_edit_mode = (
             base_edit_mode
-            if (fmt_rule.allow_edit and can_preview and not snapshot.truncated and can_edit_size)
+            if (
+                fmt_rule.allow_edit
+                and can_preview
+                and not is_office_fail_closed_blocked
+                and not snapshot.truncated
+                and can_edit_size
+            )
             else 'none'
         )
-        save_modes: List[str] = []
-        readonly_reason: Optional[str] = None
+        eligible_save_modes: List[str] = []
+        eligible_readonly_reason: Optional[str] = None
 
-        if base_edit_mode == 'none':
-            readonly_reason = 'format-readonly'
+        if is_office_fail_closed_blocked:
+            eligible_readonly_reason = degraded_reason or 'office-fail-closed-edit-blocked'
+        elif base_edit_mode == 'none':
+            eligible_readonly_reason = 'format-readonly'
         elif not fmt_rule.allow_edit:
-            readonly_reason = 'policy-edit-disabled'
+            eligible_readonly_reason = 'policy-edit-disabled'
         elif fmt == 'json' and structure_validated is False:
-            readonly_reason = 'large-json-windowed-readonly'
+            eligible_readonly_reason = 'large-json-windowed-readonly'
         elif snapshot.truncated or (truncated_rep and not can_edit_size):
-            readonly_reason = 'truncated-preview-readonly'
+            eligible_readonly_reason = 'truncated-preview-readonly'
         elif total_byte_len > effective_max_edit_bytes:
-            readonly_reason = (
+            eligible_readonly_reason = (
                 'exceeds-sandbox-write-limit'
                 if source.kind == 'sandbox_file' and SANDBOX_MAX_EDIT_BYTES < policy.max_edit_bytes
                 else 'exceeds-edit-size-limit'
             )
 
-        if edit_mode != 'none':
+        if eligible_edit_mode != 'none':
             if snapshot.immutable_source:
                 if source.kind == 'delivery_revision' and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_new_revision', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_new_revision')
+                    eligible_save_modes.append('save_as_new_revision')
                 if self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_copy')
-                readonly_reason = 'immutable-source-save-as-only'
+                    eligible_save_modes.append('save_as_copy')
+                eligible_readonly_reason = 'immutable-source-save-as-only'
             else:
                 if snapshot.supports_in_place_write and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('in_place_overwrite')
+                    eligible_save_modes.append('in_place_overwrite')
                 else:
-                    readonly_reason = 'backend-in-place-overwrite-unavailable'
+                    eligible_readonly_reason = 'backend-in-place-overwrite-unavailable'
                 if self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
-                    save_modes.append('save_as_copy')
-            if not save_modes:
-                edit_mode = 'none'
-                readonly_reason = readonly_reason or 'no-permitted-save-mode'
+                    eligible_save_modes.append('save_as_copy')
+            if not eligible_save_modes:
+                eligible_edit_mode = 'none'
+                eligible_readonly_reason = eligible_readonly_reason or 'no-permitted-save-mode'
 
-        can_present = bool(fmt in ('pptx', 'odp') and office_cfg.allow_office_present and can_preview)
+        eligible_can_present = bool(
+            fmt in ('pptx', 'odp')
+            and office_cfg.allow_office_present
+            and can_preview
+            and not is_office_fail_closed_blocked
+        )
+        # P1-11: Withhold edit capabilities while an Office fail_closed async job is pending,
+        # but preserve eligible capabilities internally so verified `completed` restores them atomically!
+        edit_mode = 'none' if is_office_fail_closed_pending else eligible_edit_mode
+        save_modes: List[str] = [] if is_office_fail_closed_pending else list(eligible_save_modes)
+        readonly_reason: Optional[str] = (
+            'office-async-conversion-pending' if is_office_fail_closed_pending else eligible_readonly_reason
+        )
+        can_present = False if is_office_fail_closed_pending else eligible_can_present
+
         allowed_actions = AllowedActions(
             read=can_preview or can_download,
             probe=True,
@@ -1661,6 +2650,23 @@ class PreviewService:
             requires_cas=True,
             version_token=snapshot.version_token,
             readonly_reason=readonly_reason if edit_mode == 'none' or not allowed_actions.edit_in_place else None,
+        )
+        deferred_advertised_max_edit = (
+            effective_max_edit_bytes
+            if eligible_edit_mode == 'office_session'
+            else min(effective_max_edit_bytes, policy.max_edit_bytes)
+        )
+        deferred_edit_cap = EditCapability(
+            edit_mode=eligible_edit_mode,
+            save_modes=tuple(eligible_save_modes),
+            max_edit_bytes=deferred_advertised_max_edit,
+            requires_cas=True,
+            version_token=snapshot.version_token,
+            readonly_reason=(
+                eligible_readonly_reason
+                if eligible_edit_mode == 'none' or 'in_place_overwrite' not in eligible_save_modes
+                else None
+            ),
         )
 
         if fmt in ('csv', 'tsv') and not sheet_names:
@@ -1691,13 +2697,14 @@ class PreviewService:
         base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
 
         # Backwards-compatible Native Office Structured Patch capability with honest per-destination ceilings (P1-10)
-        office_patch_cap: Optional[Dict[str, Any]] = None
-        save_mode_limits: Dict[str, int] = {}
+        eligible_office_patch_cap: Optional[Dict[str, Any]] = None
+        eligible_save_mode_limits: Dict[str, int] = {}
         office_max_src = min(policy.max_file_bytes, office_patch_limits.max_source_bytes, MAX_OFFICE_CALLBACK_BYTES)
         if (
             fmt in WRITABLE_OFFICE_FORMATS
             and fmt in SUPPORTED_PATCH_OPERATIONS
             and can_preview
+            and not is_office_fail_closed_blocked
             and fmt_rule.allow_edit
             and not truncated_rep
             and source.kind != 'share_snapshot'
@@ -1714,7 +2721,7 @@ class PreviewService:
                     )
                 ):
                     patch_save_modes.append('save_as_new_revision')
-                    save_mode_limits['save_as_new_revision'] = min(office_max_src, DELIVERY_MAX_BYTES)
+                    eligible_save_mode_limits['save_as_new_revision'] = min(office_max_src, DELIVERY_MAX_BYTES)
             else:
                 if snapshot.supports_in_place_write and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='edit_in_place', source=source, app_id=effective_app_id
@@ -1722,12 +2729,12 @@ class PreviewService:
                     in_place_cap = min(office_max_src, SANDBOX_MAX_EDIT_BYTES) if source.kind == 'sandbox_file' else office_max_src
                     if total_byte_len <= in_place_cap:
                         patch_save_modes.append('in_place_overwrite')
-                        save_mode_limits['in_place_overwrite'] = in_place_cap
+                        eligible_save_mode_limits['in_place_overwrite'] = in_place_cap
                 if source.kind == 'sandbox_file' and total_byte_len <= min(office_max_src, SANDBOX_MAX_EDIT_BYTES) and self._authorize(
                     tenant_id=tenant_id, principal_id=principal_id, action='save_as_copy', source=source, app_id=effective_app_id
                 ):
                     patch_save_modes.append('save_as_copy')
-                    save_mode_limits['save_as_copy'] = min(office_max_src, SANDBOX_MAX_EDIT_BYTES)
+                    eligible_save_mode_limits['save_as_copy'] = min(office_max_src, SANDBOX_MAX_EDIT_BYTES)
                 elif (
                     source.kind in ('cloud_fs', 'object_storage')
                     and policy.allow_external_save_as
@@ -1739,10 +2746,10 @@ class PreviewService:
                     )
                 ):
                     patch_save_modes.append('save_as_copy')
-                    save_mode_limits['save_as_copy'] = office_max_src
+                    eligible_save_mode_limits['save_as_copy'] = office_max_src
             if patch_save_modes:
-                effective_patch_src_cap = max(save_mode_limits.values())
-                office_patch_cap = {
+                effective_patch_src_cap = max(eligible_save_mode_limits.values())
+                eligible_office_patch_cap = {
                     'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
                     'model_url': f'{base_api}/office-edit-model',
                     'patch_url': f'{base_api}/office-patch',
@@ -1754,6 +2761,10 @@ class PreviewService:
                     'requires_cas': True,
                     'version_token': snapshot.version_token,
                 }
+
+        office_patch_cap: Optional[Dict[str, Any]] = None if is_office_fail_closed_pending else eligible_office_patch_cap
+        save_mode_limits: Dict[str, int] = {} if is_office_fail_closed_pending else dict(eligible_save_mode_limits)
+        eligible_office_session_url = f'{base_api}/office-session' if (can_preview and has_remote_office_engine and not is_office_fail_closed_blocked) else None
 
         is_windowed_text = det.is_text and can_preview and (truncated_rep or total_byte_len > HARD_MAX_INLINE_BYTES)
         can_text_window = det.is_text and can_preview and (scan_outcome == 'passed' or (fmt == 'json' and scan_reason == 'large-json-structure-unvalidated') or fmt in ('html', 'svg'))
@@ -1769,6 +2780,30 @@ class PreviewService:
             'max_patch_bytes': int(office_patch_limits.max_patch_bytes),
             'save_mode_limits': save_mode_limits if save_mode_limits else {m: int(effective_max_edit_bytes) for m in save_modes},
         }
+        deferred_office_caps: Optional[Dict[str, Any]] = None
+        if is_office_fail_closed_pending:
+            deferred_office_caps = {
+                'edit_capability': deferred_edit_cap.to_dict(),
+                'office_patch': eligible_office_patch_cap,
+                'office_session_url': eligible_office_session_url,
+                'edit_limits': {
+                    'max_source_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
+                    'max_output_bytes': int(eligible_office_patch_cap['max_source_bytes']) if eligible_office_patch_cap else int(effective_max_edit_bytes),
+                    'max_uncompressed_bytes': int(office_patch_limits.max_total_uncompressed),
+                    'max_patch_bytes': int(office_patch_limits.max_patch_bytes),
+                    'save_mode_limits': (
+                        dict(eligible_save_mode_limits)
+                        if eligible_save_mode_limits
+                        else {m: int(effective_max_edit_bytes) for m in eligible_save_modes}
+                    ),
+                },
+                'allowed_actions_patch': {
+                    'edit_in_place': 'in_place_overwrite' in eligible_save_modes,
+                    'save_as_new_revision': 'save_as_new_revision' in eligible_save_modes,
+                    'save_as_copy': 'save_as_copy' in eligible_save_modes,
+                    'present': eligible_can_present,
+                },
+            }
 
         descriptor_doc: Dict[str, Any] = {
             'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
@@ -1795,7 +2830,7 @@ class PreviewService:
             'page_sizes': page_sizes if page_sizes else None,
             'edit_limits': edit_limits_doc,
             'office_engine_provider': office_engine_provider,
-            'office_session_url': f'{base_api}/office-session' if (can_preview and has_remote_office_engine) else None,
+            'office_session_url': None if is_office_fail_closed_pending else eligible_office_session_url,
             'office_patch': office_patch_cap,
             'allow_fallback_to_pages': allow_fallback_to_pages,
             'job': job_obj.to_dict() if job_obj else None,
@@ -1811,56 +2846,68 @@ class PreviewService:
             '_render_pdf_sha256': (derived_payload or {}).get('render_pdf_sha256') or (final_raw_sha if fmt == 'pdf' else None),
             '_pdf_window_size': policy.pdf_render_window_size,
             '_source_seq': snap_seq,
+            '_office_fail_closed_pending': bool(is_office_fail_closed_pending),
+            '_office_fail_closed_blocked': bool(is_office_fail_closed_blocked),
+            '_deferred_office_capabilities': deferred_office_caps,
         }
         # Only emit `structure_validated` on JSON descriptors (P0-01)
         if structure_validated is not None:
             descriptor_doc['structure_validated'] = bool(structure_validated)
 
-        # Encrypt descriptor payload under per-generation key (P0-03) and check current version atomically (P0-12)
-        desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{gen}|{descriptor_id}'.encode('utf-8')
-        desc_sealed = self.keys.seal(
-            tenant_id,
-            scope_id,
-            gen,
-            aad=desc_aad,
-            plaintext=json.dumps(descriptor_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
-        )
-        with self._lock:
-            if not self._is_source_version_current(
-                tenant_id, scope_id, src_key, snapshot.version_token, gen, expected_seq=snap_seq
-            ):
+        # Encrypt descriptor payload under per-generation key (P0-03) and atomically check + insert (P0-1)
+        try:
+            desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{gen}|{descriptor_id}'.encode('utf-8')
+            desc_sealed = self.keys.seal(
+                tenant_id,
+                scope_id,
+                gen,
+                aad=desc_aad,
+                plaintext=json.dumps(descriptor_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
+            )
+            inserted = self._insert_descriptor_if_current(
+                descriptor_id=descriptor_id,
+                tenant_id=tenant_id,
+                principal_id=principal_id,
+                scope_id=scope_id,
+                generation=gen,
+                source_key=src_key,
+                version_token=snapshot.version_token,
+                expected_seq=snap_seq,
+                expected_epoch=effective_epoch,
+                chunk_object_id=chunk_object_id,
+                opaque_etag=opaque_etag,
+                desc_sealed=desc_sealed,
+                derived_cache_key=derived_cache_key,
+                app_id=effective_app_id,
+                policy_ver=policy_ver,
+                policy_fp=policy_fp,
+                conn_version=conn_version,
+            )
+            if not inserted:
+                if pending_async_job is not None:
+                    try:
+                        self.derived.update_job_state(
+                            tenant_id,
+                            str(pending_async_job['job_id']),
+                            'revoked',
+                            error_code='stale-or-erased-before-publish',
+                        )
+                    except Exception:
+                        pass
+                if not borrowed_chunk_object:
+                    self.derived.invalidate_object_id(
+                        tenant_id=tenant_id, scope_id=scope_id, generation=gen, object_id=chunk_object_id
+                    )
                 raise PreviewForbiddenError('preview-stale-or-erased-before-publish')
-            with self._db:
-                self._db.execute(
-                    """
-                    INSERT INTO preview_descriptors (
-                        descriptor_id, tenant_id, principal_id, scope_id, session_generation,
-                        source_key, source_version_token, chunk_object_id, opaque_etag,
-                        descriptor_sealed, derived_cache_key, app_id, policy_version,
-                        policy_fingerprint, connection_version, invalidated, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-                    """,
-                    (
-                        descriptor_id,
-                        tenant_id,
-                        principal_id,
-                        scope_id,
-                        gen,
-                        src_key,
-                        snapshot.version_token,
-                        chunk_object_id,
-                        opaque_etag,
-                        desc_sealed,
-                        derived_cache_key,
-                        effective_app_id,
-                        policy_ver,
-                        policy_fp,
-                        conn_version,
-                        time.time(),
-                    ),
-                )
+        except BaseException:
+            if async_sem_acquired:
+                async_sem_acquired = False
+                self._async_job_sem.release()
+            raise
 
         if pending_async_job is not None:
+            owns_sem = async_sem_acquired
+            async_sem_acquired = False
             self._spawn_async_conversion_job(
                 tenant_id=tenant_id,
                 principal_id=principal_id,
@@ -1873,6 +2920,7 @@ class PreviewService:
                 descriptor_id=descriptor_id,
                 descriptor_doc=dict(descriptor_doc),
                 job_spec=pending_async_job,
+                owns_async_sem=owns_sem,
             )
 
         self.governance.append_audit(
@@ -1996,111 +3044,754 @@ class PreviewService:
         descriptor_id: str,
         descriptor_doc: Dict[str, Any],
         job_spec: Mapping[str, Any],
+        owns_async_sem: bool = False,
     ) -> None:
         job_id = str(job_spec['job_id'])
         cache_key = str(job_spec['cache_key'])
+        mode = str(job_spec.get('mode') or 'inline')
+        src_obj: PreviewSource = job_spec['source']
+        app_id = job_spec.get('app_id')
+        expected_policy_fp = str(job_spec.get('policy_fp') or '')
+        expected_conn_ver = int(job_spec.get('conn_version') or 0)
+        expected_epoch = int(job_spec.get('source_epoch') or 0)
+        office_cfg = job_spec.get('office_cfg')
 
-        def _worker_run() -> None:
+        def _reauthorize_async_job(cancel_event: Optional[threading.Event] = None) -> Tuple[bool, str]:
+            # Fail closed if service/store is closed, cancelled, lease expired, or job row is missing/revoked
+            if self._closing or getattr(self.derived, '_closed', False) or getattr(self.keys, '_closed', False):
+                return False, 'service-closed'
+            if cancel_event is not None and cancel_event.is_set():
+                return False, 'job-cancelled-or-erased'
             try:
-                conv_res = self.worker.probe_and_convert(
+                jrec = self.derived.get_job_record(tenant_id, job_id)
+            except sqlite3.ProgrammingError:
+                return False, 'service-closed'
+            if jrec is None or jrec['state'] in ('cancelled', 'revoked', 'completed', 'failed'):
+                return False, 'job-cancelled-or-missing'
+            lease_u = float(jrec.get('lease_until') or 0.0)
+            if lease_u > 0.0 and lease_u <= time.time():
+                return False, 'job-lease-expired'
+            if self.keys.is_erased(tenant_id, scope_id, generation):
+                return False, 'session-erased'
+            if not self._is_source_version_current(
+                tenant_id, scope_id, src_key, source_version, generation,
+                expected_seq=snap_seq,
+                expected_epoch=expected_epoch if expected_epoch > 0 else None,
+            ):
+                return False, 'stale-or-epoch-changed'
+            # Live re-authorization of read + render + convert (always outside DB/store lock: P1-4)
+            for act in ('read', 'render', 'convert'):
+                if not self._authorize(
                     tenant_id=tenant_id,
-                    session_id=str(job_spec['session_id']),
-                    job_id=job_id,
-                    attempt=1,
-                    source_version=source_version,
-                    policy_version=policy_ver,
-                    filename=str(job_spec['filename']),
-                    data=bytes(job_spec['raw']),
-                    detected_format=str(job_spec['fmt']),
-                    max_pages=int(job_spec['max_pages']),
-                )
-            except Exception as exc:
-                self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
-                return
-
-            if not conv_res.get('ok'):
-                self.derived.update_job_state(
-                    tenant_id, job_id, 'failed', error_code=str(conv_res.get('error') or 'conversion-failed')[:120]
-                )
-                return
-
-            def _still_current() -> bool:
-                cur_job = self.derived.get_job(tenant_id, job_id)
-                if cur_job is not None and cur_job.state in ('cancelled', 'revoked'):
-                    return False
-                return self._is_source_version_current(
-                    tenant_id, scope_id, src_key, source_version, generation, expected_seq=snap_seq
-                )
-
-            stored = self.derived.put_derived_payload(
-                cache_key=cache_key,
-                tenant_id=tenant_id,
-                scope_id=scope_id,
-                generation=generation,
-                source_key=src_key,
-                source_version_token=source_version,
-                payload=conv_res,
-                current_version_check=_still_current,
+                    principal_id=principal_id,
+                    action=act,
+                    source=src_obj,
+                    app_id=app_id,
+                ):
+                    return False, f'auth-revoked:{act}'
+            # Live policy fingerprint check
+            _, live_src, live_ver, live_t, live_a = self.governance.resolve_effective_policy(
+                tenant_id, app_id=app_id
             )
-            if not stored:
-                self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code='stale-or-erased')
-                return
+            live_fp = self._build_policy_fingerprint(live_src, live_t, live_a)
+            if live_ver != policy_ver or (expected_policy_fp and live_fp != expected_policy_fp):
+                return False, 'policy-changed'
+            # External storage connection liveness & version check
+            if src_obj.kind in ('object_storage', 'cloud_fs'):
+                try:
+                    conn = self.governance.get_connection(tenant_id, src_obj.connection_id or '')
+                except Exception:
+                    return False, 'storage-connection-unavailable'
+                if not conn.can_read() or int(conn.version) != expected_conn_ver:
+                    return False, 'storage-connection-changed'
+            # Delivery branch / eligibility re-check
+            if src_obj.kind == 'delivery_revision' and self._delivery_validator is not None:
+                try:
+                    active = self._delivery_validator(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        session_id=src_obj.session_id,
+                        revision_id=src_obj.revision_id,
+                    )
+                except Exception:
+                    return False, 'delivery-validation-inconclusive'
+                if not active:
+                    return False, 'delivery-no-longer-active'
+            return True, ''
 
-            final_job = self.derived.update_job_state(tenant_id, job_id, 'completed')
-            if final_job is None or final_job.state != 'completed':
-                return
-
-            # Refresh encrypted descriptor metadata with completed pages/sheets/poster/job state
+        def _build_updated_descriptor_doc(
+            *,
+            conv_res: Mapping[str, Any],
+            job_state: str,
+            job_error: Optional[str],
+            now_ts: float,
+            render_pdf_obj_id: Optional[str] = None,
+            render_pdf_sha: Optional[str] = None,
+            fail_closed_reason: Optional[str] = None,
+        ) -> Dict[str, Any]:
             updated_doc = dict(descriptor_doc)
             rep_d = dict(updated_doc['representation'])
-            rep_d['role'] = 'derived'
-            if conv_res.get('converter_id'):
-                rep_d['converter_id'] = conv_res['converter_id']
-            if conv_res.get('converter_version'):
-                rep_d['converter_version'] = conv_res['converter_version']
-            if isinstance(conv_res.get('page_count'), int):
-                rep_d['page_count'] = int(conv_res['page_count'])
-            if isinstance(conv_res.get('sheet_names'), list):
-                rep_d['sheet_names'] = [str(s) for s in conv_res['sheet_names']]
-            if isinstance(conv_res.get('media_metadata'), dict):
-                mm = dict(rep_d.get('media_metadata') or {})
-                mm.update(conv_res['media_metadata'])
-                rep_d['media_metadata'] = mm
-            if isinstance(conv_res.get('outline'), list):
-                updated_doc['outline'] = list(conv_res['outline'])
-            if conv_res.get('poster_png_base64'):
-                base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
-                updated_doc['poster_url'] = f'{base_api}/poster'
+            if fail_closed_reason:
+                # P1-11: Revoke ALL render AND edit capabilities on fail_closed failure!
+                actions_d = dict(updated_doc['allowed_actions'])
+                actions_d['render'] = False
+                actions_d['convert'] = False
+                actions_d['edit_in_place'] = False
+                actions_d['save_as_new_revision'] = False
+                actions_d['save_as_copy'] = False
+                actions_d['present'] = False
+                updated_doc['allowed_actions'] = actions_d
+                edit_d = dict(updated_doc.get('edit_capability') or {})
+                edit_d['edit_mode'] = 'none'
+                edit_d['save_modes'] = []
+                edit_d['readonly_reason'] = fail_closed_reason
+                updated_doc['edit_capability'] = edit_d
+                updated_doc['office_patch'] = None
+                updated_doc['office_session_url'] = None
+                updated_doc['edit_source_url'] = None
+                updated_doc['_office_fail_closed_pending'] = False
+                updated_doc['_office_fail_closed_blocked'] = True
+                updated_doc.pop('_deferred_office_capabilities', None)
+                rep_d['degraded_reason'] = fail_closed_reason
+                updated_doc['degraded_reason'] = fail_closed_reason
+                updated_doc['pages_url_template'] = None
+                updated_doc['sheets_url_template'] = None
+            elif job_state in ('failed', 'revoked', 'cancelled'):
+                updated_doc.pop('_deferred_office_capabilities', None)
+                if job_error:
+                    rep_d['degraded_reason'] = job_error
+                    updated_doc['degraded_reason'] = job_error
+            else:
+                updated_doc['_office_fail_closed_pending'] = False
+                updated_doc['_office_fail_closed_blocked'] = False
+                # P1-11: Restore deferred Office edit/patch/session capabilities upon verified `completed` commit!
+                deferred = updated_doc.pop('_deferred_office_capabilities', None)
+                if isinstance(deferred, Mapping):
+                    mode_action = {
+                        'in_place_overwrite': 'edit_in_place',
+                        'save_as_new_revision': 'save_as_new_revision',
+                        'save_as_copy': 'save_as_copy',
+                    }
+                    # Re-filter deferred save modes against live authorization before restoring!
+                    d_edit = dict(deferred.get('edit_capability') or {})
+                    live_save_modes = [
+                        m for m in (d_edit.get('save_modes') or ())
+                        if m in mode_action and self._authorize(
+                            tenant_id=tenant_id, principal_id=principal_id, action=mode_action[m], source=src_obj, app_id=app_id
+                        )
+                    ]
+                    d_edit['save_modes'] = live_save_modes
+                    if not live_save_modes:
+                        d_edit['edit_mode'] = 'none'
+                    updated_doc['edit_capability'] = d_edit
+                    d_patch = deferred.get('office_patch')
+                    if isinstance(d_patch, Mapping):
+                        p_copy = dict(d_patch)
+                        live_patch_modes = [
+                            m for m in (p_copy.get('save_modes') or ())
+                            if m in mode_action and self._authorize(
+                                tenant_id=tenant_id, principal_id=principal_id, action=mode_action[m], source=src_obj, app_id=app_id
+                            )
+                        ]
+                        if live_patch_modes:
+                            p_copy['save_modes'] = live_patch_modes
+                            updated_doc['office_patch'] = p_copy
+                        else:
+                            updated_doc['office_patch'] = None
+                    if deferred.get('office_session_url') is not None:
+                        updated_doc['office_session_url'] = deferred['office_session_url']
+                    if isinstance(deferred.get('edit_limits'), Mapping):
+                        updated_doc['edit_limits'] = dict(deferred['edit_limits'])
+                    a_patch = deferred.get('allowed_actions_patch')
+                    if isinstance(a_patch, Mapping):
+                        actions_d = dict(updated_doc['allowed_actions'])
+                        actions_d['edit_in_place'] = bool(a_patch.get('edit_in_place')) and ('in_place_overwrite' in live_save_modes)
+                        actions_d['save_as_new_revision'] = bool(a_patch.get('save_as_new_revision')) and ('save_as_new_revision' in live_save_modes)
+                        actions_d['save_as_copy'] = bool(a_patch.get('save_as_copy')) and ('save_as_copy' in live_save_modes)
+                        actions_d['present'] = bool(a_patch.get('present'))
+                        updated_doc['allowed_actions'] = actions_d
+                rep_d['role'] = 'derived'
+                if conv_res.get('converter_id'):
+                    rep_d['converter_id'] = conv_res['converter_id']
+                if conv_res.get('converter_version'):
+                    rep_d['converter_version'] = conv_res['converter_version']
+                if isinstance(conv_res.get('page_count'), int):
+                    rep_d['page_count'] = min(int(conv_res['page_count']), int(job_spec['max_pages']), HARD_MAX_PAGES)
+                if isinstance(conv_res.get('page_sizes'), list):
+                    updated_doc['page_sizes'] = list(conv_res['page_sizes'])
+                if isinstance(conv_res.get('sheet_names'), list):
+                    rep_d['sheet_names'] = [str(s) for s in conv_res['sheet_names']]
+                if isinstance(conv_res.get('media_metadata'), dict):
+                    mm = dict(rep_d.get('media_metadata') or {})
+                    mm.update(conv_res['media_metadata'])
+                    rep_d['media_metadata'] = mm
+                if isinstance(conv_res.get('outline'), list):
+                    updated_doc['outline'] = list(conv_res['outline'])
+                if conv_res.get('poster_png_base64'):
+                    base_api = f'/api/tenant/preview/descriptors/{urlparse.quote(descriptor_id, safe="")}'
+                    updated_doc['poster_url'] = f'{base_api}/poster'
+                if render_pdf_obj_id:
+                    updated_doc['_render_pdf_object_id'] = render_pdf_obj_id
+                    updated_doc['_render_pdf_sha256'] = render_pdf_sha
+                    updated_doc['supports_page_thumbnails'] = True
+                    updated_doc['render_mode'] = 'windowed'
+                if conv_res.get('capability_mode'):
+                    updated_doc['capability_mode'] = str(conv_res['capability_mode'])
+                if conv_res.get('degraded_reason'):
+                    rep_d['degraded_reason'] = str(conv_res['degraded_reason'])
+                    updated_doc['degraded_reason'] = str(conv_res['degraded_reason'])
             updated_doc['representation'] = rep_d
-            updated_doc['job'] = final_job.to_dict()
+            prev_job_d = dict(updated_doc.get('job') or {})
+            prev_job_d['state'] = job_state
+            prev_job_d['updated_at'] = now_ts
+            prev_job_d['error_code'] = job_error
+            updated_doc['job'] = prev_job_d
+            return updated_doc
+
+        def _commit_async_terminal_state(
+            *,
+            cancel_event: threading.Event,
+            store_derived: bool,
+            conv_res: Mapping[str, Any],
+            target_job_state: str,
+            job_error: Optional[str] = None,
+            render_pdf_obj_id: Optional[str] = None,
+            render_pdf_sha: Optional[str] = None,
+            fail_closed_reason: Optional[str] = None,
+        ) -> Tuple[bool, str]:
+            """P1-4 & P1-10: Commit derived_cache + preview_descriptors + preview_jobs atomically under unified lock.
+
+            Runs all external re-authorization and AEAD sealing BEFORE acquiring `self._lock`, then checks
+            only pure in-DB invariants inside the lock (single ACID tx on PG, locked descriptor-first commit on SQLite).
+            Never leaves `preview_jobs` in `completed` if descriptor update fails or returns rowcount == 0.
+            """
+            ok_pre, pre_deny = _reauthorize_async_job(cancel_event)
+            if not ok_pre:
+                return False, pre_deny
+
+            now_ts = time.time()
+            updated_doc = _build_updated_descriptor_doc(
+                conv_res=conv_res,
+                job_state=target_job_state,
+                job_error=job_error,
+                now_ts=now_ts,
+                render_pdf_obj_id=render_pdf_obj_id,
+                render_pdf_sha=render_pdf_sha,
+                fail_closed_reason=fail_closed_reason,
+            )
             desc_aad = f'descriptor|{tenant_id}|{principal_id}|{scope_id}|{generation}|{descriptor_id}'.encode('utf-8')
             try:
-                sealed = self.keys.seal(
+                desc_sealed = self.keys.seal(
                     tenant_id,
                     scope_id,
                     generation,
                     aad=desc_aad,
                     plaintext=json.dumps(updated_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
                 )
-                # Avoid lock-order inversion: check derived job state BEFORE acquiring self._lock
-                cur_job_pre = self.derived.get_job(tenant_id, job_id)
-                if cur_job_pre is not None and cur_job_pre.state in ('cancelled', 'revoked'):
-                    return
-                with self._lock:
-                    if not self._is_source_version_current(
-                        tenant_id, scope_id, src_key, source_version, generation, expected_seq=snap_seq
-                    ):
-                        return
-                    with self._db:
-                        self._db.execute(
-                            'UPDATE preview_descriptors SET descriptor_sealed = ? WHERE descriptor_id = ? AND invalidated = 0',
-                            (sealed, descriptor_id),
-                        )
-            except Exception:
-                return
+                derived_sealed: Optional[bytes] = None
+                if store_derived:
+                    d_aad = f'derived|{tenant_id}|{scope_id}|{generation}|{cache_key}'.encode('utf-8')
+                    derived_sealed = self.keys.seal(
+                        tenant_id,
+                        scope_id,
+                        generation,
+                        aad=d_aad,
+                        plaintext=json.dumps(dict(conv_res), sort_keys=True, separators=(',', ':')).encode('utf-8'),
+                    )
+            except Exception as exc:
+                return False, f'descriptor-seal-failed:{str(exc)[:80]}'
 
-        t = threading.Thread(target=_worker_run, name=f'veronica-preview-job-{job_id[-8:]}', daemon=True)
-        t.start()
+            with self._lock:
+                if self._closing or getattr(self.derived, '_closed', False) or getattr(self.keys, '_closed', False):
+                    return False, 'service-closed'
+                if cancel_event.is_set() or self.keys.is_erased(tenant_id, scope_id, generation):
+                    return False, 'session-erased'
+                if self._pg_conn is not None:
+                    self._db.execute('BEGIN IMMEDIATE')
+                    try:
+                        self._db.execute(
+                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+                            (f'veronica:scope:{tenant_id}:{scope_id}',),
+                        )
+                        if self.keys.is_erased(tenant_id, scope_id, generation):
+                            self._db.rollback()
+                            return False, 'session-erased'
+                        jrow = self._db.execute(
+                            'SELECT state, lease_until FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
+                            (tenant_id, job_id),
+                        ).fetchone()
+                        if jrow is None or str(jrow['state']) in ('cancelled', 'revoked', 'completed', 'failed'):
+                            self._db.rollback()
+                            return False, 'job-cancelled-or-missing'
+                        if float(jrow['lease_until'] or 0.0) > 0.0 and float(jrow['lease_until']) <= now_ts:
+                            self._db.rollback()
+                            return False, 'job-lease-expired'
+                        svrow = self._db.execute(
+                            'SELECT version_token, seq, source_epoch FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                            (tenant_id, scope_id, src_key),
+                        ).fetchone()
+                        if (
+                            svrow is None
+                            or str(svrow['version_token']) != source_version
+                            or int(svrow['seq']) != int(snap_seq)
+                            or (expected_epoch > 0 and int(svrow['source_epoch']) != int(expected_epoch))
+                        ):
+                            self._db.rollback()
+                            return False, 'stale-or-epoch-changed'
+                        if store_derived and derived_sealed is not None:
+                            self._db.execute(
+                                """
+                                INSERT INTO derived_cache (
+                                    cache_key, tenant_id, scope_id, generation, source_key,
+                                    source_version_token, payload_sealed, invalidated, created_at
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+                                ON CONFLICT (cache_key) DO UPDATE SET
+                                    tenant_id = excluded.tenant_id,
+                                    scope_id = excluded.scope_id,
+                                    generation = excluded.generation,
+                                    source_key = excluded.source_key,
+                                    source_version_token = excluded.source_version_token,
+                                    payload_sealed = excluded.payload_sealed,
+                                    invalidated = 0,
+                                    created_at = excluded.created_at
+                                """,
+                                (cache_key, tenant_id, scope_id, generation, src_key, source_version, derived_sealed, now_ts),
+                            )
+                        dcur = self._db.execute(
+                            'UPDATE preview_descriptors SET descriptor_sealed = ? WHERE descriptor_id = ? AND tenant_id = ? AND invalidated = 0',
+                            (desc_sealed, descriptor_id, tenant_id),
+                        )
+                        if dcur.rowcount != 1:
+                            self._db.rollback()
+                            return False, 'descriptor-unavailable-or-invalidated'
+                        jcur = self._db.execute(
+                            """
+                            UPDATE preview_jobs SET state = ?, error_code = ?, updated_at = ?
+                            WHERE tenant_id = ? AND job_id = ? AND state NOT IN ('cancelled', 'revoked')
+                            """,
+                            (target_job_state, job_error, now_ts, tenant_id, job_id),
+                        )
+                        if jcur.rowcount != 1:
+                            self._db.rollback()
+                            return False, 'job-cancelled-or-missing'
+                        self._db.commit()
+                        return True, ''
+                    except BaseException as exc:
+                        if self._db.in_transaction:
+                            self._db.rollback()
+                        return False, f'descriptor-commit-error:{str(exc)[:80]}'
+                else:
+                    # SQLite: single shared `self._lock` prevents any concurrent reader/writer/erasure interleaving;
+                    # P1-10: verify job + version + descriptor first, commit `derived_cache` FIRST (before
+                    # updating `preview_descriptors` to `completed`), then update `preview_descriptors` & `preview_jobs`!
+                    jrow = self.derived._conn.execute(
+                        'SELECT state, lease_until FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
+                        (tenant_id, job_id),
+                    ).fetchone()
+                    if jrow is None or str(jrow['state']) in ('cancelled', 'revoked', 'completed', 'failed'):
+                        return False, 'job-cancelled-or-missing'
+                    if float(jrow['lease_until'] or 0.0) > 0.0 and float(jrow['lease_until']) <= now_ts:
+                        return False, 'job-lease-expired'
+                    svrow = self._db.execute(
+                        'SELECT version_token, seq, source_epoch FROM source_versions WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
+                        (tenant_id, scope_id, src_key),
+                    ).fetchone()
+                    if (
+                        svrow is None
+                        or str(svrow['version_token']) != source_version
+                        or int(svrow['seq']) != int(snap_seq)
+                        or (expected_epoch > 0 and int(svrow['source_epoch']) != int(expected_epoch))
+                    ):
+                        return False, 'stale-or-epoch-changed'
+                    drow = self._db.execute(
+                        'SELECT invalidated FROM preview_descriptors WHERE descriptor_id = ? AND tenant_id = ?',
+                        (descriptor_id, tenant_id),
+                    ).fetchone()
+                    if drow is None or int(drow['invalidated']) != 0:
+                        return False, 'descriptor-unavailable-or-invalidated'
+                    try:
+                        if store_derived:
+                            stored = self.derived.put_derived_payload(
+                                cache_key=cache_key,
+                                tenant_id=tenant_id,
+                                scope_id=scope_id,
+                                generation=generation,
+                                source_key=src_key,
+                                source_version_token=source_version,
+                                payload=conv_res,
+                            )
+                            if not stored:
+                                return False, 'derived-cache-commit-rejected'
+                    except Exception as exc:
+                        return False, f'derived-cache-commit-error:{str(exc)[:80]}'
+                    try:
+                        with self._db:
+                            dcur = self._db.execute(
+                                'UPDATE preview_descriptors SET descriptor_sealed = ? WHERE descriptor_id = ? AND tenant_id = ? AND invalidated = 0',
+                                (desc_sealed, descriptor_id, tenant_id),
+                            )
+                        if dcur.rowcount != 1:
+                            if store_derived:
+                                try:
+                                    with self.derived._conn:
+                                        self.derived._conn.execute(
+                                            'UPDATE derived_cache SET invalidated = 1 WHERE cache_key = ?',
+                                            (cache_key,),
+                                        )
+                                except Exception:
+                                    pass
+                            return False, 'descriptor-unavailable-or-invalidated'
+                        with self.derived._conn:
+                            jcur = self.derived._conn.execute(
+                                """
+                                UPDATE preview_jobs SET state = ?, error_code = ?, updated_at = ?
+                                WHERE tenant_id = ? AND job_id = ? AND state NOT IN ('cancelled', 'revoked')
+                                """,
+                                (target_job_state, job_error, now_ts, tenant_id, job_id),
+                            )
+                            if jcur.rowcount != 1:
+                                raise RuntimeError('job-cancelled-or-missing')
+                        return True, ''
+                    except Exception as exc:
+                        return False, f'descriptor-commit-error:{str(exc)[:80]}'
+
+        def _worker_run() -> None:
+            try:
+                with self._track_plaintext_work(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=generation,
+                    kind='async_job',
+                    job_id=job_id,
+                ) as job_ctx:
+                    cancel_ev: threading.Event = job_ctx['cancel_event']
+                    # Phase 1: Re-authorize BEFORE worker dispatch!
+                    ok_dispatch, deny_reason = _reauthorize_async_job(cancel_ev)
+                    if not ok_dispatch:
+                        if deny_reason != 'service-closed':
+                            try:
+                                self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_reason)
+                            except sqlite3.ProgrammingError:
+                                pass
+                        return
+                    try:
+                        self.derived.update_job_state(tenant_id, job_id, 'running', lease_until=time.time() + 120.0)
+                    except sqlite3.ProgrammingError:
+                        return
+
+                    fmt = str(job_spec['fmt'])
+                    conv_res: Dict[str, Any] = {'ok': False, 'error': 'conversion-failed'}
+                    new_pdf_obj_id: Optional[str] = None
+                    new_pdf_sha: Optional[str] = None
+
+                    try:
+                        if mode == 'streamed_probe':
+                            ptmp = Path(tempfile.mkdtemp(prefix='veronica_async_probe_'))
+                            os.chmod(ptmp, 0o700)
+                            job_ctx['register_temp_dir'](ptmp)
+                            try:
+                                tmp_src = ptmp / f'input.{fmt}'
+                                self.derived.stream_verified_to_file(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                                    object_id=str(job_spec['chunk_object_id']), dest_path=tmp_src,
+                                    max_bytes=int(job_spec['max_file_bytes']),
+                                )
+                                # P1-9: Re-authorize IMMEDIATELY BEFORE worker dispatch!
+                                ok_pre_probe, deny_pre_probe = _reauthorize_async_job(cancel_ev)
+                                if not ok_pre_probe:
+                                    if deny_pre_probe != 'service-closed':
+                                        self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_pre_probe)
+                                    return
+                                if isinstance(self.worker, RemotePreviewWorkerClient):
+                                    conv_res = self.worker.probe_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                        filename=str(job_spec['filename']), file_path=tmp_src, detected_format=fmt,
+                                        input_sha256=str(job_spec['raw_sha256']),
+                                    )
+                                else:
+                                    conv_res = self.worker.probe_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                        filename=str(job_spec['filename']), file_path=tmp_src, detected_format=fmt,
+                                    )
+                                if conv_res.get('ok') and fmt == 'pdf' and int(conv_res.get('page_count') or 0) > 0:
+                                    new_pdf_obj_id = str(job_spec['chunk_object_id'])
+                                    new_pdf_sha = str(job_spec['raw_sha256'])
+                                    conv_res['render_pdf_object_id'] = new_pdf_obj_id
+                                    conv_res['render_pdf_sha256'] = new_pdf_sha
+                            finally:
+                                job_ctx['cleanup_temp_dir'](ptmp)
+                        elif mode == 'streamed_office_pdf':
+                            otmp = Path(tempfile.mkdtemp(prefix='veronica_async_lo2pdf_'))
+                            os.chmod(otmp, 0o700)
+                            job_ctx['register_temp_dir'](otmp)
+                            try:
+                                tmp_office = otmp / f'input.{fmt}'
+                                tmp_pdf = otmp / 'normalized.pdf'
+                                self.derived.stream_verified_to_file(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                                    object_id=str(job_spec['chunk_object_id']), dest_path=tmp_office,
+                                    max_bytes=int(job_spec['max_file_bytes']),
+                                )
+                                # P1-9: Re-authorize IMMEDIATELY BEFORE first worker dispatch (Office -> PDF)!
+                                ok_pre_conv, deny_pre_conv = _reauthorize_async_job(cancel_ev)
+                                if not ok_pre_conv:
+                                    if deny_pre_conv != 'service-closed':
+                                        self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_pre_conv)
+                                    return
+                                if isinstance(self.worker, RemotePreviewWorkerClient):
+                                    conv_ok, _, conv_err = self.worker.convert_to_pdf_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                        detected_format=fmt, input_sha256=str(job_spec['raw_sha256']),
+                                        src_path=tmp_office, dest_pdf=tmp_pdf,
+                                    )
+                                else:
+                                    conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
+                                        tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                        src_path=tmp_office, ext=fmt, dest_pdf=tmp_pdf,
+                                    )
+                                if not conv_ok or not tmp_pdf.is_file():
+                                    conv_res = {'ok': False, 'error': conv_err or 'libreoffice-unavailable'}
+                                else:
+                                    pdf_scanner = StreamingContentScanner('pdf', subject=f"{job_spec.get('subject_tag', '')}|converted-pdf")
+
+                                    def _pdf_chunks() -> Iterator[bytes]:
+                                        with open(tmp_pdf, 'rb') as fp:
+                                            while True:
+                                                b = fp.read(256 * 1024)
+                                                if not b:
+                                                    break
+                                                yield b
+
+                                    pdf_size = int(os.path.getsize(tmp_pdf))
+
+                                    def _fin_pdf(actual_len: int, _sha: str) -> Dict[str, Any]:
+                                        so, sr, cl, _ = pdf_scanner.finalize(expected_bytes=actual_len)
+                                        return {'scan_outcome': so, 'scan_reason': sr, 'closure_digest': cl}
+
+                                    pdf_obj = self.derived.put_chunked_stream(
+                                        tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                                        object_key=f'{src_key}:normalized_pdf',
+                                        chunks=_pdf_chunks(), max_bytes=int(job_spec['max_file_bytes']),
+                                        expected_total_bytes=pdf_size,
+                                        metadata={'format': 'pdf', 'mime_type': 'application/pdf', 'source_version': source_version},
+                                        on_chunk_plaintext=pdf_scanner.feed,
+                                        finalize_check=_fin_pdf,
+                                    )
+                                    new_pdf_obj_id = str(pdf_obj['object_id'])
+                                    new_pdf_sha = str(pdf_obj['total_sha256'])
+                                    if str(pdf_obj['metadata'].get('scan_outcome') or 'unresolved') == 'failed':
+                                        self.derived.invalidate_object_id(
+                                            tenant_id=tenant_id, scope_id=scope_id, generation=generation, object_id=new_pdf_obj_id
+                                        )
+                                        new_pdf_obj_id = None
+                                        conv_res = {'ok': False, 'error': 'converted-pdf-bp03r3-failed'}
+                                    else:
+                                        # P1-9: Re-authorize IMMEDIATELY BEFORE second worker dispatch (PDF probe_file)!
+                                        ok_pre_probe2, deny_pre_probe2 = _reauthorize_async_job(cancel_ev)
+                                        if not ok_pre_probe2:
+                                            self.derived.invalidate_object_id(
+                                                tenant_id=tenant_id, scope_id=scope_id, generation=generation, object_id=new_pdf_obj_id
+                                            )
+                                            new_pdf_obj_id = None
+                                            if deny_pre_probe2 != 'service-closed':
+                                                self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_pre_probe2)
+                                            return
+                                        if isinstance(self.worker, RemotePreviewWorkerClient):
+                                            probe_res = self.worker.probe_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
+                                                filename=f"{job_spec['filename']}.pdf", file_path=tmp_pdf, detected_format='pdf',
+                                                input_sha256=new_pdf_sha,
+                                            )
+                                        else:
+                                            probe_res = self.worker.probe_file(
+                                                tenant_id=tenant_id, job_id=job_id, attempt=1,
+                                                filename=f"{job_spec['filename']}.pdf", file_path=tmp_pdf, detected_format='pdf',
+                                            )
+                                        if probe_res.get('ok') and int(probe_res.get('page_count') or 0) > 0:
+                                            probe_res['render_pdf_object_id'] = new_pdf_obj_id
+                                            probe_res['render_pdf_sha256'] = new_pdf_sha
+                                            probe_res['converter_id'] = 'isolated-libreoffice-windowed'
+                                            conv_res = probe_res
+                                        else:
+                                            conv_res = {'ok': False, 'error': str(probe_res.get('error') or 'office-pdf-probe-failed')}
+                            finally:
+                                job_ctx['cleanup_temp_dir'](otmp)
+                        else:
+                            # P1-9: Re-authorize IMMEDIATELY BEFORE inline worker dispatch!
+                            ok_pre_inline, deny_pre_inline = _reauthorize_async_job(cancel_ev)
+                            if not ok_pre_inline:
+                                if deny_pre_inline != 'service-closed':
+                                    self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_pre_inline)
+                                return
+                            conv_res = self.worker.probe_and_convert(
+                                tenant_id=tenant_id,
+                                session_id=str(job_spec['session_id']),
+                                job_id=job_id,
+                                attempt=1,
+                                source_version=source_version,
+                                policy_version=policy_ver,
+                                filename=str(job_spec['filename']),
+                                data=bytes(job_spec['raw']),
+                                detected_format=fmt,
+                                max_pages=int(job_spec['max_pages']),
+                            )
+                    except Exception as exc:
+                        if new_pdf_obj_id and mode == 'streamed_office_pdf':
+                            try:
+                                self.derived.invalidate_object_id(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=generation, object_id=new_pdf_obj_id
+                                )
+                            except Exception:
+                                pass
+                        err_code = str(exc)[:120]
+                        if (
+                            fmt in OFFICE_FORMATS
+                            and office_cfg is not None
+                            and office_cfg.provider == 'raster_worker'
+                            and office_cfg.fallback_policy == 'fail_closed'
+                        ):
+                            ok_fc, fc_err = _commit_async_terminal_state(
+                                cancel_event=cancel_ev,
+                                store_derived=False,
+                                conv_res={},
+                                target_job_state='failed',
+                                job_error=err_code,
+                                fail_closed_reason='office-raster-worker-unavailable-fail-closed',
+                            )
+                            if not ok_fc and fc_err != 'service-closed':
+                                try:
+                                    self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=err_code)
+                                except Exception:
+                                    pass
+                        else:
+                            try:
+                                self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=err_code)
+                            except Exception:
+                                pass
+                        return
+
+                    # Phase 2: Atomic commit (re-auth + derived_cache + descriptor update + job terminal state)
+                    if not conv_res.get('ok'):
+                        if new_pdf_obj_id and mode == 'streamed_office_pdf':
+                            try:
+                                self.derived.invalidate_object_id(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=generation, object_id=new_pdf_obj_id
+                                )
+                            except Exception:
+                                pass
+                        err_code = str(conv_res.get('error') or 'conversion-failed')[:120]
+                        is_office_fc = (
+                            fmt in OFFICE_FORMATS
+                            and office_cfg is not None
+                            and office_cfg.provider == 'raster_worker'
+                            and office_cfg.fallback_policy == 'fail_closed'
+                        )
+                        if is_office_fc:
+                            ok_fc, fc_err = _commit_async_terminal_state(
+                                cancel_event=cancel_ev,
+                                store_derived=False,
+                                conv_res={},
+                                target_job_state='failed',
+                                job_error=err_code,
+                                fail_closed_reason='office-raster-worker-unavailable-fail-closed',
+                            )
+                            if not ok_fc and fc_err != 'service-closed':
+                                term_state = 'revoked' if fc_err in (
+                                    'session-erased', 'stale-or-epoch-changed', 'job-cancelled-or-missing',
+                                    'descriptor-unavailable-or-invalidated', 'policy-changed',
+                                    'storage-connection-changed', 'delivery-no-longer-active',
+                                ) or fc_err.startswith('auth-revoked:') else 'failed'
+                                try:
+                                    self.derived.update_job_state(tenant_id, job_id, term_state, error_code=err_code)
+                                except Exception:
+                                    pass
+                        else:
+                            ok_c, c_deny = _reauthorize_async_job(cancel_ev)
+                            if not ok_c:
+                                if c_deny != 'service-closed':
+                                    try:
+                                        self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=c_deny)
+                                    except Exception:
+                                        pass
+                            else:
+                                try:
+                                    self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=err_code)
+                                except Exception:
+                                    pass
+                        return
+
+                    eff_cap_mode = str(conv_res.get('capability_mode') or descriptor_doc.get('capability_mode') or 'minimal_local')
+                    fail_closed_reason: Optional[str] = None
+                    if (
+                        fmt in OFFICE_FORMATS
+                        and office_cfg is not None
+                        and office_cfg.provider == 'raster_worker'
+                        and office_cfg.fallback_policy == 'fail_closed'
+                        and eff_cap_mode == 'minimal_local'
+                    ):
+                        fail_closed_reason = 'office-raster-worker-unavailable-fail-closed'
+
+                    ok_commit, commit_err = _commit_async_terminal_state(
+                        cancel_event=cancel_ev,
+                        store_derived=True,
+                        conv_res=conv_res,
+                        target_job_state='completed',
+                        job_error=None,
+                        render_pdf_obj_id=new_pdf_obj_id,
+                        render_pdf_sha=new_pdf_sha,
+                        fail_closed_reason=fail_closed_reason,
+                    )
+                    if not ok_commit:
+                        if new_pdf_obj_id and mode == 'streamed_office_pdf':
+                            try:
+                                self.derived.invalidate_object_id(
+                                    tenant_id=tenant_id, scope_id=scope_id, generation=generation, object_id=new_pdf_obj_id
+                                )
+                            except Exception:
+                                pass
+                        if commit_err != 'service-closed':
+                            # P1-10: NEVER report `completed` on derived_cache or descriptor commit failure —
+                            # transition BOTH job AND descriptor cleanly to `failed`/`revoked`!
+                            is_commit_fail = commit_err.startswith((
+                                'derived-cache-commit-error:',
+                                'derived-cache-commit-rejected',
+                                'descriptor-seal-failed:',
+                                'descriptor-commit-error:',
+                            ))
+                            term_state = 'failed' if is_commit_fail else 'revoked'
+                            is_office_fc_err = (
+                                fmt in OFFICE_FORMATS
+                                and office_cfg is not None
+                                and office_cfg.provider == 'raster_worker'
+                                and office_cfg.fallback_policy == 'fail_closed'
+                            )
+                            synced, _ = _commit_async_terminal_state(
+                                cancel_event=cancel_ev,
+                                store_derived=False,
+                                conv_res={},
+                                target_job_state=term_state,
+                                job_error=commit_err[:120],
+                                fail_closed_reason='office-raster-worker-unavailable-fail-closed' if (is_commit_fail and is_office_fc_err) else None,
+                            )
+                            if not synced:
+                                try:
+                                    self.derived.update_job_state(tenant_id, job_id, term_state, error_code=commit_err[:120])
+                                except Exception:
+                                    pass
+            finally:
+                if owns_async_sem:
+                    self._async_job_sem.release()
+
+        try:
+            self._async_executor.submit(_worker_run)
+        except Exception:
+            if owns_async_sem:
+                self._async_job_sem.release()
+            try:
+                self.derived.update_job_state(tenant_id, job_id, 'failed', error_code='async-executor-unavailable')
+            except Exception:
+                pass
+            raise
 
     def _propagate_worker_cancel(self, tenant_id: str, job_ids: Sequence[str]) -> None:
         cancel_fn = getattr(self.worker, 'cancel_job', None)
@@ -2386,74 +4077,91 @@ class PreviewService:
             import tempfile as _tf
             job_id = 'pwin_' + uuid4().hex
             rendered_pages: List[Tuple[int, bytes, Dict[str, Any]]] = []
-            if isinstance(self.worker, RemotePreviewWorkerClient):
-                stage_key = (tenant_id, scope_id, pdf_sha256)
-                stage_info = self._worker_stages.get(stage_key)
-                stage_id = str(stage_info['stage_id']) if (stage_info and time.time() < float(stage_info.get('expires_at', 0)) - 10) else None
-                tried_stage = bool(stage_id)
-                if stage_id:
+            with self._track_plaintext_work(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=generation,
+                kind='window_render',
+                job_id=job_id,
+            ) as win_ctx:
+                if isinstance(self.worker, RemotePreviewWorkerClient):
+                    stage_key = (tenant_id, scope_id, pdf_sha256)
+                    stage_info = self._worker_stages.get(stage_key)
+                    stage_id = str(stage_info['stage_id']) if (stage_info and time.time() < float(stage_info.get('expires_at', 0)) - 10) else None
+                    tried_stage = bool(stage_id)
+                    if stage_id:
+                        try:
+                            _, rendered_pages = self.worker.render_pdf_window(
+                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                policy_version=policy_version, input_sha256=pdf_sha256,
+                                page_start=w_start, page_end=w_end, dpi=dpi, stage_id=stage_id,
+                            )
+                        except FileNotFoundError:
+                            self._worker_stages.pop(stage_key, None)
+                            stage_id = None
+                    if not stage_id and (not tried_stage or not rendered_pages):
+                        wtmp = Path(_tf.mkdtemp(prefix='veronica_ctrl_win_'))
+                        os.chmod(wtmp, 0o700)
+                        win_ctx['register_temp_dir'](wtmp)
+                        try:
+                            tmp_pdf = wtmp / 'doc.pdf'
+                            self.derived.stream_verified_to_file(
+                                tenant_id=tenant_id, scope_id=scope_id, generation=generation,
+                                object_id=pdf_object_id, dest_path=tmp_pdf,
+                            )
+                            try:
+                                stg = self.worker.stage_pdf_stream(
+                                    tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                    policy_version=policy_version, input_sha256=pdf_sha256, file_path=tmp_pdf,
+                                    session_generation=generation,
+                                )
+                                if not self.keys.is_erased(tenant_id, scope_id, generation):
+                                    self._worker_stages[stage_key] = stg
+                                    stage_id = str(stg['stage_id'])
+                                else:
+                                    stage_id = None
+                            except Exception:
+                                stage_id = None
+                            try:
+                                _, rendered_pages = self.worker.render_pdf_window(
+                                    tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                    policy_version=policy_version, input_sha256=pdf_sha256,
+                                    page_start=w_start, page_end=w_end, dpi=dpi,
+                                    pdf_path=None if stage_id else tmp_pdf,
+                                    stage_id=stage_id,
+                                )
+                            except FileNotFoundError:
+                                # LB routed render to a peer replica without the newly staged file: fall back once to direct upload (P1-11)
+                                self._worker_stages.pop(stage_key, None)
+                                _, rendered_pages = self.worker.render_pdf_window(
+                                    tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
+                                    policy_version=policy_version, input_sha256=pdf_sha256,
+                                    page_start=w_start, page_end=w_end, dpi=dpi,
+                                    pdf_path=tmp_pdf,
+                                    stage_id=None,
+                                )
+                        finally:
+                            win_ctx['cleanup_temp_dir'](wtmp)
+                elif hasattr(self.worker, 'render_pdf_window_from_file'):
+                    wtmp = Path(_tf.mkdtemp(prefix='veronica_ctrl_win_'))
+                    os.chmod(wtmp, 0o700)
+                    win_ctx['register_temp_dir'](wtmp)
                     try:
-                        _, rendered_pages = self.worker.render_pdf_window(
-                            tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
-                            policy_version=policy_version, input_sha256=pdf_sha256,
-                            page_start=w_start, page_end=w_end, dpi=dpi, stage_id=stage_id,
-                        )
-                    except FileNotFoundError:
-                        self._worker_stages.pop(stage_key, None)
-                        stage_id = None
-                if not stage_id and (not tried_stage or not rendered_pages):
-                    with _tf.TemporaryDirectory(prefix='veronica_ctrl_win_') as wtmp:
-                        tmp_pdf = Path(wtmp) / 'doc.pdf'
+                        tmp_pdf = wtmp / 'doc.pdf'
                         self.derived.stream_verified_to_file(
                             tenant_id=tenant_id, scope_id=scope_id, generation=generation,
                             object_id=pdf_object_id, dest_path=tmp_pdf,
                         )
-                        try:
-                            stg = self.worker.stage_pdf_stream(
-                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
-                                policy_version=policy_version, input_sha256=pdf_sha256, file_path=tmp_pdf,
-                                session_generation=generation,
-                            )
-                            if not self.keys.is_erased(tenant_id, scope_id, generation):
-                                self._worker_stages[stage_key] = stg
-                                stage_id = str(stg['stage_id'])
-                            else:
-                                stage_id = None
-                        except Exception:
-                            stage_id = None
-                        try:
-                            _, rendered_pages = self.worker.render_pdf_window(
-                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
-                                policy_version=policy_version, input_sha256=pdf_sha256,
-                                page_start=w_start, page_end=w_end, dpi=dpi,
-                                pdf_path=None if stage_id else tmp_pdf,
-                                stage_id=stage_id,
-                            )
-                        except FileNotFoundError:
-                            # LB routed render to a peer replica without the newly staged file: fall back once to direct upload (P1-11)
-                            self._worker_stages.pop(stage_key, None)
-                            _, rendered_pages = self.worker.render_pdf_window(
-                                tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
-                                policy_version=policy_version, input_sha256=pdf_sha256,
-                                page_start=w_start, page_end=w_end, dpi=dpi,
-                                pdf_path=tmp_pdf,
-                                stage_id=None,
-                            )
-            elif hasattr(self.worker, 'render_pdf_window_from_file'):
-                with _tf.TemporaryDirectory(prefix='veronica_ctrl_win_') as wtmp:
-                    tmp_pdf = Path(wtmp) / 'doc.pdf'
-                    self.derived.stream_verified_to_file(
-                        tenant_id=tenant_id, scope_id=scope_id, generation=generation,
-                        object_id=pdf_object_id, dest_path=tmp_pdf,
-                    )
-                    ok, rendered_pages, err = self.worker.render_pdf_window_from_file(
-                        tenant_id=tenant_id, job_id=job_id, attempt=1, pdf_path=tmp_pdf,
-                        page_start=w_start, page_end=w_end, dpi=dpi,
-                    )
-                    if not ok:
-                        raise RuntimeError(err or 'window-render-failed')
-            else:
-                return None
+                        ok, rendered_pages, err = self.worker.render_pdf_window_from_file(
+                            tenant_id=tenant_id, job_id=job_id, attempt=1, pdf_path=tmp_pdf,
+                            page_start=w_start, page_end=w_end, dpi=dpi,
+                        )
+                        if not ok:
+                            raise RuntimeError(err or 'window-render-failed')
+                    finally:
+                        win_ctx['cleanup_temp_dir'](wtmp)
+                else:
+                    return None
 
             for pno, png_bytes, pmeta in rendered_pages:
                 if not validate_png_bytes(png_bytes):
@@ -2939,8 +4647,10 @@ class PreviewService:
         return count
 
     def _invalidate_source_state(self, tenant_id: str, scope_id: str, source_key: str, *, new_version_token: str) -> None:
-        # Advance persistent source_versions FIRST so any concurrent stale writer fails its version check (P1-05)
-        self._record_source_version(tenant_id, scope_id, source_key, new_version_token)
+        # Atomically bump monotonic source_epoch + seq FIRST so concurrent readers/writers fail their fence (P0-A4/P0-A5)
+        self._record_source_version_fenced(
+            tenant_id, scope_id, source_key, new_version_token, bump_epoch=True
+        )
         self._revoke_source_leases(tenant_id, scope_id, source_key)
         cancelled_jobs = self.derived.cancel_for_source(tenant_id, scope_id, source_key)
         if cancelled_jobs:
@@ -3356,6 +5066,20 @@ class PreviewService:
                     except StorageConflictError as exc:
                         raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
                     new_version_token = str(w_res['version_token'])
+                    target_source_obj = PreviewSource(
+                        kind='object_storage',
+                        tenant_id=target_source_obj.tenant_id,
+                        connection_id=target_source_obj.connection_id,
+                        bucket=w_res.get('bucket') or target_source_obj.bucket,
+                        object_key=w_res.get('object_key') or target_source_obj.object_key,
+                        version_id=None,
+                    )
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
+                    )
                 elif target_source_obj.kind == 'cloud_fs':
                     if target_source_obj.tenant_id != tenant_id:
                         raise PreviewForbiddenError('storage-cross-tenant-forbidden')
@@ -3367,6 +5091,12 @@ class PreviewService:
                     except StorageConflictError as exc:
                         raise PreviewPreconditionFailedError(exc.code, status_code=exc.status_code) from exc
                     new_version_token = str(w_res['version_token'])
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
+                    )
                 elif target_source_obj.kind == 'sandbox_file':
                     if self._sandbox_writer is None:
                         raise PreviewForbiddenError('sandbox-writer-unavailable')
@@ -3391,6 +5121,12 @@ class PreviewService:
                     )
                     new_version_token = str(
                         w_res.get('version_token') or f'sbx:{hashlib.sha256(data).hexdigest()[:32]}:{len(data)}'
+                    )
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
                     )
                 else:
                     raise PreviewContractError('preview-save-as-copy-invalid-target-kind')
@@ -3533,6 +5269,8 @@ class PreviewService:
             descriptor_id=descriptor_id,
             action='read',
         )
+        if doc.get('_office_fail_closed_pending') or doc.get('_office_fail_closed_blocked'):
+            raise PreviewForbiddenError('office-fail-closed-edit-blocked')
         patch_cap = doc.get('office_patch')
         if not isinstance(patch_cap, Mapping):
             raise PreviewForbiddenError('office-native-patch-not-enabled')
@@ -3635,6 +5373,8 @@ class PreviewService:
                     return {**json.loads(i_row['receipt_json']), 'idempotent_replay': True}
             raise
 
+        if doc.get('_office_fail_closed_pending') or doc.get('_office_fail_closed_blocked'):
+            raise PreviewForbiddenError('office-fail-closed-edit-blocked')
         patch_cap = doc.get('office_patch')
         if not isinstance(patch_cap, Mapping):
             raise PreviewForbiddenError('office-native-patch-not-enabled')
@@ -3744,7 +5484,9 @@ class PreviewService:
         edit_cap = doc.get('edit_capability') or {}
         patch_cap = doc.get('office_patch') if isinstance(doc.get('office_patch'), Mapping) else None
 
-        # P1-02: Enforce descriptor-issued truncation, immutability, edit_mode & save_modes!
+        # P1-02 & P1-11: Enforce fail-closed state, truncation, immutability, edit_mode & save_modes!
+        if doc.get('_office_fail_closed_pending') or doc.get('_office_fail_closed_blocked'):
+            raise PreviewForbiddenError('office-fail-closed-edit-blocked')
         if source.kind == 'delivery_revision' and save_mode == 'in_place_overwrite':
             raise PreviewMethodNotAllowedError('preview-immutable-delivery-cannot-overwrite-in-place')
         if save_mode == 'save_as_new_revision' and source.kind != 'delivery_revision':
@@ -3955,6 +5697,12 @@ class PreviewService:
                     new_version_token = str(
                         w_res.get('version_token') or f'sbx:{hashlib.sha256(raw_bytes).hexdigest()[:32]}:{len(raw_bytes)}'
                     )
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
+                    )
                 elif source.kind == 'cloud_fs':
                     conn = self.governance.get_connection(tenant_id, source.connection_id or '')
                     parent = str(PurePosixPath(source.relative_path or '').parent)
@@ -3966,6 +5714,12 @@ class PreviewService:
                         conn, target_source_obj, raw_bytes, expected_version_token=None, create_only=True, content_type=new_det.mime_type
                     )
                     new_version_token = str(w_res['version_token'])
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
+                    )
                 elif source.kind == 'object_storage':
                     conn = self.governance.get_connection(tenant_id, source.connection_id or '')
                     parent = str(PurePosixPath(source.object_key or '').parent)
@@ -3981,6 +5735,20 @@ class PreviewService:
                         conn, target_source_obj, raw_bytes, expected_version_token=None, create_only=True, content_type=new_det.mime_type
                     )
                     new_version_token = str(w_res['version_token'])
+                    target_source_obj = PreviewSource(
+                        kind='object_storage',
+                        tenant_id=source.tenant_id,
+                        connection_id=source.connection_id,
+                        bucket=w_res.get('bucket') or source.bucket,
+                        object_key=w_res.get('object_key') or key,
+                        version_id=None,
+                    )
+                    self._invalidate_source_state(
+                        tenant_id,
+                        _scope_id_for_source(target_source_obj, principal_id),
+                        _source_key(target_source_obj),
+                        new_version_token=new_version_token,
+                    )
                 else:
                     raise PreviewContractError('office-save-as-copy-unsupported-source')
         except (

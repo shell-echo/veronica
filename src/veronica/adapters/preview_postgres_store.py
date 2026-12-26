@@ -183,6 +183,16 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        temp_path TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS chunked_objects (
         object_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,
@@ -255,6 +265,24 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     )
     """,
     """
+    CREATE TABLE IF NOT EXISTS source_ingest_cache (
+        tenant_id TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        source_key TEXT NOT NULL,
+        content_key TEXT NOT NULL,
+        validation_profile TEXT NOT NULL,
+        object_id TEXT NOT NULL,
+        payload_sealed BYTEA NOT NULL,
+        source_epoch INTEGER NOT NULL DEFAULT 1,
+        invalidated INTEGER NOT NULL DEFAULT 0,
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, scope_id, generation, source_key, content_key, validation_profile)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_ingest_cache_scope_source ON source_ingest_cache (tenant_id, scope_id, source_key)',
+    """
     CREATE TABLE IF NOT EXISTS preview_jobs (
         job_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,
@@ -270,11 +298,17 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         error_code TEXT,
         capability_mode TEXT NOT NULL,
         attempt_status TEXT NOT NULL DEFAULT '',
+        lease_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+        source_epoch INTEGER NOT NULL DEFAULT 0,
+        policy_fingerprint TEXT NOT NULL DEFAULT '',
         created_at DOUBLE PRECISION NOT NULL,
         updated_at DOUBLE PRECISION NOT NULL
     )
     """,
     "ALTER TABLE preview_jobs ADD COLUMN IF NOT EXISTS attempt_status TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE preview_jobs ADD COLUMN IF NOT EXISTS lease_until DOUBLE PRECISION NOT NULL DEFAULT 0',
+    'ALTER TABLE preview_jobs ADD COLUMN IF NOT EXISTS source_epoch INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE preview_jobs ADD COLUMN IF NOT EXISTS policy_fingerprint TEXT NOT NULL DEFAULT ''",
     'CREATE INDEX IF NOT EXISTS idx_chunked_scope ON chunked_objects (tenant_id, scope_id, generation)',
     'CREATE INDEX IF NOT EXISTS idx_derived_scope ON derived_cache (tenant_id, scope_id, source_key)',
     """
@@ -305,10 +339,12 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         source_key TEXT NOT NULL,
         version_token TEXT NOT NULL,
         seq INTEGER NOT NULL DEFAULT 1,
+        source_epoch INTEGER NOT NULL DEFAULT 1,
         updated_at DOUBLE PRECISION NOT NULL,
         PRIMARY KEY (tenant_id, scope_id, source_key)
     )
     """,
+    'ALTER TABLE source_versions ADD COLUMN IF NOT EXISTS source_epoch INTEGER NOT NULL DEFAULT 1',
     """
     CREATE TABLE IF NOT EXISTS edit_idempotency (
         tenant_id TEXT NOT NULL,

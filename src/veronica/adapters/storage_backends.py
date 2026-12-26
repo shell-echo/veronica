@@ -448,13 +448,28 @@ class ObjectStorageAdapter:
             chunk_size=256 * 1024,
         )
 
-    def read_snapshot(
+    @staticmethod
+    def _parse_etag_header(raw_header: Optional[str]) -> Tuple[Optional[str], bool]:
+        """Return `(strong_etag_unquoted, is_weak)`. Weak `W/` ETags are NEVER eligible for caching or `If-Match`."""
+        raw = str(raw_header or '').strip()
+        if not raw:
+            return None, False
+        if raw.startswith(('W/', 'w/')):
+            return None, True
+        cleaned = raw.strip('"').strip()
+        if not cleaned or '\r' in cleaned or '\n' in cleaned or '"' in cleaned:
+            return None, True
+        return cleaned, False
+
+    def stat_object(
         self,
         conn: StorageConnectionSpec,
         source: PreviewSource,
-        *,
-        max_bytes: int,
-    ) -> SourceSnapshot:
+    ) -> Dict[str, Any]:
+        """Issue a SigV4/Bearer `HEAD` via `PinnedEgressHttpClient` to inspect metadata without body transfer.
+
+        Rejects weak `W/` ETags for caching/pinning (`etag` is returned as `None` when weak).
+        """
         if source.kind != 'object_storage':
             raise PreviewContractError('storage-source-kind-mismatch')
         if not conn.can_read():
@@ -470,14 +485,137 @@ class ObjectStorageAdapter:
         elif source.version_id:
             query_items.append(('versionId', source.version_id))
 
+        with self._signed_request_stream(conn, 'HEAD', bucket, key, query_items=query_items) as (status, resp_headers, _):
+            if status == 404:
+                raise StorageNotFoundError('storage-object-not-found')
+            if status in (401, 403):
+                raise PermissionError('storage-upstream-forbidden')
+            if status in (405, 501):
+                return {
+                    'supported': False,
+                    'bucket': bucket,
+                    'object_key': key,
+                    'etag': None,
+                    'is_weak_etag': False,
+                    'version_id': source.version_id,
+                    'generation': None,
+                    'content_length': None,
+                    'content_type': None,
+                    'checksum_sha256': None,
+                    'version_token': '',
+                }
+            if status != 200:
+                raise RuntimeError(f'storage-stat-http-{status}')
+
+            strong_etag, is_weak = self._parse_etag_header(resp_headers.get('etag'))
+            raw_cl = (resp_headers.get('content-length') or '').strip()
+            content_length = int(raw_cl) if raw_cl.isdigit() else None
+            raw_gen = (resp_headers.get('x-goog-generation') or '').strip() or None
+            # P1-8: Never silently substitute requested source.version_id when HEAD omits x-amz-version-id
+            resp_vid = (resp_headers.get('x-amz-version-id') or '').strip()
+            if resp_vid == 'null':
+                resp_vid = ''
+            if conn.provider == 'gcs':
+                if source.version_id and raw_gen != source.version_id:
+                    raise ValueError('source_changed')
+            elif source.version_id and resp_vid != source.version_id:
+                raise ValueError('source_changed')
+            raw_vid = resp_vid or None
+            content_type = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
+            checksum_sha256 = (resp_headers.get('x-amz-checksum-sha256') or '').strip() or None
+
+            if conn.provider == 'gcs' and raw_gen:
+                version_token = f'gcsgen:{raw_gen}'
+            elif strong_etag:
+                version_token = f'etag:{strong_etag}'
+            elif raw_vid:
+                version_token = f'vid:{raw_vid}'
+            else:
+                version_token = ''
+
+            return {
+                'supported': True,
+                'bucket': bucket,
+                'object_key': key,
+                'etag': strong_etag,
+                'is_weak_etag': is_weak,
+                'version_id': raw_vid,
+                'generation': raw_gen,
+                'content_length': content_length,
+                'content_type': content_type,
+                'checksum_sha256': checksum_sha256,
+                'version_token': version_token,
+            }
+
+    def read_snapshot(
+        self,
+        conn: StorageConnectionSpec,
+        source: PreviewSource,
+        *,
+        max_bytes: int,
+        pinned_stat: Optional[Mapping[str, Any]] = None,
+    ) -> SourceSnapshot:
+        if source.kind != 'object_storage':
+            raise PreviewContractError('storage-source-kind-mismatch')
+        if not conn.can_read():
+            raise PermissionError('storage-connection-read-forbidden')
+        bucket, key = self._select_bucket_and_key(
+            conn, bucket=source.bucket, object_key=source.object_key or '', allow_empty_key=False
+        )
+        query_items: List[Tuple[str, str]] = []
+        extra_headers: Dict[str, str] = {}
+        pinned_etag: Optional[str] = None
+        pinned_vid: Optional[str] = None
+        pinned_gen: Optional[str] = None
+        pinned_len: Optional[int] = None
+        if isinstance(pinned_stat, Mapping) and pinned_stat.get('supported', True):
+            raw_pe = pinned_stat.get('etag')
+            if isinstance(raw_pe, str) and raw_pe.strip() and not pinned_stat.get('is_weak_etag'):
+                pinned_etag = raw_pe.strip().strip('"')
+            raw_pv = pinned_stat.get('version_id')
+            if isinstance(raw_pv, str) and raw_pv.strip() and raw_pv.strip() != 'null':
+                pinned_vid = raw_pv.strip()
+            raw_pg = pinned_stat.get('generation')
+            if isinstance(raw_pg, str) and raw_pg.strip():
+                pinned_gen = raw_pg.strip()
+            if pinned_stat.get('content_length') is not None:
+                pinned_len = int(pinned_stat['content_length'])
+
+        if conn.provider == 'gcs':
+            query_items.append(('alt', 'media'))
+            eff_gen = source.version_id or pinned_gen
+            if eff_gen:
+                query_items.append(('generation', eff_gen))
+        else:
+            eff_vid = source.version_id or pinned_vid
+            if eff_vid:
+                query_items.append(('versionId', eff_vid))
+            if pinned_etag:
+                extra_headers['If-Match'] = f'"{pinned_etag}"'
+
         # Probe response headers via streaming GET (never loads multi-GiB objects into RAM)
-        ctx = self._signed_request_stream(conn, 'GET', bucket, key, query_items=query_items, max_bytes=max_bytes)
-        status, resp_headers, body_iter = ctx.__enter__()
+        ctx = self._signed_request_stream(
+            conn,
+            'GET',
+            bucket,
+            key,
+            query_items=query_items,
+            extra_headers=extra_headers,
+            max_bytes=max_bytes,
+        )
+        try:
+            status, resp_headers, body_iter = ctx.__enter__()
+        except SandboxEgressError as exc:
+            if exc.code == 'egress-response-too-large':
+                raise ValueError('preview-file-exceeds-policy-limit') from exc
+            raise
         try:
             if status == 404:
                 raise StorageNotFoundError('storage-object-not-found')
             if status in (401, 403):
                 raise PermissionError('storage-upstream-forbidden')
+            if status == 412:
+                raise ValueError('source_changed')
             if status != 200:
                 raise RuntimeError(f'storage-read-http-{status}')
             raw_cl = (resp_headers.get('content-length') or '').strip()
@@ -485,15 +623,34 @@ class ObjectStorageAdapter:
             if declared_len is not None and declared_len > max_bytes:
                 raise ValueError('preview-file-exceeds-policy-limit')
 
-            raw_etag = (resp_headers.get('etag') or '').strip().strip('"')
+            strong_etag, is_weak_etag = self._parse_etag_header(resp_headers.get('etag'))
+            raw_etag = strong_etag or ''
             raw_gen = (resp_headers.get('x-goog-generation') or '').strip()
-            raw_vid = (resp_headers.get('x-amz-version-id') or source.version_id or '').strip()
+            # P1-8: Never silently substitute source.version_id when GET omits x-amz-version-id!
+            raw_vid = (resp_headers.get('x-amz-version-id') or '').strip()
+            if raw_vid == 'null':
+                raw_vid = ''
+
+            # P1-A1 & P1-8: Strictly verify GET response headers match HEAD/requested version & length
+            if pinned_etag is not None and (is_weak_etag or strong_etag != pinned_etag):
+                raise ValueError('source_changed')
+            expected_vid = source.version_id or pinned_vid
+            if conn.provider != 'gcs' and expected_vid is not None and raw_vid != expected_vid:
+                raise ValueError('source_changed')
+            expected_gen = (source.version_id if conn.provider == 'gcs' else None) or pinned_gen
+            if expected_gen is not None and raw_gen != expected_gen:
+                raise ValueError('source_changed')
+            if pinned_len is not None and declared_len is not None and declared_len != pinned_len:
+                raise ValueError('source_changed')
+
+            effective_len = declared_len if declared_len is not None else pinned_len
+
             # Prefer immutable version identifiers (GCS generation) when writing GCS; for S3 keep `etag:`
             # when conditional overwrite uses `If-Match`, while retaining `x-amz-version-id` in metadata.
             if conn.provider == 'gcs' and raw_gen:
                 version_token = f'gcsgen:{raw_gen}'
-            elif raw_etag:
-                version_token = f'etag:{raw_etag}'
+            elif strong_etag:
+                version_token = f'etag:{strong_etag}'
             elif raw_vid:
                 version_token = f'vid:{raw_vid}'
             else:
@@ -502,18 +659,31 @@ class ObjectStorageAdapter:
             declared_mime = (resp_headers.get('content-type') or '').split(';', 1)[0].strip().lower() or None
 
             # Small objects (<= 2 MiB): materialize raw_bytes immediately for full inline/parse compatibility
-            if declared_len is not None and declared_len <= HARD_MAX_INLINE_BYTES:
+            if effective_len is not None and effective_len <= HARD_MAX_INLINE_BYTES:
                 ram_limit = min(int(max_bytes), HARD_MAX_INLINE_BYTES)
                 chunks: List[bytes] = []
                 total = 0
-                for piece in body_iter:
-                    total += len(piece)
-                    if total > ram_limit:
-                        raise ValueError('preview-file-exceeds-policy-limit')
-                    chunks.append(piece)
+                try:
+                    for piece in body_iter:
+                        total += len(piece)
+                        if pinned_len is not None and total > pinned_len:
+                            raise ValueError('source_changed')
+                        if declared_len is not None and total > declared_len:
+                            raise ValueError('source_changed')
+                        if total > ram_limit:
+                            raise ValueError('preview-file-exceeds-policy-limit')
+                        chunks.append(piece)
+                except SandboxEgressError as exc:
+                    if exc.code == 'egress-response-too-large':
+                        raise ValueError('preview-file-exceeds-policy-limit') from exc
+                    if exc.code == 'egress-short-read':
+                        raise ValueError('storage-short-read') from exc
+                    raise
                 ctx.__exit__(None, None, None)
-                if total != declared_len:
+                if declared_len is not None and total != declared_len:
                     raise ValueError('storage-short-read')
+                if pinned_len is not None and total != pinned_len:
+                    raise ValueError('source_changed')
                 raw = b''.join(chunks)
                 digest = hashlib.sha256(raw).hexdigest()
                 if not version_token:
@@ -540,6 +710,7 @@ class ObjectStorageAdapter:
                         'bucket': bucket,
                         'object_key': key,
                         'etag': raw_etag,
+                        'is_weak_etag': is_weak_etag,
                         'generation': raw_gen,
                         'version_id': raw_vid,
                     },
@@ -548,19 +719,27 @@ class ObjectStorageAdapter:
             # Large / unknown-length objects: read bounded <= 64 KiB header and hand back lazy StreamedSourceHandle
             head_buf = bytearray()
             primed: List[bytes] = []
-            while len(head_buf) < 65536:
-                try:
-                    piece = next(body_iter)
-                except StopIteration:
-                    break
-                if not piece:
-                    continue
-                head_buf.extend(piece[:65536 - len(head_buf)])
-                primed.append(piece)
+            try:
+                while len(head_buf) < 65536:
+                    try:
+                        piece = next(body_iter)
+                    except StopIteration:
+                        break
+                    if not piece:
+                        continue
+                    head_buf.extend(piece[:65536 - len(head_buf)])
+                    primed.append(piece)
+            except SandboxEgressError as exc:
+                if exc.code == 'egress-response-too-large':
+                    raise ValueError('preview-file-exceeds-policy-limit') from exc
+                if exc.code == 'egress-short-read':
+                    raise ValueError('storage-short-read') from exc
+                raise
             head_bytes = bytes(head_buf)
             # Never fabricate a full-file version token from only the 64 KiB header prefix (P1-04);
             # leave empty so PreviewService upgrades it to `sha256:<full_digest[:32]>` after EOF.
             closed_flag = {'done': False}
+            stream_seen = {'bytes': 0}
 
             def _close_stream() -> None:
                 if not closed_flag['done']:
@@ -570,9 +749,22 @@ class ObjectStorageAdapter:
             def _open_stream() -> Iterator[bytes]:
                 try:
                     for p in primed:
+                        stream_seen['bytes'] += len(p)
                         yield p
                     primed.clear()
-                    yield from body_iter
+                    try:
+                        for p in body_iter:
+                            stream_seen['bytes'] += len(p)
+                            yield p
+                    except SandboxEgressError as exc:
+                        if exc.code == 'egress-response-too-large':
+                            raise ValueError('preview-file-exceeds-policy-limit') from exc
+                        if exc.code == 'egress-short-read':
+                            raise ValueError('storage-short-read') from exc
+                        raise
+                    # P1-8: Enforce pinned HEAD content_length at EOF even when GET omits Content-Length!
+                    if pinned_len is not None and stream_seen['bytes'] != pinned_len:
+                        raise ValueError('source_changed')
                 finally:
                     _close_stream()
 
@@ -587,12 +779,12 @@ class ObjectStorageAdapter:
                 ),
                 filename=PurePosixPath(key).name,
                 declared_mime=declared_mime,
-                byte_length=declared_len if declared_len is not None else len(head_bytes),
+                byte_length=effective_len if effective_len is not None else len(head_bytes),
                 version_token=version_token,
                 sha256='',
                 raw_bytes=None,
                 stream_handle=StreamedSourceHandle(
-                    total_bytes=declared_len,
+                    total_bytes=effective_len,
                     header_bytes=head_bytes,
                     stream_factory=_open_stream,
                     close_fn=_close_stream,
@@ -604,6 +796,7 @@ class ObjectStorageAdapter:
                     'bucket': bucket,
                     'object_key': key,
                     'etag': raw_etag,
+                    'is_weak_etag': is_weak_etag,
                     'generation': raw_gen,
                     'version_id': raw_vid,
                     'streamed': True,
@@ -926,8 +1119,22 @@ class CloudFsAdapter:
                         metadata={'relative_path': rel, 'ino': st_after.st_ino},
                     )
 
-                # Large files (> 2 MiB): keep fd pinned until stream finishes, checking `(dev, ino, mtime_ns, ctime_ns, size)` at EOF
+                # Large files (> 2 MiB): keep fd pinned until stream finishes, compute verified SHA-256
+                # on the pinned fd so Verified Ingest Cache can hit without re-encrypting chunks AND
+                # same-metadata-different-content never collides!
                 head_bytes = os.pread(file_fd, 65536, 0)
+                streamed_len, streamed_sha = self._stream_fd_sha256(file_fd, max_bytes=max_bytes)
+                st_hashed = os.fstat(file_fd)
+                if (
+                    st_hashed.st_dev != st_before.st_dev
+                    or st_hashed.st_ino != st_before.st_ino
+                    or st_hashed.st_mtime_ns != st_before.st_mtime_ns
+                    or st_hashed.st_ctime_ns != st_before.st_ctime_ns
+                    or st_hashed.st_size != st_before.st_size
+                    or streamed_len != st_before.st_size
+                ):
+                    raise ValueError('source_changed')
+                os.lseek(file_fd, 0, os.SEEK_SET)
                 fd_holder = {'fd': file_fd}
                 file_fd = -1
 
@@ -966,7 +1173,7 @@ class CloudFsAdapter:
                         yield piece
                     # Keep FD open for finalize_check's verify_after_eof(); StreamedSourceHandle.close() owns closing.
 
-                # Pre-EOF identity token (upgraded by PreviewService using final full SHA-256 to match CAS `_stat_version_token` — P1-01)
+                # Pre-EOF identity token (upgraded by PreviewService using verified SHA-256 to match CAS `_stat_version_token` — P1-01)
                 pre_vt = f'fs-pending:{st_before.st_dev}:{st_before.st_ino}:{st_before.st_mtime_ns}:{st_before.st_size}'
                 return SourceSnapshot(
                     source=PreviewSource(
@@ -979,7 +1186,7 @@ class CloudFsAdapter:
                     declared_mime=None,
                     byte_length=int(st_before.st_size),
                     version_token=pre_vt,
-                    sha256='',
+                    sha256=streamed_sha,
                     raw_bytes=None,
                     stream_handle=StreamedSourceHandle(
                         total_bytes=int(st_before.st_size),

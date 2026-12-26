@@ -97,18 +97,27 @@ export function AnnotationsDrawer({
   const [editDraft, setEditDraft] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // P1-06: Monotonic generation & active descriptor guard prevents stale async callbacks overwriting state
-  const reqGenRef = useRef(0);
+  // P1-06: Separate descriptor scope generation from list-load generation so concurrent refreshes
+  // never orphan submitting/busyId state on active mutations, while descriptor switches discard all stale replies.
+  const scopeGenRef = useRef(0);
+  const loadGenRef = useRef(0);
   const activeDescRef = useRef(descriptorId);
   activeDescRef.current = descriptorId;
 
   const loadAnnotations = useCallback(async () => {
-    const myGen = ++reqGenRef.current;
+    const myScopeGen = scopeGenRef.current;
+    const myLoadGen = ++loadGenRef.current;
     const targetDescId = descriptorId;
     setLoading(true);
     setError(null);
     const res = await listDocumentAnnotations(targetDescId);
-    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
+    if (
+      scopeGenRef.current !== myScopeGen ||
+      loadGenRef.current !== myLoadGen ||
+      activeDescRef.current !== targetDescId
+    ) {
+      return;
+    }
     setLoading(false);
     if (!res.ok) {
       setError(res.error || `HTTP ${res.status}`);
@@ -121,7 +130,8 @@ export function AnnotationsDrawer({
 
   useEffect(() => {
     // Immediately clear previous document's items & drafts before loading next descriptor
-    reqGenRef.current += 1;
+    scopeGenRef.current += 1;
+    loadGenRef.current += 1;
     setItems([]);
     setError(null);
     setBody('');
@@ -133,7 +143,8 @@ export function AnnotationsDrawer({
     setSubmitting(false);
     void loadAnnotations();
     return () => {
-      reqGenRef.current += 1;
+      scopeGenRef.current += 1;
+      loadGenRef.current += 1;
     };
   }, [descriptorId, format, loadAnnotations]);
 
@@ -153,120 +164,140 @@ export function AnnotationsDrawer({
       anchor.cell = v.toUpperCase().slice(0, 24);
     }
 
-    const myGen = reqGenRef.current;
+    const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setSubmitting(true);
     setError(null);
-    const res = await createDocumentAnnotation(
-      targetDescId,
-      { anchor_kind: anchorKind, anchor, body: trimmed },
-      { csrfToken },
-    );
-    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
-    setSubmitting(false);
-    if (!res.ok) {
-      setError(
-        res.status === 409
-          ? zh
-            ? '当前文档版本批注已达 200 条上限。'
-            : 'Reached the 200 annotations limit for this document version.'
-          : res.error || `HTTP ${res.status}`,
+    try {
+      const res = await createDocumentAnnotation(
+        targetDescId,
+        { anchor_kind: anchorKind, anchor, body: trimmed },
+        { csrfToken },
       );
-      return;
+      if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
+      if (!res.ok) {
+        setError(
+          res.status === 409
+            ? zh
+              ? '当前文档版本批注已达 200 条上限。'
+              : 'Reached the 200 annotations limit for this document version.'
+            : res.error || `HTTP ${res.status}`,
+        );
+        return;
+      }
+      setBody('');
+      setAnchorValue('');
+      toast.success(zh ? '已添加加密批注' : 'Encrypted annotation added');
+      await loadAnnotations();
+    } finally {
+      if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
+        setSubmitting(false);
+      }
     }
-    setBody('');
-    setAnchorValue('');
-    toast.success(zh ? '已添加加密批注' : 'Encrypted annotation added');
-    await loadAnnotations();
   };
 
   const handleToggleResolve = async (ann: DocumentAnnotationRecord) => {
     if (busyId) return;
-    const myGen = reqGenRef.current;
+    const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     const nextState = ann.state === 'open' ? 'resolved' : 'open';
     setBusyId(ann.annotation_id);
     setError(null);
-    const res = await patchDocumentAnnotation(
-      targetDescId,
-      ann.annotation_id,
-      { expected_version: ann.version, state: nextState },
-      { csrfToken },
-    );
-    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
-    setBusyId(null);
-    if (!res.ok) {
-      if (res.status === 409) {
-        setError(zh ? '批注已被他人更新（409 冲突），已刷新最新内容。' : 'Annotation conflict (409); refreshed.');
-        await loadAnnotations();
+    try {
+      const res = await patchDocumentAnnotation(
+        targetDescId,
+        ann.annotation_id,
+        { expected_version: ann.version, state: nextState },
+        { csrfToken },
+      );
+      if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
+      if (!res.ok) {
+        if (res.status === 409) {
+          setError(zh ? '批注已被他人更新（409 冲突），已刷新最新内容。' : 'Annotation conflict (409); refreshed.');
+          await loadAnnotations();
+          return;
+        }
+        setError(res.error || `HTTP ${res.status}`);
         return;
       }
-      setError(res.error || `HTTP ${res.status}`);
-      return;
+      await loadAnnotations();
+    } finally {
+      if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
+        setBusyId(null);
+      }
     }
-    await loadAnnotations();
   };
 
   const handleSaveEdit = async (ann: DocumentAnnotationRecord) => {
     const trimmed = editDraft.trim();
     if (!trimmed || busyId) return;
-    const myGen = reqGenRef.current;
+    const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
     setError(null);
-    const res = await patchDocumentAnnotation(
-      targetDescId,
-      ann.annotation_id,
-      { expected_version: ann.version, body: trimmed },
-      { csrfToken },
-    );
-    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
-    setBusyId(null);
-    if (!res.ok) {
-      if (res.status === 403) {
-        setError(zh ? '仅批注作者本人可修改正文内容。' : 'Only the annotation author can edit the body.');
+    try {
+      const res = await patchDocumentAnnotation(
+        targetDescId,
+        ann.annotation_id,
+        { expected_version: ann.version, body: trimmed },
+        { csrfToken },
+      );
+      if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
+      if (!res.ok) {
+        if (res.status === 403) {
+          setError(zh ? '仅批注作者本人可修改正文内容。' : 'Only the annotation author can edit the body.');
+          return;
+        }
+        if (res.status === 409) {
+          setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
+          await loadAnnotations();
+          return;
+        }
+        setError(res.error || `HTTP ${res.status}`);
         return;
       }
-      if (res.status === 409) {
-        setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
-        await loadAnnotations();
-        return;
+      setEditingId(null);
+      toast.success(zh ? '批注已更新' : 'Annotation updated');
+      await loadAnnotations();
+    } finally {
+      if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
+        setBusyId(null);
       }
-      setError(res.error || `HTTP ${res.status}`);
-      return;
     }
-    setEditingId(null);
-    toast.success(zh ? '批注已更新' : 'Annotation updated');
-    await loadAnnotations();
   };
 
   const handleDelete = async (ann: DocumentAnnotationRecord) => {
     if (busyId) return;
-    const myGen = reqGenRef.current;
+    const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
     setError(null);
-    const res = await deleteDocumentAnnotation(targetDescId, ann.annotation_id, {
-      expectedVersion: ann.version,
-      csrfToken,
-    });
-    if (reqGenRef.current !== myGen || activeDescRef.current !== targetDescId) return;
-    setBusyId(null);
-    if (!res.ok) {
-      if (res.status === 403) {
-        setError(zh ? '仅作者或租户管理员可删除此批注。' : 'Only the author or tenant admin can delete this annotation.');
+    try {
+      const res = await deleteDocumentAnnotation(targetDescId, ann.annotation_id, {
+        expectedVersion: ann.version,
+        csrfToken,
+      });
+      if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
+      if (!res.ok) {
+        if (res.status === 403) {
+          setError(zh ? '仅作者或租户管理员可删除此批注。' : 'Only the author or tenant admin can delete this annotation.');
+          return;
+        }
+        if (res.status === 409) {
+          setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
+          await loadAnnotations();
+          return;
+        }
+        setError(res.error || `HTTP ${res.status}`);
         return;
       }
-      if (res.status === 409) {
-        setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
-        await loadAnnotations();
-        return;
+      toast.success(zh ? '批注已删除' : 'Annotation deleted');
+      await loadAnnotations();
+    } finally {
+      if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
+        setBusyId(null);
       }
-      setError(res.error || `HTTP ${res.status}`);
-      return;
     }
-    toast.success(zh ? '批注已删除' : 'Annotation deleted');
-    await loadAnnotations();
   };
 
   const filtered = items.filter((it) => (filter === 'all' ? true : it.state === filter));

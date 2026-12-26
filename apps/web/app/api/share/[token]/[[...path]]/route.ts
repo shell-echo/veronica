@@ -274,15 +274,18 @@ async function handle(request: Request, context: RouteContext): Promise<Response
   }
 
   const clientIp = clientIpFromRequest(request);
-  const thPrefix = tokenHashHex(token).slice(0, 16);
-  const isUnlockRoute = path.length === 1 && path[0] === 'unlock';
-  if (!checkRateLimit(`ip:${clientIp}:tok:${thPrefix}:${isUnlockRoute ? 'u' : 'g'}`, isUnlockRoute ? RATE_MAX_UNLOCKS : RATE_MAX_REQUESTS)) {
-    return jsonShareResponse({ error: 'share-rate-limited' }, 429);
-  }
-
   const url = new URL(request.url);
   const { visitor, visitorSessionId, sidSetCookie } = extractOptionalVisitor(request, token, clientIp);
   const baseCookies = sidSetCookie ? [sidSetCookie] : [];
+
+  const thPrefix = tokenHashHex(token).slice(0, 16);
+  const isUnlockRoute = path.length === 1 && path[0] === 'unlock';
+  // When trusted proxy headers are disabled, isolate per-visitor rate buckets by visitor session ID
+  // so one visitor cannot exhaust the share link's quota for other visitors.
+  const rateActor = clientIp === 'unverified' ? `sid:${visitorSessionId}` : `ip:${clientIp}`;
+  if (!checkRateLimit(`${rateActor}:tok:${thPrefix}:${isUnlockRoute ? 'u' : 'g'}`, isUnlockRoute ? RATE_MAX_UNLOCKS : RATE_MAX_REQUESTS)) {
+    return jsonShareResponse({ error: 'share-rate-limited' }, 429, baseCookies);
+  }
 
   try {
     // GET /api/share/<token> -> public share overview & sanitized transcript (P1-02: never accept caller count_view=0)

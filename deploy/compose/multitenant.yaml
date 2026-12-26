@@ -5,8 +5,27 @@
 #
 # Required environment variable:
 #   VERONICA_INTERSERVICE_SECRET (>= 16 chars, never commit real secrets)
+#
+# Optional PostgreSQL 18 multi-replica profile (`--profile postgres`):
+#   POSTGRES_PASSWORD (required when enabling `--profile postgres`)
+#   VERONICA_POSTGRES_DSN (defaults to local SQLite when unset; set to postgresql://... for PG 18)
 
 services:
+  postgres:
+    image: postgres:18-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: veronica
+      POSTGRES_USER: veronica
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veronica -d veronica"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - multitenant_pg_data:/var/lib/postgresql
+
   multitenant:
     build:
       context: ../..
@@ -24,6 +43,7 @@ services:
     environment:
       VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:?set VERONICA_INTERSERVICE_SECRET (>=16 chars)}
       VERONICA_INTERSERVICE_PREVIOUS_SECRET: ${VERONICA_INTERSERVICE_PREVIOUS_SECRET:-}
+      VERONICA_POSTGRES_DSN: ${VERONICA_POSTGRES_DSN:-}
     read_only: true
     cap_drop:
       - ALL
@@ -36,3 +56,4 @@ services:
 
 volumes:
   multitenant_data:
+  multitenant_pg_data:

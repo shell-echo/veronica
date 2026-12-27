@@ -2,13 +2,18 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  applyXlsxCellDraft,
   buildNonCollidingCopyFilename,
   buildXlsxPatchOperation,
+  cancelXlsxCellEditSession,
+  createEmptyXlsxEditHistory,
   exceedsExcelNumericPrecision,
   isValidXlsxNumberString,
   isXlsxCellDraftDirty,
   resolveInitialXlsxCellType,
   resolveOfficePatchSaveMode,
+  revertXlsxCellEdit,
+  undoXlsxEditHistory,
 } from '../lib/preview/xlsxEditHelpers.ts';
 import {
   classifyDocxParagraphVariant,
@@ -299,5 +304,72 @@ describe('Unified Office editing policy & interaction helpers (no Quick Edit spl
     }
     assert.ok(hostSrc.includes('preview-office-edit-btn'));
     assert.ok(viewersSrc.includes('office-document-editor'));
+    assert.ok(hostSrc.includes('e.nativeEvent.isComposing'), 'PreviewHost.tsx must guard XLSX keyboard handlers against IME composition');
+    assert.equal(hostSrc.includes('setXlsxUndoStack'), false, 'PreviewHost.tsx must use atomic XlsxEditHistoryState without nested setState');
+  });
+
+  it('recovers writable cell type after clearing (Delete -> type) and maintains pure atomic undo/cancel history', () => {
+    const origCell = { raw_type: 'number' as const, display: '42', expected_sha256: 'sha-orig' };
+    let h = createEmptyXlsxEditHistory();
+
+    // 1. Press Delete -> sets valueType to empty and records 1 undo snapshot
+    h = applyXlsxCellDraft(h, {
+      sheetRId: 'rId1',
+      cellRef: 'B2',
+      rawInput: '',
+      originalCell: origCell,
+      emptyCellSha256: 'sha-empty',
+      explicitType: 'empty',
+      pushUndo: true,
+    });
+    assert.equal(h.present['rId1:B2']?.valueType, 'empty');
+    assert.equal(h.present['rId1:B2']?.rawInput, '');
+    assert.equal(h.past.length, 1);
+
+    // 2. Type '9' directly into the previously cleared cell -> MUST recover writable type ('number') and accept '9'
+    const snapPresent = { ...h.present };
+    const snapPastLen = h.past.length;
+    h = applyXlsxCellDraft(h, {
+      sheetRId: 'rId1',
+      cellRef: 'B2',
+      rawInput: '9',
+      originalCell: origCell,
+      emptyCellSha256: 'sha-empty',
+      pushUndo: true,
+    });
+    assert.equal(h.present['rId1:B2']?.valueType, 'number');
+    assert.equal(h.present['rId1:B2']?.rawInput, '9');
+    assert.equal(h.past.length, 2);
+
+    // 3. Escape cancels the inline session and pops its undo entry cleanly
+    h = cancelXlsxCellEditSession(h, snapPresent, snapPastLen);
+    assert.equal(h.present['rId1:B2']?.valueType, 'empty');
+    assert.equal(h.past.length, 1);
+
+    // 4. Typing into a cleared originally-empty cell recovers 'string' type verbatim (preserving leading zeros)
+    let h2 = createEmptyXlsxEditHistory();
+    h2 = applyXlsxCellDraft(h2, {
+      sheetRId: 'rId1',
+      cellRef: 'C3',
+      rawInput: '00123',
+      originalCell: undefined,
+      emptyCellSha256: 'sha-empty',
+      pushUndo: true,
+    });
+    assert.equal(h2.present['rId1:C3']?.valueType, 'string');
+    assert.equal(h2.present['rId1:C3']?.rawInput, '00123');
+
+    // Revert cell pushes 1 undo step, and undo restores it cleanly
+    h2 = revertXlsxCellEdit(h2, 'rId1:C3');
+    assert.equal(h2.present['rId1:C3'], undefined);
+    assert.equal(h2.past.length, 2);
+
+    h2 = undoXlsxEditHistory(h2);
+    assert.equal(h2.present['rId1:C3']?.rawInput, '00123');
+    assert.equal(h2.past.length, 1);
+
+    h2 = undoXlsxEditHistory(h2);
+    assert.equal(h2.present['rId1:C3'], undefined);
+    assert.equal(h2.past.length, 0);
   });
 });

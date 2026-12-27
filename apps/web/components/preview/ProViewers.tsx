@@ -2003,6 +2003,7 @@ export function ProDocumentReader({
   onDescriptorUpdated,
   editorOpen = false,
   onEditorOpenChange,
+  onEditorDirtyCountChange,
   onSwitchToOfficePresent,
 }: {
   descriptor: PreviewDescriptor;
@@ -2012,6 +2013,7 @@ export function ProDocumentReader({
   onDescriptorUpdated?: (next: PreviewDescriptor) => void;
   editorOpen?: boolean;
   onEditorOpenChange?: (open: boolean) => void;
+  onEditorDirtyCountChange?: (count: number) => void;
   onSwitchToOfficePresent?: () => void;
 }) {
   const fmt = descriptor.representation.format;
@@ -2163,7 +2165,7 @@ export function ProDocumentReader({
       ((fmt === 'pptx' && officePatch.operations.includes('pptx_set_text')) ||
         (fmt === 'docx' && officePatch.operations.includes('docx_set_paragraph'))),
   );
-  const [docEditLayout, setDocEditLayout] = useState<'focus' | 'split'>('split');
+  const [docEditLayout, setDocEditLayout] = useState<'focus' | 'split'>(fmt === 'docx' ? 'focus' : 'split');
   const [confirmExitDiscard, setConfirmExitDiscard] = useState(false);
   const [officeEditSaveMode, setOfficeEditSaveMode] = useState<SaveMode>(() =>
     resolveOfficePatchSaveMode(officePatch?.save_modes ?? []),
@@ -2208,6 +2210,7 @@ export function ProDocumentReader({
     setShowTextSearch(false);
     setTextQuery('');
     setConfirmExitDiscard(false);
+    setDocEditLayout(fmt === 'docx' ? 'focus' : 'split');
     setOfficeEditSaveMode(resolveOfficePatchSaveMode(officePatch?.save_modes ?? []));
     setEditModel(null);
     setEditModelError(null);
@@ -2283,6 +2286,10 @@ export function ProDocumentReader({
     }
     return count;
   }, [editModel, draftTexts, draftNotes, draftSlideOrder]);
+
+  useEffect(() => {
+    onEditorDirtyCountChange?.(officeEditorOpen ? officeEditDirtyCount : 0);
+  }, [officeEditorOpen, officeEditDirtyCount, onEditorDirtyCountChange]);
 
   const handleRevertAllOfficeEdits = useCallback(() => {
     setDraftTexts({});
@@ -3105,8 +3112,12 @@ export function ProDocumentReader({
       <div
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden',
-          officeEditorOpen && fmt === 'docx' && docEditLayout === 'focus' && 'hidden',
-          officeEditorOpen && fmt === 'docx' && docEditLayout === 'split' && 'hidden lg:flex lg:max-w-[46%] lg:border-r lg:border-border/60',
+          officeEditorOpen && docEditLayout === 'focus' && 'hidden',
+          officeEditorOpen &&
+            docEditLayout === 'split' &&
+            (fmt === 'docx'
+              ? 'hidden md:flex md:max-w-[46%] md:border-r md:border-border/60'
+              : 'hidden sm:flex'),
         )}
       >
         {/* Document / PDF / Slide Control Bar */}
@@ -3844,14 +3855,17 @@ export function ProDocumentReader({
       )}
 
       {/* Unified Professional Office Document / Presentation Editor (DOCX / PPTX) */}
-      {officeEditorOpen && !presenting && (
+      {officeEditorOpen && !presenting && (() => {
+        const slideCount =
+          editModel?.model.format === 'pptx' ? editModel.model.slides.length : totalPages || 1;
+        return (
         <section
           data-testid="office-document-editor"
           className={cn(
             'flex min-h-0 flex-col bg-background text-foreground',
-            fmt === 'docx'
+            fmt === 'docx' || docEditLayout === 'focus'
               ? 'min-w-0 flex-1'
-              : 'w-full max-w-[460px] shrink-0 border-l border-border/60 bg-card md:w-[400px] xl:w-[460px]',
+              : 'w-full max-w-[440px] shrink-0 border-l border-border/60 bg-card sm:w-[360px] lg:w-[400px] xl:w-[440px]',
           )}
         >
           {/* Unified Editor Command Bar */}
@@ -3861,14 +3875,14 @@ export function ProDocumentReader({
                 <Pencil className="size-2.5" />
                 {fmt === 'pptx'
                   ? zh
-                    ? `幻灯片编辑 · ${currentPage}/${totalPages || editModel?.model.format === 'pptx' ? (editModel?.model.format === 'pptx' ? editModel.model.slides.length : totalPages) : 1}`
-                    : `Slide Editor · ${currentPage}/${editModel?.model.format === 'pptx' ? editModel.model.slides.length : totalPages || 1}`
+                    ? `幻灯片编辑 · ${currentPage}/${slideCount}`
+                    : `Slide Editor · ${currentPage}/${slideCount}`
                   : zh
                     ? '文档编辑'
                     : 'Document Editor'}
               </Badge>
-              {fmt === 'docx' && (
-                <div className="hidden items-center rounded-md border border-border/70 bg-background p-0.5 shadow-xs lg:inline-flex">
+              {(fmt === 'docx' || fmt === 'pptx') && (
+                <div className="inline-flex items-center rounded-md border border-border/70 bg-background p-0.5 shadow-xs">
                   <button
                     type="button"
                     onClick={() => setDocEditLayout('split')}
@@ -4350,7 +4364,8 @@ export function ProDocumentReader({
             <span className="font-mono">⌘S {zh ? '保存' : 'Save'}</span>
           </div>
         </section>
-      )}
+        );
+      })()}
     </div>
   );
 }

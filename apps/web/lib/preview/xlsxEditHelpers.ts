@@ -10,6 +10,115 @@ export interface XlsxPendingCellEdit {
   expected_sha256: string;
 }
 
+export interface XlsxEditHistoryState {
+  present: Record<string, XlsxPendingCellEdit>;
+  past: Array<Record<string, XlsxPendingCellEdit>>;
+}
+
+export const XLSX_MAX_UNDO_STEPS = 50;
+
+export function createEmptyXlsxEditHistory(): XlsxEditHistoryState {
+  return { present: {}, past: [] };
+}
+
+export function snapshotXlsxEditHistory(history: XlsxEditHistoryState): XlsxEditHistoryState {
+  return {
+    present: history.present,
+    past: [...history.past.slice(-(XLSX_MAX_UNDO_STEPS - 1)), { ...history.present }],
+  };
+}
+
+export function applyXlsxCellDraft(
+  history: XlsxEditHistoryState,
+  params: {
+    sheetRId: string;
+    cellRef: string;
+    rawInput: string;
+    originalCell?: Pick<XlsxEditCell, 'raw_type' | 'display' | 'expected_sha256'> | null;
+    emptyCellSha256: string;
+    explicitType?: XlsxEditableValueType;
+    pushUndo?: boolean;
+  },
+): XlsxEditHistoryState {
+  const { sheetRId, cellRef, rawInput, originalCell, emptyCellSha256, explicitType, pushUndo = false } = params;
+  const key = `${sheetRId}:${cellRef}`;
+  const existing = history.present[key];
+  const origSha = originalCell ? originalCell.expected_sha256 : emptyCellSha256;
+
+  // Recover a writable valueType when typing into a cell previously cleared (`empty`)
+  // without an explicit type override; otherwise keep existing or inherited cell type.
+  let valueType: XlsxEditableValueType;
+  if (explicitType !== undefined) {
+    valueType = explicitType;
+  } else if (existing?.valueType === 'empty' && rawInput !== '') {
+    valueType = resolveInitialXlsxCellType(originalCell);
+  } else {
+    valueType = existing?.valueType ?? resolveInitialXlsxCellType(originalCell);
+  }
+
+  const nextRawInput = valueType === 'empty' ? '' : rawInput;
+  const nextPresent = { ...history.present };
+  if (!isXlsxCellDraftDirty({ rawInput: nextRawInput, valueType }, originalCell)) {
+    delete nextPresent[key];
+  } else {
+    nextPresent[key] = {
+      sheet_r_id: sheetRId,
+      cell_ref: cellRef,
+      rawInput: nextRawInput,
+      valueType,
+      expected_sha256: origSha,
+    };
+  }
+
+  const prevEntry = history.present[key];
+  const nextEntry = nextPresent[key];
+  const changed =
+    prevEntry?.rawInput !== nextEntry?.rawInput ||
+    prevEntry?.valueType !== nextEntry?.valueType ||
+    Boolean(prevEntry) !== Boolean(nextEntry);
+
+  if (!changed) {
+    return history;
+  }
+
+  return {
+    present: nextPresent,
+    past: pushUndo
+      ? [...history.past.slice(-(XLSX_MAX_UNDO_STEPS - 1)), { ...history.present }]
+      : history.past,
+  };
+}
+
+export function revertXlsxCellEdit(history: XlsxEditHistoryState, key: string): XlsxEditHistoryState {
+  if (!(key in history.present)) return history;
+  const nextPresent = { ...history.present };
+  delete nextPresent[key];
+  return {
+    present: nextPresent,
+    past: [...history.past.slice(-(XLSX_MAX_UNDO_STEPS - 1)), { ...history.present }],
+  };
+}
+
+export function undoXlsxEditHistory(history: XlsxEditHistoryState): XlsxEditHistoryState {
+  if (history.past.length === 0) return history;
+  const previous = history.past[history.past.length - 1];
+  return {
+    present: previous,
+    past: history.past.slice(0, -1),
+  };
+}
+
+export function cancelXlsxCellEditSession(
+  history: XlsxEditHistoryState,
+  snapshotPresent: Record<string, XlsxPendingCellEdit>,
+  snapshotPastLength: number,
+): XlsxEditHistoryState {
+  return {
+    present: snapshotPresent,
+    past: history.past.slice(0, snapshotPastLength),
+  };
+}
+
 export const XLSX_NUMBER_LITERAL_RE = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?$/;
 export const XLSX_NUMBER_MAX_LEN = 64;
 export const XLSX_NUMBER_MAX_ABS_EXP = 308;

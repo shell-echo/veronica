@@ -34,7 +34,7 @@
 
 `veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
 
-- **多租户与企业级控制平面（Platform + Tenant Plane）**：严格按租户（Tenant）与主体（Principal）隔离数据与操作边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、`BP03R1` 预算恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
+- **三级多租户隔离与企业控制平面（用户 -- 租户（业务层） -- 平台核心层）**：清晰划分终端用户（Principal）、租户业务层（Tenant）与平台核心层（Platform Core）三层职责与隔离边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台核心控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、`BP03R1` 预算恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
 - **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Next.js 16 + TypeScript 7** 的 Web Studio 与企业管理控制台模板（`apps/web/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
 
@@ -98,7 +98,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Next.js 16** 的 `http://127.0.0.1:3000` 体验 `/workspace`（实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）与 `/admin`（Platform + Tenant 双层管理平面，含租户生命周期、多模型 Provider 与路由、动态 RBAC、预算恢复与审计快照）。二次定制入口见 [apps/web/studio.config.ts](apps/web/studio.config.ts)、[apps/web/studio.policy.ts](apps/web/studio.policy.ts) 与 [apps/web/README.md](apps/web/README.md)，容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
+单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Next.js 16** 的 `http://127.0.0.1:3000`，完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace`（面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）与 `/admin`（覆盖租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、预算恢复与审计快照）。二次定制入口见 [apps/web/studio.config.ts](apps/web/studio.config.ts)、[apps/web/studio.policy.ts](apps/web/studio.policy.ts) 与 [apps/web/README.md](apps/web/README.md)，容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
 
 ### 3. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 

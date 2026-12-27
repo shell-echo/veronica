@@ -75,13 +75,18 @@ import {
 } from '@/lib/preview/contract';
 import { resolvePreviewRenderer } from '@/lib/preview/registry';
 import {
+  applyXlsxCellDraft,
   buildNonCollidingCopyFilename,
   buildXlsxPatchOperation,
+  cancelXlsxCellEditSession,
+  createEmptyXlsxEditHistory,
   exceedsExcelNumericPrecision,
-  isXlsxCellDraftDirty,
   resolveInitialXlsxCellType,
   resolveOfficePatchSaveMode,
+  revertXlsxCellEdit,
+  undoXlsxEditHistory,
   type XlsxEditableValueType,
+  type XlsxEditHistoryState,
   type XlsxPendingCellEdit,
 } from '@/lib/preview/xlsxEditHelpers';
 import {
@@ -476,18 +481,32 @@ export function PreviewHost({
     [descriptor, officeEditBackend],
   );
   const [docOfficeEditing, setDocOfficeEditing] = useState(false);
+  const [docOfficeDirtyCount, setDocOfficeDirtyCount] = useState(0);
   const [xlsxEditing, setXlsxEditing] = useState(false);
   const [xlsxEditModel, setXlsxEditModel] = useState<OfficeEditModelResponse | null>(null);
   const [xlsxModelLoading, setXlsxModelLoading] = useState(false);
-  const [xlsxPendingEdits, setXlsxPendingEdits] = useState<Record<string, XlsxPendingCellEdit>>({});
-  const [xlsxUndoStack, setXlsxUndoStack] = useState<Array<Record<string, XlsxPendingCellEdit>>>([]);
+  const [xlsxEditHistory, setXlsxEditHistory] = useState<XlsxEditHistoryState>(createEmptyXlsxEditHistory);
+  const xlsxPendingEdits = xlsxEditHistory.present;
+  const xlsxUndoCount = xlsxEditHistory.past.length;
   const [xlsxConfirmDiscard, setXlsxConfirmDiscard] = useState(false);
   const [xlsxSaveMode, setXlsxSaveMode] = useState<SaveMode>(() =>
     resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []),
   );
   const [xlsxSaving, setXlsxSaving] = useState(false);
   const [xlsxInlineCell, setXlsxInlineCell] = useState<string | null>(null);
-  const xlsxInlineSnapshotRef = useRef<{ key: string; prev: XlsxPendingCellEdit | undefined } | null>(null);
+  const xlsxEditHistoryRef = useRef<XlsxEditHistoryState>(xlsxEditHistory);
+  xlsxEditHistoryRef.current = xlsxEditHistory;
+  const xlsxInlineSnapshotRef = useRef<{
+    present: Record<string, XlsxPendingCellEdit>;
+    pastLength: number;
+    pushedUndo: boolean;
+  } | null>(null);
+  const xlsxFormulaSnapshotRef = useRef<{
+    key: string;
+    present: Record<string, XlsxPendingCellEdit>;
+    pastLength: number;
+    pushedUndo: boolean;
+  } | null>(null);
   const [selectedEditCell, setSelectedEditCell] = useState<{ row: number; col: number } | null>(null);
   const xlsxGridRef = useRef<HTMLDivElement | null>(null);
   const pendingXlsxIdemRef = useRef<{ sig: string; key: string; targetFilename?: string } | null>(null);
@@ -549,14 +568,15 @@ export function PreviewHost({
     setSelectedCell(null);
     setShareOpen(false);
     setDocOfficeEditing(false);
+    setDocOfficeDirtyCount(0);
     setXlsxEditing(false);
     setXlsxEditModel(null);
-    setXlsxPendingEdits({});
-    setXlsxUndoStack([]);
+    setXlsxEditHistory(createEmptyXlsxEditHistory());
     setXlsxConfirmDiscard(false);
     setXlsxSaveMode(resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []));
     setXlsxInlineCell(null);
     xlsxInlineSnapshotRef.current = null;
+    xlsxFormulaSnapshotRef.current = null;
     setSelectedEditCell(null);
     pendingXlsxIdemRef.current = null;
     xlsxReqSeqRef.current += 1;
@@ -973,12 +993,12 @@ export function PreviewHost({
     [activeXlsxEditSheet],
   );
 
-  const startXlsxEdit = useCallback(async () => {
+  const startXlsxEdit = useCallback(async (initialCell?: { row: number; col: number }) => {
     if (!descriptor.office_patch || xlsxModelLoading) return;
     if (xlsxEditModel && xlsxEditModel.descriptor_id === descriptor.descriptor_id) {
       setXlsxEditing(true);
       setXlsxConfirmDiscard(false);
-      setSelectedEditCell((prev) => prev ?? { row: 1, col: 1 });
+      setSelectedEditCell((prev) => initialCell ?? prev ?? { row: 1, col: 1 });
       return;
     }
     const mySeq = ++xlsxReqSeqRef.current;
@@ -994,15 +1014,24 @@ export function PreviewHost({
       return;
     }
     setXlsxEditModel(res.data);
-    setXlsxPendingEdits({});
-    setXlsxUndoStack([]);
+    setXlsxEditHistory(createEmptyXlsxEditHistory());
     setXlsxConfirmDiscard(false);
     setXlsxSaveMode(resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []));
-    setSelectedEditCell({ row: 1, col: 1 });
+    if (initialCell && res.data.model.format === 'xlsx') {
+      const sheet = res.data.model.sheets[activeSheetIdx] ?? res.data.model.sheets[0];
+      const maxRow = sheet ? Math.min(Math.max(sheet.max_row, 1), 500) : 1;
+      const maxCol = sheet ? Math.min(Math.max(sheet.max_col, 1), 50) : 1;
+      setSelectedEditCell({
+        row: Math.min(maxRow, Math.max(1, initialCell.row)),
+        col: Math.min(maxCol, Math.max(1, initialCell.col)),
+      });
+    } else {
+      setSelectedEditCell({ row: 1, col: 1 });
+    }
     setXlsxEditing(true);
-  }, [descriptor.office_patch, descriptor.descriptor_id, xlsxEditModel, xlsxModelLoading, zh]);
+  }, [descriptor.office_patch, descriptor.descriptor_id, xlsxEditModel, xlsxModelLoading, activeSheetIdx, zh]);
 
-  const handleEnterOfficeEdit = useCallback(() => {
+  const handleEnterOfficeEdit = useCallback((initialCell?: { row: number; col: number }) => {
     if (officeEditBackend === 'office_engine') {
       setOfficeInitialMode('edit');
       setPreferOfficeEngine(true);
@@ -1010,7 +1039,7 @@ export function PreviewHost({
     }
     if (officeEditBackend === 'native_ooxml') {
       if (fmt === 'xlsx') {
-        void startXlsxEdit();
+        void startXlsxEdit(initialCell);
       } else {
         setDocOfficeEditing(true);
       }
@@ -1027,67 +1056,50 @@ export function PreviewHost({
       pushUndo = false,
     ) => {
       if (!xlsxEditModel || xlsxEditModel.model.format !== 'xlsx') return;
-      const key = `${sheetRId}:${cellRef}`;
-      const origSha = originalCell ? originalCell.expected_sha256 : xlsxEditModel.model.empty_cell_sha256;
-      setXlsxPendingEdits((prev) => {
-        const next = { ...prev };
-        const existing = prev[key];
-        const valueType: XlsxEditableValueType =
-          explicitType ?? existing?.valueType ?? resolveInitialXlsxCellType(originalCell);
-        const nextRawInput = valueType === 'empty' ? '' : rawInput;
-        if (!isXlsxCellDraftDirty({ rawInput: nextRawInput, valueType }, originalCell)) {
-          delete next[key];
-        } else {
-          next[key] = {
-            sheet_r_id: sheetRId,
-            cell_ref: cellRef,
-            rawInput: nextRawInput,
-            valueType,
-            expected_sha256: origSha,
-          };
-        }
-        const changed =
-          prev[key]?.rawInput !== next[key]?.rawInput || prev[key]?.valueType !== next[key]?.valueType;
-        if (pushUndo && changed) {
-          setXlsxUndoStack((stack) => [...stack.slice(-49), { ...prev }]);
-        }
-        return next;
-      });
+      const emptyCellSha256 = xlsxEditModel.model.empty_cell_sha256;
+      setXlsxEditHistory((prev) =>
+        applyXlsxCellDraft(prev, {
+          sheetRId,
+          cellRef,
+          rawInput,
+          originalCell,
+          emptyCellSha256,
+          explicitType,
+          pushUndo,
+        }),
+      );
     },
     [xlsxEditModel],
   );
 
   const handleUndoXlsxEdit = useCallback(() => {
-    setXlsxUndoStack((stack) => {
-      if (stack.length === 0) return stack;
-      const previous = stack[stack.length - 1];
-      setXlsxPendingEdits(previous);
-      setXlsxInlineCell(null);
-      return stack.slice(0, -1);
-    });
+    xlsxInlineSnapshotRef.current = null;
+    xlsxFormulaSnapshotRef.current = null;
+    setXlsxInlineCell(null);
+    setXlsxEditHistory((prev) => undoXlsxEditHistory(prev));
   }, []);
 
   const revertXlsxCell = useCallback((key: string) => {
-    setXlsxPendingEdits((prev) => {
-      if (!(key in prev)) return prev;
-      setXlsxUndoStack((stack) => [...stack.slice(-49), { ...prev }]);
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
+    setXlsxEditHistory((prev) => revertXlsxCellEdit(prev, key));
   }, []);
 
   const beginXlsxInlineEdit = useCallback(
     (sheetRId: string, cellRef: string, initialChar?: string, originalCell?: XlsxEditCell) => {
       const key = `${sheetRId}:${cellRef}`;
-      setXlsxPendingEdits((prev) => {
-        xlsxInlineSnapshotRef.current = { key, prev: prev[key] };
-        setXlsxUndoStack((stack) => [...stack.slice(-49), { ...prev }]);
-        return prev;
-      });
+      const curHistory = xlsxEditHistoryRef.current;
+      const curPending = curHistory.present[key];
+      const willChangeOnInitialChar =
+        initialChar !== undefined &&
+        (curPending?.valueType === 'empty' ||
+          (curPending ? curPending.rawInput : originalCell?.display ?? '') !== initialChar);
+      xlsxInlineSnapshotRef.current = {
+        present: { ...curHistory.present },
+        pastLength: curHistory.past.length,
+        pushedUndo: willChangeOnInitialChar,
+      };
       setXlsxInlineCell(key);
       if (initialChar !== undefined) {
-        recordXlsxCellDraft(sheetRId, cellRef, initialChar, originalCell, undefined, false);
+        recordXlsxCellDraft(sheetRId, cellRef, initialChar, originalCell, undefined, willChangeOnInitialChar);
       }
     },
     [recordXlsxCellDraft],
@@ -1096,15 +1108,7 @@ export function PreviewHost({
   const cancelXlsxInlineEdit = useCallback(() => {
     const snap = xlsxInlineSnapshotRef.current;
     if (snap) {
-      setXlsxPendingEdits((prev) => {
-        const next = { ...prev };
-        if (snap.prev) {
-          next[snap.key] = snap.prev;
-        } else {
-          delete next[snap.key];
-        }
-        return next;
-      });
+      setXlsxEditHistory((prev) => cancelXlsxCellEditSession(prev, snap.present, snap.pastLength));
       xlsxInlineSnapshotRef.current = null;
     }
     setXlsxInlineCell(null);
@@ -1183,11 +1187,11 @@ export function PreviewHost({
     }
 
     pendingXlsxIdemRef.current = null;
-    setXlsxPendingEdits({});
-    setXlsxUndoStack([]);
+    setXlsxEditHistory(createEmptyXlsxEditHistory());
     setXlsxConfirmDiscard(false);
     setXlsxInlineCell(null);
     xlsxInlineSnapshotRef.current = null;
+    xlsxFormulaSnapshotRef.current = null;
     setSelectedEditCell(null);
     setXlsxEditing(false);
     if (res.receipt.descriptor_id && res.receipt.preview_refresh_status === 'refreshed') {
@@ -1293,7 +1297,7 @@ export function PreviewHost({
               {zh ? '只读' : 'Read-only'}
             </span>
           )}
-          {(isDirty || (xlsxEditing && xlsxDirtyCount > 0)) && (
+          {(isDirty || (xlsxEditing && xlsxDirtyCount > 0) || (docOfficeEditing && docOfficeDirtyCount > 0)) && (
             <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-600 dark:text-amber-300">
               {zh ? '未保存' : 'Unsaved'}
             </span>
@@ -1485,7 +1489,7 @@ export function PreviewHost({
                   data-testid="preview-office-edit-btn"
                   className="h-6 gap-1 px-2 text-[10px]"
                   disabled={xlsxModelLoading}
-                  onClick={handleEnterOfficeEdit}
+                  onClick={() => handleEnterOfficeEdit()}
                 >
                   {xlsxModelLoading ? <Loader2 className="size-2.5 animate-spin" /> : <Pencil className="size-2.5" />}
                   {officeEditSaveAsOnly
@@ -2022,7 +2026,7 @@ export function PreviewHost({
                     variant="outline"
                     size="xs"
                     className="h-6 gap-1 px-2 text-[10px]"
-                    disabled={xlsxSaving || xlsxUndoStack.length === 0}
+                    disabled={xlsxSaving || xlsxUndoCount === 0}
                     onClick={handleUndoXlsxEdit}
                     title={zh ? '撤销上一步单元格修改 (⌘Z)' : 'Undo last cell edit (⌘Z)'}
                   >
@@ -2080,10 +2084,10 @@ export function PreviewHost({
                         size="xs"
                         className="h-5 px-1.5 text-[9.5px]"
                         onClick={() => {
-                          setXlsxPendingEdits({});
-                          setXlsxUndoStack([]);
+                          setXlsxEditHistory(createEmptyXlsxEditHistory());
                           setXlsxInlineCell(null);
                           xlsxInlineSnapshotRef.current = null;
+                          xlsxFormulaSnapshotRef.current = null;
                           setXlsxConfirmDiscard(false);
                           setXlsxEditing(false);
                         }}
@@ -2112,9 +2116,10 @@ export function PreviewHost({
                           setXlsxConfirmDiscard(true);
                           return;
                         }
-                        setXlsxPendingEdits({});
-                        setXlsxUndoStack([]);
+                        setXlsxEditHistory(createEmptyXlsxEditHistory());
                         setXlsxInlineCell(null);
+                        xlsxInlineSnapshotRef.current = null;
+                        xlsxFormulaSnapshotRef.current = null;
                         setXlsxEditing(false);
                       }}
                     >
@@ -2207,19 +2212,51 @@ export function PreviewHost({
                                   : 'Enter cell value…'
                           }
                           value={currentInputVal}
-                          onChange={(e) =>
+                          onFocus={() => {
+                            const curHistory = xlsxEditHistoryRef.current;
+                            xlsxFormulaSnapshotRef.current = {
+                              key: pendingKey,
+                              present: { ...curHistory.present },
+                              pastLength: curHistory.past.length,
+                              pushedUndo: false,
+                            };
+                          }}
+                          onBlur={() => {
+                            xlsxFormulaSnapshotRef.current = null;
+                          }}
+                          onChange={(e) => {
+                            const snap = xlsxFormulaSnapshotRef.current;
+                            const shouldPush = Boolean(snap && snap.key === pendingKey && !snap.pushedUndo);
+                            if (snap && snap.key === pendingKey && !snap.pushedUndo) {
+                              snap.pushedUndo = true;
+                            }
                             recordXlsxCellDraft(
                               activeXlsxEditSheet.sheet_r_id,
                               realCellRef,
                               e.target.value,
                               ooxmlCell,
                               currentValueType,
-                              false,
-                            )
-                          }
+                              shouldPush,
+                            );
+                          }}
                           onKeyDown={(e) => {
+                            if (e.nativeEvent.isComposing || e.key === 'Process' || e.keyCode === 229) return;
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              const snap = xlsxFormulaSnapshotRef.current;
+                              if (snap && snap.key === pendingKey) {
+                                setXlsxEditHistory((prev) =>
+                                  cancelXlsxCellEditSession(prev, snap.present, snap.pastLength),
+                                );
+                              }
+                              xlsxFormulaSnapshotRef.current = null;
+                              (e.currentTarget as HTMLInputElement).blur();
+                              xlsxGridRef.current?.focus();
+                              return;
+                            }
                             if (e.key === 'Enter') {
                               e.preventDefault();
+                              xlsxFormulaSnapshotRef.current = null;
                               const totalRows = Math.min(Math.max(activeXlsxEditSheet.max_row, 1), 500);
                               const totalCols = Math.min(Math.max(activeXlsxEditSheet.max_col, 1), 50);
                               setSelectedEditCell((cur) =>
@@ -2320,6 +2357,7 @@ export function PreviewHost({
             tabIndex={xlsxEditing ? 0 : undefined}
             onKeyDown={(e) => {
               if (!xlsxEditing || !activeXlsxEditSheet || xlsxSaving || xlsxInlineCell) return;
+              if (e.nativeEvent.isComposing || e.key === 'Process' || e.keyCode === 229) return;
               const target = e.target as HTMLElement | null;
               if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) {
                 return;
@@ -2453,14 +2491,27 @@ export function PreviewHost({
                                     autoFocus
                                     disabled={xlsxSaving}
                                     value={pendingEdit ? pendingEdit.rawInput : ooxmlCell ? ooxmlCell.display : ''}
-                                    onChange={(e) =>
-                                      recordXlsxCellDraft(activeXlsxEditSheet.sheet_r_id, ref, e.target.value, ooxmlCell)
-                                    }
+                                    onChange={(e) => {
+                                      const snap = xlsxInlineSnapshotRef.current;
+                                      const shouldPush = Boolean(snap && !snap.pushedUndo);
+                                      if (snap && !snap.pushedUndo) {
+                                        snap.pushedUndo = true;
+                                      }
+                                      recordXlsxCellDraft(
+                                        activeXlsxEditSheet.sheet_r_id,
+                                        ref,
+                                        e.target.value,
+                                        ooxmlCell,
+                                        undefined,
+                                        shouldPush,
+                                      );
+                                    }}
                                     onBlur={() => {
                                       xlsxInlineSnapshotRef.current = null;
                                       setXlsxInlineCell(null);
                                     }}
                                     onKeyDown={(e) => {
+                                      if (e.nativeEvent.isComposing || e.key === 'Process' || e.keyCode === 229) return;
                                       if (e.key === 'Escape') {
                                         e.preventDefault();
                                         cancelXlsxInlineEdit();
@@ -2599,7 +2650,11 @@ export function PreviewHost({
                               onClick={() => setSelectedCell({ row: rIdx, col: cIdx })}
                               onDoubleClick={() => {
                                 if (officeEditBackend === 'none') return;
-                                handleEnterOfficeEdit();
+                                if (officeEditBackend === 'native_ooxml' && !tableFilter.trim() && sortCol === null) {
+                                  handleEnterOfficeEdit({ row: sheetOffset + rIdx + 2, col: cIdx + 1 });
+                                } else {
+                                  handleEnterOfficeEdit();
+                                }
                               }}
                               className={cn(
                                 'cursor-cell border-r px-2.5 py-1 transition-colors',
@@ -2674,6 +2729,12 @@ export function PreviewHost({
                     sheetOffsetStackRef.current = [];
                     setSortCol(null);
                     setSelectedCell(null);
+                    setXlsxInlineCell(null);
+                    xlsxInlineSnapshotRef.current = null;
+                    xlsxFormulaSnapshotRef.current = null;
+                    if (xlsxEditing) {
+                      setSelectedEditCell({ row: 1, col: 1 });
+                    }
                   }}
                   className={cn(
                     'cursor-pointer rounded-t-md border-b-2 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors',
@@ -2801,6 +2862,7 @@ export function PreviewHost({
           onDescriptorUpdated={onDescriptorUpdated}
           editorOpen={docOfficeEditing}
           onEditorOpenChange={setDocOfficeEditing}
+          onEditorDirtyCountChange={setDocOfficeDirtyCount}
           onSwitchToOfficePresent={
             isOfficeFormat &&
             descriptor.source.kind !== 'share_snapshot' &&

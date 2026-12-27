@@ -83,7 +83,9 @@ from veronica.computer_replay import parse_http_byte_range
 
 _PBKDF2_ITERS = 200_000
 _MAX_PASSCODE_FAILURES = 5
+_GLOBAL_PASSCODE_FAILURES = 20
 _PASSCODE_LOCKOUT_SECONDS = 300.0
+_MAX_VISITOR_PASSCODE_BUCKETS = 4096
 _MAX_VIEWS_ITEM_GRACE_SECONDS = 300.0
 
 # Deterministic anomaly detection thresholds (evaluated inside shared DB transaction)
@@ -225,6 +227,8 @@ class PreviewShareService:
         # P2-01: Share PreviewService's RLock because both services share the same SQLite/PG handle
         self._lock = preview_service._lock
         self._db = preview_service._db
+        self._visitor_passcode_lock = threading.Lock()
+        self._visitor_passcode_state: Dict[Tuple[str, str], Tuple[int, float]] = {}
         self._audit_salt = self._resolve_audit_salt(audit_salt)
         if preview_service._pg_conn is None:
             self._init_sqlite_schema()
@@ -678,7 +682,7 @@ class PreviewShareService:
                                 raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
 
                     if req.visibility in ('invited_principals', 'public_link'):
-                        if scan_outcome != 'passed' or not det.safe_for_preview:
+                        if scan_outcome != 'passed' or not closure_digest or not det.safe_for_preview:
                             raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
                     else:
                         if scan_outcome == 'failed' or not det.safe_for_preview:
@@ -698,7 +702,7 @@ class PreviewShareService:
 
                     # Strict BP03R3 gate: external/public shares MUST pass content safety inspection cleanly!
                     if req.visibility in ('invited_principals', 'public_link'):
-                        if scan_outcome != 'passed' or not det.safe_for_preview:
+                        if scan_outcome != 'passed' or not closure_digest or not det.safe_for_preview:
                             raise PreviewForbiddenError(f'share-item-bp03r3-blocked:{scan_reason}')
                     else:
                         if scan_outcome == 'failed' or not det.safe_for_preview:
@@ -968,8 +972,15 @@ class PreviewShareService:
                     sheet_names = ('Sheet1',)
 
                 allow_fallback_to_pages = _share_allows_fallback_to_pages(policy, fmt)
+                # P1-13: Oversized streamed Office files that could not be converted/rendered MUST honestly report render=False
+                item_can_render = True
+                if fmt in OFFICE_FORMATS and derived_payload is None and inline_text is None:
+                    item_can_render = False
+                    if not degraded_reason:
+                        degraded_reason = 'oversized-office-render-unavailable'
                 item_can_present = bool(
-                    fmt in ('pptx', 'odp')
+                    item_can_render
+                    and fmt in ('pptx', 'odp')
                     and policy.office_engine.allow_office_present
                     and allow_fallback_to_pages
                     and not truncated_rep
@@ -982,7 +993,7 @@ class PreviewShareService:
                     read=True,
                     probe=True,
                     convert=False,
-                    render=True,
+                    render=item_can_render,
                     edit_in_place=False,
                     save_as_new_revision=False,
                     save_as_copy=False,
@@ -1039,6 +1050,9 @@ class PreviewShareService:
                     'edit_capability': edit_cap.to_dict(),
                     'inline_text': inline_text,
                     'outline': outline,
+                    'supports_page_text_layer': bool(
+                        isinstance(derived_payload, Mapping) and bool(derived_payload.get('text_pages'))
+                    ),
                     'content_url': f'/api/share/{{token}}/items/{item_id}/content',
                     'download_url': f'/api/share/{{token}}/items/{item_id}/content?download=1',
                     'pages_url_template': (
@@ -1388,13 +1402,30 @@ class PreviewShareService:
             if not cascaded and not is_admin and str(row['created_by']) != actor_principal_id:
                 raise PreviewForbiddenError('share-owner-or-admin-required')
             with self._db:
+                # P1-12: Scrub plaintext metadata (title, description, invitees, passcode hashes, filenames)
+                # and purge all identifiable access logs & leases immediately on revocation.
                 self._db.execute(
                     """
                     UPDATE preview_share_grants
-                    SET state = ?, revoked_by = ?, revoked_at = ?, revoked_reason = ?, transcript_sealed = NULL
+                    SET state = ?,
+                        title = '',
+                        description = '',
+                        allowed_principals_json = '[]',
+                        passcode_hash = NULL,
+                        passcode_salt = NULL,
+                        passcode_failures = 0,
+                        passcode_locked_until = 0,
+                        revoked_by = ?,
+                        revoked_at = ?,
+                        revoked_reason = ?,
+                        transcript_sealed = NULL
                     WHERE tenant_id = ? AND share_id = ?
                     """,
                     (target_state, actor_principal_id, now, clean_reason, tenant_id, share_id),
+                )
+                self._db.execute(
+                    "UPDATE preview_share_items SET filename = '' WHERE share_id = ?",
+                    (share_id,),
                 )
                 self._db.execute('DELETE FROM preview_share_view_leases WHERE share_id = ?', (share_id,))
                 # BP03R2 (P0-04): Purge all identifiable access log rows immediately upon revocation
@@ -1402,6 +1433,9 @@ class PreviewShareService:
                     'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
                     (tenant_id, share_id),
                 )
+        with self._visitor_passcode_lock:
+            for k in [k for k in self._visitor_passcode_state if k[0] == share_id]:
+                self._visitor_passcode_state.pop(k, None)
         share_scope = f'share:{share_id}'
         with self._preview._lock:
             for lease in self._preview._active_leases.values():
@@ -1514,15 +1548,18 @@ class PreviewShareService:
         user_agent: Optional[str] = None,
         item_id: Optional[str] = None,
         bytes_sent: int = 0,
+        skip_if_revoked: bool = False,
     ) -> List[str]:
         """Insert a privacy-preserving access log row and evaluate deterministic window anomalies atomically.
 
         BP03R2 invariant (P0-04): If the share is revoked/erased, NEVER insert identifiable visitor
-        fields into `preview_share_access_logs` — ONLY increment `preview_share_erased_counters`.
+        fields into `preview_share_access_logs` — ONLY increment `preview_share_erased_counters`
+        (or skip cleanly for late post-stream accounting callbacks).
         """
         share_scope = f'share:{share_id}'
         if self._preview.keys.is_erased(tenant_id, share_scope):
-            self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
+            if not skip_if_revoked:
+                self._increment_erased_counter(tenant_id=tenant_id, share_id=share_id, revoked=True)
             return []
 
         now = time.time()
@@ -1554,19 +1591,20 @@ class PreviewShareService:
                     or self._preview.keys.is_erased(tenant_id, share_scope, gen)
                     or origin_session_erased
                 ):
-                    # P0-04 #2: Check BOTH share-scope and origin-session erasure; revoked/erased shares
-                    # MUST NEVER collect identifiable visitor details!
-                    self._db.execute(
-                        """
-                        INSERT INTO preview_share_erased_counters (
-                            tenant_id, share_id, revoked_hit_count, expired_hit_count, last_hit_at
-                        ) VALUES (?, ?, 1, 0, ?)
-                        ON CONFLICT (tenant_id, share_id) DO UPDATE SET
-                            revoked_hit_count = preview_share_erased_counters.revoked_hit_count + 1,
-                            last_hit_at = excluded.last_hit_at
-                        """,
-                        (tenant_id, share_id, now),
-                    )
+                    # P0-04 #2 / P1-12: Check BOTH share-scope and origin-session erasure; revoked/erased shares
+                    # MUST NEVER collect identifiable visitor details (including late post-stream callbacks)!
+                    if not skip_if_revoked:
+                        self._db.execute(
+                            """
+                            INSERT INTO preview_share_erased_counters (
+                                tenant_id, share_id, revoked_hit_count, expired_hit_count, last_hit_at
+                            ) VALUES (?, ?, 1, 0, ?)
+                            ON CONFLICT (tenant_id, share_id) DO UPDATE SET
+                                revoked_hit_count = preview_share_erased_counters.revoked_hit_count + 1,
+                                last_hit_at = excluded.last_hit_at
+                            """,
+                            (tenant_id, share_id, now),
+                        )
                     self._db.commit()
                     return []
 
@@ -2180,8 +2218,31 @@ class PreviewShareService:
             return False
         share_id = str(row['share_id'])
         tenant_id = str(row['tenant_id'])
-        # P1-05: Check fresh lockout state inside transaction BEFORE running PBKDF2
+        visitor_key = (
+            f'p:{visitor_principal_id.strip()}'
+            if visitor_principal_id and visitor_principal_id.strip()
+            else f'ip:{self._hash_client_ip(tenant_id, share_id, client_ip)}'
+        )
+        v_bucket_key = (share_id, visitor_key)
+        # P1-05 / P1-12: Check both per-visitor and global share lockout BEFORE running PBKDF2
         now = time.time()
+        with self._visitor_passcode_lock:
+            v_entry = self._visitor_passcode_state.get(v_bucket_key)
+            if v_entry is not None and v_entry[1] > now:
+                visitor_locked = True
+            else:
+                if v_entry is not None and v_entry[1] > 0.0 and v_entry[1] <= now:
+                    # Cooldown expired -> reset per-visitor failure counter cleanly
+                    self._visitor_passcode_state.pop(v_bucket_key, None)
+                visitor_locked = False
+        if visitor_locked:
+            self._record_share_access_event(
+                tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
+                reason_code='share-passcode-locked', viewer_principal_id=visitor_principal_id,
+                client_ip=client_ip, user_agent=user_agent,
+            )
+            raise ShareRateLimitedError('share-passcode-locked')
+
         with self._lock:
             fresh = self._db.execute(
                 'SELECT passcode_hash, passcode_salt, passcode_locked_until FROM preview_share_grants WHERE share_id = ?',
@@ -2213,7 +2274,8 @@ class PreviewShareService:
                 if cur_row is None:
                     self._db.rollback()
                     raise PreviewNotFoundError('share-not-found')
-                if float(cur_row['passcode_locked_until'] or 0.0) > now_post:
+                locked_until = float(cur_row['passcode_locked_until'] or 0.0)
+                if locked_until > now_post:
                     self._db.rollback()
                     self._record_share_access_event(
                         tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
@@ -2222,35 +2284,58 @@ class PreviewShareService:
                     )
                     raise ShareRateLimitedError('share-passcode-locked')
                 if matched:
+                    with self._visitor_passcode_lock:
+                        v_cur = self._visitor_passcode_state.get(v_bucket_key)
+                        if v_cur is not None and v_cur[1] > now_post:
+                            self._db.rollback()
+                            raise ShareRateLimitedError('share-passcode-locked')
+                        self._visitor_passcode_state.pop(v_bucket_key, None)
                     self._db.execute(
                         'UPDATE preview_share_grants SET passcode_failures = 0, passcode_locked_until = 0 WHERE share_id = ? AND passcode_locked_until <= ?',
                         (share_id, now_post),
                     )
                     self._db.commit()
                     return True
+                # P1-12: Reset global failure counter after cooldown expires instead of immediately re-locking on 1 miss!
+                base_global_failures = 0 if (locked_until > 0.0 and locked_until <= now_post) else int(cur_row['passcode_failures'] or 0)
+                next_global_fail = base_global_failures + 1
+                next_global_lock = (now_post + _PASSCODE_LOCKOUT_SECONDS) if next_global_fail >= _GLOBAL_PASSCODE_FAILURES else 0.0
                 self._db.execute(
-                    """
-                    UPDATE preview_share_grants
-                    SET passcode_failures = passcode_failures + 1,
-                        passcode_locked_until = CASE
-                            WHEN passcode_failures + 1 >= ? THEN ?
-                            ELSE passcode_locked_until
-                        END
-                    WHERE share_id = ?
-                    """,
-                    (_MAX_PASSCODE_FAILURES, now_post + _PASSCODE_LOCKOUT_SECONDS, share_id),
+                    'UPDATE preview_share_grants SET passcode_failures = ?, passcode_locked_until = ? WHERE share_id = ?',
+                    (next_global_fail, next_global_lock, share_id),
                 )
-                after = self._db.execute(
-                    'SELECT passcode_failures FROM preview_share_grants WHERE share_id = ?',
-                    (share_id,),
-                ).fetchone()
                 self._db.commit()
             except BaseException:
                 if self._db.in_transaction:
                     self._db.rollback()
                 raise
-            next_fail = int(after['passcode_failures']) if after is not None else _MAX_PASSCODE_FAILURES
-        if next_fail >= _MAX_PASSCODE_FAILURES:
+
+        # Update per-visitor failure throttle with cooldown reset & bounded capacity
+        visitor_triggered_lock = False
+        with self._visitor_passcode_lock:
+            v_cur = self._visitor_passcode_state.get(v_bucket_key)
+            if v_cur is not None and v_cur[1] > 0.0 and v_cur[1] <= now_post:
+                v_base = 0
+            elif v_cur is not None:
+                v_base = int(v_cur[0])
+            else:
+                v_base = 0
+            v_next = v_base + 1
+            if v_next >= _MAX_PASSCODE_FAILURES:
+                v_lock_until = now_post + _PASSCODE_LOCKOUT_SECONDS
+                visitor_triggered_lock = True
+            else:
+                v_lock_until = 0.0
+            if len(self._visitor_passcode_state) >= _MAX_VISITOR_PASSCODE_BUCKETS and v_bucket_key not in self._visitor_passcode_state:
+                # Evict expired entries first, then oldest entry
+                expired_keys = [k for k, (_, lu) in self._visitor_passcode_state.items() if lu > 0.0 and lu <= now_post]
+                for ek in expired_keys:
+                    self._visitor_passcode_state.pop(ek, None)
+                if len(self._visitor_passcode_state) >= _MAX_VISITOR_PASSCODE_BUCKETS:
+                    self._visitor_passcode_state.pop(next(iter(self._visitor_passcode_state)), None)
+            self._visitor_passcode_state[v_bucket_key] = (v_next, v_lock_until)
+
+        if visitor_triggered_lock or next_global_fail >= _GLOBAL_PASSCODE_FAILURES:
             self._record_share_access_event(
                 tenant_id=tenant_id, share_id=share_id, event_kind='rate_limited', outcome='rate_limited',
                 reason_code='share-passcode-locked', viewer_principal_id=visitor_principal_id,
@@ -2773,22 +2858,22 @@ class PreviewShareService:
             )
 
         length = 0 if total_size == 0 else max(0, (r_end - r_start) + 1)
-        self._record_share_access_event(
-            tenant_id=tenant_id,
-            share_id=share_id,
-            event_kind='download_item' if download else 'view_item',
-            outcome='allowed',
-            reason_code='ok',
-            viewer_principal_id=visitor_principal_id,
-            client_ip=client_ip,
-            user_agent=user_agent,
-            item_id=item_id,
-            bytes_sent=length,
-        )
         base_headers.append(('content-length', str(length)))
         if kind == 'partial':
             base_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
         if total_size == 0:
+            self._record_share_access_event(
+                tenant_id=tenant_id,
+                share_id=share_id,
+                event_kind='download_item' if download else 'view_item',
+                outcome='allowed',
+                reason_code='ok',
+                viewer_principal_id=visitor_principal_id,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                item_id=item_id,
+                bytes_sent=0,
+            )
             return PreparedRangeStream(status_code=200, headers=tuple(base_headers), chunks=iter(()), head_only=False)
 
         lease_id = 'slease_' + uuid4().hex
@@ -2811,6 +2896,34 @@ class PreviewShareService:
                     (lease_id, tenant_id, share_scope, src_key, gen, min(now_l + 3600.0, float(grant_row['expires_at'])), now_l),
                 )
 
+        # P1-12: Real yielded-byte accounting — record actual bytes emitted when stream completes/closes,
+        # and NEVER write late visitor plaintext rows if the share was revoked/erased mid-stream.
+        stream_stats = {'yielded_bytes': 0, 'recorded': False}
+        stream_stats_lock = threading.Lock()
+
+        def _record_final_bytes() -> None:
+            with stream_stats_lock:
+                if stream_stats['recorded']:
+                    return
+                stream_stats['recorded'] = True
+                actual_bytes = int(stream_stats['yielded_bytes'])
+            try:
+                self._record_share_access_event(
+                    tenant_id=tenant_id,
+                    share_id=share_id,
+                    event_kind='download_item' if download else 'view_item',
+                    outcome='allowed',
+                    reason_code='ok',
+                    viewer_principal_id=visitor_principal_id,
+                    client_ip=client_ip,
+                    user_agent=user_agent,
+                    item_id=item_id,
+                    bytes_sent=actual_bytes,
+                    skip_if_revoked=True,
+                )
+            except Exception:
+                pass
+
         def _release_lease() -> None:
             with self._preview._lock:
                 self._preview._active_leases.pop(lease_id, None)
@@ -2819,6 +2932,7 @@ class PreviewShareService:
                         self._preview._db.execute('DELETE FROM preview_range_leases WHERE lease_id = ?', (lease_id,))
                 except Exception:
                     pass
+            _record_final_bytes()
 
         def _guarded_gen():
             last_ts = time.monotonic()
@@ -2858,7 +2972,7 @@ class PreviewShareService:
                         raise PreviewForbiddenError('share-stream-policy-download-disabled')
 
             try:
-                yield from self._preview.derived.read_verified_range(
+                for chunk in self._preview.derived.read_verified_range(
                     tenant_id=tenant_id,
                     scope_id=share_scope,
                     generation=gen,
@@ -2866,7 +2980,10 @@ class PreviewShareService:
                     start=r_start,
                     end=r_end,
                     lease_check=_lease_check,
-                )
+                ):
+                    with stream_stats_lock:
+                        stream_stats['yielded_bytes'] += len(chunk)
+                    yield chunk
             finally:
                 _release_lease()
 
@@ -2886,6 +3003,7 @@ class PreviewShareService:
         item_id: str,
         page_index: int,
         thumb: bool = False,
+        text: bool = False,
         visitor_tenant_id: Optional[str] = None,
         visitor_principal_id: Optional[str] = None,
         visitor_session_id: Optional[str] = None,
@@ -2894,6 +3012,8 @@ class PreviewShareService:
         client_ip: Optional[str] = None,
         user_agent: Optional[str] = None,
     ) -> Tuple[str, bytes, Dict[str, Any]]:
+        if thumb and text:
+            raise ValueError('preview-page-variant-ambiguous')
         grant_row, desc_row, doc, _ = self._load_share_item_descriptor(
             token=token,
             item_id=item_id,
@@ -2963,6 +3083,27 @@ class PreviewShareService:
                         proj=proj,
                     )
 
+        # P1-13: Controlled `text` variant returns ONLY sanitized text layer (hidden slides & speaker notes filtered)
+        if text:
+            if derived is None:
+                raise PreviewNotFoundError('preview-page-text-unavailable')
+            text_pages = derived.get('text_pages') or []
+            if not text_pages or page_index < 1 or page_index > len(text_pages):
+                raise PreviewNotFoundError('preview-page-text-unavailable')
+            raw_tp = text_pages[page_index - 1]
+            safe_tp = (
+                {k: v for k, v in raw_tp.items() if k != 'notes'}
+                if isinstance(raw_tp, Mapping)
+                else raw_tp
+            )
+            body_obj: Dict[str, Any] = {'page': page_index, 'total_pages': len(text_pages), 'content': safe_tp}
+            if isinstance(safe_tp, Mapping):
+                for safe_k in ('title', 'text', 'truncated'):
+                    if safe_k in safe_tp:
+                        body_obj[safe_k] = safe_tp[safe_k]
+            payload = json.dumps(body_obj, ensure_ascii=False).encode('utf-8')
+            return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': 'text'}
+
         dp = self._preview.derived.get_derived_page(
             cache_key=cache_key, page_num=page_index, variant=variant,
             tenant_id=tenant_id, scope_id=share_scope, generation=gen,
@@ -3009,10 +3150,12 @@ class PreviewShareService:
                 if isinstance(raw_tp, Mapping)
                 else raw_tp
             )
-            payload = json.dumps(
-                {'page': page_index, 'total_pages': len(text_pages), 'content': safe_tp},
-                ensure_ascii=False,
-            ).encode('utf-8')
+            fallback_obj: Dict[str, Any] = {'page': page_index, 'total_pages': len(text_pages), 'content': safe_tp}
+            if isinstance(safe_tp, Mapping):
+                for safe_k in ('title', 'text', 'truncated'):
+                    if safe_k in safe_tp:
+                        fallback_obj[safe_k] = safe_tp[safe_k]
+            payload = json.dumps(fallback_obj, ensure_ascii=False).encode('utf-8')
             return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag']}
         raise PreviewNotFoundError('preview-pages-unavailable')
 

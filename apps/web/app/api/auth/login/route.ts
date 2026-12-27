@@ -5,9 +5,12 @@ import {
   deriveCsrfToken,
   verifySameOrigin,
 } from '@/server/auth/session';
+import { readBoundedRequestJson } from '@/server/http/boundedBody';
 import { veronicaPlatformRequest, veronicaTenantRequest } from '@/server/veronica/client';
 
 export const dynamic = 'force-dynamic';
+
+const MAX_LOGIN_BODY_BYTES = 16 * 1024; // 16 KiB hard cap (P1-09)
 
 export async function POST(request: Request) {
   const originCheck = verifySameOrigin(request);
@@ -19,12 +22,16 @@ export async function POST(request: Request) {
     return Response.json({ error: 'login-content-type-must-be-json' }, { status: 415 });
   }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
+  const readRes = await readBoundedRequestJson<Record<string, unknown>>(request, MAX_LOGIN_BODY_BYTES, {
+    allowEmpty: false,
+  });
+  if (!readRes.ok) {
+    return Response.json({ error: readRes.error }, { status: readRes.status });
+  }
+  if (!readRes.data || typeof readRes.data !== 'object' || Array.isArray(readRes.data)) {
     return Response.json({ error: 'invalid-json-body' }, { status: 400 });
   }
+  const body = readRes.data;
 
   const provider = resolveAuthProvider();
   try {

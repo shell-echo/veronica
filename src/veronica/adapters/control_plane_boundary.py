@@ -34,6 +34,11 @@ import time
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
 from urllib import parse as urlparse
 
+from veronica.adapters.postgres_runtime import (
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
+
 
 CONTROL_PLANE_DB_DIRNAME = 'control_plane'
 CONTROL_PLANE_DB_FILENAME = 'control_plane.db'
@@ -5235,29 +5240,51 @@ def _validate_postgres_dsn(dsn: str) -> str:
 class PostgresControlPlaneStore:
     """Lazy-import PostgreSQL `ControlPlaneStorePort` adapter over optional Apache-2.0 `asyncpg`."""
 
-    def __init__(self, dsn: str, *, connect_timeout: float = 10.0) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        connect_timeout: float = 10.0,
+        command_timeout: Optional[float] = None,
+        pool_factory: Optional[Any] = None,
+    ) -> None:
         self._dsn = _validate_postgres_dsn(dsn)
         self._connect_timeout = max(1.0, float(connect_timeout))
+        self._command_timeout = (
+            max(0.05, float(command_timeout))
+            if command_timeout is not None
+            else max(30.0, self._connect_timeout * 3.0)
+        )
+        self._pool_factory = pool_factory
         self._lock = threading.RLock()
         self._tx_auth_local = threading.local()
         self._closed = False
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._run_loop, name='veronica-pg-cp', daemon=True)
-        self._thread.start()
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            connect_timeout=self._connect_timeout,
+            command_timeout=self._command_timeout,
+            min_size=1,
+            max_size=4,
+            pool_factory=pool_factory,
+        )
         self._pool: Any = None
         try:
             self._run(self._async_init())
-        except Exception:
+        except BaseException:
             self.close()
             raise
 
-    def _run_loop(self) -> None:
-        asyncio.set_event_loop(self._loop)
-        self._loop.run_forever()
-
-    def _run(self, coro: Any) -> Any:
-        fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return fut.result(timeout=max(30.0, self._connect_timeout * 3.0))
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
+        if self._closed:
+            try:
+                coro.close()
+            except Exception:
+                pass
+            raise RuntimeError('control-plane-store-closed')
+        eff_timeout = self._command_timeout if timeout is None else float(timeout)
+        return self._runtime_loop.run(coro, timeout=eff_timeout)
 
     @contextlib.contextmanager
     def with_platform_actor_authorizer(
@@ -5296,17 +5323,27 @@ class PostgresControlPlaneStore:
         authz(p_doc)
 
     async def _async_init(self) -> None:
+        assert self._pool_handle is not None
+        self._pool = await self._pool_handle.get_pool()
+        if self._pool_factory is not None:
+            schema_pool = self._pool
+            schema_handle: Optional[PostgresPoolHandle] = None
+        else:
+            schema_handle = self._runtime_loop.acquire_pool(
+                self._dsn,
+                profile='schema_init',
+                connect_timeout=self._connect_timeout,
+                command_timeout=self._command_timeout,
+            )
+            schema_pool = await schema_handle.get_pool()
         try:
-            import asyncpg  # type: ignore[import-not-found]
-        except Exception as exc:
-            raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
-        self._pool = await asyncpg.create_pool(
-            dsn=self._dsn,
-            min_size=1,
-            max_size=4,
-            timeout=self._connect_timeout,
-        )
-        async with self._pool.acquire() as conn:
+            await self._init_schema_on_pool(schema_pool)
+        finally:
+            if schema_handle is not None:
+                await schema_handle.aclose()
+
+    async def _init_schema_on_pool(self, schema_pool: Any) -> None:
+        async with schema_pool.acquire() as conn:
             async with conn.transaction():
                 await conn.execute(
                     """
@@ -5715,9 +5752,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._tenant_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def list_tenants(self, *, state: Optional[str] = None) -> List[dict]:
         if state is not None and state not in TENANT_STATES:
@@ -5744,9 +5780,8 @@ class PostgresControlPlaneStore:
                     )
                 return [self._tenant_row_to_dict(r) for r in rows]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def update_tenant(
         self,
@@ -5943,9 +5978,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._rbac_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def put_rbac_policy(
         self,
@@ -6150,9 +6184,8 @@ class PostgresControlPlaneStore:
                     'next_cursor': next_cursor,
                 }
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     @staticmethod
     def _provider_row_to_dict(row: Any) -> dict:
@@ -6255,9 +6288,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._provider_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def list_model_providers(
         self,
@@ -6288,9 +6320,8 @@ class PostgresControlPlaneStore:
                 )
                 return [self._provider_row_to_dict(r) for r in rows]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def update_model_provider(
         self,
@@ -6494,9 +6525,8 @@ class PostgresControlPlaneStore:
                         [self._routing_rule_row_to_dict(r) for r in rule_rows],
                     )
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def resolve_model_provider(self, *, tenant_id: str, model: str) -> Optional[dict]:
         t_id = _validate_id(tenant_id, 'tenant_id')
@@ -6685,9 +6715,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._model_role_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def list_model_roles(self, *, enabled_only: bool = False) -> List[dict]:
         async def _op() -> List[dict]:
@@ -6706,9 +6735,8 @@ class PostgresControlPlaneStore:
                 )
                 return [self._model_role_row_to_dict(r) for r in rows]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def update_model_role(
         self,
@@ -7077,9 +7105,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._model_offering_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def list_model_offerings(
         self,
@@ -7123,9 +7150,8 @@ class PostgresControlPlaneStore:
                 )
                 return [self._model_offering_row_to_dict(r) for r in rows]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def update_model_offering(
         self,
@@ -7521,9 +7547,8 @@ class PostgresControlPlaneStore:
                 )
                 return self._routing_rule_row_to_dict(row) if row is not None else None
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def list_routing_rules(
         self,
@@ -7557,9 +7582,8 @@ class PostgresControlPlaneStore:
                 )
                 return [self._routing_rule_row_to_dict(r) for r in rows]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def update_routing_rule(
         self,
@@ -8084,9 +8108,8 @@ class PostgresControlPlaneStore:
                 )
             return out
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def record_routing_decision(
         self,
@@ -8251,9 +8274,8 @@ class PostgresControlPlaneStore:
                 for r in rows
             ]
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def summarize_routing_decisions(
         self,
@@ -8305,9 +8327,8 @@ class PostgresControlPlaneStore:
             ]
             return _aggregate_routing_decision_rows(norm_rows, tenant_id=clean_tenant, window_hours=clean_hours)
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def record_offering_telemetry_sample(
         self,
@@ -8440,25 +8461,16 @@ class PostgresControlPlaneStore:
                 )
             return out
 
-        with self._lock:
-            self._require_open()
-            return self._run(_op())
+        self._require_open()
+        return self._run(_op())
 
     def close(self) -> None:
         with self._lock:
             if self._closed:
                 return
             self._closed = True
-            pool = self._pool
             self._pool = None
-            if pool is not None and self._loop.is_running():
-                try:
-                    self._run(pool.close())
-                except Exception:
-                    pass
-            if self._loop.is_running():
-                self._loop.call_soon_threadsafe(self._loop.stop)
-            if self._thread.is_alive():
-                self._thread.join(timeout=5.0)
-            if not self._loop.is_closed():
-                self._loop.close()
+            handle = self._pool_handle
+            self._pool_handle = None
+        if handle is not None:
+            handle.close()

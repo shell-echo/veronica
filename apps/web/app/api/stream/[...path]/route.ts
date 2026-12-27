@@ -1,4 +1,5 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
+import { readBoundedRequestJson } from '@/server/http/boundedBody';
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
 import { proxyVeronicaSseStream } from '@/server/veronica/sseProxy';
 import {
@@ -57,16 +58,16 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json({ error: 'stream-route-not-allowed' }, { status: 404 });
   }
 
-  let body: Record<string, unknown>;
-  try {
-    const rawText = await request.text();
-    if (Buffer.byteLength(rawText, 'utf8') > MAX_STREAM_BODY_BYTES) {
-      return Response.json({ error: 'request-body-too-large' }, { status: 413 });
-    }
-    body = JSON.parse(rawText) as Record<string, unknown>;
-  } catch {
+  const readRes = await readBoundedRequestJson<Record<string, unknown>>(request, MAX_STREAM_BODY_BYTES, {
+    allowEmpty: false,
+  });
+  if (!readRes.ok) {
+    return Response.json({ error: readRes.error }, { status: readRes.status });
+  }
+  if (!readRes.data || typeof readRes.data !== 'object' || Array.isArray(readRes.data)) {
     return Response.json({ error: 'invalid-json-body' }, { status: 400 });
   }
+  const body = readRes.data;
 
   const gatedTools = findGatedToolsInPayload(
     body,

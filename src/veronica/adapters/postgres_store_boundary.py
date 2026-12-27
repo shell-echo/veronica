@@ -26,6 +26,11 @@ import time
 from typing import Any, Callable, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
+from veronica.adapters.postgres_runtime import (
+    PostgresCommitOutcomeUnknownError,
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
 from veronica.adapters.store_boundary import (
     AGENT_STORE_FILENAMES,
     MAX_SESSION_TREE_DEPTH,
@@ -256,6 +261,8 @@ class PostgresAgentStoreBundle:
         self._tenant_id = tenant_id
         self._timeout = float(connect_timeout)
         self._redacted = _redact_dsn(self._dsn)
+        self._runtime_loop = get_postgres_runtime_loop()
+        # Compatibility attributes: no per-tenant private event loop or thread is created.
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
         self._conn: Any = None
@@ -283,25 +290,12 @@ class PostgresAgentStoreBundle:
             elif self._advisory_lock_depth > 0:
                 raise ConnectionError('postgres-advisory-lock-connection-lost')
             try:
-                import asyncpg
-            except ImportError as exc:
-                raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
-
-            loop = asyncio.new_event_loop()
-            started = threading.Event()
-
-            def _run_loop() -> None:
-                asyncio.set_event_loop(loop)
-                started.set()
-                loop.run_forever()
-
-            t = threading.Thread(target=_run_loop, name=f'veronica-pg-{self._tenant_id}', daemon=True)
-            t.start()
-            started.wait(timeout=5.0)
-            self._loop = loop
-            self._thread = t
-            try:
-                self._conn = self._run(asyncpg.connect(dsn=self._dsn, timeout=self._timeout))
+                self._conn = self._run(
+                    self._runtime_loop.connect_session_lock_async(
+                        self._dsn,
+                        connect_timeout=self._timeout,
+                    )
+                )
                 self._run(self._init_schemas())
                 return self._conn
             except BaseException:
@@ -316,6 +310,9 @@ class PostgresAgentStoreBundle:
                 try:
                     return self._run(op_factory(conn))
                 except BaseException as exc:
+                    if isinstance(exc, PostgresCommitOutcomeUnknownError):
+                        self._drop_connection()
+                        raise
                     stale = _is_stale_connection_error(exc, conn)
                     if stale and self._advisory_lock_depth == 0:
                         self._drop_connection()
@@ -324,28 +321,17 @@ class PostgresAgentStoreBundle:
                     raise
 
     def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
-        assert self._loop is not None
         wait_s = (self._timeout * 2) if timeout is None else float(timeout)
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=wait_s)
-        except BaseException:
-            fut.cancel()
-            raise
+        return self._runtime_loop.run(coro, timeout=wait_s)
 
     def _drop_connection(self) -> None:
         """Fail-closed disconnect current PostgreSQL session so any server advisory locks release immediately."""
         with self._init_lock:
             conn = self._conn
-            loop = self._loop
-            thread = self._thread
             self._conn = None
-            self._loop = None
-            self._thread = None
-            if conn is not None and loop is not None:
+            if conn is not None:
                 try:
-                    fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
-                    fut.result(timeout=min(self._timeout, 2.0))
+                    self._runtime_loop.run(conn.close(), timeout=min(self._timeout, 2.0), cleanup_grace=1.0)
                 except Exception:
                     term_fn = getattr(conn, 'terminate', None)
                     if callable(term_fn):
@@ -353,22 +339,9 @@ class PostgresAgentStoreBundle:
                             term_fn()
 
                         try:
-                            fut_t = asyncio.run_coroutine_threadsafe(_do_terminate(), loop)
-                            fut_t.result(timeout=1.0)
+                            self._runtime_loop.run(_do_terminate(), timeout=1.0, cleanup_grace=0.5)
                         except Exception:
                             pass
-            if loop is not None:
-                try:
-                    loop.call_soon_threadsafe(loop.stop)
-                except Exception:
-                    pass
-            if thread is not None and thread is not threading.current_thread():
-                thread.join(timeout=3.0)
-            if loop is not None:
-                try:
-                    loop.close()
-                except Exception:
-                    pass
 
     async def _acquire_advisory_lock_bounded(self, conn: Any, k1: int, k2: int, wait_timeout: float) -> None:
         deadline = time.monotonic() + wait_timeout
@@ -3424,6 +3397,7 @@ class _BaseAsyncpgRunner:
         self._timeout = float(connect_timeout)
         self._redacted = _redact_dsn(self._dsn)
         self._thread_name = thread_name
+        self._runtime_loop = get_postgres_runtime_loop()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._thread: Optional[threading.Thread] = None
         self._conn: Any = None
@@ -3432,27 +3406,16 @@ class _BaseAsyncpgRunner:
         self._closed = False
 
     def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
-        assert self._loop is not None
         wait_s = (self._timeout * 2) if timeout is None else float(timeout)
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=wait_s)
-        except BaseException:
-            fut.cancel()
-            raise
+        return self._runtime_loop.run(coro, timeout=wait_s)
 
     def _drop_connection(self) -> None:
         with self._init_lock:
             conn = self._conn
-            loop = self._loop
-            thread = self._thread
             self._conn = None
-            self._loop = None
-            self._thread = None
-            if conn is not None and loop is not None:
+            if conn is not None:
                 try:
-                    fut = asyncio.run_coroutine_threadsafe(conn.close(), loop)
-                    fut.result(timeout=min(self._timeout, 2.0))
+                    self._runtime_loop.run(conn.close(), timeout=min(self._timeout, 2.0), cleanup_grace=1.0)
                 except Exception:
                     term_fn = getattr(conn, 'terminate', None)
                     if callable(term_fn):
@@ -3460,22 +3423,9 @@ class _BaseAsyncpgRunner:
                             term_fn()
 
                         try:
-                            fut_t = asyncio.run_coroutine_threadsafe(_do_terminate(), loop)
-                            fut_t.result(timeout=1.0)
+                            self._runtime_loop.run(_do_terminate(), timeout=1.0, cleanup_grace=0.5)
                         except Exception:
                             pass
-            if loop is not None:
-                try:
-                    loop.call_soon_threadsafe(loop.stop)
-                except Exception:
-                    pass
-            if thread is not None and thread is not threading.current_thread():
-                thread.join(timeout=3.0)
-            if loop is not None:
-                try:
-                    loop.close()
-                except Exception:
-                    pass
 
     async def _init_schemas(self) -> None:
         raise NotImplementedError
@@ -3498,25 +3448,12 @@ class _BaseAsyncpgRunner:
             elif self._has_active_locks():
                 raise ConnectionError('postgres-advisory-lock-connection-lost')
             try:
-                import asyncpg
-            except ImportError as exc:
-                raise RuntimeError('postgres-asyncpg-dependency-missing') from exc
-
-            loop = asyncio.new_event_loop()
-            started = threading.Event()
-
-            def _run_loop() -> None:
-                asyncio.set_event_loop(loop)
-                started.set()
-                loop.run_forever()
-
-            t = threading.Thread(target=_run_loop, name=self._thread_name, daemon=True)
-            t.start()
-            started.wait(timeout=5.0)
-            self._loop = loop
-            self._thread = t
-            try:
-                self._conn = self._run(asyncpg.connect(dsn=self._dsn, timeout=self._timeout))
+                self._conn = self._run(
+                    self._runtime_loop.connect_session_lock_async(
+                        self._dsn,
+                        connect_timeout=self._timeout,
+                    )
+                )
                 self._run(self._init_schemas())
                 return self._conn
             except BaseException:
@@ -3531,6 +3468,9 @@ class _BaseAsyncpgRunner:
                 try:
                     return self._run(op_factory(conn))
                 except BaseException as exc:
+                    if isinstance(exc, PostgresCommitOutcomeUnknownError):
+                        self._drop_connection()
+                        raise
                     stale = _is_stale_connection_error(exc, conn)
                     if stale and not self._has_active_locks():
                         self._drop_connection()
@@ -3954,6 +3894,8 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
             raise ValueError('nonce-store-invalid-max-entries')
         self._max_entries = max_entries
         self._ops = 0
+        self._pool_handle: Optional[PostgresPoolHandle] = None
+        self._schema_initialized = False
         if verify_on_init:
             try:
                 self.verify_startup()
@@ -3961,23 +3903,56 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
                 self.close()
                 raise
 
+    def _ensure_nonce_pool(self) -> PostgresPoolHandle:
+        if self._closed:
+            raise RuntimeError('postgres-store-closed')
+        with self._init_lock:
+            if self._closed:
+                raise RuntimeError('postgres-store-closed')
+            if self._pool_handle is None:
+                self._pool_handle = self._runtime_loop.acquire_pool(
+                    self._dsn,
+                    profile='nonce',
+                    connect_timeout=self._timeout,
+                    command_timeout=max(10.0, self._timeout * 2.0),
+                )
+            if not self._schema_initialized:
+                schema_handle = self._runtime_loop.acquire_pool(
+                    self._dsn,
+                    profile='schema_init',
+                    connect_timeout=self._timeout,
+                    command_timeout=max(10.0, self._timeout * 2.0),
+                )
+                try:
+                    async def _do_init() -> None:
+                        pool = await schema_handle.get_pool()
+                        async with pool.acquire() as conn:
+                            await self._init_schemas_on_conn(conn)
+
+                    self._runtime_loop.run(_do_init(), timeout=max(15.0, self._timeout * 2.0))
+                finally:
+                    schema_handle.close()
+                self._schema_initialized = True
+            return self._pool_handle
+
     def verify_startup(self) -> None:
         """Eagerly initialize schema and verify table durability before accepting traffic."""
         with self._op_guard:
-            self._ensure_connected()
+            handle = self._ensure_nonce_pool()
+            self._runtime_loop.run(handle.get_pool(), timeout=max(15.0, self._timeout * 2.0))
 
     def __repr__(self) -> str:
         return f"PostgresNonceStore(dsn={self._redacted!r}, durable={self._durable!r})"
 
-    async def _init_schemas(self) -> None:
+    async def _init_schemas_on_conn(self, conn: Any) -> None:
         table_kw = 'TABLE' if self._durable else 'UNLOGGED TABLE'
-        async with self._conn.transaction():
-            await self._conn.execute(
+        async with conn.transaction():
+            await conn.execute(
                 'SELECT pg_advisory_xact_lock($1, $2)',
                 _NONCE_SCHEMA_INIT_LOCK_KEYS[0],
                 _NONCE_SCHEMA_INIT_LOCK_KEYS[1],
             )
-            await self._conn.execute(
+            await conn.execute(
                 f"""
                 CREATE {table_kw} IF NOT EXISTS veronica_replay_nonces (
                     nonce_key TEXT PRIMARY KEY,
@@ -3985,15 +3960,37 @@ class PostgresNonceStore(_BaseAsyncpgRunner):
                 )
                 """
             )
-            await self._conn.execute(
+            await conn.execute(
                 'CREATE INDEX IF NOT EXISTS idx_veronica_replay_nonces_exp ON veronica_replay_nonces (expires_at)'
             )
             if self._durable:
-                relp = await self._conn.fetchval(
+                relp = await conn.fetchval(
                     "SELECT relpersistence::text FROM pg_class WHERE oid = to_regclass('veronica_replay_nonces')"
                 )
                 if relp in ('u', b'u'):
                     raise RuntimeError('nonce-store-existing-table-unlogged-migration-required')
+
+    async def _init_schemas(self) -> None:
+        await self._init_schemas_on_conn(self._conn)
+
+    def _run_db_op(self, op_factory: Callable[[Any], Any], *, allow_retry: bool = False) -> Any:
+        handle = self._ensure_nonce_pool()
+
+        async def _pooled_op() -> Any:
+            pool = await handle.get_pool()
+            async with pool.acquire() as conn:
+                return await op_factory(conn)
+
+        return handle.run(_pooled_op())
+
+    def close(self) -> None:
+        self._closed = True
+        with self._init_lock:
+            handle = self._pool_handle
+            self._pool_handle = None
+        if handle is not None:
+            handle.close()
+        self._drop_connection()
 
     def active_nonce_count(self) -> int:
         async def _op(conn: Any) -> int:

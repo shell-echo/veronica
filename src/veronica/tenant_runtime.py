@@ -165,6 +165,8 @@ from veronica.computer_replay import (
     stream_file_range,
 )
 from veronica.preview_http_router import (
+    VerifiedSigV2Context,
+    detect_sig_v2_scheme,
     dispatch_office_protocol_http_request,
     dispatch_preview_http_request,
     dispatch_public_share_http_request,
@@ -176,6 +178,7 @@ from veronica.preview_http_router import (
 )
 from veronica.preview_service import PreviewPreconditionFailedError, PreviewService
 from veronica.preview_share_service import PreviewShareService
+from veronica.runtime_lifecycle import RuntimeLifecycleManager
 from veronica.adapters.project_store import PostgresProjectStore, ProjectStorePort, SqliteProjectStore
 from veronica.adapters.postgres_delivery_store import PostgresDeliveryStore
 from veronica.project_http_router import (
@@ -278,6 +281,7 @@ from veronica.multi_process_topology import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
     InterserviceAuthVerifier,
+    extract_v2_signing_context,
     sign_interservice_headers,
 )
 
@@ -610,7 +614,8 @@ class MultiTenantPlatformRuntime:
         self._delivery_limit = delivery_batch_limit
         self._delivery_rules = delivery_rules
         self._delivery_task_rules = dict(delivery_task_rules or {})
-        self._uploads = UploadStore(self.data_dir)
+        self._lifecycle = RuntimeLifecycleManager(finalizer=self._finalize_all_resources)
+        self._uploads = UploadStore(self.data_dir, lifecycle=self._lifecycle)
         self._tool_results = ToolResultStore(self.data_dir)
         self._preview_service_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
@@ -738,9 +743,9 @@ class MultiTenantPlatformRuntime:
         self._closed = False
         self._draining = False
         self._lifecycle_state = 'RUNNING'
-        self._drain_done_event = threading.Event()
+        self._drain_done_event = self._lifecycle._closed_event
         self._inflight_ops = 0
-        self._op_thread_local = threading.local()
+        self._op_thread_local = self._lifecycle._tls
         self._model_compat_map: Dict[str, ModelCompatibility] = dict(model_compat_map or {})
         self._max_streams_per_principal = max(1, int(max_streams_per_principal))
         self._max_streams_per_tenant = max(1, int(max_streams_per_tenant))
@@ -767,7 +772,7 @@ class MultiTenantPlatformRuntime:
                 return self._control_plane_store
             if not create and self._agent_postgres_dsn is None:
                 return None
-            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
                 raise RuntimeError('multitenant-runtime-closed')
             if self._agent_postgres_dsn is not None:
                 self._control_plane_store = PostgresControlPlaneStore(self._agent_postgres_dsn)
@@ -1552,118 +1557,112 @@ class MultiTenantPlatformRuntime:
             raise TenantSuspendedError(f'tenant-suspended:{tenant_id}')
         return rec
 
-    def _collect_resources_for_close_locked(self) -> Tuple[
-        list[FirstLoopPlatformRuntime],
-        list[GovernedModuleHost],
-        list[GovernedAgentLlmRunner],
-        Optional[PlatformStateStorePort],
-        Optional[ControlPlaneStorePort],
-    ]:
-        self._uploads.close()
-        self._tool_results.close()
-        if self._owns_sandbox_state_store and self._sandbox_state_store is not None:
-            try:
-                self._sandbox_state_store.close()
-            except Exception:
-                pass
-            self._sandbox_state_store = None
-        runtimes = list(self._runtimes.values())
-        self._runtimes.clear()
-        hosts = list(self._module_hosts.values())
-        self._module_hosts.clear()
-        self._module_clocks.clear()
-        self._mod_synced_versions.clear()
-        self._module_op_locks.clear()
-        runners = []
-        for r in list(self._agent_runners.values()):
-            if self._agent_runner_inflight.get(r, 0) > 0:
-                self._agent_runners_deferred_close.add(r)
-            else:
-                runners.append(r)
-        self._agent_runners.clear()
-        self._wo_synced_versions.clear()
-        shared_store = self._platform_state_store if self._owns_platform_state_store else None
-        if shared_store is not None:
-            self._owns_platform_state_store = False
+    def _finalize_all_resources(self) -> None:
+        """Single non-throwing finalizer executed outside `_registry_lock` before transitioning to CLOSED."""
+        with self._registry_lock:
+            self._closed = True
+            self._draining = True
+            runtimes = list(self._runtimes.values())
+            self._runtimes.clear()
+            hosts = list(self._module_hosts.values())
+            self._module_hosts.clear()
+            self._module_clocks.clear()
+            self._mod_synced_versions.clear()
+            self._module_op_locks.clear()
+            runners: list[GovernedAgentLlmRunner] = []
+            for r in list(self._agent_runners.values()):
+                if self._agent_runner_inflight.get(r, 0) > 0:
+                    self._agent_runners_deferred_close.add(r)
+                else:
+                    runners.append(r)
+            self._agent_runners.clear()
+            self._wo_synced_versions.clear()
+            shared_store = self._platform_state_store if self._owns_platform_state_store else None
+            if shared_store is not None:
+                self._owns_platform_state_store = False
+                self._platform_state_store = None
+
         with self._cp_store_lock:
             cp_store = self._control_plane_store if self._owns_control_plane_store else None
             if cp_store is not None:
                 self._owns_control_plane_store = False
                 self._control_plane_store = None
-        return runtimes, hosts, runners, shared_store, cp_store
 
-    @staticmethod
-    def _finalize_closed_resources(
-        runtimes: list[FirstLoopPlatformRuntime],
-        hosts: list[GovernedModuleHost],
-        runners: list[GovernedAgentLlmRunner],
-        shared_store: Optional[PlatformStateStorePort],
-        cp_store: Optional[ControlPlaneStorePort] = None,
-    ) -> None:
-        first_err: Optional[BaseException] = None
-        for rt in runtimes:
+        with self._sandbox_state_lock:
+            sbx_store = self._sandbox_state_store if self._owns_sandbox_state_store else None
+            if sbx_store is not None:
+                self._owns_sandbox_state_store = False
+                self._sandbox_state_store = None
+
+        with self._computer_stores_lock:
+            comp_stores = list(self._computer_stores.values())
+            self._computer_stores.clear()
+
+        with self._preview_service_lock:
+            prev_svc = self._preview_service
+            self._preview_service = None
+            self._preview_share_service = None
+
+        with self._project_store_lock:
+            proj_store = self._project_store
+            self._project_store = None
+
+        with self._delivery_store_lock:
+            del_store = self._delivery_store
+            self._delivery_store = None
+
+        with self._capability_policy_lock:
+            cap_store = self._capability_policy_store if self._owns_capability_policy_store else None
+            if cap_store is not None:
+                self._owns_capability_policy_store = False
+                self._capability_policy_store = None
+
+        with self._capability_catalog_lock:
+            cat_store = self._capability_catalog_store if self._owns_capability_catalog_store else None
+            if cat_store is not None:
+                self._owns_capability_catalog_store = False
+                self._capability_catalog_store = None
+
+        with self._active_recordings_lock:
+            self._recording_archive_threads.clear()
+
+        # Close ALL owned child stores outside `_registry_lock` and every other store lock.
+        closables: list[Any] = [
+            self._uploads,
+            self._tool_results,
+            *runtimes,
+            *hosts,
+            *runners,
+            *comp_stores,
+            sbx_store,
+            prev_svc,
+            proj_store,
+            del_store,
+            cap_store,
+            cat_store,
+            shared_store,
+            cp_store,
+        ]
+        for obj in closables:
+            if obj is None:
+                continue
             try:
-                rt.close()
-            except BaseException as exc:
-                if first_err is None:
-                    first_err = exc
-        for host in hosts:
-            try:
-                host.close()
-            except BaseException as exc:
-                if first_err is None:
-                    first_err = exc
-        for runner in runners:
-            try:
-                runner.close()
-            except BaseException as exc:
-                if first_err is None:
-                    first_err = exc
-        if shared_store is not None:
-            try:
-                shared_store.close()
-            except BaseException as exc:
-                if first_err is None:
-                    first_err = exc
-        if cp_store is not None:
-            try:
-                cp_store.close()
-            except BaseException as exc:
-                if first_err is None:
-                    first_err = exc
-        if first_err is not None:
-            raise first_err
+                obj.close()
+            except Exception:
+                pass
 
     @contextlib.contextmanager
     def _lease_operation(self):
-        depth = int(getattr(self._op_thread_local, 'lease_depth', 0))
-        if depth == 0:
-            with self._registry_lock:
-                if self._closed or self._draining:
-                    raise RuntimeError('multitenant-runtime-closed')
-                self._inflight_ops += 1
-        self._op_thread_local.lease_depth = depth + 1
-        try:
+        with self._lifecycle.lease_operation():
             yield
-        finally:
-            self._op_thread_local.lease_depth = depth
-            if depth == 0:
-                to_close = None
-                with self._registry_lock:
-                    self._inflight_ops = max(0, self._inflight_ops - 1)
-                    if self._closed and self._inflight_ops == 0 and self._active_streams_global == 0:
-                        to_close = self._collect_resources_for_close_locked()
-                        self._lifecycle_state = 'CLOSED'
-                        self._drain_done_event.set()
-                if to_close is not None:
-                    self._finalize_closed_resources(*to_close)
 
     def lifecycle_state(self) -> str:
-        with self._registry_lock:
-            if self._lifecycle_state == 'RUNNING' and self._draining:
-                self._lifecycle_state = 'DRAINING'
-                self._closed = True
-            return self._lifecycle_state
+        st = self._lifecycle.state()
+        self._lifecycle_state = st
+        if st != 'RUNNING':
+            self._closed = True
+            self._draining = True
+        return st
 
     @contextlib.contextmanager
     def _lease_stream_slot(self, tenant_id: str, principal_id: str):
@@ -1674,44 +1673,40 @@ class MultiTenantPlatformRuntime:
             if isinstance(quota_cap, int) and quota_cap >= 1:
                 tenant_stream_cap = min(tenant_stream_cap, quota_cap)
         p_key = (tenant_id, principal_id)
-        with self._registry_lock:
-            if self._closed or self._draining or self._lifecycle_state != 'RUNNING':
-                raise RuntimeError('multitenant-runtime-closed')
-            if self._active_streams_global >= self._max_streams_global:
-                self._stream_telemetry['rejected'] += 1
-                raise TooManyStreamsError('too-many-active-streams:global')
-            if self._active_streams_by_tenant.get(tenant_id, 0) >= tenant_stream_cap:
-                self._stream_telemetry['rejected'] += 1
-                raise TooManyStreamsError('too-many-active-streams:tenant')
-            if self._active_streams_by_principal.get(p_key, 0) >= self._max_streams_per_principal:
-                self._stream_telemetry['rejected'] += 1
-                raise TooManyStreamsError('too-many-active-streams:principal')
-            self._active_streams_global += 1
-            self._active_streams_by_tenant[tenant_id] = self._active_streams_by_tenant.get(tenant_id, 0) + 1
-            self._active_streams_by_principal[p_key] = self._active_streams_by_principal.get(p_key, 0) + 1
-            self._stream_telemetry['started'] += 1
+        self._lifecycle.acquire_stream_lease()
+        slot_acquired = False
         try:
+            with self._registry_lock:
+                if self._active_streams_global >= self._max_streams_global:
+                    self._stream_telemetry['rejected'] += 1
+                    raise TooManyStreamsError('too-many-active-streams:global')
+                if self._active_streams_by_tenant.get(tenant_id, 0) >= tenant_stream_cap:
+                    self._stream_telemetry['rejected'] += 1
+                    raise TooManyStreamsError('too-many-active-streams:tenant')
+                if self._active_streams_by_principal.get(p_key, 0) >= self._max_streams_per_principal:
+                    self._stream_telemetry['rejected'] += 1
+                    raise TooManyStreamsError('too-many-active-streams:principal')
+                self._active_streams_global += 1
+                self._active_streams_by_tenant[tenant_id] = self._active_streams_by_tenant.get(tenant_id, 0) + 1
+                self._active_streams_by_principal[p_key] = self._active_streams_by_principal.get(p_key, 0) + 1
+                self._stream_telemetry['started'] += 1
+                slot_acquired = True
             yield
         finally:
-            to_close = None
-            with self._registry_lock:
-                self._active_streams_global = max(0, self._active_streams_global - 1)
-                t_cnt = self._active_streams_by_tenant.get(tenant_id, 0) - 1
-                if t_cnt <= 0:
-                    self._active_streams_by_tenant.pop(tenant_id, None)
-                else:
-                    self._active_streams_by_tenant[tenant_id] = t_cnt
-                p_cnt = self._active_streams_by_principal.get(p_key, 0) - 1
-                if p_cnt <= 0:
-                    self._active_streams_by_principal.pop(p_key, None)
-                else:
-                    self._active_streams_by_principal[p_key] = p_cnt
-                if self._closed and self._inflight_ops == 0 and self._active_streams_global == 0:
-                    to_close = self._collect_resources_for_close_locked()
-                    self._lifecycle_state = 'CLOSED'
-                    self._drain_done_event.set()
-            if to_close is not None:
-                self._finalize_closed_resources(*to_close)
+            if slot_acquired:
+                with self._registry_lock:
+                    self._active_streams_global = max(0, self._active_streams_global - 1)
+                    t_cnt = self._active_streams_by_tenant.get(tenant_id, 0) - 1
+                    if t_cnt <= 0:
+                        self._active_streams_by_tenant.pop(tenant_id, None)
+                    else:
+                        self._active_streams_by_tenant[tenant_id] = t_cnt
+                    p_cnt = self._active_streams_by_principal.get(p_key, 0) - 1
+                    if p_cnt <= 0:
+                        self._active_streams_by_principal.pop(p_key, None)
+                    else:
+                        self._active_streams_by_principal[p_key] = p_cnt
+            self._lifecycle.release_stream_lease()
 
     @staticmethod
     def _is_unresolved_stream_error(err_msg: str) -> bool:
@@ -1980,7 +1975,7 @@ class MultiTenantPlatformRuntime:
 
         key = (t_tenant, wo_id)
         with self._registry_lock:
-            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
                 raise RuntimeError('multitenant-runtime-closed')
             existing_principal = self._owners.get(key)
             if existing_principal is not None:
@@ -2371,7 +2366,7 @@ class MultiTenantPlatformRuntime:
         if c_tenant != t_tenant:
             raise PermissionError('cross-tenant-access-denied')
         with self._registry_lock:
-            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
                 raise RuntimeError('multitenant-runtime-closed')
             host = self._module_hosts.get(t_tenant)
             op_lock = self._module_op_locks.get(t_tenant)
@@ -2642,7 +2637,7 @@ class MultiTenantPlatformRuntime:
             raise PermissionError('cross-tenant-access-denied')
         evicted: list[GovernedAgentLlmRunner] = []
         with self._registry_lock:
-            if self._closed and int(getattr(self._op_thread_local, 'lease_depth', 0)) == 0:
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
                 raise RuntimeError('multitenant-runtime-closed')
             runner = self._agent_runners.get(t_tenant)
             if runner is not None:
@@ -3953,8 +3948,35 @@ class MultiTenantPlatformRuntime:
                                 for sr in sh_rows:
                                     s_id = str(sr['share_id'])
                                     pg_c.execute(
-                                        "UPDATE preview_share_grants SET state = 'cascaded_revoked', revoked_by = 'system:erasure-fallback', revoked_at = ?, revoked_reason = 'session-teardown-fallback-pg', transcript_sealed = NULL WHERE tenant_id = ? AND share_id = ?",
+                                        """
+                                        UPDATE preview_share_grants
+                                        SET state = 'cascaded_revoked',
+                                            title = '',
+                                            description = '',
+                                            allowed_principals_json = '[]',
+                                            passcode_hash = NULL,
+                                            passcode_salt = NULL,
+                                            passcode_failures = 0,
+                                            passcode_locked_until = 0,
+                                            revoked_by = 'system:erasure-fallback',
+                                            revoked_at = ?,
+                                            revoked_reason = 'session-teardown-fallback-pg',
+                                            transcript_sealed = NULL
+                                        WHERE tenant_id = ? AND share_id = ?
+                                        """,
                                         (time.time(), tenant_id, s_id),
+                                    )
+                                    pg_c.execute(
+                                        "UPDATE preview_share_items SET filename = '' WHERE share_id = ?",
+                                        (s_id,),
+                                    )
+                                    pg_c.execute(
+                                        'DELETE FROM preview_share_view_leases WHERE share_id = ?',
+                                        (s_id,),
+                                    )
+                                    pg_c.execute(
+                                        'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
+                                        (tenant_id, s_id),
                                     )
                                     ks.erase_scope(tenant_id, f'share:{s_id}', reason='session-teardown-fallback-pg')
                                 pg_c.commit()
@@ -3990,9 +4012,45 @@ class MultiTenantPlatformRuntime:
                                             for sr in sh_rows:
                                                 s_id = str(sr['share_id'])
                                                 p_conn.execute(
-                                                    "UPDATE preview_share_grants SET state = 'cascaded_revoked', revoked_by = 'system:erasure-fallback', revoked_at = ?, revoked_reason = 'session-teardown-fallback', transcript_sealed = NULL WHERE tenant_id = ? AND share_id = ?",
+                                                    """
+                                                    UPDATE preview_share_grants
+                                                    SET state = 'cascaded_revoked',
+                                                        title = '',
+                                                        description = '',
+                                                        allowed_principals_json = '[]',
+                                                        passcode_hash = NULL,
+                                                        passcode_salt = NULL,
+                                                        passcode_failures = 0,
+                                                        passcode_locked_until = 0,
+                                                        revoked_by = 'system:erasure-fallback',
+                                                        revoked_at = ?,
+                                                        revoked_reason = 'session-teardown-fallback',
+                                                        transcript_sealed = NULL
+                                                    WHERE tenant_id = ? AND share_id = ?
+                                                    """,
                                                     (time.time(), tenant_id, s_id),
                                                 )
+                                                if p_conn.execute(
+                                                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preview_share_items'"
+                                                ).fetchone() is not None:
+                                                    p_conn.execute(
+                                                        "UPDATE preview_share_items SET filename = '' WHERE share_id = ?",
+                                                        (s_id,),
+                                                    )
+                                                if p_conn.execute(
+                                                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preview_share_view_leases'"
+                                                ).fetchone() is not None:
+                                                    p_conn.execute(
+                                                        'DELETE FROM preview_share_view_leases WHERE share_id = ?',
+                                                        (s_id,),
+                                                    )
+                                                if p_conn.execute(
+                                                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preview_share_access_logs'"
+                                                ).fetchone() is not None:
+                                                    p_conn.execute(
+                                                        'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND share_id = ?',
+                                                        (tenant_id, s_id),
+                                                    )
                                                 ks.erase_scope(tenant_id, f'share:{s_id}', reason='session-teardown-fallback')
                                             p_conn.commit()
                                     finally:
@@ -7728,23 +7786,13 @@ class MultiTenantPlatformRuntime:
                 _compensate_remote_delete(rid)
                 return
 
-            def _anchor_clock() -> None:
-                for _ in range(5):
-                    time.sleep(0.8)
-                    with self._active_recordings_lock:
-                        cur = self._active_recordings.get(key)
-                        if (
-                            not cur
-                            or cur.get('recording_id') != rid
-                            or self._recording_epochs.get(key, 0) != start_epoch
-                        ):
-                            return
+            clk_lease = self._lifecycle.try_acquire_background_lease(interruptible=True)
+            if clk_lease is not None:
+                def _anchor_clock() -> None:
                     try:
-                        t0 = time.time()
-                        clk = self._sandbox_provider.sample_recording_clock(rid)  # type: ignore[union-attr]
-                        t1 = time.time()
-                        if str(clk.get('state') or '') == 'recording' and int(clk.get('media_time_ms') or 0) > 0:
-                            anchor_ts = ((t0 + t1) / 2.0) - (int(clk['media_time_ms']) / 1000.0)
+                        for _ in range(5):
+                            if self._lifecycle.stop_event.wait(0.8):
+                                return
                             with self._active_recordings_lock:
                                 cur = self._active_recordings.get(key)
                                 if (
@@ -7753,17 +7801,38 @@ class MultiTenantPlatformRuntime:
                                     or self._recording_epochs.get(key, 0) != start_epoch
                                 ):
                                     return
-                                cur['media_started_at'] = anchor_ts
-                            store.update_recording_clock(
-                                recording_id=rid,
-                                session_id=session_id,
-                                media_started_at=anchor_ts,
-                            )
-                            return
-                    except Exception:
-                        return
+                            try:
+                                t0 = time.time()
+                                clk = self._sandbox_provider.sample_recording_clock(rid)  # type: ignore[union-attr]
+                                t1 = time.time()
+                                if str(clk.get('state') or '') == 'recording' and int(clk.get('media_time_ms') or 0) > 0:
+                                    anchor_ts = ((t0 + t1) / 2.0) - (int(clk['media_time_ms']) / 1000.0)
+                                    with self._active_recordings_lock:
+                                        cur = self._active_recordings.get(key)
+                                        if (
+                                            not cur
+                                            or cur.get('recording_id') != rid
+                                            or self._recording_epochs.get(key, 0) != start_epoch
+                                        ):
+                                            return
+                                        cur['media_started_at'] = anchor_ts
+                                    store.update_recording_clock(
+                                        recording_id=rid,
+                                        session_id=session_id,
+                                        media_started_at=anchor_ts,
+                                    )
+                                    return
+                            except Exception:
+                                return
+                    finally:
+                        clk_lease.release()
 
-            threading.Thread(target=_anchor_clock, name=f'vrn-rec-clk-{rid[:8]}', daemon=True).start()
+                clk_thread = threading.Thread(target=_anchor_clock, name=f'vrn-rec-clk-{rid[:8]}', daemon=True)
+                try:
+                    clk_thread.start()
+                except BaseException:
+                    clk_lease.release()
+                    raise
         except Exception:
             with self._active_recordings_lock:
                 cur = self._active_recordings.get(key)
@@ -7893,10 +7962,32 @@ class MultiTenantPlatformRuntime:
                         if self._recording_finalizing_rids.get(key) == recording_id:
                             self._recording_finalizing_rids.pop(key, None)
 
-        worker = threading.Thread(target=_archive_worker, name=f'vrn-rec-arch-{recording_id[:8]}', daemon=True)
+        arch_lease = self._lifecycle.try_acquire_background_lease(interruptible=False)
+        if arch_lease is None:
+            with self._active_recordings_lock:
+                self._recording_finalizing_keys.discard(key)
+                if self._recording_finalizing_rids.get(key) == recording_id:
+                    self._recording_finalizing_rids.pop(key, None)
+            return
+
+        def _archive_worker_entry() -> None:
+            try:
+                _archive_worker()
+            finally:
+                arch_lease.release()
+
+        worker = threading.Thread(target=_archive_worker_entry, name=f'vrn-rec-arch-{recording_id[:8]}', daemon=True)
         with self._active_recordings_lock:
             self._recording_archive_threads.append(worker)
-        worker.start()
+        try:
+            worker.start()
+        except BaseException:
+            with self._active_recordings_lock:
+                self._recording_finalizing_keys.discard(key)
+                if self._recording_finalizing_rids.get(key) == recording_id:
+                    self._recording_finalizing_rids.pop(key, None)
+            arch_lease.release()
+            raise
 
     def _stop_recording_for_control_takeover(
         self,
@@ -12666,7 +12757,7 @@ class MultiTenantPlatformRuntime:
             cached_agent_runner_count = len(runners)
             active_streams = int(self._active_streams_global)
             telemetry = dict(self._stream_telemetry)
-            lifecycle_state = self._lifecycle_state
+            lifecycle_state = self._lifecycle.state()
         active_res = 0
         for r in runners:
             if isinstance(r._store, AgentBudgetReservationPort):
@@ -12699,96 +12790,16 @@ class MultiTenantPlatformRuntime:
     def begin_drain(self) -> str:
         """Signal-safe lock-free transition to DRAINING so probes fail readiness and new work is rejected."""
         self._draining = True
-        return 'CLOSED' if self._lifecycle_state == 'CLOSED' else 'DRAINING'
+        st = self._lifecycle.begin_drain()
+        if st != 'CLOSED':
+            self._lifecycle_state = st
+        return st
 
     def close(self, *, drain_timeout_seconds: float = 0.0) -> None:
-        to_close = None
-        idle_runners: list[GovernedAgentLlmRunner] = []
-        need_wait = False
-        with self._registry_lock:
-            self._draining = True
-            self._closed = True
-            if self._lifecycle_state == 'RUNNING':
-                self._lifecycle_state = 'DRAINING'
-            if self._inflight_ops == 0 and self._active_streams_global == 0:
-                to_close = self._collect_resources_for_close_locked()
-                self._lifecycle_state = 'CLOSED'
-                self._drain_done_event.set()
-            else:
-                for r in list(self._agent_runners.values()):
-                    if self._agent_runner_inflight.get(r, 0) > 0:
-                        self._agent_runners_deferred_close.add(r)
-                    else:
-                        idle_runners.append(r)
-                self._agent_runners.clear()
-                need_wait = float(drain_timeout_seconds) > 0.0
-        if idle_runners:
-            self._finalize_closed_resources([], [], idle_runners, None)
-        if to_close is not None:
-            self._finalize_closed_resources(*to_close)
-        elif need_wait:
-            # Never force-close active Store/Runner instances or report CLOSED if workers remain active past timeout.
-            self._drain_done_event.wait(timeout=float(drain_timeout_seconds))
-        with self._active_recordings_lock:
-            archive_threads = [t for t in self._recording_archive_threads if t.is_alive()]
-            self._recording_archive_threads.clear()
-        join_deadline = time.monotonic() + min(5.0, max(0.5, float(drain_timeout_seconds)))
-        for t in archive_threads:
-            rem = join_deadline - time.monotonic()
-            if rem <= 0:
-                break
-            t.join(timeout=rem)
-        with self._computer_stores_lock:
-            comp_stores = list(self._computer_stores.values())
-            self._computer_stores.clear()
-        for cs in comp_stores:
-            try:
-                cs.close()
-            except Exception:
-                pass
-        with self._preview_service_lock:
-            prev_svc = self._preview_service
-            self._preview_service = None
-            self._preview_share_service = None
-        if prev_svc is not None:
-            try:
-                prev_svc.close()
-            except Exception:
-                pass
-        with self._project_store_lock:
-            proj_store = self._project_store
-            self._project_store = None
-        if proj_store is not None:
-            try:
-                proj_store.close()
-            except Exception:
-                pass
-        with self._delivery_store_lock:
-            del_store = self._delivery_store
-            self._delivery_store = None
-        if del_store is not None:
-            try:
-                del_store.close()
-            except Exception:
-                pass
-        with self._capability_policy_lock:
-            cap_store = self._capability_policy_store if self._owns_capability_policy_store else None
-            if self._owns_capability_policy_store:
-                self._capability_policy_store = None
-        if cap_store is not None:
-            try:
-                cap_store.close()
-            except Exception:
-                pass
-        with self._capability_catalog_lock:
-            cat_store = self._capability_catalog_store if self._owns_capability_catalog_store else None
-            if self._owns_capability_catalog_store:
-                self._capability_catalog_store = None
-        if cat_store is not None:
-            try:
-                cat_store.close()
-            except Exception:
-                pass
+        self._draining = True
+        self._closed = True
+        self._lifecycle.close(drain_timeout_seconds=drain_timeout_seconds)
+        self._lifecycle_state = self._lifecycle.state()
 
 
 def verify_module_audit_snapshot(snapshot: dict) -> dict:
@@ -14113,24 +14124,47 @@ def _make_multitenant_handler(
             bind_caller_headers: bool = True,
             force_v2: bool = False,
             require_verifier: bool = False,
-        ) -> None:
+        ) -> Optional[VerifiedSigV2Context]:
             if hmac_verifier is None:
                 if require_verifier:
                     raise _AuthHeaderMissingError('public-share-signature-verifier-required')
-                return
+                return None
             base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
             preview_extra = preview_extra_signed_headers(self.path, self.headers)
             extra = tuple(dict.fromkeys(base_extra + preview_extra))
             require_v2 = force_v2 or is_v2_required_route(method, self.path, raw_body)
             try:
-                hmac_verifier.verify(
-                    method,
-                    self.path,
-                    self.headers,
-                    raw_body,
+                sig_ver, bound_map, _ = extract_v2_signing_context(
+                    list(self.headers.items()),
                     extra_signed_headers=extra,
                     require_v2=require_v2,
+                    err_cls=PermissionError,
                 )
+                verify_req_fn = getattr(hmac_verifier, 'verify_request', None)
+                if callable(verify_req_fn):
+                    verify_req_fn(
+                        method,
+                        self.path,
+                        {k: v for k, v in self.headers.items()},
+                        raw_body,
+                        extra_signed_headers=extra,
+                        require_v2=require_v2,
+                    )
+                else:
+                    hmac_verifier.verify(
+                        method,
+                        self.path,
+                        self.headers,
+                        raw_body,
+                        extra_signed_headers=extra,
+                        require_v2=require_v2,
+                    )
+                if sig_ver == '2':
+                    return VerifiedSigV2Context(
+                        scheme=detect_sig_v2_scheme(hmac_verifier),
+                        bound_headers=frozenset(bound_map.keys()),
+                    )
+                return None
             except PermissionError as exc:
                 raise _AuthHeaderMissingError(str(exc)) from exc
 
@@ -14146,7 +14180,7 @@ def _make_multitenant_handler(
                     raw_body=raw_body,
                 )
             elif is_public_share_route(parts):
-                self._verify_hmac_if_required(
+                verified_sig_v2 = self._verify_hmac_if_required(
                     method, raw_body, bind_caller_headers=False, force_v2=True, require_verifier=True
                 )
                 result = dispatch_public_share_http_request(
@@ -14155,6 +14189,7 @@ def _make_multitenant_handler(
                     path=self.path,
                     headers={k: v for k, v in self.headers.items()},
                     raw_body=raw_body,
+                    verified_sig_v2=verified_sig_v2,
                 )
             elif is_preview_or_storage_route(parts):
                 self._verify_hmac_if_required(method, raw_body, force_v2=True)
@@ -14274,10 +14309,35 @@ def _make_multitenant_handler(
             elif isinstance(exc, SandboxBoundaryError):
                 sc = max(400, min(599, exc.status_code))
                 self._send_json(sc, {'error': exc.error_code, 'detail': exc.detail})
+            elif isinstance(exc, RuntimeError) and str(exc) == 'multitenant-runtime-closed':
+                self._send_json(503, {'error': 'multitenant-runtime-closed'})
             elif isinstance(exc, WorkOrderMetadataCorruptedError):
                 self._send_json(500, {'error': str(exc)})
             else:
                 self._send_json(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+        @staticmethod
+        def _is_lifecycle_exempt_path(raw_path: str) -> bool:
+            p = raw_path.split('?', 1)[0]
+            return p in ('/health', '/ready', '/openapi.json', '/ui', '/ui/', '/metrics')
+
+        def _dispatch_with_lease(self, fn) -> None:
+            if self._is_lifecycle_exempt_path(self.path):
+                fn()
+                return
+            try:
+                with runtime._lease_operation():
+                    fn()
+            except RuntimeError as exc:
+                if str(exc) == 'multitenant-runtime-closed':
+                    if self.command == 'HEAD':
+                        self.send_response(503)
+                        self.send_header('Content-Length', '0')
+                        self.end_headers()
+                    else:
+                        self._send_json(503, {'error': 'multitenant-runtime-closed'})
+                    return
+                raise
 
         def _require_caller_headers(self) -> Tuple[str, str]:
             c_tenant = self.headers.get('X-Veronica-Tenant-Id')
@@ -14287,6 +14347,9 @@ def _make_multitenant_handler(
             return c_tenant, c_principal
 
         def do_HEAD(self) -> None:
+            self._dispatch_with_lease(self._do_HEAD_impl)
+
+        def _do_HEAD_impl(self) -> None:
             try:
                 if self._try_dispatch_preview_route('HEAD', b''):
                     return
@@ -14354,6 +14417,9 @@ def _make_multitenant_handler(
                 self.end_headers()
 
         def do_GET(self) -> None:
+            self._dispatch_with_lease(self._do_GET_impl)
+
+        def _do_GET_impl(self) -> None:
             try:
                 if self._try_dispatch_preview_route('GET', b''):
                     return
@@ -15015,6 +15081,9 @@ def _make_multitenant_handler(
                 self._send_exception(exc)
 
         def do_POST(self) -> None:
+            self._dispatch_with_lease(self._do_POST_impl)
+
+        def _do_POST_impl(self) -> None:
             raw_len = self.headers.get('Content-Length', '0')
             try:
                 length = int(raw_len)
@@ -15666,6 +15735,9 @@ def _make_multitenant_handler(
                 self._send_exception(exc)
 
         def do_PATCH(self) -> None:
+            self._dispatch_with_lease(self._do_PATCH_impl)
+
+        def _do_PATCH_impl(self) -> None:
             path_only = self.path.split('?', 1)[0]
             parts = [p for p in path_only.split('/') if p]
             if is_preview_or_storage_route(parts) or is_project_route(parts):
@@ -15689,6 +15761,9 @@ def _make_multitenant_handler(
             self._handle_platform_mutation('PATCH')
 
         def do_PUT(self) -> None:
+            self._dispatch_with_lease(self._do_PUT_impl)
+
+        def _do_PUT_impl(self) -> None:
             path_only = self.path.split('?', 1)[0]
             if path_only.startswith('/v1/platform/'):
                 self._handle_platform_mutation('PUT')
@@ -15765,6 +15840,9 @@ def _make_multitenant_handler(
                 self._send_exception(exc)
 
         def do_DELETE(self) -> None:
+            self._dispatch_with_lease(self._do_DELETE_impl)
+
+        def _do_DELETE_impl(self) -> None:
             path_only = self.path.split('?', 1)[0]
             if path_only.startswith('/v1/platform/'):
                 self._handle_platform_mutation('DELETE')

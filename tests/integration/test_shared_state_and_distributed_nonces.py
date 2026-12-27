@@ -20,6 +20,7 @@ from veronica.adapters import (
     Ed25519SignatureAdapter,
     HmacSignatureAdapter,
     InMemoryNonceStore,
+    NonceStoreCapacityError,
     LlmCompletionRequest,
     LlmCompletionResponse,
     LlmMessage,
@@ -159,16 +160,22 @@ class TestSharedStateAndDistributedNonces(unittest.TestCase):
                 store_b.close()
 
     def test_distributed_nonce_stores_hmac_and_ed25519_cross_replica_replay(self) -> None:
-        # 1. InMemoryNonceStore bounded FIFO eviction & replay rejection
-        mem = InMemoryNonceStore(max_entries=2)
+        # 1. InMemoryNonceStore fail-closed capacity & min-heap expiry cleanup (P1-10)
+        clock_now = [int(time.time())]
+        mem = InMemoryNonceStore(max_entries=2, clock=lambda: float(clock_now[0]))
         self.assertIsInstance(mem, NonceStorePort)
-        now = int(time.time())
+        now = clock_now[0]
         self.assertTrue(mem.check_and_record('k:n1', now, ttl_seconds=60))
         self.assertFalse(mem.check_and_record('k:n1', now, ttl_seconds=60))
         self.assertTrue(mem.check_and_record('k:n2', now, ttl_seconds=60))
-        self.assertTrue(mem.check_and_record('k:n3', now, ttl_seconds=60))
+        with self.assertRaises(NonceStoreCapacityError):
+            mem.check_and_record('k:n3', now, ttl_seconds=60)
+        self.assertFalse(mem.check_and_record('k:n1', now, ttl_seconds=60))
         self.assertFalse(mem.check_and_record('k:n2', now, ttl_seconds=60))
-        self.assertFalse(mem.check_and_record('k:n3', now, ttl_seconds=60))
+        # After TTL expires, min-heap purges stale entries and accepts new nonces
+        clock_now[0] = now + 61
+        self.assertTrue(mem.check_and_record('k:n3', clock_now[0], ttl_seconds=60))
+        self.assertFalse(mem.check_and_record('k:n3', clock_now[0], ttl_seconds=60))
         mem.close()
 
         with self.assertRaisesRegex(ValueError, 'nonce-store-invalid-max-entries'):

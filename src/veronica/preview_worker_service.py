@@ -33,6 +33,7 @@ from pathlib import Path
 import re
 import signal
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -550,22 +551,58 @@ def probe_host_converter_capabilities() -> Dict[str, Any]:
     }
 
 
-def _apply_child_rlimits(
-    cpu_seconds: int = 20,
-    max_mem_mb: int = 1536,
-    max_file_bytes: int = MAX_WORKER_INPUT_BYTES,
-) -> None:
+_RLIMIT_EXEC_WRAPPER_PATH = Path(__file__).resolve().with_name('_rlimit_exec_wrapper.py')
+
+
+class _PreAuthReceiveBudget:
+    """Thread-safe concurrent receive byte budget enforced BEFORE signature verification (P1-11)."""
+
+    def __init__(self, max_bytes: int = 96 * 1024 * 1024) -> None:
+        self._max = max(16 * 1024, int(max_bytes))
+        self._used = 0
+        self._lock = threading.Lock()
+
+    def try_reserve(self, nbytes: int) -> bool:
+        need = max(0, int(nbytes))
+        with self._lock:
+            if self._used + need > self._max:
+                return False
+            self._used += need
+            return True
+
+    def release(self, nbytes: int) -> None:
+        rel = max(0, int(nbytes))
+        with self._lock:
+            self._used = max(0, self._used - rel)
+
+
+def _read_bounded_output_file(
+    path: Path,
+    max_bytes: int,
+    *,
+    error_code: str = 'worker-output-budget-exceeded',
+) -> bytes:
+    """Open output with O_NOFOLLOW + fstat() budget check BEFORE reading into memory (P1-11)."""
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
     try:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-        resource.setrlimit(resource.RLIMIT_NOFILE, (512, 512))
-        fsize = max(16 * 1024 * 1024, int(max_file_bytes))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
-        if sys.platform.startswith('linux'):
-            mem_bytes = max_mem_mb * 1024 * 1024
-            resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
-    except Exception:
-        pass
+        fd = os.open(str(path), flags)
+    except OSError as exc:
+        raise ValueError(f'{error_code}:open-failed') from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError(f'{error_code}:not-regular-file')
+        if st.st_size > max_bytes:
+            raise ValueError(f'{error_code}:{st.st_size}>{max_bytes}')
+        with os.fdopen(fd, 'rb') as fp:
+            fd = -1
+            data = fp.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise ValueError(f'{error_code}:grown-past-limit')
+            return data
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def run_isolated_command(
@@ -577,8 +614,15 @@ def run_isolated_command(
     cancel_event: Optional[threading.Event] = None,
     max_output_bytes: int = MAX_SUBPROCESS_PIPE_BYTES,
     max_file_bytes: int = MAX_WORKER_INPUT_BYTES,
+    cpu_seconds: int = 20,
+    max_mem_mb: int = 1536,
 ) -> Tuple[int, bytes, bytes]:
-    """Run a subprocess in its own process group with bounded pipes & guaranteed process-tree reaping."""
+    """Run a subprocess in its own process group with bounded pipes & guaranteed process-tree reaping.
+
+    On POSIX (`darwin/arm64` and `linux/*`), executes via a trusted-absolute-path stdlib Python
+    exec-wrapper that applies rlimits in a freshly spawned single-threaded child before `os.exec*`,
+    eliminating multithreaded `preexec_fn` fork-deadlock risks and silent rlimit failures (P1-11).
+    """
     clean_env = {
         'HOME': str(task_home),
         'TMPDIR': str(task_home),
@@ -587,15 +631,30 @@ def run_isolated_command(
         'PATH': '/usr/local/bin:/usr/bin:/bin',
         'NO_PROXY': '*',
     }
+    if os.name == 'posix':
+        if not _RLIMIT_EXEC_WRAPPER_PATH.is_file() or _RLIMIT_EXEC_WRAPPER_PATH.is_symlink():
+            raise RuntimeError('worker-rlimit-exec-wrapper-missing')
+        eff_cmd = [
+            os.path.abspath(sys.executable),
+            '-B',
+            '-I',
+            str(_RLIMIT_EXEC_WRAPPER_PATH),
+            str(max(1, int(cpu_seconds))),
+            str(max(64, int(max_mem_mb))),
+            str(max(16 * 1024 * 1024, int(max_file_bytes))),
+            '--',
+            *cmd,
+        ]
+    else:
+        eff_cmd = list(cmd)
     proc = subprocess.Popen(
-        cmd,
+        eff_cmd,
         cwd=str(cwd),
         env=clean_env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
-        preexec_fn=(lambda: _apply_child_rlimits(max_file_bytes=max_file_bytes)) if os.name == 'posix' else None,
     )
     saved_pgid = proc.pid
     out_buf = bytearray()
@@ -975,13 +1034,17 @@ class IsolatedLocalConversionWorker:
                         total_out = 0
                         for offset_idx, pf in enumerate(page_files):
                             pno = page_start + offset_idx
-                            st = os.lstat(pf)
-                            if not os.path.isfile(pf) or pf.is_symlink() or st.st_size > MAX_OUTPUT_IMAGE_BYTES:
-                                return False, [], 'pdf-render-page-invalid-or-too-large'
-                            total_out += int(st.st_size)
-                            if total_out > MAX_TOTAL_OUTPUT_BYTES:
+                            remaining_budget = min(MAX_OUTPUT_IMAGE_BYTES, MAX_TOTAL_OUTPUT_BYTES - total_out)
+                            if remaining_budget <= 0:
                                 return False, [], 'pdf-render-total-output-budget-exceeded'
-                            raw_png = _canonicalize_rendered_png(pf.read_bytes())
+                            try:
+                                raw_file_bytes = _read_bounded_output_file(
+                                    pf, remaining_budget, error_code='pdf-render-page-invalid-or-too-large'
+                                )
+                            except ValueError:
+                                return False, [], 'pdf-render-page-invalid-or-too-large'
+                            total_out += len(raw_file_bytes)
+                            raw_png = _canonicalize_rendered_png(raw_file_bytes)
                             if raw_png is None or not validate_png_bytes(raw_png):
                                 return False, [], 'pdf-render-invalid-png-output'
                             mime, img_meta, img_err = inspect_image_header(raw_png)
@@ -1045,13 +1108,17 @@ class IsolatedLocalConversionWorker:
                         total_out = 0
                         for offset_idx, pf in enumerate(page_files):
                             pno = page_start + offset_idx
-                            st = os.lstat(pf)
-                            if pf.is_symlink() or st.st_size > MAX_OUTPUT_IMAGE_BYTES:
-                                return False, [], 'pdf-render-page-invalid-or-too-large'
-                            total_out += int(st.st_size)
-                            if total_out > MAX_TOTAL_OUTPUT_BYTES:
+                            remaining_budget = min(MAX_OUTPUT_IMAGE_BYTES, MAX_TOTAL_OUTPUT_BYTES - total_out)
+                            if remaining_budget <= 0:
                                 return False, [], 'pdf-render-total-output-budget-exceeded'
-                            raw_png = _canonicalize_rendered_png(pf.read_bytes())
+                            try:
+                                raw_file_bytes = _read_bounded_output_file(
+                                    pf, remaining_budget, error_code='pdf-render-page-invalid-or-too-large'
+                                )
+                            except ValueError:
+                                return False, [], 'pdf-render-page-invalid-or-too-large'
+                            total_out += len(raw_file_bytes)
+                            raw_png = _canonicalize_rendered_png(raw_file_bytes)
                             if raw_png is None or not validate_png_bytes(raw_png):
                                 return False, [], 'pdf-render-invalid-png-output'
                             mime, img_meta, img_err = inspect_image_header(raw_png)
@@ -1224,15 +1291,16 @@ class IsolatedLocalConversionWorker:
             pdftoppm = self._caps['paths'].get('pdftoppm')
             pdfinfo = self._caps['paths'].get('pdfinfo')
             if soffice and pdftoppm and pdfinfo:
-                rendered = self._render_office_via_libreoffice(
-                    data=data,
-                    ext=detected_format,
-                    soffice=soffice,
-                    pdftoppm=pdftoppm,
-                    pdfinfo=pdfinfo,
-                    max_pages=max_pages,
-                    cancel_event=cancel_event,
-                )
+                with self._heavy_sem:
+                    rendered = self._render_office_via_libreoffice(
+                        data=data,
+                        ext=detected_format,
+                        soffice=soffice,
+                        pdftoppm=pdftoppm,
+                        pdfinfo=pdfinfo,
+                        max_pages=max_pages,
+                        cancel_event=cancel_event,
+                    )
                 if rendered.get('ok'):
                     rendered['outline'] = extracted['outline']
                     rendered['text_pages'] = extracted['pages']
@@ -1256,23 +1324,25 @@ class IsolatedLocalConversionWorker:
             pdftoppm = self._caps['paths'].get('pdftoppm')
             pdfinfo = self._caps['paths'].get('pdfinfo')
             if pdftoppm and pdfinfo:
-                rendered = self._render_pdf_via_poppler(
-                    data=data,
-                    pdftoppm=pdftoppm,
-                    pdfinfo=pdfinfo,
-                    max_pages=max_pages,
-                    cancel_event=cancel_event,
-                )
+                with self._heavy_sem:
+                    rendered = self._render_pdf_via_poppler(
+                        data=data,
+                        pdftoppm=pdftoppm,
+                        pdfinfo=pdfinfo,
+                        max_pages=max_pages,
+                        cancel_event=cancel_event,
+                    )
                 rendered['input_sha256'] = input_sha
                 return rendered
             macos_swift = self._caps['paths'].get('macos_swift')
             if macos_swift and sys.platform == 'darwin':
-                rendered = self._render_pdf_via_macos_pdfkit(
-                    data=data,
-                    swift_bin=macos_swift,
-                    max_pages=max_pages,
-                    cancel_event=cancel_event,
-                )
+                with self._heavy_sem:
+                    rendered = self._render_pdf_via_macos_pdfkit(
+                        data=data,
+                        swift_bin=macos_swift,
+                        max_pages=max_pages,
+                        cancel_event=cancel_event,
+                    )
                 if rendered.get('ok'):
                     rendered['input_sha256'] = input_sha
                     return rendered
@@ -1293,13 +1363,14 @@ class IsolatedLocalConversionWorker:
             ffprobe = self._caps['paths'].get('ffprobe')
             ffmpeg = self._caps['paths'].get('ffmpeg')
             if ffprobe:
-                probed = self._probe_media_via_ffprobe(
-                    data=data,
-                    ext=Path(filename).suffix.lstrip('.') or ('mp4' if detected_format == 'video' else 'mp3'),
-                    ffprobe=ffprobe,
-                    ffmpeg=ffmpeg if detected_format == 'video' else None,
-                    cancel_event=cancel_event,
-                )
+                with self._heavy_sem:
+                    probed = self._probe_media_via_ffprobe(
+                        data=data,
+                        ext=Path(filename).suffix.lstrip('.') or ('mp4' if detected_format == 'video' else 'mp3'),
+                        ffprobe=ffprobe,
+                        ffmpeg=ffmpeg if detected_format == 'video' else None,
+                        cancel_event=cancel_event,
+                    )
                 probed['input_sha256'] = input_sha
                 return probed
             return {
@@ -1363,7 +1434,12 @@ class IsolatedLocalConversionWorker:
             pdf_path = root / 'input.pdf'
             if rc != 0 or not pdf_path.is_file() or pdf_path.is_symlink():
                 return {'ok': False, 'error': 'office-pdf-conversion-failed'}
-            pdf_bytes = pdf_path.read_bytes()
+            try:
+                pdf_bytes = _read_bounded_output_file(
+                    pdf_path, MAX_TOTAL_OUTPUT_BYTES, error_code='office-pdf-output-too-large'
+                )
+            except ValueError:
+                return {'ok': False, 'error': 'office-pdf-output-too-large'}
             if not pdf_bytes.startswith(b'%PDF-'):
                 return {'ok': False, 'error': 'office-invalid-pdf-output'}
             return self._render_pdf_via_poppler(
@@ -1425,12 +1501,16 @@ class IsolatedLocalConversionWorker:
             for idx, pf in enumerate(page_files, 1):
                 if pf.is_symlink():
                     return {'ok': False, 'error': 'pdf-render-symlink-output'}
-                raw_png = pf.read_bytes()
-                if len(raw_png) > MAX_OUTPUT_IMAGE_BYTES:
+                remaining_budget = min(MAX_OUTPUT_IMAGE_BYTES, MAX_TOTAL_OUTPUT_BYTES - total_out)
+                if remaining_budget <= 0:
+                    return {'ok': False, 'error': 'pdf-render-total-output-budget-exceeded'}
+                try:
+                    raw_png = _read_bounded_output_file(
+                        pf, remaining_budget, error_code='pdf-render-page-too-large'
+                    )
+                except ValueError:
                     return {'ok': False, 'error': 'pdf-render-page-too-large'}
                 total_out += len(raw_png)
-                if total_out > MAX_TOTAL_OUTPUT_BYTES:
-                    return {'ok': False, 'error': 'pdf-render-total-output-budget-exceeded'}
                 mime, img_meta, img_err = inspect_image_header(raw_png)
                 if mime != 'image/png' or img_err is not None:
                     return {'ok': False, 'error': 'pdf-render-invalid-png-output'}
@@ -1538,12 +1618,16 @@ class IsolatedLocalConversionWorker:
             for idx, pf in enumerate(page_files, 1):
                 if pf.is_symlink():
                     return {'ok': False, 'error': 'pdf-render-symlink-output'}
-                raw_png = pf.read_bytes()
-                if len(raw_png) > MAX_OUTPUT_IMAGE_BYTES:
+                remaining_budget = min(MAX_OUTPUT_IMAGE_BYTES, MAX_TOTAL_OUTPUT_BYTES - total_out)
+                if remaining_budget <= 0:
+                    return {'ok': False, 'error': 'pdf-render-total-output-budget-exceeded'}
+                try:
+                    raw_png = _read_bounded_output_file(
+                        pf, remaining_budget, error_code='pdf-render-page-too-large'
+                    )
+                except ValueError:
                     return {'ok': False, 'error': 'pdf-render-page-too-large'}
                 total_out += len(raw_png)
-                if total_out > MAX_TOTAL_OUTPUT_BYTES:
-                    return {'ok': False, 'error': 'pdf-render-total-output-budget-exceeded'}
                 mime, img_meta, img_err = inspect_image_header(raw_png)
                 if mime != 'image/png' or img_err is not None:
                     return {'ok': False, 'error': 'pdf-render-invalid-png-output'}
@@ -1628,10 +1712,16 @@ class IsolatedLocalConversionWorker:
                     cancel_event=cancel_event,
                 )
                 if rc_p == 0 and poster_file.is_file() and not poster_file.is_symlink():
-                    p_raw = poster_file.read_bytes()
-                    mime, _, img_err = inspect_image_header(p_raw)
-                    if mime == 'image/png' and img_err is None and len(p_raw) <= MAX_OUTPUT_IMAGE_BYTES:
-                        poster_b64 = base64.b64encode(p_raw).decode('ascii')
+                    try:
+                        p_raw = _read_bounded_output_file(
+                            poster_file, MAX_OUTPUT_IMAGE_BYTES, error_code='media-poster-too-large'
+                        )
+                    except ValueError:
+                        p_raw = b''
+                    if p_raw:
+                        mime, _, img_err = inspect_image_header(p_raw)
+                        if mime == 'image/png' and img_err is None:
+                            poster_b64 = base64.b64encode(p_raw).decode('ascii')
 
             return {
                 'ok': True,
@@ -2134,6 +2224,7 @@ def create_preview_worker_server(
     shared_secret: str,
     nonce_store: Optional[NonceStorePort] = None,
     worker: Optional[IsolatedLocalConversionWorker] = None,
+    max_preauth_receive_bytes: int = 96 * 1024 * 1024,
 ) -> ThreadingHTTPServer:
     """Create the standalone Boundary-3 HTTP conversion service secured with Sig v2."""
     verifier = InterserviceAuthVerifier(
@@ -2143,6 +2234,7 @@ def create_preview_worker_server(
     local_worker = worker or IsolatedLocalConversionWorker()
     stage_store = WorkerStageStore()
     disk_budget = _WorkerDiskBudget()
+    preauth_budget = _PreAuthReceiveBudget(max_bytes=max_preauth_receive_bytes)
 
     def _collect_unique_headers(raw_hdrs: Any) -> Dict[str, str]:
         """Convert raw HTTPMessage headers while strictly rejecting duplicate security headers (P0-08)."""
@@ -2199,8 +2291,11 @@ def create_preview_worker_server(
                 if length <= 0 or length > 16 * 1024:
                     self._send_json(413, {'error': 'payload-too-large'})
                     return
-                body = self.rfile.read(length)
+                if not preauth_budget.try_reserve(length):
+                    self._send_json(429, {'error': 'worker-preauth-receive-budget-exceeded'})
+                    return
                 try:
+                    body = self.rfile.read(length)
                     verifier.verify(
                         'POST', self.path, list(self.headers.items()), body,
                         extra_signed_headers=('X-Veronica-Tenant-Id', 'X-Veronica-Scope-Hash', 'X-Veronica-Expires-At'),
@@ -2212,6 +2307,8 @@ def create_preview_worker_server(
                 except PermissionError as exc:
                     self._send_json(401, {'error': str(exc)})
                     return
+                finally:
+                    preauth_budget.release(length)
                 req_doc = json.loads(body.decode('utf-8'))
                 tid = str(req_doc.get('tenant_id') or '')
                 sh = str(req_doc.get('scope_hash') or '')
@@ -2243,8 +2340,11 @@ def create_preview_worker_server(
                 if length <= 0 or length > 64 * 1024:
                     self._send_json(413, {'error': 'payload-too-large'})
                     return
-                body = self.rfile.read(length)
+                if not preauth_budget.try_reserve(length):
+                    self._send_json(429, {'error': 'worker-preauth-receive-budget-exceeded'})
+                    return
                 try:
+                    body = self.rfile.read(length)
                     verifier.verify(
                         'POST',
                         self.path,
@@ -2256,6 +2356,8 @@ def create_preview_worker_server(
                 except PermissionError as exc:
                     self._send_json(401, {'error': str(exc)})
                     return
+                finally:
+                    preauth_budget.release(length)
                 req_doc = json.loads(body.decode('utf-8'))
                 tid = str(req_doc.get('tenant_id') or '')
                 jid = str(req_doc.get('job_id') or '')
@@ -2479,11 +2581,14 @@ def create_preview_worker_server(
             if self.path != '/internal/v1/convert':
                 self._send_json(404, {'error': 'not-found'})
                 return
-            length = int(self.headers.get('Content-Length') or '0')
+            try:
+                length = int(uh.get('content-length') or '0')
+            except ValueError:
+                self._send_json(400, {'error': 'invalid-content-length'})
+                return
             if length <= 0 or length > 70 * 1024 * 1024:
                 self._send_json(413, {'error': 'payload-too-large'})
                 return
-            body = self.rfile.read(length)
             required_headers = (
                 'X-Veronica-Tenant-Id',
                 'X-Veronica-Job-Id',
@@ -2491,11 +2596,15 @@ def create_preview_worker_server(
                 'X-Veronica-Expires-At',
                 'X-Veronica-Input-Sha256',
             )
+            if not preauth_budget.try_reserve(length):
+                self._send_json(429, {'error': 'worker-preauth-receive-budget-exceeded'})
+                return
             try:
+                body = self.rfile.read(length)
                 verifier.verify(
                     'POST',
                     self.path,
-                    {k: v for k, v in self.headers.items()},
+                    list(self.headers.items()),
                     body,
                     extra_signed_headers=required_headers,
                     require_v2=True,
@@ -2503,6 +2612,8 @@ def create_preview_worker_server(
             except PermissionError as exc:
                 self._send_json(401, {'error': str(exc)})
                 return
+            finally:
+                preauth_budget.release(length)
 
             try:
                 req_doc = json.loads(body.decode('utf-8'))

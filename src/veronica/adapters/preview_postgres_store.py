@@ -25,6 +25,14 @@ import threading
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 
+from veronica.adapters.postgres_runtime import (
+    PostgresCommitOutcomeUnknownError,
+    PostgresPoolHandle,
+    abort_transaction_safely,
+    commit_transaction_safely,
+    get_postgres_runtime_loop,
+)
+
 
 def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
     digest = hashlib.sha256(scope.encode('utf-8')).digest()
@@ -612,6 +620,8 @@ class PostgresPreviewConnection:
 
     Uses PostgreSQL transaction-scoped advisory locks on `BEGIN IMMEDIATE` so multi-replica
     CAS, generation rotation, and idempotency reservations serialize identically to SQLite WAL.
+    Consolidated onto the shared `PostgresRuntimeLoop` with profile-isolated pools and
+    timeout-safe transaction rollback/termination + `outcome_unknown` on COMMIT timeout.
     """
 
     is_postgres: bool = True
@@ -639,13 +649,18 @@ class PostgresPreviewConnection:
 
         self._lock = threading.RLock()
         self._closed = False
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._run_loop, name='veronica-preview-pg', daemon=True)
-        self._thread.start()
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            connect_timeout=self._connect_timeout,
+            command_timeout=self._command_timeout,
+            pool_factory=pool_factory,
+        )
         self._pool: Any = None
         # Thread-local transaction state so concurrent requests NEVER share or cross-commit/rollback transactions
         self._tls = threading.local()
-        self._active_tx_slots: List[Any] = []
+        self._active_tx_slots: Dict[int, Dict[str, Any]] = {}
 
         try:
             self._run(self._init_pool_and_schema())
@@ -653,46 +668,56 @@ class PostgresPreviewConnection:
             self.close()
             raise
 
-    def _run_loop(self) -> None:
-        asyncio.set_event_loop(self._loop)
-        self._loop.run_forever()
-
     def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=self._command_timeout if timeout is None else timeout)
-        except Exception:
-            fut.cancel()
-            raise
+        if self._closed:
+            try:
+                coro.close()
+            except Exception:
+                pass
+            raise RuntimeError('preview-postgres-connection-closed')
+        eff_timeout = self._command_timeout if timeout is None else float(timeout)
+        return self._runtime_loop.run(coro, timeout=eff_timeout)
 
     async def _init_pool_and_schema(self) -> None:
+        assert self._pool_handle is not None
+        self._pool = await self._pool_handle.get_pool()
         if self._pool_factory is not None:
-            pool = await self._pool_factory(self._dsn)
+            schema_pool = self._pool
+            schema_handle: Optional[PostgresPoolHandle] = None
         else:
-            pool = await self._asyncpg.create_pool(
-                dsn=self._dsn,
-                min_size=1,
-                max_size=8,
-                timeout=self._connect_timeout,
+            schema_handle = self._runtime_loop.acquire_pool(
+                self._dsn,
+                profile='schema_init',
+                connect_timeout=self._connect_timeout,
                 command_timeout=self._command_timeout,
             )
-        async with pool.acquire() as conn:
-            await conn.execute('SELECT pg_advisory_lock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
-            try:
-                for stmt in PREVIEW_POSTGRES_SCHEMA_STATEMENTS:
-                    await conn.execute(stmt)
-            finally:
-                await conn.execute('SELECT pg_advisory_unlock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
-        self._pool = pool
+            schema_pool = await schema_handle.get_pool()
+        try:
+            async with schema_pool.acquire() as conn:
+                await conn.execute('SELECT pg_advisory_lock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
+                try:
+                    for stmt in PREVIEW_POSTGRES_SCHEMA_STATEMENTS:
+                        await conn.execute(stmt)
+                finally:
+                    await conn.execute('SELECT pg_advisory_unlock($1, $2)', _SCHEMA_LOCK_KEYS[0], _SCHEMA_LOCK_KEYS[1])
+        finally:
+            if schema_handle is not None:
+                await schema_handle.aclose()
 
     def _slot(self) -> Dict[str, Any]:
         slot = getattr(self._tls, 'slot', None)
         if slot is None:
             slot = {'conn': None, 'tx': None, 'depth': 0, 'managed': False}
             self._tls.slot = slot
-            with self._lock:
-                self._active_tx_slots.append(slot)
         return slot
+
+    def _track_slot_open(self, slot: Dict[str, Any]) -> None:
+        with self._lock:
+            self._active_tx_slots[id(slot)] = slot
+
+    def _track_slot_closed(self, slot: Dict[str, Any]) -> None:
+        with self._lock:
+            self._active_tx_slots.pop(id(slot), None)
 
     @property
     def in_transaction(self) -> bool:
@@ -701,7 +726,9 @@ class PostgresPreviewConnection:
     async def _begin_async(self, slot: Dict[str, Any], *, immediate: bool) -> None:
         if slot['tx'] is not None:
             return
-        conn = await self._pool.acquire()
+        pool = self._pool
+        conn = await pool.acquire()
+        tx: Any = None
         try:
             tx = conn.transaction()
             await tx.start()
@@ -713,8 +740,14 @@ class PostgresPreviewConnection:
                 )
             slot['conn'] = conn
             slot['tx'] = tx
+            self._track_slot_open(slot)
         except BaseException:
-            await self._pool.release(conn)
+            slot['conn'] = None
+            slot['tx'] = None
+            slot['depth'] = 0
+            slot['managed'] = False
+            self._track_slot_closed(slot)
+            await abort_transaction_safely(tx, conn, pool)
             raise
 
     async def _commit_async(self, slot: Dict[str, Any]) -> None:
@@ -723,12 +756,11 @@ class PostgresPreviewConnection:
         slot['tx'] = None
         slot['conn'] = None
         slot['depth'] = 0
+        slot['managed'] = False
+        self._track_slot_closed(slot)
         if tx is None or conn is None:
             return
-        try:
-            await tx.commit()
-        finally:
-            await self._pool.release(conn)
+        await commit_transaction_safely(tx, conn, self._pool)
 
     async def _rollback_async(self, slot: Dict[str, Any]) -> None:
         tx = slot['tx']
@@ -736,12 +768,11 @@ class PostgresPreviewConnection:
         slot['tx'] = None
         slot['conn'] = None
         slot['depth'] = 0
+        slot['managed'] = False
+        self._track_slot_closed(slot)
         if tx is None or conn is None:
             return
-        try:
-            await tx.rollback()
-        finally:
-            await self._pool.release(conn)
+        await abort_transaction_safely(tx, conn, self._pool)
 
     def __enter__(self) -> 'PostgresPreviewConnection':
         slot = self._slot()
@@ -798,12 +829,24 @@ class PostgresPreviewConnection:
 
         async def _exec_op() -> _PgCursor:
             if tx_conn is not None:
-                if is_query:
-                    recs = await tx_conn.fetch(pg_sql, *norm_params)
-                    rows = [_record_to_row(r) for r in recs]
-                    return _PgCursor(rows, len(rows))
-                status = await tx_conn.execute(pg_sql, *norm_params)
-                return _PgCursor([], parse_asyncpg_rowcount(status))
+                try:
+                    if is_query:
+                        recs = await tx_conn.fetch(pg_sql, *norm_params)
+                        rows = [_record_to_row(r) for r in recs]
+                        return _PgCursor(rows, len(rows))
+                    status = await tx_conn.execute(pg_sql, *norm_params)
+                    return _PgCursor([], parse_asyncpg_rowcount(status))
+                except (asyncio.CancelledError, TimeoutError):
+                    # Mid-transaction timeout/cancel: shielded rollback or terminate + release slot
+                    tx_cur = slot['tx']
+                    conn_cur = slot['conn']
+                    slot['tx'] = None
+                    slot['conn'] = None
+                    slot['depth'] = 0
+                    slot['managed'] = False
+                    self._track_slot_closed(slot)
+                    await abort_transaction_safely(tx_cur, conn_cur, self._pool)
+                    raise
             async with self._pool.acquire() as conn:
                 if is_query:
                     recs = await conn.fetch(pg_sql, *norm_params)
@@ -819,25 +862,22 @@ class PostgresPreviewConnection:
             if self._closed:
                 return
             self._closed = True
-            slots = list(self._active_tx_slots)
+            slots = list(self._active_tx_slots.values())
             self._active_tx_slots.clear()
+            pool_handle = self._pool_handle
+            self._pool_handle = None
         for slot in slots:
             if slot.get('tx') is not None:
                 try:
-                    self._run(self._rollback_async(slot), timeout=5.0)
+                    self._runtime_loop.run(self._rollback_async(slot), timeout=5.0)
                 except Exception:
                     pass
-        try:
-            if self._pool is not None:
-                self._run(self._pool.close(), timeout=5.0)
-                self._pool = None
-        except Exception:
-            pass
-        try:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._thread.join(timeout=2.0)
-        except Exception:
-            pass
+        self._pool = None
+        if pool_handle is not None:
+            try:
+                pool_handle.close()
+            except Exception:
+                pass
 
 
 class SharedPostgresPreviewProxy:

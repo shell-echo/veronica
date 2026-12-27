@@ -25,6 +25,8 @@ export function DynamicWatermarkOverlay({
   const rawId = useId();
   const patternId = `vrn-wm-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const overlayRef = useRef<HTMLDivElement | null>(null);
+  // P1-15: Persist repair counter across remounts in a component-level ref so DOM removal loops hit MAX_REPAIRS cleanly.
+  const repairsRef = useRef(0);
   const [remountTick, setRemountTick] = useState(0);
 
   const enabled = Boolean(watermark?.enabled && watermark.primary_text);
@@ -35,15 +37,21 @@ export function DynamicWatermarkOverlay({
   const primaryText = watermark?.primary_text ?? '';
   const secondaryText = watermark?.secondary_text ?? '';
 
+  // Reset cumulative repair budget only when enforcement is disabled
+  useEffect(() => {
+    if (!enforced) {
+      repairsRef.current = 0;
+    }
+  }, [enforced]);
+
   // Lightweight tamper resilience when enforced=true (bounded remounts to avoid runaway loops)
   useEffect(() => {
     if (!enforced) return undefined;
+    const MAX_REPAIRS = 25;
+    if (repairsRef.current >= MAX_REPAIRS) return undefined;
     const node = overlayRef.current;
     const parent = node?.parentElement;
     if (!node || !parent || typeof MutationObserver === 'undefined') return undefined;
-
-    let repairs = 0;
-    const MAX_REPAIRS = 25;
 
     const restoreStyles = (el: HTMLDivElement) => {
       el.style.position = 'absolute';
@@ -58,11 +66,21 @@ export function DynamicWatermarkOverlay({
     };
 
     const obs = new MutationObserver((records) => {
-      if (repairs >= MAX_REPAIRS) return;
+      if (repairsRef.current >= MAX_REPAIRS) {
+        obs.disconnect();
+        return;
+      }
       for (const rec of records) {
+        if (repairsRef.current >= MAX_REPAIRS) {
+          obs.disconnect();
+          return;
+        }
         if (rec.type === 'childList') {
           if (!parent.contains(node)) {
-            repairs += 1;
+            repairsRef.current += 1;
+            if (repairsRef.current >= MAX_REPAIRS) {
+              obs.disconnect();
+            }
             setRemountTick((t) => t + 1);
             return;
           }
@@ -72,8 +90,12 @@ export function DynamicWatermarkOverlay({
             node.hasAttribute('hidden') ||
             (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number.parseFloat(cs.opacity) < 0.9));
           if (tampered) {
-            repairs += 1;
+            repairsRef.current += 1;
             restoreStyles(node);
+            if (repairsRef.current >= MAX_REPAIRS) {
+              obs.disconnect();
+              return;
+            }
           }
         }
       }

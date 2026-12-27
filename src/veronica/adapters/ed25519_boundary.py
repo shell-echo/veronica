@@ -248,6 +248,8 @@ def load_ed25519_public_keys_file(path: Path) -> Dict[str, bytes]:
 class Ed25519SignatureAdapter:
     """Multi-key-id Ed25519 verifier implementing `SignatureVerifierPort`."""
 
+    sig_scheme: str = 'ed25519'
+
     def __init__(
         self,
         public_keys: Mapping[str, bytes],

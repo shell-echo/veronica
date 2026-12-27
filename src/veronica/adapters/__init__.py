@@ -46,6 +46,7 @@ _EXPORT_MAP = {
     'resolve_model_compatibility': 'veronica.adapters.llm_provider_boundary',
     'HmacSignatureAdapter': 'veronica.adapters.signature_boundary',
     'InMemoryNonceStore': 'veronica.adapters.signature_boundary',
+    'NonceStoreCapacityError': 'veronica.adapters.signature_boundary',
     'NonceStorePort': 'veronica.adapters.signature_boundary',
     'SignatureVerificationError': 'veronica.adapters.signature_boundary',
     'SignatureVerifierPort': 'veronica.adapters.signature_boundary',

@@ -23,6 +23,10 @@ import threading
 import time
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
 
+from veronica.adapters.postgres_runtime import (
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
 from veronica.capability_catalog import (
     CapabilityDefinition,
     CapabilityKey,
@@ -789,13 +793,13 @@ class PostgresCapabilityCatalogStore:
         self._dsn = dsn.strip()
         self._min_size = min_size
         self._max_size = max_size
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(
-            target=self._loop.run_forever,
-            name='veronica-cap-catalog-pg',
-            daemon=True,
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            min_size=self._min_size,
+            max_size=self._max_size,
         )
-        self._thread.start()
         self._pool: Any = None
         self._closed = False
         try:
@@ -806,36 +810,36 @@ class PostgresCapabilityCatalogStore:
 
     def _run(self, coro: Any) -> Any:
         if self._closed:
+            try:
+                coro.close()
+            except Exception:
+                pass
             raise RuntimeError('capability-catalog-store-closed')
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=30.0)
-        except BaseException:
-            fut.cancel()
-            raise
+        return self._runtime_loop.run(coro, timeout=30.0)
 
     async def _init_pool_and_schema(self) -> None:
-        import asyncpg  # lazy optional dependency
-
-        self._pool = await asyncpg.create_pool(
-            dsn=self._dsn,
-            min_size=self._min_size,
-            max_size=self._max_size,
+        assert self._pool_handle is not None
+        self._pool = await self._pool_handle.get_pool()
+        schema_handle = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='schema_init',
         )
-        async with self._pool.acquire() as conn:
-            await conn.execute(_PG_SCHEMA)
+        try:
+            schema_pool = await schema_handle.get_pool()
+            async with schema_pool.acquire() as conn:
+                await conn.execute(_PG_SCHEMA)
+        finally:
+            await schema_handle.aclose()
 
     def close(self) -> None:
         if self._closed:
             return
-        try:
-            if self._pool is not None:
-                fut = asyncio.run_coroutine_threadsafe(self._pool.close(), self._loop)
-                fut.result(timeout=10.0)
-        finally:
-            self._closed = True
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._thread.join(timeout=5.0)
+        self._closed = True
+        self._pool = None
+        handle = self._pool_handle
+        self._pool_handle = None
+        if handle is not None:
+            handle.close()
 
     async def _pg_check_slash(
         self, conn: Any, tenant_id: str, resource_id: str, slash_command: str,

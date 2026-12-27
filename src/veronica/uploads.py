@@ -53,23 +53,51 @@ def put_file(execute, name, data):
 
 
 class UploadStore:
-    def __init__(self, root, clock=time.time):
+    def __init__(self, root, clock=time.time, *, lifecycle=None):
         self.path = Path(root) / 'uploads.sqlite'
         self.clock = clock
+        self._lifecycle = lifecycle
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='document')
         self.stop = threading.Event()
         self.guard = threading.Lock()
         self.worker = None
+        if self._lifecycle is not None:
+            self._lifecycle.register_drain_hook(self.signal_stop)
         if self.path.exists():
             with self.db():
                 pass
             self._start()
 
+    def signal_stop(self):
+        self.stop.set()
+
     def _start(self):
         with self.guard:
-            if self.worker is None:
-                self.worker = threading.Thread(target=self._sweep, daemon=True, name='upload-expiry')
-                self.worker.start()
+            if self.worker is not None or self.stop.is_set():
+                return
+            lease = (
+                self._lifecycle.try_acquire_background_lease(interruptible=True)
+                if self._lifecycle is not None
+                else None
+            )
+            if self._lifecycle is not None and lease is None:
+                return
+
+            def _sweep_entry():
+                try:
+                    self._sweep()
+                finally:
+                    if lease is not None:
+                        lease.release()
+
+            worker = threading.Thread(target=_sweep_entry, daemon=True, name='upload-expiry')
+            try:
+                worker.start()
+            except BaseException:
+                if lease is not None:
+                    lease.release()
+                raise
+            self.worker = worker
 
     @contextmanager
     def db(self):
@@ -173,7 +201,27 @@ class UploadStore:
                 db.execute('UPDATE uploads SET result=? WHERE id=?', (json.dumps(result), uid))
                 db.execute('DELETE FROM chunks WHERE id=?', (uid,))
             if fmt in FORMATS:
-                self.pool.submit(self._companion, fmt, data, name, execute, lock, authorize, dict(result))
+                lease = (
+                    self._lifecycle.try_acquire_background_lease(interruptible=False)
+                    if self._lifecycle is not None
+                    else None
+                )
+                if self._lifecycle is None or lease is not None:
+                    def _run_companion():
+                        try:
+                            if self.stop.is_set():
+                                return
+                            self._companion(fmt, data, name, execute, lock, authorize, dict(result))
+                        finally:
+                            if lease is not None:
+                                lease.release()
+
+                    try:
+                        self.pool.submit(_run_companion)
+                    except BaseException:
+                        if lease is not None:
+                            lease.release()
+                        raise
             return result
 
     def _create(self, owner, payload, grant):

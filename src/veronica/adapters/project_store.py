@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
 from urllib import parse as urlparse
 
+from veronica.adapters.postgres_runtime import (
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
 from veronica.projects import (
     ProjectKnowledgeNote,
     ProjectRecord,
@@ -913,9 +917,19 @@ class PostgresProjectStore:
         self._lock = threading.RLock()
         self._closed = False
         self._pool: Any = None
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._run_loop, name='veronica-projects-pg', daemon=True)
-        self._thread.start()
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            connect_timeout=self._connect_timeout,
+            command_timeout=self._command_timeout,
+            min_size=self._min_pool_size,
+            max_size=self._max_pool_size,
+            statement_timeout_ms=self._statement_timeout_ms,
+            lock_timeout_ms=self._lock_timeout_ms,
+            idle_in_transaction_session_timeout_ms=self._idle_in_tx_timeout_ms,
+            pool_factory=pool_factory,
+        )
 
         try:
             self._run(self._init_pool_and_schema())
@@ -923,52 +937,52 @@ class PostgresProjectStore:
             self.close()
             raise
 
-    def _run_loop(self) -> None:
-        asyncio.set_event_loop(self._loop)
-        self._loop.run_forever()
-
     def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
         if self._closed:
-            coro.close()
+            try:
+                coro.close()
+            except Exception:
+                pass
             raise RuntimeError('project-store-closed')
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=self._command_timeout if timeout is None else timeout)
-        except Exception:
-            fut.cancel()
-            raise
+        eff_timeout = self._command_timeout if timeout is None else float(timeout)
+        return self._runtime_loop.run(coro, timeout=eff_timeout)
 
     async def _init_pool_and_schema(self) -> None:
+        assert self._pool_handle is not None
+        pool = await self._pool_handle.get_pool()
         if self._pool_factory is not None:
-            pool = await self._pool_factory(self._dsn)
+            schema_pool = pool
+            schema_handle: Optional[PostgresPoolHandle] = None
         else:
-            pool = await self._asyncpg.create_pool(
-                dsn=self._dsn,
-                min_size=self._min_pool_size,
-                max_size=self._max_pool_size,
-                timeout=self._connect_timeout,
+            schema_handle = self._runtime_loop.acquire_pool(
+                self._dsn,
+                profile='schema_init',
+                connect_timeout=self._connect_timeout,
                 command_timeout=self._command_timeout,
-                server_settings={
-                    'statement_timeout': str(self._statement_timeout_ms),
-                    'lock_timeout': str(self._lock_timeout_ms),
-                    'idle_in_transaction_session_timeout': str(self._idle_in_tx_timeout_ms),
-                },
+                statement_timeout_ms=self._statement_timeout_ms,
+                lock_timeout_ms=self._lock_timeout_ms,
+                idle_in_transaction_session_timeout_ms=self._idle_in_tx_timeout_ms,
             )
-        async with pool.acquire() as conn:
-            await conn.execute(
-                'SELECT pg_advisory_lock($1, $2)',
-                _PG_PROJECT_SCHEMA_LOCK_KEYS[0],
-                _PG_PROJECT_SCHEMA_LOCK_KEYS[1],
-            )
-            try:
-                for stmt in POSTGRES_PROJECT_SCHEMA_STATEMENTS:
-                    await conn.execute(stmt)
-            finally:
+            schema_pool = await schema_handle.get_pool()
+        try:
+            async with schema_pool.acquire() as conn:
                 await conn.execute(
-                    'SELECT pg_advisory_unlock($1, $2)',
+                    'SELECT pg_advisory_lock($1, $2)',
                     _PG_PROJECT_SCHEMA_LOCK_KEYS[0],
                     _PG_PROJECT_SCHEMA_LOCK_KEYS[1],
                 )
+                try:
+                    for stmt in POSTGRES_PROJECT_SCHEMA_STATEMENTS:
+                        await conn.execute(stmt)
+                finally:
+                    await conn.execute(
+                        'SELECT pg_advisory_unlock($1, $2)',
+                        _PG_PROJECT_SCHEMA_LOCK_KEYS[0],
+                        _PG_PROJECT_SCHEMA_LOCK_KEYS[1],
+                    )
+        finally:
+            if schema_handle is not None:
+                await schema_handle.aclose()
         self._pool = pool
 
     def close(self) -> None:
@@ -976,24 +990,11 @@ class PostgresProjectStore:
             if self._closed:
                 return
             self._closed = True
-            pool = self._pool
             self._pool = None
-        if pool is not None:
-            try:
-                fut = asyncio.run_coroutine_threadsafe(pool.close(), self._loop)
-                fut.result(timeout=5.0)
-            except Exception:
-                pass
-        try:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._thread.join(timeout=2.0)
-        except Exception:
-            pass
-        try:
-            if not self._loop.is_running() and not self._loop.is_closed():
-                self._loop.close()
-        except Exception:
-            pass
+            handle = self._pool_handle
+            self._pool_handle = None
+        if handle is not None:
+            handle.close()
 
     @staticmethod
     def _row_to_record_with_sessions(row: Any, session_ids: Tuple[str, ...]) -> ProjectRecord:

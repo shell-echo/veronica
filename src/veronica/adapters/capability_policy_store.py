@@ -24,6 +24,10 @@ import threading
 import time
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Protocol, runtime_checkable
 
+from veronica.adapters.postgres_runtime import (
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
 from veronica.capability_policy import (
     ApplicationCapabilityProfile,
     TenantCapabilityEntitlement,
@@ -626,54 +630,65 @@ class PostgresCapabilityPolicyStore:
         self._asyncpg = asyncpg
         self._dsn = str(dsn)
         self._connect_timeout = float(connect_timeout)
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._run_loop, name='veronica-cap-policy-pg', daemon=True)
-        self._thread.start()
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            connect_timeout=self._connect_timeout,
+            min_size=1,
+            max_size=6,
+        )
         self._pool: Any = None
-        self._init_lock = asyncio.Lock()
-        self._run(self._ensure_pool())
-
-    def _run_loop(self) -> None:
-        asyncio.set_event_loop(self._loop)
-        self._loop.run_forever()
+        self._closed = False
+        self._init_lock: Optional[asyncio.Lock] = None
+        try:
+            self._run(self._ensure_pool())
+        except BaseException:
+            self.close()
+            raise
 
     def _run(self, coro: Any, *, timeout: float = 30.0) -> Any:
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        try:
-            return fut.result(timeout=timeout)
-        except Exception:
-            fut.cancel()
-            raise
+        if self._closed:
+            try:
+                coro.close()
+            except Exception:
+                pass
+            raise RuntimeError('capability-policy-store-closed')
+        return self._runtime_loop.run(coro, timeout=timeout)
 
     async def _ensure_pool(self) -> Any:
         if self._pool is not None:
             return self._pool
+        if self._init_lock is None:
+            self._init_lock = asyncio.Lock()
         async with self._init_lock:
             if self._pool is not None:
                 return self._pool
-            pool = await self._asyncpg.create_pool(
-                dsn=self._dsn,
-                min_size=1,
-                max_size=6,
-                timeout=self._connect_timeout,
+            assert self._pool_handle is not None
+            pool = await self._pool_handle.get_pool()
+            schema_handle = self._runtime_loop.acquire_pool(
+                self._dsn,
+                profile='schema_init',
+                connect_timeout=self._connect_timeout,
             )
-            async with pool.acquire() as conn:
-                await conn.execute(_PG_SCHEMA)
+            try:
+                schema_pool = await schema_handle.get_pool()
+                async with schema_pool.acquire() as conn:
+                    await conn.execute(_PG_SCHEMA)
+            finally:
+                await schema_handle.aclose()
             self._pool = pool
             return pool
 
     def close(self) -> None:
-        try:
-            if self._pool is not None:
-                self._run(self._pool.close(), timeout=5.0)
-                self._pool = None
-        except Exception:
-            pass
-        try:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._thread.join(timeout=2.0)
-        except Exception:
-            pass
+        if self._closed:
+            return
+        self._closed = True
+        self._pool = None
+        handle = self._pool_handle
+        self._pool_handle = None
+        if handle is not None:
+            handle.close()
 
     def get_tenant_entitlement(self, tenant_id: str) -> Optional[TenantCapabilityEntitlement]:
         tid = validate_policy_identifier(tenant_id, 'tenant_id')

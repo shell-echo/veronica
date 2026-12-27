@@ -4,6 +4,14 @@ import {
   readSessionFromRequest,
   verifySameOrigin,
 } from '@/server/auth/session';
+import { readBoundedRequestJson } from '@/server/http/boundedBody';
+import {
+  parseSafeShareContentQuery,
+  parseSafeSharePageQuery,
+  parseSafeShareTextWindowQuery,
+  resolveShareUnlockSecret,
+} from '@/server/share/params';
+import { defaultShareRateLimiter } from '@/server/share/rateLimiter';
 import {
   veronicaPublicShareRequest,
   veronicaPublicShareStreamRequest,
@@ -19,37 +27,6 @@ const SAFE_SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const UNLOCK_COOKIE_TTL_SECONDS = 15 * 60; // 15 minutes
 const MAX_UNLOCK_BODY_BYTES = 4096;
 const MAX_SEARCH_BODY_BYTES = 8192;
-
-async function readBoundedShareText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false }> {
-  const cl = request.headers.get('content-length');
-  if (cl && /^\d+$/.test(cl.trim()) && Number(cl.trim()) > maxBytes) {
-    return { ok: false };
-  }
-  if (!request.body) return { ok: true, text: '' };
-  const reader = request.body.getReader();
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // ignore
-        }
-        return { ok: false };
-      }
-      parts.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return { ok: true, text: Buffer.concat(parts, total).toString('utf8') };
-}
 
 // Defense-in-depth: never serve untrusted HTML/SVG/XHTML/Office inline on Studio same-origin
 const SAFE_INLINE_SHARE_MIMES = new Set([
@@ -85,30 +62,9 @@ const BASE_SHARE_HEADERS: Record<string, string> = {
   'X-Robots-Tag': 'noindex, nofollow',
 };
 
-// Lightweight per-process sliding window rate limiter for public share routes
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 180;
-const RATE_MAX_UNLOCKS = 15;
-const rateBuckets = new Map<string, number[]>();
-
-function checkRateLimit(bucketKey: string, limit: number): boolean {
-  const now = Date.now();
-  const cutoff = now - RATE_WINDOW_MS;
-  const existing = (rateBuckets.get(bucketKey) ?? []).filter((ts) => ts > cutoff);
-  if (existing.length >= limit) {
-    rateBuckets.set(bucketKey, existing);
-    return false;
-  }
-  existing.push(now);
-  rateBuckets.set(bucketKey, existing);
-  if (rateBuckets.size > 4000) {
-    for (const [k, vals] of rateBuckets.entries()) {
-      if (vals.length === 0 || vals[vals.length - 1] <= cutoff) {
-        rateBuckets.delete(k);
-      }
-    }
-  }
-  return true;
+// Split visitor/token/unlock/process hard-capped LRU rate limiter (P1-08)
+function checkShareRateLimit(actorKey: string, tokenKey: string, isUnlock: boolean): boolean {
+  return defaultShareRateLimiter.checkAndConsume({ actorKey, tokenKey, isUnlock }).ok;
 }
 
 function clientIpFromRequest(request: Request): string {
@@ -122,11 +78,7 @@ function clientIpFromRequest(request: Request): string {
 }
 
 function getUnlockSecret(): Buffer | null {
-  const raw = process.env.STUDIO_SESSION_SECRET?.trim() || process.env.VERONICA_INTERSERVICE_SECRET?.trim();
-  if (!raw || raw.length < 16) return null;
-  return createHmac('sha256', Buffer.from('veronica-share-unlock-cookie-v1', 'utf8'))
-    .update(Buffer.from(raw, 'utf8'))
-    .digest();
+  return resolveShareUnlockSecret(process.env);
 }
 
 function tokenHashHex(token: string): string {
@@ -280,10 +232,9 @@ async function handle(request: Request, context: RouteContext): Promise<Response
 
   const thPrefix = tokenHashHex(token).slice(0, 16);
   const isUnlockRoute = path.length === 1 && path[0] === 'unlock';
-  // When trusted proxy headers are disabled, isolate per-visitor rate buckets by visitor session ID
-  // so one visitor cannot exhaust the share link's quota for other visitors.
+  // Split visitor / token / unlock / process rate limits with explicit LRU refresh (P1-08)
   const rateActor = clientIp === 'unverified' ? `sid:${visitorSessionId}` : `ip:${clientIp}`;
-  if (!checkRateLimit(`${rateActor}:tok:${thPrefix}:${isUnlockRoute ? 'u' : 'g'}`, isUnlockRoute ? RATE_MAX_UNLOCKS : RATE_MAX_REQUESTS)) {
+  if (!checkShareRateLimit(rateActor, thPrefix, isUnlockRoute)) {
     return jsonShareResponse({ error: 'share-rate-limited' }, 429, baseCookies);
   }
 
@@ -305,18 +256,20 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       if (!sameOrigin.ok) {
         return jsonShareResponse({ error: sameOrigin.error }, 403);
       }
-      const readRes = await readBoundedShareText(request, MAX_UNLOCK_BODY_BYTES);
+      const readRes = await readBoundedRequestJson<Record<string, unknown>>(request, MAX_UNLOCK_BODY_BYTES, {
+        allowEmpty: true,
+      });
       if (!readRes.ok) {
-        return jsonShareResponse({ error: 'request-body-too-large' }, 413);
+        return jsonShareResponse({ error: readRes.error }, readRes.status);
       }
-      const rawText = readRes.text;
-      let parsed: Record<string, unknown> = {};
-      try {
-        parsed = rawText.trim() ? (JSON.parse(rawText) as Record<string, unknown>) : {};
-      } catch {
-        return jsonShareResponse({ error: 'invalid-json-body' }, 400);
-      }
+      const parsed = (readRes.data && typeof readRes.data === 'object' && !Array.isArray(readRes.data))
+        ? readRes.data
+        : {};
       const passcode = typeof parsed.passcode === 'string' ? parsed.passcode : '';
+      // P1-13: Fail closed with HTTP 500 if unlock signing secret is missing instead of returning 200 without cookie
+      if (!getUnlockSecret()) {
+        return jsonShareResponse({ error: 'share-unlock-signing-secret-missing' }, 500, baseCookies);
+      }
       const upstream = await veronicaPublicShareRequest(
         'POST',
         token,
@@ -326,10 +279,13 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       );
       if (upstream.ok) {
         const cookieHdr = issueUnlockCookieHeader(token, visitorSessionId);
+        if (!cookieHdr) {
+          return jsonShareResponse({ error: 'share-unlock-signing-secret-missing' }, 500, baseCookies);
+        }
         return jsonShareResponse(
           upstream.data,
           200,
-          cookieHdr ? [...baseCookies, cookieHdr] : baseCookies,
+          [...baseCookies, cookieHdr],
         );
       }
       return jsonShareResponse(upstream.data, upstream.status, baseCookies);
@@ -371,8 +327,10 @@ async function handle(request: Request, context: RouteContext): Promise<Response
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         const sheetIdx = path[3];
         if (!/^\d+$/.test(sheetIdx)) return jsonShareResponse({ error: 'invalid-sheet-index' }, 400);
-        const offset = url.searchParams.get('offset') ?? '0';
-        const limit = url.searchParams.get('limit') ?? '200';
+        const rawOffset = (url.searchParams.get('offset') ?? '0').trim();
+        const rawLimit = (url.searchParams.get('limit') ?? '200').trim();
+        const offset = /^\d+$/.test(rawOffset) ? rawOffset : '0';
+        const limit = /^\d+$/.test(rawLimit) ? rawLimit : '200';
         const upstream = await veronicaPublicShareRequest(
           'GET',
           token,
@@ -386,9 +344,7 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       // GET /items/<item_id>/text-window
       if (path.length === 3 && sub === 'text-window') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
-        const wMode = url.searchParams.get('mode') ?? 'window';
-        const wOff = url.searchParams.get('offset') ?? '0';
-        const wLim = url.searchParams.get('limit') ?? '65536';
+        const { mode: wMode, offset: wOff, limit: wLim } = parseSafeShareTextWindowQuery(url.searchParams);
         const upstream = await veronicaPublicShareRequest(
           'GET',
           token,
@@ -406,16 +362,15 @@ async function handle(request: Request, context: RouteContext): Promise<Response
         if (!sameOrigin.ok) {
           return jsonShareResponse({ error: sameOrigin.error }, 403);
         }
-        const readRes = await readBoundedShareText(request, MAX_SEARCH_BODY_BYTES);
+        const readRes = await readBoundedRequestJson<Record<string, unknown>>(request, MAX_SEARCH_BODY_BYTES, {
+          allowEmpty: true,
+        });
         if (!readRes.ok) {
-          return jsonShareResponse({ error: 'request-body-too-large' }, 413);
+          return jsonShareResponse({ error: readRes.error }, readRes.status);
         }
-        let sBody: Record<string, unknown> = {};
-        try {
-          sBody = readRes.text.trim() ? (JSON.parse(readRes.text) as Record<string, unknown>) : {};
-        } catch {
-          return jsonShareResponse({ error: 'invalid-json-body' }, 400);
-        }
+        const sBody = (readRes.data && typeof readRes.data === 'object' && !Array.isArray(readRes.data))
+          ? readRes.data
+          : {};
         const upstream = await veronicaPublicShareRequest(
           'POST',
           token,
@@ -435,13 +390,21 @@ async function handle(request: Request, context: RouteContext): Promise<Response
         if (method !== 'GET' && method !== 'HEAD') {
           return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         }
-        const dlParam = isContent && url.searchParams.get('download') === '1' ? '?download=1' : '';
-        const thumbParam = isPage && url.searchParams.get('thumb') === '1' ? '?thumb=1' : '';
+        // P1-13: Strict safe-parameter allowlist on public share stream/page endpoints
+        let pageQuery = '';
+        if (isPage) {
+          const parsedPage = parseSafeSharePageQuery(url.searchParams);
+          if (!parsedPage.ok) {
+            return jsonShareResponse({ error: parsedPage.error }, parsedPage.status);
+          }
+          pageQuery = parsedPage.queryString;
+        }
+        const dlParam = isContent ? parseSafeShareContentQuery(url.searchParams) : '';
         const subPath = isContent
           ? `/items/${encodeURIComponent(itemId)}/content${dlParam}`
           : isPoster
             ? `/items/${encodeURIComponent(itemId)}/poster`
-            : `/items/${encodeURIComponent(itemId)}/pages/${path[3]}${thumbParam}`;
+            : `/items/${encodeURIComponent(itemId)}/pages/${path[3]}${pageQuery}`;
 
         const upstreamRes = await veronicaPublicShareStreamRequest(
           method as 'GET' | 'HEAD',

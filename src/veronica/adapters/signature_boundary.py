@@ -8,17 +8,22 @@ domain or routing code.
 
 from __future__ import annotations
 
+import heapq
 from pathlib import Path
 import sqlite3
 import threading
 import time
-from typing import Dict, Mapping, Protocol, Sequence, runtime_checkable
+from typing import Callable, Dict, List, Mapping, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.multi_process_topology import InterserviceAuthVerifier
 
 
 class SignatureVerificationError(PermissionError):
     """Raised when request signature verification fails (maps to HTTP 401)."""
+
+
+class NonceStoreCapacityError(RuntimeError):
+    """Raised fail-closed when a nonce store reaches capacity with active unexpired entries."""
 
 
 @runtime_checkable
@@ -43,33 +48,55 @@ def _validate_nonce_args(nonce_key: str, timestamp: int, ttl_seconds: int) -> No
 
 
 class InMemoryNonceStore:
-    """Thread-safe bounded FIFO sliding-window nonce store (zero external dependencies)."""
+    """Thread-safe bounded fail-closed nonce store with min-heap expiry cleanup (zero external deps).
 
-    def __init__(self, *, max_entries: int = 100_000) -> None:
+    Each nonce tracks its own independent `expires_at = max(now, timestamp) + ttl_seconds`.
+    Expired entries are evicted in amortized O(log N) via a min-heap; if the store is full
+    of unexpired entries, `NonceStoreCapacityError` is raised fail-closed instead of evicting
+    active nonces (preserving anti-replay guarantees).
+    """
+
+    def __init__(self, *, max_entries: int = 100_000, clock: Callable[[], float] = time.time) -> None:
         if type(max_entries) is not int or max_entries <= 0:
             raise ValueError('nonce-store-invalid-max-entries')
         self._max_entries = max_entries
+        self._clock = clock
         self._lock = threading.Lock()
         self._seen: Dict[str, int] = {}
+        self._expiry_heap: List[Tuple[int, str]] = []
+
+    def _purge_expired_locked(self, now_sec: int) -> None:
+        heap = self._expiry_heap
+        seen = self._seen
+        while heap and heap[0][0] < now_sec:
+            exp, key = heapq.heappop(heap)
+            if seen.get(key) == exp:
+                del seen[key]
 
     def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
         _validate_nonce_args(nonce_key, timestamp, ttl_seconds)
-        now_sec = int(time.time())
-        cutoff = now_sec - ttl_seconds
+        now_sec = int(self._clock())
         with self._lock:
-            stale = [k for k, seen_ts in self._seen.items() if seen_ts < cutoff]
-            for k in stale:
-                del self._seen[k]
-            if nonce_key in self._seen:
-                return False
+            self._purge_expired_locked(now_sec)
+            existing_exp = self._seen.get(nonce_key)
+            if existing_exp is not None:
+                if existing_exp >= now_sec:
+                    return False
+                del self._seen[nonce_key]
             if len(self._seen) >= self._max_entries:
-                del self._seen[next(iter(self._seen))]
-            self._seen[nonce_key] = timestamp
+                raise NonceStoreCapacityError('nonce-store-capacity-exceeded')
+            expires_at = max(now_sec, timestamp) + ttl_seconds
+            self._seen[nonce_key] = expires_at
+            heapq.heappush(self._expiry_heap, (expires_at, nonce_key))
+            if len(self._expiry_heap) > self._max_entries * 2 + 64:
+                self._expiry_heap = [(exp, k) for k, exp in self._seen.items()]
+                heapq.heapify(self._expiry_heap)
             return True
 
     def close(self) -> None:
         with self._lock:
             self._seen.clear()
+            self._expiry_heap.clear()
 
 
 class SqliteNonceStore:
@@ -159,6 +186,8 @@ class SignatureVerifierPort(Protocol):
 
 class HmacSignatureAdapter:
     """Adapter wrapping Veronica's dual-secret HMAC-SHA256 request verifier."""
+
+    sig_scheme: str = 'hmac'
 
     def __init__(self, verifier: InterserviceAuthVerifier) -> None:
         self._verifier = verifier

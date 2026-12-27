@@ -1,4 +1,5 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
+import { readBoundedRequestText } from '@/server/http/boundedBody';
 import {
   veronicaTenantRawRequest,
   veronicaTenantRequest,
@@ -19,37 +20,6 @@ const MAX_PROXY_BODY_BYTES = 1024 * 1024;
 const MAX_PREVIEW_EDIT_BODY_BYTES = 6 * 1024 * 1024;
 const MAX_PREVIEW_EDIT_PLAIN_BYTES = 4 * 1024 * 1024;
 const MAX_PREVIEW_SEARCH_BODY_BYTES = 8 * 1024;
-
-async function readBoundedRequestText(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false }> {
-  const clHeader = request.headers.get('content-length');
-  if (clHeader && /^\d+$/.test(clHeader.trim()) && Number(clHeader.trim()) > maxBytes) {
-    return { ok: false };
-  }
-  if (!request.body) return { ok: true, text: '' };
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        try {
-          await reader.cancel();
-        } catch {
-          // ignore
-        }
-        return { ok: false };
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return { ok: true, text: Buffer.concat(chunks, total).toString('utf8') };
-}
 const SAFE_HEADER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SAFE_IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
 const SAFE_IF_MATCH_RE = /^(?:\*|(?:(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}"(?:\s*,\s*(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}")*)|[A-Za-z0-9._:~+=-]{4,256})$/;

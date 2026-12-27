@@ -30,6 +30,11 @@ import threading
 import time
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
+from veronica.adapters.postgres_runtime import (
+    PostgresPoolHandle,
+    get_postgres_runtime_loop,
+)
+
 from veronica.adapters.sandbox_egress_boundary import validate_logical_secret_id
 from veronica.sandbox_contract import (
     VALID_BINDING_STATES,
@@ -1599,50 +1604,87 @@ class SqliteSandboxStateStore:
 class PostgresSandboxStateStore:
     """Multi-replica PostgreSQL 18 implementation of `SandboxStateStorePort` via lazy `asyncpg`.
 
-    Serializes connection access cleanly via an event-loop `asyncio.Lock` (or pool) and avoids
-    sync-over-async self-deadlocks inside transactions (P1-01, P1-02).
+    Consolidated onto the shared `PostgresRuntimeLoop` with profile-isolated pools (`runtime`,
+    `schema_init`), global statement/lock timeouts, atomic first-create CAS, and init failure cleanup.
     """
 
-    def __init__(self, dsn: str, *, connect_timeout: float = 5.0) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        connect_timeout: float = 5.0,
+        command_timeout: float = 30.0,
+        pool_factory: Optional[Any] = None,
+    ) -> None:
         if not isinstance(dsn, str) or not dsn.strip().startswith(('postgres://', 'postgresql://')):
             raise ValueError('postgres-invalid-dsn')
         self._dsn = dsn.strip()
         self._connect_timeout = float(connect_timeout)
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._loop.run_forever, daemon=True, name='veronica-pg-sandbox')
-        self._thread.start()
-        self._conn: Any = None
-        self._op_lock: Any = None
-        self._run(self._init_async())
-
-    def _run(self, coro: Any, *, timeout: float = 30.0) -> Any:
-        fut = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        self._command_timeout = float(command_timeout)
+        self._pool_factory = pool_factory
+        self._lock = threading.RLock()
+        self._closed = False
+        self._runtime_loop = get_postgres_runtime_loop()
+        self._pool_handle: Optional[PostgresPoolHandle] = self._runtime_loop.acquire_pool(
+            self._dsn,
+            profile='runtime',
+            connect_timeout=self._connect_timeout,
+            command_timeout=self._command_timeout,
+            pool_factory=pool_factory,
+        )
+        self._pool: Any = None
         try:
-            return fut.result(timeout=timeout)
+            self._run(self._init_async())
         except BaseException:
-            fut.cancel()
+            self.close()
             raise
 
-    async def _init_async(self) -> None:
-        import asyncpg  # lazy optional dependency (Apache-2.0)
+    def _run(self, coro: Any, *, timeout: Optional[float] = None) -> Any:
+        if self._closed:
+            try:
+                coro.close()
+            except Exception:
+                pass
+            raise RuntimeError('sandbox-state-store-closed')
+        eff_timeout = self._command_timeout if timeout is None else float(timeout)
+        return self._runtime_loop.run(coro, timeout=eff_timeout)
 
-        self._op_lock = asyncio.Lock()
-        self._conn = await asyncpg.connect(self._dsn, timeout=self._connect_timeout)
+    async def _init_async(self) -> None:
+        assert self._pool_handle is not None
+        self._pool = await self._pool_handle.get_pool()
+        if self._pool_factory is not None:
+            schema_pool = self._pool
+            schema_handle: Optional[PostgresPoolHandle] = None
+        else:
+            schema_handle = self._runtime_loop.acquire_pool(
+                self._dsn,
+                profile='schema_init',
+                connect_timeout=self._connect_timeout,
+                command_timeout=self._command_timeout,
+            )
+            schema_pool = await schema_handle.get_pool()
         k1 = int.from_bytes(hashlib.sha256(b'veronica:pg:sandbox_state:v1').digest()[:4], 'big', signed=True)
         k2 = int.from_bytes(hashlib.sha256(b'veronica:pg:sandbox_state:v1').digest()[4:8], 'big', signed=True)
-        async with self._op_lock:
-            async with self._conn.transaction():
-                await self._conn.execute('SELECT pg_advisory_xact_lock($1, $2)', k1, k2)
-                for stmt in (s.strip() for s in POSTGRES_SANDBOX_STATE_DDL.split(';') if s.strip()):
-                    await self._conn.execute(stmt)
+        try:
+            async with schema_pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', k1, k2)
+                    for stmt in (s.strip() for s in POSTGRES_SANDBOX_STATE_DDL.split(';') if s.strip()):
+                        await conn.execute(stmt)
+        finally:
+            if schema_handle is not None:
+                await schema_handle.aclose()
 
     def close(self) -> None:
-        try:
-            if self._conn is not None:
-                self._run(self._conn.close())
-        finally:
-            self._loop.call_soon_threadsafe(self._loop.stop)
-            self._thread.join(timeout=2.0)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._pool = None
+            handle = self._pool_handle
+            self._pool_handle = None
+        if handle is not None:
+            handle.close()
 
     def upsert_connection(
         self,
@@ -1672,14 +1714,14 @@ class PostgresSandboxStateStore:
         now = time.time()
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
                     if max_connections is not None:
-                        await self._conn.execute(
+                        await conn.execute(
                             'SELECT pg_advisory_xact_lock(hashtext($1))',
                             f'sbx-conn-quota:{tenant_id}',
                         )
-                    existing = await self._conn.fetchrow(
+                    existing = await conn.fetchrow(
                         'SELECT * FROM sandbox_connections WHERE tenant_id = $1 AND connection_id = $2 FOR UPDATE',
                         tenant_id, connection_id,
                     )
@@ -1687,13 +1729,13 @@ class PostgresSandboxStateStore:
                         if expected_version is not None and expected_version != 0:
                             raise SandboxStateConflictError('sandbox-connection-version-mismatch')
                         if max_connections is not None:
-                            cnt = await self._conn.fetchval(
+                            cnt = await conn.fetchval(
                                 "SELECT COUNT(*) FROM sandbox_connections WHERE tenant_id = $1 AND state != 'archived'",
                                 tenant_id,
                             )
                             if int(cnt or 0) >= max_connections:
                                 raise PermissionError('capability-entitlement-denied:max_sandbox_connections')
-                        row = await self._conn.fetchrow(
+                        row = await conn.fetchrow(
                             """
                             INSERT INTO sandbox_connections (
                                 tenant_id, connection_id, version, config_revision, adapter_kind, endpoint_url,
@@ -1702,19 +1744,22 @@ class PostgresSandboxStateStore:
                                 approved_profiles_json, state,
                                 health_status, health_checked_at, health_error, created_at, updated_at
                             ) VALUES ($1, $2, 1, 1, $3, $4, $5, $6, $7, $8, $9, FALSE, FALSE, $10::jsonb, 'draft', 'unknown', NULL, '', $11, $11)
+                            ON CONFLICT (tenant_id, connection_id) DO NOTHING
                             RETURNING *
                             """,
                             tenant_id, connection_id, adapter_kind, endpoint_url, service_identity,
                             clean_secret, egress_scope, guarantee_tier, bool(endpoint_fencing_proven),
                             _canonical_json(list(norm_profiles)), now,
                         )
+                        if row is None:
+                            raise SandboxStateConflictError('sandbox-connection-version-mismatch')
                         return _row_to_connection(dict(row))
                     cur_ver = int(existing['version'])
                     if expected_version is not None and cur_ver != expected_version:
                         raise SandboxStateConflictError('sandbox-connection-version-mismatch')
                     if str(existing['state']) == 'archived':
                         raise SandboxStateConflictError('sandbox-connection-archived')
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         UPDATE sandbox_connections
                         SET version = version + 1, config_revision = config_revision + 1,
@@ -1757,9 +1802,9 @@ class PostgresSandboxStateStore:
         now = time.time()
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    row = await conn.fetchrow(
                         'SELECT * FROM sandbox_connections WHERE tenant_id = $1 AND connection_id = $2 FOR UPDATE',
                         tenant_id, connection_id,
                     )
@@ -1788,7 +1833,7 @@ class PostgresSandboxStateStore:
                     elif new_state in ('draft', 'archived'):
                         next_formal = False
                         next_grant = False
-                    updated = await self._conn.fetchrow(
+                    updated = await conn.fetchrow(
                         """
                         UPDATE sandbox_connections
                         SET state = $1, version = version + 1, formal_admitted = $2,
@@ -1819,9 +1864,9 @@ class PostgresSandboxStateStore:
         ts = time.time() if checked_at is None else float(checked_at)
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    existing = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
                         'SELECT version, health_checked_at FROM sandbox_connections WHERE tenant_id = $1 AND connection_id = $2 FOR UPDATE',
                         tenant_id, connection_id,
                     )
@@ -1831,7 +1876,7 @@ class PostgresSandboxStateStore:
                         raise SandboxStateConflictError('sandbox-health-snapshot-version-mismatch')
                     if existing['health_checked_at'] is not None and float(existing['health_checked_at']) > ts:
                         raise SandboxStateConflictError('sandbox-health-snapshot-stale')
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         UPDATE sandbox_connections
                         SET health_status = $1, health_checked_at = $2, health_error = $3, updated_at = $2
@@ -1846,8 +1891,8 @@ class PostgresSandboxStateStore:
 
     def get_connection(self, *, tenant_id: str, connection_id: str) -> Optional[Dict[str, Any]]:
         async def _op() -> Optional[Dict[str, Any]]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     'SELECT * FROM sandbox_connections WHERE tenant_id = $1 AND connection_id = $2',
                     tenant_id, connection_id,
                 )
@@ -1857,19 +1902,20 @@ class PostgresSandboxStateStore:
 
     def list_connections(self, *, tenant_id: str, include_archived: bool = False) -> List[Dict[str, Any]]:
         async def _op() -> List[Dict[str, Any]]:
-            async with self._op_lock:
+            async with self._pool.acquire() as conn:
                 sql = (
                     'SELECT * FROM sandbox_connections WHERE tenant_id = $1 ORDER BY connection_id'
                     if include_archived
                     else "SELECT * FROM sandbox_connections WHERE tenant_id = $1 AND state != 'archived' ORDER BY connection_id"
                 )
-                rows = await self._conn.fetch(sql, tenant_id)
+                rows = await conn.fetch(sql, tenant_id)
                 return [_row_to_connection(dict(r)) for r in rows]
 
         return self._run(_op())
 
     async def _claim_or_get_binding_tx(
         self,
+        conn: Any,
         *,
         tenant_id: str,
         session_id: str,
@@ -1884,7 +1930,7 @@ class PostgresSandboxStateStore:
         now: float,
     ) -> Tuple[Dict[str, Any], bool]:
         binding_id = f'sbb_{secrets.token_hex(12)}'
-        inserted = await self._conn.fetchrow(
+        inserted = await conn.fetchrow(
             """
             INSERT INTO sandbox_bindings (
                 tenant_id, session_id, binding_id, connection_id, connection_revision,
@@ -1901,7 +1947,7 @@ class PostgresSandboxStateStore:
         )
         if inserted is not None:
             return _row_to_binding(dict(inserted)), True
-        row = await self._conn.fetchrow(
+        row = await conn.fetchrow(
             'SELECT * FROM sandbox_bindings WHERE tenant_id = $1 AND session_id = $2',
             tenant_id, session_id,
         )
@@ -1925,9 +1971,10 @@ class PostgresSandboxStateStore:
         now = time.time()
 
         async def _op() -> Tuple[Dict[str, Any], bool]:
-            async with self._op_lock:
-                async with self._conn.transaction():
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
                     return await self._claim_or_get_binding_tx(
+                        conn,
                         tenant_id=tenant_id,
                         session_id=session_id,
                         connection_id=connection_id,
@@ -1945,8 +1992,8 @@ class PostgresSandboxStateStore:
 
     def get_binding(self, *, tenant_id: str, session_id: str) -> Optional[Dict[str, Any]]:
         async def _op() -> Optional[Dict[str, Any]]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     'SELECT * FROM sandbox_bindings WHERE tenant_id = $1 AND session_id = $2',
                     tenant_id, session_id,
                 )
@@ -1968,9 +2015,9 @@ class PostgresSandboxStateStore:
         now = time.time()
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
+            async with self._pool.acquire() as conn:
                 if remote_workspace_id is not None:
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         UPDATE sandbox_bindings
                         SET state = $1, remote_workspace_id = $2, updated_at = $3
@@ -1980,7 +2027,7 @@ class PostgresSandboxStateStore:
                         new_state, remote_workspace_id, now, tenant_id, session_id, int(expected_allocation_gen),
                     )
                 else:
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         UPDATE sandbox_bindings
                         SET state = $1, updated_at = $2
@@ -2011,43 +2058,41 @@ class PostgresSandboxStateStore:
     ) -> Dict[str, Any]:
         norm_profiles = _validate_profiles(approved_profiles)
         now = time.time()
+        binding_id = f'sbb_{secrets.token_hex(12)}'
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    # Atomic CAS upsert: creates (gen=1, fencing=1) if absent or bumps both
+                    # monotonically if a row already exists (even under concurrent first-create).
+                    row = await conn.fetchrow(
                         """
-                        UPDATE sandbox_bindings
-                        SET connection_id = $1, connection_revision = $2, adapter_kind = $3,
-                            approved_profiles_json = $4::jsonb, network_policy_ref = $5,
-                            guarantee_tier = $6, endpoint_fencing_proven = $7, state = 'allocating',
-                            allocation_gen = allocation_gen + 1, fencing_token = fencing_token + 1,
-                            remote_workspace_id = $8, updated_at = $9
-                        WHERE tenant_id = $10 AND session_id = $11
+                        INSERT INTO sandbox_bindings (
+                            tenant_id, session_id, binding_id, connection_id, connection_revision,
+                            adapter_kind, approved_profiles_json, network_policy_ref, guarantee_tier,
+                            endpoint_fencing_proven, state, allocation_gen, fencing_token,
+                            remote_workspace_id, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, 'allocating', 1, 1, $11, $12, $12)
+                        ON CONFLICT (tenant_id, session_id) DO UPDATE SET
+                            connection_id = EXCLUDED.connection_id,
+                            connection_revision = EXCLUDED.connection_revision,
+                            adapter_kind = EXCLUDED.adapter_kind,
+                            approved_profiles_json = EXCLUDED.approved_profiles_json,
+                            network_policy_ref = EXCLUDED.network_policy_ref,
+                            guarantee_tier = EXCLUDED.guarantee_tier,
+                            endpoint_fencing_proven = EXCLUDED.endpoint_fencing_proven,
+                            state = 'allocating',
+                            allocation_gen = sandbox_bindings.allocation_gen + 1,
+                            fencing_token = sandbox_bindings.fencing_token + 1,
+                            remote_workspace_id = EXCLUDED.remote_workspace_id,
+                            updated_at = EXCLUDED.updated_at
                         RETURNING *
                         """,
-                        connection_id, int(connection_revision), adapter_kind,
-                        _canonical_json(list(norm_profiles)), str(network_policy_ref or ''),
-                        guarantee_tier, bool(endpoint_fencing_proven), str(remote_workspace_id or ''),
-                        now, tenant_id, session_id,
+                        tenant_id, session_id, binding_id, connection_id, int(connection_revision),
+                        adapter_kind, _canonical_json(list(norm_profiles)), str(network_policy_ref or ''),
+                        guarantee_tier, bool(endpoint_fencing_proven), str(remote_workspace_id or ''), now,
                     )
-                    if row is not None:
-                        return _row_to_binding(dict(row))
-                    # P1-01: Await directly in the same transaction — never bridge synchronously from loop thread!
-                    binding, _ = await self._claim_or_get_binding_tx(
-                        tenant_id=tenant_id,
-                        session_id=session_id,
-                        connection_id=connection_id,
-                        connection_revision=connection_revision,
-                        adapter_kind=adapter_kind,
-                        norm_profiles=norm_profiles,
-                        network_policy_ref=network_policy_ref,
-                        guarantee_tier=guarantee_tier,
-                        endpoint_fencing_proven=endpoint_fencing_proven,
-                        remote_workspace_id=remote_workspace_id,
-                        now=now,
-                    )
-                    return binding
+                    return _row_to_binding(dict(row))
 
         return self._run(_op())
 
@@ -2069,10 +2114,10 @@ class PostgresSandboxStateStore:
         op_id = f'sbop_{secrets.token_hex(12)}'
 
         async def _op() -> Tuple[Dict[str, Any], bool]:
-            async with self._op_lock:
-                async with self._conn.transaction():
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
                     # P1-05: Serialize per-binding across replicas AND verify binding/generation/fencing token!
-                    binding_row = await self._conn.fetchrow(
+                    binding_row = await conn.fetchrow(
                         'SELECT binding_id, allocation_gen, fencing_token, state FROM sandbox_bindings WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE',
                         tenant_id, session_id,
                     )
@@ -2084,7 +2129,7 @@ class PostgresSandboxStateStore:
                         or str(binding_row['state']) not in ('allocating', 'active')
                     ):
                         raise SandboxStateConflictError('sandbox-operation-binding-or-fencing-mismatch')
-                    existing = await self._conn.fetchrow(
+                    existing = await conn.fetchrow(
                         'SELECT * FROM sandbox_operations WHERE tenant_id = $1 AND session_id = $2 AND request_ref = $3',
                         tenant_id, session_id, request_ref,
                     )
@@ -2097,7 +2142,7 @@ class PostgresSandboxStateStore:
                         ):
                             raise SandboxStateConflictError('sandbox-operation-args-digest-conflict')
                         return _row_to_operation(dict(existing)), False
-                    frozen = await self._conn.fetchrow(
+                    frozen = await conn.fetchrow(
                         """
                         SELECT operation_id, status FROM sandbox_operations
                         WHERE tenant_id = $1 AND session_id = $2 AND binding_id = $3 AND allocation_gen = $4
@@ -2116,7 +2161,7 @@ class PostgresSandboxStateStore:
                             code,
                             blocking_operation_id=str(frozen['operation_id']),
                         )
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         INSERT INTO sandbox_operations (
                             operation_id, tenant_id, session_id, request_ref, binding_id,
@@ -2148,9 +2193,9 @@ class PostgresSandboxStateStore:
         res_json = _canonical_json(result_payload) if result_payload is not None else ''
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    existing = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
                         'SELECT status FROM sandbox_operations WHERE operation_id = $1 FOR UPDATE',
                         operation_id,
                     )
@@ -2159,7 +2204,7 @@ class PostgresSandboxStateStore:
                     cur_status = str(existing['status'])
                     if status not in _VALID_OP_TRANSITIONS.get(cur_status, frozenset()):
                         raise SandboxStateConflictError('sandbox-operation-illegal-transition')
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         UPDATE sandbox_operations
                         SET status = $1, remote_operation_id = $2, result_json = $3, error_code = $4, updated_at = $5
@@ -2191,8 +2236,8 @@ class PostgresSandboxStateStore:
         res_json = _canonical_json(result_payload) if result_payload is not None else ''
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     """
                     UPDATE sandbox_operations
                     SET status = $1, result_json = $2, reconciled_by = $3, reconciliation_note = $4, updated_at = $5
@@ -2209,8 +2254,8 @@ class PostgresSandboxStateStore:
 
     def list_operations(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
         async def _op() -> List[Dict[str, Any]]:
-            async with self._op_lock:
-                rows = await self._conn.fetch(
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
                     'SELECT * FROM sandbox_operations WHERE tenant_id = $1 AND session_id = $2 ORDER BY created_at ASC',
                     tenant_id, session_id,
                 )
@@ -2233,9 +2278,9 @@ class PostgresSandboxStateStore:
         handle_id = f'sbh_{secrets.token_hex(12)}'
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    inserted = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    inserted = await conn.fetchrow(
                         """
                         INSERT INTO sandbox_resource_handles (
                             handle_id, tenant_id, session_id, provider_id, binding_rev,
@@ -2249,7 +2294,7 @@ class PostgresSandboxStateStore:
                     )
                     if inserted is not None:
                         return _row_to_handle(dict(inserted))
-                    existing = await self._conn.fetchrow(
+                    existing = await conn.fetchrow(
                         """
                         SELECT * FROM sandbox_resource_handles
                         WHERE provider_id = $1 AND binding_rev = $2 AND allocation_gen = $3
@@ -2265,8 +2310,8 @@ class PostgresSandboxStateStore:
 
     def get_resource_handle(self, *, handle_id: str) -> Optional[Dict[str, Any]]:
         async def _op() -> Optional[Dict[str, Any]]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     'SELECT * FROM sandbox_resource_handles WHERE handle_id = $1', handle_id
                 )
                 return _row_to_handle(dict(row)) if row is not None else None
@@ -2275,8 +2320,8 @@ class PostgresSandboxStateStore:
 
     def list_resource_handles(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
         async def _op() -> List[Dict[str, Any]]:
-            async with self._op_lock:
-                rows = await self._conn.fetch(
+            async with self._pool.acquire() as conn:
+                rows = await conn.fetch(
                     'SELECT * FROM sandbox_resource_handles WHERE tenant_id = $1 AND session_id = $2 ORDER BY created_at ASC',
                     tenant_id, session_id,
                 )
@@ -2306,9 +2351,9 @@ class PostgresSandboxStateStore:
         clean_auth = authorization_ref.strip()
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    inserted = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    inserted = await conn.fetchrow(
                         """
                         INSERT INTO sandbox_cleanup_obligations (
                             obligation_id, tenant_id, session_id, binding_id, allocation_gen,
@@ -2324,7 +2369,7 @@ class PostgresSandboxStateStore:
                     )
                     if inserted is not None:
                         return _row_to_cleanup(dict(inserted))
-                    row = await self._conn.fetchrow(
+                    row = await conn.fetchrow(
                         """
                         SELECT * FROM sandbox_cleanup_obligations
                         WHERE tenant_id = $1 AND session_id = $2 AND binding_id = $3 AND allocation_gen = $4
@@ -2343,8 +2388,8 @@ class PostgresSandboxStateStore:
         now = time.time()
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     """
                     UPDATE sandbox_cleanup_obligations
                     SET status = 'reconciling', attempts = attempts + 1, updated_at = $1
@@ -2376,8 +2421,8 @@ class PostgresSandboxStateStore:
         )
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     """
                     UPDATE sandbox_cleanup_obligations
                     SET status = $1, last_http_status = $2, deletion_receipt_id = $3, last_error = $4, updated_at = $5
@@ -2394,14 +2439,14 @@ class PostgresSandboxStateStore:
 
     def list_cleanup_obligations(self, *, tenant_id: str, session_id: Optional[str] = None) -> List[Dict[str, Any]]:
         async def _op() -> List[Dict[str, Any]]:
-            async with self._op_lock:
+            async with self._pool.acquire() as conn:
                 if session_id is not None:
-                    rows = await self._conn.fetch(
+                    rows = await conn.fetch(
                         'SELECT * FROM sandbox_cleanup_obligations WHERE tenant_id = $1 AND session_id = $2 ORDER BY created_at ASC',
                         tenant_id, session_id,
                     )
                 else:
-                    rows = await self._conn.fetch(
+                    rows = await conn.fetch(
                         'SELECT * FROM sandbox_cleanup_obligations WHERE tenant_id = $1 ORDER BY created_at ASC',
                         tenant_id,
                     )
@@ -2411,8 +2456,8 @@ class PostgresSandboxStateStore:
 
     def get_interaction_policy(self, *, tenant_id: str, scope_key: str) -> Optional[Dict[str, Any]]:
         async def _op() -> Optional[Dict[str, Any]]:
-            async with self._op_lock:
-                row = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
                     'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = $1 AND scope_key = $2',
                     tenant_id, scope_key,
                 )
@@ -2445,9 +2490,9 @@ class PostgresSandboxStateStore:
         clean_reason = str(reason or '')[:240]
 
         async def _op() -> Dict[str, Any]:
-            async with self._op_lock:
-                async with self._conn.transaction():
-                    existing = await self._conn.fetchrow(
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    existing = await conn.fetchrow(
                         'SELECT * FROM sandbox_interaction_policies WHERE tenant_id = $1 AND scope_key = $2 FOR UPDATE',
                         tenant_id, scope_key,
                     )
@@ -2457,17 +2502,23 @@ class PostgresSandboxStateStore:
                                 'sandbox-interaction-policy-version-conflict',
                                 f'expected={expected_version} actual=0',
                             )
-                        row = await self._conn.fetchrow(
+                        row = await conn.fetchrow(
                             """
                             INSERT INTO sandbox_interaction_policies (
                                 tenant_id, scope_key, version, schema_version, inherited,
                                 policy_json, updated_by, updated_at, reason
                             ) VALUES ($1, $2, 1, $3, $4, $5::jsonb, $6, $7, $8)
+                            ON CONFLICT (tenant_id, scope_key) DO NOTHING
                             RETURNING *
                             """,
                             tenant_id, scope_key, schema_ver, bool(inherited),
                             policy_json, clean_actor, now, clean_reason,
                         )
+                        if row is None:
+                            raise SandboxStateConflictError(
+                                'sandbox-interaction-policy-version-conflict',
+                                'concurrent-create-conflict',
+                            )
                     else:
                         cur_sv = int(existing['schema_version'])
                         if cur_sv > CURRENT_SCHEMA_VERSION:
@@ -2481,7 +2532,7 @@ class PostgresSandboxStateStore:
                                 'sandbox-interaction-policy-version-conflict',
                                 f'expected={expected_version} actual={cur_ver}',
                             )
-                        row = await self._conn.fetchrow(
+                        row = await conn.fetchrow(
                             """
                             UPDATE sandbox_interaction_policies
                             SET version = $1, schema_version = $2, inherited = $3,
@@ -2493,6 +2544,11 @@ class PostgresSandboxStateStore:
                             policy_json, clean_actor, now, clean_reason,
                             tenant_id, scope_key, cur_ver,
                         )
+                        if row is None:
+                            raise SandboxStateConflictError(
+                                'sandbox-interaction-policy-version-conflict',
+                                f'expected={cur_ver}',
+                            )
                     return _row_to_interaction_policy(dict(row))
 
         return self._run(_op())

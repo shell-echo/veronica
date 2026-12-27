@@ -62,6 +62,8 @@ from veronica.multi_process_topology import (
 )
 from veronica.computer_replay import parse_http_byte_range, stream_file_range
 from veronica.preview_http_router import (
+    VerifiedSigV2Context,
+    detect_sig_v2_scheme,
     dispatch_office_protocol_http_request,
     dispatch_preview_http_request,
     dispatch_public_share_http_request,
@@ -339,7 +341,7 @@ class MultiTenantAsgiAdapter:
         bind_caller_headers: bool = True,
         force_v2: bool = False,
         require_verifier: bool = False,
-    ) -> None:
+    ) -> Optional[VerifiedSigV2Context]:
         base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
         preview_extra = preview_extra_signed_headers(req.path, headers)
         extra = tuple(dict.fromkeys(base_extra + preview_extra))
@@ -347,9 +349,9 @@ class MultiTenantAsgiAdapter:
         if self._signature_verifier is None:
             if require_verifier:
                 raise SignatureVerificationError('public-share-signature-verifier-required')
-            return
+            return None
         require_v2 = force_v2 or is_v2_required_route(req.method, req.path, raw_body)
-        extract_v2_signing_context(
+        sig_ver, bound_map, _ = extract_v2_signing_context(
             req.headers,
             extra_signed_headers=extra,
             require_v2=require_v2,
@@ -375,6 +377,10 @@ class MultiTenantAsgiAdapter:
                 raw_body,
                 extra_signed_headers=extra,
             )
+        if sig_ver == '2':
+            scheme = detect_sig_v2_scheme(self._signature_verifier)
+            return VerifiedSigV2Context(scheme=scheme, bound_headers=frozenset(bound_map.keys()))
+        return None
 
     def _verify_platform_request(
         self,
@@ -452,9 +458,15 @@ class MultiTenantAsgiAdapter:
         if isinstance(exc, SandboxBoundaryError):
             sc = max(400, min(599, exc.status_code))
             return HttpAdapterResponse.json_response(sc, {'error': exc.error_code, 'detail': exc.detail})
+        if isinstance(exc, RuntimeError) and str(exc) == 'multitenant-runtime-closed':
+            return HttpAdapterResponse.json_response(503, {'error': 'multitenant-runtime-closed'})
         if isinstance(exc, WorkOrderMetadataCorruptedError):
             return HttpAdapterResponse.json_response(500, {'error': str(exc)})
         return HttpAdapterResponse.json_response(500, {'error': f'internal-error:{type(exc).__name__}'})
+
+    @staticmethod
+    def _is_lifecycle_exempt_path(path_only: str) -> bool:
+        return path_only in ('/health', '/ready', '/openapi.json', '/ui', '/ui/', '/metrics')
 
     @staticmethod
     def _require_caller_headers(headers: Mapping[str, str]) -> Tuple[str, str]:
@@ -471,6 +483,21 @@ class MultiTenantAsgiAdapter:
         return resp
 
     def _dispatch_request(self, req: HttpAdapterRequest, *, allow_streaming: bool) -> HttpAdapterResponse:
+        path_only = req.path.split('?', 1)[0]
+        lease_fn = getattr(self._runtime, '_lease_operation', None)
+        if self._is_lifecycle_exempt_path(path_only) or not callable(lease_fn):
+            return self._dispatch_request_inner(req, allow_streaming=allow_streaming)
+        try:
+            with lease_fn():
+                return self._dispatch_request_inner(req, allow_streaming=allow_streaming)
+        except RuntimeError as exc:
+            if str(exc) == 'multitenant-runtime-closed':
+                if req.method.upper() == 'HEAD':
+                    return HttpAdapterResponse.empty_response(503)
+                return HttpAdapterResponse.json_response(503, {'error': 'multitenant-runtime-closed'})
+            raise
+
+    def _dispatch_request_inner(self, req: HttpAdapterRequest, *, allow_streaming: bool) -> HttpAdapterResponse:
         method = req.method.upper()
         path_only = req.path.split('?', 1)[0]
         parts = [p for p in path_only.split('/') if p]
@@ -491,7 +518,7 @@ class MultiTenantAsgiAdapter:
         if is_public_share_route(parts):
             headers = req.header_map()
             try:
-                self._verify_signature(
+                verified_sig_v2 = self._verify_signature(
                     req, headers, req.body, bind_caller_headers=False, force_v2=True, require_verifier=True
                 )
             except Exception as exc:
@@ -503,6 +530,7 @@ class MultiTenantAsgiAdapter:
                 path=req.path,
                 headers=headers,
                 raw_body=req.body,
+                verified_sig_v2=verified_sig_v2,
             )
             if res is not None:
                 if res.stream is not None and method != 'HEAD':
@@ -2100,6 +2128,28 @@ class MultiTenantAsgiAdapter:
         chunk_q: queue.Queue = queue.Queue(maxsize=self._stream_queue_maxsize)
         cancel_ev = threading.Event()
         send_timeout = self._stream_send_timeout
+        lifecycle = getattr(self._runtime, '_lifecycle', None)
+        sse_lease = (
+            lifecycle.try_acquire_background_lease(interruptible=False)
+            if lifecycle is not None
+            else None
+        )
+        if lifecycle is not None and sse_lease is None:
+            err_resp = HttpAdapterResponse.json_response(503, {'error': 'multitenant-runtime-closed'})
+            self._metrics.record_response(err_resp.status_code)
+            await asyncio.wait_for(
+                send({
+                    'type': 'http.response.start',
+                    'status': err_resp.status_code,
+                    'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in err_resp.headers],
+                }),
+                timeout=send_timeout,
+            )
+            await asyncio.wait_for(
+                send({'type': 'http.response.body', 'body': err_resp.body, 'more_body': False}),
+                timeout=send_timeout,
+            )
+            return
 
         def _producer() -> None:
             rest_iter = None
@@ -2135,9 +2185,16 @@ class MultiTenantAsgiAdapter:
                     chunk_q.put(('done', None), timeout=1.0)
                 except queue.Full:
                     pass
+                if sse_lease is not None:
+                    sse_lease.release()
 
         worker = threading.Thread(target=_producer, name='veronica-asgi-sse', daemon=True)
-        worker.start()
+        try:
+            worker.start()
+        except BaseException:
+            if sse_lease is not None:
+                sse_lease.release()
+            raise
 
         async def _watch_disconnect() -> None:
             while not cancel_ev.is_set():
@@ -2518,9 +2575,25 @@ class MultiTenantAsgiAdapter:
                         chunk_q.put(('done', None), timeout=1.0)
                     except queue.Full:
                         pass
+                    if ws_lease is not None:
+                        ws_lease.release()
 
+            ws_lifecycle = getattr(self._runtime, '_lifecycle', None)
+            ws_lease = (
+                ws_lifecycle.try_acquire_background_lease(interruptible=False)
+                if ws_lifecycle is not None
+                else None
+            )
+            if ws_lifecycle is not None and ws_lease is None:
+                await _ws_send_json({'type': 'error', 'status_code': 503, 'error': 'multitenant-runtime-closed'})
+                return
             worker = threading.Thread(target=_producer, name='veronica-asgi-ws-stream', daemon=True)
-            worker.start()
+            try:
+                worker.start()
+            except BaseException:
+                if ws_lease is not None:
+                    ws_lease.release()
+                raise
             first_seen = False
 
             def _ws_next_item() -> Tuple[str, Any]:
@@ -2836,7 +2909,47 @@ class MultiTenantAsgiAdapter:
 
         method = str(scope.get('method', 'GET')).upper()
         raw_path = _reconstruct_raw_path(scope)
+        path_only = raw_path.split('?', 1)[0]
         headers = _decode_asgi_headers(scope.get('headers', ()))
+        lifecycle = getattr(self._runtime, '_lifecycle', None)
+        req_lease = (
+            None
+            if (self._is_lifecycle_exempt_path(path_only) or lifecycle is None)
+            else lifecycle.try_acquire_background_lease(interruptible=False)
+        )
+        if not self._is_lifecycle_exempt_path(path_only) and lifecycle is not None and req_lease is None:
+            self._metrics.record_response(503)
+            err_resp = (
+                HttpAdapterResponse.empty_response(503)
+                if method == 'HEAD'
+                else HttpAdapterResponse.json_response(503, {'error': 'multitenant-runtime-closed'})
+            )
+            await send({
+                'type': 'http.response.start',
+                'status': err_resp.status_code,
+                'headers': [(k.encode('latin-1'), v.encode('latin-1')) for k, v in err_resp.headers],
+            })
+            await send({
+                'type': 'http.response.body',
+                'body': err_resp.body,
+                'more_body': False,
+            })
+            return
+
+        try:
+            await self._handle_asgi_http(method, raw_path, headers, receive, send)
+        finally:
+            if req_lease is not None:
+                req_lease.release()
+
+    async def _handle_asgi_http(
+        self,
+        method: str,
+        raw_path: str,
+        headers: List[Tuple[str, str]],
+        receive: Callable[[], Coroutine[Any, Any, Mapping[str, Any]]],
+        send: Callable[[Mapping[str, Any]], Coroutine[Any, Any, None]],
+    ) -> None:
 
         try:
             body = await self._read_asgi_body(

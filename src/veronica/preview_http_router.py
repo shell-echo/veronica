@@ -157,6 +157,22 @@ def preview_extra_signed_headers(path: str, headers: Mapping[str, str]) -> Tuple
     return tuple(required)
 
 
+@dataclass(frozen=True)
+class VerifiedSigV2Context:
+    """Unforgeable in-process Sig v2 verification proof passed from HTTP/ASGI boundary (P1-07)."""
+
+    scheme: str  # 'ed25519' or 'hmac'
+    bound_headers: frozenset[str]
+
+
+def detect_sig_v2_scheme(verifier: Any) -> str:
+    """Determine cryptographic signature scheme ('ed25519' or 'hmac') for a verified boundary adapter."""
+    explicit = getattr(verifier, 'sig_scheme', None)
+    if explicit in ('ed25519', 'hmac'):
+        return str(explicit)
+    return 'ed25519' if 'ed25519' in type(verifier).__name__.lower() else 'hmac'
+
+
 def _json_result(status_code: int, payload: Mapping[str, Any], *, extra_headers: Tuple[Tuple[str, str], ...] = ()) -> PreviewHttpResult:
     raw = json.dumps(payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
     hdrs = (
@@ -950,6 +966,7 @@ def dispatch_public_share_http_request(
     path: str,
     headers: Mapping[str, str],
     raw_body: bytes,
+    verified_sig_v2: Optional[VerifiedSigV2Context] = None,
 ) -> Optional[PreviewHttpResult]:
     """Dispatch isolated read-only `/v1/public/shares/<token>/...` routes.
 
@@ -981,21 +998,31 @@ def dispatch_public_share_http_request(
         or ''
     ).strip() or None
 
-    # P1-09 #1: Fail closed — NEVER trust raw X-Veronica-Visitor-Client-Ip unless
-    # X-Veronica-Share-Visitor-Sig is present AND verified against a configured HMAC secret.
+    # P1-09 #1 / P1-07: Fail closed — NEVER trust raw X-Veronica-Visitor-Client-Ip unless
+    # either:
+    #   (a) X-Veronica-Share-Visitor-Sig is present AND verified against a configured HMAC secret, OR
+    #   (b) X-Veronica-Share-Visitor-Sig is absent AND the HTTP/ASGI boundary passed an unforgeable
+    #       VerifiedSigV2Context proving Ed25519 Sig v2 cryptographically bound X-Veronica-Visitor-Client-Ip.
     verified_client_ip = 'unverified'
-    if raw_client_ip and visitor_sig is not None:
-        hmac_secret = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
-        if not hmac_secret:
-            auth_verifier = getattr(runtime, 'interservice_auth', None)
-            hmac_secret = str(getattr(auth_verifier, '_shared_secret', '') or '').strip()
-        if len(hmac_secret) >= 16:
-            canonical_vctx = (
-                f'v1|{visitor_tenant or ""}|{visitor_principal or ""}|{visitor_session_id or ""}|{raw_client_ip}'
-            ).encode('utf-8')
-            expected_sig = hmac.new(hmac_secret.encode('utf-8'), canonical_vctx, hashlib.sha256).hexdigest()
-            if hmac.compare_digest(visitor_sig.lower(), expected_sig):
-                verified_client_ip = raw_client_ip
+    if raw_client_ip:
+        if visitor_sig is not None:
+            hmac_secret = os.environ.get('VERONICA_INTERSERVICE_SECRET', '').strip()
+            if not hmac_secret:
+                auth_verifier = getattr(runtime, 'interservice_auth', None)
+                hmac_secret = str(getattr(auth_verifier, '_shared_secret', '') or '').strip()
+            if len(hmac_secret) >= 16:
+                canonical_vctx = (
+                    f'v1|{visitor_tenant or ""}|{visitor_principal or ""}|{visitor_session_id or ""}|{raw_client_ip}'
+                ).encode('utf-8')
+                expected_sig = hmac.new(hmac_secret.encode('utf-8'), canonical_vctx, hashlib.sha256).hexdigest()
+                if hmac.compare_digest(visitor_sig.lower(), expected_sig):
+                    verified_client_ip = raw_client_ip
+        elif (
+            isinstance(verified_sig_v2, VerifiedSigV2Context)
+            and verified_sig_v2.scheme == 'ed25519'
+            and 'x-veronica-visitor-client-ip' in verified_sig_v2.bound_headers
+        ):
+            verified_client_ip = raw_client_ip
 
     try:
         if (_header_get(headers, 'X-Veronica-Share-Access') or '').strip() != 'public':
@@ -1080,11 +1107,18 @@ def dispatch_public_share_http_request(
             if len(parts) == 8 and sub == 'pages' and m == 'GET':
                 page_idx = int(parts[7])
                 thumb_flag = (qs.get('thumb') or ['0'])[0].strip().lower() in ('1', 'true', 'yes')
+                fmt_param = (qs.get('format') or [''])[0].strip().lower()
+                if fmt_param not in ('', 'text', 'image', 'png'):
+                    raise ValueError('preview-page-format-invalid')
+                text_flag = fmt_param == 'text'
+                if thumb_flag and text_flag:
+                    raise ValueError('preview-page-variant-ambiguous')
                 ct, raw, meta = share_svc.get_shared_item_page(
                     token=token,
                     item_id=item_id,
                     page_index=page_idx,
                     thumb=thumb_flag,
+                    text=text_flag,
                     visitor_tenant_id=visitor_tenant,
                     visitor_principal_id=visitor_principal,
                     visitor_session_id=visitor_session_id,

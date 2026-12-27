@@ -1,4 +1,5 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
+import { readBoundedRequestJson } from '@/server/http/boundedBody';
 import { veronicaPlatformRequest } from '@/server/veronica/client';
 import { sanitizeUpstreamSegments } from '@/server/veronica/identityBinding';
 
@@ -26,17 +27,11 @@ async function handle(request: Request, context: RouteContext) {
   const method = request.method.toUpperCase();
   let body: unknown = undefined;
   if (!['GET', 'HEAD'].includes(method)) {
-    const rawText = await request.text();
-    if (Buffer.byteLength(rawText, 'utf8') > MAX_PROXY_BODY_BYTES) {
-      return Response.json({ error: 'request-body-too-large' }, { status: 413 });
+    const readRes = await readBoundedRequestJson(request, MAX_PROXY_BODY_BYTES, { allowEmpty: true });
+    if (!readRes.ok) {
+      return Response.json({ error: readRes.error }, { status: readRes.status });
     }
-    if (rawText.trim()) {
-      try {
-        body = JSON.parse(rawText);
-      } catch {
-        return Response.json({ error: 'invalid-json-body' }, { status: 400 });
-      }
-    }
+    body = readRes.data;
   }
 
   try {

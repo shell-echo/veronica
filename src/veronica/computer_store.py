@@ -24,15 +24,93 @@ import shutil
 import sqlite3
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Protocol, Tuple, runtime_checkable
 
 
 MAX_ASSETS_PER_SESSION = 120
 MAX_ASSET_BYTES_PER_SESSION = 32 * 1024 * 1024
 MAX_SINGLE_ASSET_BYTES = 2 * 1024 * 1024
+MAX_RECORDING_BYTES = 512 * 1024 * 1024
 MAX_TIMELINE_PAGE_LIMIT = 500
 MAX_SUMMARY_CHARS = 320
 MAX_PAYLOAD_STRING_CHARS = 4096
+TERMINAL_LEASE_STATUSES = frozenset(('released', 'revoked', 'superseded', 'expired'))
+
+
+@runtime_checkable
+class RecordingBlobStorePort(Protocol):
+    """Encrypted streaming shared object storage abstraction for WebM recordings (<=512 MiB) with HEAD/ETag/Range (P0-03)."""
+
+    def put_recording_stream(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        chunks: Iterator[bytes],
+        max_bytes: int = MAX_RECORDING_BYTES,
+    ) -> Dict[str, Any]: ...
+
+    def head_recording(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        storage_object_key: str,
+    ) -> Optional[Dict[str, Any]]: ...
+
+    def open_recording_range(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        storage_object_key: str,
+        start: int,
+        end: int,
+    ) -> Iterator[bytes]: ...
+
+    def delete_recording_blob(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        storage_object_key: str,
+    ) -> bool: ...
+
+
+@runtime_checkable
+class ComputerTimelineStorePort(Protocol):
+    """Backend-neutral persistence port for AI Computer timelines, frames, recordings, leases & erasure (P0-03)."""
+
+    def close(self) -> None: ...
+    def append_event(self, **kwargs: Any) -> Dict[str, Any]: ...
+    def list_timeline(self, *, session_id: str, after_seq: int = 0, limit: int = 100) -> Dict[str, Any]: ...
+    def save_frame_asset(self, **kwargs: Any) -> Dict[str, Any]: ...
+    def read_asset(self, session_id: str, asset_id: str) -> Tuple[bytes, Dict[str, Any]]: ...
+    def upsert_lease(self, **kwargs: Any) -> Dict[str, Any]: ...
+    def get_lease(self, lease_id: str) -> Optional[Dict[str, Any]]: ...
+    def mark_lease_status(self, lease_id: str, status: str) -> None: ...
+    def list_active_leases(self, session_id: str, *, lease_kind: Optional[str] = None) -> List[Dict[str, Any]]: ...
+    def get_active_control_lease(self, session_id: str) -> Optional[Dict[str, Any]]: ...
+    def get_session_summary(self, session_id: str) -> Dict[str, Any]: ...
+    def erase_session(self, session_id: str, *, workspace_id: str) -> Dict[str, Any]: ...
+    def set_takeover_intent(self, session_id: str, *, principal_id: str, workspace_id: str, active: bool) -> int: ...
+    def is_takeover_intent_active(self, session_id: str) -> bool: ...
+    def begin_recording_operation(self, **kwargs: Any) -> Tuple[bool, Optional[Dict[str, Any]], int]: ...
+    def attach_recording_id(self, **kwargs: Any) -> bool: ...
+    def mark_recording_unknown(self, **kwargs: Any) -> None: ...
+    def list_unresolved_recordings(self, session_id: str) -> List[Dict[str, Any]]: ...
+    def revoke_leases_for_agent_grant(self, agent_grant_id: str, *, reason: str = 'grant-revoked') -> List[Dict[str, Any]]: ...
+    def get_session_auth_generation(self, session_id: str) -> int: ...
+    def upsert_recording(self, **kwargs: Any) -> Dict[str, Any]: ...
+    def mark_recording_ready(self, **kwargs: Any) -> Optional[Dict[str, Any]]: ...
+    def mark_recording_state(self, **kwargs: Any) -> None: ...
+    def list_recordings(self, session_id: str) -> List[Dict[str, Any]]: ...
+    def record_erasure_job(self, **kwargs: Any) -> str: ...
+    def list_erasure_jobs(self, *, status: Optional[str] = None) -> List[Dict[str, Any]]: ...
 
 _SECRET_KEY_RE = re.compile(
     r'(?i)(token|secret|password|passwd|authorization|api[_-]?key|ticket|cookie|private[_-]?key|credential|bearer)'
@@ -115,6 +193,11 @@ class ComputerTimelineStore:
                     epoch INTEGER NOT NULL DEFAULT 1,
                     next_seq INTEGER NOT NULL DEFAULT 0,
                     erased INTEGER NOT NULL DEFAULT 0,
+                    takeover_intent_active INTEGER NOT NULL DEFAULT 0,
+                    takeover_intent_principal TEXT NOT NULL DEFAULT '',
+                    takeover_intent_updated_at REAL NOT NULL DEFAULT 0,
+                    recording_epoch INTEGER NOT NULL DEFAULT 0,
+                    auth_generation INTEGER NOT NULL DEFAULT 1,
                     updated_at REAL NOT NULL
                 );
 
@@ -170,6 +253,12 @@ class ComputerTimelineStore:
                     slot TEXT NOT NULL DEFAULT 'full',
                     surface TEXT NOT NULL DEFAULT 'desktop_display',
                     state TEXT NOT NULL DEFAULT 'recording',
+                    op_id TEXT NOT NULL DEFAULT '',
+                    idempotency_key TEXT NOT NULL DEFAULT '',
+                    workspace_generation INTEGER NOT NULL DEFAULT 0,
+                    slot_generation INTEGER NOT NULL DEFAULT 0,
+                    archive_state TEXT NOT NULL DEFAULT 'pending',
+                    storage_object_key TEXT NOT NULL DEFAULT '',
                     mime_type TEXT NOT NULL DEFAULT 'video/webm',
                     codec TEXT NOT NULL DEFAULT 'vp8',
                     width INTEGER NOT NULL DEFAULT 0,
@@ -199,6 +288,8 @@ class ComputerTimelineStore:
                     slot TEXT NOT NULL,
                     access_mode TEXT NOT NULL,
                     control_fence INTEGER NOT NULL DEFAULT 0,
+                    agent_grant_id TEXT NOT NULL DEFAULT '',
+                    auth_generation INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL DEFAULT 'active',
                     expires_at REAL NOT NULL,
                     created_at REAL NOT NULL,
@@ -221,6 +312,34 @@ class ComputerTimelineStore:
                 );
                 """
             )
+            sess_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(computer_sessions)').fetchall()}
+            for col_name, col_ddl in (
+                ('takeover_intent_active', 'INTEGER NOT NULL DEFAULT 0'),
+                ('takeover_intent_principal', "TEXT NOT NULL DEFAULT ''"),
+                ('takeover_intent_updated_at', 'REAL NOT NULL DEFAULT 0'),
+                ('recording_epoch', 'INTEGER NOT NULL DEFAULT 0'),
+                ('auth_generation', 'INTEGER NOT NULL DEFAULT 1'),
+            ):
+                if col_name not in sess_cols:
+                    self._conn.execute(f'ALTER TABLE computer_sessions ADD COLUMN {col_name} {col_ddl}')
+            rec_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(computer_recordings)').fetchall()}
+            for col_name, col_ddl in (
+                ('op_id', "TEXT NOT NULL DEFAULT ''"),
+                ('idempotency_key', "TEXT NOT NULL DEFAULT ''"),
+                ('workspace_generation', 'INTEGER NOT NULL DEFAULT 0'),
+                ('slot_generation', 'INTEGER NOT NULL DEFAULT 0'),
+                ('archive_state', "TEXT NOT NULL DEFAULT 'pending'"),
+                ('storage_object_key', "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if col_name not in rec_cols:
+                    self._conn.execute(f'ALTER TABLE computer_recordings ADD COLUMN {col_name} {col_ddl}')
+            lease_cols = {r['name'] for r in self._conn.execute('PRAGMA table_info(computer_leases)').fetchall()}
+            for col_name, col_ddl in (
+                ('agent_grant_id', "TEXT NOT NULL DEFAULT ''"),
+                ('auth_generation', 'INTEGER NOT NULL DEFAULT 0'),
+            ):
+                if col_name not in lease_cols:
+                    self._conn.execute(f'ALTER TABLE computer_leases ADD COLUMN {col_name} {col_ddl}')
             self._conn.commit()
 
     def close(self) -> None:
@@ -598,10 +717,28 @@ class ComputerTimelineStore:
         access_mode: str,
         expires_at: float,
         control_fence: int = 0,
+        agent_grant_id: str = '',
+        auth_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
+        """Persist or renew a lease without EVER resurrecting a terminal row (P0-04)."""
         now = time.time()
         with self._lock:
-            self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            sess = self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            cur_auth_gen = int(sess['auth_generation'] or 1)
+            eff_auth_gen = cur_auth_gen if auth_generation is None else int(auth_generation)
+            if auth_generation is not None and eff_auth_gen < cur_auth_gen:
+                raise PermissionError('computer-lease-stale-auth-generation')
+
+            existing = self._conn.execute(
+                'SELECT status, auth_generation FROM computer_leases WHERE lease_id = ?',
+                (lease_id,),
+            ).fetchone()
+            if existing is not None:
+                if str(existing['status']) in TERMINAL_LEASE_STATUSES:
+                    raise PermissionError(f"computer-lease-terminal-cannot-resurrect:{existing['status']}")
+                if int(existing['auth_generation'] or 0) > eff_auth_gen:
+                    raise PermissionError('computer-lease-stale-auth-generation')
+
             if lease_kind == 'control_lease':
                 # Exclusive control lease per session: mark older active control leases superseded
                 self._conn.execute(
@@ -612,19 +749,24 @@ class ComputerTimelineStore:
                     """,
                     (now, session_id, lease_id),
                 )
-            self._conn.execute(
+            # Conditional UPSERT: WHERE computer_leases.status = 'active' guarantees terminal rows can NEVER be resurrected!
+            cur = self._conn.execute(
                 """
                 INSERT INTO computer_leases (
                     lease_id, session_id, tenant_id, principal_id, lease_kind,
-                    slot, access_mode, control_fence, status, expires_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+                    slot, access_mode, control_fence, agent_grant_id, auth_generation,
+                    status, expires_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
                 ON CONFLICT(lease_id) DO UPDATE SET
                     slot = excluded.slot,
                     access_mode = excluded.access_mode,
                     control_fence = excluded.control_fence,
-                    status = 'active',
+                    agent_grant_id = CASE WHEN excluded.agent_grant_id != '' THEN excluded.agent_grant_id ELSE computer_leases.agent_grant_id END,
+                    auth_generation = MAX(computer_leases.auth_generation, excluded.auth_generation),
                     expires_at = excluded.expires_at,
                     updated_at = excluded.updated_at
+                WHERE computer_leases.status = 'active'
+                  AND computer_leases.auth_generation <= excluded.auth_generation
                 """,
                 (
                     lease_id,
@@ -635,11 +777,16 @@ class ComputerTimelineStore:
                     slot,
                     access_mode,
                     int(control_fence or 0),
+                    str(agent_grant_id or ''),
+                    eff_auth_gen,
                     float(expires_at),
                     now,
                     now,
                 ),
             )
+            if cur.rowcount != 1:
+                self._conn.rollback()
+                raise PermissionError('computer-lease-terminal-cannot-resurrect')
             self._conn.commit()
             return {
                 'lease_id': lease_id,
@@ -649,9 +796,272 @@ class ComputerTimelineStore:
                 'slot': slot,
                 'access_mode': access_mode,
                 'control_fence': int(control_fence or 0),
+                'agent_grant_id': str(agent_grant_id or ''),
+                'auth_generation': eff_auth_gen,
                 'status': 'active',
                 'expires_at': float(expires_at),
             }
+
+    def get_session_auth_generation(self, session_id: str) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT auth_generation FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            return int(row['auth_generation']) if row is not None else 1
+
+    def revoke_leases_for_agent_grant(
+        self,
+        agent_grant_id: str,
+        *,
+        reason: str = 'grant-revoked',
+    ) -> List[Dict[str, Any]]:
+        """Atomically bump session auth_generation and revoke all active leases bound to `agent_grant_id` (P0-04)."""
+        gid = str(agent_grant_id or '').strip()
+        if not gid:
+            return []
+        now = time.time()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM computer_leases WHERE agent_grant_id = ? AND status = 'active'",
+                (gid,),
+            ).fetchall()
+            revoked = [dict(r) for r in rows]
+            session_ids = sorted({str(r['session_id']) for r in revoked})
+            for sid in session_ids:
+                self._conn.execute(
+                    'UPDATE computer_sessions SET auth_generation = auth_generation + 1, updated_at = ? WHERE session_id = ?',
+                    (now, sid),
+                )
+            self._conn.execute(
+                "UPDATE computer_leases SET status = 'revoked', updated_at = ? WHERE agent_grant_id = ? AND status = 'active'",
+                (now, gid),
+            )
+            self._conn.commit()
+            return revoked
+
+    def set_takeover_intent(
+        self,
+        session_id: str,
+        *,
+        principal_id: str,
+        workspace_id: str,
+        active: bool,
+    ) -> int:
+        """Persist human control takeover intent & bump recording_epoch to block new recordings across replicas (P0-03/P0-06)."""
+        now = time.time()
+        with self._lock:
+            sess = self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            next_rec_epoch = int(sess['recording_epoch'] or 0) + (1 if active else 0)
+            self._conn.execute(
+                """
+                UPDATE computer_sessions
+                SET takeover_intent_active = ?,
+                    takeover_intent_principal = ?,
+                    takeover_intent_updated_at = ?,
+                    recording_epoch = ?,
+                    updated_at = ?
+                WHERE session_id = ?
+                """,
+                (1 if active else 0, principal_id if active else '', now, next_rec_epoch, now, session_id),
+            )
+            self._conn.commit()
+            return next_rec_epoch
+
+    def is_takeover_intent_active(self, session_id: str) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT takeover_intent_active FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            return bool(row is not None and int(row['takeover_intent_active'] or 0) != 0)
+
+    def begin_recording_operation(
+        self,
+        *,
+        session_id: str,
+        principal_id: str,
+        workspace_id: str,
+        run_id: str = '',
+        slot: str = 'full',
+        surface: str = 'desktop_display',
+        op_id: str,
+        idempotency_key: str,
+        workspace_generation: int = 0,
+        slot_generation: int = 0,
+    ) -> Tuple[bool, Optional[Dict[str, Any]], int]:
+        """Atomically persist a `starting` recording op BEFORE remote start_slot_recording (P0-03/P0-06)."""
+        now = time.time()
+        with self._lock:
+            sess = self._ensure_session_row_locked(session_id, principal_id=principal_id, workspace_id=workspace_id)
+            if int(sess['takeover_intent_active'] or 0) != 0:
+                return False, None, int(sess['recording_epoch'] or 0)
+            if self.get_active_control_lease(session_id) is not None:
+                return False, None, int(sess['recording_epoch'] or 0)
+            unresolved = self._conn.execute(
+                """
+                SELECT * FROM computer_recordings
+                WHERE session_id = ? AND state IN ('starting', 'recording', 'finalizing', 'unknown')
+                LIMIT 1
+                """,
+                (session_id,),
+            ).fetchone()
+            if unresolved is not None:
+                return False, dict(unresolved), int(sess['recording_epoch'] or 0)
+            rec_epoch = int(sess['recording_epoch'] or 0)
+            placeholder_rid = f'pending:{op_id}'
+            self._conn.execute(
+                """
+                INSERT INTO computer_recordings (
+                    recording_id, session_id, tenant_id, principal_id, workspace_id, epoch,
+                    run_id, slot, surface, state, op_id, idempotency_key,
+                    workspace_generation, slot_generation, archive_state,
+                    started_at, media_started_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'starting', ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
+                """,
+                (
+                    placeholder_rid,
+                    session_id,
+                    self._tenant_id,
+                    principal_id,
+                    workspace_id,
+                    int(sess['epoch']),
+                    run_id,
+                    slot,
+                    surface,
+                    op_id,
+                    idempotency_key,
+                    int(workspace_generation or 0),
+                    int(slot_generation or 0),
+                    now,
+                    now,
+                    now,
+                    now,
+                ),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                'SELECT * FROM computer_recordings WHERE recording_id = ?',
+                (placeholder_rid,),
+            ).fetchone()
+            return True, dict(row) if row is not None else None, rec_epoch
+
+    def attach_recording_id(
+        self,
+        *,
+        session_id: str,
+        op_id: str,
+        recording_id: str,
+        expected_recording_epoch: int,
+        started_at: Optional[float] = None,
+        media_started_at: Optional[float] = None,
+    ) -> bool:
+        """Atomically transition `starting -> recording` with real `recording_id` only if no takeover/erasure raced."""
+        now = time.time()
+        placeholder_rid = f'pending:{op_id}'
+        with self._lock:
+            sess = self._conn.execute(
+                'SELECT erased, takeover_intent_active, recording_epoch FROM computer_sessions WHERE session_id = ?',
+                (session_id,),
+            ).fetchone()
+            if (
+                sess is None
+                or int(sess['erased'] or 0) != 0
+                or int(sess['takeover_intent_active'] or 0) != 0
+                or int(sess['recording_epoch'] or 0) != int(expected_recording_epoch)
+                or self.get_active_control_lease(session_id) is not None
+            ):
+                self._conn.execute(
+                    """
+                    UPDATE computer_recordings
+                    SET recording_id = ?, state = 'finalizing', updated_at = ?
+                    WHERE recording_id = ? AND session_id = ? AND state = 'starting'
+                    """,
+                    (recording_id, now, placeholder_rid, session_id),
+                )
+                self._conn.commit()
+                return False
+            cur = self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET recording_id = ?, state = 'recording',
+                    started_at = ?, media_started_at = ?, updated_at = ?
+                WHERE recording_id = ? AND session_id = ? AND state = 'starting'
+                """,
+                (
+                    recording_id,
+                    float(started_at if started_at is not None else now),
+                    float(media_started_at if media_started_at is not None else now),
+                    now,
+                    placeholder_rid,
+                    session_id,
+                ),
+            )
+            self._conn.commit()
+            return cur.rowcount == 1
+
+    def mark_recording_unknown(
+        self,
+        *,
+        session_id: str,
+        op_id: str = '',
+        recording_id: str = '',
+        reason: str = 'remote-outcome-unknown',
+    ) -> None:
+        """Persist `state = 'unknown'` so human takeover is conservatively blocked until reconciliation proves stopped."""
+        now = time.time()
+        target_rid = recording_id or (f'pending:{op_id}' if op_id else '')
+        if not target_rid:
+            return
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET state = 'unknown', stop_reason = ?, updated_at = ?
+                WHERE (recording_id = ? OR (op_id != '' AND op_id = ?)) AND session_id = ?
+                  AND state IN ('starting', 'recording', 'finalizing', 'unknown')
+                """,
+                (str(reason or 'remote-outcome-unknown')[:160], now, target_rid, op_id, session_id),
+            )
+            self._conn.commit()
+
+    def adopt_unknown_recording_id(
+        self,
+        *,
+        session_id: str,
+        op_id: str,
+        recording_id: str,
+        new_state: str = 'finalizing',
+        stop_reason: str = '',
+    ) -> bool:
+        """Attach a discovered remote `recording_id` onto an unresolved `pending:<op_id>` row during reconciliation."""
+        now = time.time()
+        placeholder_rid = f'pending:{op_id}'
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                UPDATE computer_recordings
+                SET recording_id = ?, state = ?,
+                    stop_reason = CASE WHEN ? != '' THEN ? ELSE stop_reason END,
+                    updated_at = ?
+                WHERE (recording_id = ? OR (op_id != '' AND op_id = ?)) AND session_id = ?
+                """,
+                (recording_id, new_state, stop_reason, stop_reason, now, placeholder_rid, op_id, session_id),
+            )
+            self._conn.commit()
+            return cur.rowcount == 1
+
+    def list_unresolved_recordings(self, session_id: str) -> List[Dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT * FROM computer_recordings
+                WHERE session_id = ? AND state IN ('starting', 'recording', 'finalizing', 'unknown')
+                ORDER BY created_at ASC
+                """,
+                (session_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def get_lease(self, lease_id: str) -> Optional[Dict[str, Any]]:
         with self._lock:

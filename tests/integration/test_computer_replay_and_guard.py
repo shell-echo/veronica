@@ -99,6 +99,7 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
         'workspaces': {},
         'connections': {},
         'control_leases': {},
+        'control_lease_seq': 0,
         'revoked_connections': [],
         'released_leases': [],
         'destroyed_workspaces': [],
@@ -317,8 +318,9 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                 }
                 if next_mode == 'control':
                     if not state['omit_mode_lease_id']:
-                        lid = body.get('control_lease_id') or f'clease-mode-{len(state["control_leases"]) + 1}'
-                        fence = len(state['control_leases']) + 1
+                        state['control_lease_seq'] += 1
+                        lid = body.get('control_lease_id') or f'clease-mode-{state["control_lease_seq"]}'
+                        fence = state['control_lease_seq']
                         state['control_leases'][lid] = {
                             'control_lease_id': lid,
                             'workspace_id': status_doc['workspace_id'],
@@ -341,12 +343,13 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                 if ws_id not in state['workspaces']:
                     self._send_json(404, {'success': False, 'message': 'workspace not found'})
                     return
-                lid = f'clease-{len(state["control_leases"]) + 1}'
+                state['control_lease_seq'] += 1
+                lid = f'clease-{state["control_lease_seq"]}'
                 lease = {
                     'control_lease_id': lid,
                     'workspace_id': ws_id,
                     'slot': slot,
-                    'control_fence': len(state['control_leases']) + 1,
+                    'control_fence': state['control_lease_seq'],
                     'expires_at': '2099-01-01T00:00:00Z',
                 }
                 state['control_leases'][lid] = lease

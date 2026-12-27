@@ -22,11 +22,18 @@ import json
 import math
 import os
 import re
+import socket
 import ssl
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Protocol, Tuple, runtime_checkable
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
 from urllib import error as urlerror, parse as urlparse, request as urlrequest
+
+from veronica.adapters.sandbox_egress_boundary import (
+    PinnedEgressHttpClient,
+    SafeEgressPolicy,
+    SandboxEgressError,
+)
 
 
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
@@ -83,6 +90,92 @@ def _validate_base_url(base_url: str) -> str:
     if parsed.scheme == 'http' and host in _LOOPBACK_HOSTS:
         return cleaned
     raise ValueError('llm-provider-cleartext-http-rejected')
+
+
+def _parse_allowed_loopback_ports_env() -> Optional[Tuple[int, ...]]:
+    """Parse `VERONICA_LLM_ALLOWED_LOOPBACK_PORTS` if set (`none` -> empty deny-all tuple)."""
+    raw = os.environ.get('VERONICA_LLM_ALLOWED_LOOPBACK_PORTS')
+    if raw is None:
+        return None
+    cleaned = raw.strip().lower()
+    if cleaned in ('', 'none', 'off', 'false', '0'):
+        return ()
+    ports: List[int] = []
+    for tok in cleaned.split(','):
+        part = tok.strip()
+        if not part:
+            continue
+        if not part.isdigit():
+            raise ValueError(f'llm-provider-invalid-loopback-port:{part}')
+        p = int(part)
+        if not (1 <= p <= 65535):
+            raise ValueError(f'llm-provider-invalid-loopback-port:{part}')
+        if p not in ports:
+            ports.append(p)
+    return tuple(ports)
+
+
+def build_llm_egress_policy(
+    base_url: str,
+    *,
+    timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS,
+    max_response_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
+    loopback_allowed_ports: Optional[Sequence[int]] = None,
+    allow_private_endpoints: Optional[bool] = None,
+) -> SafeEgressPolicy:
+    """Build a `SafeEgressPolicy` for an LLM provider base URL with loopback-host-bound port allowlist (P1-22)."""
+    parsed = urlparse.urlsplit(base_url)
+    host = (parsed.hostname or '').strip().lower()
+    scheme = parsed.scheme.lower()
+    port = parsed.port if parsed.port is not None else (443 if scheme == 'https' else 80)
+    is_loopback = host in _LOOPBACK_HOSTS
+
+    if loopback_allowed_ports is not None:
+        lb_ports = tuple(int(p) for p in loopback_allowed_ports)
+    else:
+        env_lb = _parse_allowed_loopback_ports_env()
+        if env_lb is not None:
+            lb_ports = env_lb
+        elif os.environ.get('VERONICA_ENV', '').strip().lower() == 'production' or os.environ.get('VERONICA_STRICT_LLM_EGRESS', '').strip() == '1':
+            # Production fail-closed default: loopback LLM endpoints require explicit port allowlist
+            lb_ports = ()
+        elif is_loopback and port >= 1024:
+            # Local dev / test ephemeral loopback server port (privileged loopback ports still blocked)
+            lb_ports = (port,)
+        else:
+            lb_ports = ()
+
+    if allow_private_endpoints is None:
+        eff_private = os.environ.get('VERONICA_LLM_ALLOW_PRIVATE_ENDPOINTS', '').strip() == '1'
+    else:
+        eff_private = bool(allow_private_endpoints)
+
+    # Non-loopback hosts are strictly HTTPS-only on port 443 (or explicit HTTPS port on the configured host).
+    # Loopback ports are strictly bound to loopback hosts via `allow_loopback_ports` and NEVER open non-loopback ports.
+    non_lb_ports = (443,) if (is_loopback or port == 443) else (443, port)
+    schemes: Tuple[str, ...] = ('https', 'http') if (is_loopback and lb_ports) else ('https',)
+    return SafeEgressPolicy(
+        allowed_schemes=schemes,
+        allowed_hosts=(host,) if not is_loopback else (),
+        allowed_ports=non_lb_ports,
+        allow_public_internet=False,
+        allow_private_endpoints=eff_private,
+        allow_loopback_hosts=(host,) if (is_loopback and lb_ports) else (),
+        allow_loopback_ports=lb_ports,
+        allow_http_for_loopback_only=True,
+        max_response_bytes=int(max_response_bytes),
+        connect_timeout_seconds=min(5.0, float(timeout_seconds)),
+        read_timeout_seconds=float(timeout_seconds),
+    )
+
+
+def _translate_egress_error(exc: SandboxEgressError) -> LlmProviderError:
+    if exc.code == 'egress-redirect-forbidden':
+        code = exc.detail.replace('status=', '').strip() or '302'
+        return LlmProviderError(f'llm-provider-redirect-rejected:{code}')
+    if exc.code == 'egress-response-too-large':
+        return LlmProviderError('llm-provider-response-too-large')
+    return LlmProviderError(f'llm-provider-egress-blocked:{exc.code}')
 
 
 class _DenyRedirectHandler(urlrequest.HTTPRedirectHandler):
@@ -742,6 +835,12 @@ class OpenAICompatibleHttpAdapter:
         timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS,
         max_response_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
         allow_unauthenticated: bool = False,
+        egress_client: Optional[PinnedEgressHttpClient] = None,
+        egress_policy: Optional[SafeEgressPolicy] = None,
+        resolver: Optional[Callable[..., Sequence[Tuple[Any, ...]]]] = None,
+        ssl_context: Optional[ssl.SSLContext] = None,
+        loopback_allowed_ports: Optional[Sequence[int]] = None,
+        allow_private_endpoints: Optional[bool] = None,
     ) -> None:
         self._base_url = _validate_base_url(base_url)
         if not allow_unauthenticated:
@@ -761,7 +860,21 @@ class OpenAICompatibleHttpAdapter:
         self._provider_id = provider_id.strip()
         self._timeout = float(timeout_seconds)
         self._max_response_bytes = max_response_bytes
-        self._opener = urlrequest.build_opener(_DenyRedirectHandler())
+        if egress_client is not None:
+            self._egress_client = egress_client
+        else:
+            policy = egress_policy or build_llm_egress_policy(
+                self._base_url,
+                timeout_seconds=self._timeout,
+                max_response_bytes=self._max_response_bytes,
+                loopback_allowed_ports=loopback_allowed_ports,
+                allow_private_endpoints=allow_private_endpoints,
+            )
+            self._egress_client = PinnedEgressHttpClient(
+                policy,
+                resolver=resolver or socket.getaddrinfo,
+                ssl_context=ssl_context,
+            )
 
     def __repr__(self) -> str:
         return f"OpenAICompatibleHttpAdapter(provider_id={self._provider_id!r}, base_url={self._base_url!r})"
@@ -787,35 +900,36 @@ class OpenAICompatibleHttpAdapter:
         }
         if self._api_key:
             req_headers['Authorization'] = f'Bearer {self._api_key}'
-        http_req = urlrequest.Request(
-            endpoint,
-            data=raw_req,
-            method='POST',
-            headers=req_headers,
-        )
         try:
-            with self._opener.open(http_req, timeout=self._timeout) as resp:
-                chunks = []
+            with self._egress_client.request_stream(
+                'POST',
+                endpoint,
+                body=raw_req,
+                headers=req_headers,
+                timeout=self._timeout,
+                max_bytes=self._max_response_bytes,
+                chunk_size=65536,
+            ) as (status, _, body_iter):
+                chunks: List[bytes] = []
                 total = 0
-                while True:
-                    chunk = resp.read(65536)
-                    if not chunk:
-                        break
+                for chunk in body_iter:
                     total += len(chunk)
+                    if status >= 400:
+                        if total <= 4096:
+                            chunks.append(chunk)
+                        if total >= 4096:
+                            break
+                        continue
                     if total > self._max_response_bytes:
                         raise LlmProviderError('llm-provider-response-too-large')
                     chunks.append(chunk)
                 raw_resp = b''.join(chunks)
+                if status >= 400:
+                    raise LlmProviderError(_format_http_provider_error(status, raw_resp[:4096]))
         except LlmProviderError:
             raise
-        except urlerror.HTTPError as exc:
-            code = exc.code
-            try:
-                err_body = exc.read(4096) or b''
-            except Exception:
-                err_body = b''
-            exc.close()
-            raise LlmProviderError(_format_http_provider_error(code, err_body)) from None
+        except SandboxEgressError as exc:
+            raise _translate_egress_error(exc) from None
         except Exception as exc:
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
@@ -891,51 +1005,45 @@ class OpenAICompatibleHttpAdapter:
         except ValueError as exc:
             raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
 
-    def _open_streaming_connection(self, payload_bytes: bytes, endpoint_path: str) -> Tuple[Any, Any]:
-        parsed = urlparse.urlsplit(f'{self._base_url}{endpoint_path}')
-        host = parsed.hostname or ''
-        port = parsed.port
-        path = parsed.path + (f'?{parsed.query}' if parsed.query else '')
-        if parsed.scheme == 'https':
-            conn = httpclient.HTTPSConnection(host, port=port, timeout=self._timeout, context=ssl.create_default_context())
-        else:
-            conn = httpclient.HTTPConnection(host, port=port, timeout=self._timeout)
+    def _open_streaming_connection(self, payload_bytes: bytes, endpoint_path: str) -> Tuple[Iterator[bytes], Callable[[], None]]:
+        endpoint = f'{self._base_url}{endpoint_path}'
+        stream_headers = {
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+        }
+        if self._api_key:
+            stream_headers['Authorization'] = f'Bearer {self._api_key}'
         try:
-            stream_headers = {
-                'Content-Type': 'application/json',
-                'Accept': 'text/event-stream',
-            }
-            if self._api_key:
-                stream_headers['Authorization'] = f'Bearer {self._api_key}'
-            conn.request(
+            status, _, body_iter, close_fn = self._egress_client.open_pinned_stream(
                 'POST',
-                path,
+                endpoint,
                 body=payload_bytes,
                 headers=stream_headers,
+                timeout=self._timeout,
+                max_bytes=self._max_response_bytes,
+                chunk_size=16384,
+                incremental=True,
             )
-            resp = conn.getresponse()
-            if 300 <= resp.status < 400:
-                code = resp.status
-                resp.close()
-                conn.close()
-                raise LlmProviderError(f'llm-provider-redirect-rejected:{code}')
-            if resp.status >= 400:
-                code = resp.status
+            if status >= 400:
+                err_chunks: List[bytes] = []
+                got = 0
                 try:
-                    err_body = resp.read(4096) or b''
+                    for piece in body_iter:
+                        err_chunks.append(piece)
+                        got += len(piece)
+                        if got >= 4096:
+                            break
                 except Exception:
-                    err_body = b''
-                resp.close()
-                conn.close()
-                raise LlmProviderError(_format_http_provider_error(code, err_body))
-            return conn, resp
+                    pass
+                finally:
+                    close_fn()
+                raise LlmProviderError(_format_http_provider_error(status, b''.join(err_chunks)[:4096]))
+            return body_iter, close_fn
         except LlmProviderError:
             raise
+        except SandboxEgressError as exc:
+            raise _translate_egress_error(exc) from None
         except Exception as exc:
-            try:
-                conn.close()
-            except Exception:
-                pass
             raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
     def stream(
@@ -963,32 +1071,22 @@ class OpenAICompatibleHttpAdapter:
         if request.response_format == 'json_object':
             wire_payload['response_format'] = {'type': 'json_object'}
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
-        conn, resp = self._open_streaming_connection(raw_req, '/chat/completions')
-
-        def _close_conn() -> None:
-            try:
-                resp.close()
-            except Exception:
-                pass
-            try:
-                conn.close()
-            except Exception:
-                pass
+        body_iter, _close_conn = self._open_streaming_connection(raw_req, '/chat/completions')
 
         def _chunks() -> Iterator[bytes]:
-            while True:
-                if cancel_event is not None and cancel_event.is_set():
-                    _close_conn()
-                    raise LlmProviderError('llm-provider-stream-cancelled')
-                try:
-                    chunk = _read_next_chunk(resp)
-                except LlmProviderError:
-                    raise
-                except Exception as exc:
-                    raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
-                if not chunk:
-                    break
-                yield chunk
+            try:
+                for chunk in body_iter:
+                    if cancel_event is not None and cancel_event.is_set():
+                        _close_conn()
+                        raise LlmProviderError('llm-provider-stream-cancelled')
+                    if chunk:
+                        yield chunk
+            except LlmProviderError:
+                raise
+            except SandboxEgressError as exc:
+                raise _translate_egress_error(exc) from None
+            except Exception as exc:
+                raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
         aggregator = ToolCallChunkAggregator()
         text_parts: List[str] = []
@@ -1324,22 +1422,54 @@ def probe_openai_compatible_provider(
     *,
     api_key: Optional[str] = None,
     timeout_seconds: float = 5.0,
+    egress_client: Optional[PinnedEgressHttpClient] = None,
+    egress_policy: Optional[SafeEgressPolicy] = None,
+    resolver: Optional[Callable[..., Sequence[Tuple[Any, ...]]]] = None,
+    ssl_context: Optional[ssl.SSLContext] = None,
+    loopback_allowed_ports: Optional[Sequence[int]] = None,
+    allow_private_endpoints: Optional[bool] = None,
 ) -> dict:
-    """Zero-secret live health probe against `<base_url>/models` (refuses redirects and cleartext non-loopback)."""
+    """Zero-secret live health probe against `<base_url>/models` routed via `PinnedEgressHttpClient` (P1-22)."""
     clean_url = _validate_base_url(base_url)
     timeout = max(1.0, min(30.0, float(timeout_seconds)))
     endpoint = f'{clean_url}/models'
     headers = {'Accept': 'application/json'}
     if api_key:
         headers['Authorization'] = f'Bearer {api_key}'
-    req = urlrequest.Request(endpoint, headers=headers, method='GET')
-    opener = urlrequest.build_opener(_DenyRedirectHandler())
+    client = egress_client
+    if client is None:
+        policy = egress_policy or build_llm_egress_policy(
+            clean_url,
+            timeout_seconds=timeout,
+            max_response_bytes=256 * 1024,
+            loopback_allowed_ports=loopback_allowed_ports,
+            allow_private_endpoints=allow_private_endpoints,
+        )
+        client = PinnedEgressHttpClient(
+            policy,
+            resolver=resolver or socket.getaddrinfo,
+            ssl_context=ssl_context,
+        )
     t0 = time.monotonic()
     try:
-        with opener.open(req, timeout=timeout) as resp:
-            status = int(getattr(resp, 'status', 200))
-            raw = resp.read(256 * 1024)
+        with client.request_stream(
+            'GET',
+            endpoint,
+            headers=headers,
+            timeout=timeout,
+            max_bytes=256 * 1024,
+            chunk_size=65536,
+        ) as (status, _, body_iter):
+            raw = b''.join(body_iter)
         latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        if status >= 400:
+            return {
+                'reachable': False,
+                'status_code': status,
+                'latency_ms': latency_ms,
+                'model_count': None,
+                'error': f'upstream-http-{status}',
+            }
         model_count: Optional[int] = None
         try:
             doc = json.loads(raw.decode('utf-8'))
@@ -1354,6 +1484,15 @@ def probe_openai_compatible_provider(
             'model_count': model_count,
             'error': None,
         }
+    except SandboxEgressError as exc:
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
+        return {
+            'reachable': False,
+            'status_code': None,
+            'latency_ms': latency_ms,
+            'model_count': None,
+            'error': str(_translate_egress_error(exc)),
+        }
     except LlmProviderError as exc:
         latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
         return {
@@ -1362,17 +1501,6 @@ def probe_openai_compatible_provider(
             'latency_ms': latency_ms,
             'model_count': None,
             'error': str(exc),
-        }
-    except urlerror.HTTPError as exc:
-        code = int(exc.code)
-        exc.close()
-        latency_ms = round((time.monotonic() - t0) * 1000.0, 2)
-        return {
-            'reachable': False,
-            'status_code': code,
-            'latency_ms': latency_ms,
-            'model_count': None,
-            'error': f'upstream-http-{code}',
         }
     except Exception as exc:
         latency_ms = round((time.monotonic() - t0) * 1000.0, 2)

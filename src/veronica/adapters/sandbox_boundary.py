@@ -442,22 +442,29 @@ class SandboxRecordingPort(Protocol):
         workspace_id: str,
         slot: str,
         *,
+        idempotency_key: str = '',
         surface: str = 'desktop_display',
-        idempotency_key: Optional[str] = None,
-        expected_generation: Optional[int] = None,
+        expected_workspace_generation: Optional[int] = None,
         expected_slot_generation: Optional[int] = None,
-        profile: Optional[str] = None,
-        width: Optional[int] = None,
-        height: Optional[int] = None,
-        fps: Optional[int] = None,
-        bitrate_kbps: Optional[int] = None,
-        keyframe_interval_seconds: Optional[int] = None,
-        max_duration_seconds: Optional[int] = None,
-        max_bytes: Optional[int] = None,
-        retention_seconds: Optional[int] = None,
+        profile: str = 'webm-vp8',
+        width: int = 1280,
+        height: int = 720,
+        fps: int = 15,
+        bitrate_kbps: int = 1200,
+        keyframe_interval_seconds: int = 2,
+        max_duration_seconds: int = 1800,
+        retention_seconds: int = 3600,
     ) -> Dict[str, Any]: ...
 
     def get_recording(self, recording_id: str) -> Dict[str, Any]: ...
+
+    def list_workspace_recordings(
+        self,
+        workspace_id: str,
+        *,
+        limit: int = 50,
+        cursor: str = '',
+    ) -> Dict[str, Any]: ...
 
     def sample_recording_clock(self, recording_id: str) -> Dict[str, Any]: ...
 

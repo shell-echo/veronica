@@ -113,6 +113,7 @@ from veronica.sandbox_interaction import (
 from veronica.adapters.sandbox_egress_boundary import (
     LogicalSecretRegistry,
     SafeEgressPolicy,
+    SharedLogicalSecretAdapter,
 )
 from veronica.adapters.sandbox_ctk import verify_sandbox_adapter
 from veronica.adapters.sandbox_provider_adapters import (
@@ -123,11 +124,18 @@ from veronica.adapters.sandbox_provider_adapters import (
     compute_exec_request_digest,
 )
 from veronica.adapters.sandbox_state_store import (
+    MAX_ACTIVE_SLOT_GRANTS_PER_SESSION,
+    PostgresSandboxStateStore,
     SandboxOperationFrozenError,
     SandboxStateConflictError,
     SandboxStateStorePort,
     SqliteSandboxStateStore,
 )
+from veronica.adapters.postgres_computer_store import (
+    EncryptedStreamingRecordingBlobStore,
+    PostgresComputerTimelineStore,
+)
+from veronica.adapters.postgres_upload_store import PostgresUploadStore
 from veronica.capability_policy import (
     ApplicationCapabilityProfile,
     EffectiveCapabilityPolicy,
@@ -504,9 +512,12 @@ class MultiTenantPlatformRuntime:
         llm_provider: Optional[LlmProviderPort] = None,
         sandbox_provider: Optional[SandboxProviderPort] = None,
         sandbox_state_store: Optional[SandboxStateStorePort] = None,
-        secret_registry: Optional[LogicalSecretRegistry] = None,
+        secret_registry: Optional[Any] = None,
         sandbox_egress_policy: Optional[SafeEgressPolicy] = None,
         agent_postgres_dsn: Optional[str] = None,
+        upload_store: Optional[Any] = None,
+        computer_store_factory: Optional[Callable[[str], Any]] = None,
+        recording_blob_store: Optional[Any] = None,
         rbac_policy: Optional[RbacPolicyPort] = None,
         platform_admin_policy: Optional[PlatformAdminPolicyPort] = None,
         control_plane_store: Optional[ControlPlaneStorePort] = None,
@@ -572,16 +583,40 @@ class MultiTenantPlatformRuntime:
         else:
             self._sandbox_state_store = None
             self._owns_sandbox_state_store = True
-        self._secret_registry: LogicalSecretRegistry = (
-            secret_registry if secret_registry is not None else LogicalSecretRegistry()
-        )
+        if secret_registry is not None:
+            self._secret_registry: Any = secret_registry
+        else:
+            shared_sec_file = os.environ.get('VERONICA_SHARED_SECRETS_FILE', '').strip()
+            if shared_sec_file:
+                self._secret_registry = SharedLogicalSecretAdapter(secrets_file=shared_sec_file)
+            else:
+                self._secret_registry = LogicalSecretRegistry()
         self._sandbox_egress_policy: SafeEgressPolicy = (
             sandbox_egress_policy if sandbox_egress_policy is not None else SafeEgressPolicy()
         )
-        # Server-verified CTK behavioral evidence and explicit formal admission records,
-        # each bound strictly to (tenant_id, connection_id, version).
+        # In-memory cache mirrors persistent SandboxStateStore tables (`sandbox_ctk_evidence`, `sandbox_formal_admissions`)
         self._verified_sandbox_ctk_evidence: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
         self._admitted_sandbox_connections: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+        self._computer_store_factory = computer_store_factory
+        if recording_blob_store is not None:
+            self._recording_blob_store: Optional[Any] = recording_blob_store
+        else:
+            shared_rec_dir = (
+                os.environ.get('VERONICA_SHARED_RECORDING_DIR', '').strip()
+                or os.environ.get('VERONICA_SHARED_PREVIEW_DIR', '').strip()
+            )
+            self._recording_blob_store = (
+                EncryptedStreamingRecordingBlobStore(Path(shared_rec_dir) / 'recordings')
+                if shared_rec_dir
+                else None
+            )
+        self._uploads_lock = threading.RLock()
+        if upload_store is not None:
+            self._uploads_custom: Optional[Any] = upload_store
+            self._owns_uploads = False
+        else:
+            self._uploads_custom = None
+            self._owns_uploads = True
         self._capability_policy_lock = threading.Lock()
         self._capability_policy_db_path = self.data_dir / 'capability_policy.sqlite'
         self._explicit_enforce_capability_entitlements = enforce_capability_entitlements
@@ -615,7 +650,11 @@ class MultiTenantPlatformRuntime:
         self._delivery_rules = delivery_rules
         self._delivery_task_rules = dict(delivery_task_rules or {})
         self._lifecycle = RuntimeLifecycleManager(finalizer=self._finalize_all_resources)
-        self._uploads = UploadStore(self.data_dir, lifecycle=self._lifecycle)
+        self._uploads: Any = (
+            self._uploads_custom
+            if self._uploads_custom is not None
+            else (None if agent_postgres_dsn else UploadStore(self.data_dir, lifecycle=self._lifecycle))
+        )
         self._tool_results = ToolResultStore(self.data_dir)
         self._preview_service_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
@@ -1626,9 +1665,15 @@ class MultiTenantPlatformRuntime:
         with self._active_recordings_lock:
             self._recording_archive_threads.clear()
 
+        with self._uploads_lock:
+            up_store = self._uploads if self._owns_uploads else None
+            if up_store is not None:
+                self._owns_uploads = False
+                self._uploads = None
+
         # Close ALL owned child stores outside `_registry_lock` and every other store lock.
         closables: list[Any] = [
-            self._uploads,
+            up_store,
             self._tool_results,
             *runtimes,
             *hosts,
@@ -2773,6 +2818,159 @@ class MultiTenantPlatformRuntime:
             )
         return {**res, 'maturity': _honest_maturity()}
 
+    def _get_upload_store(self, *, create: bool = True) -> Optional[Any]:
+        """Resolve UploadStore (SQLite) or PostgresUploadStore (PG18 multi-replica); fail-closed if PG backend missing (P1-20)."""
+        with self._uploads_lock:
+            if self._uploads is not None:
+                return self._uploads
+            if self._agent_postgres_dsn is not None:
+                if not create:
+                    return None
+                try:
+                    self._uploads = PostgresUploadStore(self._agent_postgres_dsn, lifecycle=self._lifecycle)
+                    self._owns_uploads = True
+                    return self._uploads
+                except Exception as exc:
+                    raise PermissionError(f'shared-upload-store-unavailable:{type(exc).__name__}') from exc
+            if not create:
+                return None
+            self._uploads = UploadStore(self.data_dir, lifecycle=self._lifecycle)
+            self._owns_uploads = True
+            return self._uploads
+
+    def _get_session_active_grant_id(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> str:
+        """Resolve the authoritative `agent_grant_id` bound to `(target_tenant_id, session_id)`."""
+        try:
+            with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+                sess = runner.get_session(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=session_id,
+                    include_messages=False,
+                    allow_metadata_override=False,
+                )
+                return str(sess.get('grant_id') or '').strip()
+        except Exception:
+            return ''
+
+    def _cascade_revoke_agent_grant_resources(
+        self,
+        target_tenant_id: str,
+        grant_id: str,
+        *,
+        reason: str = 'grant-revoked',
+    ) -> Dict[str, Any]:
+        """Cascade Grant revocation/freeze across control_lease, connection & slot_grant with persistent compensation (P0-04)."""
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        gid = str(grant_id or '').strip()
+        if not gid:
+            return {'revoked_leases': 0, 'revoked_slot_grants': 0, 'compensations': 0}
+
+        revoked_leases: List[Dict[str, Any]] = []
+        revoked_slot_grants: List[Dict[str, Any]] = []
+        compensations = 0
+
+        # 1. Revoke computer leases (`control_lease`, `connection`, `slot_grant`) & bump session auth_generation
+        try:
+            comp_store = self._get_computer_store(t_tenant)
+            revoked_leases = comp_store.revoke_leases_for_agent_grant(gid, reason=reason)
+        except Exception:
+            comp_store = None
+
+        # 2. Revoke persistent sandbox_slot_grants bound to `agent_grant_id`
+        sbx_store = None
+        try:
+            sbx_store = self._get_sandbox_state_store(create=False)
+            if sbx_store is not None and hasattr(sbx_store, 'revoke_slot_grants_for_agent_grant'):
+                revoked_slot_grants = sbx_store.revoke_slot_grants_for_agent_grant(
+                    tenant_id=t_tenant, agent_grant_id=gid
+                )
+        except Exception:
+            sbx_store = None
+
+        # Also clean local process cache for revoked slot grants
+        if revoked_slot_grants:
+            with self._sandbox_grants_lock:
+                for sg in revoked_slot_grants:
+                    s_key = (t_tenant, str(sg.get('session_id') or ''))
+                    owned = self._sandbox_session_grants.get(s_key)
+                    if owned is not None:
+                        owned.pop(str(sg.get('grant_id') or ''), None)
+
+        def _record_comp(sid: str, target_kind: str, target_id: str, err_msg: str) -> None:
+            nonlocal compensations
+            compensations += 1
+            if sbx_store is not None and hasattr(sbx_store, 'record_grant_compensation'):
+                try:
+                    sbx_store.record_grant_compensation(
+                        tenant_id=t_tenant,
+                        session_id=sid,
+                        agent_grant_id=gid,
+                        target_kind=target_kind,
+                        target_id=target_id,
+                        last_error=err_msg,
+                    )
+                except Exception:
+                    pass
+            if comp_store is not None:
+                try:
+                    comp_store.record_erasure_job(
+                        session_id=sid,
+                        workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
+                        pending_refs=[{'kind': target_kind, 'id': target_id, 'agent_grant_id': gid}],
+                        last_error=f'grant-cascade-{reason}:{err_msg[:120]}',
+                    )
+                except Exception:
+                    pass
+
+        # 3. Attempt remote Sandbox release for every revoked resource; persist compensation on ANY failure!
+        if self._sandbox_provider.is_configured():
+            released_ids: set[Tuple[str, str]] = set()
+            for lease in revoked_leases:
+                lkind = str(lease.get('lease_kind') or '')
+                lid = str(lease.get('lease_id') or '')
+                sid = str(lease.get('session_id') or '')
+                if not lid or (lkind, lid) in released_ids:
+                    continue
+                released_ids.add((lkind, lid))
+                try:
+                    if lkind == 'control_lease' and isinstance(self._sandbox_provider, SandboxObservationPort):
+                        self._sandbox_provider.release_control_lease(lid)
+                    elif lkind == 'connection' and isinstance(self._sandbox_provider, SandboxObservationPort):
+                        self._sandbox_provider.revoke_live_connection(lid)
+                    elif lkind == 'slot_grant':
+                        self._sandbox_provider.revoke_grant(lid)
+                except SandboxBoundaryError as exc:
+                    if exc.status_code != 404:
+                        _record_comp(sid, lkind, lid, exc.error_code)
+                except Exception as exc:
+                    _record_comp(sid, lkind, lid, str(exc) or type(exc).__name__)
+            for sg in revoked_slot_grants:
+                sg_id = str(sg.get('grant_id') or '')
+                sid = str(sg.get('session_id') or '')
+                if not sg_id or ('slot_grant', sg_id) in released_ids:
+                    continue
+                released_ids.add(('slot_grant', sg_id))
+                try:
+                    self._sandbox_provider.revoke_grant(sg_id)
+                except SandboxBoundaryError as exc:
+                    if exc.status_code != 404:
+                        _record_comp(sid, 'slot_grant', sg_id, exc.error_code)
+                except Exception as exc:
+                    _record_comp(sid, 'slot_grant', sg_id, str(exc) or type(exc).__name__)
+
+        return {
+            'revoked_leases': len(revoked_leases),
+            'revoked_slot_grants': len(revoked_slot_grants),
+            'compensations': compensations,
+        }
+
     def revoke_agent_grant(
         self,
         caller_tenant_id: str,
@@ -2789,8 +2987,14 @@ class MultiTenantPlatformRuntime:
                 caller_principal_id=caller_principal_id,
                 allow_tenant_admin_override=(eff_rbac is not None),
             )
-        self._uploads.revoke(target_tenant_id, grant_id)
-        return {**res, 'maturity': _honest_maturity()}
+        up = self._get_upload_store(create=False)
+        if up is not None:
+            try:
+                up.revoke(target_tenant_id, grant_id)
+            except Exception:
+                pass
+        cascade = self._cascade_revoke_agent_grant_resources(target_tenant_id, grant_id, reason='grant-revoked')
+        return {**res, 'cascade': cascade, 'maturity': _honest_maturity()}
 
     def list_agent_grants(
         self,
@@ -3874,7 +4078,9 @@ class MultiTenantPlatformRuntime:
         delivery_erasure_error: Optional[str] = None
         project_erasure_error: Optional[str] = None
         with self._session_control_lock(tenant_id, session_id):
-            self._uploads.erase(tenant_id, session_id)
+            up_er = self._get_upload_store(create=False)
+            if up_er is not None:
+                up_er.erase(tenant_id, session_id)
             self._tool_results.erase(tenant_id, session_id)
             shared_del_dir = os.environ.get('VERONICA_SHARED_DELIVERY_DIR', '').strip()
             if self._agent_postgres_dsn is not None:
@@ -4086,13 +4292,26 @@ class MultiTenantPlatformRuntime:
             self._sandbox_session_network_policies.pop(key, None)
             self._computer_auto_frame_ts.pop(key, None)
 
-        store = self._get_computer_store(tenant_id)
+        store: Optional[ComputerTimelineStorePort] = None
+        computer_erasure_error = ''
         with self._active_recordings_lock:
             self._recording_epochs[key] = self._recording_epochs.get(key, 0) + 1
             active_rec = self._active_recordings.pop(key, None)
-        erase_res = store.erase_session(session_id, workspace_id=ws_id)
+        try:
+            store = self._get_computer_store(tenant_id)
+            erase_res = store.erase_session(session_id, workspace_id=ws_id)
+        except Exception as comp_exc:
+            computer_erasure_error = f'computer-erasure-failed:{type(comp_exc).__name__}'
+            import logging
+            logging.getLogger('veronica.erasure').error(
+                'computer session erasure failed tenant=%s session=%s err=%s',
+                tenant_id,
+                session_id,
+                type(comp_exc).__name__,
+            )
+            erase_res = {}
         tracked_leases = erase_res.get('tracked_leases', [])
-        tracked_recording_ids = list(erase_res.get('tracked_recording_ids') or [])
+        tracked_recording_ids = list(erase_res.get('tracked_recording_ids') or erase_res.get('tracked_recordings') or [])
         if active_rec and active_rec.get('recording_id'):
             rid = str(active_rec['recording_id'])
             if rid not in tracked_recording_ids:
@@ -4101,6 +4320,9 @@ class MultiTenantPlatformRuntime:
 
         pending_refs: List[Dict[str, Any]] = [{'kind': 'local_asset', 'id': p} for p in failed_disk_paths]
         erasure_errors: List[str] = ['local-asset-unlink-failed'] if failed_disk_paths else []
+        if computer_erasure_error:
+            pending_refs.append({'kind': 'computer_session', 'id': f'{tenant_id}:{session_id}', 'error': computer_erasure_error})
+            erasure_errors.append(computer_erasure_error)
         if preview_erasure_error:
             pending_refs.append({'kind': 'preview_session', 'id': f'{tenant_id}:{session_id}', 'error': preview_erasure_error})
             erasure_errors.append(preview_erasure_error)
@@ -4118,15 +4340,16 @@ class MultiTenantPlatformRuntime:
                     pending_refs.append({'kind': 'recording', 'id': rid})
                     last_err = last_err or 'sandbox-not-configured'
             if pending_refs:
-                try:
-                    store.record_erasure_job(
-                        session_id=session_id,
-                        workspace_id=ws_id,
-                        pending_refs=pending_refs,
-                        last_error=last_err,
-                    )
-                except Exception:
-                    pass
+                if store is not None:
+                    try:
+                        store.record_erasure_job(
+                            session_id=session_id,
+                            workspace_id=ws_id,
+                            pending_refs=pending_refs,
+                            last_error=last_err,
+                        )
+                    except Exception:
+                        pass
                 return 'deferred_erasure_job'
             return 'not_configured'
 
@@ -4192,25 +4415,42 @@ class MultiTenantPlatformRuntime:
             status = 'deferred_erasure_job'
 
         if pending_refs:
-            try:
-                store.record_erasure_job(
-                    session_id=session_id,
-                    workspace_id=ws_id,
-                    pending_refs=pending_refs,
-                    last_error=last_err or 'sandbox-teardown-deferred',
-                )
-            except Exception:
-                pass
+            if store is not None:
+                try:
+                    store.record_erasure_job(
+                        session_id=session_id,
+                        workspace_id=ws_id,
+                        pending_refs=pending_refs,
+                        last_error=last_err or 'sandbox-teardown-deferred',
+                    )
+                except Exception:
+                    pass
             if status in ('destroyed', 'not_found'):
                 status = 'deferred_erasure_job'
         return status
 
-    def _get_computer_store(self, tenant_id: str) -> ComputerTimelineStore:
+    def _get_computer_store(self, tenant_id: str) -> Any:
         tid = _validate_identifier(tenant_id, 'tenant_id')
         with self._computer_stores_lock:
             existing = self._computer_stores.get(tid)
             if existing is not None:
                 return existing
+            if self._computer_store_factory is not None:
+                created = self._computer_store_factory(tid)
+                self._computer_stores[tid] = created
+                return created
+            if self._agent_postgres_dsn is not None:
+                # P0-03: Default-enable PostgresComputerTimelineStore in PG mode; fail closed if unavailable!
+                try:
+                    created = PostgresComputerTimelineStore(
+                        self._agent_postgres_dsn,
+                        tid,
+                        recording_blob_store=self._recording_blob_store,
+                    )
+                except Exception as exc:
+                    raise PermissionError(f'shared-computer-store-unavailable:{type(exc).__name__}') from exc
+                self._computer_stores[tid] = created
+                return created
             comp_dir = self._tenants_root / tid / 'computer'
             created = ComputerTimelineStore(comp_dir, tid)
             self._computer_stores[tid] = created
@@ -4749,10 +4989,19 @@ class MultiTenantPlatformRuntime:
         return val if isinstance(val, str) and val.strip() else None
 
     def _get_sandbox_state_store(self, *, create: bool = True) -> Optional[SandboxStateStorePort]:
-        """Lazily open the local Sandbox state store so non-sandbox deployments create zero SQLite files."""
+        """Lazily open SandboxStateStore (PostgreSQL 18 whenever PG DSN configured, including create=False) (P0-03)."""
         with self._sandbox_state_lock:
             if self._sandbox_state_store is not None:
                 return self._sandbox_state_store
+            if self._agent_postgres_dsn is not None:
+                # P0-03: ALWAYS default-enable PostgresSandboxStateStore in PG mode (even when create=False)
+                # and fail closed if required PG driver/backend is missing!
+                try:
+                    self._sandbox_state_store = PostgresSandboxStateStore(self._agent_postgres_dsn)
+                    self._owns_sandbox_state_store = True
+                    return self._sandbox_state_store
+                except Exception as exc:
+                    raise PermissionError(f'shared-sandbox-state-store-unavailable:{type(exc).__name__}') from exc
             if not create and not self._sandbox_state_db_path.is_file():
                 return None
             self._sandbox_state_store = SqliteSandboxStateStore(self._sandbox_state_db_path)
@@ -5541,6 +5790,8 @@ class MultiTenantPlatformRuntime:
         secret_id = conn.get('logical_secret_id')
         cleanup_secret_id: Optional[str] = None
         if isinstance(secret_id, str) and secret_id:
+            if self._agent_postgres_dsn is not None and not getattr(self._secret_registry, 'is_shared', False):
+                raise PermissionError('shared-secret-resolver-unavailable')
             cand = f'{secret_id}-cleanup'
             try:
                 self._secret_registry.describe_secret(cand)
@@ -5648,6 +5899,8 @@ class MultiTenantPlatformRuntime:
         else:
             cfg_rev = int(expected_version)
         ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, cfg_rev))
+        if ctk_ev is None and store is not None and hasattr(store, 'get_ctk_evidence'):
+            ctk_ev = store.get_ctk_evidence(tenant_id=t_tenant, connection_id=cid, config_version=cfg_rev)
         if ctk_ev is None or ctk_ev.get('endpoint_fencing_proven') is not True:
             raise PermissionError('sandbox-admission-requires-verified-ctk-fencing')
         rec = {
@@ -5660,6 +5913,15 @@ class MultiTenantPlatformRuntime:
             'admitted_at': time.time(),
         }
         self._admitted_sandbox_connections[(t_tenant, cid, cfg_rev)] = rec
+        persist_store = self._get_sandbox_state_store(create=True)
+        if persist_store is not None and hasattr(persist_store, 'record_formal_admission'):
+            persist_store.record_formal_admission(
+                tenant_id=t_tenant,
+                connection_id=cid,
+                config_version=cfg_rev,
+                admission=rec,
+                admitted_by=approved_by.strip(),
+            )
         return dict(rec)
 
     def register_sandbox_secret(
@@ -5674,6 +5936,10 @@ class MultiTenantPlatformRuntime:
         allowed_endpoints: Optional[Sequence[str]] = None,
     ) -> Dict[str, Any]:
         """Deployment-bootstrap helper registering a bound logical secret (never exposed as tenant write API)."""
+        if self._agent_postgres_dsn is not None and not getattr(self._secret_registry, 'is_shared', False):
+            raise PermissionError('shared-secret-resolver-unavailable')
+        if not hasattr(self._secret_registry, 'register_secret'):
+            raise PermissionError('shared-secret-store-read-only')
         return self._secret_registry.register_secret(
             logical_secret_id,
             tenant_id=tenant_id,
@@ -6068,11 +6334,19 @@ class MultiTenantPlatformRuntime:
             )
             if report.all_required_passed and report.endpoint_fencing_proven:
                 cfg_rev = int(updated.get('config_revision', updated['version']))
-                self._verified_sandbox_ctk_evidence[(t_tenant, cid, cfg_rev)] = {
+                ev_doc = {
                     'verified_at': checked_at,
                     'observed_guarantee_tier': report.observed_guarantee_tier,
                     'endpoint_fencing_proven': True,
                 }
+                self._verified_sandbox_ctk_evidence[(t_tenant, cid, cfg_rev)] = ev_doc
+                if hasattr(store, 'record_ctk_evidence'):
+                    store.record_ctk_evidence(
+                        tenant_id=t_tenant,
+                        connection_id=cid,
+                        config_version=cfg_rev,
+                        evidence=ev_doc,
+                    )
             return {
                 'tenant_id': t_tenant,
                 'connection': updated,
@@ -6127,12 +6401,26 @@ class MultiTenantPlatformRuntime:
         # P0-2 & P1-06: Separate CTK behavioral evidence from formal governance admission, keyed by config_revision.
         # Check lazy control-plane store existence rather than only already-opened `_control_plane_store`.
         ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, cfg_rev))
+        if ctk_ev is None and hasattr(store, 'get_ctk_evidence'):
+            ctk_ev = store.get_ctk_evidence(tenant_id=t_tenant, connection_id=cid, config_version=cfg_rev)
         has_ctk = bool(ctk_ev is not None and ctk_ev.get('endpoint_fencing_proven') is True)
         has_platform_governance = (
             self._static_platform_admin_policy is not None
             or self._get_control_plane_store(create=False) is not None
         )
         has_formal_record = (t_tenant, cid, cfg_rev) in self._admitted_sandbox_connections
+        if not has_formal_record and hasattr(store, 'get_formal_admission'):
+            has_formal_record = store.get_formal_admission(
+                tenant_id=t_tenant, connection_id=cid, config_version=cfg_rev
+            ) is not None
+        if tenant_explicit_grant and hasattr(store, 'record_explicit_grant'):
+            store.record_explicit_grant(
+                tenant_id=t_tenant,
+                connection_id=cid,
+                config_version=cfg_rev,
+                granted_by=caller_principal_id,
+                reason='transition-state-explicit-grant',
+            )
         formal_admitted = bool(has_ctk and (has_formal_record or not has_platform_governance))
         if new_state == 'active':
             eff = self._resolve_effective_capability_policy(t_tenant)
@@ -7354,19 +7642,38 @@ class MultiTenantPlatformRuntime:
                     )
                 raise
 
-        if access_mode == 'control':
-            with self._session_control_lock(t_tenant, sid):
-                self._stop_recording_for_control_takeover(t_tenant, sid, reason='human_control_slot_grant')
-                grant = _issue()
-        else:
-            grant = _issue()
-        gid = str(grant.get('grant_id') or '').strip()
-        if gid:
-            exp_ts = self._parse_sandbox_grant_expiry(grant)
+        def _persist_slot_grant(grant_doc: dict) -> None:
+            gid = str(grant_doc.get('grant_id') or '').strip()
+            if not gid:
+                return
+            exp_ts = self._parse_sandbox_grant_expiry(grant_doc)
+            agent_gid = self._get_session_active_grant_id(caller_tenant_id, caller_principal_id, t_tenant, sid)
+            comp_store = self._get_computer_store(t_tenant)
+            auth_gen = comp_store.get_session_auth_generation(sid)
+            sbx_store = self._get_sandbox_state_store(create=True)
+            if sbx_store is not None and hasattr(sbx_store, 'register_slot_grant'):
+                try:
+                    sbx_store.register_slot_grant(
+                        tenant_id=t_tenant,
+                        session_id=sid,
+                        grant_id=gid,
+                        agent_grant_id=agent_gid,
+                        slot=cap,
+                        access_mode=str(access_mode or 'view'),
+                        auth_generation=auth_gen,
+                        expires_at=exp_ts,
+                        max_active_per_session=MAX_ACTIVE_SLOT_GRANTS_PER_SESSION,
+                    )
+                except SandboxStateConflictError as exc:
+                    try:
+                        self._sandbox_provider.revoke_grant(gid)
+                    except Exception:
+                        pass
+                    raise PermissionError(exc.code) from exc
             with self._sandbox_grants_lock:
                 self._sandbox_session_grants.setdefault((t_tenant, sid), {})[gid] = exp_ts
             try:
-                self._get_computer_store(t_tenant).upsert_lease(
+                comp_store.upsert_lease(
                     lease_id=gid,
                     session_id=sid,
                     principal_id=caller_principal_id,
@@ -7375,9 +7682,29 @@ class MultiTenantPlatformRuntime:
                     slot=cap,
                     access_mode=str(access_mode or 'view'),
                     expires_at=exp_ts or (time.time() + 300.0),
+                    agent_grant_id=agent_gid,
+                    auth_generation=auth_gen,
                 )
             except Exception:
                 pass
+
+        if access_mode == 'control':
+            comp_store_ctrl = self._get_computer_store(t_tenant)
+            with self._session_control_lock(t_tenant, sid):
+                try:
+                    self._stop_recording_for_control_takeover(
+                        t_tenant, sid, principal_id=caller_principal_id, reason='human_control_slot_grant', keep_takeover_intent=True
+                    )
+                    grant = _issue()
+                    _persist_slot_grant(grant)
+                finally:
+                    try:
+                        comp_store_ctrl.set_takeover_intent(sid, principal_id=caller_principal_id, workspace_id=ws_id, active=False)
+                    except Exception:
+                        pass
+        else:
+            grant = _issue()
+            _persist_slot_grant(grant)
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -7405,11 +7732,19 @@ class MultiTenantPlatformRuntime:
         )
         gid = validate_sandbox_segment(grant_id, 'sandbox-invalid-grant-id')
         key = (t_tenant, sid)
+        sbx_store = self._get_sandbox_state_store(create=False)
+        persisted_sg = (
+            sbx_store.get_slot_grant(tenant_id=t_tenant, session_id=sid, grant_id=gid)
+            if (sbx_store is not None and hasattr(sbx_store, 'get_slot_grant'))
+            else None
+        )
         with self._sandbox_grants_lock:
             owned = self._sandbox_session_grants.get(key, {})
-            if gid not in owned:
+            if gid not in owned and (persisted_sg is None or str(persisted_sg.get('status')) != 'active'):
                 raise PermissionError('sandbox-grant-not-owned-by-session')
         revoked = self._sandbox_provider.revoke_grant(gid)
+        if sbx_store is not None and hasattr(sbx_store, 'revoke_slot_grant'):
+            sbx_store.revoke_slot_grant(tenant_id=t_tenant, session_id=sid, grant_id=gid)
         with self._sandbox_grants_lock:
             owned = self._sandbox_session_grants.get(key)
             if owned is not None:
@@ -7507,7 +7842,9 @@ class MultiTenantPlatformRuntime:
                 expected_allocation_gen=binding['allocation_gen'],
             )
             with self._session_control_lock(t_tenant, sid):
-                self._uploads.erase(t_tenant, sid)
+                up_er = self._get_upload_store(create=False)
+                if up_er is not None:
+                    up_er.erase(t_tenant, sid)
             return {
                 'tenant_id': t_tenant,
                 'session_id': sid,
@@ -7521,7 +7858,9 @@ class MultiTenantPlatformRuntime:
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         with self._session_control_lock(t_tenant, sid):
             res = self._sandbox_provider.destroy_workspace(ws_id, if_match=(payload or {}).get('if_match'))
-            self._uploads.erase(t_tenant, sid)
+            up_er2 = self._get_upload_store(create=False)
+            if up_er2 is not None:
+                up_er2.erase(t_tenant, sid)
         self._clear_session_sandbox_binding(t_tenant, sid)
         key = (t_tenant, sid)
         with self._sandbox_grants_lock:
@@ -7679,16 +8018,50 @@ class MultiTenantPlatformRuntime:
         if not self._sandbox_provider.is_configured() or not isinstance(self._sandbox_provider, SandboxRecordingPort):
             return
         store = self._get_computer_store(tenant_id)
-        if store.get_active_control_lease(session_id) is not None:
+        if store.get_active_control_lease(session_id) is not None or store.is_takeover_intent_active(session_id):
             return
         key = (tenant_id, session_id)
+        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
+        op_id = f'recop_{secrets.token_hex(16)}'
+        idem = f'vrn-rec-{session_id}-{slot}-{op_id}'
+
+        # P0-03 & P0-06: Persist `starting` op with stable (op_id, idempotency_key, workspace_generation)
+        # BEFORE remote start_slot_recording so concurrent takeover or timeout is durably fenced across replicas!
+        ws_gen = 0
+        try:
+            sbx_st = self._get_sandbox_state_store(create=False)
+            if sbx_st is not None:
+                b_row = sbx_st.get_binding(tenant_id=tenant_id, session_id=session_id)
+                if b_row is not None:
+                    ws_gen = int(b_row.get('allocation_gen') or 0)
+        except Exception:
+            ws_gen = 0
+
         with self._active_recordings_lock:
             if key in self._active_recordings or key in self._recording_finalizing_keys:
                 return
-            start_epoch = self._recording_epochs.get(key, 0)
-            self._active_recordings[key] = {'starting': True, 'slot': slot, 'epoch': start_epoch}
-        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
-        idem = f'vrn-rec-{session_id}-{slot}-{int(time.time() * 1000)}'
+            started_ok, _, start_epoch = store.begin_recording_operation(
+                session_id=session_id,
+                principal_id=principal_id,
+                workspace_id=ws_id,
+                run_id=run_id,
+                slot=slot,
+                surface='desktop_display',
+                op_id=op_id,
+                idempotency_key=idem,
+                workspace_generation=ws_gen,
+                slot_generation=0,
+            )
+            if not started_ok:
+                return
+            self._recording_epochs[key] = start_epoch
+            self._active_recordings[key] = {
+                'starting': True,
+                'op_id': op_id,
+                'idempotency_key': idem,
+                'slot': slot,
+                'epoch': start_epoch,
+            }
 
         def _compensate_remote_delete(remote_rid: str) -> None:
             try:
@@ -7718,41 +8091,57 @@ class MultiTenantPlatformRuntime:
         rid = ''
         try:
             started_ts = time.time()
-            rec = self._sandbox_provider.start_slot_recording(
-                ws_id,
-                slot,
-                idempotency_key=idem,
-                surface='desktop_display',
-                profile='webm-vp8',
-                width=1280,
-                height=720,
-                fps=15,
-                bitrate_kbps=1200,
-                keyframe_interval_seconds=2,
-                max_duration_seconds=1800,
-                retention_seconds=3600,
-            )
-            rid = str(rec.get('recording_id') or '').strip()
+            start_kwargs: Dict[str, Any] = {
+                'idempotency_key': idem,
+                'surface': 'desktop_display',
+                'profile': 'webm-vp8',
+                'width': 1280,
+                'height': 720,
+                'fps': 15,
+                'bitrate_kbps': 1200,
+                'keyframe_interval_seconds': 2,
+                'max_duration_seconds': 1800,
+                'retention_seconds': 3600,
+            }
+            if ws_gen > 0:
+                start_kwargs['expected_workspace_generation'] = ws_gen
+            rec = self._sandbox_provider.start_slot_recording(ws_id, slot, **start_kwargs)
+            rid = str(rec.get('recording_id') or '').strip() if isinstance(rec, dict) else ''
             if not rid:
+                # Ambiguous empty/malformed start response -> conservatively mark UNKNOWN!
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason='start-recording-missing-rid',
+                )
                 with self._active_recordings_lock:
                     cur = self._active_recordings.get(key)
-                    if cur and cur.get('starting') and cur.get('epoch') == start_epoch:
+                    if cur and cur.get('op_id') == op_id:
                         self._active_recordings.pop(key, None)
                 return
 
-            # Fence against concurrent erasure or human control takeover while start_slot_recording was in flight
+            # Atomically attach recording_id in persistent store (fenced against takeover/erasure across replicas)
+            attached = store.attach_recording_id(
+                session_id=session_id,
+                op_id=op_id,
+                recording_id=rid,
+                expected_recording_epoch=start_epoch,
+                started_at=started_ts,
+                media_started_at=started_ts,
+            )
+
             with self._active_recordings_lock:
                 cur = self._active_recordings.get(key)
                 epoch_changed = self._recording_epochs.get(key, 0) != start_epoch
-                placeholder_intact = bool(cur and cur.get('starting') and cur.get('epoch') == start_epoch)
-                has_control = store.get_active_control_lease(session_id) is not None
-                if epoch_changed or not placeholder_intact or has_control:
+                placeholder_intact = bool(cur and cur.get('starting') and cur.get('op_id') == op_id)
+                if not attached or epoch_changed or not placeholder_intact:
                     if placeholder_intact:
                         self._active_recordings.pop(key, None)
                     abort_start = True
                 else:
                     self._active_recordings[key] = {
                         'recording_id': rid,
+                        'op_id': op_id,
                         'workspace_id': ws_id,
                         'slot': slot,
                         'epoch': start_epoch,
@@ -7762,28 +8151,20 @@ class MultiTenantPlatformRuntime:
                     abort_start = False
 
             if abort_start:
+                try:
+                    self._sandbox_provider.finalize_recording(rid)  # type: ignore[union-attr]
+                except Exception:
+                    store.mark_recording_unknown(
+                        session_id=session_id,
+                        recording_id=rid,
+                        reason='abort-start-finalize-failed',
+                    )
+                    return
                 _compensate_remote_delete(rid)
-                return
-
-            try:
-                store.upsert_recording(
-                    recording_id=rid,
-                    session_id=session_id,
-                    principal_id=principal_id,
-                    workspace_id=ws_id,
-                    run_id=run_id,
-                    slot=slot,
-                    surface='desktop_display',
-                    state='recording',
-                    started_at=started_ts,
-                    media_started_at=started_ts,
-                )
-            except Exception:
-                with self._active_recordings_lock:
-                    cur = self._active_recordings.get(key)
-                    if cur and cur.get('recording_id') == rid:
-                        self._active_recordings.pop(key, None)
-                _compensate_remote_delete(rid)
+                try:
+                    store.mark_recording_state(recording_id=rid, session_id=session_id, state='deleted', stop_reason='aborted-before-attach')
+                except Exception:
+                    pass
                 return
 
             clk_lease = self._lifecycle.try_acquire_background_lease(interruptible=True)
@@ -7833,13 +8214,42 @@ class MultiTenantPlatformRuntime:
                 except BaseException:
                     clk_lease.release()
                     raise
-        except Exception:
+        except SandboxBoundaryError as exc:
             with self._active_recordings_lock:
                 cur = self._active_recordings.get(key)
-                if cur and cur.get('epoch') == start_epoch:
+                if cur and cur.get('op_id') == op_id:
                     self._active_recordings.pop(key, None)
-            if rid:
-                _compensate_remote_delete(rid)
+            if 400 <= int(exc.status_code) < 500 and int(exc.status_code) not in (408, 409, 429):
+                # Definitive client rejection before remote start -> mark failed
+                try:
+                    store.mark_recording_state(
+                        recording_id=rid or f'pending:{op_id}',
+                        session_id=session_id,
+                        state='failed',
+                        stop_reason=exc.error_code,
+                    )
+                except Exception:
+                    pass
+            else:
+                # Timeout / 5xx / 408 / 409 / 429 -> conservatively mark UNKNOWN (blocks takeover until reconciled!)
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    recording_id=rid,
+                    reason=f'start-recording-ambiguous:{exc.error_code}',
+                )
+        except Exception as exc:
+            with self._active_recordings_lock:
+                cur = self._active_recordings.get(key)
+                if cur and cur.get('op_id') == op_id:
+                    self._active_recordings.pop(key, None)
+            # Transport timeout / socket error -> NEVER drop; persist UNKNOWN to block takeover!
+            store.mark_recording_unknown(
+                session_id=session_id,
+                op_id=op_id,
+                recording_id=rid,
+                reason=f'start-recording-timeout-or-error:{type(exc).__name__}',
+            )
 
     def _spawn_recording_archive_worker(
         self,
@@ -7897,36 +8307,90 @@ class MultiTenantPlatformRuntime:
                     media = rec_info.get('media') if isinstance(rec_info.get('media'), dict) else {}
                     expected_size = int(media.get('size_bytes') or 0) or None
                     expected_sha = str(media.get('sha256') or '').strip() or None
-                    rel_path, abs_path = store.allocate_recording_file(session_id, recording_id)
-                    dl = self._sandbox_provider.download_recording_video_to_file(  # type: ignore[attr-defined]
-                        recording_id,
-                        abs_path,
-                        expected_size_bytes=expected_size,
-                        expected_sha256=expected_sha,
-                    )
-                    size_bytes = int(dl.get('size_bytes') or 0)
-                    if size_bytes <= 0:
-                        raise SandboxBoundaryError(502, 'sandbox-recording-empty')
-                    saved = store.mark_recording_ready(
-                        recording_id=recording_id,
-                        session_id=session_id,
-                        rel_path=rel_path,
-                        mime_type='video/webm',
-                        codec=str(media.get('codec') or 'vp8'),
-                        width=int(media.get('width') or 0),
-                        height=int(media.get('height') or 0),
-                        duration_ms=int(media.get('duration_ms') or 0),
-                        size_bytes=size_bytes,
-                        sha256=str(dl.get('sha256') or ''),
-                        etag=str(dl.get('etag') or ''),
-                        complete=bool(rec_info.get('complete', True)),
-                        stop_reason=str(rec_info.get('stop_reason') or reason),
-                        ended_at=time.time(),
-                        media_started_at=media_started_at,
-                    )
-                    abs_path = None
-                    committed_or_terminal = True
-                    _ = saved
+                    if hasattr(store, 'archive_recording_stream'):
+                        import tempfile
+                        fd, staging_path = tempfile.mkstemp(prefix='veronica_rec_', suffix='.webm')
+                        os.close(fd)
+                        abs_path = staging_path
+                        dl = self._sandbox_provider.download_recording_video_to_file(  # type: ignore[attr-defined]
+                            recording_id,
+                            abs_path,
+                            expected_size_bytes=expected_size,
+                            expected_sha256=expected_sha,
+                        )
+                        size_bytes = int(dl.get('size_bytes') or 0)
+                        if size_bytes <= 0:
+                            raise SandboxBoundaryError(502, 'sandbox-recording-empty')
+
+                        def _iter_staged_chunks(path_str: str) -> Iterator[bytes]:
+                            with open(path_str, 'rb') as fp:
+                                while True:
+                                    blk = fp.read(256 * 1024)
+                                    if not blk:
+                                        break
+                                    yield blk
+
+                        archived = store.archive_recording_stream(  # type: ignore[attr-defined]
+                            recording_id=recording_id,
+                            session_id=session_id,
+                            chunks=_iter_staged_chunks(abs_path),
+                        )
+                        try:
+                            os.unlink(abs_path)
+                        except OSError:
+                            pass
+                        abs_path = None
+                        saved = store.mark_recording_ready(
+                            recording_id=recording_id,
+                            session_id=session_id,
+                            rel_path=str(archived.get('storage_object_key') or ''),
+                            storage_object_key=str(archived.get('storage_object_key') or ''),
+                            mime_type='video/webm',
+                            codec=str(media.get('codec') or 'vp8'),
+                            width=int(media.get('width') or 0),
+                            height=int(media.get('height') or 0),
+                            duration_ms=int(media.get('duration_ms') or 0),
+                            size_bytes=int(archived.get('size_bytes') or size_bytes),
+                            sha256=str(archived.get('sha256') or dl.get('sha256') or ''),
+                            etag=str(archived.get('etag') or dl.get('etag') or ''),
+                            complete=bool(rec_info.get('complete', True)),
+                            stop_reason=str(rec_info.get('stop_reason') or reason),
+                            ended_at=time.time(),
+                            media_started_at=media_started_at,
+                        )
+                        committed_or_terminal = True
+                        _ = saved
+                    else:
+                        rel_path, abs_path = store.allocate_recording_file(session_id, recording_id)
+                        dl = self._sandbox_provider.download_recording_video_to_file(  # type: ignore[attr-defined]
+                            recording_id,
+                            abs_path,
+                            expected_size_bytes=expected_size,
+                            expected_sha256=expected_sha,
+                        )
+                        size_bytes = int(dl.get('size_bytes') or 0)
+                        if size_bytes <= 0:
+                            raise SandboxBoundaryError(502, 'sandbox-recording-empty')
+                        saved = store.mark_recording_ready(
+                            recording_id=recording_id,
+                            session_id=session_id,
+                            rel_path=rel_path,
+                            mime_type='video/webm',
+                            codec=str(media.get('codec') or 'vp8'),
+                            width=int(media.get('width') or 0),
+                            height=int(media.get('height') or 0),
+                            duration_ms=int(media.get('duration_ms') or 0),
+                            size_bytes=size_bytes,
+                            sha256=str(dl.get('sha256') or ''),
+                            etag=str(dl.get('etag') or ''),
+                            complete=bool(rec_info.get('complete', True)),
+                            stop_reason=str(rec_info.get('stop_reason') or reason),
+                            ended_at=time.time(),
+                            media_started_at=media_started_at,
+                        )
+                        abs_path = None
+                        committed_or_terminal = True
+                        _ = saved
                 except Exception as exc:
                     if abs_path:
                         try:
@@ -7989,68 +8453,230 @@ class MultiTenantPlatformRuntime:
             arch_lease.release()
             raise
 
+    def _verify_remote_recording_stopped_conservatively(
+        self,
+        *,
+        store: Any,
+        session_id: str,
+        workspace_id: str,
+        rec_row: Mapping[str, Any],
+    ) -> Tuple[bool, str, str]:
+        """Conservatively reconcile a single unresolved/unknown recording row (P0-03/P0-06).
+
+        Returns `(proven_stopped, final_recording_id, detail_reason)`.
+        NEVER trusts missing-RID early return, arbitrary/malformed dict, or HTTP 404 as proof of stop!
+        """
+        raw_rid = str(rec_row.get('recording_id') or '').strip()
+        op_id = str(rec_row.get('op_id') or '').strip()
+        idem_key = str(rec_row.get('idempotency_key') or '').strip()
+        slot = str(rec_row.get('slot') or '').strip()
+        is_pending = (not raw_rid) or raw_rid.startswith('pending:')
+
+        def _is_valid_terminal_rec_doc(doc: Any, expected_rid: str) -> bool:
+            if not isinstance(doc, dict):
+                return False
+            if str(doc.get('recording_id') or '').strip() != expected_rid:
+                return False
+            st = str(doc.get('state') or '').strip()
+            return st in ('ready', 'failed', 'deleted')
+
+        resolved_rid = '' if is_pending else raw_rid
+
+        # Case 1: Missing recording_id (start timed out before response!) -> MUST reconcile via list_workspace_recordings
+        if not resolved_rid:
+            list_fn = getattr(self._sandbox_provider, 'list_workspace_recordings', None)
+            if not callable(list_fn):
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason='list-workspace-recordings-unsupported',
+                )
+                return False, raw_rid, 'list-workspace-recordings-unsupported'
+            try:
+                listing = list_fn(workspace_id, limit=100)
+            except Exception as exc:
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason=f'list-recordings-failed:{type(exc).__name__}',
+                )
+                return False, raw_rid, f'list-recordings-failed:{type(exc).__name__}'
+            if not isinstance(listing, dict):
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason='list-recordings-malformed-payload',
+                )
+                return False, raw_rid, 'list-recordings-malformed-payload'
+            items = listing.get('recordings')
+            if items is None:
+                items = listing.get('items')
+            if not isinstance(items, list):
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason='list-recordings-missing-list',
+                )
+                return False, raw_rid, 'list-recordings-missing-list'
+
+            matched_item: Optional[Dict[str, Any]] = None
+            any_active_on_slot = False
+            all_echo_idem = True
+            for it in items:
+                if not isinstance(it, dict):
+                    all_echo_idem = False
+                    continue
+                it_idem = str(it.get('idempotency_key') or '').strip()
+                if not it_idem:
+                    all_echo_idem = False
+                if idem_key and it_idem == idem_key and str(it.get('recording_id') or '').strip():
+                    matched_item = it
+                    break
+                it_state = str(it.get('state') or '').strip()
+                it_slot = str(it.get('slot') or '').strip()
+                if it_state in ('starting', 'recording', 'finalizing') and (not slot or not it_slot or it_slot == slot):
+                    any_active_on_slot = True
+
+            if matched_item is not None:
+                resolved_rid = str(matched_item['recording_id']).strip()
+                if hasattr(store, 'adopt_unknown_recording_id'):
+                    store.adopt_unknown_recording_id(
+                        session_id=session_id,
+                        op_id=op_id,
+                        recording_id=resolved_rid,
+                        new_state='finalizing',
+                    )
+            else:
+                # Only prove non-creation if listing explicitly declares idempotency_key echo support
+                # (e.g. `idempotency_key_echoed: True` or every item carries idempotency_key and none active)
+                # AND no active recording exists AND listing is not truncated (`has_more` is False)!
+                truncated = bool(listing.get('has_more') or listing.get('next_cursor'))
+                idem_echo_proven = bool(listing.get('idempotency_key_echoed') is True) or (bool(items) and all_echo_idem)
+                if not truncated and not any_active_on_slot and idem_echo_proven:
+                    store.mark_recording_state(
+                        recording_id=raw_rid,
+                        session_id=session_id,
+                        state='failed',
+                        stop_reason='reconciled-not-created',
+                    )
+                    return True, raw_rid, 'reconciled-not-created'
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    op_id=op_id,
+                    reason='missing-rid-cannot-prove-stopped',
+                )
+                return False, raw_rid, 'missing-rid-cannot-prove-stopped'
+
+        # Case 2: Concrete recording_id is known -> finalize (if needed) and verify via get_recording!
+        try:
+            self._sandbox_provider.finalize_recording(resolved_rid)  # type: ignore[attr-defined]
+        except SandboxBoundaryError as exc:
+            # NEVER treat 404 or timeout from finalize_recording alone as proof of stopped!
+            if exc.status_code not in (409,):
+                store.mark_recording_unknown(
+                    session_id=session_id,
+                    recording_id=resolved_rid,
+                    reason=f'finalize-failed:{exc.error_code}',
+                )
+                return False, resolved_rid, f'finalize-failed:{exc.error_code}'
+        except Exception as exc:
+            store.mark_recording_unknown(
+                session_id=session_id,
+                recording_id=resolved_rid,
+                reason=f'finalize-error:{type(exc).__name__}',
+            )
+            return False, resolved_rid, f'finalize-error:{type(exc).__name__}'
+
+        # Positive proof via get_recording (must return valid dict with matching recording_id and terminal state)
+        try:
+            rec_info = self._sandbox_provider.get_recording(resolved_rid)  # type: ignore[attr-defined]
+        except Exception as exc:
+            store.mark_recording_unknown(
+                session_id=session_id,
+                recording_id=resolved_rid,
+                reason=f'get-recording-failed:{type(exc).__name__}',
+            )
+            return False, resolved_rid, f'get-recording-failed:{type(exc).__name__}'
+
+        if _is_valid_terminal_rec_doc(rec_info, resolved_rid):
+            final_st = str(rec_info['state'])
+            store.mark_recording_state(
+                recording_id=resolved_rid,
+                session_id=session_id,
+                state='finalizing' if final_st == 'ready' else final_st,
+                stop_reason='reconciled-stopped',
+            )
+            return True, resolved_rid, final_st
+
+        store.mark_recording_unknown(
+            session_id=session_id,
+            recording_id=resolved_rid,
+            reason='get-recording-not-terminal-or-malformed',
+        )
+        return False, resolved_rid, 'get-recording-not-terminal-or-malformed'
+
     def _stop_recording_for_control_takeover(
         self,
         tenant_id: str,
         session_id: str,
         *,
+        principal_id: str = 'human',
         reason: str = 'human_control_takeover',
+        keep_takeover_intent: bool = False,
     ) -> None:
-        """Synchronously stop any active slot recording BEFORE granting human remote control (fail-closed)."""
+        """Persist takeover intent and conservatively reconcile ALL unresolved recordings BEFORE human control (P0-03/P0-06)."""
         key = (tenant_id, session_id)
-        # Bump recording epoch first so any concurrent start_slot_recording self-aborts & compensates
-        with self._active_recordings_lock:
-            self._recording_epochs[key] = self._recording_epochs.get(key, 0) + 1
-            active = self._active_recordings.pop(key, None)
-            inflight_fin_rid = self._recording_finalizing_rids.get(key)
-
-        # P0-1: Even if a turn just moved the recording into async finalize, synchronously confirm
-        # finalize on Sandbox before permitting human control so capture cannot still be running.
-        if inflight_fin_rid and (not active or active.get('recording_id') != inflight_fin_rid):
-            try:
-                self._sandbox_provider.finalize_recording(inflight_fin_rid)  # type: ignore[attr-defined]
-            except SandboxBoundaryError as exc:
-                if exc.status_code != 404:
-                    raise PermissionError(f'computer-recording-stop-failed:{exc.error_code}') from exc
-            except Exception as exc:
-                raise PermissionError('computer-recording-stop-failed') from exc
-
-        if not active:
-            return
-        if active.get('starting') and not active.get('recording_id'):
-            # Concurrent start already invalidated by epoch bump and will self-delete when start returns
-            return
-        rid = str(active.get('recording_id') or '').strip()
-        if not rid:
-            return
-        media_started_at = float(active.get('media_started_at') or active.get('started_at') or time.time())
+        ws_id = derive_sandbox_workspace_id(tenant_id, session_id)
         store = self._get_computer_store(tenant_id)
-        try:
-            store.mark_recording_state(recording_id=rid, session_id=session_id, state='finalizing')
-        except Exception:
-            pass
-        # Synchronously confirm capture stopped on Sandbox before permitting human input
-        try:
-            self._sandbox_provider.finalize_recording(rid)  # type: ignore[attr-defined]
-        except SandboxBoundaryError as exc:
-            if exc.status_code != 404:
-                with self._active_recordings_lock:
-                    self._active_recordings[key] = active
-                raise PermissionError(f'computer-recording-stop-failed:{exc.error_code}') from exc
-            return
-        except Exception as exc:
-            with self._active_recordings_lock:
-                self._active_recordings[key] = active
-            raise PermissionError('computer-recording-stop-failed') from exc
 
-        self._spawn_recording_archive_worker(
-            tenant_id=tenant_id,
-            session_id=session_id,
-            recording_id=rid,
-            media_started_at=media_started_at,
-            reason=reason,
-            already_finalized=True,
+        # 1. Persist takeover intent FIRST so NO replica can start a new recording while takeover runs!
+        new_rec_epoch = store.set_takeover_intent(
+            session_id,
+            principal_id=principal_id,
+            workspace_id=ws_id,
+            active=True,
         )
+        try:
+            with self._active_recordings_lock:
+                self._recording_epochs[key] = max(self._recording_epochs.get(key, 0) + 1, new_rec_epoch)
+                active = self._active_recordings.pop(key, None)
+                inflight_fin_rid = self._recording_finalizing_rids.get(key)
+
+            # 2. Collect ALL unresolved recordings from persistent store + in-memory state
+            unresolved = list(store.list_unresolved_recordings(session_id))
+            seen_rids = {str(r.get('recording_id') or '') for r in unresolved}
+            if active and active.get('recording_id') and str(active['recording_id']) not in seen_rids:
+                unresolved.append(active)
+                seen_rids.add(str(active['recording_id']))
+            if inflight_fin_rid and inflight_fin_rid not in seen_rids:
+                unresolved.append({'recording_id': inflight_fin_rid, 'state': 'finalizing'})
+
+            # 3. Conservatively reconcile every unresolved recording; ANY unproven/UNKNOWN blocks takeover!
+            for rec_row in unresolved:
+                proven_stopped, resolved_rid, detail = self._verify_remote_recording_stopped_conservatively(
+                    store=store,
+                    session_id=session_id,
+                    workspace_id=ws_id,
+                    rec_row=rec_row,
+                )
+                if not proven_stopped:
+                    raise PermissionError(f'computer-recording-stop-failed:computer-recording-unknown-blocks-takeover:{detail}')
+                if resolved_rid and not resolved_rid.startswith('pending:') and detail == 'ready':
+                    media_started_at = float(rec_row.get('media_started_at') or rec_row.get('started_at') or time.time())
+                    self._spawn_recording_archive_worker(
+                        tenant_id=tenant_id,
+                        session_id=session_id,
+                        recording_id=resolved_rid,
+                        media_started_at=media_started_at,
+                        reason=reason,
+                        already_finalized=True,
+                    )
+        finally:
+            if not keep_takeover_intent:
+                try:
+                    store.set_takeover_intent(session_id, principal_id=principal_id, workspace_id=ws_id, active=False)
+                except Exception:
+                    pass
 
     def _finalize_session_recording_async(
         self,
@@ -8059,16 +8685,19 @@ class MultiTenantPlatformRuntime:
         *,
         reason: str = 'turn_completed',
     ) -> None:
-        """Stop active Sandbox recording, pull verified Seekable WebM into Veronica archive, and delete buffer."""
+        """Atomically transition ACTIVE -> FINALIZING inside lock, then archive WebM on background worker (P0-06)."""
         key = (tenant_id, session_id)
         with self._active_recordings_lock:
             active = self._active_recordings.pop(key, None)
             if active and active.get('starting') and not active.get('recording_id'):
                 self._recording_epochs[key] = self._recording_epochs.get(key, 0) + 1
                 return
-        if not active or not active.get('recording_id'):
-            return
-        rid = str(active['recording_id'])
+            if not active or not active.get('recording_id'):
+                return
+            rid = str(active['recording_id'])
+            # P0-06: Register finalizing state atomically BEFORE releasing `_active_recordings_lock`!
+            self._recording_finalizing_keys.add(key)
+            self._recording_finalizing_rids[key] = rid
         media_started_at = float(active.get('media_started_at') or active.get('started_at') or time.time())
         store = self._get_computer_store(tenant_id)
         try:
@@ -8131,6 +8760,49 @@ class MultiTenantPlatformRuntime:
         rid = validate_sandbox_segment(recording_id, 'computer-invalid-recording-id')
         store = self._get_computer_store(t_tenant)
         return store.resolve_recording_file(sid, rid)
+
+    def head_session_computer_recording_video(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        recording_id: str,
+    ) -> Tuple[int, Dict[str, Any], Optional[str]]:
+        """Return `(total_size, meta, local_abs_path_or_none)` supporting both shared `RecordingBlobStorePort` & local files."""
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        rid = validate_sandbox_segment(recording_id, 'computer-invalid-recording-id')
+        store = self._get_computer_store(t_tenant)
+        if hasattr(store, 'head_recording_blob'):
+            head, meta = store.head_recording_blob(sid, rid)  # type: ignore[attr-defined]
+            merged = {**meta, **head}
+            return int(head.get('size_bytes') or meta.get('size_bytes') or 0), merged, None
+        abs_path, meta = store.resolve_recording_file(sid, rid)
+        return int(os.stat(abs_path).st_size), meta, abs_path
+
+    def open_session_computer_recording_video_range(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        recording_id: str,
+        *,
+        start: int,
+        end: int,
+        local_abs_path: Optional[str] = None,
+    ) -> Iterator[bytes]:
+        if local_abs_path is not None:
+            return stream_file_range(local_abs_path, start, end)
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=False
+        )
+        rid = validate_sandbox_segment(recording_id, 'computer-invalid-recording-id')
+        store = self._get_computer_store(t_tenant)
+        stream, _meta = store.open_recording_range(sid, rid, start=start, end=end)  # type: ignore[attr-defined]
+        return stream
 
     def capture_session_computer_frame(
         self,
@@ -8321,82 +8993,99 @@ class MultiTenantPlatformRuntime:
                 raise PermissionError('computer-control-lease-not-owned-by-session')
 
         with self._session_control_lock(t_tenant, sid):
-            if access_mode == 'control':
-                if req_cl_id is None and not takeover:
-                    active_cl = store.get_active_control_lease(sid)
-                    if active_cl is not None and active_cl.get('principal_id') != caller_principal_id:
-                        raise PermissionError('computer-control-lease-held-by-another-principal')
-                # Privacy invariant (P0-1): synchronously stop slot recording before granting human control
-                self._stop_recording_for_control_takeover(t_tenant, sid, reason='human_control_connection')
+            takeover_held = False
             try:
-                conn = self._sandbox_provider.issue_live_connection(
-                    ws_id,
-                    slot,
-                    protocol_profile=protocol_profile,
-                    access_mode=access_mode,
-                    expected_generation=payload.get('expected_generation'),
-                    expected_slot_generation=payload.get('expected_slot_generation'),
-                    expires_in_seconds=payload.get('expires_in_seconds'),
-                    control_lease_id=req_cl_id,
-                    control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
-                    takeover=takeover,
-                )
-                self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
-            except SandboxBoundaryError as exc:
-                if exc.status_code == 404 and auto_attach:
-                    self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                    try:
-                        self._sandbox_provider.create_workspace(ws_id, [slot])
-                    except SandboxBoundaryError as create_exc:
-                        if create_exc.status_code == 409:
-                            self._sandbox_provider.ensure_capability(ws_id, slot)
-                        else:
-                            raise
-                    self._mark_session_sandbox_bound(
-                        t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                if access_mode == 'control':
+                    if req_cl_id is None and not takeover:
+                        active_cl = store.get_active_control_lease(sid)
+                        if active_cl is not None and active_cl.get('principal_id') != caller_principal_id:
+                            raise PermissionError('computer-control-lease-held-by-another-principal')
+                    # Privacy invariant (P0-03/P0-06): keep persistent takeover intent active until control_lease is persisted!
+                    self._stop_recording_for_control_takeover(
+                        t_tenant, sid, principal_id=caller_principal_id, reason='human_control_connection', keep_takeover_intent=True
                     )
+                    takeover_held = True
+                try:
                     conn = self._sandbox_provider.issue_live_connection(
                         ws_id,
                         slot,
                         protocol_profile=protocol_profile,
                         access_mode=access_mode,
+                        expected_generation=payload.get('expected_generation'),
+                        expected_slot_generation=payload.get('expected_slot_generation'),
                         expires_in_seconds=payload.get('expires_in_seconds'),
                         control_lease_id=req_cl_id,
                         control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
                         takeover=takeover,
                     )
-                else:
-                    raise
+                    self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
+                except SandboxBoundaryError as exc:
+                    if exc.status_code == 404 and auto_attach:
+                        self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
+                        try:
+                            self._sandbox_provider.create_workspace(ws_id, [slot])
+                        except SandboxBoundaryError as create_exc:
+                            if create_exc.status_code == 409:
+                                self._sandbox_provider.ensure_capability(ws_id, slot)
+                            else:
+                                raise
+                        self._mark_session_sandbox_bound(
+                            t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                        )
+                        conn = self._sandbox_provider.issue_live_connection(
+                            ws_id,
+                            slot,
+                            protocol_profile=protocol_profile,
+                            access_mode=access_mode,
+                            expires_in_seconds=payload.get('expires_in_seconds'),
+                            control_lease_id=req_cl_id,
+                            control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
+                            takeover=takeover,
+                        )
+                    else:
+                        raise
 
-            conn_id = str(conn.get('connection_id') or '').strip()
-            if conn_id:
-                # Ticket expires_at only bounds single-use redemption; keep the active
-                # stream connection tracked (expires_at=0.0) until revoked or erased.
-                store.upsert_lease(
-                    lease_id=conn_id,
-                    session_id=sid,
-                    principal_id=caller_principal_id,
-                    workspace_id=ws_id,
-                    lease_kind='connection',
-                    slot=slot,
-                    access_mode=access_mode,
-                    expires_at=0.0,
-                    control_fence=int(conn.get('control_fence') or 0),
-                )
-            cl_id = str(conn.get('control_lease_id') or '').strip()
-            if cl_id and access_mode == 'control':
-                cl_exp = self._parse_sandbox_grant_expiry({'expires_at': conn.get('control_lease_expires_at')}) or (time.time() + 30.0)
-                store.upsert_lease(
-                    lease_id=cl_id,
-                    session_id=sid,
-                    principal_id=caller_principal_id,
-                    workspace_id=ws_id,
-                    lease_kind='control_lease',
-                    slot=slot,
-                    access_mode='control',
-                    expires_at=cl_exp,
-                    control_fence=int(conn.get('control_fence') or 0),
-                )
+                conn_id = str(conn.get('connection_id') or '').strip()
+                conn_agent_gid = self._get_session_active_grant_id(caller_tenant_id, caller_principal_id, t_tenant, sid)
+                conn_auth_gen = store.get_session_auth_generation(sid)
+                if conn_id:
+                    # Ticket expires_at only bounds single-use redemption; keep the active
+                    # stream connection tracked (expires_at=0.0) until revoked or erased.
+                    store.upsert_lease(
+                        lease_id=conn_id,
+                        session_id=sid,
+                        principal_id=caller_principal_id,
+                        workspace_id=ws_id,
+                        lease_kind='connection',
+                        slot=slot,
+                        access_mode=access_mode,
+                        expires_at=0.0,
+                        control_fence=int(conn.get('control_fence') or 0),
+                        agent_grant_id=conn_agent_gid,
+                        auth_generation=conn_auth_gen,
+                    )
+                cl_id = str(conn.get('control_lease_id') or '').strip()
+                if cl_id and access_mode == 'control':
+                    cl_exp = self._parse_sandbox_grant_expiry({'expires_at': conn.get('control_lease_expires_at')}) or (time.time() + 30.0)
+                    store.upsert_lease(
+                        lease_id=cl_id,
+                        session_id=sid,
+                        principal_id=caller_principal_id,
+                        workspace_id=ws_id,
+                        lease_kind='control_lease',
+                        slot=slot,
+                        access_mode='control',
+                        expires_at=cl_exp,
+                        control_fence=int(conn.get('control_fence') or 0),
+                        agent_grant_id=conn_agent_gid,
+                        auth_generation=conn_auth_gen,
+                    )
+            finally:
+                if takeover_held:
+                    try:
+                        store.set_takeover_intent(sid, principal_id=caller_principal_id, workspace_id=ws_id, active=False)
+                    except Exception:
+                        pass
         store.append_event(
             session_id=sid,
             principal_id=caller_principal_id,
@@ -8502,156 +9191,175 @@ class MultiTenantPlatformRuntime:
                 ):
                     raise PermissionError('computer-control-lease-not-owned-by-session')
 
-            if access_mode == 'control':
-                if req_cl_id is None and not raw_takeover:
-                    active_cl = store.get_active_control_lease(sid)
-                    if active_cl is not None and active_cl.get('principal_id') != caller_principal_id:
-                        raise PermissionError('computer-control-lease-held-by-another-principal')
-                # Privacy invariant (P0-1): synchronously stop slot recording before hot-switching to control
-                self._stop_recording_for_control_takeover(t_tenant, sid, reason='human_control_mode_switch')
-
-            effective_release = raw_release
-            if access_mode == 'view' and not effective_release:
-                caller_has_slot_lease = any(
-                    cl.get('principal_id') == caller_principal_id and cl.get('slot') == conn_slot
-                    for cl in store.list_active_leases(sid, lease_kind='control_lease')
-                )
-                other_ctrl_conns = any(
-                    c.get('lease_id') != cid
-                    and c.get('principal_id') == caller_principal_id
-                    and c.get('slot') == conn_slot
-                    and c.get('access_mode') == 'control'
-                    for c in store.list_active_leases(sid, lease_kind='connection')
-                )
-                if caller_has_slot_lease and not other_ctrl_conns:
-                    effective_release = True
-
-            mode_status = self._sandbox_provider.update_live_connection_mode(
-                cid,
-                access_mode=access_mode,
-                control_lease_id=req_cl_id,
-                control_lease_ttl_seconds=ttl_seconds,
-                takeover=raw_takeover,
-                release_lease=effective_release,
-            )
-
-            def _compensate_malformed_mode_response() -> None:
-                if access_mode != 'control':
-                    return
-                try:
-                    self._sandbox_provider.update_live_connection_mode(
-                        cid,
-                        access_mode='view',
-                        release_lease=True,
-                    )
-                except Exception:
-                    try:
-                        self._sandbox_provider.revoke_live_connection(cid)
-                        store.mark_lease_status(cid, 'revoked')
-                    except Exception:
-                        pass
-
-            if not isinstance(mode_status, dict):
-                _compensate_malformed_mode_response()
-                raise SandboxBoundaryError(
-                    502,
-                    'sandbox-invalid-connection-mode-payload',
-                    'sandbox returned non-object connection mode status',
-                )
-            raw_resolved_mode = mode_status.get('access_mode')
+            takeover_held = False
             try:
-                resolved_mode = validate_sandbox_access_mode(raw_resolved_mode) if raw_resolved_mode is not None else None
-            except ValueError as exc:
-                _compensate_malformed_mode_response()
-                raise SandboxBoundaryError(
-                    502,
-                    'sandbox-invalid-connection-mode-payload',
-                    'sandbox returned invalid access_mode in mode status',
-                ) from exc
-            if resolved_mode != access_mode:
-                _compensate_malformed_mode_response()
-                raise SandboxBoundaryError(
-                    502,
-                    'sandbox-connection-mode-mismatch',
-                    f'sandbox returned access_mode={resolved_mode!r} for requested {access_mode!r}',
+                if access_mode == 'control':
+                    if req_cl_id is None and not raw_takeover:
+                        active_cl = store.get_active_control_lease(sid)
+                        if active_cl is not None and active_cl.get('principal_id') != caller_principal_id:
+                            raise PermissionError('computer-control-lease-held-by-another-principal')
+                    # Privacy invariant (P0-03/P0-06): keep persistent takeover intent active until control_lease is persisted!
+                    self._stop_recording_for_control_takeover(
+                        t_tenant, sid, principal_id=caller_principal_id, reason='human_control_mode_switch', keep_takeover_intent=True
+                    )
+                    takeover_held = True
+
+                effective_release = raw_release
+                if access_mode == 'view' and not effective_release:
+                    caller_has_slot_lease = any(
+                        cl.get('principal_id') == caller_principal_id and cl.get('slot') == conn_slot
+                        for cl in store.list_active_leases(sid, lease_kind='control_lease')
+                    )
+                    other_ctrl_conns = any(
+                        c.get('lease_id') != cid
+                        and c.get('principal_id') == caller_principal_id
+                        and c.get('slot') == conn_slot
+                        and c.get('access_mode') == 'control'
+                        for c in store.list_active_leases(sid, lease_kind='connection')
+                    )
+                    if caller_has_slot_lease and not other_ctrl_conns:
+                        effective_release = True
+
+                mode_status = self._sandbox_provider.update_live_connection_mode(
+                    cid,
+                    access_mode=access_mode,
+                    control_lease_id=req_cl_id,
+                    control_lease_ttl_seconds=ttl_seconds,
+                    takeover=raw_takeover,
+                    release_lease=effective_release,
                 )
 
-            raw_fence = mode_status.get('control_fence', 0)
-            if isinstance(raw_fence, bool) or not isinstance(raw_fence, int) or raw_fence < 0:
-                _compensate_malformed_mode_response()
-                raise SandboxBoundaryError(
-                    502,
-                    'sandbox-invalid-connection-mode-payload',
-                    'sandbox returned invalid control_fence in mode status',
-                )
-            fence = int(raw_fence)
+                def _compensate_malformed_mode_response() -> None:
+                    if access_mode != 'control':
+                        return
+                    try:
+                        self._sandbox_provider.update_live_connection_mode(
+                            cid,
+                            access_mode='view',
+                            release_lease=True,
+                        )
+                    except Exception:
+                        try:
+                            self._sandbox_provider.revoke_live_connection(cid)
+                            store.mark_lease_status(cid, 'revoked')
+                        except Exception:
+                            pass
 
-            cl_id = str(mode_status.get('control_lease_id') or '').strip()
-            cl_exp: float = 0.0
-            if resolved_mode == 'control':
-                if not cl_id:
+                if not isinstance(mode_status, dict):
                     _compensate_malformed_mode_response()
                     raise SandboxBoundaryError(
                         502,
-                        'sandbox-missing-control-lease',
-                        'sandbox switched connection to control without returning control_lease_id',
+                        'sandbox-invalid-connection-mode-payload',
+                        'sandbox returned non-object connection mode status',
                     )
+                raw_resolved_mode = mode_status.get('access_mode')
                 try:
-                    cl_id = validate_sandbox_segment(cl_id, 'sandbox-invalid-control-lease-id')
+                    resolved_mode = validate_sandbox_access_mode(raw_resolved_mode) if raw_resolved_mode is not None else None
                 except ValueError as exc:
                     _compensate_malformed_mode_response()
                     raise SandboxBoundaryError(
                         502,
                         'sandbox-invalid-connection-mode-payload',
-                        'sandbox returned invalid control_lease_id in mode status',
+                        'sandbox returned invalid access_mode in mode status',
                     ) from exc
-                parsed_exp = self._parse_sandbox_grant_expiry({'expires_at': mode_status.get('control_lease_expires_at')})
-                if parsed_exp is None or parsed_exp <= time.time():
+                if resolved_mode != access_mode:
                     _compensate_malformed_mode_response()
                     raise SandboxBoundaryError(
                         502,
-                        'sandbox-invalid-control-lease-expiry',
-                        'sandbox returned missing, invalid, or already-expired control_lease_expires_at',
+                        'sandbox-connection-mode-mismatch',
+                        f'sandbox returned access_mode={resolved_mode!r} for requested {access_mode!r}',
                     )
-                cl_exp = parsed_exp
 
-            # Re-verify connection lease was not revoked concurrently before updating local state.
-            latest_conn_lease = store.get_lease(cid)
-            if (
-                latest_conn_lease is None
-                or latest_conn_lease.get('session_id') != sid
-                or latest_conn_lease.get('status') == 'revoked'
-            ):
-                raise PermissionError('computer-connection-not-owned-by-session')
+                raw_fence = mode_status.get('control_fence', 0)
+                if isinstance(raw_fence, bool) or not isinstance(raw_fence, int) or raw_fence < 0:
+                    _compensate_malformed_mode_response()
+                    raise SandboxBoundaryError(
+                        502,
+                        'sandbox-invalid-connection-mode-payload',
+                        'sandbox returned invalid control_fence in mode status',
+                    )
+                fence = int(raw_fence)
 
-            store.upsert_lease(
-                lease_id=cid,
-                session_id=sid,
-                principal_id=caller_principal_id,
-                workspace_id=ws_id,
-                lease_kind='connection',
-                slot=conn_slot,
-                access_mode=resolved_mode,
-                expires_at=0.0,
-                control_fence=fence,
-            )
+                cl_id = str(mode_status.get('control_lease_id') or '').strip()
+                cl_exp: float = 0.0
+                if resolved_mode == 'control':
+                    if not cl_id:
+                        _compensate_malformed_mode_response()
+                        raise SandboxBoundaryError(
+                            502,
+                            'sandbox-missing-control-lease',
+                            'sandbox switched connection to control without returning control_lease_id',
+                        )
+                    try:
+                        cl_id = validate_sandbox_segment(cl_id, 'sandbox-invalid-control-lease-id')
+                    except ValueError as exc:
+                        _compensate_malformed_mode_response()
+                        raise SandboxBoundaryError(
+                            502,
+                            'sandbox-invalid-connection-mode-payload',
+                            'sandbox returned invalid control_lease_id in mode status',
+                        ) from exc
+                    parsed_exp = self._parse_sandbox_grant_expiry({'expires_at': mode_status.get('control_lease_expires_at')})
+                    if parsed_exp is None or parsed_exp <= time.time():
+                        _compensate_malformed_mode_response()
+                        raise SandboxBoundaryError(
+                            502,
+                            'sandbox-invalid-control-lease-expiry',
+                            'sandbox returned missing, invalid, or already-expired control_lease_expires_at',
+                        )
+                    cl_exp = parsed_exp
 
-            if resolved_mode == 'control':
+                # Re-verify connection lease was not revoked concurrently before updating local state.
+                latest_conn_lease = store.get_lease(cid)
+                if (
+                    latest_conn_lease is None
+                    or latest_conn_lease.get('session_id') != sid
+                    or latest_conn_lease.get('status') == 'revoked'
+                ):
+                    raise PermissionError('computer-connection-not-owned-by-session')
+
+                mode_agent_gid = str(latest_conn_lease.get('agent_grant_id') or '') or self._get_session_active_grant_id(
+                    caller_tenant_id, caller_principal_id, t_tenant, sid
+                )
+                mode_auth_gen = int(latest_conn_lease.get('auth_generation') or store.get_session_auth_generation(sid))
                 store.upsert_lease(
-                    lease_id=cl_id,
+                    lease_id=cid,
                     session_id=sid,
                     principal_id=caller_principal_id,
                     workspace_id=ws_id,
-                    lease_kind='control_lease',
+                    lease_kind='connection',
                     slot=conn_slot,
-                    access_mode='control',
-                    expires_at=cl_exp,
+                    access_mode=resolved_mode,
+                    expires_at=0.0,
                     control_fence=fence,
+                    agent_grant_id=mode_agent_gid,
+                    auth_generation=mode_auth_gen,
                 )
-            elif resolved_mode == 'view' and effective_release:
-                for active_cl in store.list_active_leases(sid, lease_kind='control_lease'):
-                    if active_cl.get('principal_id') == caller_principal_id and active_cl.get('slot') == conn_slot:
-                        store.mark_lease_status(str(active_cl['lease_id']), 'released')
+
+                if resolved_mode == 'control':
+                    store.upsert_lease(
+                        lease_id=cl_id,
+                        session_id=sid,
+                        principal_id=caller_principal_id,
+                        workspace_id=ws_id,
+                        lease_kind='control_lease',
+                        slot=conn_slot,
+                        access_mode='control',
+                        expires_at=cl_exp,
+                        control_fence=fence,
+                        agent_grant_id=mode_agent_gid,
+                        auth_generation=mode_auth_gen,
+                    )
+                elif resolved_mode == 'view' and effective_release:
+                    for active_cl in store.list_active_leases(sid, lease_kind='control_lease'):
+                        if active_cl.get('principal_id') == caller_principal_id and active_cl.get('slot') == conn_slot:
+                            store.mark_lease_status(str(active_cl['lease_id']), 'released')
+            finally:
+                if takeover_held:
+                    try:
+                        store.set_takeover_intent(sid, principal_id=caller_principal_id, workspace_id=ws_id, active=False)
+                    except Exception:
+                        pass
 
         event_kind = (
             'control.acquired'
@@ -8768,32 +9476,44 @@ class MultiTenantPlatformRuntime:
             raise ValueError('computer-control-invalid-force')
         force = raw_force
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        agent_gid = self._get_session_active_grant_id(caller_tenant_id, caller_principal_id, t_tenant, sid)
+        store = self._get_computer_store(t_tenant)
         with self._session_control_lock(t_tenant, sid):
-            # Privacy invariant (P0-1): synchronously stop slot recording inside session control lock before granting lease
-            self._stop_recording_for_control_takeover(t_tenant, sid, reason='human_control_takeover')
-            lease = self._sandbox_provider.acquire_control_lease(
-                ws_id,
-                slot,
-                expected_generation=body.get('expected_generation'),
-                expected_slot_generation=body.get('expected_slot_generation'),
-                ttl_seconds=ttl_seconds,
-                force=force,
-            )
-            lid = str(lease.get('control_lease_id') or '').strip()
-            exp_ts = self._parse_sandbox_grant_expiry(lease) or (time.time() + float(ttl_seconds))
-            store = self._get_computer_store(t_tenant)
-            if lid:
-                store.upsert_lease(
-                    lease_id=lid,
-                    session_id=sid,
-                    principal_id=caller_principal_id,
-                    workspace_id=ws_id,
-                    lease_kind='control_lease',
-                    slot=slot,
-                    access_mode='control',
-                    expires_at=exp_ts,
-                    control_fence=int(lease.get('control_fence') or 0),
+            auth_gen = store.get_session_auth_generation(sid)
+            # Privacy invariant (P0-03/P0-06): persist takeover intent & conservatively reconcile recordings before granting lease
+            try:
+                self._stop_recording_for_control_takeover(
+                    t_tenant, sid, principal_id=caller_principal_id, reason='human_control_takeover', keep_takeover_intent=True
                 )
+                lease = self._sandbox_provider.acquire_control_lease(
+                    ws_id,
+                    slot,
+                    expected_generation=body.get('expected_generation'),
+                    expected_slot_generation=body.get('expected_slot_generation'),
+                    ttl_seconds=ttl_seconds,
+                    force=force,
+                )
+                lid = str(lease.get('control_lease_id') or '').strip()
+                exp_ts = self._parse_sandbox_grant_expiry(lease) or (time.time() + float(ttl_seconds))
+                if lid:
+                    store.upsert_lease(
+                        lease_id=lid,
+                        session_id=sid,
+                        principal_id=caller_principal_id,
+                        workspace_id=ws_id,
+                        lease_kind='control_lease',
+                        slot=slot,
+                        access_mode='control',
+                        expires_at=exp_ts,
+                        control_fence=int(lease.get('control_fence') or 0),
+                        agent_grant_id=agent_gid,
+                        auth_generation=auth_gen,
+                    )
+            finally:
+                try:
+                    store.set_takeover_intent(sid, principal_id=caller_principal_id, workspace_id=ws_id, active=False)
+                except Exception:
+                    pass
         store.append_event(
             session_id=sid,
             principal_id=caller_principal_id,
@@ -8859,6 +9579,8 @@ class MultiTenantPlatformRuntime:
                 access_mode='control',
                 expires_at=exp_ts,
                 control_fence=int(renewed.get('control_fence') or existing.get('control_fence') or 0),
+                agent_grant_id=str(existing.get('agent_grant_id') or ''),
+                auth_generation=int(existing.get('auth_generation') or store.get_session_auth_generation(sid)),
             )
         return {
             'tenant_id': t_tenant,
@@ -9533,7 +10255,8 @@ class MultiTenantPlatformRuntime:
 
     def session_upload(self, caller, principal, parts, payload, *, delete=False):
         tenant, sid = parts[2], parts[5]
-        if self._agent_postgres_dsn is not None:
+        upload_store = self._get_upload_store(create=True)
+        if upload_store is None:
             raise PermissionError('shared-upload-store-unavailable')
 
         def authorize():
@@ -9561,8 +10284,8 @@ class MultiTenantPlatformRuntime:
             return {'exec': self._sandbox_provider.exec_in_workspace(ws, **kwargs)}
 
         execute.cleanup = cleanup
-        return self._uploads.dispatch((tenant, sid, principal), parts[7:], payload, execute,
-                                      self._session_control_lock(tenant, sid), authorize, delete=delete)
+        return upload_store.dispatch((tenant, sid, principal), parts[7:], payload, execute,
+                                     self._session_control_lock(tenant, sid), authorize, delete=delete)
 
     @property
     def project_store(self) -> ProjectStorePort:
@@ -11723,6 +12446,9 @@ class MultiTenantPlatformRuntime:
                     raise RuntimeError('budget-reservation-port-unavailable')
                 runner._store.set_grant_budget_frozen(grant_id=g_id, tenant_id=t_id, frozen=frozen)
                 updated_grant = runner._store.get_grant(g_id)
+            if frozen:
+                # P0-04: Budget freeze cascades across active control_lease / connection / slot_grant
+                self._cascade_revoke_agent_grant_resources(t_id, g_id, reason='budget-frozen')
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
             audit_ev = cp.append_audit_event(
@@ -14368,10 +15094,9 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('HEAD', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     try:
-                        abs_path, meta = runtime.resolve_session_computer_recording_video(
+                        total_size, meta, abs_path = runtime.head_session_computer_recording_video(
                             c_tenant, c_principal, parts[2], parts[5], parts[8]
                         )
-                        total_size = int(os.stat(abs_path).st_size)
                     except (KeyError, FileNotFoundError):
                         self.send_response(404)
                         self.send_header('Content-Length', '0')
@@ -14841,10 +15566,9 @@ def _make_multitenant_handler(
                     self._verify_hmac_if_required('GET', b'')
                     c_tenant, c_principal = self._require_caller_headers()
                     try:
-                        abs_path, meta = runtime.resolve_session_computer_recording_video(
+                        total_size, meta, abs_path = runtime.head_session_computer_recording_video(
                             c_tenant, c_principal, parts[2], parts[5], parts[8]
                         )
-                        total_size = int(os.stat(abs_path).st_size)
                     except (KeyError, FileNotFoundError):
                         self._send_json(404, {'error': 'computer-recording-not-found'})
                         return
@@ -14878,7 +15602,16 @@ def _make_multitenant_handler(
                     self.send_header('Content-Disposition', 'inline')
                     self.send_header('X-Content-Type-Options', 'nosniff')
                     self.end_headers()
-                    for chunk in stream_file_range(abs_path, r_start, r_end):
+                    for chunk in runtime.open_session_computer_recording_video_range(
+                        c_tenant,
+                        c_principal,
+                        parts[2],
+                        parts[5],
+                        parts[8],
+                        start=r_start,
+                        end=r_end,
+                        local_abs_path=abs_path,
+                    ):
                         self.wfile.write(chunk)
                     return
                 # /v1/tenants/<tenant_id>/agent/sessions/<session_id>/computer/timeline

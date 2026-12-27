@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 from uuid import uuid4
 
 from veronica.adapters.preview_derived_store import SessionGenerationKeyStore
+from veronica.adapters.preview_postgres_store import acquire_preview_advisory_locks
 from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     PreviewContractError,
@@ -214,9 +215,11 @@ class PreviewAnnotationsStore:
                 )
 
     def _acquire_pg_scope_lock(self, tenant_id: str, scope_id: str) -> None:
-        if self._is_pg:
-            k1, k2 = _scope_advisory_lock_keys(tenant_id, scope_id)
-            self._db.execute('SELECT pg_advisory_xact_lock(?, ?)', (k1, k2))
+        acquire_preview_advisory_locks(
+            self._db,
+            [('scope', (tenant_id, scope_id))],
+            is_pg=self._is_pg,
+        )
 
     def _assert_active_descriptor_in_tx(
         self,
@@ -624,6 +627,7 @@ class PreviewAnnotationsStore:
         """Delete all annotation rows for an erased scope/generation (called inside BP03R2 cleanup)."""
         with self._lock:
             with self._db:
+                self._acquire_pg_scope_lock(tenant_id, scope_id)
                 cur = self._db.execute(
                     'DELETE FROM preview_annotations WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
                     (tenant_id, scope_id, int(erased_generation)),

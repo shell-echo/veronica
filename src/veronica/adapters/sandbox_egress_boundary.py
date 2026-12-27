@@ -95,7 +95,7 @@ def _is_blocked_ip(
 
 @dataclass(frozen=True)
 class SafeEgressPolicy:
-    """Explicit deployment-controlled egress policy for remote Sandbox & Storage HTTP calls."""
+    """Explicit deployment-controlled egress policy for remote Sandbox, Storage & LLM HTTP calls."""
 
     allowed_schemes: Tuple[str, ...] = ('https',)
     allowed_hosts: Tuple[str, ...] = ()
@@ -103,6 +103,8 @@ class SafeEgressPolicy:
     allow_public_internet: bool = False
     allow_private_endpoints: bool = False
     allow_loopback_hosts: Tuple[str, ...] = ()
+    allow_loopback_ports: Tuple[int, ...] = ()
+    allow_http_for_loopback_only: bool = False
     max_response_bytes: int = 2 * 1024 * 1024
     connect_timeout_seconds: float = 5.0
     read_timeout_seconds: float = 30.0
@@ -150,12 +152,19 @@ class SafeEgressPolicy:
             raise SandboxEgressError('egress-invalid-port', str(exc)) from exc
         if port is None:
             port = 443 if scheme == 'https' else 80
-        if port not in self.allowed_ports:
-            raise SandboxEgressError('egress-port-forbidden', f'port={port}')
 
         allow_loopback = host in tuple(h.strip().lower() for h in self.allow_loopback_hosts)
-        if not allow_loopback and not self._host_matches_allowlist(host):
-            raise SandboxEgressError('egress-host-not-allowlisted', f'host={host}')
+        if scheme == 'http' and self.allow_http_for_loopback_only and not allow_loopback:
+            raise SandboxEgressError('egress-scheme-forbidden', f'scheme={scheme!r} non-loopback host={host}')
+        if allow_loopback:
+            eff_ports = self.allow_loopback_ports if self.allow_loopback_ports else self.allowed_ports
+            if port not in eff_ports:
+                raise SandboxEgressError('egress-port-forbidden', f'loopback_port={port}')
+        else:
+            if port not in self.allowed_ports:
+                raise SandboxEgressError('egress-port-forbidden', f'port={port}')
+            if not self._host_matches_allowlist(host):
+                raise SandboxEgressError('egress-host-not-allowlisted', f'host={host}')
 
         # Direct IP literal check or DNS resolution check (all returned IPs must pass!)
         resolved_ips: list[str] = []
@@ -277,8 +286,7 @@ class PinnedEgressHttpClient:
         self._resolver = resolver
         self._ssl_context = ssl_context or ssl.create_default_context()
 
-    @contextmanager
-    def request_stream(
+    def open_pinned_stream(
         self,
         method: str,
         url: str,
@@ -288,8 +296,13 @@ class PinnedEgressHttpClient:
         timeout: Optional[float] = None,
         max_bytes: Optional[int] = None,
         chunk_size: int = 256 * 1024,
-    ) -> Iterator[Tuple[int, Dict[str, str], Iterator[bytes]]]:
-        """Yield `(status, resp_headers, chunk_iter)` with IP pinning, zero redirects, and incremental byte caps."""
+        incremental: bool = False,
+    ) -> Tuple[int, Dict[str, str], Iterator[bytes], Callable[[], None]]:
+        """Open a pinned HTTP(S) response stream returning `(status, headers, chunk_iter, close_fn)`.
+
+        When `incremental=True` (e.g. SSE token streams), reads incrementally via `read1()` so
+        small events/tokens are yielded immediately without waiting to fill `chunk_size`.
+        """
         target = self._policy.validate_and_resolve(url, resolver=self._resolver)
         read_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
         connect_timeout = min(float(self._policy.connect_timeout_seconds), read_timeout)
@@ -330,7 +343,20 @@ class PinnedEgressHttpClient:
                 read_timeout=read_timeout,
             )
         limit = int(self._policy.max_response_bytes if max_bytes is None else max_bytes)
-        safe_chunk = max(4096, min(int(chunk_size), 1024 * 1024))
+        safe_chunk = max(1024 if incremental else 4096, min(int(chunk_size), 1024 * 1024))
+        resp: Any = None
+
+        def _close() -> None:
+            if resp is not None:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+
         try:
             conn.request(method.upper(), target.path_and_query, body=body, headers=req_headers)
             resp = conn.getresponse()
@@ -355,8 +381,12 @@ class PinnedEgressHttpClient:
                 seen = 0
                 if method.upper() == 'HEAD' or status in (204, 304):
                     return
+                read1_fn = getattr(resp, 'read1', None) if incremental else None
                 while True:
-                    piece = resp.read(safe_chunk)
+                    if callable(read1_fn):
+                        piece = read1_fn(safe_chunk)
+                    else:
+                        piece = resp.read(safe_chunk)
                     if not piece:
                         break
                     seen += len(piece)
@@ -366,9 +396,39 @@ class PinnedEgressHttpClient:
                 if declared_len is not None and seen != declared_len:
                     raise SandboxEgressError('egress-short-read', f'expected={declared_len},got={seen}')
 
-            yield status, resp_headers, _iter_body()
+            return status, resp_headers, _iter_body(), _close
+        except BaseException:
+            _close()
+            raise
+
+    @contextmanager
+    def request_stream(
+        self,
+        method: str,
+        url: str,
+        *,
+        body: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        timeout: Optional[float] = None,
+        max_bytes: Optional[int] = None,
+        chunk_size: int = 256 * 1024,
+        incremental: bool = False,
+    ) -> Iterator[Tuple[int, Dict[str, str], Iterator[bytes]]]:
+        """Yield `(status, resp_headers, chunk_iter)` with IP pinning, zero redirects, and incremental byte caps."""
+        status, resp_headers, body_iter, close_fn = self.open_pinned_stream(
+            method,
+            url,
+            body=body,
+            headers=headers,
+            timeout=timeout,
+            max_bytes=max_bytes,
+            chunk_size=chunk_size,
+            incremental=incremental,
+        )
+        try:
+            yield status, resp_headers, body_iter
         finally:
-            conn.close()
+            close_fn()
 
     def request_bytes(
         self,
@@ -613,5 +673,124 @@ class LogicalSecretRegistry:
                 raise PermissionError('sandbox-secret-endpoint-mismatch')
         elif purpose == 'storage_object_access':
             # Storage credentials MUST be explicitly bound to approved endpoint origins
+            raise PermissionError('storage-secret-missing-endpoint-binding')
+        return entry.secret_value
+
+
+class SharedLogicalSecretAdapter:
+    """Multi-replica shared secret resolution adapter replacing process-local `LogicalSecretRegistry` (P0-03).
+
+    Resolves deployment-bound logical secrets via an authoritative shared backend callback or
+    read-only deployment-mounted JSON bundle (`VERONICA_SHARED_SECRETS_FILE`), enforcing the exact
+    same `(tenant_id, service_identity, purpose, auth_mode, allowed_endpoints)` bindings as
+    `LogicalSecretRegistry` without storing mutable process-local secrets.
+    """
+
+    is_shared: bool = True
+
+    def __init__(
+        self,
+        *,
+        loader: Optional[Callable[[], Mapping[str, Mapping[str, Any]]]] = None,
+        secrets_file: Optional[str] = None,
+    ) -> None:
+        self._loader = loader
+        self._secrets_file = str(secrets_file).strip() if secrets_file else ''
+        if self._loader is None and not self._secrets_file:
+            raise ValueError('shared-secret-adapter-requires-loader-or-file')
+
+    def _load_entries(self) -> Dict[str, _BoundSecretEntry]:
+        if self._loader is not None:
+            raw_map = self._loader()
+        else:
+            from pathlib import Path as _Path
+            p = _Path(self._secrets_file)
+            if p.is_symlink() or not p.is_file():
+                raise PermissionError('shared-secret-store-unavailable')
+            raw_map = json.loads(p.read_text(encoding='utf-8'))
+        if not isinstance(raw_map, Mapping):
+            raise PermissionError('shared-secret-store-invalid')
+        out: Dict[str, _BoundSecretEntry] = {}
+        for raw_sid, item in raw_map.items():
+            if not isinstance(item, Mapping):
+                continue
+            sid = validate_logical_secret_id(str(raw_sid))
+            norm_eps = tuple(
+                dict.fromkeys(
+                    _normalize_endpoint_origin(ep)
+                    for ep in (item.get('allowed_endpoints') or ())
+                    if str(ep).strip()
+                )
+            )
+            out[sid] = _BoundSecretEntry(
+                logical_secret_id=sid,
+                tenant_id=str(item['tenant_id']),
+                service_identity=str(item['service_identity']),
+                purpose=str(item['purpose']),
+                auth_mode=str(item['auth_mode']),
+                secret_value=str(item['secret_value']),
+                allowed_endpoints=norm_eps,
+            )
+        return out
+
+    def describe_secret(self, logical_secret_id: str) -> Dict[str, Any]:
+        sid = validate_logical_secret_id(logical_secret_id)
+        entry = self._load_entries().get(sid)
+        if entry is None:
+            raise KeyError(f'sandbox-secret-not-found:{sid}')
+        return {
+            'logical_secret_id': entry.logical_secret_id,
+            'tenant_id': entry.tenant_id,
+            'service_identity': entry.service_identity,
+            'purpose': entry.purpose,
+            'auth_mode': entry.auth_mode,
+            'allowed_endpoints': list(entry.allowed_endpoints),
+        }
+
+    def list_secret_metadata(self, *, tenant_id: Optional[str] = None) -> list[Dict[str, Any]]:
+        out: list[Dict[str, Any]] = []
+        for entry in self._load_entries().values():
+            if tenant_id is not None and entry.tenant_id != tenant_id:
+                continue
+            out.append({
+                'logical_secret_id': entry.logical_secret_id,
+                'tenant_id': entry.tenant_id,
+                'service_identity': entry.service_identity,
+                'purpose': entry.purpose,
+                'auth_mode': entry.auth_mode,
+            })
+        return sorted(out, key=lambda x: x['logical_secret_id'])
+
+    def resolve_secret(
+        self,
+        logical_secret_id: str,
+        *,
+        tenant_id: str,
+        service_identity: str,
+        purpose: str,
+        auth_mode: str,
+        target_endpoint: Optional[str] = None,
+    ) -> str:
+        sid = validate_logical_secret_id(logical_secret_id)
+        entry = self._load_entries().get(sid)
+        if entry is None:
+            raise PermissionError(f'sandbox-secret-not-found:{sid}')
+        if (
+            entry.tenant_id != tenant_id
+            or entry.service_identity != service_identity
+            or entry.purpose != purpose
+            or entry.auth_mode != auth_mode
+        ):
+            raise PermissionError('sandbox-secret-binding-mismatch')
+        if entry.allowed_endpoints:
+            if not target_endpoint:
+                raise PermissionError('sandbox-secret-endpoint-required')
+            try:
+                norm_target = _normalize_endpoint_origin(target_endpoint)
+            except ValueError as exc:
+                raise PermissionError('sandbox-secret-endpoint-invalid') from exc
+            if norm_target not in entry.allowed_endpoints:
+                raise PermissionError('sandbox-secret-endpoint-mismatch')
+        elif purpose == 'storage_object_access':
             raise PermissionError('storage-secret-missing-endpoint-binding')
         return entry.secret_value

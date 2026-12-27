@@ -16,6 +16,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 from uuid import uuid4
 
+from veronica.adapters.preview_postgres_store import acquire_preview_advisory_locks
 from veronica.preview_contract import (
     MAX_REASON_LEN,
     PreviewContractError,
@@ -51,6 +52,7 @@ class PreviewGovernanceStore:
         self._db_path = raw_p.resolve()
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         self._postgres_dsn = postgres_dsn
+        self._is_pg = pg_conn is not None
         self._lock = threading.RLock()
         self._closed = False
         if pg_conn is not None:
@@ -208,6 +210,10 @@ class PreviewGovernanceStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                lock_specs = [('policy', (tenant_id, scope_key))]
+                if norm_app is not None:
+                    lock_specs.append(('policy', (tenant_id, TENANT_DEFAULT_SCOPE_KEY)))
+                acquire_preview_advisory_locks(self._conn, lock_specs, is_pg=self._is_pg)
                 existing = self._conn.execute(
                     'SELECT version, policy_json, inherited FROM preview_policies WHERE tenant_id = ? AND scope_key = ?',
                     (tenant_id, scope_key),
@@ -315,6 +321,11 @@ class PreviewGovernanceStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('policy', (spec.tenant_id, f'conn:{spec.connection_id}'))],
+                    is_pg=self._is_pg,
+                )
                 dup = self._conn.execute(
                     'SELECT 1 FROM storage_connections WHERE tenant_id = ? AND connection_id = ?',
                     (spec.tenant_id, spec.connection_id),
@@ -421,6 +432,11 @@ class PreviewGovernanceStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('policy', (tenant_id, f'conn:{connection_id}'))],
+                    is_pg=self._is_pg,
+                )
                 row = self._conn.execute(
                     'SELECT * FROM storage_connections WHERE tenant_id = ? AND connection_id = ?',
                     (tenant_id, connection_id),
@@ -537,6 +553,11 @@ class PreviewGovernanceStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('policy', (tenant_id, f'conn:{connection_id}'))],
+                    is_pg=self._is_pg,
+                )
                 row = self._conn.execute(
                     'SELECT * FROM storage_connections WHERE tenant_id = ? AND connection_id = ?',
                     (tenant_id, connection_id),
@@ -609,6 +630,11 @@ class PreviewGovernanceStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('policy', (tenant_id, f'conn:{connection_id}'))],
+                    is_pg=self._is_pg,
+                )
                 row = self._conn.execute(
                     'SELECT * FROM storage_connections WHERE tenant_id = ? AND connection_id = ?',
                     (tenant_id, connection_id),

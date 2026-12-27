@@ -35,6 +35,7 @@ import http.client
 import ipaddress
 import json
 import os
+from pathlib import PurePosixPath
 import secrets
 import socket
 import ssl
@@ -44,10 +45,46 @@ from typing import Any, Callable, Dict, Mapping, Optional, Protocol, Sequence, T
 from urllib import parse as urlparse
 from uuid import uuid4
 
+from veronica.adapters.preview_postgres_store import acquire_preview_advisory_locks
 from veronica.safe_archive import SafeXmlError, parse_xml_strict
 import xml.etree.ElementTree as ET
 
 from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
+
+
+SOURCE_WRITE_COORD_DEFAULT_LEASE_SECONDS = 30.0
+_BLOCKING_PERSISTENT_COORD_STATES = ('dispatching', 'outcome_unknown')
+
+
+def normalize_physical_source_key(source_key: str) -> str:
+    """Normalize a source key to its canonical physical storage identity for cross-replica lock/write coordination (P0-07)."""
+    raw = str(source_key or '').strip()
+    if not raw:
+        return ''
+    # Format examples:
+    # - sandbox_file:<session_id>:<posix_path>  or  sandbox:<session_id>:<posix_path>
+    # - cloud_fs:<conn_id>:<rel_path>           or  cloudfs:<conn_id>:<rel_path>
+    # - object_storage:<conn_id>:<bucket>:<key> or  obj:<conn_id>:<bucket>:<key>
+    parts = raw.split(':')
+    if len(parts) >= 3:
+        prefix = parts[0]
+        if prefix in ('sandbox_file', 'sandbox', 'cloud_fs', 'cloudfs'):
+            path_part = ':'.join(parts[2:])
+            leading_slash = path_part.startswith('/')
+            norm_path = str(PurePosixPath(path_part))
+            if norm_path == '.':
+                norm_path = '/' if leading_slash else ''
+            elif leading_slash and not norm_path.startswith('/'):
+                norm_path = '/' + norm_path
+            return f'{prefix}:{parts[1]}:{norm_path}'
+        if prefix in ('object_storage', 'obj', 's3', 'gcs') and len(parts) >= 4:
+            # Drop optional trailing version suffix/fragment so all versions of the same physical object share coordination
+            obj_part = ':'.join(parts[3:]).split('#', 1)[0].split('?', 1)[0]
+            norm_obj = str(PurePosixPath(obj_part)).lstrip('/')
+            if norm_obj == '.':
+                norm_obj = ''
+            return f'{prefix}:{parts[1]}:{parts[2]}:{norm_obj}'
+    return raw
 from veronica.preview_contract import (
     OFFICE_FORMATS,
     OFFICE_SESSION_MODES,
@@ -752,6 +789,7 @@ class OfficeEngineSessionManager:
         self._preview = preview_service
         self._lock = preview_service._lock
         self._db = preview_service._db
+        self._is_pg = preview_service._pg_conn is not None
         self._secret_registry = secret_registry
         self._write_locks_guard = threading.Lock()
         self._source_write_locks: Dict[Tuple[str, str], threading.Lock] = {}
@@ -759,7 +797,7 @@ class OfficeEngineSessionManager:
             self._init_sqlite_schema()
 
     def _source_write_lock(self, tenant_id: str, source_key: str) -> threading.Lock:
-        k = (tenant_id, source_key)
+        k = (tenant_id, normalize_physical_source_key(source_key))
         with self._write_locks_guard:
             lk = self._source_write_locks.get(k)
             if lk is None:
@@ -822,6 +860,30 @@ class OfficeEngineSessionManager:
                     self._db.execute('ALTER TABLE preview_wopi_locks ADD COLUMN lock_generation INTEGER NOT NULL DEFAULT 1')
                 self._db.execute(
                     'CREATE INDEX IF NOT EXISTS idx_office_sess_scope ON preview_office_sessions (tenant_id, scope_id)'
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_source_write_coords (
+                        coord_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        source_key TEXT NOT NULL,
+                        scope_id TEXT NOT NULL DEFAULT '',
+                        writer_kind TEXT NOT NULL,
+                        owner_id TEXT NOT NULL,
+                        lock_id TEXT NOT NULL DEFAULT '',
+                        lock_generation INTEGER NOT NULL DEFAULT 0,
+                        expected_version_token TEXT NOT NULL DEFAULT '',
+                        target_version_token TEXT NOT NULL DEFAULT '',
+                        state TEXT NOT NULL,
+                        lease_until REAL NOT NULL DEFAULT 0,
+                        last_error TEXT NOT NULL DEFAULT '',
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_source_write_coords_key ON preview_source_write_coords (tenant_id, source_key, state)'
                 )
 
     def _resolve_logical_secret(
@@ -888,15 +950,388 @@ class OfficeEngineSessionManager:
         """Return the shared per-source write mutex coordinating WOPI LOCK/PutFile and Native OOXML Patch."""
         return self._source_write_lock(tenant_id, source_key)
 
-    def has_active_write_lock(self, tenant_id: str, source_key: str) -> bool:
-        """Return True if an external WOPI editor currently holds an unexpired write lock on `source_key`."""
+    def _find_blocking_write_coord_in_tx(
+        self,
+        tenant_id: str,
+        norm_src_key: str,
+        *,
+        now: float,
+        exclude_coord_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Inspect active coordination rows inside a locked tx; expire only pre-dispatch `reserved` leases.
+
+        P0-07 invariant: `dispatching` and `outcome_unknown` NEVER expire by lease timeout — they
+        permanently block conflicting WOPI LOCKs and concurrent writes until explicitly finalized
+        (`committed` / `definitively_failed`) or reconciled by an admin.
+        """
+        rows = self._db.execute(
+            """
+            SELECT coord_id, writer_kind, owner_id, lock_id, lock_generation, state, lease_until, last_error
+            FROM preview_source_write_coords
+            WHERE tenant_id = ? AND source_key = ? AND state IN ('reserved', 'dispatching', 'outcome_unknown')
+            ORDER BY created_at ASC
+            """,
+            (tenant_id, norm_src_key),
+        ).fetchall()
+        for r in rows:
+            cid = str(r['coord_id'])
+            if exclude_coord_id and cid == exclude_coord_id:
+                continue
+            st = str(r['state'])
+            if st in _BLOCKING_PERSISTENT_COORD_STATES:
+                return dict(r)
+            if st == 'reserved':
+                if float(r['lease_until'] or 0.0) > now:
+                    return dict(r)
+                # Pre-dispatch reservation expired safely before touching external storage -> mark definitively_failed
+                self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = 'definitively_failed', last_error = 'reservation-lease-expired', updated_at = ?
+                    WHERE coord_id = ? AND state = 'reserved'
+                    """,
+                    (now, cid),
+                )
+        return None
+
+    def reserve_source_write(
+        self,
+        *,
+        tenant_id: str,
+        source_key: str,
+        scope_id: str,
+        writer_kind: str,
+        owner_id: str,
+        lock_id: str = '',
+        expected_lock_generation: Optional[int] = None,
+        allow_unlocked_empty: bool = False,
+        expected_version_token: str = '',
+        lease_seconds: float = SOURCE_WRITE_COORD_DEFAULT_LEASE_SECONDS,
+    ) -> Tuple[str, Optional[int]]:
+        """Atomically reserve a persistent cross-replica write slot (`reserved`) unifying WOPI, Patch & ONLYOFFICE (P0-07)."""
+        norm_key = normalize_physical_source_key(source_key)
+        coord_id = 'swcrd_' + uuid4().hex
+        now = time.time()
+        lease_until = now + max(1.0, float(lease_seconds))
+        clean_lock = (lock_id or '').strip()
+
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('source', (tenant_id, '*', norm_key))],
+                    is_pg=self._is_pg,
+                )
+                blocker = self._find_blocking_write_coord_in_tx(tenant_id, norm_key, now=now)
+                if blocker is not None:
+                    self._db.rollback()
+                    raise OfficeEngineError(
+                        f"source-write-conflict:{blocker['state']}",
+                        status_code=409,
+                        wopi_lock=str(blocker.get('lock_id') or ''),
+                    )
+
+                lrow = self._db.execute(
+                    'SELECT lock_id, lock_generation, owner_session_id, expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
+                    (tenant_id, norm_key),
+                ).fetchone()
+                active_lock = str(lrow['lock_id']) if (lrow is not None and str(lrow['lock_id']) and float(lrow['expires_at']) > now) else ''
+                active_owner = str(lrow['owner_session_id']) if (lrow is not None and active_lock) else ''
+                active_lgen = int(lrow['lock_generation']) if (lrow is not None and active_lock) else None
+
+                if writer_kind == 'wopi_put':
+                    if active_lock:
+                        if active_lock != clean_lock or active_owner != owner_id:
+                            self._db.rollback()
+                            raise OfficeEngineError('wopi-lock-mismatch', status_code=409, wopi_lock=active_lock)
+                        if expected_lock_generation is not None and active_lgen != int(expected_lock_generation):
+                            self._db.rollback()
+                            raise OfficeEngineError('wopi-lock-generation-changed', status_code=409, wopi_lock=active_lock)
+                    elif not allow_unlocked_empty:
+                        self._db.rollback()
+                        raise OfficeEngineError('wopi-file-not-locked', status_code=409, wopi_lock='')
+                else:
+                    # ooxml_patch / onlyoffice_callback: MUST reject if ANY active WOPI lock exists
+                    if active_lock:
+                        self._db.rollback()
+                        raise OfficeEngineError('office-active-wopi-lock-conflict', status_code=409, wopi_lock=active_lock)
+
+                self._db.execute(
+                    """
+                    INSERT INTO preview_source_write_coords (
+                        coord_id, tenant_id, source_key, scope_id, writer_kind, owner_id,
+                        lock_id, lock_generation, expected_version_token, target_version_token,
+                        state, lease_until, last_error, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'reserved', ?, '', ?, ?)
+                    """,
+                    (
+                        coord_id,
+                        tenant_id,
+                        norm_key,
+                        scope_id,
+                        writer_kind,
+                        owner_id,
+                        active_lock if writer_kind == 'wopi_put' else '',
+                        int(active_lgen or 0),
+                        str(expected_version_token or ''),
+                        lease_until,
+                        now,
+                        now,
+                    ),
+                )
+                self._db.commit()
+                return coord_id, active_lgen
+            except BaseException:
+                if getattr(self._db, 'in_transaction', False):
+                    self._db.rollback()
+                raise
+
+    def mark_source_write_dispatching(
+        self,
+        *,
+        tenant_id: str,
+        source_key: str,
+        coord_id: str,
+    ) -> None:
+        """Atomically transition `reserved -> dispatching` right before external storage side-effect (P0-07).
+
+        Once committed in `dispatching`, conflicting WOPI LOCKs and concurrent writers are permanently
+        blocked (even past lease expiry) until explicit finalization or admin reconciliation.
+        """
+        norm_key = normalize_physical_source_key(source_key)
+        now = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('source', (tenant_id, '*', norm_key))],
+                    is_pg=self._is_pg,
+                )
+                row = self._db.execute(
+                    'SELECT writer_kind, owner_id, lock_id, lock_generation, state, lease_until FROM preview_source_write_coords WHERE coord_id = ? AND tenant_id = ? AND source_key = ?',
+                    (coord_id, tenant_id, norm_key),
+                ).fetchone()
+                if row is None or str(row['state']) != 'reserved':
+                    self._db.rollback()
+                    raise OfficeEngineError('source-write-coord-not-reserved', status_code=409)
+                if float(row['lease_until'] or 0.0) <= now:
+                    self._db.execute(
+                        "UPDATE preview_source_write_coords SET state = 'definitively_failed', last_error = 'reservation-expired-before-dispatch', updated_at = ? WHERE coord_id = ?",
+                        (now, coord_id),
+                    )
+                    self._db.commit()
+                    raise OfficeEngineError('source-write-reservation-expired', status_code=409)
+
+                # Re-verify WOPI lock fence at the exact moment of entering `dispatching`
+                lrow = self._db.execute(
+                    'SELECT lock_id, lock_generation, owner_session_id, expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
+                    (tenant_id, norm_key),
+                ).fetchone()
+                active_lock = str(lrow['lock_id']) if (lrow is not None and str(lrow['lock_id']) and float(lrow['expires_at']) > now) else ''
+                active_owner = str(lrow['owner_session_id']) if (lrow is not None and active_lock) else ''
+                active_lgen = int(lrow['lock_generation']) if (lrow is not None and active_lock) else 0
+                wkind = str(row['writer_kind'])
+                if wkind == 'wopi_put':
+                    if str(row['lock_id']):
+                        if active_lock != str(row['lock_id']) or active_owner != str(row['owner_id']) or active_lgen != int(row['lock_generation']):
+                            self._db.execute(
+                                "UPDATE preview_source_write_coords SET state = 'definitively_failed', last_error = 'wopi-lock-lost-before-dispatch', updated_at = ? WHERE coord_id = ?",
+                                (now, coord_id),
+                            )
+                            self._db.commit()
+                            raise OfficeEngineError('wopi-lock-lost-before-commit', status_code=409, wopi_lock=active_lock)
+                    elif active_lock:
+                        # Empty-file unlocked PutFile lost race to a new lock
+                        self._db.execute(
+                            "UPDATE preview_source_write_coords SET state = 'definitively_failed', last_error = 'wopi-locked-before-empty-put', updated_at = ? WHERE coord_id = ?",
+                            (now, coord_id),
+                        )
+                        self._db.commit()
+                        raise OfficeEngineError('wopi-lock-mismatch', status_code=409, wopi_lock=active_lock)
+                elif active_lock:
+                    self._db.execute(
+                        "UPDATE preview_source_write_coords SET state = 'definitively_failed', last_error = 'wopi-locked-before-dispatch', updated_at = ? WHERE coord_id = ?",
+                        (now, coord_id),
+                    )
+                    self._db.commit()
+                    raise OfficeEngineError('office-active-wopi-lock-conflict', status_code=409, wopi_lock=active_lock)
+
+                cur = self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = 'dispatching', updated_at = ?
+                    WHERE coord_id = ? AND state = 'reserved'
+                    """,
+                    (now, coord_id),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    raise OfficeEngineError('source-write-coord-transition-failed', status_code=409)
+                self._db.commit()
+            except BaseException:
+                if getattr(self._db, 'in_transaction', False):
+                    self._db.rollback()
+                raise
+
+    def finalize_source_write(
+        self,
+        *,
+        tenant_id: str,
+        source_key: str,
+        coord_id: str,
+        state: str,
+        target_version_token: str = '',
+        last_error: str = '',
+    ) -> None:
+        """Finalize a coordination row to `committed`, `definitively_failed`, or `outcome_unknown` (P0-07)."""
+        if state not in ('committed', 'definitively_failed', 'outcome_unknown'):
+            raise ValueError(f'invalid-source-write-final-state:{state}')
+        norm_key = normalize_physical_source_key(source_key)
+        now = time.time()
+        with self._lock:
+            with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('source', (tenant_id, '*', norm_key))],
+                    is_pg=self._is_pg,
+                )
+                self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = ?, target_version_token = ?, last_error = ?, updated_at = ?
+                    WHERE coord_id = ? AND tenant_id = ? AND source_key = ?
+                      AND state IN ('reserved', 'dispatching')
+                    """,
+                    (
+                        state,
+                        str(target_version_token or ''),
+                        str(last_error or '')[:200],
+                        now,
+                        coord_id,
+                        tenant_id,
+                        norm_key,
+                    ),
+                )
+
+    def reconcile_source_write_coord(
+        self,
+        *,
+        tenant_id: str,
+        coord_id: str,
+        resolution: str,
+        actor_principal_id: str,
+        reason: str,
+    ) -> Dict[str, Any]:
+        """Explicit audited admin reconciliation for `outcome_unknown` / stuck `dispatching` write coords."""
+        if resolution not in ('mark_definitively_failed', 'mark_committed'):
+            raise PreviewContractError(f'source-write-invalid-reconciliation:{resolution}')
+        next_state = 'definitively_failed' if resolution == 'mark_definitively_failed' else 'committed'
+        clean_reason = str(reason or '').strip()[:200]
+        if not clean_reason:
+            raise PreviewContractError('source-write-reconciliation-reason-required')
+        now = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                row = self._db.execute(
+                    'SELECT source_key, state FROM preview_source_write_coords WHERE coord_id = ? AND tenant_id = ?',
+                    (coord_id, tenant_id),
+                ).fetchone()
+                if row is None:
+                    self._db.rollback()
+                    raise OfficeEngineError('source-write-coord-not-found', status_code=404)
+                norm_key = str(row['source_key'])
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('source', (tenant_id, '*', norm_key))],
+                    is_pg=self._is_pg,
+                )
+                # Re-read authoritative state AFTER acquiring advisory lock so lost races never fabricate reconciliation
+                row_locked = self._db.execute(
+                    'SELECT state FROM preview_source_write_coords WHERE coord_id = ? AND tenant_id = ?',
+                    (coord_id, tenant_id),
+                ).fetchone()
+                if row_locked is None:
+                    self._db.rollback()
+                    raise OfficeEngineError('source-write-coord-not-found', status_code=404)
+                prev_state = str(row_locked['state'])
+                if prev_state not in ('outcome_unknown', 'dispatching'):
+                    self._db.rollback()
+                    raise OfficeEngineError(f'source-write-coord-not-reconcilable:{prev_state}', status_code=409)
+                cur = self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = ?, last_error = ?, updated_at = ?
+                    WHERE coord_id = ? AND tenant_id = ? AND state IN ('outcome_unknown', 'dispatching')
+                    """,
+                    (next_state, f'reconciled:{actor_principal_id}:{clean_reason}', now, coord_id, tenant_id),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    raise OfficeEngineError('source-write-coord-reconcile-conflict', status_code=409)
+                self._db.commit()
+            except BaseException:
+                if getattr(self._db, 'in_transaction', False):
+                    self._db.rollback()
+                raise
+        self._preview.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='preview.source_write_coord.reconciled',
+            source_kind='write_coord',
+            source_ref=coord_id,
+            target_ref=norm_key,
+            before_version=prev_state,
+            after_version=next_state,
+            auth_decision='allowed',
+            outcome='ok',
+            detail={'resolution': resolution, 'reason': clean_reason},
+        )
+        return {'ok': True, 'coord_id': coord_id, 'previous_state': prev_state, 'state': next_state}
+
+    def has_active_write_lock(
+        self,
+        tenant_id: str,
+        source_key: str,
+        *,
+        exclude_coord_id: Optional[str] = None,
+    ) -> bool:
+        """Return True if an external WOPI editor holds an active lock OR a persistent write coord is active/unknown."""
+        norm_key = normalize_physical_source_key(source_key)
         now = time.time()
         with self._lock:
             row = self._db.execute(
-                'SELECT expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
-                (tenant_id, source_key),
+                'SELECT lock_id, expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
+                (tenant_id, norm_key),
             ).fetchone()
-            return bool(row is not None and float(row['expires_at']) > now)
+            if row is not None and str(row['lock_id']) and float(row['expires_at']) > now:
+                return True
+            if exclude_coord_id:
+                crow = self._db.execute(
+                    """
+                    SELECT state, lease_until FROM preview_source_write_coords
+                    WHERE tenant_id = ? AND source_key = ? AND coord_id != ?
+                      AND state IN ('reserved', 'dispatching', 'outcome_unknown')
+                    LIMIT 1
+                    """,
+                    (tenant_id, norm_key, str(exclude_coord_id)),
+                ).fetchone()
+            else:
+                crow = self._db.execute(
+                    """
+                    SELECT state, lease_until FROM preview_source_write_coords
+                    WHERE tenant_id = ? AND source_key = ? AND state IN ('reserved', 'dispatching', 'outcome_unknown')
+                    LIMIT 1
+                    """,
+                    (tenant_id, norm_key),
+                ).fetchone()
+            if crow is not None:
+                st = str(crow['state'])
+                if st in _BLOCKING_PERSISTENT_COORD_STATES or float(crow['lease_until'] or 0.0) > now:
+                    return True
+            return False
 
     def create_office_session(
         self,
@@ -1023,6 +1458,11 @@ class OfficeEngineSessionManager:
 
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('office_session', (tenant_id, sess_id))],
+                    is_pg=self._is_pg,
+                )
                 self._db.execute(
                     """
                     INSERT INTO preview_office_sessions (
@@ -1074,10 +1514,15 @@ class OfficeEngineSessionManager:
         return launch
 
     def revoke_for_scope(self, tenant_id: str, scope_id: str) -> None:
-        """Immediately revoke all Office session tokens and monotonically advance WOPI lock generations."""
+        """Immediately revoke all Office session tokens, advance WOPI lock generations, and abort pre-dispatch coords."""
         now = time.time()
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 rows = self._db.execute(
                     'SELECT session_id FROM preview_office_sessions WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
@@ -1086,8 +1531,16 @@ class OfficeEngineSessionManager:
                     'UPDATE preview_office_sessions SET revoked = 1 WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
                 )
+                # Abort ONLY pre-dispatch `reserved` coords; NEVER clear `dispatching` or `outcome_unknown`!
+                self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = 'definitively_failed', last_error = 'scope-revoked', updated_at = ?
+                    WHERE tenant_id = ? AND scope_id = ? AND state = 'reserved'
+                    """,
+                    (now, tenant_id, scope_id),
+                )
                 for r in rows:
-                    # P0-A: Never delete lock rows (which would reset lock_generation to 1); clear & bump generation!
                     self._db.execute(
                         """
                         UPDATE preview_wopi_locks
@@ -1099,13 +1552,26 @@ class OfficeEngineSessionManager:
                     )
 
     def revoke_for_tenant(self, tenant_id: str) -> None:
-        """Immediately revoke all Office sessions and monotonically advance all tenant WOPI lock generations."""
+        """Immediately revoke all Office sessions, advance tenant WOPI lock generations, and abort pre-dispatch coords."""
         now = time.time()
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('policy', (tenant_id, '*'))],
+                    is_pg=self._is_pg,
+                )
                 self._db.execute(
                     'UPDATE preview_office_sessions SET revoked = 1 WHERE tenant_id = ?',
                     (tenant_id,),
+                )
+                self._db.execute(
+                    """
+                    UPDATE preview_source_write_coords
+                    SET state = 'definitively_failed', last_error = 'tenant-revoked', updated_at = ?
+                    WHERE tenant_id = ? AND state = 'reserved'
+                    """,
+                    (now, tenant_id),
                 )
                 self._db.execute(
                     """
@@ -1297,7 +1763,7 @@ class OfficeEngineSessionManager:
         tenant_id = str(srow['tenant_id'])
         scope_id = str(srow['scope_id'])
         gen = int(srow['session_generation'])
-        src_key = str(srow['source_key'])
+        src_key = normalize_physical_source_key(str(srow['source_key']))
         item_ver = str(doc['representation']['version_token'])
         now = time.time()
 
@@ -1322,6 +1788,14 @@ class OfficeEngineSessionManager:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [
+                        ('source', (tenant_id, '*', src_key)),
+                        ('office_session', (tenant_id, session_id)),
+                    ],
+                    is_pg=self._is_pg,
+                )
                 # Re-verify session not revoked inside the write transaction!
                 chk_s = self._db.execute(
                     'SELECT revoked, expires_at, can_edit, mode FROM preview_office_sessions WHERE session_id = ?',
@@ -1344,6 +1818,26 @@ class OfficeEngineSessionManager:
                 active_lock = str(lrow['lock_id']) if (lrow is not None and str(lrow['lock_id']) and float(lrow['expires_at']) > now) else ''
                 active_owner = str(lrow['owner_session_id']) if (lrow is not None and active_lock) else ''
                 next_lgen = (int(lrow['lock_generation']) + 1) if lrow is not None else 1
+
+                # P0-07: Check persistent write coordination table BEFORE granting LOCK / UNLOCK / REFRESH_LOCK!
+                # Once any writer enters `dispatching` or `outcome_unknown`, NEVER grant conflicting WOPI LOCK
+                # even after lease expiry!
+                blocker = self._find_blocking_write_coord_in_tx(tenant_id, src_key, now=now)
+                if blocker is not None:
+                    b_state = str(blocker['state'])
+                    b_owner = str(blocker['owner_id'])
+                    if op in ('LOCK', 'UNLOCK'):
+                        self._db.rollback()
+                        return 409, {
+                            'X-WOPI-Lock': active_lock,
+                            'X-WOPI-LockFailureReason': f'write-coord-{b_state}',
+                        }
+                    if op == 'REFRESH_LOCK' and b_owner != session_id:
+                        self._db.rollback()
+                        return 409, {
+                            'X-WOPI-Lock': active_lock,
+                            'X-WOPI-LockFailureReason': f'write-coord-{b_state}',
+                        }
 
                 if op == 'LOCK' and old_lock_id:
                     clean_old = old_lock_id.strip()
@@ -1448,70 +1942,95 @@ class OfficeEngineSessionManager:
         principal_id = str(srow['principal_id'])
         scope_id = str(srow['scope_id'])
         gen = int(srow['session_generation'])
-        src_key = str(srow['source_key'])
+        src_key = normalize_physical_source_key(str(srow['source_key']))
         clean_lock = (lock_id or '').strip()
+        is_empty_file = int(doc['representation']['byte_length']) == 0
 
-        def _check_lock_and_erasure() -> Tuple[Optional[Tuple[int, Dict[str, str], Dict[str, Any]]], Optional[int]]:
+        # P0-07: Persistent cross-replica write coordination (`reserved -> dispatching -> committed/definitively_failed/outcome_unknown`)
+        # Preserves empty-file unlocked PutFile (`allow_unlocked_empty=is_empty_file`).
+        with self._source_write_lock(tenant_id, src_key):
             self._assert_session_not_erased_or_revoked(session_id, tenant_id, scope_id, gen)
-            now = time.time()
-            with self._lock:
-                lrow = self._db.execute(
-                    'SELECT lock_id, lock_generation, owner_session_id, expires_at FROM preview_wopi_locks WHERE tenant_id = ? AND source_key = ?',
-                    (tenant_id, src_key),
-                ).fetchone()
-            active_lock = str(lrow['lock_id']) if (lrow is not None and str(lrow['lock_id']) and float(lrow['expires_at']) > now) else ''
-            owner_sid = str(lrow['owner_session_id']) if (lrow is not None and active_lock) else ''
-            lgen = int(lrow['lock_generation']) if (lrow is not None and active_lock) else None
-            if active_lock:
-                # P0-A: Verify BOTH lock_id AND owner_session_id!
-                if active_lock != clean_lock or owner_sid != session_id:
+            try:
+                coord_id, _ = self.reserve_source_write(
+                    tenant_id=tenant_id,
+                    source_key=src_key,
+                    scope_id=scope_id,
+                    writer_kind='wopi_put',
+                    owner_id=session_id,
+                    lock_id=clean_lock,
+                    allow_unlocked_empty=is_empty_file,
+                    expected_version_token=str(doc['representation']['version_token']),
+                )
+            except OfficeEngineError as exc:
+                if exc.status_code == 409:
+                    reason_map = {
+                        'wopi-lock-mismatch': 'lock-mismatch',
+                        'wopi-file-not-locked': 'file-not-locked',
+                    }
                     return (
                         409,
-                        {'X-WOPI-Lock': active_lock, 'X-WOPI-LockFailureReason': 'lock-mismatch'},
-                        {'error': 'wopi-lock-mismatch'},
-                    ), None
-            elif int(doc['representation']['byte_length']) > 0:
-                return (
-                    409,
-                    {'X-WOPI-Lock': '', 'X-WOPI-LockFailureReason': 'file-not-locked'},
-                    {'error': 'wopi-file-not-locked'},
-                ), None
-            return None, lgen
+                        {'X-WOPI-Lock': exc.wopi_lock, 'X-WOPI-LockFailureReason': reason_map.get(exc.code, exc.code)},
+                        {'error': exc.code},
+                    )
+                raise
 
-        # P0-06 & P1-01: Serialize per-file writes and re-verify monotonic lock generation + owner + erasure right before storage CAS!
-        with self._source_write_lock(tenant_id, src_key):
-            conflict_resp, expected_lgen = _check_lock_and_erasure()
-            if conflict_resp is not None:
-                return conflict_resp
+            dispatched = False
 
             def _pre_commit_fence() -> None:
-                c2, cur_lgen = _check_lock_and_erasure()
-                if c2 is not None:
-                    raise OfficeEngineError(
-                        'wopi-lock-lost-before-commit',
-                        status_code=409,
-                        wopi_lock=c2[1].get('X-WOPI-Lock', ''),
-                    )
-                if expected_lgen is not None and cur_lgen != expected_lgen:
-                    raise OfficeEngineError('wopi-lock-generation-changed', status_code=409, wopi_lock=clean_lock)
+                self._assert_session_not_erased_or_revoked(session_id, tenant_id, scope_id, gen)
+
+            def _on_dispatch() -> None:
+                nonlocal dispatched
+                self.mark_source_write_dispatching(
+                    tenant_id=tenant_id,
+                    source_key=src_key,
+                    coord_id=coord_id,
+                )
+                dispatched = True
+
+            def _on_outcome(final_state: str, target_ver: str, err_msg: str) -> None:
+                self.finalize_source_write(
+                    tenant_id=tenant_id,
+                    source_key=src_key,
+                    coord_id=coord_id,
+                    state=final_state,
+                    target_version_token=target_ver,
+                    last_error=err_msg,
+                )
 
             ver_tag = hashlib.sha256(str(doc['representation']['version_token']).encode('utf-8')).hexdigest()[:12]
             bytes_tag = hashlib.sha256(raw_bytes).hexdigest()[:16]
-            res = self._preview.commit_office_binary_write(
-                tenant_id=tenant_id,
-                principal_id=principal_id,
-                descriptor_id=str(srow['descriptor_id']),
-                raw_bytes=raw_bytes,
-                save_mode='in_place_overwrite',
-                expected_version_token=str(doc['representation']['version_token']),
-                # P1-B: Bind idempotency key to source version + bytes so retries on same version replay cleanly
-                # while saving identical bytes on a subsequent version never collides with 409!
-                idempotency_key=f'wopi_put_{session_id}_{ver_tag}_{bytes_tag}',
-                pre_commit_fence=_pre_commit_fence,
-            )
+            try:
+                res = self._preview.commit_office_binary_write(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    descriptor_id=str(srow['descriptor_id']),
+                    raw_bytes=raw_bytes,
+                    save_mode='in_place_overwrite',
+                    expected_version_token=str(doc['representation']['version_token']),
+                    idempotency_key=f'wopi_put_{session_id}_{ver_tag}_{bytes_tag}',
+                    pre_commit_fence=_pre_commit_fence,
+                    on_storage_dispatch=_on_dispatch,
+                    on_storage_outcome=_on_outcome,
+                )
+            except BaseException as exc:
+                if not dispatched:
+                    self.finalize_source_write(
+                        tenant_id=tenant_id,
+                        source_key=src_key,
+                        coord_id=coord_id,
+                        state='definitively_failed',
+                        last_error=str(exc)[:160],
+                    )
+                raise
             if res.get('descriptor_id'):
                 with self._lock:
                     with self._db:
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [('office_session', (tenant_id, session_id))],
+                            is_pg=self._is_pg,
+                        )
                         self._db.execute(
                             'UPDATE preview_office_sessions SET descriptor_id = ? WHERE session_id = ? AND revoked = 0',
                             (str(res['descriptor_id']), session_id),
@@ -1688,7 +2207,8 @@ class OfficeEngineSessionManager:
         if not (200 <= dl_status < 300):
             raise OfficeEngineError('onlyoffice-callback-download-failed', status_code=502)
 
-        with self._source_write_lock(tenant_id, src_key):
+        norm_src_key = normalize_physical_source_key(src_key)
+        with self._source_write_lock(tenant_id, norm_src_key):
             self._assert_session_not_erased_or_revoked(session_id, tenant_id, scope_id, gen)
             drow, doc, _ = self._preview._load_authorized_descriptor(
                 tenant_id=tenant_id,
@@ -1696,21 +2216,68 @@ class OfficeEngineSessionManager:
                 descriptor_id=str(srow['descriptor_id']),
                 action='edit_in_place',
             )
+            coord_id, _ = self.reserve_source_write(
+                tenant_id=tenant_id,
+                source_key=norm_src_key,
+                scope_id=scope_id,
+                writer_kind='onlyoffice_callback',
+                owner_id=session_id,
+                expected_version_token=str(doc['representation']['version_token']),
+            )
+            dispatched = False
+
+            def _on_dispatch() -> None:
+                nonlocal dispatched
+                self.mark_source_write_dispatching(
+                    tenant_id=tenant_id,
+                    source_key=norm_src_key,
+                    coord_id=coord_id,
+                )
+                dispatched = True
+
+            def _on_outcome(final_state: str, target_ver: str, err_msg: str) -> None:
+                self.finalize_source_write(
+                    tenant_id=tenant_id,
+                    source_key=norm_src_key,
+                    coord_id=coord_id,
+                    state=final_state,
+                    target_version_token=target_ver,
+                    last_error=err_msg,
+                )
+
             ver_tag = hashlib.sha256(str(doc['representation']['version_token']).encode('utf-8')).hexdigest()[:12]
             bytes_tag = hashlib.sha256(raw_bytes).hexdigest()[:16]
-            res = self._preview.commit_office_binary_write(
-                tenant_id=tenant_id,
-                principal_id=principal_id,
-                descriptor_id=str(drow['descriptor_id']),
-                raw_bytes=raw_bytes,
-                save_mode='in_place_overwrite',
-                expected_version_token=str(doc['representation']['version_token']),
-                idempotency_key=f'onlyoffice_cb_{session_id}_{ver_tag}_{bytes_tag}',
-                pre_commit_fence=lambda: self._assert_session_not_erased_or_revoked(session_id, tenant_id, scope_id, gen),
-            )
+            try:
+                res = self._preview.commit_office_binary_write(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    descriptor_id=str(drow['descriptor_id']),
+                    raw_bytes=raw_bytes,
+                    save_mode='in_place_overwrite',
+                    expected_version_token=str(doc['representation']['version_token']),
+                    idempotency_key=f'onlyoffice_cb_{session_id}_{ver_tag}_{bytes_tag}',
+                    pre_commit_fence=lambda: self._assert_session_not_erased_or_revoked(session_id, tenant_id, scope_id, gen),
+                    on_storage_dispatch=_on_dispatch,
+                    on_storage_outcome=_on_outcome,
+                )
+            except BaseException as exc:
+                if not dispatched:
+                    self.finalize_source_write(
+                        tenant_id=tenant_id,
+                        source_key=norm_src_key,
+                        coord_id=coord_id,
+                        state='definitively_failed',
+                        last_error=str(exc)[:160],
+                    )
+                raise
             if res.get('descriptor_id'):
                 with self._lock:
                     with self._db:
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [('office_session', (tenant_id, session_id))],
+                            is_pg=self._is_pg,
+                        )
                         self._db.execute(
                             'UPDATE preview_office_sessions SET descriptor_id = ? WHERE session_id = ? AND revoked = 0',
                             (str(res['descriptor_id']), session_id),

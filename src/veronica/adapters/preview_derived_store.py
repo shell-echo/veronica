@@ -36,6 +36,7 @@ import time
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Protocol, Tuple
 from uuid import uuid4
 
+from veronica.adapters.preview_postgres_store import acquire_preview_advisory_locks
 from veronica.preview_contract import (
     PreviewJob,
 )
@@ -191,6 +192,14 @@ class SessionGenerationKeyStore:
         self._lock = lock if lock is not None else threading.RLock()
         self._is_pg = pg_conn is not None
         self._closed = False
+        self._last_wal_checkpoint: Dict[str, Any] = {
+            'attempted': False,
+            'busy': -1,
+            'log_frames': -1,
+            'checkpointed_frames': -1,
+            'clean': False,
+        }
+        self._physical_irreversibility_attested = False
         if pg_conn is not None:
             self._conn: Any = pg_conn
         else:
@@ -283,6 +292,7 @@ class SessionGenerationKeyStore:
                 return int(row['current_generation'])
             now = time.time()
             with self._conn:
+                acquire_preview_advisory_locks(self._conn, [('scope', (tenant_id, scope_id))], is_pg=self._is_pg)
                 self._conn.execute(
                     """
                     INSERT INTO session_generations
@@ -332,8 +342,11 @@ class SessionGenerationKeyStore:
                 return bytes(row['key_material'])
             raw_key = os.urandom(32)
             now = time.time()
-            self._conn.execute('BEGIN IMMEDIATE')
+            already_in_tx = bool(getattr(self._conn, 'in_transaction', False))
+            if not already_in_tx:
+                self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(self._conn, [('scope', (tenant_id, scope_id))], is_pg=self._is_pg)
                 if self.is_erased(tenant_id, scope_id, generation):
                     raise PermissionError('session-generation-erased')
                 self._conn.execute(
@@ -358,9 +371,11 @@ class SessionGenerationKeyStore:
                     'SELECT key_material, destroyed FROM generation_keys WHERE tenant_id = ? AND scope_id = ? AND generation = ?',
                     (tenant_id, scope_id, generation),
                 ).fetchone()
-                self._conn.commit()
+                if not already_in_tx:
+                    self._conn.commit()
             except BaseException:
-                self._conn.rollback()
+                if not already_in_tx and getattr(self._conn, 'in_transaction', False):
+                    self._conn.rollback()
                 raise
             if final_row is None or int(final_row['destroyed']) == 1 or not final_row['key_material']:
                 raise PermissionError('session-generation-key-destroyed')
@@ -379,6 +394,51 @@ class SessionGenerationKeyStore:
         key = self._get_or_create_key(tenant_id, scope_id, generation)
         return self._envelope.unseal(key, aad=aad, ciphertext=ciphertext)
 
+    def _checkpoint_sqlite_key_wal(self) -> Dict[str, Any]:
+        """Run `PRAGMA wal_checkpoint(TRUNCATE)` on SQLite `keys.sqlite` and record busy status (P1-14)."""
+        if self._is_pg:
+            return {
+                'attempted': False,
+                'busy': -1,
+                'log_frames': -1,
+                'checkpointed_frames': -1,
+                'clean': False,
+            }
+        try:
+            with self._lock:
+                row = self._conn.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()
+                if row is None:
+                    res = {
+                        'attempted': True,
+                        'busy': 1,
+                        'log_frames': -1,
+                        'checkpointed_frames': -1,
+                        'clean': False,
+                    }
+                else:
+                    busy = int(row[0])
+                    log_frames = int(row[1])
+                    ckpt_frames = int(row[2])
+                    res = {
+                        'attempted': True,
+                        'busy': busy,
+                        'log_frames': log_frames,
+                        'checkpointed_frames': ckpt_frames,
+                        'clean': (busy == 0 and log_frames >= 0 and ckpt_frames >= log_frames),
+                    }
+                self._last_wal_checkpoint = res
+                return dict(res)
+        except Exception:
+            res = {
+                'attempted': True,
+                'busy': 1,
+                'log_frames': -1,
+                'checkpointed_frames': -1,
+                'clean': False,
+            }
+            self._last_wal_checkpoint = res
+            return dict(res)
+
     def erase_scope(self, tenant_id: str, scope_id: str, *, reason: str = 'bp03r2-erasure') -> Dict[str, Any]:
         """Atomically block access, destroy generation keys, advance generation, and schedule/run physical cleanup."""
         now = time.time()
@@ -388,12 +448,11 @@ class SessionGenerationKeyStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
-                if self._is_pg:
-                    # P0-1 & P1-4: Acquire unified scope advisory lock in identical order (`self._lock` -> PG advisory lock)
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 row = self._conn.execute(
                     'SELECT current_generation, erased_below_generation FROM session_generations WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),
@@ -438,6 +497,9 @@ class SessionGenerationKeyStore:
                 self._conn.rollback()
                 raise
 
+        # P1-14: Truncate SQLite WAL on keys.sqlite and verify busy == 0
+        self._checkpoint_sqlite_key_wal()
+
         # Attempt immediate physical cleanup; failures persist as retryable `cleanup_pending`
         self._execute_obligation(obligation_id, tenant_id, scope_id, cur_gen)
         return self.erasure_status(tenant_id, scope_id)
@@ -451,8 +513,15 @@ class SessionGenerationKeyStore:
                 # NEW-P0-03: Never falsely mark verified_erased when no physical cleanup hooks are registered
                 raise RuntimeError('erasure-cleanup-hooks-unregistered')
             self._run_cleanup_hooks(tenant_id, scope_id, erased_gen)
+            if not self._is_pg:
+                self._checkpoint_sqlite_key_wal()
             with self._lock:
                 with self._conn:
+                    acquire_preview_advisory_locks(
+                        self._conn,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=self._is_pg,
+                    )
                     self._conn.execute(
                         """
                         UPDATE erasure_obligations
@@ -475,6 +544,11 @@ class SessionGenerationKeyStore:
             err_msg = str(exc)[:200]
             with self._lock:
                 with self._conn:
+                    acquire_preview_advisory_locks(
+                        self._conn,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=self._is_pg,
+                    )
                     self._conn.execute(
                         """
                         UPDATE erasure_obligations
@@ -530,6 +604,11 @@ class SessionGenerationKeyStore:
                 ob_id = f'eob_replay_{uuid4().hex}'
                 with self._lock:
                     with self._conn:
+                        acquire_preview_advisory_locks(
+                            self._conn,
+                            [('scope', (tid, sid))],
+                            is_pg=self._is_pg,
+                        )
                         self._conn.execute(
                             """
                             INSERT INTO erasure_obligations
@@ -552,15 +631,34 @@ class SessionGenerationKeyStore:
 
     def erasure_status(self, tenant_id: str, scope_id: str) -> Dict[str, Any]:
         with self._lock:
-            row = self._conn.execute(
-                'SELECT * FROM session_generations WHERE tenant_id = ? AND scope_id = ?',
-                (tenant_id, scope_id),
-            ).fetchone()
-            obs = self._conn.execute(
-                'SELECT obligation_id, erased_generation, state, attempts, last_error, reason, updated_at '
-                'FROM erasure_obligations WHERE tenant_id = ? AND scope_id = ? ORDER BY created_at DESC LIMIT 20',
-                (tenant_id, scope_id),
-            ).fetchall()
+            # P2-09 & P1-14: Read session_generations, true COUNT(*) pending_obligations,
+            # key destruction state, and recent obligations in the SAME snapshot.
+            with self._conn:
+                row = self._conn.execute(
+                    'SELECT * FROM session_generations WHERE tenant_id = ? AND scope_id = ?',
+                    (tenant_id, scope_id),
+                ).fetchone()
+                pending_cnt = int(
+                    self._conn.execute(
+                        "SELECT COUNT(*) FROM erasure_obligations WHERE tenant_id = ? AND scope_id = ? AND state != 'verified_erased'",
+                        (tenant_id, scope_id),
+                    ).fetchone()[0]
+                )
+                obs = self._conn.execute(
+                    'SELECT obligation_id, erased_generation, state, attempts, last_error, reason, updated_at '
+                    'FROM erasure_obligations WHERE tenant_id = ? AND scope_id = ? ORDER BY created_at DESC LIMIT 20',
+                    (tenant_id, scope_id),
+                ).fetchall()
+                erased_below = int(row['erased_below_generation']) if row is not None else 0
+                undestroyed_keys = 0
+                if erased_below > 0:
+                    undestroyed_keys = int(
+                        self._conn.execute(
+                            'SELECT COUNT(*) FROM generation_keys WHERE tenant_id = ? AND scope_id = ? AND generation <= ? AND (destroyed = 0 OR key_material IS NOT NULL)',
+                            (tenant_id, scope_id, erased_below),
+                        ).fetchone()[0]
+                    )
+            ckpt = dict(self._last_wal_checkpoint)
             if row is None:
                 return {
                     'tenant_id': tenant_id,
@@ -571,19 +669,53 @@ class SessionGenerationKeyStore:
                     'access_blocked': False,
                     'cleanup_pending': False,
                     'verified_erased': False,
+                    'pending_obligations': 0,
+                    'logical_key_destroyed': False,
+                    'physical_irreversibility_verified': False,
+                    'physical_irreversibility_reason': 'not-erased',
+                    'deletion_completion_decision': 'incomplete',
+                    'key_wal_checkpoint': ckpt,
                     'obligations': [],
                 }
             st = str(row['erasure_state'])
-            pending_cnt = sum(1 for o in obs if o['state'] != 'verified_erased')
+            logical_key_destroyed = bool(erased_below > 0 and undestroyed_keys == 0)
+            verified_erased = bool(erased_below > 0 and pending_cnt == 0 and st == 'verified_erased')
+            # P1-14: Per Blueprint DECISIONS.md, logical key destruction + hook cleanup NEVER
+            # falsely fabricates physical irreversibility across WAL/MVCC/unattested backups.
+            if not logical_key_destroyed:
+                phys_verified = False
+                phys_reason = 'logical-key-not-destroyed'
+            elif not verified_erased:
+                phys_verified = False
+                phys_reason = 'cleanup-obligations-pending'
+            elif self._is_pg:
+                phys_verified = False
+                phys_reason = 'postgres-mvcc-wal-physical-irreversibility-unverified'
+            elif not ckpt.get('clean', False):
+                phys_verified = False
+                phys_reason = 'sqlite-wal-checkpoint-busy-or-incomplete'
+            elif not self._physical_irreversibility_attested:
+                phys_verified = False
+                phys_reason = 'sqlite-wal-checkpoint-truncated-backup-unattested'
+            else:
+                phys_verified = True
+                phys_reason = 'verified'
+
             return {
                 'tenant_id': tenant_id,
                 'scope_id': scope_id,
                 'current_generation': int(row['current_generation']),
-                'erased_below_generation': int(row['erased_below_generation']),
+                'erased_below_generation': erased_below,
                 'state': st,
-                'access_blocked': int(row['erased_below_generation']) > 0,
+                'access_blocked': erased_below > 0,
                 'cleanup_pending': pending_cnt > 0 or st == 'cleanup_pending',
-                'verified_erased': int(row['erased_below_generation']) > 0 and pending_cnt == 0 and st == 'verified_erased',
+                'verified_erased': verified_erased,
+                'pending_obligations': pending_cnt,
+                'logical_key_destroyed': logical_key_destroyed,
+                'physical_irreversibility_verified': phys_verified,
+                'physical_irreversibility_reason': phys_reason,
+                'deletion_completion_decision': 'completed' if phys_verified else 'incomplete',
+                'key_wal_checkpoint': ckpt,
                 'last_reason': row['last_reason'],
                 'updated_at': float(row['updated_at']),
                 'obligations': [dict(o) for o in obs],
@@ -616,6 +748,14 @@ class EncryptedChunkedDerivedStore:
         self._lock = lock if lock is not None else threading.RLock()
         self._is_pg = pg_conn is not None
         self._closed = False
+        self._last_wal_checkpoint: Dict[str, Any] = {
+            'attempted': False,
+            'busy': -1,
+            'log_frames': -1,
+            'checkpointed_frames': -1,
+            'clean': False,
+        }
+        self._physical_irreversibility_attested = False
         if pg_conn is not None:
             self._conn: Any = pg_conn
         else:
@@ -956,14 +1096,14 @@ class EncryptedChunkedDerivedStore:
                 plaintext=json.dumps(manifest_doc, sort_keys=True, separators=(',', ':')).encode('utf-8'),
             )
 
-            # Atomic cross-replica generation fence before committing object metadata (P1-05)
+            # Atomic cross-replica generation fence before committing object metadata (P1-02/P1-05)
             with self._lock:
                 with self._conn:
-                    if self._is_pg:
-                        self._conn.execute(
-                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                            (f'veronica:scope:{tenant_id}:{scope_id}',),
-                        )
+                    acquire_preview_advisory_locks(
+                        self._conn,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=self._is_pg,
+                    )
                     if self._key_store.is_erased(tenant_id, scope_id, generation):
                         raise PermissionError('session-generation-erased')
                     self._conn.execute(
@@ -1283,11 +1423,11 @@ class EncryptedChunkedDerivedStore:
         )
         with self._lock:
             with self._conn:
-                if self._is_pg:
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 if self._key_store.is_erased(tenant_id, scope_id, generation):
                     return False
                 if current_version_check is not None and not current_version_check():
@@ -1410,11 +1550,11 @@ class EncryptedChunkedDerivedStore:
             pending_won = False
             with self._lock:
                 with self._conn:
-                    if self._is_pg:
-                        self._conn.execute(
-                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                            (f'veronica:scope:{tenant_id}:{scope_id}',),
-                        )
+                    acquire_preview_advisory_locks(
+                        self._conn,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=self._is_pg,
+                    )
                     if self._key_store.is_erased(tenant_id, scope_id, generation):
                         return False
                     if current_version_check is not None and not current_version_check():
@@ -1540,6 +1680,7 @@ class EncryptedChunkedDerivedStore:
             except OSError:
                 with self._lock:
                     with self._conn:
+                        acquire_preview_advisory_locks(self._conn, [('scope', (tenant_id, scope_id))], is_pg=self._is_pg)
                         self._conn.execute(
                             'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
                             (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
@@ -1551,6 +1692,7 @@ class EncryptedChunkedDerivedStore:
         except PermissionError:
             with self._lock:
                 with self._conn:
+                    acquire_preview_advisory_locks(self._conn, [('scope', (tenant_id, scope_id))], is_pg=self._is_pg)
                     self._conn.execute(
                         'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
                         (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
@@ -1559,6 +1701,7 @@ class EncryptedChunkedDerivedStore:
         if len(plain) != int(row['byte_length']) or hashlib.sha256(plain).hexdigest() != str(row['sha256']):
             with self._lock:
                 with self._conn:
+                    acquire_preview_advisory_locks(self._conn, [('scope', (tenant_id, scope_id))], is_pg=self._is_pg)
                     self._conn.execute(
                         'UPDATE derived_pages SET invalidated = 1 WHERE cache_key = ? AND page_num = ? AND variant = ? AND tenant_id = ? AND scope_id = ? AND generation = ?',
                         (cache_key, int(page_num), variant, tenant_id, scope_id, generation),
@@ -1624,11 +1767,11 @@ class EncryptedChunkedDerivedStore:
         now = time.time()
         with self._lock:
             with self._conn:
-                if self._is_pg:
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 if self._key_store.is_erased(tenant_id, scope_id, generation):
                     return False
                 if current_epoch_check is not None and not current_epoch_check():
@@ -1794,11 +1937,11 @@ class EncryptedChunkedDerivedStore:
     def purge_ingest_cache_for_source(self, *, tenant_id: str, scope_id: str, source_key: str) -> int:
         with self._lock:
             with self._conn:
-                if self._is_pg:
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 cur = self._conn.execute(
                     'DELETE FROM source_ingest_cache WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
@@ -1809,6 +1952,11 @@ class EncryptedChunkedDerivedStore:
         """Roll back and physically remove a single newly ingested object without disturbing prior versions (P1-09)."""
         with self._lock:
             with self._conn:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 self._conn.execute(
                     'DELETE FROM chunked_manifest_pages WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND object_id = ?',
                     (tenant_id, scope_id, generation, object_id),
@@ -1823,12 +1971,11 @@ class EncryptedChunkedDerivedStore:
     def invalidate_scope_source(self, *, tenant_id: str, scope_id: str, source_key: str) -> int:
         with self._lock:
             with self._conn:
-                if self._is_pg:
-                    # Use the exact same single-bigint scope lock space as put_derived_payload/put_derived_page/purge (P1-05)
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 c1 = self._conn.execute(
                     'UPDATE chunked_objects SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
@@ -1865,11 +2012,11 @@ class EncryptedChunkedDerivedStore:
                 if sdir.exists():
                     shutil.rmtree(sdir)
             with self._conn:
-                if self._is_pg:
-                    self._conn.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 self._conn.execute(
                     'DELETE FROM chunked_manifest_pages WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
                     (tenant_id, scope_id, erased_generation),
@@ -1914,6 +2061,10 @@ class EncryptedChunkedDerivedStore:
     ) -> PreviewJob:
         with self._lock:
             with self._conn:
+                locks: List[Tuple[str, Tuple[Any, ...]]] = [('job', (tenant_id, job.job_id))]
+                if scope_id:
+                    locks.append(('scope', (tenant_id, scope_id)))
+                acquire_preview_advisory_locks(self._conn, locks, is_pg=self._is_pg)
                 self._conn.execute(
                     """
                     INSERT INTO preview_jobs (
@@ -2012,6 +2163,11 @@ class EncryptedChunkedDerivedStore:
         with self._lock:
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('job', (tenant_id, job_id))],
+                    is_pg=self._is_pg,
+                )
                 row = self._conn.execute(
                     'SELECT state, lease_until FROM preview_jobs WHERE tenant_id = ? AND job_id = ?',
                     (tenant_id, job_id),
@@ -2058,6 +2214,11 @@ class EncryptedChunkedDerivedStore:
         job_ids = self.active_job_ids_for_scope(tenant_id, scope_id, source_key=source_key)
         with self._lock:
             with self._conn:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 self._conn.execute(
                     """
                     UPDATE preview_jobs SET state = 'cancelled', error_code = 'source-updated', updated_at = ?
@@ -2071,6 +2232,11 @@ class EncryptedChunkedDerivedStore:
         job_ids = self.active_job_ids_for_scope(tenant_id, scope_id)
         with self._lock:
             with self._conn:
+                acquire_preview_advisory_locks(
+                    self._conn,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=self._is_pg,
+                )
                 self._conn.execute(
                     """
                     UPDATE preview_jobs SET state = 'revoked', error_code = ?, updated_at = ?

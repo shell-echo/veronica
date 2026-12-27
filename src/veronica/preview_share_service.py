@@ -30,6 +30,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 from uuid import uuid4
 
+from veronica.adapters.preview_postgres_store import acquire_preview_advisory_locks
+from veronica.adapters.watermark_rasterizer import RASTERIZABLE_IMAGE_MIMES
 from veronica.preview_contract import (
     CURRENT_PREVIEW_SCHEMA_VERSION,
     HARD_MAX_INLINE_BYTES,
@@ -227,6 +229,7 @@ class PreviewShareService:
         # P2-01: Share PreviewService's RLock because both services share the same SQLite/PG handle
         self._lock = preview_service._lock
         self._db = preview_service._db
+        self._is_pg = preview_service._pg_conn is not None
         self._visitor_passcode_lock = threading.Lock()
         self._visitor_passcode_state: Dict[Tuple[str, str], Tuple[int, float]] = {}
         self._audit_salt = self._resolve_audit_salt(audit_salt)
@@ -295,6 +298,11 @@ class PreviewShareService:
         share_id = scope_id[len('share:'):]
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 self._db.execute(
                     'DELETE FROM preview_share_access_logs WHERE tenant_id = ? AND (share_id = ? OR (share_scope_id = ? AND generation <= ?))',
                     (tenant_id, share_id, scope_id, int(erased_generation)),
@@ -480,6 +488,11 @@ class PreviewShareService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('share', (tenant_id, share_id)), ('share_quota', (tenant_id,))],
+                    is_pg=self._is_pg,
+                )
                 active_cnt = int(
                     self._db.execute(
                         "SELECT COUNT(*) FROM preview_share_grants WHERE tenant_id = ? AND state IN ('active', 'creating') AND expires_at > ?",
@@ -643,17 +656,24 @@ class PreviewShareService:
                     elif scan_outcome != 'failed' and fmt in OFFICE_FORMATS and item_byte_len > full_inspect_cap:
                         import tempfile as _stf
                         from pathlib import Path as _Path
-                        with _stf.TemporaryDirectory(prefix='veronica_share_zipchk_') as ztmp:
-                            tmp_zip = _Path(ztmp) / f'pkg.{fmt}'
-                            self._preview.derived.stream_verified_to_file(
-                                tenant_id=tenant_id,
-                                scope_id=share_scope,
-                                generation=share_gen,
-                                object_id=chunk_object_id,
-                                dest_path=tmp_zip,
-                                max_bytes=policy.max_file_bytes,
-                            )
-                            real_fmt, real_mime, zip_err = inspect_zip_office_file(tmp_zip)
+                        with self._preview._track_plaintext_work(
+                            tenant_id=tenant_id,
+                            scope_id=share_scope,
+                            generation=share_gen,
+                            kind='share_zipchk',
+                        ) as _share_work:
+                            with _stf.TemporaryDirectory(prefix='veronica_share_zipchk_') as ztmp:
+                                _share_work['register_temp_dir'](_Path(ztmp))
+                                tmp_zip = _Path(ztmp) / f'pkg.{fmt}'
+                                self._preview.derived.stream_verified_to_file(
+                                    tenant_id=tenant_id,
+                                    scope_id=share_scope,
+                                    generation=share_gen,
+                                    object_id=chunk_object_id,
+                                    dest_path=tmp_zip,
+                                    max_bytes=policy.max_file_bytes,
+                                )
+                                real_fmt, real_mime, zip_err = inspect_zip_office_file(tmp_zip)
                         if zip_err is not None:
                             scan_outcome = 'failed'
                             scan_reason = zip_err
@@ -819,18 +839,34 @@ class PreviewShareService:
                         auth_projection=f'share:{req.visibility}:dl:{int(effective_download_grant)}',
                     )
                     try:
-                        conv_res = self._preview.worker.probe_and_convert(
-                            tenant_id=tenant_id,
-                            session_id=share_scope,
-                            job_id='psjob_' + uuid4().hex,
-                            attempt=1,
-                            source_version=snapshot.version_token,
-                            policy_version=policy_ver,
-                            filename=snapshot.filename,
-                            data=raw,
-                            detected_format=fmt,
-                            max_pages=worker_max_pages,
-                        )
+                        from veronica.preview_worker_service import RemotePreviewWorkerClient as _RemoteClientInline
+                        if isinstance(self._preview.worker, _RemoteClientInline):
+                            conv_res = self._preview.worker.probe_and_convert(
+                                tenant_id=tenant_id,
+                                session_id=share_scope,
+                                job_id='psjob_' + uuid4().hex,
+                                attempt=1,
+                                source_version=snapshot.version_token,
+                                policy_version=policy_ver,
+                                filename=snapshot.filename,
+                                data=raw,
+                                detected_format=fmt,
+                                max_pages=worker_max_pages,
+                                session_generation=share_gen,
+                            )
+                        else:
+                            conv_res = self._preview.worker.probe_and_convert(
+                                tenant_id=tenant_id,
+                                session_id=share_scope,
+                                job_id='psjob_' + uuid4().hex,
+                                attempt=1,
+                                source_version=snapshot.version_token,
+                                policy_version=policy_ver,
+                                filename=snapshot.filename,
+                                data=raw,
+                                detected_format=fmt,
+                                max_pages=worker_max_pages,
+                            )
                     except Exception as exc:
                         conv_res = {'ok': False, 'error': str(exc)[:120]}
                     if conv_res.get('ok'):
@@ -883,25 +919,33 @@ class PreviewShareService:
                         policy_version=policy_ver,
                         auth_projection=f'share:{req.visibility}:dl:{int(effective_download_grant)}',
                     )
-                    with _tf.TemporaryDirectory(prefix='veronica_sh_probe_') as ptmp:
-                        tmp_src = _Path(ptmp) / f'input.{fmt}'
-                        self._preview.derived.stream_verified_to_file(
-                            tenant_id=tenant_id, scope_id=share_scope, generation=share_gen,
-                            object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
-                        )
-                        try:
-                            if isinstance(self._preview.worker, _RemoteClient):
-                                probe_res = self._preview.worker.probe_file(
-                                    tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1, policy_version=policy_ver,
-                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=item_sha256,
-                                )
-                            else:
-                                probe_res = self._preview.worker.probe_file(
-                                    tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1,
-                                    filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
-                                )
-                        except Exception as exc:
-                            probe_res = {'ok': False, 'error': str(exc)[:120]}
+                    with self._preview._track_plaintext_work(
+                        tenant_id=tenant_id,
+                        scope_id=share_scope,
+                        generation=share_gen,
+                        kind='share_probe',
+                    ) as _share_probe_work:
+                        with _tf.TemporaryDirectory(prefix='veronica_sh_probe_') as ptmp:
+                            _share_probe_work['register_temp_dir'](_Path(ptmp))
+                            tmp_src = _Path(ptmp) / f'input.{fmt}'
+                            self._preview.derived.stream_verified_to_file(
+                                tenant_id=tenant_id, scope_id=share_scope, generation=share_gen,
+                                object_id=chunk_object_id, dest_path=tmp_src, max_bytes=policy.max_file_bytes,
+                            )
+                            try:
+                                if isinstance(self._preview.worker, _RemoteClient):
+                                    probe_res = self._preview.worker.probe_file(
+                                        tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1, policy_version=policy_ver,
+                                        filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=item_sha256,
+                                        scope_id=share_scope, session_generation=share_gen,
+                                    )
+                                else:
+                                    probe_res = self._preview.worker.probe_file(
+                                        tenant_id=tenant_id, job_id='psjob_' + uuid4().hex, attempt=1,
+                                        filename=snapshot.filename, file_path=tmp_src, detected_format=fmt,
+                                    )
+                            except Exception as exc:
+                                probe_res = {'ok': False, 'error': str(exc)[:120]}
                     if probe_res.get('ok'):
                         if fmt == 'pdf' and int(probe_res.get('page_count') or 0) > 0:
                             page_count = min(int(probe_res['page_count']), int(policy.max_pages), HARD_MAX_PAGES)
@@ -1156,6 +1200,11 @@ class PreviewShareService:
             with self._lock:
                 self._db.execute('BEGIN IMMEDIATE')
                 try:
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('scope', (tenant_id, share_scope)), ('share', (tenant_id, share_id))],
+                        is_pg=self._is_pg,
+                    )
                     # Atomically activate the reserved `creating` row; if concurrent session erasure
                     # already transitioned it to `cascaded_revoked`, abort activation cleanly.
                     cur_act = self._db.execute(
@@ -1231,6 +1280,11 @@ class PreviewShareService:
             try:
                 with self._lock:
                     with self._db:
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [('share', (tenant_id, share_id))],
+                            is_pg=self._is_pg,
+                        )
                         self._db.execute(
                             """
                             UPDATE preview_share_grants
@@ -1402,6 +1456,11 @@ class PreviewShareService:
             if not cascaded and not is_admin and str(row['created_by']) != actor_principal_id:
                 raise PreviewForbiddenError('share-owner-or-admin-required')
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, f'share:{share_id}')), ('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 # P1-12: Scrub plaintext metadata (title, description, invitees, passcode hashes, filenames)
                 # and purge all identifiable access logs & leases immediately on revocation.
                 self._db.execute(
@@ -1522,6 +1581,11 @@ class PreviewShareService:
         now = time.time()
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 self._db.execute(
                     """
                     INSERT INTO preview_share_erased_counters (
@@ -1576,6 +1640,11 @@ class PreviewShareService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, share_scope)), ('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 grow = self._db.execute(
                     'SELECT state, session_id FROM preview_share_grants WHERE tenant_id = ? AND share_id = ?',
                     (tenant_id, share_id),
@@ -2014,6 +2083,11 @@ class PreviewShareService:
         if now >= float(row['expires_at']):
             with self._lock:
                 with self._db:
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('share', (tenant_id, share_id))],
+                        is_pg=self._is_pg,
+                    )
                     self._db.execute(
                         "UPDATE preview_share_grants SET state = 'expired' WHERE share_id = ? AND state = 'active'",
                         (share_id,),
@@ -2267,6 +2341,11 @@ class PreviewShareService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 cur_row = self._db.execute(
                     'SELECT passcode_failures, passcode_locked_until FROM preview_share_grants WHERE share_id = ?',
                     (share_id,),
@@ -2436,6 +2515,11 @@ class PreviewShareService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('share', (tenant_id, share_id))],
+                    is_pg=self._is_pg,
+                )
                 cur = self._db.execute(
                     """
                     UPDATE preview_share_grants
@@ -2802,6 +2886,110 @@ class PreviewShareService:
         mime_type = str(rep['mime_type'])
         filename = str(doc['filename'])
 
+        # P1-15: Server-side raster watermark for shared raster image stream/download exits (per-visitor cache isolated)
+        live_pol_wm, _, _, _, _ = self._preview.governance.resolve_effective_policy(
+            tenant_id, app_id=grant_row['app_id']
+        )
+        if (
+            live_pol_wm.watermark.enabled
+            and live_pol_wm.watermark.apply_to_share
+            and live_pol_wm.watermark.mode == 'server_rasterized'
+            and mime_type.strip().lower().split(';', 1)[0] in RASTERIZABLE_IMAGE_MIMES
+            and total_size > 0
+            and total_size <= 32 * 1024 * 1024
+        ):
+            ip_hash_wm = self._hash_client_ip(tenant_id, share_id, client_ip)
+            raw_img = b''.join(
+                self._preview.derived.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=share_scope,
+                    generation=gen,
+                    object_id=obj_id,
+                    start=0,
+                    end=total_size - 1,
+                )
+            )
+            wm_mime, wm_bytes, wm_etag, wm_mode = self._preview._apply_server_watermark_if_needed(
+                policy=live_pol_wm,
+                surface='share',
+                tenant_id=tenant_id,
+                scope_id=share_scope,
+                generation=gen,
+                viewer_principal_id=visitor_principal_id,
+                viewer_identity=f'share:{share_id}:{visitor_principal_id or ip_hash_wm}',
+                mime_type=mime_type,
+                data=raw_img,
+                etag=etag,
+                share_id=share_id,
+                client_ip_hash=ip_hash_wm,
+            )
+            if if_match is not None and str(if_match).strip() and not _if_match_satisfies(if_match, wm_etag):
+                raise PreviewPreconditionFailedError('preview-if-match-failed', status_code=412)
+            if if_none_match is not None and str(if_none_match).strip() and _if_none_match_matches(if_none_match, wm_etag):
+                return PreparedRangeStream(
+                    status_code=304,
+                    headers=(
+                        ('etag', wm_etag),
+                        ('cache-control', 'private, no-store'),
+                        ('vary', 'Authorization, Cookie'),
+                        ('x-veronica-watermark-mode', wm_mode),
+                        ('x-content-type-options', 'nosniff'),
+                    ),
+                    chunks=None,
+                    head_only=True,
+                )
+            wm_headers: List[Tuple[str, str]] = [
+                ('content-type', 'application/octet-stream' if download else wm_mime),
+                ('accept-ranges', 'bytes'),
+                ('etag', wm_etag),
+                ('cache-control', 'private, no-store'),
+                ('vary', 'Authorization, Cookie'),
+                ('x-veronica-watermark-mode', wm_mode),
+                ('x-content-type-options', 'nosniff'),
+                ('cross-origin-resource-policy', 'same-origin'),
+                ('referrer-policy', 'no-referrer'),
+                ('x-robots-tag', 'noindex, nofollow'),
+            ]
+            if download:
+                quoted_name = urlparse.quote(filename, safe='')
+                wm_headers.append(('content-disposition', f"attachment; filename*=UTF-8''{quoted_name}"))
+            else:
+                wm_headers.append(('content-disposition', 'inline'))
+            if m == 'HEAD':
+                wm_headers.append(('content-length', str(len(wm_bytes))))
+                return PreparedRangeStream(status_code=200, headers=tuple(wm_headers), chunks=None, head_only=True)
+            kind_w, r_s, r_e = parse_http_byte_range(range_header, len(wm_bytes), if_range=if_range, etag=wm_etag)
+            if kind_w == 'unsatisfiable':
+                return PreparedRangeStream(
+                    status_code=416,
+                    headers=(('content-range', f'bytes */{len(wm_bytes)}'), ('content-length', '0'), ('etag', wm_etag)),
+                    chunks=iter(()),
+                    head_only=False,
+                )
+            sliced_w = wm_bytes[r_s:r_e + 1] if kind_w == 'partial' else wm_bytes
+            wm_headers.append(('content-length', str(len(sliced_w))))
+            if kind_w == 'partial':
+                wm_headers.append(('content-range', f'bytes {r_s}-{r_e}/{len(wm_bytes)}'))
+            self._record_share_access_event(
+                tenant_id=tenant_id,
+                share_id=share_id,
+                event_kind='download_item' if download else 'view_item',
+                outcome='allowed',
+                reason_code='ok',
+                viewer_principal_id=visitor_principal_id,
+                client_ip=client_ip,
+                user_agent=user_agent,
+                item_id=item_id,
+                bytes_sent=len(sliced_w),
+                skip_if_revoked=True,
+            )
+            return PreparedRangeStream(
+                status_code=206 if kind_w == 'partial' else 200,
+                headers=tuple(wm_headers),
+                chunks=iter((sliced_w,)),
+                head_only=False,
+            )
+
         if if_match is not None and str(if_match).strip():
             if not _if_match_satisfies(if_match, etag):
                 raise PreviewPreconditionFailedError('preview-if-match-failed', status_code=412)
@@ -3104,19 +3292,49 @@ class PreviewShareService:
             payload = json.dumps(body_obj, ensure_ascii=False).encode('utf-8')
             return 'application/json; charset=utf-8', payload, {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': 'text'}
 
+        share_id_pg = str(grant_row['share_id'])
+        live_pol_pg, _, _, _, _ = self._preview.governance.resolve_effective_policy(
+            tenant_id, app_id=grant_row['app_id']
+        )
+        ip_hash_pg = self._hash_client_ip(tenant_id, share_id_pg, client_ip)
+
+        def _maybe_wm_share_page(out_mime: str, out_bytes: bytes, meta: Dict[str, Any]) -> Tuple[str, bytes, Dict[str, Any]]:
+            wm_mime, wm_bytes, wm_etag, wm_mode = self._preview._apply_server_watermark_if_needed(
+                policy=live_pol_pg,
+                surface='share',
+                tenant_id=tenant_id,
+                scope_id=share_scope,
+                generation=gen,
+                viewer_principal_id=visitor_principal_id,
+                viewer_identity=f'share:{share_id_pg}:{visitor_principal_id or ip_hash_pg}',
+                mime_type=out_mime,
+                data=out_bytes,
+                etag=str(meta.get('etag') or desc_row['opaque_etag']),
+                share_id=share_id_pg,
+                client_ip_hash=ip_hash_pg,
+            )
+            out_meta = dict(meta)
+            out_meta['etag'] = wm_etag
+            out_meta['watermark_mode'] = wm_mode
+            return wm_mime, wm_bytes, out_meta
+
         dp = self._preview.derived.get_derived_page(
             cache_key=cache_key, page_num=page_index, variant=variant,
             tenant_id=tenant_id, scope_id=share_scope, generation=gen,
         )
         if dp is not None:
-            return str(dp['mime_type']), bytes(dp['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
+            return _maybe_wm_share_page(
+                str(dp['mime_type']), bytes(dp['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
+            )
         if derived is not None:
             rendered_pages = derived.get('rendered_pages') or []
             if rendered_pages:
                 if page_index < 1 or page_index > len(rendered_pages):
                     raise PreviewNotFoundError('preview-page-out-of-range')
                 pg = rendered_pages[page_index - 1]
-                return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'page': page_index, 'etag': desc_row['opaque_etag']}
+                return _maybe_wm_share_page(
+                    'image/png', base64.b64decode(pg['data_base64'], validate=True), {'page': page_index, 'etag': desc_row['opaque_etag']}
+                )
         pdf_obj_id = doc.get('_render_pdf_object_id') or (derived or {}).get('render_pdf_object_id')
         pdf_sha = doc.get('_render_pdf_sha256') or (derived or {}).get('render_pdf_sha256')
         if isinstance(pdf_obj_id, str) and isinstance(pdf_sha, str) and total_pages > 0 and 1 <= page_index <= total_pages:
@@ -3137,7 +3355,9 @@ class PreviewShareService:
                 variant=variant,
             )
             if rendered is not None:
-                return str(rendered['mime_type']), bytes(rendered['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
+                return _maybe_wm_share_page(
+                    str(rendered['mime_type']), bytes(rendered['data']), {'page': page_index, 'etag': desc_row['opaque_etag'], 'variant': variant}
+                )
         if derived is None:
             raise PreviewNotFoundError('preview-pages-unavailable')
         text_pages = derived.get('text_pages') or []

@@ -1000,6 +1000,9 @@ def sanitize_watermark_text(raw: Any, *, max_len: int = MAX_WATERMARK_TEMPLATE_L
     return collapsed[:max_len]
 
 
+VALID_WATERMARK_MODES: Tuple[str, ...] = ('client_overlay_deterrent', 'server_rasterized')
+
+
 @dataclass(frozen=True)
 class WatermarkPolicyConfig:
     """Policy-controlled dynamic anti-leak watermark settings (backward-compatible defaults)."""
@@ -1008,6 +1011,7 @@ class WatermarkPolicyConfig:
     apply_to_workspace: bool = False
     apply_to_share: bool = True
     enforced: bool = False
+    mode: str = 'client_overlay_deterrent'
     text_template: str = DEFAULT_WATERMARK_TEMPLATE
     opacity: float = 0.14
     angle_deg: int = -28
@@ -1021,6 +1025,7 @@ class WatermarkPolicyConfig:
             'apply_to_workspace': self.apply_to_workspace,
             'apply_to_share': self.apply_to_share,
             'enforced': self.enforced,
+            'mode': self.mode,
             'text_template': self.text_template,
             'opacity': round(float(self.opacity), 3),
             'angle_deg': int(self.angle_deg),
@@ -1053,6 +1058,10 @@ class WatermarkPolicyConfig:
             payload.get('apply_to_share', seed.apply_to_share), 'watermark.apply_to_share'
         )
         enforced = _require_bool(payload.get('enforced', seed.enforced), 'watermark.enforced')
+        raw_mode = payload.get('mode', seed.mode)
+        if not isinstance(raw_mode, str) or raw_mode.strip() not in VALID_WATERMARK_MODES:
+            raise PreviewContractError('preview-watermark-invalid-mode', str(raw_mode))
+        mode = raw_mode.strip()
         raw_tpl = payload.get('text_template', seed.text_template)
         if not isinstance(raw_tpl, str):
             raise PreviewContractError('preview-watermark-invalid-template')
@@ -1082,6 +1091,7 @@ class WatermarkPolicyConfig:
             apply_to_workspace=apply_to_workspace,
             apply_to_share=apply_to_share,
             enforced=enforced,
+            mode=mode,
             text_template=text_template,
             opacity=opacity,
             angle_deg=angle_deg,
@@ -1162,6 +1172,8 @@ def build_dynamic_watermark(
     return {
         'enabled': True,
         'enforced': bool(policy.enforced),
+        'mode': policy.mode,
+        'enforcement_tier': policy.mode,
         'primary_text': primary_text,
         'secondary_text': secondary_text,
         'opacity': round(float(policy.opacity), 3),

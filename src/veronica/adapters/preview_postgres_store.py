@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import re
 import struct
 import threading
@@ -41,7 +42,72 @@ def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
 
 
 _SCHEMA_LOCK_KEYS = _advisory_lock_keys('veronica:preview:pg:schema:v1')
-_WRITE_TX_LOCK_KEYS = _advisory_lock_keys('veronica:preview:pg:write_tx:v1')
+# Legacy global write lock retained ONLY for optional rolling-upgrade dual-lock mode
+# (`dual_lock_mode=True` / `VERONICA_PREVIEW_PG_DUAL_LOCK_MODE=1`). Disabled by default
+# once fine-grained canonical lock domains are active (P1-02).
+_LEGACY_WRITE_TX_LOCK_KEYS = _advisory_lock_keys('veronica:preview:pg:write_tx:v1')
+
+# Canonical PG preview advisory lock domains and strict global total order (P1-02).
+# Any transaction needing multiple locks MUST pass them together to
+# `acquire_preview_advisory_locks()` so locks are ALWAYS acquired in ascending
+# `(domain_rank, k1, k2)` order across every replica and code path.
+PREVIEW_LOCK_DOMAIN_ORDER: Dict[str, int] = {
+    'scope': 10,
+    'source': 20,
+    'share': 30,
+    'share_quota': 35,
+    'idempotency': 40,
+    'job': 50,
+    'office_session': 60,
+    'policy': 70,
+}
+
+
+def preview_advisory_lock_keys(domain: str, *parts: Any) -> Tuple[int, int]:
+    """Derive deterministic two-int32 PG advisory lock keys for a canonical preview domain."""
+    if domain not in PREVIEW_LOCK_DOMAIN_ORDER:
+        raise ValueError(f'preview-unknown-advisory-lock-domain:{domain}')
+    joined = '|'.join(str(p) for p in parts)
+    return _advisory_lock_keys(f'veronica:preview:lock:v2:{domain}:{joined}')
+
+
+def acquire_preview_advisory_locks(
+    db: Any,
+    lock_specs: Sequence[Tuple[str, Sequence[Any]]],
+    *,
+    is_pg: Optional[bool] = None,
+) -> List[Tuple[int, int, int]]:
+    """Acquire PG transaction-scoped advisory locks in canonical total order `(rank, k1, k2)`.
+
+    When `db.dual_lock_mode` is enabled for rolling upgrades alongside older replicas,
+    acquires legacy scope locks (`hashtextextended` + legacy sha256 pair) in fixed order
+    alongside canonical v2 keys so mixed-version replicas never deadlock or race.
+    """
+    pg_active = bool(getattr(db, 'is_postgres', False)) if is_pg is None else bool(is_pg)
+    if not pg_active or not lock_specs:
+        return []
+    dual_mode = bool(getattr(db, 'dual_lock_mode', False))
+    ordered: Dict[Tuple[int, int, int], Tuple[str, Tuple[Any, ...]]] = {}
+    for domain, raw_parts in lock_specs:
+        if domain not in PREVIEW_LOCK_DOMAIN_ORDER:
+            raise ValueError(f'preview-unknown-advisory-lock-domain:{domain}')
+        parts = tuple(raw_parts)
+        k1, k2 = preview_advisory_lock_keys(domain, *parts)
+        rank = PREVIEW_LOCK_DOMAIN_ORDER[domain]
+        ordered[(rank, k1, k2)] = (domain, parts)
+
+    acquired: List[Tuple[int, int, int]] = []
+    for key_tuple in sorted(ordered.keys()):
+        rank, k1, k2 = key_tuple
+        domain, parts = ordered[key_tuple]
+        if dual_mode and domain == 'scope' and len(parts) >= 2:
+            legacy_scope_str = f'veronica:scope:{parts[0]}:{parts[1]}'
+            db.execute('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', (legacy_scope_str,))
+            lk1, lk2 = _advisory_lock_keys(legacy_scope_str)
+            db.execute('SELECT pg_advisory_xact_lock(?, ?)', (lk1, lk2))
+        db.execute('SELECT pg_advisory_xact_lock(?, ?)', (k1, k2))
+        acquired.append(key_tuple)
+    return acquired
 
 _STATUS_ROWCOUNT_RE = re.compile(r'^(?:INSERT\s+\d+|UPDATE|DELETE)\s+(\d+)\Z')
 
@@ -192,14 +258,78 @@ PREVIEW_POSTGRES_SCHEMA_STATEMENTS: Tuple[str, ...] = (
     """,
     """
     CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+        cleanup_id TEXT PRIMARY KEY,
         tenant_id TEXT NOT NULL,
         scope_id TEXT NOT NULL,
         generation INTEGER NOT NULL,
+        replica_incarnation_id TEXT NOT NULL DEFAULT '',
+        pod_uid TEXT NOT NULL DEFAULT '',
+        storage_instance_id TEXT NOT NULL DEFAULT '',
+        rel_path TEXT NOT NULL DEFAULT '',
         temp_path TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        fencing_token BIGINT NOT NULL DEFAULT 0,
+        claimed_by TEXT NOT NULL DEFAULT '',
+        claimed_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT '',
         created_at DOUBLE PRECISION NOT NULL,
-        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+        updated_at DOUBLE PRECISION NOT NULL DEFAULT 0
     )
     """,
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS cleanup_id TEXT",
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS replica_incarnation_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS pod_uid TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS storage_instance_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS rel_path TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'",
+    'ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS fencing_token BIGINT NOT NULL DEFAULT 0',
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS claimed_by TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS claimed_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    "ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS last_error TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE pending_plaintext_cleanup ADD COLUMN IF NOT EXISTS updated_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    "UPDATE pending_plaintext_cleanup SET cleanup_id = 'ptcln_mig_' || md5(tenant_id || ':' || scope_id || ':' || generation::text || ':' || temp_path) WHERE cleanup_id IS NULL",
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_plaintext_cleanup_id_uniq ON pending_plaintext_cleanup (cleanup_id)',
+    'CREATE INDEX IF NOT EXISTS idx_plaintext_cleanup_scope ON pending_plaintext_cleanup (tenant_id, scope_id, generation, status)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_worker_holders (
+        holder_id TEXT PRIMARY KEY,
+        worker_instance_id TEXT NOT NULL,
+        worker_endpoint TEXT NOT NULL DEFAULT '',
+        job_id TEXT NOT NULL,
+        attempt INTEGER NOT NULL,
+        tenant_id TEXT NOT NULL,
+        scope_hash TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        generation INTEGER NOT NULL,
+        stage_id TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_worker_holders_scope ON preview_worker_holders (tenant_id, scope_id, generation, state)',
+    'CREATE INDEX IF NOT EXISTS idx_worker_holders_stage ON preview_worker_holders (stage_id)',
+    """
+    CREATE TABLE IF NOT EXISTS preview_source_write_coords (
+        coord_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        source_key TEXT NOT NULL,
+        scope_id TEXT NOT NULL DEFAULT '',
+        writer_kind TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        lock_id TEXT NOT NULL DEFAULT '',
+        lock_generation BIGINT NOT NULL DEFAULT 0,
+        expected_version_token TEXT NOT NULL DEFAULT '',
+        target_version_token TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL,
+        lease_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_source_write_coords_key ON preview_source_write_coords (tenant_id, source_key, state)',
     """
     CREATE TABLE IF NOT EXISTS chunked_objects (
         object_id TEXT PRIMARY KEY,
@@ -633,11 +763,16 @@ class PostgresPreviewConnection:
         connect_timeout: float = 10.0,
         command_timeout: float = 30.0,
         pool_factory: Optional[Any] = None,
+        dual_lock_mode: Optional[bool] = None,
     ) -> None:
         self._dsn = validate_preview_postgres_dsn(dsn)
         self._connect_timeout = float(connect_timeout)
         self._command_timeout = float(command_timeout)
         self._pool_factory = pool_factory
+        if dual_lock_mode is None:
+            self.dual_lock_mode = os.environ.get('VERONICA_PREVIEW_PG_DUAL_LOCK_MODE', '').strip().lower() in ('1', 'true', 'yes')
+        else:
+            self.dual_lock_mode = bool(dual_lock_mode)
         if pool_factory is None:
             try:
                 import asyncpg  # type: ignore[import-not-found]
@@ -725,6 +860,9 @@ class PostgresPreviewConnection:
 
     async def _begin_async(self, slot: Dict[str, Any], *, immediate: bool) -> None:
         if slot['tx'] is not None:
+            if immediate:
+                # P1-02: Never silently skip locks on nested BEGIN IMMEDIATE inside an active tx
+                raise RuntimeError('preview-postgres-nested-begin-immediate-forbidden')
             return
         pool = self._pool
         conn = await pool.acquire()
@@ -732,11 +870,13 @@ class PostgresPreviewConnection:
         try:
             tx = conn.transaction()
             await tx.start()
-            if immediate:
+            if immediate and self.dual_lock_mode:
+                # Rolling-upgrade dual-lock mode ONLY: acquire legacy global lock first (rank 0)
+                # before fine-grained domain locks to remain deadlock-free with older replicas.
                 await conn.execute(
                     'SELECT pg_advisory_xact_lock($1, $2)',
-                    _WRITE_TX_LOCK_KEYS[0],
-                    _WRITE_TX_LOCK_KEYS[1],
+                    _LEGACY_WRITE_TX_LOCK_KEYS[0],
+                    _LEGACY_WRITE_TX_LOCK_KEYS[1],
                 )
             slot['conn'] = conn
             slot['tx'] = tx
@@ -887,6 +1027,10 @@ class SharedPostgresPreviewProxy:
 
     def __init__(self, conn: PostgresPreviewConnection) -> None:
         self._conn = conn
+
+    @property
+    def dual_lock_mode(self) -> bool:
+        return bool(getattr(self._conn, 'dual_lock_mode', False))
 
     @property
     def in_transaction(self) -> bool:

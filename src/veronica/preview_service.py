@@ -20,12 +20,14 @@ import base64
 import concurrent.futures
 from contextlib import contextmanager
 from dataclasses import dataclass
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import socket
 import sqlite3
 import tempfile
 import threading
@@ -53,6 +55,7 @@ from veronica.adapters.preview_derived_store import (
 from veronica.adapters.preview_postgres_store import (
     PostgresPreviewConnection,
     SharedPostgresPreviewProxy,
+    acquire_preview_advisory_locks,
 )
 from veronica.adapters.sandbox_boundary import (
     MAX_CHUNKED_FILE_WRITE_BYTES as SANDBOX_MAX_EDIT_BYTES,
@@ -66,6 +69,11 @@ from veronica.adapters.storage_backends import (
     StoragePreconditionRequiredError,
 )
 from veronica.adapters.storage_connection_store import PreviewGovernanceStore
+from veronica.adapters.watermark_rasterizer import (
+    RASTERIZABLE_IMAGE_MIMES,
+    ServerWatermarkRasterizer,
+    WatermarkRasterizerError,
+)
 from veronica.computer_replay import parse_http_byte_range
 from veronica.office_ooxml_patch import (
     OfficePatchError,
@@ -273,6 +281,115 @@ def _if_none_match_matches(header_val: str, current_etag: str) -> bool:
     return False
 
 
+class _PreviewWorkerHolderStore:
+    """Durable open-holder registry (`preview_worker_holders`) for P0-02 remote worker BP03R2 erasure."""
+
+    def __init__(self, db: Any, *, lock: threading.RLock, is_pg: bool) -> None:
+        self._db = db
+        self._lock = lock
+        self._is_pg = is_pg
+
+    def record_open_holder(
+        self,
+        *,
+        worker_instance_id: str,
+        worker_endpoint: str,
+        job_id: str,
+        attempt: int,
+        tenant_id: str,
+        scope_hash: str,
+        scope_id: str,
+        generation: int,
+        state: str = 'active',
+        stage_id: str = '',
+    ) -> str:
+        holder_id = 'whld_' + uuid4().hex
+        now = time.time()
+        with self._lock:
+            with self._db:
+                if scope_id:
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=self._is_pg,
+                    )
+                self._db.execute(
+                    """
+                    INSERT INTO preview_worker_holders (
+                        holder_id, worker_instance_id, worker_endpoint, job_id, attempt,
+                        tenant_id, scope_hash, scope_id, generation, stage_id,
+                        state, last_error, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
+                    """,
+                    (
+                        holder_id,
+                        worker_instance_id,
+                        worker_endpoint,
+                        job_id,
+                        int(attempt),
+                        tenant_id,
+                        scope_hash,
+                        scope_id,
+                        int(generation),
+                        stage_id,
+                        state,
+                        now,
+                        now,
+                    ),
+                )
+        return holder_id
+
+    def update_holder_state(
+        self,
+        *,
+        holder_id: str,
+        state: str,
+        stage_id: Optional[str] = None,
+        last_error: str = '',
+    ) -> None:
+        now = time.time()
+        with self._lock:
+            with self._db:
+                if stage_id is not None:
+                    self._db.execute(
+                        """
+                        UPDATE preview_worker_holders
+                        SET state = ?, stage_id = ?, last_error = ?, updated_at = ?
+                        WHERE holder_id = ? AND state != 'worker_cleaned'
+                        """,
+                        (state, stage_id, str(last_error or '')[:200], now, holder_id),
+                    )
+                else:
+                    self._db.execute(
+                        """
+                        UPDATE preview_worker_holders
+                        SET state = ?, last_error = ?, updated_at = ?
+                        WHERE holder_id = ? AND state != 'worker_cleaned'
+                        """,
+                        (state, str(last_error or '')[:200], now, holder_id),
+                    )
+
+    def list_open_holders(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+    ) -> List[Dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute(
+                """
+                SELECT holder_id, worker_instance_id, worker_endpoint, job_id, attempt,
+                       tenant_id, scope_hash, scope_id, generation, stage_id, state
+                FROM preview_worker_holders
+                WHERE tenant_id = ? AND scope_id = ? AND generation <= ?
+                  AND state IN ('active', 'staged', 'unconfirmed')
+                """,
+                (tenant_id, scope_id, int(erased_generation)),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+
 class PreviewService:
     """Authoritative Preview & Edit orchestrator backed by Veronica's narrow ports."""
 
@@ -301,10 +418,42 @@ class PreviewService:
         defer_startup_replay: bool = False,
         max_async_workers: int = 4,
         max_active_async_jobs: int = 16,
+        replica_incarnation_id: Optional[str] = None,
+        pod_uid: Optional[str] = None,
+        storage_instance_id: Optional[str] = None,
+        watermark_rasterizer: Optional[ServerWatermarkRasterizer] = None,
     ) -> None:
         self._owns_pg_conn = False
         self._pg_conn: Optional[Any] = pg_conn
         self._session_erasure_listeners: List[Callable[[str, str, str], None]] = []
+        # P0-01: Per-replica incarnation & storage instance identity for honest cross-replica BP03R2 cleanup
+        self._replica_incarnation_id: str = (
+            str(replica_incarnation_id).strip()
+            if replica_incarnation_id
+            else f'rep_{uuid4().hex}'
+        )
+        self._pod_uid: str = (
+            str(pod_uid).strip()
+            if pod_uid
+            else (
+                os.environ.get('VERONICA_POD_UID', '').strip()
+                or os.environ.get('POD_UID', '').strip()
+                or socket.gethostname()
+            )
+        )
+        self._storage_instance_id: str = (
+            str(storage_instance_id).strip()
+            if storage_instance_id
+            else (
+                os.environ.get('VERONICA_TEMP_STORAGE_INSTANCE_ID', '').strip()
+                or (
+                    f'pod:{self._pod_uid}:{self._replica_incarnation_id}'
+                    if (self._pg_conn is not None or bool(postgres_dsn))
+                    else f'local-root:{hashlib.sha256(str(Path(data_dir).resolve()).encode("utf-8")).hexdigest()[:24]}'
+                )
+            )
+        )
+        self._temp_root: Path = Path(tempfile.gettempdir()).resolve()
         if self._pg_conn is None and postgres_dsn:
             self._pg_conn = PostgresPreviewConnection(postgres_dsn)
             self._owns_pg_conn = True
@@ -491,17 +640,127 @@ class PreviewService:
                     )
                     """
                 )
+                pclean_cols = {
+                    r['name'] for r in self._db.execute('PRAGMA table_info(pending_plaintext_cleanup)').fetchall()
+                }
+                legacy_pclean_rows: List[Tuple[str, str, int, str, float]] = []
+                if pclean_cols and 'cleanup_id' not in pclean_cols:
+                    # Preserve legacy pending obligations while migrating to Wave 3 replica-scoped barrier schema
+                    legacy_pclean_rows = [
+                        (
+                            str(r['tenant_id']),
+                            str(r['scope_id']),
+                            int(r['generation']),
+                            str(r['temp_path']),
+                            float(r['created_at']),
+                        )
+                        for r in self._db.execute(
+                            'SELECT tenant_id, scope_id, generation, temp_path, created_at FROM pending_plaintext_cleanup'
+                        ).fetchall()
+                    ]
+                    self._db.execute('DROP TABLE pending_plaintext_cleanup')
                 self._db.execute(
                     """
                     CREATE TABLE IF NOT EXISTS pending_plaintext_cleanup (
+                        cleanup_id TEXT PRIMARY KEY,
                         tenant_id TEXT NOT NULL,
                         scope_id TEXT NOT NULL,
                         generation INTEGER NOT NULL,
+                        replica_incarnation_id TEXT NOT NULL DEFAULT '',
+                        pod_uid TEXT NOT NULL DEFAULT '',
+                        storage_instance_id TEXT NOT NULL DEFAULT '',
+                        rel_path TEXT NOT NULL DEFAULT '',
                         temp_path TEXT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        fencing_token INTEGER NOT NULL DEFAULT 0,
+                        claimed_by TEXT NOT NULL DEFAULT '',
+                        claimed_at REAL NOT NULL DEFAULT 0,
+                        last_error TEXT NOT NULL DEFAULT '',
                         created_at REAL NOT NULL,
-                        PRIMARY KEY (tenant_id, scope_id, generation, temp_path)
+                        updated_at REAL NOT NULL DEFAULT 0
                     )
                     """
+                )
+                for l_tid, l_sid, l_gen, l_path, l_created in legacy_pclean_rows:
+                    mig_cid = 'ptcln_mig_' + hashlib.sha256(
+                        f'{l_tid}|{l_sid}|{l_gen}|{l_path}'.encode('utf-8')
+                    ).hexdigest()[:24]
+                    self._db.execute(
+                        """
+                        INSERT INTO pending_plaintext_cleanup (
+                            cleanup_id, tenant_id, scope_id, generation,
+                            replica_incarnation_id, pod_uid, storage_instance_id,
+                            rel_path, temp_path, status, fencing_token,
+                            claimed_by, claimed_at, last_error, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'cleanup_pending', 0, '', 0, 'migrated-legacy-obligation', ?, ?)
+                        ON CONFLICT (cleanup_id) DO NOTHING
+                        """,
+                        (
+                            mig_cid,
+                            l_tid,
+                            l_sid,
+                            l_gen,
+                            self._replica_incarnation_id,
+                            self._pod_uid,
+                            self._storage_instance_id,
+                            self._compute_temp_rel_path(Path(l_path)),
+                            l_path,
+                            l_created,
+                            time.time(),
+                        ),
+                    )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_plaintext_cleanup_scope ON pending_plaintext_cleanup (tenant_id, scope_id, generation, status)'
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_worker_holders (
+                        holder_id TEXT PRIMARY KEY,
+                        worker_instance_id TEXT NOT NULL,
+                        worker_endpoint TEXT NOT NULL DEFAULT '',
+                        job_id TEXT NOT NULL,
+                        attempt INTEGER NOT NULL,
+                        tenant_id TEXT NOT NULL,
+                        scope_hash TEXT NOT NULL,
+                        scope_id TEXT NOT NULL,
+                        generation INTEGER NOT NULL,
+                        stage_id TEXT NOT NULL DEFAULT '',
+                        state TEXT NOT NULL,
+                        last_error TEXT NOT NULL DEFAULT '',
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_worker_holders_scope ON preview_worker_holders (tenant_id, scope_id, generation, state)'
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_worker_holders_stage ON preview_worker_holders (stage_id)'
+                )
+                self._db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS preview_source_write_coords (
+                        coord_id TEXT PRIMARY KEY,
+                        tenant_id TEXT NOT NULL,
+                        source_key TEXT NOT NULL,
+                        scope_id TEXT NOT NULL DEFAULT '',
+                        writer_kind TEXT NOT NULL,
+                        owner_id TEXT NOT NULL,
+                        lock_id TEXT NOT NULL DEFAULT '',
+                        lock_generation INTEGER NOT NULL DEFAULT 0,
+                        expected_version_token TEXT NOT NULL DEFAULT '',
+                        target_version_token TEXT NOT NULL DEFAULT '',
+                        state TEXT NOT NULL,
+                        lease_until REAL NOT NULL DEFAULT 0,
+                        last_error TEXT NOT NULL DEFAULT '',
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL
+                    )
+                    """
+                )
+                self._db.execute(
+                    'CREATE INDEX IF NOT EXISTS idx_source_write_coords_key ON preview_source_write_coords (tenant_id, source_key, state)'
                 )
                 self._db.execute(
                     'CREATE INDEX IF NOT EXISTS idx_desc_scope_source ON preview_descriptors (tenant_id, scope_id, source_key)'
@@ -525,6 +784,16 @@ class PreviewService:
             lock=self._lock,
             is_pg=(self._pg_conn is not None),
         )
+        # P0-02: Durable open-holder store wired into RemotePreviewWorkerClient
+        self._worker_holder_store = _PreviewWorkerHolderStore(
+            self._db,
+            lock=self._lock,
+            is_pg=(self._pg_conn is not None),
+        )
+        if hasattr(self.worker, 'set_holder_store'):
+            self.worker.set_holder_store(self._worker_holder_store)
+        # P1-15: Per-user isolated server-side raster watermark adapter (optional Pillow isolated in adapters/)
+        self.watermark_rasterizer = watermark_rasterizer or ServerWatermarkRasterizer()
 
         # Register physical descriptor & idempotency purge hook alongside chunk/cache purge
         self.keys.add_cleanup_hook(self._purge_erased_scope_records)
@@ -536,7 +805,94 @@ class PreviewService:
     def storage_backend(self) -> str:
         return 'postgresql' if self._pg_conn is not None else 'sqlite'
 
-    # ── BP03R2 Plaintext Temp-File & Active Conversion Task Registry (P0-2) ──
+    # ── BP03R2 Cross-Replica Plaintext Temp-File & Active Conversion Barrier (P0-01) ──
+
+    @property
+    def replica_incarnation_id(self) -> str:
+        return self._replica_incarnation_id
+
+    @property
+    def storage_instance_id(self) -> str:
+        return self._storage_instance_id
+
+    def _compute_temp_rel_path(self, path: Path) -> str:
+        try:
+            return str(path.resolve().relative_to(self._temp_root))
+        except Exception:
+            return path.name or str(path)
+
+    def _register_plaintext_obligation_atomic(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        path: Path,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> str:
+        """Atomically verify `not is_erased()` AND persist cleanup obligation inside ONE tx & scope lock.
+
+        P0-01 fail-closed invariant: if the scope is erased, cancelled, closed, or DB registration fails,
+        immediately delete `path` and raise so no unregistered plaintext temp dir can ever be populated.
+        """
+        p = Path(path)
+        if getattr(self.derived, '_closed', False) or self._closing:
+            shutil.rmtree(p, ignore_errors=True)
+            raise PreviewForbiddenError('preview-service-closed')
+        cleanup_id = 'ptcln_' + uuid4().hex
+        rel_path = self._compute_temp_rel_path(p)
+        now = time.time()
+        try:
+            with self._lock:
+                self._db.execute('BEGIN IMMEDIATE')
+                try:
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=(self._pg_conn is not None),
+                    )
+                    if (
+                        self.keys.is_erased(tenant_id, scope_id, int(generation))
+                        or (cancel_event is not None and cancel_event.is_set())
+                    ):
+                        self._db.rollback()
+                        shutil.rmtree(p, ignore_errors=True)
+                        raise PreviewForbiddenError('preview-scope-erased')
+                    self._db.execute(
+                        """
+                        INSERT INTO pending_plaintext_cleanup (
+                            cleanup_id, tenant_id, scope_id, generation,
+                            replica_incarnation_id, pod_uid, storage_instance_id,
+                            rel_path, temp_path, status, fencing_token,
+                            claimed_by, claimed_at, last_error, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, '', 0, '', ?, ?)
+                        """,
+                        (
+                            cleanup_id,
+                            tenant_id,
+                            scope_id,
+                            int(generation),
+                            self._replica_incarnation_id,
+                            self._pod_uid,
+                            self._storage_instance_id,
+                            rel_path,
+                            str(p),
+                            now,
+                            now,
+                        ),
+                    )
+                    self._db.commit()
+                except BaseException:
+                    if getattr(self._db, 'in_transaction', False):
+                        self._db.rollback()
+                    raise
+        except PreviewForbiddenError:
+            shutil.rmtree(p, ignore_errors=True)
+            raise
+        except BaseException:
+            shutil.rmtree(p, ignore_errors=True)
+            raise
+        return cleanup_id
 
     def _persist_pending_plaintext_path(
         self,
@@ -544,56 +900,288 @@ class PreviewService:
         scope_id: str,
         generation: int,
         path: Path,
-    ) -> None:
-        """Durably record a plaintext temp directory so erasure enforces cleanup even across restarts."""
-        if getattr(self.derived, '_closed', False):
-            return
-        try:
-            with self._lock:
-                with self._db:
-                    self._db.execute(
-                        """
-                        INSERT INTO pending_plaintext_cleanup (tenant_id, scope_id, generation, temp_path, created_at)
-                        VALUES (?, ?, ?, ?, ?)
-                        ON CONFLICT (tenant_id, scope_id, generation, temp_path) DO NOTHING
-                        """,
-                        (tenant_id, scope_id, int(generation), str(path), time.time()),
-                    )
-        except Exception:
-            pass
+    ) -> str:
+        """Backwards-compatible alias delegating to atomic P0-01 obligation registration."""
+        return self._register_plaintext_obligation_atomic(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            generation=generation,
+            path=Path(path),
+        )
 
-    def _delete_pending_plaintext_path(
+    def _claim_and_verify_local_plaintext_removal(
         self,
+        *,
+        cleanup_id: str,
         tenant_id: str,
         scope_id: str,
-        generation: int,
         path: Path,
-    ) -> None:
-        """Remove a verified-deleted plaintext temp directory from durable cleanup tracking."""
-        if getattr(self.derived, '_closed', False):
-            return
-        try:
+        storage_instance_id: str,
+    ) -> Tuple[bool, str]:
+        """Claim a cleanup obligation with fencing token CAS and distinguish true ENOENT vs storage unavailable."""
+        if storage_instance_id != self._storage_instance_id:
+            # Cross-replica honesty: NEVER probe local disk or fabricate completion for another replica's storage!
+            now = time.time()
             with self._lock:
                 with self._db:
-                    self._db.execute(
-                        'DELETE FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation = ? AND temp_path = ?',
-                        (tenant_id, scope_id, int(generation), str(path)),
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=(self._pg_conn is not None),
                     )
-        except Exception:
-            pass
+                    self._db.execute(
+                        """
+                        UPDATE pending_plaintext_cleanup
+                        SET status = 'cleanup_pending',
+                            last_error = 'foreign-replica-storage-unverified',
+                            updated_at = ?
+                        WHERE cleanup_id = ? AND status NOT IN ('cleaned', 'audited_recovered')
+                        """,
+                        (now, cleanup_id),
+                    )
+            return False, 'foreign-replica-storage-unverified'
 
-    def _list_persisted_plaintext_paths(
+        now = time.time()
+        fencing_token = 0
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
+                row = self._db.execute(
+                    'SELECT status, fencing_token FROM pending_plaintext_cleanup WHERE cleanup_id = ?',
+                    (cleanup_id,),
+                ).fetchone()
+                if row is None or str(row['status']) in ('cleaned', 'audited_recovered'):
+                    self._db.commit()
+                    return True, ''
+                prev_tok = int(row['fencing_token'] or 0)
+                fencing_token = prev_tok + 1
+                cur = self._db.execute(
+                    """
+                    UPDATE pending_plaintext_cleanup
+                    SET status = 'claiming',
+                        fencing_token = ?,
+                        claimed_by = ?,
+                        claimed_at = ?,
+                        updated_at = ?
+                    WHERE cleanup_id = ? AND fencing_token = ? AND status NOT IN ('cleaned', 'audited_recovered')
+                    """,
+                    (fencing_token, self._replica_incarnation_id, now, now, cleanup_id, prev_tok),
+                )
+                if cur.rowcount != 1:
+                    self._db.rollback()
+                    return False, 'claim-cas-lost'
+                self._db.commit()
+            except BaseException:
+                if getattr(self._db, 'in_transaction', False):
+                    self._db.rollback()
+                raise
+
+        # Distinguish true ENOENT vs storage unavailable by verifying parent directory accessibility first
+        p = Path(path)
+        parent = p.parent
+        try:
+            parent_stat = os.stat(parent)
+            if not os.path.isdir(parent) or parent_stat is None:
+                raise OSError(errno.ENOTDIR, 'parent-temp-root-not-dir')
+        except OSError as exc:
+            err = f'storage-unavailable:{exc.errno or type(exc).__name__}'
+            self._cas_update_plaintext_cleanup_status(
+                cleanup_id=cleanup_id,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                fencing_token=fencing_token,
+                next_status='storage_unavailable',
+                last_error=err,
+            )
+            return False, err
+
+        # Inspect target with os.lstat so we separate true ENOENT from EIO/EACCES/ESTALE
+        true_enoent = False
+        err_detail = ''
+        try:
+            os.lstat(p)
+        except FileNotFoundError:
+            true_enoent = True
+        except OSError as exc:
+            err_detail = f'lstat-failed:{exc.errno or type(exc).__name__}'
+        else:
+            try:
+                shutil.rmtree(p)
+            except FileNotFoundError:
+                true_enoent = True
+            except OSError as exc:
+                err_detail = f'rmtree-failed:{exc.errno or type(exc).__name__}'
+            if not true_enoent and not err_detail:
+                try:
+                    os.lstat(p)
+                    err_detail = 'target-still-exists-after-rmtree'
+                except FileNotFoundError:
+                    true_enoent = True
+                except OSError as exc:
+                    err_detail = f'post-delete-lstat-failed:{exc.errno or type(exc).__name__}'
+
+        if true_enoent:
+            cas_ok = self._cas_update_plaintext_cleanup_status(
+                cleanup_id=cleanup_id,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                fencing_token=fencing_token,
+                next_status='cleaned',
+                last_error='',
+            )
+            return (True, '') if cas_ok else (False, 'finalize-cas-lost')
+
+        self._cas_update_plaintext_cleanup_status(
+            cleanup_id=cleanup_id,
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            fencing_token=fencing_token,
+            next_status='cleanup_pending',
+            last_error=err_detail or 'cleanup-unverified',
+        )
+        return False, err_detail or 'cleanup-unverified'
+
+    def _cas_update_plaintext_cleanup_status(
+        self,
+        *,
+        cleanup_id: str,
+        tenant_id: str,
+        scope_id: str,
+        fencing_token: int,
+        next_status: str,
+        last_error: str,
+    ) -> bool:
+        if getattr(self.derived, '_closed', False):
+            return False
+        now = time.time()
+        with self._lock:
+            with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
+                cur = self._db.execute(
+                    """
+                    UPDATE pending_plaintext_cleanup
+                    SET status = ?, last_error = ?, updated_at = ?
+                    WHERE cleanup_id = ? AND fencing_token = ? AND claimed_by = ?
+                    """,
+                    (
+                        next_status,
+                        str(last_error or '')[:200],
+                        now,
+                        cleanup_id,
+                        int(fencing_token),
+                        self._replica_incarnation_id,
+                    ),
+                )
+                return cur.rowcount == 1
+
+    def _list_open_plaintext_obligations(
         self,
         tenant_id: str,
         scope_id: str,
         erased_generation: int,
-    ) -> List[Tuple[Tuple[str, str, int], Path]]:
+    ) -> List[Dict[str, Any]]:
         with self._lock:
             rows = self._db.execute(
-                'SELECT generation, temp_path FROM pending_plaintext_cleanup WHERE tenant_id = ? AND scope_id = ? AND generation <= ?',
+                """
+                SELECT cleanup_id, tenant_id, scope_id, generation,
+                       replica_incarnation_id, pod_uid, storage_instance_id,
+                       rel_path, temp_path, status, fencing_token, last_error
+                FROM pending_plaintext_cleanup
+                WHERE tenant_id = ? AND scope_id = ? AND generation <= ?
+                  AND status NOT IN ('cleaned', 'audited_recovered')
+                """,
                 (tenant_id, scope_id, int(erased_generation)),
             ).fetchall()
-        return [((tenant_id, scope_id, int(r['generation'])), Path(str(r['temp_path']))) for r in rows]
+        return [dict(r) for r in rows]
+
+    def acknowledge_orphaned_plaintext_cleanup(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        cleanup_id: str,
+        actor_principal_id: str,
+        reason: str,
+    ) -> Dict[str, Any]:
+        """Explicit audited operator recovery for an orphaned foreign-replica plaintext obligation (P0-01)."""
+        clean_reason = str(reason or '').strip()[:200]
+        if not clean_reason:
+            raise PreviewContractError('plaintext-recovery-reason-required')
+        now = time.time()
+        with self._lock:
+            self._db.execute('BEGIN IMMEDIATE')
+            try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
+                row = self._db.execute(
+                    'SELECT * FROM pending_plaintext_cleanup WHERE cleanup_id = ? AND tenant_id = ? AND scope_id = ?',
+                    (cleanup_id, tenant_id, scope_id),
+                ).fetchone()
+                if row is None:
+                    self._db.rollback()
+                    raise PreviewNotFoundError('plaintext-cleanup-obligation-not-found')
+                cur = self._db.execute(
+                    """
+                    UPDATE pending_plaintext_cleanup
+                    SET status = 'audited_recovered',
+                        claimed_by = ?,
+                        claimed_at = ?,
+                        last_error = ?,
+                        updated_at = ?
+                    WHERE cleanup_id = ? AND tenant_id = ? AND scope_id = ?
+                      AND status NOT IN ('cleaned', 'audited_recovered')
+                    """,
+                    (
+                        f'operator:{actor_principal_id}',
+                        now,
+                        f'audited_recovered:{clean_reason}',
+                        now,
+                        cleanup_id,
+                        tenant_id,
+                        scope_id,
+                    ),
+                )
+                self._db.commit()
+            except BaseException:
+                if getattr(self._db, 'in_transaction', False):
+                    self._db.rollback()
+                raise
+        self.governance.append_audit(
+            tenant_id=tenant_id,
+            principal_id=actor_principal_id,
+            action='preview.erasure.plaintext_audited_recovery',
+            source_kind='plaintext_cleanup',
+            source_ref=cleanup_id,
+            target_ref=scope_id,
+            auth_decision='allowed',
+            outcome='ok' if cur.rowcount == 1 else 'already_resolved',
+            detail={
+                'origin_replica_incarnation_id': str(row['replica_incarnation_id']),
+                'origin_pod_uid': str(row['pod_uid']),
+                'origin_storage_instance_id': str(row['storage_instance_id']),
+                'reason': clean_reason,
+            },
+        )
+        retry_res = self.keys.retry_pending_cleanups(tenant_id=tenant_id)
+        return {
+            'ok': True,
+            'cleanup_id': cleanup_id,
+            'status': 'audited_recovered',
+            'retry_result': retry_res,
+            'erasure_status': self.keys.erasure_status(tenant_id, scope_id),
+        }
 
     @contextmanager
     def _track_plaintext_work(
@@ -619,34 +1207,47 @@ class PreviewService:
             'cancel_event': threading.Event(),
             'done_event': threading.Event(),
             'temp_paths': set(),
+            'cleanup_ids': {},
         }
 
-        def _register_temp_dir(path: Path) -> None:
+        def _register_temp_dir(path: Path) -> str:
             p = Path(path)
-            if self.keys.is_erased(tenant_id, scope_id, generation) or entry['cancel_event'].is_set():
-                shutil.rmtree(p, ignore_errors=True)
-                raise PreviewForbiddenError('preview-scope-erased')
-            # Persist BEFORE tracking in memory so even an abrupt crash/restart enforces BP03R2 cleanup
-            self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
+            cleanup_id = self._register_plaintext_obligation_atomic(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(generation),
+                path=p,
+                cancel_event=entry['cancel_event'],
+            )
             with self._work_lock:
                 entry['temp_paths'].add(p)
+                entry['cleanup_ids'][p] = cleanup_id
+            return cleanup_id
 
         def _cleanup_temp_dir(path: Path) -> None:
             p = Path(path)
-            removed = True
-            if p.exists():
-                try:
-                    shutil.rmtree(p)
-                except OSError:
-                    removed = not p.exists()
+            with self._work_lock:
+                cleanup_id = entry['cleanup_ids'].get(p)
+            if cleanup_id:
+                ok_clean, _ = self._claim_and_verify_local_plaintext_removal(
+                    cleanup_id=cleanup_id,
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    path=p,
+                    storage_instance_id=self._storage_instance_id,
+                )
+            else:
+                ok_clean = True
+                if p.exists():
+                    try:
+                        shutil.rmtree(p)
+                    except OSError:
+                        ok_clean = not p.exists()
             with self._work_lock:
                 entry['temp_paths'].discard(p)
-                if not removed:
+                entry['cleanup_ids'].pop(p, None)
+                if not ok_clean:
                     self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, int(generation)), set()).add(p)
-            if removed:
-                self._delete_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
-            else:
-                self._persist_pending_plaintext_path(tenant_id, scope_id, int(generation), p)
 
         entry['register_temp_dir'] = _register_temp_dir
         entry['cleanup_temp_dir'] = _cleanup_temp_dir
@@ -672,7 +1273,7 @@ class PreviewService:
         *,
         wait_timeout_seconds: float = 1.5,
     ) -> None:
-        """Cancel active tasks, drain briefly, remove durable & in-memory plaintext temp dirs, or fail erasure obligation."""
+        """Cancel active tasks, drain briefly, verify local & cross-replica plaintext obligations, or stay cleanup_pending."""
         with self._work_lock:
             matching = [
                 e for e in self._active_work.values()
@@ -692,10 +1293,8 @@ class PreviewService:
             if rem > 0:
                 e['done_event'].wait(timeout=rem)
 
-        # Re-check active tasks AND merge both in-memory and durably persisted pending plaintext directories!
         still_active = 0
-        pending_map: Dict[Tuple[Tuple[str, str, int], str], Path] = {}
-        active_to_persist: List[Tuple[int, Path]] = []
+        mem_paths: Dict[Tuple[Tuple[str, str, int], str], Path] = {}
         with self._work_lock:
             for e in self._active_work.values():
                 if (
@@ -707,70 +1306,181 @@ class PreviewService:
                     g_val = int(e['generation'])
                     for p in list(e['temp_paths']):
                         self._pending_plaintext_cleanup.setdefault((tenant_id, scope_id, g_val), set()).add(p)
-                        active_to_persist.append((g_val, p))
             for key, paths in list(self._pending_plaintext_cleanup.items()):
                 if key[0] == tenant_id and key[1] == scope_id and key[2] <= int(erased_generation):
                     for p in list(paths):
-                        pending_map[(key, str(p))] = p
+                        mem_paths[(key, str(p))] = p
 
-        for g_val, p in active_to_persist:
-            self._persist_pending_plaintext_path(tenant_id, scope_id, g_val, p)
-
-        for key, p in self._list_persisted_plaintext_paths(tenant_id, scope_id, erased_generation):
-            pending_map[(key, str(p))] = p
-
+        open_rows = self._list_open_plaintext_obligations(tenant_id, scope_id, erased_generation)
         uncleaned = 0
-        for (key, _), p in pending_map.items():
-            if not p.exists():
+        foreign_pending = 0
+        storage_unavail = 0
+        for row in open_rows:
+            cid = str(row['cleanup_id'])
+            row_storage_id = str(row['storage_instance_id'] or '')
+            p = Path(str(row['temp_path']))
+            key = (tenant_id, scope_id, int(row['generation']))
+            ok_clean, err = self._claim_and_verify_local_plaintext_removal(
+                cleanup_id=cid,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                path=p,
+                storage_instance_id=row_storage_id,
+            )
+            if ok_clean:
                 with self._work_lock:
                     s = self._pending_plaintext_cleanup.get(key)
                     if s is not None:
                         s.discard(p)
                         if not s:
                             self._pending_plaintext_cleanup.pop(key, None)
-                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
+                mem_paths.pop((key, str(p)), None)
+            elif err == 'foreign-replica-storage-unverified':
+                foreign_pending += 1
+            elif err.startswith('storage-unavailable:'):
+                storage_unavail += 1
+            else:
+                uncleaned += 1
+
+        for (key, _), p in list(mem_paths.items()):
+            try:
+                os.lstat(p)
+            except FileNotFoundError:
+                with self._work_lock:
+                    s = self._pending_plaintext_cleanup.get(key)
+                    if s is not None:
+                        s.discard(p)
+                        if not s:
+                            self._pending_plaintext_cleanup.pop(key, None)
+                continue
+            except OSError:
+                uncleaned += 1
                 continue
             try:
                 shutil.rmtree(p)
-                if p.exists():
+                try:
+                    os.lstat(p)
                     uncleaned += 1
-                    continue
-                with self._work_lock:
-                    s = self._pending_plaintext_cleanup.get(key)
-                    if s is not None:
-                        s.discard(p)
-                        if not s:
-                            self._pending_plaintext_cleanup.pop(key, None)
-                self._delete_pending_plaintext_path(key[0], key[1], key[2], p)
+                except FileNotFoundError:
+                    with self._work_lock:
+                        s = self._pending_plaintext_cleanup.get(key)
+                        if s is not None:
+                            s.discard(p)
+                            if not s:
+                                self._pending_plaintext_cleanup.pop(key, None)
             except OSError:
                 uncleaned += 1
 
         if still_active > 0:
             raise RuntimeError(f'preview-erasure-active-tasks-pending:{still_active}')
+        if foreign_pending > 0:
+            raise RuntimeError(f'preview-erasure-foreign-replica-plaintext-pending:{foreign_pending}')
+        if storage_unavail > 0:
+            raise RuntimeError(f'preview-erasure-plaintext-storage-unavailable:{storage_unavail}')
         if uncleaned > 0:
             raise RuntimeError(f'preview-erasure-plaintext-temp-pending:{uncleaned}')
+
+    def _purge_worker_holders_and_stages(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+    ) -> None:
+        """Purge open remote worker holders and discovered instances with strict generation fence (P0-02)."""
+        purge_fn = getattr(self.worker, 'purge_scope', None)
+        if not callable(purge_fn):
+            return
+        with self._lock:
+            holder_rows = self._db.execute(
+                """
+                SELECT holder_id, worker_instance_id, worker_endpoint, state
+                FROM preview_worker_holders
+                WHERE tenant_id = ? AND scope_id = ? AND generation <= ?
+                  AND state IN ('active', 'staged', 'unconfirmed')
+                """,
+                (tenant_id, scope_id, int(erased_generation)),
+            ).fetchall()
+        open_holders = [dict(r) for r in holder_rows]
+        if open_holders and hasattr(self.worker, 'purge_scope_with_holders'):
+            purge_res = self.worker.purge_scope_with_holders(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                erased_generation=int(erased_generation),
+                open_holders=open_holders,
+            )
+            cleaned_ids = set(purge_res.get('cleaned_instance_ids') or [])
+            if cleaned_ids:
+                now = time.time()
+                with self._lock:
+                    with self._db:
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [('scope', (tenant_id, scope_id))],
+                            is_pg=(self._pg_conn is not None),
+                        )
+                        for h in open_holders:
+                            if str(h['worker_instance_id']) in cleaned_ids:
+                                self._db.execute(
+                                    """
+                                    UPDATE preview_worker_holders
+                                    SET state = 'worker_cleaned', last_error = '', updated_at = ?
+                                    WHERE holder_id = ?
+                                    """,
+                                    (now, str(h['holder_id'])),
+                                )
+            if not purge_res.get('ok', False):
+                reason = str(purge_res.get('reason') or 'cleanup_unknown')
+                raise RuntimeError(f'preview-worker-stage-purge-pending:{reason}')
+            return
+
+        # Strict generation-fenced purge: NEVER swallow TypeError to fall back to generation-less purge!
+        ok_purge = purge_fn(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            erased_generation=int(erased_generation),
+        )
+        if not ok_purge:
+            raise RuntimeError('preview-worker-stage-purge-pending')
+        if open_holders:
+            now = time.time()
+            with self._lock:
+                with self._db:
+                    acquire_preview_advisory_locks(
+                        self._db,
+                        [('scope', (tenant_id, scope_id))],
+                        is_pg=(self._pg_conn is not None),
+                    )
+                    for h in open_holders:
+                        self._db.execute(
+                            "UPDATE preview_worker_holders SET state = 'worker_cleaned', updated_at = ? WHERE holder_id = ?",
+                            (now, str(h['holder_id'])),
+                        )
 
     def _purge_erased_scope_records(self, tenant_id: str, scope_id: str, erased_generation: int) -> None:
         """Physically remove encrypted descriptors, source versions, leases, Office sessions, worker stages & receipts."""
         self.office_sessions.revoke_for_scope(tenant_id, scope_id)
-        # Clear local worker stage handle references for this scope
         with self._sf_lock:
             stale_keys = [k for k in self._worker_stages if k[0] == tenant_id and k[1] == scope_id]
             for k in stale_keys:
                 self._worker_stages.pop(k, None)
-        # P0-2: Cancel and confirm cleanup of all local active plaintext temp dirs & tasks before verified_erased
+        # P0-01: Cancel and confirm cleanup of all local & cross-replica plaintext temp dirs & tasks before verified_erased
         self._drain_and_purge_plaintext_work(tenant_id, scope_id, erased_generation)
-        # BP03R2: Confirm remote worker plaintext staging dir purge (with generation fence) before allowing verified_erased (P0-06)
-        purge_fn = getattr(self.worker, 'purge_scope', None)
-        if callable(purge_fn):
-            try:
-                ok_purge = purge_fn(tenant_id=tenant_id, scope_id=scope_id, erased_generation=erased_generation)
-            except TypeError:
-                ok_purge = purge_fn(tenant_id=tenant_id, scope_id=scope_id)
-            if not ok_purge:
-                raise RuntimeError('preview-worker-stage-purge-pending')
+        # P1-15: Purge per-user server-side watermarked raster cache entries for erased scope
+        self.watermark_rasterizer.purge_scope(tenant_id, scope_id, erased_generation)
+        # P0-02: Confirm remote worker open-holder & discovered-instance purge with strict generation fence
+        self._purge_worker_holders_and_stages(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            erased_generation=int(erased_generation),
+        )
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     'DELETE FROM preview_descriptors WHERE tenant_id = ? AND scope_id = ? AND session_generation <= ?',
                     (tenant_id, scope_id, erased_generation),
@@ -919,11 +1629,11 @@ class PreviewService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
-                if self._pg_conn is not None:
-                    self._db.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('source', (tenant_id, scope_id, source_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 if generation is not None and self.keys.is_erased(tenant_id, scope_id, generation):
                     self._db.rollback()
                     raise PreviewForbiddenError('preview-scope-erased')
@@ -1019,11 +1729,11 @@ class PreviewService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
-                if self._pg_conn is not None:
-                    self._db.execute(
-                        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                        (f'veronica:scope:{tenant_id}:{scope_id}',),
-                    )
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('source', (tenant_id, scope_id, source_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 if self.keys.is_erased(tenant_id, scope_id, generation):
                     self._db.rollback()
                     return False
@@ -1268,6 +1978,11 @@ class PreviewService:
                 if lease['tenant_id'] == tenant_id and str(lease.get('scope_id', '')).startswith('share:'):
                     lease['revoked'] = True
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('share_quota', (tenant_id,))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     "UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id LIKE 'share:%'",
                     (tenant_id,),
@@ -2250,6 +2965,7 @@ class PreviewService:
                                             probe_res = self.worker.probe_file(
                                                 tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                                 filename=snapshot.filename, file_path=tmp_src, detected_format=fmt, input_sha256=final_raw_sha,
+                                                scope_id=scope_id, session_generation=gen,
                                             )
                                         else:
                                             probe_res = self.worker.probe_file(
@@ -2302,6 +3018,7 @@ class PreviewService:
                                             conv_ok, _, conv_err = self.worker.convert_to_pdf_file(
                                                 tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                                 detected_format=fmt, input_sha256=final_raw_sha, src_path=tmp_office, dest_pdf=tmp_pdf,
+                                                scope_id=scope_id, session_generation=gen,
                                             )
                                         else:
                                             conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
@@ -2350,6 +3067,7 @@ class PreviewService:
                                                 probe_res = self.worker.probe_file(
                                                     tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                                     filename=f'{snapshot.filename}.pdf', file_path=tmp_pdf, detected_format='pdf', input_sha256=pdf_sha,
+                                                    scope_id=scope_id, session_generation=gen,
                                                 )
                                             else:
                                                 probe_res = self.worker.probe_file(
@@ -2452,18 +3170,33 @@ class PreviewService:
                         else:
                             pending_async_job = None
                             try:
-                                conv_res = self.worker.probe_and_convert(
-                                    tenant_id=tenant_id,
-                                    session_id=canonical_source.session_id or scope_id,
-                                    job_id=job_id,
-                                    attempt=1,
-                                    source_version=snapshot.version_token,
-                                    policy_version=policy_ver,
-                                    filename=snapshot.filename,
-                                    data=raw,
-                                    detected_format=fmt,
-                                    max_pages=policy.max_pages,
-                                )
+                                if isinstance(self.worker, RemotePreviewWorkerClient):
+                                    conv_res = self.worker.probe_and_convert(
+                                        tenant_id=tenant_id,
+                                        session_id=scope_id,
+                                        job_id=job_id,
+                                        attempt=1,
+                                        source_version=snapshot.version_token,
+                                        policy_version=policy_ver,
+                                        filename=snapshot.filename,
+                                        data=raw,
+                                        detected_format=fmt,
+                                        max_pages=policy.max_pages,
+                                        session_generation=gen,
+                                    )
+                                else:
+                                    conv_res = self.worker.probe_and_convert(
+                                        tenant_id=tenant_id,
+                                        session_id=canonical_source.session_id or scope_id,
+                                        job_id=job_id,
+                                        attempt=1,
+                                        source_version=snapshot.version_token,
+                                        policy_version=policy_ver,
+                                        filename=snapshot.filename,
+                                        data=raw,
+                                        detected_format=fmt,
+                                        max_pages=policy.max_pages,
+                                    )
                             except Exception as exc:
                                 job_obj = self.derived.update_job_state(tenant_id, job_id, 'failed', error_code=str(exc)[:120])
                                 conv_res = {'ok': False, 'error': str(exc)[:120]}
@@ -3555,9 +4288,14 @@ class PreviewService:
                 if self._pg_conn is not None:
                     self._db.execute('BEGIN IMMEDIATE')
                     try:
-                        self._db.execute(
-                            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-                            (f'veronica:scope:{tenant_id}:{scope_id}',),
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [
+                                ('scope', (tenant_id, scope_id)),
+                                ('source', (tenant_id, scope_id, src_key)),
+                                ('job', (tenant_id, job_id)),
+                            ],
+                            is_pg=True,
                         )
                         if self.keys.is_erased(tenant_id, scope_id, generation):
                             self._db.rollback()
@@ -3753,6 +4491,7 @@ class PreviewService:
                                         tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                         filename=str(job_spec['filename']), file_path=tmp_src, detected_format=fmt,
                                         input_sha256=str(job_spec['raw_sha256']),
+                                        scope_id=scope_id, session_generation=generation,
                                     )
                                 else:
                                     conv_res = self.worker.probe_file(
@@ -3789,6 +4528,7 @@ class PreviewService:
                                         tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                         detected_format=fmt, input_sha256=str(job_spec['raw_sha256']),
                                         src_path=tmp_office, dest_pdf=tmp_pdf,
+                                        scope_id=scope_id, session_generation=generation,
                                     )
                                 else:
                                     conv_ok, conv_err = self.worker.convert_office_to_pdf_file(
@@ -3847,6 +4587,7 @@ class PreviewService:
                                                 tenant_id=tenant_id, job_id=job_id, attempt=1, policy_version=policy_ver,
                                                 filename=f"{job_spec['filename']}.pdf", file_path=tmp_pdf, detected_format='pdf',
                                                 input_sha256=new_pdf_sha,
+                                                scope_id=scope_id, session_generation=generation,
                                             )
                                         else:
                                             probe_res = self.worker.probe_file(
@@ -3869,18 +4610,33 @@ class PreviewService:
                                 if deny_pre_inline != 'service-closed':
                                     self.derived.update_job_state(tenant_id, job_id, 'revoked', error_code=deny_pre_inline)
                                 return
-                            conv_res = self.worker.probe_and_convert(
-                                tenant_id=tenant_id,
-                                session_id=str(job_spec['session_id']),
-                                job_id=job_id,
-                                attempt=1,
-                                source_version=source_version,
-                                policy_version=policy_ver,
-                                filename=str(job_spec['filename']),
-                                data=bytes(job_spec['raw']),
-                                detected_format=fmt,
-                                max_pages=int(job_spec['max_pages']),
-                            )
+                            if isinstance(self.worker, RemotePreviewWorkerClient):
+                                conv_res = self.worker.probe_and_convert(
+                                    tenant_id=tenant_id,
+                                    session_id=scope_id,
+                                    job_id=job_id,
+                                    attempt=1,
+                                    source_version=source_version,
+                                    policy_version=policy_ver,
+                                    filename=str(job_spec['filename']),
+                                    data=bytes(job_spec['raw']),
+                                    detected_format=fmt,
+                                    max_pages=int(job_spec['max_pages']),
+                                    session_generation=generation,
+                                )
+                            else:
+                                conv_res = self.worker.probe_and_convert(
+                                    tenant_id=tenant_id,
+                                    session_id=str(job_spec['session_id']),
+                                    job_id=job_id,
+                                    attempt=1,
+                                    source_version=source_version,
+                                    policy_version=policy_ver,
+                                    filename=str(job_spec['filename']),
+                                    data=bytes(job_spec['raw']),
+                                    detected_format=fmt,
+                                    max_pages=int(job_spec['max_pages']),
+                                )
                     except Exception as exc:
                         if new_pdf_obj_id and mode == 'streamed_office_pdf':
                             try:
@@ -4060,6 +4816,69 @@ class PreviewService:
         self._propagate_worker_cancel(tenant_id, (job_id,))
         return (updated or job).to_dict()
 
+    def _apply_server_watermark_if_needed(
+        self,
+        *,
+        policy: Any,
+        surface: str,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        viewer_principal_id: Optional[str],
+        viewer_identity: str,
+        mime_type: str,
+        data: bytes,
+        etag: str,
+        share_id: Optional[str] = None,
+        client_ip_hash: Optional[str] = None,
+    ) -> Tuple[str, bytes, str, str]:
+        """Apply server-side raster watermark when policy.watermark.mode == 'server_rasterized' (P1-15).
+
+        Returns `(out_mime, out_bytes, out_etag, effective_watermark_mode)`.
+        Fails closed (`PreviewForbiddenError`) when `server_rasterized` is `enforced=True` and
+        optional Pillow dependency (or injected rasterizer) is unavailable.
+        """
+        wm_cfg = getattr(policy, 'watermark', None)
+        if wm_cfg is None or not getattr(wm_cfg, 'enabled', False):
+            return mime_type, data, etag, 'none'
+        if surface == 'workspace' and not getattr(wm_cfg, 'apply_to_workspace', False):
+            return mime_type, data, etag, 'none'
+        if surface == 'share' and not getattr(wm_cfg, 'apply_to_share', True):
+            return mime_type, data, etag, 'none'
+        mode = str(getattr(wm_cfg, 'mode', 'client_overlay_deterrent'))
+        if mode != 'server_rasterized':
+            return mime_type, data, etag, 'client_overlay_deterrent'
+        norm_mime = mime_type.strip().lower().split(';', 1)[0]
+        if norm_mime not in RASTERIZABLE_IMAGE_MIMES:
+            return mime_type, data, etag, 'client_overlay_deterrent'
+        wm_doc = build_dynamic_watermark(
+            wm_cfg,
+            surface=surface,
+            tenant_id=tenant_id,
+            viewer_principal_id=viewer_principal_id,
+            share_id=share_id,
+            client_ip_hash=client_ip_hash,
+        )
+        if wm_doc is None:
+            return mime_type, data, etag, 'none'
+        try:
+            out_mime, out_bytes, wm_tag = self.watermark_rasterizer.rasterize(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(generation),
+                viewer_identity=viewer_identity,
+                image_bytes=data,
+                mime_type=norm_mime,
+                watermark=wm_doc,
+            )
+        except WatermarkRasterizerError as exc:
+            if bool(getattr(wm_cfg, 'enforced', False)):
+                raise PreviewForbiddenError(f'preview-server-watermark-unavailable:{exc.code}') from exc
+            return mime_type, data, etag, 'client_overlay_deterrent'
+        clean_etag = etag.strip('"')
+        out_etag = f'"{clean_etag}-wm-{wm_tag}"'
+        return out_mime, out_bytes, out_etag, 'server_rasterized'
+
     # ── RFC 9110 Single-Range Streaming with Safe Inline Guard & Lease Cleanup ─
 
     def open_content_stream(
@@ -4092,9 +4911,7 @@ class PreviewService:
         fmt = str(rep['format'])
         scan_outcome = str(doc.get('_scan_outcome') or 'unresolved')
 
-        policy_eff = None
-        if not download and fmt == 'pdf':
-            policy_eff, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        policy_eff, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
 
         # Check source completeness (not inline preview window truncation) for full downloads (P1-17)
         source_truncated = bool(doc.get('_source_truncated', rep.get('truncated', False)))
@@ -4119,6 +4936,87 @@ class PreviewService:
         total_size = int(rep['byte_length'])
         mime_type = str(rep['mime_type'])
         filename = str(doc['filename'])
+
+        # P1-15: Server-side raster watermark for image content/download exits with per-user cache isolation
+        if (
+            policy_eff.watermark.enabled
+            and policy_eff.watermark.apply_to_workspace
+            and policy_eff.watermark.mode == 'server_rasterized'
+            and mime_type.strip().lower().split(';', 1)[0] in RASTERIZABLE_IMAGE_MIMES
+            and total_size > 0
+            and total_size <= 32 * 1024 * 1024
+        ):
+            raw_img = b''.join(
+                self.derived.read_verified_range(
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=gen,
+                    object_id=obj_id,
+                    start=0,
+                    end=total_size - 1,
+                )
+            )
+            wm_mime, wm_bytes, wm_etag, wm_mode = self._apply_server_watermark_if_needed(
+                policy=policy_eff,
+                surface='workspace',
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=gen,
+                viewer_principal_id=principal_id,
+                viewer_identity=f'ws:{tenant_id}:{principal_id}',
+                mime_type=mime_type,
+                data=raw_img,
+                etag=etag,
+            )
+            if if_match is not None and str(if_match).strip() and not _if_match_satisfies(if_match, wm_etag):
+                raise PreviewPreconditionFailedError('preview-if-match-failed', status_code=412)
+            if if_none_match is not None and str(if_none_match).strip() and _if_none_match_matches(if_none_match, wm_etag):
+                return PreparedRangeStream(
+                    status_code=304,
+                    headers=(
+                        ('etag', wm_etag),
+                        ('cache-control', 'no-store, private'),
+                        ('vary', 'Authorization, Cookie'),
+                        ('x-veronica-watermark-mode', wm_mode),
+                        ('x-content-type-options', 'nosniff'),
+                    ),
+                    chunks=None,
+                    head_only=(m == 'HEAD'),
+                )
+            disp_type = 'attachment' if download else 'inline'
+            safe_fn = re.sub(r'[^A-Za-z0-9._-]', '_', filename)[:120] or 'file'
+            wm_headers: List[Tuple[str, str]] = [
+                ('content-type', wm_mime),
+                ('content-disposition', f'{disp_type}; filename="{safe_fn}"'),
+                ('etag', wm_etag),
+                ('accept-ranges', 'bytes'),
+                ('cache-control', 'no-store, private'),
+                ('vary', 'Authorization, Cookie'),
+                ('x-veronica-watermark-mode', wm_mode),
+                ('x-content-type-options', 'nosniff'),
+                ('cross-origin-resource-policy', 'same-origin'),
+            ]
+            if m == 'HEAD':
+                wm_headers.append(('content-length', str(len(wm_bytes))))
+                return PreparedRangeStream(status_code=200, headers=tuple(wm_headers), chunks=None, head_only=True)
+            kind, r_start, r_end = parse_http_byte_range(range_header, len(wm_bytes), if_range=if_range, etag=wm_etag)
+            if kind == 'unsatisfiable':
+                return PreparedRangeStream(
+                    status_code=416,
+                    headers=(('content-range', f'bytes */{len(wm_bytes)}'), ('content-length', '0'), ('etag', wm_etag)),
+                    chunks=iter(()),
+                    head_only=False,
+                )
+            sliced = wm_bytes[r_start:r_end + 1] if kind == 'partial' else wm_bytes
+            wm_headers.append(('content-length', str(len(sliced))))
+            if kind == 'partial':
+                wm_headers.append(('content-range', f'bytes {r_start}-{r_end}/{len(wm_bytes)}'))
+            return PreparedRangeStream(
+                status_code=206 if kind == 'partial' else 200,
+                headers=tuple(wm_headers),
+                chunks=iter((sliced,)),
+                head_only=False,
+            )
 
         # 2. RFC 9110 Preconditions (If-Match -> 412; If-None-Match -> 304)
         if if_match is not None and str(if_match).strip():
@@ -4199,6 +5097,11 @@ class PreviewService:
         with self._lock:
             self._active_leases[lease_id] = lease_entry
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     """
                     INSERT INTO preview_range_leases
@@ -4213,6 +5116,11 @@ class PreviewService:
                 self._active_leases.pop(lease_id, None)
                 try:
                     with self._db:
+                        acquire_preview_advisory_locks(
+                            self._db,
+                            [('scope', (tenant_id, scope_id))],
+                            is_pg=(self._pg_conn is not None),
+                        )
                         self._db.execute('DELETE FROM preview_range_leases WHERE lease_id = ?', (lease_id,))
                 except Exception:
                     pass
@@ -4341,6 +5249,7 @@ class PreviewService:
                                 tenant_id=tenant_id, scope_id=scope_id, job_id=job_id, attempt=1,
                                 policy_version=policy_version, input_sha256=pdf_sha256,
                                 page_start=w_start, page_end=w_end, dpi=dpi, stage_id=stage_id,
+                                session_generation=generation,
                             )
                         except FileNotFoundError:
                             self._worker_stages.pop(stage_key, None)
@@ -4375,6 +5284,7 @@ class PreviewService:
                                     page_start=w_start, page_end=w_end, dpi=dpi,
                                     pdf_path=None if stage_id else tmp_pdf,
                                     stage_id=stage_id,
+                                    session_generation=generation,
                                 )
                             except FileNotFoundError:
                                 # LB routed render to a peer replica without the newly staged file: fall back once to direct upload (P1-11)
@@ -4385,6 +5295,7 @@ class PreviewService:
                                     page_start=w_start, page_end=w_end, dpi=dpi,
                                     pdf_path=tmp_pdf,
                                     stage_id=None,
+                                    session_generation=generation,
                                 )
                         finally:
                             win_ctx['cleanup_temp_dir'](wtmp)
@@ -4460,6 +5371,25 @@ class PreviewService:
         scope_id = str(row['scope_id'])
         gen = int(row['session_generation'])
         variant = 'text' if prefer_text else ('thumb' if thumb else 'full')
+        live_pol, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+
+        def _maybe_wm_page(out_mime: str, out_bytes: bytes, meta: Dict[str, Any]) -> Tuple[str, bytes, Dict[str, Any]]:
+            wm_mime, wm_bytes, wm_etag, wm_mode = self._apply_server_watermark_if_needed(
+                policy=live_pol,
+                surface='workspace',
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=gen,
+                viewer_principal_id=principal_id,
+                viewer_identity=f'ws:{tenant_id}:{principal_id}',
+                mime_type=out_mime,
+                data=out_bytes,
+                etag=str(meta.get('etag') or row['opaque_etag']),
+            )
+            out_meta = dict(meta)
+            out_meta['etag'] = wm_etag
+            out_meta['watermark_mode'] = wm_mode
+            return wm_mime, wm_bytes, out_meta
 
         # 1. Fast O(1) lookup in per-page sealed derived_pages store
         if not prefer_text:
@@ -4468,7 +5398,11 @@ class PreviewService:
                 tenant_id=tenant_id, scope_id=scope_id, generation=gen,
             )
             if dp is not None:
-                return str(dp['mime_type']), bytes(dp['data']), {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant}
+                return _maybe_wm_page(
+                    str(dp['mime_type']),
+                    bytes(dp['data']),
+                    {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant},
+                )
 
         # 2. Legacy whole-payload derived_cache lookup (backward compatible with small/mock workers)
         derived = self.derived.get_derived_payload(
@@ -4485,7 +5419,11 @@ class PreviewService:
                 raise PreviewNotFoundError('preview-page-text-not-found')
             for pg in derived.get('rendered_pages') or []:
                 if int(pg.get('page') or 0) == page_index and pg.get('data_base64'):
-                    return 'image/png', base64.b64decode(pg['data_base64'], validate=True), {'etag': str(row['opaque_etag']), 'page': page_index}
+                    return _maybe_wm_page(
+                        'image/png',
+                        base64.b64decode(pg['data_base64'], validate=True),
+                        {'etag': str(row['opaque_etag']), 'page': page_index},
+                    )
 
         # 3. On-demand Singleflight windowed render for large PDF / normalized Office PDF
         pdf_obj_id = doc.get('_render_pdf_object_id') or (derived or {}).get('render_pdf_object_id')
@@ -4508,7 +5446,11 @@ class PreviewService:
                 variant=variant,
             )
             if rendered is not None:
-                return str(rendered['mime_type']), bytes(rendered['data']), {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant}
+                return _maybe_wm_page(
+                    str(rendered['mime_type']),
+                    bytes(rendered['data']),
+                    {'etag': str(row['opaque_etag']), 'page': page_index, 'variant': variant},
+                )
 
         if derived:
             for tp in derived.get('text_pages') or []:
@@ -4972,7 +5914,21 @@ class PreviewService:
         b64 = (derived or {}).get('poster_png_base64')
         if not b64:
             raise PreviewNotFoundError('preview-poster-unavailable')
-        return 'image/png', base64.b64decode(b64, validate=True), str(row['opaque_etag'])
+        raw_poster = base64.b64decode(b64, validate=True)
+        live_pol, _, _, _, _ = self.governance.resolve_effective_policy(tenant_id, app_id=row['app_id'])
+        wm_mime, wm_bytes, wm_etag, _ = self._apply_server_watermark_if_needed(
+            policy=live_pol,
+            surface='workspace',
+            tenant_id=tenant_id,
+            scope_id=str(row['scope_id']),
+            generation=int(row['session_generation']),
+            viewer_principal_id=principal_id,
+            viewer_identity=f'ws:{tenant_id}:{principal_id}',
+            mime_type='image/png',
+            data=raw_poster,
+            etag=str(row['opaque_etag']),
+        )
+        return wm_mime, wm_bytes, wm_etag
 
     # ── Online Editing, Atomic Idempotency Reservation, CAS & Post-Save Loop ─
 
@@ -4984,6 +5940,11 @@ class PreviewService:
                     lease['revoked'] = True
                     count += 1
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('source', (tenant_id, scope_id, source_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 cur = self._db.execute(
                     'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
@@ -5006,6 +5967,11 @@ class PreviewService:
         self.derived.invalidate_scope_source(tenant_id=tenant_id, scope_id=scope_id, source_key=f'{source_key}:normalized_pdf')
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id)), ('source', (tenant_id, scope_id, source_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     'UPDATE preview_descriptors SET invalidated = 1 WHERE tenant_id = ? AND scope_id = ? AND source_key = ?',
                     (tenant_id, scope_id, source_key),
@@ -5031,6 +5997,11 @@ class PreviewService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('idempotency', (tenant_id, principal_id, idempotency_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 row = self._db.execute(
                     'SELECT scope_id, request_digest, state, receipt_json FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
                     (tenant_id, principal_id, idempotency_key),
@@ -5097,6 +6068,11 @@ class PreviewService:
         minimal = {k: v for k, v in (receipt or {}).items() if k not in ('descriptor', 'inline_text', 'content_utf8')}
         with self._lock:
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('idempotency', (tenant_id, principal_id, idempotency_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     "UPDATE edit_idempotency SET state = ?, receipt_json = ?, updated_at = ? WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ? AND state = 'in_progress' AND attempt_token = ?",
                     (
@@ -5760,36 +6736,94 @@ class PreviewService:
         limits = OfficePatchLimits(max_source_bytes=max_src, max_output_bytes=max_src)
         patched = apply_office_patch(raw_before, fmt, operations, limits=limits)
 
+        coord_id: Optional[str] = None
+
         def _lock_and_erasure_fence() -> None:
             if self.keys.is_erased(tenant_id, scope_id, gen):
                 raise PreviewForbiddenError('preview-scope-erased')
-            if save_mode == 'in_place_overwrite' and self.office_sessions.has_active_write_lock(tenant_id, src_key):
+            if save_mode == 'in_place_overwrite' and self.office_sessions.has_active_write_lock(
+                tenant_id, src_key, exclude_coord_id=coord_id
+            ):
                 raise PreviewPreconditionFailedError(
                     'office-active-wopi-lock-conflict',
                     status_code=409,
                     current_version_token=str(row['source_version_token']),
                 )
 
-        # Hold shared per-source write mutex across lock fence + storage commit so WOPI LOCK cannot interleave (TOCTOU fix)
+        # Hold shared per-source write mutex + persistent P0-07 coordination (`reserved -> dispatching -> committed/definitively_failed/outcome_unknown`)
         with self.office_sessions.source_write_lock(tenant_id, src_key):
-            receipt = self.commit_office_binary_write(
-                tenant_id=tenant_id,
-                principal_id=principal_id,
-                descriptor_id=descriptor_id,
-                raw_bytes=patched.raw_bytes,
-                save_mode=save_mode,
-                expected_version_token=expected_version_token,
-                target_filename=target_filename,
-                idempotency_key=idem_clean,
-                pre_commit_fence=_lock_and_erasure_fence,
-                allow_native_patch=True,
-                override_request_digest=patch_req_digest,
-                extra_receipt_fields={
-                    'applied_count': patched.applied_count,
-                    'modified_parts': list(patched.modified_parts),
-                    'summary': patched.summary,
-                },
-            )
+            dispatched = False
+            if save_mode == 'in_place_overwrite':
+                try:
+                    coord_id, _ = self.office_sessions.reserve_source_write(
+                        tenant_id=tenant_id,
+                        source_key=src_key,
+                        scope_id=scope_id,
+                        writer_kind='ooxml_patch',
+                        owner_id=principal_id,
+                        expected_version_token=str(expected_version_token or row['source_version_token']),
+                    )
+                except Exception as exc:
+                    if type(exc).__name__ == 'OfficeEngineError' and getattr(exc, 'status_code', None) == 409:
+                        raise PreviewPreconditionFailedError(
+                            getattr(exc, 'code', 'office-active-wopi-lock-conflict'),
+                            status_code=409,
+                            current_version_token=str(row['source_version_token']),
+                        ) from exc
+                    raise
+
+            def _patch_on_dispatch() -> None:
+                nonlocal dispatched
+                if coord_id is not None:
+                    self.office_sessions.mark_source_write_dispatching(
+                        tenant_id=tenant_id,
+                        source_key=src_key,
+                        coord_id=coord_id,
+                    )
+                    dispatched = True
+
+            def _patch_on_outcome(final_state: str, target_ver: str, err_msg: str) -> None:
+                if coord_id is not None:
+                    self.office_sessions.finalize_source_write(
+                        tenant_id=tenant_id,
+                        source_key=src_key,
+                        coord_id=coord_id,
+                        state=final_state,
+                        target_version_token=target_ver,
+                        last_error=err_msg,
+                    )
+
+            try:
+                receipt = self.commit_office_binary_write(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    descriptor_id=descriptor_id,
+                    raw_bytes=patched.raw_bytes,
+                    save_mode=save_mode,
+                    expected_version_token=expected_version_token,
+                    target_filename=target_filename,
+                    idempotency_key=idem_clean,
+                    pre_commit_fence=_lock_and_erasure_fence,
+                    on_storage_dispatch=_patch_on_dispatch if coord_id is not None else None,
+                    on_storage_outcome=_patch_on_outcome if coord_id is not None else None,
+                    allow_native_patch=True,
+                    override_request_digest=patch_req_digest,
+                    extra_receipt_fields={
+                        'applied_count': patched.applied_count,
+                        'modified_parts': list(patched.modified_parts),
+                        'summary': patched.summary,
+                    },
+                )
+            except BaseException as exc:
+                if coord_id is not None and not dispatched:
+                    self.office_sessions.finalize_source_write(
+                        tenant_id=tenant_id,
+                        source_key=src_key,
+                        coord_id=coord_id,
+                        state='definitively_failed',
+                        last_error=str(exc)[:160],
+                    )
+                raise
         return receipt
 
     def commit_office_binary_write(
@@ -5804,6 +6838,8 @@ class PreviewService:
         target_filename: Optional[str] = None,
         idempotency_key: Optional[str] = None,
         pre_commit_fence: Optional[Callable[[], None]] = None,
+        on_storage_dispatch: Optional[Callable[[], None]] = None,
+        on_storage_outcome: Optional[Callable[[str, str, str], None]] = None,
         allow_native_patch: bool = False,
         override_request_digest: Optional[str] = None,
         extra_receipt_fields: Optional[Mapping[str, Any]] = None,
@@ -5924,6 +6960,12 @@ class PreviewService:
             request_digest=req_digest,
         )
         if replayed is not None:
+            if on_storage_outcome is not None:
+                on_storage_outcome(
+                    'committed',
+                    str(replayed.get('new_version_token') or replayed.get('version_token') or ''),
+                    'idempotent-replay',
+                )
             return replayed
 
         new_version_token = ''
@@ -5931,6 +6973,7 @@ class PreviewService:
         target_source_obj = source
         raw_src_sha = str(doc.get('_raw_sha256') or rep['content_digest'])
 
+        storage_dispatched = False
         try:
             # P0-06 & P1-01: Execute caller-provided lock/erasure fence right before storage side effect!
             if pre_commit_fence is not None:
@@ -5941,6 +6984,10 @@ class PreviewService:
                     raise PreviewPreconditionFailedError(
                         'preview-cas-version-mismatch', status_code=409, current_version_token=before_version
                     )
+                # P0-07: Persist `dispatching` state BEFORE initiating external storage write!
+                if on_storage_dispatch is not None:
+                    on_storage_dispatch()
+                    storage_dispatched = True
                 if source.kind == 'object_storage':
                     conn = self.governance.get_connection(tenant_id, source.connection_id or '')
                     try:
@@ -6109,6 +7156,8 @@ class PreviewService:
         ) as exc:
             # Deterministic pre-commit rejection (including OfficeEngineError lock/erasure fence) -> mark failed
             if isinstance(exc, RuntimeError) and type(exc).__name__ != 'OfficeEngineError':
+                if on_storage_outcome is not None:
+                    on_storage_outcome('outcome_unknown' if storage_dispatched else 'definitively_failed', '', str(exc)[:160])
                 self._finalize_idempotency(
                     tenant_id=tenant_id,
                     principal_id=principal_id,
@@ -6117,6 +7166,8 @@ class PreviewService:
                     state='needs_reconciliation',
                 )
                 raise
+            if on_storage_outcome is not None:
+                on_storage_outcome('definitively_failed', '', str(exc)[:160])
             self._finalize_idempotency(
                 tenant_id=tenant_id,
                 principal_id=principal_id,
@@ -6125,7 +7176,9 @@ class PreviewService:
                 state='failed',
             )
             raise
-        except BaseException:
+        except BaseException as exc:
+            if on_storage_outcome is not None:
+                on_storage_outcome('outcome_unknown' if storage_dispatched else 'definitively_failed', '', str(exc)[:160])
             self._finalize_idempotency(
                 tenant_id=tenant_id,
                 principal_id=principal_id,
@@ -6134,6 +7187,9 @@ class PreviewService:
                 state='needs_reconciliation',
             )
             raise
+
+        if on_storage_outcome is not None:
+            on_storage_outcome('committed', new_version_token, '')
 
         # P1-C: Storage write already committed; refresh preview safely without ever leaving idempotency in_progress!
         # Never return the old/stale source descriptor_id if preview refresh fails.
@@ -6246,6 +7302,11 @@ class PreviewService:
         with self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('idempotency', (tenant_id, target_principal_id, idempotency_key))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 row = self._db.execute(
                     'SELECT scope_id, state, updated_at FROM edit_idempotency WHERE tenant_id = ? AND principal_id = ? AND idempotency_key = ?',
                     (tenant_id, target_principal_id, idempotency_key),
@@ -6351,6 +7412,11 @@ class PreviewService:
                 if lease['tenant_id'] == tenant_id and lease['scope_id'] == scope_id:
                     lease['revoked'] = True
             with self._db:
+                acquire_preview_advisory_locks(
+                    self._db,
+                    [('scope', (tenant_id, scope_id))],
+                    is_pg=(self._pg_conn is not None),
+                )
                 self._db.execute(
                     'UPDATE preview_range_leases SET revoked = 1 WHERE tenant_id = ? AND scope_id = ?',
                     (tenant_id, scope_id),

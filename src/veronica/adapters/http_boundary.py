@@ -729,11 +729,9 @@ class MultiTenantAsgiAdapter:
         self._verify_signature(req, headers, b'')
         c_tenant, c_principal = self._require_caller_headers(headers)
         try:
-            abs_path, meta = self._runtime.resolve_session_computer_recording_video(
+            total_size, meta, abs_path = self._runtime.head_session_computer_recording_video(
                 c_tenant, c_principal, tenant_id, session_id, recording_id
             )
-            st = os.stat(abs_path)
-            total_size = int(st.st_size)
         except (KeyError, FileNotFoundError):
             return (
                 HttpAdapterResponse.empty_response(404)
@@ -747,7 +745,8 @@ class MultiTenantAsgiAdapter:
                 else HttpAdapterResponse.json_response(409, {'error': str(exc)})
             )
         safe_sha = str(meta.get('sha256') or '').strip().lower()
-        etag = f'"{safe_sha[:32]}"' if safe_sha and safe_sha.isalnum() else ''
+        raw_etag = str(meta.get('etag') or '').strip()
+        etag = raw_etag if raw_etag else (f'"{safe_sha[:32]}"' if safe_sha and safe_sha.isalnum() else '')
         if head_only:
             kind, r_start, r_end = ('full', 0, max(0, total_size - 1))
         else:
@@ -775,13 +774,50 @@ class MultiTenantAsgiAdapter:
             resp_headers.append(('content-range', f'bytes {r_start}-{r_end}/{total_size}'))
         if etag:
             resp_headers.append(('etag', etag))
-        return HttpAdapterResponse.file_range_response(
-            206 if kind == 'partial' else 200,
-            abs_path,
-            r_start,
-            r_end,
+        status_code = 206 if kind == 'partial' else 200
+        if head_only:
+            return HttpAdapterResponse(
+                status_code=status_code,
+                headers=tuple(resp_headers),
+                body=b'',
+            )
+        if abs_path is not None:
+            return HttpAdapterResponse.file_range_response(
+                status_code,
+                abs_path,
+                r_start,
+                r_end,
+                headers=tuple(resp_headers),
+                head_only=False,
+            )
+        chunk_iter = self._runtime.open_session_computer_recording_video_range(
+            c_tenant,
+            c_principal,
+            tenant_id,
+            session_id,
+            recording_id,
+            start=r_start,
+            end=r_end,
+            local_abs_path=None,
+        )
+
+        class _RecordingBlobRangeStream:
+            def __init__(self, it: Iterator[bytes]) -> None:
+                self.chunks: Optional[Iterator[bytes]] = it
+
+            def close(self) -> None:
+                it = self.chunks
+                if it is not None and hasattr(it, 'close'):
+                    try:
+                        it.close()
+                    except Exception:
+                        pass
+
+        return HttpAdapterResponse(
+            status_code=status_code,
             headers=tuple(resp_headers),
-            head_only=head_only,
+            body=b'',
+            _range_stream=_RecordingBlobRangeStream(chunk_iter),
         )
 
     def _handle_head(self, req: HttpAdapterRequest) -> HttpAdapterResponse:

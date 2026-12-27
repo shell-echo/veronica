@@ -414,6 +414,67 @@ CREATE TABLE IF NOT EXISTS sandbox_interaction_policies (
     reason TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (tenant_id, scope_key)
 );
+
+CREATE TABLE IF NOT EXISTS sandbox_slot_grants (
+    tenant_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    grant_id TEXT NOT NULL,
+    agent_grant_id TEXT NOT NULL DEFAULT '',
+    slot TEXT NOT NULL DEFAULT '',
+    access_mode TEXT NOT NULL DEFAULT 'view',
+    auth_generation INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    expires_at REAL,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (tenant_id, session_id, grant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sandbox_slot_grants_agent
+    ON sandbox_slot_grants (tenant_id, agent_grant_id, status);
+
+CREATE TABLE IF NOT EXISTS sandbox_ctk_evidence (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version INTEGER NOT NULL,
+    evidence_json TEXT NOT NULL,
+    verified_at REAL NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_formal_admissions (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version INTEGER NOT NULL,
+    admission_json TEXT NOT NULL,
+    admitted_by TEXT NOT NULL DEFAULT '',
+    admitted_at REAL NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_explicit_grants (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version INTEGER NOT NULL,
+    granted_by TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    granted_at REAL NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_grant_compensations (
+    compensation_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    agent_grant_id TEXT NOT NULL,
+    target_kind TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 1,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
 """
 
 
@@ -538,7 +599,70 @@ CREATE TABLE IF NOT EXISTS sandbox_interaction_policies (
     reason TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (tenant_id, scope_key)
 );
+
+CREATE TABLE IF NOT EXISTS sandbox_slot_grants (
+    tenant_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    grant_id TEXT NOT NULL,
+    agent_grant_id TEXT NOT NULL DEFAULT '',
+    slot TEXT NOT NULL DEFAULT '',
+    access_mode TEXT NOT NULL DEFAULT 'view',
+    auth_generation BIGINT NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    expires_at DOUBLE PRECISION,
+    created_at DOUBLE PRECISION NOT NULL,
+    updated_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (tenant_id, session_id, grant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_sandbox_slot_grants_agent
+    ON sandbox_slot_grants (tenant_id, agent_grant_id, status);
+
+CREATE TABLE IF NOT EXISTS sandbox_ctk_evidence (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version BIGINT NOT NULL,
+    evidence_json JSONB NOT NULL,
+    verified_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_formal_admissions (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version BIGINT NOT NULL,
+    admission_json JSONB NOT NULL,
+    admitted_by TEXT NOT NULL DEFAULT '',
+    admitted_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_explicit_grants (
+    tenant_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL,
+    config_version BIGINT NOT NULL,
+    granted_by TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    granted_at DOUBLE PRECISION NOT NULL,
+    PRIMARY KEY (tenant_id, connection_id, config_version)
+);
+
+CREATE TABLE IF NOT EXISTS sandbox_grant_compensations (
+    compensation_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    agent_grant_id TEXT NOT NULL,
+    target_kind TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts BIGINT NOT NULL DEFAULT 1,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at DOUBLE PRECISION NOT NULL,
+    updated_at DOUBLE PRECISION NOT NULL
+);
 """
+
+MAX_ACTIVE_SLOT_GRANTS_PER_SESSION = 32
 
 
 def _row_to_interaction_policy(row: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1598,8 +1722,302 @@ class SqliteSandboxStateStore:
                 ).fetchall()
             return [_row_to_cleanup(r) for r in rows]
 
+    # ── P0-03 / P0-04 Multi-Replica Slot Grants (Atomic 32 Quota), CTK, Formal Admission, Explicit Grants & Compensations ──
+
+    def register_slot_grant(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        grant_id: str,
+        agent_grant_id: str = '',
+        slot: str = '',
+        access_mode: str = 'view',
+        auth_generation: int = 1,
+        expires_at: Optional[float] = None,
+        max_active_per_session: int = MAX_ACTIVE_SLOT_GRANTS_PER_SESSION,
+    ) -> Dict[str, Any]:
+        now = time.time()
+        with self._write_tx():
+            self._conn.execute(
+                """
+                UPDATE sandbox_slot_grants
+                SET status = 'expired', updated_at = ?
+                WHERE tenant_id = ? AND session_id = ? AND status = 'active'
+                  AND expires_at IS NOT NULL AND expires_at <= ?
+                """,
+                (now, tenant_id, session_id, now),
+            )
+            existing = self._conn.execute(
+                'SELECT status FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND grant_id = ?',
+                (tenant_id, session_id, grant_id),
+            ).fetchone()
+            if existing is not None and str(existing['status']) != 'active':
+                raise SandboxStateConflictError('sandbox-slot-grant-terminal-cannot-resurrect', str(existing['status']))
+            if existing is None:
+                cnt = int(
+                    self._conn.execute(
+                        "SELECT COUNT(*) FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND status = 'active'",
+                        (tenant_id, session_id),
+                    ).fetchone()[0]
+                )
+                if cnt >= int(max_active_per_session):
+                    raise SandboxStateConflictError(
+                        'sandbox-slot-grant-quota-exceeded',
+                        f'max={max_active_per_session}',
+                    )
+            self._conn.execute(
+                """
+                INSERT INTO sandbox_slot_grants (
+                    tenant_id, session_id, grant_id, agent_grant_id, slot, access_mode,
+                    auth_generation, status, expires_at, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+                ON CONFLICT (tenant_id, session_id, grant_id) DO UPDATE SET
+                    expires_at = excluded.expires_at,
+                    updated_at = excluded.updated_at
+                WHERE sandbox_slot_grants.status = 'active'
+                """,
+                (
+                    tenant_id, session_id, grant_id, str(agent_grant_id or ''),
+                    str(slot or ''), str(access_mode or 'view'), int(auth_generation or 1),
+                    float(expires_at) if expires_at is not None else None, now, now,
+                ),
+            )
+            row = self._conn.execute(
+                'SELECT * FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND grant_id = ?',
+                (tenant_id, session_id, grant_id),
+            ).fetchone()
+            return dict(row)
+
+    def list_active_slot_grants(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+        with self._write_tx():
+            self._conn.execute(
+                """
+                UPDATE sandbox_slot_grants
+                SET status = 'expired', updated_at = ?
+                WHERE tenant_id = ? AND session_id = ? AND status = 'active'
+                  AND expires_at IS NOT NULL AND expires_at <= ?
+                """,
+                (now, tenant_id, session_id, now),
+            )
+            rows = self._conn.execute(
+                "SELECT * FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND status = 'active' ORDER BY created_at ASC",
+                (tenant_id, session_id),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_slot_grant(self, *, tenant_id: str, session_id: str, grant_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT * FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND grant_id = ?',
+                (tenant_id, session_id, grant_id),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def revoke_slot_grant(self, *, tenant_id: str, session_id: str, grant_id: str) -> bool:
+        with self._write_tx():
+            cur = self._conn.execute(
+                "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = ? WHERE tenant_id = ? AND session_id = ? AND grant_id = ? AND status = 'active'",
+                (time.time(), tenant_id, session_id, grant_id),
+            )
+            return cur.rowcount == 1
+
+    def revoke_slot_grants_for_session(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+        with self._write_tx():
+            rows = self._conn.execute(
+                "SELECT * FROM sandbox_slot_grants WHERE tenant_id = ? AND session_id = ? AND status = 'active'",
+                (tenant_id, session_id),
+            ).fetchall()
+            self._conn.execute(
+                "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = ? WHERE tenant_id = ? AND session_id = ? AND status = 'active'",
+                (now, tenant_id, session_id),
+            )
+            return [dict(r) for r in rows]
+
+    def revoke_slot_grants_for_agent_grant(self, *, tenant_id: str, agent_grant_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+        with self._write_tx():
+            rows = self._conn.execute(
+                "SELECT * FROM sandbox_slot_grants WHERE tenant_id = ? AND agent_grant_id = ? AND status = 'active'",
+                (tenant_id, agent_grant_id),
+            ).fetchall()
+            self._conn.execute(
+                "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = ? WHERE tenant_id = ? AND agent_grant_id = ? AND status = 'active'",
+                (now, tenant_id, agent_grant_id),
+            )
+            return [dict(r) for r in rows]
+
+    def record_ctk_evidence(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        evidence: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        now = time.time()
+        doc_json = _canonical_json(dict(evidence))
+        with self._write_tx():
+            self._conn.execute(
+                """
+                INSERT INTO sandbox_ctk_evidence (tenant_id, connection_id, config_version, evidence_json, verified_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                    evidence_json = excluded.evidence_json,
+                    verified_at = excluded.verified_at
+                """,
+                (tenant_id, connection_id, int(config_version), doc_json, now),
+            )
+        return dict(evidence)
+
+    def get_ctk_evidence(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT evidence_json FROM sandbox_ctk_evidence WHERE tenant_id = ? AND connection_id = ? AND config_version = ?',
+                (tenant_id, connection_id, int(config_version)),
+            ).fetchone()
+            return json.loads(str(row['evidence_json'])) if row is not None else None
+
+    def record_formal_admission(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        admission: Mapping[str, Any],
+        admitted_by: str = '',
+    ) -> Dict[str, Any]:
+        now = time.time()
+        doc_json = _canonical_json(dict(admission))
+        with self._write_tx():
+            self._conn.execute(
+                """
+                INSERT INTO sandbox_formal_admissions (tenant_id, connection_id, config_version, admission_json, admitted_by, admitted_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                    admission_json = excluded.admission_json,
+                    admitted_by = excluded.admitted_by,
+                    admitted_at = excluded.admitted_at
+                """,
+                (tenant_id, connection_id, int(config_version), doc_json, str(admitted_by or ''), now),
+            )
+        return dict(admission)
+
+    def get_formal_admission(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT admission_json FROM sandbox_formal_admissions WHERE tenant_id = ? AND connection_id = ? AND config_version = ?',
+                (tenant_id, connection_id, int(config_version)),
+            ).fetchone()
+            return json.loads(str(row['admission_json'])) if row is not None else None
+
+    def record_explicit_grant(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        granted_by: str,
+        reason: str = '',
+    ) -> Dict[str, Any]:
+        now = time.time()
+        with self._write_tx():
+            self._conn.execute(
+                """
+                INSERT INTO sandbox_explicit_grants (tenant_id, connection_id, config_version, granted_by, reason, granted_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                    granted_by = excluded.granted_by,
+                    reason = excluded.reason,
+                    granted_at = excluded.granted_at
+                """,
+                (tenant_id, connection_id, int(config_version), str(granted_by or ''), str(reason or '')[:240], now),
+            )
+        return {
+            'tenant_id': tenant_id,
+            'connection_id': connection_id,
+            'config_version': int(config_version),
+            'granted_by': str(granted_by or ''),
+            'reason': str(reason or '')[:240],
+            'granted_at': now,
+        }
+
+    def get_explicit_grant(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            row = self._conn.execute(
+                'SELECT * FROM sandbox_explicit_grants WHERE tenant_id = ? AND connection_id = ? AND config_version = ?',
+                (tenant_id, connection_id, int(config_version)),
+            ).fetchone()
+            return dict(row) if row is not None else None
+
+    def record_grant_compensation(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        agent_grant_id: str,
+        target_kind: str,
+        target_id: str,
+        last_error: str,
+    ) -> str:
+        comp_id = f'sgc_{secrets.token_hex(12)}'
+        now = time.time()
+        with self._write_tx():
+            self._conn.execute(
+                """
+                INSERT INTO sandbox_grant_compensations (
+                    compensation_id, tenant_id, session_id, agent_grant_id,
+                    target_kind, target_id, status, attempts, last_error, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', 1, ?, ?, ?)
+                """,
+                (comp_id, tenant_id, session_id, agent_grant_id, target_kind, target_id, str(last_error or '')[:240], now, now),
+            )
+        return comp_id
+
+    def list_grant_compensations(self, *, tenant_id: str, status: Optional[str] = 'pending') -> List[Dict[str, Any]]:
+        with self._lock:
+            if status is not None:
+                rows = self._conn.execute(
+                    'SELECT * FROM sandbox_grant_compensations WHERE tenant_id = ? AND status = ? ORDER BY created_at ASC',
+                    (tenant_id, status),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    'SELECT * FROM sandbox_grant_compensations WHERE tenant_id = ? ORDER BY created_at ASC',
+                    (tenant_id,),
+                ).fetchall()
+            return [dict(r) for r in rows]
+
 
 # ── PostgreSQL 18 Adapter (Lazy Apache-2.0 `asyncpg`) ───────────────────────
+
+
+def _advisory_lock_keys(scope: str) -> Tuple[int, int]:
+    digest = hashlib.sha256(scope.encode('utf-8')).digest()
+    k1 = int.from_bytes(digest[:4], 'big', signed=True)
+    k2 = int.from_bytes(digest[4:8], 'big', signed=True)
+    return k1, k2
+
 
 class PostgresSandboxStateStore:
     """Multi-replica PostgreSQL 18 implementation of `SandboxStateStorePort` via lazy `asyncpg`.
@@ -2550,5 +2968,357 @@ class PostgresSandboxStateStore:
                                 f'expected={cur_ver}',
                             )
                     return _row_to_interaction_policy(dict(row))
+
+        return self._run(_op())
+
+    # ── P0-03 / P0-04 Multi-Replica Slot Grants (Atomic 32 Quota), CTK, Formal Admission, Explicit Grants & Compensations ──
+
+    def register_slot_grant(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        grant_id: str,
+        agent_grant_id: str = '',
+        slot: str = '',
+        access_mode: str = 'view',
+        auth_generation: int = 1,
+        expires_at: Optional[float] = None,
+        max_active_per_session: int = MAX_ACTIVE_SLOT_GRANTS_PER_SESSION,
+    ) -> Dict[str, Any]:
+        now = time.time()
+
+        async def _op() -> Dict[str, Any]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    lk1, lk2 = _advisory_lock_keys(f'veronica:sbx:slot_grant:{tenant_id}:{session_id}')
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lk1, lk2)
+                    await conn.execute(
+                        """
+                        UPDATE sandbox_slot_grants
+                        SET status = 'expired', updated_at = $1
+                        WHERE tenant_id = $2 AND session_id = $3 AND status = 'active'
+                          AND expires_at IS NOT NULL AND expires_at <= $4
+                        """,
+                        now, tenant_id, session_id, now,
+                    )
+                    existing = await conn.fetchrow(
+                        'SELECT status FROM sandbox_slot_grants WHERE tenant_id = $1 AND session_id = $2 AND grant_id = $3 FOR UPDATE',
+                        tenant_id, session_id, grant_id,
+                    )
+                    if existing is not None and str(existing['status']) != 'active':
+                        raise SandboxStateConflictError('sandbox-slot-grant-terminal-cannot-resurrect', str(existing['status']))
+                    if existing is None:
+                        cnt = await conn.fetchval(
+                            "SELECT COUNT(*) FROM sandbox_slot_grants WHERE tenant_id = $1 AND session_id = $2 AND status = 'active'",
+                            tenant_id, session_id,
+                        )
+                        if int(cnt or 0) >= int(max_active_per_session):
+                            raise SandboxStateConflictError(
+                                'sandbox-slot-grant-quota-exceeded',
+                                f'max={max_active_per_session}',
+                            )
+                    row = await conn.fetchrow(
+                        """
+                        INSERT INTO sandbox_slot_grants (
+                            tenant_id, session_id, grant_id, agent_grant_id, slot, access_mode,
+                            auth_generation, status, expires_at, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'active', $8, $9, $10)
+                        ON CONFLICT (tenant_id, session_id, grant_id) DO UPDATE SET
+                            expires_at = EXCLUDED.expires_at,
+                            updated_at = EXCLUDED.updated_at
+                        WHERE sandbox_slot_grants.status = 'active'
+                        RETURNING *
+                        """,
+                        tenant_id, session_id, grant_id, str(agent_grant_id or ''),
+                        str(slot or ''), str(access_mode or 'view'), int(auth_generation or 1),
+                        float(expires_at) if expires_at is not None else None, now, now,
+                    )
+                    if row is None:
+                        raise SandboxStateConflictError('sandbox-slot-grant-terminal-cannot-resurrect')
+                    return dict(row)
+
+        return self._run(_op())
+
+    def list_active_slot_grants(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+
+        async def _op() -> List[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        """
+                        UPDATE sandbox_slot_grants
+                        SET status = 'expired', updated_at = $1
+                        WHERE tenant_id = $2 AND session_id = $3 AND status = 'active'
+                          AND expires_at IS NOT NULL AND expires_at <= $4
+                        """,
+                        now, tenant_id, session_id, now,
+                    )
+                    rows = await conn.fetch(
+                        "SELECT * FROM sandbox_slot_grants WHERE tenant_id = $1 AND session_id = $2 AND status = 'active' ORDER BY created_at ASC",
+                        tenant_id, session_id,
+                    )
+                    return [dict(r) for r in rows]
+
+        return self._run(_op())
+
+    def get_slot_grant(self, *, tenant_id: str, session_id: str, grant_id: str) -> Optional[Dict[str, Any]]:
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    'SELECT * FROM sandbox_slot_grants WHERE tenant_id = $1 AND session_id = $2 AND grant_id = $3',
+                    tenant_id, session_id, grant_id,
+                )
+                return dict(row) if row is not None else None
+
+        return self._run(_op())
+
+    def revoke_slot_grant(self, *, tenant_id: str, session_id: str, grant_id: str) -> bool:
+        now = time.time()
+
+        async def _op() -> bool:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    status = await conn.execute(
+                        "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = $1 WHERE tenant_id = $2 AND session_id = $3 AND grant_id = $4 AND status = 'active'",
+                        now, tenant_id, session_id, grant_id,
+                    )
+                    return str(status).endswith(' 1')
+
+        return self._run(_op())
+
+    def revoke_slot_grants_for_session(self, *, tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+
+        async def _op() -> List[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    lk1, lk2 = _advisory_lock_keys(f'veronica:sbx:slot_grant:{tenant_id}:{session_id}')
+                    await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', lk1, lk2)
+                    rows = await conn.fetch(
+                        "SELECT * FROM sandbox_slot_grants WHERE tenant_id = $1 AND session_id = $2 AND status = 'active' FOR UPDATE",
+                        tenant_id, session_id,
+                    )
+                    await conn.execute(
+                        "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = $1 WHERE tenant_id = $2 AND session_id = $3 AND status = 'active'",
+                        now, tenant_id, session_id,
+                    )
+                    return [dict(r) for r in rows]
+
+        return self._run(_op())
+
+    def revoke_slot_grants_for_agent_grant(self, *, tenant_id: str, agent_grant_id: str) -> List[Dict[str, Any]]:
+        now = time.time()
+
+        async def _op() -> List[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    rows = await conn.fetch(
+                        "SELECT * FROM sandbox_slot_grants WHERE tenant_id = $1 AND agent_grant_id = $2 AND status = 'active' FOR UPDATE",
+                        tenant_id, agent_grant_id,
+                    )
+                    await conn.execute(
+                        "UPDATE sandbox_slot_grants SET status = 'revoked', updated_at = $1 WHERE tenant_id = $2 AND agent_grant_id = $3 AND status = 'active'",
+                        now, tenant_id, agent_grant_id,
+                    )
+                    return [dict(r) for r in rows]
+
+        return self._run(_op())
+
+    def record_ctk_evidence(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        evidence: Mapping[str, Any],
+    ) -> Dict[str, Any]:
+        now = time.time()
+        doc_json = _canonical_json(dict(evidence))
+
+        async def _op() -> Dict[str, Any]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        """
+                        INSERT INTO sandbox_ctk_evidence (tenant_id, connection_id, config_version, evidence_json, verified_at)
+                        VALUES ($1, $2, $3, $4::jsonb, $5)
+                        ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                            evidence_json = EXCLUDED.evidence_json,
+                            verified_at = EXCLUDED.verified_at
+                        """,
+                        tenant_id, connection_id, int(config_version), doc_json, now,
+                    )
+                    return dict(evidence)
+
+        return self._run(_op())
+
+    def get_ctk_evidence(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    'SELECT evidence_json FROM sandbox_ctk_evidence WHERE tenant_id = $1 AND connection_id = $2 AND config_version = $3',
+                    tenant_id, connection_id, int(config_version),
+                )
+                if row is None:
+                    return None
+                raw = row['evidence_json']
+                return json.loads(raw) if isinstance(raw, str) else dict(raw)
+
+        return self._run(_op())
+
+    def record_formal_admission(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        admission: Mapping[str, Any],
+        admitted_by: str = '',
+    ) -> Dict[str, Any]:
+        now = time.time()
+        doc_json = _canonical_json(dict(admission))
+
+        async def _op() -> Dict[str, Any]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        """
+                        INSERT INTO sandbox_formal_admissions (tenant_id, connection_id, config_version, admission_json, admitted_by, admitted_at)
+                        VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+                        ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                            admission_json = EXCLUDED.admission_json,
+                            admitted_by = EXCLUDED.admitted_by,
+                            admitted_at = EXCLUDED.admitted_at
+                        """,
+                        tenant_id, connection_id, int(config_version), doc_json, str(admitted_by or ''), now,
+                    )
+                    return dict(admission)
+
+        return self._run(_op())
+
+    def get_formal_admission(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    'SELECT admission_json FROM sandbox_formal_admissions WHERE tenant_id = $1 AND connection_id = $2 AND config_version = $3',
+                    tenant_id, connection_id, int(config_version),
+                )
+                if row is None:
+                    return None
+                raw = row['admission_json']
+                return json.loads(raw) if isinstance(raw, str) else dict(raw)
+
+        return self._run(_op())
+
+    def record_explicit_grant(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+        granted_by: str,
+        reason: str = '',
+    ) -> Dict[str, Any]:
+        now = time.time()
+
+        async def _op() -> Dict[str, Any]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        """
+                        INSERT INTO sandbox_explicit_grants (tenant_id, connection_id, config_version, granted_by, reason, granted_at)
+                        VALUES ($1, $2, $3, $4, $5, $6)
+                        ON CONFLICT (tenant_id, connection_id, config_version) DO UPDATE SET
+                            granted_by = EXCLUDED.granted_by,
+                            reason = EXCLUDED.reason,
+                            granted_at = EXCLUDED.granted_at
+                        """,
+                        tenant_id, connection_id, int(config_version), str(granted_by or ''), str(reason or '')[:240], now,
+                    )
+                    return {
+                        'tenant_id': tenant_id,
+                        'connection_id': connection_id,
+                        'config_version': int(config_version),
+                        'granted_by': str(granted_by or ''),
+                        'reason': str(reason or '')[:240],
+                        'granted_at': now,
+                    }
+
+        return self._run(_op())
+
+    def get_explicit_grant(
+        self,
+        *,
+        tenant_id: str,
+        connection_id: str,
+        config_version: int,
+    ) -> Optional[Dict[str, Any]]:
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    'SELECT * FROM sandbox_explicit_grants WHERE tenant_id = $1 AND connection_id = $2 AND config_version = $3',
+                    tenant_id, connection_id, int(config_version),
+                )
+                return dict(row) if row is not None else None
+
+        return self._run(_op())
+
+    def record_grant_compensation(
+        self,
+        *,
+        tenant_id: str,
+        session_id: str,
+        agent_grant_id: str,
+        target_kind: str,
+        target_id: str,
+        last_error: str,
+    ) -> str:
+        comp_id = f'sgc_{secrets.token_hex(12)}'
+        now = time.time()
+
+        async def _op() -> str:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        """
+                        INSERT INTO sandbox_grant_compensations (
+                            compensation_id, tenant_id, session_id, agent_grant_id,
+                            target_kind, target_id, status, attempts, last_error, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', 1, $7, $8, $9)
+                        """,
+                        comp_id, tenant_id, session_id, agent_grant_id, target_kind, target_id, str(last_error or '')[:240], now, now,
+                    )
+                    return comp_id
+
+        return self._run(_op())
+
+    def list_grant_compensations(self, *, tenant_id: str, status: Optional[str] = 'pending') -> List[Dict[str, Any]]:
+        async def _op() -> List[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                if status is not None:
+                    rows = await conn.fetch(
+                        'SELECT * FROM sandbox_grant_compensations WHERE tenant_id = $1 AND status = $2 ORDER BY created_at ASC',
+                        tenant_id, status,
+                    )
+                else:
+                    rows = await conn.fetch(
+                        'SELECT * FROM sandbox_grant_compensations WHERE tenant_id = $1 ORDER BY created_at ASC',
+                        tenant_id,
+                    )
+                return [dict(r) for r in rows]
 
         return self._run(_op())

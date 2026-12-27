@@ -25,7 +25,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 import json
 import math
 import os
@@ -33,14 +35,18 @@ from pathlib import Path
 import re
 import signal
 import shutil
+import socket
+import ssl
 import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
-from urllib import request as urlrequest
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from urllib import error as urlerror
+from urllib import parse as urlparse
+from uuid import uuid4
 
 from veronica.adapters.signature_boundary import InMemoryNonceStore, NonceStorePort
 from veronica.multi_process_topology import InterserviceAuthVerifier
@@ -293,8 +299,43 @@ class WorkerStageStore:
         self._purged_scopes: Dict[Tuple[str, str], Tuple[int, float]] = {}
         self._used_bytes = 0
         self._stop_ev = threading.Event()
+        self._active_tasks: Dict[str, Dict[str, Any]] = {}
         self._reaper = threading.Thread(target=self._reap_loop, name='veronica-wstage-reaper', daemon=True)
         self._reaper.start()
+
+    def register_active_task(
+        self,
+        *,
+        tenant_id: str,
+        scope_hash: str,
+        session_generation: int,
+        job_id: str,
+        attempt: int,
+    ) -> str:
+        """Atomically check scope purge fence and register an active plaintext task (P0-02)."""
+        task_key = f'wtk_{uuid4().hex}'
+        with self._lock:
+            if scope_hash:
+                tomb = self._purged_scopes.get((tenant_id, scope_hash))
+                if tomb is not None:
+                    erased_gen, _ = tomb
+                    if erased_gen > 0 and (session_generation <= 0 or session_generation <= erased_gen):
+                        raise PermissionError('worker-scope-purged')
+            self._active_tasks[task_key] = {
+                'tenant_id': tenant_id,
+                'scope_hash': scope_hash,
+                'session_generation': int(session_generation),
+                'job_id': job_id,
+                'attempt': int(attempt),
+                'started_at': time.monotonic(),
+            }
+        return task_key
+
+    def unregister_active_task(self, task_key: Optional[str]) -> None:
+        if not task_key:
+            return
+        with self._lock:
+            self._active_tasks.pop(task_key, None)
 
     def _reap_loop(self) -> None:
         step = max(0.5, min(15.0, self._ttl / 4.0))
@@ -435,8 +476,14 @@ class WorkerStageStore:
             if ent['in_use'] == 0 and (ent.get('purged') or time.monotonic() >= ent['expires_at']):
                 self._remove_locked(stage_id)
 
-    def purge_scope(self, *, tenant_id: str, scope_hash: str, erased_generation: int = 0) -> Tuple[int, int]:
-        """Record a scope purge fence, unlink staged files (surfacing I/O failures), and report `(removed, in_use_pending)`."""
+    def purge_scope_detailed(
+        self,
+        *,
+        tenant_id: str,
+        scope_hash: str,
+        erased_generation: int = 0,
+    ) -> Tuple[int, int, List[Tuple[str, int]]]:
+        """Record scope purge fence, unlink staged files, count in-use stages + active tasks, and return active jobs."""
         with self._lock:
             now_m = time.monotonic()
             prev = self._purged_scopes.get((tenant_id, scope_hash))
@@ -465,7 +512,31 @@ class WorkerStageStore:
                         pass
                 else:
                     self._remove_locked(k, raise_on_io_error=True)
-            return len(keys), in_use_pending
+
+            active_jobs: List[Tuple[str, int]] = []
+            for t in self._active_tasks.values():
+                if (
+                    t['tenant_id'] == tenant_id
+                    and t['scope_hash'] == scope_hash
+                    and (erased_generation <= 0 or int(t.get('session_generation') or 0) <= erased_generation)
+                ):
+                    in_use_pending += 1
+                    active_jobs.append((str(t['job_id']), int(t['attempt'])))
+            return len(keys), in_use_pending, active_jobs
+
+    def purge_scope(
+        self,
+        *,
+        tenant_id: str,
+        scope_hash: str,
+        erased_generation: int = 0,
+    ) -> Tuple[int, int]:
+        removed, in_use_pending, _ = self.purge_scope_detailed(
+            tenant_id=tenant_id,
+            scope_hash=scope_hash,
+            erased_generation=erased_generation,
+        )
+        return removed, in_use_pending
 
     def close(self) -> None:
         self._stop_ev.set()
@@ -474,6 +545,75 @@ class WorkerStageStore:
             for k in list(self._entries.keys()):
                 self._remove_locked(k)
             shutil.rmtree(self._dir, ignore_errors=True)
+
+
+def _remove_and_verify_dir_gone(path: Path) -> bool:
+    """Physically delete a worker temp dir and verify `os.lstat` returns ENOENT BEFORE response (P0-02)."""
+    p = Path(path)
+    try:
+        shutil.rmtree(p)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    try:
+        os.lstat(p)
+        return False
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def _sweep_residual_worker_tmp_dirs(
+    *,
+    tmp_root: Optional[Path] = None,
+    exclude_paths: Sequence[Path] = (),
+) -> int:
+    """Sweep residual worker plaintext directories left in `/tmp` from a prior pod incarnation (P0-02)."""
+    root = Path(tmp_root) if tmp_root is not None else Path(tempfile.gettempdir())
+    excluded = {Path(p).resolve() for p in exclude_paths}
+    prefixes = (
+        'veronica_wbin_',
+        'veronica_wstage_',
+        'veronica_conv_',
+        'veronica_probe_',
+        'veronica_probesz_',
+        'veronica_pkprobe_',
+        'veronica_mprobe_',
+        'veronica_pwin_',
+        'veronica_pkwin_',
+        'veronica_lo2pdf_',
+        'veronica_office_',
+        'veronica_pdf_',
+        'veronica_pdfkit_',
+        'veronica_media_',
+    )
+    my_uid = os.getuid() if hasattr(os, 'getuid') else None
+    swept = 0
+    try:
+        entries = list(root.iterdir())
+    except OSError:
+        return 0
+    for child in entries:
+        name = child.name
+        if not any(name.startswith(pref) for pref in prefixes):
+            continue
+        try:
+            resolved = child.resolve()
+        except OSError:
+            continue
+        if resolved in excluded:
+            continue
+        try:
+            st = os.lstat(child)
+            if my_uid is not None and st.st_uid != my_uid:
+                continue
+        except OSError:
+            continue
+        if _remove_and_verify_dir_gone(child):
+            swept += 1
+    return swept
 
 
 def _poppler_exact_crop_args(out_info: bytes, *, render_pages: int, dpi: int = 144) -> List[str]:
@@ -1787,8 +1927,33 @@ def sign_worker_dispatch_headers(
 MAX_REMOTE_WORKER_RESPONSE_BYTES = 48 * 1024 * 1024
 
 
+class _TlsSniHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection connecting to a Pod IP while preserving the Service DNS name for TLS/SNI (P0-02)."""
+
+    def __init__(
+        self,
+        connect_host: str,
+        *,
+        port: int,
+        tls_server_hostname: str,
+        timeout: float,
+        context: Optional[ssl.SSLContext] = None,
+    ) -> None:
+        self._tls_server_hostname = tls_server_hostname
+        super().__init__(
+            connect_host,
+            port=port,
+            timeout=timeout,
+            context=context or ssl.create_default_context(),
+        )
+
+    def connect(self) -> None:
+        sock = socket.create_connection((self.host, self.port), self.timeout, self.source_address)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self._tls_server_hostname)
+
+
 class RemotePreviewWorkerClient:
-    """Private dispatcher calling the dedicated Boundary-3 conversion service with Sig v2."""
+    """Private dispatcher calling Boundary-3 conversion replicas with Sig v2, open-holder tracking & failover (P0-02/P1-19)."""
 
     def __init__(
         self,
@@ -1796,18 +1961,252 @@ class RemotePreviewWorkerClient:
         base_url: str,
         shared_secret: str,
         timeout_seconds: float = 30.0,
+        peers: Optional[Sequence[str]] = None,
+        headless_service_host: Optional[str] = None,
+        dns_resolver: Optional[Callable[[str, int], Sequence[str]]] = None,
+        holder_store: Optional[Any] = None,
+        ssl_context: Optional[ssl.SSLContext] = None,
     ) -> None:
         if not base_url or not base_url.startswith(('http://', 'https://')):
             raise ValueError('preview-worker-invalid-base-url')
         if not shared_secret or len(shared_secret) < 16:
             raise ValueError('preview-worker-invalid-secret')
         self._base_url = base_url.rstrip('/')
+        parsed = urlparse.urlsplit(self._base_url)
+        self._scheme = parsed.scheme
+        self._service_host = parsed.hostname or '127.0.0.1'
+        self._service_port = parsed.port or (443 if self._scheme == 'https' else 80)
         self._secret = shared_secret
         self._timeout = float(timeout_seconds)
+        self._static_peers: List[str] = [p.strip().rstrip('/') for p in (peers or ()) if p and p.strip()]
+        self._headless_host: str = (
+            str(headless_service_host).strip()
+            if headless_service_host is not None
+            else os.environ.get('VERONICA_PREVIEW_WORKER_HEADLESS_HOST', '').strip()
+        )
+        self._dns_resolver = dns_resolver
+        self._holder_store = holder_store
+        self._ssl_context = ssl_context
+
+        self._route_lock = threading.Lock()
+        self._rr_index = 0
+        # endpoint -> (worker_instance_id, fetched_monotonic)
+        self._instance_cache: Dict[str, Tuple[str, float]] = {}
+        # stage_id -> (worker_instance_id, endpoint, tls_sni_host)
+        self._stage_affinity: Dict[str, Tuple[str, str, str]] = {}
+
+    def _resolve_tls_sni_host(self, endpoint_url: str) -> str:
+        """Preserve Service DNS name for TLS/SNI whenever endpoint_url connects directly to a Pod IP."""
+        p = urlparse.urlsplit(endpoint_url)
+        host = (p.hostname or '').strip()
+        if not host:
+            return self._service_host
+        try:
+            ipaddress.ip_address(host)
+            return self._service_host
+        except ValueError:
+            return host
+
+    def set_holder_store(self, holder_store: Any) -> None:
+        self._holder_store = holder_store
 
     @property
     def capability_mode(self) -> str:
         return 'remote_isolated'
+
+    def _discover_endpoints(self) -> List[Tuple[str, str]]:
+        """Enumerate `(endpoint_url, tls_sni_host)` via Headless Service DNS or static peers (P0-02/P1-19)."""
+        out: List[Tuple[str, str]] = []
+        seen: set[str] = set()
+
+        def _add(ep: str, sni_host: str) -> None:
+            clean = ep.strip().rstrip('/')
+            if clean and clean not in seen:
+                seen.add(clean)
+                out.append((clean, sni_host))
+
+        # 1. Explicit headless service DNS A/AAAA resolution (connecting to each Pod IP with Service DNS SNI/Host)
+        if self._headless_host:
+            ips: List[str] = []
+            try:
+                if self._dns_resolver is not None:
+                    ips = [str(ip).strip() for ip in self._dns_resolver(self._headless_host, self._service_port) if str(ip).strip()]
+                else:
+                    infos = socket.getaddrinfo(self._headless_host, self._service_port, type=socket.SOCK_STREAM)
+                    for info in infos:
+                        ip = str(info[4][0])
+                        if ip not in ips:
+                            ips.append(ip)
+            except OSError:
+                ips = []
+            for ip in ips:
+                host_part = f'[{ip}]' if ':' in ip and not ip.startswith('[') else ip
+                _add(f'{self._scheme}://{host_part}:{self._service_port}', self._service_host)
+
+        # 2. Static peers (constructor + VERONICA_PREVIEW_WORKER_PEERS env)
+        env_peers = os.environ.get('VERONICA_PREVIEW_WORKER_PEERS', '').strip()
+        raw_peers: List[str] = list(self._static_peers)
+        if env_peers:
+            for item in env_peers.split(','):
+                if item.strip():
+                    raw_peers.append(item.strip())
+        for ep in raw_peers:
+            _add(ep, self._resolve_tls_sni_host(ep))
+
+        # 3. Always include configured base_url if neither headless nor static peers populated anything
+        if not out:
+            _add(self._base_url, self._service_host)
+        elif not self._headless_host and self._base_url not in seen:
+            out.insert(0, (self._base_url, self._service_host))
+        return out
+
+    def _open_direct_connection(
+        self,
+        endpoint_url: str,
+        *,
+        tls_sni_host: Optional[str] = None,
+        timeout: Optional[float] = None,
+    ) -> Tuple[http.client.HTTPConnection, str]:
+        """Open a direct HTTP/HTTPS connection (zero redirects, zero env proxies, TLS/SNI preserved)."""
+        parsed = urlparse.urlsplit(endpoint_url)
+        connect_host = parsed.hostname or '127.0.0.1'
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        eff_timeout = float(timeout if timeout is not None else self._timeout)
+        sni = (tls_sni_host or connect_host).strip()
+        host_header = f'{sni}:{port}' if port not in (80, 443) else sni
+        if parsed.scheme == 'https':
+            conn: http.client.HTTPConnection = _TlsSniHTTPSConnection(
+                connect_host,
+                port=port,
+                tls_server_hostname=sni,
+                timeout=eff_timeout,
+                context=self._ssl_context,
+            )
+        else:
+            conn = http.client.HTTPConnection(connect_host, port=port, timeout=eff_timeout)
+        return conn, host_header
+
+    def _direct_request(
+        self,
+        *,
+        endpoint_url: str,
+        tls_sni_host: str,
+        method: str,
+        path: str,
+        headers: Mapping[str, str],
+        body: bytes = b'',
+        timeout: Optional[float] = None,
+        max_response_bytes: int = MAX_REMOTE_WORKER_RESPONSE_BYTES,
+    ) -> Tuple[int, Dict[str, str], bytes]:
+        """Execute a direct non-redirecting, proxy-free HTTP request to a specific worker endpoint."""
+        conn, host_header = self._open_direct_connection(
+            endpoint_url, tls_sni_host=tls_sni_host, timeout=timeout
+        )
+        try:
+            req_headers = dict(headers)
+            req_headers['Host'] = host_header
+            if body or method in ('POST', 'PUT', 'PATCH'):
+                req_headers.setdefault('Content-Length', str(len(body)))
+            conn.request(method, path, body=body if body else None, headers=req_headers)
+            resp = conn.getresponse()
+            if 300 <= resp.status < 400:
+                raise PermissionError(f'worker-http-redirect-rejected:{resp.status}')
+            raw = resp.read(max_response_bytes + 1)
+            if len(raw) > max_response_bytes:
+                raise PermissionError('worker-response-exceeds-budget')
+            resp_hdrs = {k.lower(): v for k, v in resp.getheaders()}
+            return int(resp.status), resp_hdrs, raw
+        finally:
+            conn.close()
+
+    def _probe_worker_instance_id(
+        self,
+        endpoint_url: str,
+        tls_sni_host: str,
+        *,
+        force_refresh: bool = False,
+    ) -> str:
+        """Verify and return the live `worker_instance_id` for `endpoint_url` via `/healthz`."""
+        now_m = time.monotonic()
+        if not force_refresh:
+            with self._route_lock:
+                cached = self._instance_cache.get(endpoint_url)
+                if cached is not None and (now_m - cached[1]) < 15.0:
+                    return cached[0]
+        status, _, raw = self._direct_request(
+            endpoint_url=endpoint_url,
+            tls_sni_host=tls_sni_host,
+            method='GET',
+            path='/healthz',
+            headers={},
+            timeout=min(self._timeout, 5.0),
+            max_response_bytes=65536,
+        )
+        if status != 200:
+            raise RuntimeError(f'worker-healthz-http-{status}')
+        doc = json.loads(raw.decode('utf-8'))
+        wid = str(doc.get('worker_instance_id') or '').strip()
+        if not wid:
+            raise PermissionError('worker-instance-id-missing')
+        with self._route_lock:
+            self._instance_cache[endpoint_url] = (wid, now_m)
+        return wid
+
+    def _ordered_candidate_endpoints(self) -> List[Tuple[str, str]]:
+        """Return discovered endpoints rotated in round-robin order for load balancing & failover (P1-19)."""
+        eps = self._discover_endpoints()
+        if len(eps) <= 1:
+            return eps
+        with self._route_lock:
+            idx = self._rr_index % len(eps)
+            self._rr_index = (self._rr_index + 1) % len(eps)
+        return eps[idx:] + eps[:idx]
+
+    def _record_holder_open(
+        self,
+        *,
+        worker_instance_id: str,
+        worker_endpoint: str,
+        job_id: str,
+        attempt: int,
+        tenant_id: str,
+        scope_id: str,
+        generation: int,
+        state: str = 'active',
+        stage_id: str = '',
+    ) -> Optional[str]:
+        if self._holder_store is None:
+            return None
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24] if scope_id else ''
+        return self._holder_store.record_open_holder(
+            worker_instance_id=worker_instance_id,
+            worker_endpoint=worker_endpoint,
+            job_id=job_id,
+            attempt=int(attempt),
+            tenant_id=tenant_id,
+            scope_hash=scope_hash,
+            scope_id=scope_id,
+            generation=int(generation),
+            state=state,
+            stage_id=stage_id,
+        )
+
+    def _update_holder_state(
+        self,
+        holder_id: Optional[str],
+        *,
+        state: str,
+        stage_id: Optional[str] = None,
+        last_error: str = '',
+    ) -> None:
+        if not holder_id or self._holder_store is None:
+            return
+        self._holder_store.update_holder_state(
+            holder_id=holder_id,
+            state=state,
+            stage_id=stage_id,
+            last_error=last_error,
+        )
 
     def probe_and_convert(
         self,
@@ -1822,14 +2221,19 @@ class RemotePreviewWorkerClient:
         data: bytes,
         detected_format: str,
         max_pages: int,
+        session_generation: int = 0,
     ) -> Dict[str, Any]:
         expires_at = int(time.time()) + int(self._timeout)
         input_sha = hashlib.sha256(data).hexdigest()
+        scope_id = session_id if (session_id.startswith('session:') or session_id.startswith('share:') or session_id.startswith('project:') or session_id.startswith('ext:')) else f'session:{session_id}'
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
         payload = {
             'action': 'preview.convert',
             'job_id': job_id,
             'tenant_id': tenant_id,
             'session_id': session_id,
+            'scope_hash': scope_hash,
+            'session_generation': int(session_generation),
             'source_version': source_version,
             'attempt': attempt,
             'expires_at': expires_at,
@@ -1842,73 +2246,111 @@ class RemotePreviewWorkerClient:
         }
         body = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('utf-8')
         path = '/internal/v1/convert'
-        bound = {
-            'X-Veronica-Tenant-Id': tenant_id,
-            'X-Veronica-Job-Id': job_id,
-            'X-Veronica-Attempt': str(attempt),
-            'X-Veronica-Expires-At': str(expires_at),
-            'X-Veronica-Input-Sha256': input_sha,
-        }
-        headers = sign_worker_dispatch_headers(
-            secret=self._secret,
-            method='POST',
-            path=path,
-            body=body,
-            bound_headers=bound,
-        )
-        headers['Content-Type'] = 'application/json; charset=utf-8'
-        req = urlrequest.Request(f'{self._base_url}{path}', data=body, headers=headers, method='POST')
-        with urlrequest.urlopen(req, timeout=self._timeout) as resp:
-            raw = resp.read(MAX_REMOTE_WORKER_RESPONSE_BYTES + 1)
-            if len(raw) > MAX_REMOTE_WORKER_RESPONSE_BYTES:
-                raise PermissionError('worker-response-exceeds-budget')
-        result = json.loads(raw.decode('utf-8'))
-        # Strictly validate returned manifest ownership, attempt, tenant, policy version (including 0) & output pages
-        res_attempt = result.get('attempt')
-        res_policy_ver = result.get('policy_version')
-        if (
-            result.get('job_id') != job_id
-            or result.get('input_sha256') != input_sha
-            or result.get('tenant_id') != tenant_id
-            or type(res_attempt) is not int
-            or res_attempt != attempt
-            or type(res_policy_ver) is not int
-            or res_policy_ver != policy_version
-        ):
-            raise PermissionError('worker-output-manifest-mismatch')
-        rendered = result.get('rendered_pages')
-        if isinstance(rendered, list):
-            if len(rendered) > max_pages:
-                raise PermissionError('worker-output-page-count-exceeded')
-            total_img = 0
-            for pg in rendered:
-                if not isinstance(pg, dict) or not isinstance(pg.get('data_base64'), str):
-                    raise PermissionError('worker-output-invalid-page')
-                png_bytes = base64.b64decode(pg['data_base64'], validate=True)
-                total_img += len(png_bytes)
-                if len(png_bytes) > MAX_OUTPUT_IMAGE_BYTES or total_img > MAX_TOTAL_OUTPUT_BYTES:
-                    raise PermissionError('worker-output-image-budget-exceeded')
-                mime, _, err = inspect_image_header(png_bytes)
-                if mime != 'image/png' or err is not None:
-                    raise PermissionError('worker-output-invalid-png')
-        return result
+        candidates = self._ordered_candidate_endpoints()
+        last_exc: Optional[BaseException] = None
+        for idx, (ep, sni) in enumerate(candidates):
+            cur_attempt = int(attempt) + idx
+            if idx > 0:
+                payload['attempt'] = cur_attempt
+                body = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode('utf-8')
+            try:
+                wid = self._probe_worker_instance_id(ep, sni)
+            except Exception as exc:
+                last_exc = exc
+                continue
+            holder_id = self._record_holder_open(
+                worker_instance_id=wid,
+                worker_endpoint=ep,
+                job_id=job_id,
+                attempt=cur_attempt,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(session_generation),
+                state='active',
+            )
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Job-Id': job_id,
+                'X-Veronica-Attempt': str(cur_attempt),
+                'X-Veronica-Expires-At': str(expires_at),
+                'X-Veronica-Input-Sha256': input_sha,
+            }
+            headers = sign_worker_dispatch_headers(
+                secret=self._secret,
+                method='POST',
+                path=path,
+                body=body,
+                bound_headers=bound,
+            )
+            headers['Content-Type'] = 'application/json; charset=utf-8'
+            try:
+                status, _, raw = self._direct_request(
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                    method='POST',
+                    path=path,
+                    headers=headers,
+                    body=body,
+                )
+            except (TimeoutError, socket.timeout, OSError, http.client.HTTPException) as exc:
+                # Transport failure/timeout AFTER plaintext dispatch -> mark unconfirmed and failover
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=str(exc)[:160])
+                last_exc = exc
+                continue
+            try:
+                result = json.loads(raw.decode('utf-8'))
+            except Exception as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=f'invalid-json:{type(exc).__name__}')
+                raise RuntimeError(f'worker-convert-invalid-response:http-{status}') from exc
+            resp_wid = str(result.get('worker_instance_id') or '')
+            if result.get('plaintext_cleaned') is True and resp_wid == wid:
+                self._update_holder_state(holder_id, state='worker_cleaned')
+            else:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error='plaintext-cleanup-unconfirmed')
+            if status >= 400 and status != 422:
+                raise urlerror.HTTPError(f'{ep}{path}', status, f'worker-convert-http-{status}', None, None)
+            if status not in (200, 422):
+                raise RuntimeError(f'worker-convert-http-{status}')
+            # Strictly validate returned manifest ownership, attempt, tenant, policy version (including 0) & output pages
+            res_attempt = result.get('attempt')
+            res_policy_ver = result.get('policy_version')
+            if (
+                result.get('job_id') != job_id
+                or result.get('input_sha256') != input_sha
+                or result.get('tenant_id') != tenant_id
+                or type(res_attempt) is not int
+                or res_attempt != cur_attempt
+                or type(res_policy_ver) is not int
+                or res_policy_ver != policy_version
+            ):
+                raise PermissionError('worker-output-manifest-mismatch')
+            rendered = result.get('rendered_pages')
+            if isinstance(rendered, list):
+                if len(rendered) > max_pages:
+                    raise PermissionError('worker-output-page-count-exceeded')
+                total_img = 0
+                for pg in rendered:
+                    if not isinstance(pg, dict) or not isinstance(pg.get('data_base64'), str):
+                        raise PermissionError('worker-output-invalid-page')
+                    png_bytes = base64.b64decode(pg['data_base64'], validate=True)
+                    total_img += len(png_bytes)
+                    if len(png_bytes) > MAX_OUTPUT_IMAGE_BYTES or total_img > MAX_TOTAL_OUTPUT_BYTES:
+                        raise PermissionError('worker-output-image-budget-exceeded')
+                    mime, _, err = inspect_image_header(png_bytes)
+                    if mime != 'image/png' or err is not None:
+                        raise PermissionError('worker-output-invalid-png')
+            return result
+        raise RuntimeError(f'worker-all-endpoints-unavailable:{last_exc}')
 
     def cancel_job(self, *, tenant_id: str, job_id: str, attempt: Optional[int] = None) -> bool:
-        """Propagate job cancellation to Boundary-3 remote worker (broadcasting to configured peer replicas)."""
+        """Propagate job cancellation to all discovered Boundary-3 worker replicas."""
         path = f'/internal/v1/jobs/{job_id}/cancel'
         payload_doc: Dict[str, Any] = {'tenant_id': tenant_id, 'job_id': job_id}
         if attempt is not None:
             payload_doc['attempt'] = int(attempt)
         body = json.dumps(payload_doc, sort_keys=True, separators=(',', ':')).encode('utf-8')
-        raw_peers = os.environ.get('VERONICA_PREVIEW_WORKER_PEERS', '').strip()
-        targets: List[str] = [self._base_url]
-        if raw_peers:
-            for item in raw_peers.split(','):
-                ep = item.strip().rstrip('/')
-                if ep and ep not in targets:
-                    targets.append(ep)
         any_cancelled = False
-        for base_url in targets:
+        for ep, sni in self._discover_endpoints():
             bound = {
                 'X-Veronica-Tenant-Id': tenant_id,
                 'X-Veronica-Job-Id': job_id,
@@ -1924,10 +2366,19 @@ class RemotePreviewWorkerClient:
                 bound_headers=bound,
             )
             headers['Content-Type'] = 'application/json; charset=utf-8'
-            req = urlrequest.Request(f'{base_url}{path}', data=body, headers=headers, method='POST')
             try:
-                with urlrequest.urlopen(req, timeout=min(self._timeout, 5.0)) as resp:
-                    doc = json.loads(resp.read(65536).decode('utf-8'))
+                status, _, raw = self._direct_request(
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                    method='POST',
+                    path=path,
+                    headers=headers,
+                    body=body,
+                    timeout=min(self._timeout, 5.0),
+                    max_response_bytes=65536,
+                )
+                if status == 200:
+                    doc = json.loads(raw.decode('utf-8'))
                     if bool(doc.get('cancelled')):
                         any_cancelled = True
             except Exception:
@@ -1942,17 +2393,14 @@ class RemotePreviewWorkerClient:
         file_path: Optional[Path] = None,
         content_type: str = 'application/octet-stream',
         timeout: Optional[float] = None,
+        endpoint_url: Optional[str] = None,
+        tls_sni_host: Optional[str] = None,
     ) -> Any:
-        """Send a raw binary file stream with Sig v2 bound to `X-Veronica-Input-Sha256` (O(1) client RAM)."""
-        import http.client
-        from urllib import parse as _urlparse
-
-        parsed = _urlparse.urlsplit(self._base_url)
-        conn_cls = http.client.HTTPSConnection if parsed.scheme == 'https' else http.client.HTTPConnection
-        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        """Send a raw binary file stream with Sig v2 bound to `X-Veronica-Input-Sha256` (O(1) client RAM, no proxy/redirects)."""
+        ep = endpoint_url or self._base_url
+        sni = tls_sni_host or self._service_host
+        conn, host_header = self._open_direct_connection(ep, tls_sni_host=sni, timeout=timeout)
         file_size = os.path.getsize(file_path) if file_path is not None else 0
-        # Sig v2 signs empty payload digest + mandatory bound `X-Veronica-Input-Sha256`;
-        # server independently streams body to disk and verifies full SHA-256 matches header.
         headers = sign_worker_dispatch_headers(
             secret=self._secret,
             method='POST',
@@ -1960,11 +2408,11 @@ class RemotePreviewWorkerClient:
             body=b'',
             bound_headers=bound_headers,
         )
+        headers['Host'] = host_header
         headers['Content-Type'] = content_type
         headers['Content-Length'] = str(file_size)
         headers['X-Veronica-Stream-Body-Hash'] = 'header-sha256'
-        conn = conn_cls(parsed.hostname or '127.0.0.1', port=port, timeout=timeout or self._timeout)
-        conn.putrequest('POST', path)
+        conn.putrequest('POST', path, skip_host=True)
         for k, v in headers.items():
             conn.putheader(k, v)
         conn.endheaders()
@@ -1976,6 +2424,9 @@ class RemotePreviewWorkerClient:
                         break
                     conn.send(piece)
         resp = conn.getresponse()
+        if 300 <= resp.status < 400:
+            conn.close()
+            raise PermissionError(f'worker-http-redirect-rejected:{resp.status}')
         return conn, resp
 
     def stage_pdf_stream(
@@ -1990,31 +2441,77 @@ class RemotePreviewWorkerClient:
         file_path: Path,
         session_generation: int = 0,
     ) -> Dict[str, Any]:
-        """Stream a verified PDF file to Worker's ephemeral TTL stage store for repeated window renders."""
+        """Stream a verified PDF file to a Worker replica's stage store with persisted open holder & affinity."""
         path = '/internal/v1/stage'
         expires_at = int(time.time()) + int(self._timeout)
         scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
-        bound = {
-            'X-Veronica-Tenant-Id': tenant_id,
-            'X-Veronica-Scope-Hash': scope_hash,
-            'X-Veronica-Job-Id': job_id,
-            'X-Veronica-Attempt': str(int(attempt)),
-            'X-Veronica-Expires-At': str(expires_at),
-            'X-Veronica-Policy-Version': str(int(policy_version)),
-            'X-Veronica-Input-Sha256': input_sha256,
-        }
-        if int(session_generation) > 0:
-            bound['X-Veronica-Session-Generation'] = str(int(session_generation))
-        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=file_path, content_type='application/pdf')
-        try:
-            if resp.status != 200:
-                raise RuntimeError(f'worker-stage-http-{resp.status}')
-            doc = json.loads(resp.read(65536).decode('utf-8'))
-        finally:
-            conn.close()
-        if doc.get('input_sha256') != input_sha256 or not doc.get('stage_id'):
-            raise PermissionError('worker-stage-response-invalid')
-        return doc
+        candidates = self._ordered_candidate_endpoints()
+        last_exc: Optional[BaseException] = None
+        for idx, (ep, sni) in enumerate(candidates):
+            cur_attempt = int(attempt) + idx
+            try:
+                wid = self._probe_worker_instance_id(ep, sni)
+            except Exception as exc:
+                last_exc = exc
+                continue
+            holder_id = self._record_holder_open(
+                worker_instance_id=wid,
+                worker_endpoint=ep,
+                job_id=job_id,
+                attempt=cur_attempt,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(session_generation),
+                state='staged',
+            )
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Scope-Hash': scope_hash,
+                'X-Veronica-Job-Id': job_id,
+                'X-Veronica-Attempt': str(cur_attempt),
+                'X-Veronica-Expires-At': str(expires_at),
+                'X-Veronica-Policy-Version': str(int(policy_version)),
+                'X-Veronica-Input-Sha256': input_sha256,
+            }
+            if int(session_generation) > 0:
+                bound['X-Veronica-Session-Generation'] = str(int(session_generation))
+            try:
+                conn, resp = self._stream_binary_post(
+                    path=path,
+                    bound_headers=bound,
+                    file_path=file_path,
+                    content_type='application/pdf',
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                )
+                try:
+                    if resp.status != 200:
+                        if resp.status == 409:
+                            self._update_holder_state(holder_id, state='worker_cleaned')
+                            raise PermissionError('worker-stage-scope-purged')
+                        self._update_holder_state(holder_id, state='unconfirmed', last_error=f'http-{resp.status}')
+                        raise RuntimeError(f'worker-stage-http-{resp.status}')
+                    doc = json.loads(resp.read(65536).decode('utf-8'))
+                finally:
+                    conn.close()
+            except PermissionError:
+                raise
+            except (TimeoutError, socket.timeout, OSError, http.client.HTTPException) as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=str(exc)[:160])
+                last_exc = exc
+                continue
+            stage_id = str(doc.get('stage_id') or '')
+            resp_wid = str(doc.get('worker_instance_id') or '')
+            if doc.get('input_sha256') != input_sha256 or not stage_id or (resp_wid and resp_wid != wid):
+                self._update_holder_state(holder_id, state='unconfirmed', last_error='invalid-stage-response')
+                raise PermissionError('worker-stage-response-invalid')
+            self._update_holder_state(holder_id, state='staged', stage_id=stage_id)
+            with self._route_lock:
+                self._stage_affinity[stage_id] = (wid, ep, sni)
+            doc['worker_instance_id'] = wid
+            doc['worker_endpoint'] = ep
+            return doc
+        raise RuntimeError(f'worker-stage-all-endpoints-unavailable:{last_exc}')
 
     def probe_file(
         self,
@@ -2027,39 +2524,86 @@ class RemotePreviewWorkerClient:
         file_path: Path,
         detected_format: str,
         input_sha256: str,
+        scope_id: str = '',
+        session_generation: int = 0,
     ) -> Dict[str, Any]:
-        """Probe file metadata via Worker's streaming binary `/internal/v1/probe` endpoint."""
+        """Probe file metadata via Worker's streaming binary `/internal/v1/probe` endpoint with holder tracking."""
         path = '/internal/v1/probe'
         expires_at = int(time.time()) + int(self._timeout)
-        bound = {
-            'X-Veronica-Tenant-Id': tenant_id,
-            'X-Veronica-Job-Id': job_id,
-            'X-Veronica-Attempt': str(int(attempt)),
-            'X-Veronica-Expires-At': str(expires_at),
-            'X-Veronica-Policy-Version': str(int(policy_version)),
-            'X-Veronica-Input-Sha256': input_sha256,
-            'X-Veronica-Format': detected_format,
-            'X-Veronica-Filename': re.sub(r'[^A-Za-z0-9._-]', '_', Path(filename).name)[:120] or 'doc',
-        }
-        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=file_path, content_type='application/octet-stream')
-        try:
-            raw = resp.read(2 * 1024 * 1024 + 1)
-            if len(raw) > 2 * 1024 * 1024:
-                raise PermissionError('worker-probe-response-too-large')
-        finally:
-            conn.close()
-        res = json.loads(raw.decode('utf-8'))
-        if (
-            res.get('job_id') != job_id
-            or res.get('tenant_id') != tenant_id
-            or res.get('input_sha256') != input_sha256
-            or type(res.get('attempt')) is not int
-            or res.get('attempt') != attempt
-            or type(res.get('policy_version')) is not int
-            or res.get('policy_version') != int(policy_version)
-        ):
-            raise PermissionError('worker-probe-manifest-mismatch')
-        return res
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24] if scope_id else ''
+        candidates = self._ordered_candidate_endpoints()
+        last_exc: Optional[BaseException] = None
+        for idx, (ep, sni) in enumerate(candidates):
+            cur_attempt = int(attempt) + idx
+            try:
+                wid = self._probe_worker_instance_id(ep, sni)
+            except Exception as exc:
+                last_exc = exc
+                continue
+            holder_id = self._record_holder_open(
+                worker_instance_id=wid,
+                worker_endpoint=ep,
+                job_id=job_id,
+                attempt=cur_attempt,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(session_generation),
+                state='active',
+            )
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Job-Id': job_id,
+                'X-Veronica-Attempt': str(cur_attempt),
+                'X-Veronica-Expires-At': str(expires_at),
+                'X-Veronica-Policy-Version': str(int(policy_version)),
+                'X-Veronica-Input-Sha256': input_sha256,
+                'X-Veronica-Format': detected_format,
+                'X-Veronica-Filename': re.sub(r'[^A-Za-z0-9._-]', '_', Path(filename).name)[:120] or 'doc',
+            }
+            if scope_hash:
+                bound['X-Veronica-Scope-Hash'] = scope_hash
+            if int(session_generation) > 0:
+                bound['X-Veronica-Session-Generation'] = str(int(session_generation))
+            try:
+                conn, resp = self._stream_binary_post(
+                    path=path,
+                    bound_headers=bound,
+                    file_path=file_path,
+                    content_type='application/octet-stream',
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                )
+                try:
+                    raw = resp.read(2 * 1024 * 1024 + 1)
+                    if len(raw) > 2 * 1024 * 1024:
+                        raise PermissionError('worker-probe-response-too-large')
+                finally:
+                    conn.close()
+            except (TimeoutError, socket.timeout, OSError, http.client.HTTPException) as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=str(exc)[:160])
+                last_exc = exc
+                continue
+            try:
+                res = json.loads(raw.decode('utf-8'))
+            except Exception as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=f'invalid-json:{type(exc).__name__}')
+                raise RuntimeError('worker-probe-invalid-response') from exc
+            if res.get('plaintext_cleaned') is True and str(res.get('worker_instance_id') or '') == wid:
+                self._update_holder_state(holder_id, state='worker_cleaned')
+            else:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error='plaintext-cleanup-unconfirmed')
+            if (
+                res.get('job_id') != job_id
+                or res.get('tenant_id') != tenant_id
+                or res.get('input_sha256') != input_sha256
+                or type(res.get('attempt')) is not int
+                or res.get('attempt') != cur_attempt
+                or type(res.get('policy_version')) is not int
+                or res.get('policy_version') != int(policy_version)
+            ):
+                raise PermissionError('worker-probe-manifest-mismatch')
+            return res
+        raise RuntimeError(f'worker-probe-all-endpoints-unavailable:{last_exc}')
 
     def convert_to_pdf_file(
         self,
@@ -2072,54 +2616,99 @@ class RemotePreviewWorkerClient:
         input_sha256: str,
         src_path: Path,
         dest_pdf: Path,
+        scope_id: str = '',
+        session_generation: int = 0,
     ) -> Tuple[bool, str, str]:
-        """Stream Office doc to `/internal/v1/convert-to-pdf` and stream raw PDF directly to `dest_pdf`."""
+        """Stream Office doc to `/internal/v1/convert-to-pdf` with holder tracking & cleanup confirmation."""
         path = '/internal/v1/convert-to-pdf'
         expires_at = int(time.time()) + int(self._timeout)
-        bound = {
-            'X-Veronica-Tenant-Id': tenant_id,
-            'X-Veronica-Job-Id': job_id,
-            'X-Veronica-Attempt': str(int(attempt)),
-            'X-Veronica-Expires-At': str(expires_at),
-            'X-Veronica-Policy-Version': str(int(policy_version)),
-            'X-Veronica-Input-Sha256': input_sha256,
-            'X-Veronica-Format': detected_format,
-        }
-        conn, resp = self._stream_binary_post(path=path, bound_headers=bound, file_path=src_path, content_type='application/octet-stream')
-        try:
-            if resp.status != 200:
-                return False, '', f'worker-convert-pdf-http-{resp.status}'
-            expected_out_sha = (resp.getheader('X-Veronica-Output-Sha256') or '').strip().lower()
-            raw_cl = (resp.getheader('Content-Length') or '').strip()
-            expected_len = int(raw_cl) if raw_cl.isdigit() else None
-            if len(expected_out_sha) != 64:
-                return False, '', 'worker-pdf-output-digest-missing'
-            h = hashlib.sha256()
-            written = 0
-            fd = os.open(dest_pdf, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
-            with os.fdopen(fd, 'wb') as fp:
-                while True:
-                    piece = resp.read(256 * 1024)
-                    if not piece:
-                        break
-                    written += len(piece)
-                    if written > MAX_WORKER_INPUT_BYTES:
-                        raise PermissionError('worker-pdf-output-too-large')
-                    h.update(piece)
-                    fp.write(piece)
-                fp.flush()
-                os.fsync(fd)
-            got_sha = h.hexdigest()
-            if (expected_len is not None and written != expected_len) or got_sha != expected_out_sha:
-                dest_pdf.unlink(missing_ok=True)
-                return False, '', 'worker-pdf-output-digest-mismatch'
-            with open(dest_pdf, 'rb') as fp:
-                if not fp.read(5).startswith(b'%PDF-'):
+        scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24] if scope_id else ''
+        candidates = self._ordered_candidate_endpoints()
+        last_err = 'worker-all-endpoints-unavailable'
+        for idx, (ep, sni) in enumerate(candidates):
+            cur_attempt = int(attempt) + idx
+            try:
+                wid = self._probe_worker_instance_id(ep, sni)
+            except Exception as exc:
+                last_err = str(exc)[:120]
+                continue
+            holder_id = self._record_holder_open(
+                worker_instance_id=wid,
+                worker_endpoint=ep,
+                job_id=job_id,
+                attempt=cur_attempt,
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                generation=int(session_generation),
+                state='active',
+            )
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Job-Id': job_id,
+                'X-Veronica-Attempt': str(cur_attempt),
+                'X-Veronica-Expires-At': str(expires_at),
+                'X-Veronica-Policy-Version': str(int(policy_version)),
+                'X-Veronica-Input-Sha256': input_sha256,
+                'X-Veronica-Format': detected_format,
+            }
+            if scope_hash:
+                bound['X-Veronica-Scope-Hash'] = scope_hash
+            if int(session_generation) > 0:
+                bound['X-Veronica-Session-Generation'] = str(int(session_generation))
+            try:
+                conn, resp = self._stream_binary_post(
+                    path=path,
+                    bound_headers=bound,
+                    file_path=src_path,
+                    content_type='application/octet-stream',
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                )
+            except (TimeoutError, socket.timeout, OSError, http.client.HTTPException) as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=str(exc)[:160])
+                last_err = str(exc)[:120]
+                continue
+            try:
+                resp_wid = (resp.getheader('X-Veronica-Worker-Instance-Id') or '').strip()
+                cleaned_hdr = (resp.getheader('X-Veronica-Plaintext-Cleaned') or '').strip().lower() == 'true'
+                if cleaned_hdr and resp_wid == wid:
+                    self._update_holder_state(holder_id, state='worker_cleaned')
+                else:
+                    self._update_holder_state(holder_id, state='unconfirmed', last_error='plaintext-cleanup-unconfirmed')
+                if resp.status != 200:
+                    return False, '', f'worker-convert-pdf-http-{resp.status}'
+                expected_out_sha = (resp.getheader('X-Veronica-Output-Sha256') or '').strip().lower()
+                raw_cl = (resp.getheader('Content-Length') or '').strip()
+                expected_len = int(raw_cl) if raw_cl.isdigit() else None
+                if len(expected_out_sha) != 64:
+                    return False, '', 'worker-pdf-output-digest-missing'
+                h = hashlib.sha256()
+                written = 0
+                fd = os.open(dest_pdf, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+                with os.fdopen(fd, 'wb') as fp:
+                    while True:
+                        piece = resp.read(256 * 1024)
+                        if not piece:
+                            break
+                        written += len(piece)
+                        if written > MAX_WORKER_INPUT_BYTES:
+                            raise PermissionError('worker-pdf-output-too-large')
+                        h.update(piece)
+                        fp.write(piece)
+                    fp.flush()
+                    os.fsync(fd)
+                got_sha = h.hexdigest()
+                if (expected_len is not None and written != expected_len) or got_sha != expected_out_sha:
                     dest_pdf.unlink(missing_ok=True)
-                    return False, '', 'worker-invalid-pdf-output'
-            return True, got_sha, ''
-        finally:
-            conn.close()
+                    return False, '', 'worker-pdf-output-digest-mismatch'
+                with open(dest_pdf, 'rb') as fp:
+                    if not fp.read(5).startswith(b'%PDF-'):
+                        dest_pdf.unlink(missing_ok=True)
+                        return False, '', 'worker-invalid-pdf-output'
+                return True, got_sha, ''
+            finally:
+                conn.close()
+        return False, '', last_err
 
     def render_pdf_window(
         self,
@@ -2135,68 +2724,147 @@ class RemotePreviewWorkerClient:
         dpi: int = 144,
         pdf_path: Optional[Path] = None,
         stage_id: Optional[str] = None,
+        session_generation: int = 0,
     ) -> Tuple[Dict[str, Any], List[Tuple[int, bytes, Dict[str, Any]]]]:
-        """Invoke `/internal/v1/render-window` and decode strictly validated `VPWG01` frame."""
+        """Invoke `/internal/v1/render-window` honoring `stage_id -> worker_instance_id` affinity & failover."""
         if not stage_id and pdf_path is None:
             raise ValueError('render-window-requires-pdf-or-stage-id')
         path = '/internal/v1/render-window'
         expires_at = int(time.time()) + int(self._timeout)
         scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
-        bound = {
-            'X-Veronica-Tenant-Id': tenant_id,
-            'X-Veronica-Scope-Hash': scope_hash,
-            'X-Veronica-Job-Id': job_id,
-            'X-Veronica-Attempt': str(int(attempt)),
-            'X-Veronica-Expires-At': str(expires_at),
-            'X-Veronica-Policy-Version': str(int(policy_version)),
-            'X-Veronica-Input-Sha256': input_sha256,
-            'X-Veronica-Page-Start': str(int(page_start)),
-            'X-Veronica-Page-End': str(int(page_end)),
-            'X-Veronica-Render-Dpi': str(int(dpi)),
-        }
-        if stage_id:
-            bound['X-Veronica-Stage-Id'] = stage_id
-        conn, resp = self._stream_binary_post(
-            path=path,
-            bound_headers=bound,
-            file_path=None if stage_id else pdf_path,
-            content_type='application/pdf',
-        )
-        try:
-            if resp.status == 404 and stage_id:
-                raise FileNotFoundError('worker-stage-not-found')
-            if resp.status != 200:
-                raise RuntimeError(f'worker-render-window-http-{resp.status}')
-            return decode_vpwg_frame_stream(
-                resp.read,
-                expected_job_id=job_id,
-                expected_tenant_id=tenant_id,
-                expected_attempt=int(attempt),
-                expected_policy_version=int(policy_version),
-                expected_input_sha256=input_sha256,
-                expected_pages=list(range(int(page_start), int(page_end) + 1)),
-                expected_dpi=int(dpi),
-            )
-        finally:
-            conn.close()
 
-    def purge_scope(self, *, tenant_id: str, scope_id: str, erased_generation: int = 0) -> bool:
-        """Broadcast Sig v2 stage purge to all worker replicas; returns False if any replica fails or has active renders (BP03R2)."""
+        # Route with stage_id -> worker_instance_id affinity when stage_id is provided
+        if stage_id:
+            with self._route_lock:
+                aff = self._stage_affinity.get(stage_id)
+            if aff is not None:
+                _aff_wid, aff_ep, aff_sni = aff
+                candidates: List[Tuple[str, str]] = [(aff_ep, aff_sni)]
+            else:
+                candidates = self._ordered_candidate_endpoints()
+        else:
+            candidates = self._ordered_candidate_endpoints()
+
+        last_exc: Optional[BaseException] = None
+        for idx, (ep, sni) in enumerate(candidates):
+            cur_attempt = int(attempt) + idx
+            try:
+                wid = self._probe_worker_instance_id(ep, sni)
+            except Exception as exc:
+                last_exc = exc
+                if stage_id:
+                    raise FileNotFoundError('worker-stage-not-found') from exc
+                continue
+            if stage_id:
+                with self._route_lock:
+                    aff = self._stage_affinity.get(stage_id)
+                if aff is not None and aff[0] != wid:
+                    # Pod behind IP restarted with a new worker_instance_id -> stage is gone
+                    raise FileNotFoundError('worker-stage-not-found')
+            holder_id = None
+            if not stage_id:
+                holder_id = self._record_holder_open(
+                    worker_instance_id=wid,
+                    worker_endpoint=ep,
+                    job_id=job_id,
+                    attempt=cur_attempt,
+                    tenant_id=tenant_id,
+                    scope_id=scope_id,
+                    generation=int(session_generation),
+                    state='active',
+                )
+            bound = {
+                'X-Veronica-Tenant-Id': tenant_id,
+                'X-Veronica-Scope-Hash': scope_hash,
+                'X-Veronica-Job-Id': job_id,
+                'X-Veronica-Attempt': str(cur_attempt),
+                'X-Veronica-Expires-At': str(expires_at),
+                'X-Veronica-Policy-Version': str(int(policy_version)),
+                'X-Veronica-Input-Sha256': input_sha256,
+                'X-Veronica-Page-Start': str(int(page_start)),
+                'X-Veronica-Page-End': str(int(page_end)),
+                'X-Veronica-Render-Dpi': str(int(dpi)),
+            }
+            if int(session_generation) > 0:
+                bound['X-Veronica-Session-Generation'] = str(int(session_generation))
+            if stage_id:
+                bound['X-Veronica-Stage-Id'] = stage_id
+            try:
+                conn, resp = self._stream_binary_post(
+                    path=path,
+                    bound_headers=bound,
+                    file_path=None if stage_id else pdf_path,
+                    content_type='application/pdf',
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                )
+            except (TimeoutError, socket.timeout, OSError, http.client.HTTPException) as exc:
+                self._update_holder_state(holder_id, state='unconfirmed', last_error=str(exc)[:160])
+                last_exc = exc
+                if stage_id:
+                    raise FileNotFoundError('worker-stage-not-found') from exc
+                continue
+            try:
+                resp_wid = (resp.getheader('X-Veronica-Worker-Instance-Id') or '').strip()
+                cleaned_hdr = (resp.getheader('X-Veronica-Plaintext-Cleaned') or '').strip().lower() == 'true'
+                if holder_id is not None:
+                    if cleaned_hdr and resp_wid == wid:
+                        self._update_holder_state(holder_id, state='worker_cleaned')
+                    else:
+                        self._update_holder_state(holder_id, state='unconfirmed', last_error='plaintext-cleanup-unconfirmed')
+                if resp.status == 404 and stage_id:
+                    raise FileNotFoundError('worker-stage-not-found')
+                if resp.status != 200:
+                    raise RuntimeError(f'worker-render-window-http-{resp.status}')
+                return decode_vpwg_frame_stream(
+                    resp.read,
+                    expected_job_id=job_id,
+                    expected_tenant_id=tenant_id,
+                    expected_attempt=cur_attempt,
+                    expected_policy_version=int(policy_version),
+                    expected_input_sha256=input_sha256,
+                    expected_pages=list(range(int(page_start), int(page_end) + 1)),
+                    expected_dpi=int(dpi),
+                )
+            finally:
+                conn.close()
+        raise RuntimeError(f'worker-render-window-all-endpoints-unavailable:{last_exc}')
+
+    def purge_scope_with_holders(
+        self,
+        *,
+        tenant_id: str,
+        scope_id: str,
+        erased_generation: int,
+        open_holders: Sequence[Mapping[str, Any]] = (),
+    ) -> Dict[str, Any]:
+        """Purge `open_holders (active|staged|unconfirmed) ∪ discovered instances` with strict instance+generation receipts (P0-02)."""
         path = '/internal/v1/scopes/purge'
         scope_hash = hashlib.sha256(scope_id.encode('utf-8')).hexdigest()[:24]
+        erased_gen_int = int(erased_generation)
         body = json.dumps(
-            {'tenant_id': tenant_id, 'scope_hash': scope_hash, 'erased_generation': int(erased_generation)},
+            {'tenant_id': tenant_id, 'scope_hash': scope_hash, 'erased_generation': erased_gen_int},
             sort_keys=True, separators=(',', ':'),
         ).encode('utf-8')
-        raw_peers = os.environ.get('VERONICA_PREVIEW_WORKER_PEERS', '').strip()
-        targets: List[str] = [self._base_url]
-        if raw_peers:
-            for item in raw_peers.split(','):
-                ep = item.strip().rstrip('/')
-                if ep and ep not in targets:
-                    targets.append(ep)
-        all_ok = True
-        for base_url in targets:
+
+        discovered = self._discover_endpoints()
+        target_map: Dict[str, str] = {}
+        for ep, sni in discovered:
+            target_map[ep] = sni
+        required_holder_ids: set[str] = set()
+        for h in open_holders:
+            wid = str(h.get('worker_instance_id') or '').strip()
+            if wid:
+                required_holder_ids.add(wid)
+            hep = str(h.get('worker_endpoint') or '').strip().rstrip('/')
+            if hep and hep not in target_map:
+                target_map[hep] = self._resolve_tls_sni_host(hep)
+
+        cleaned_instance_ids: set[str] = set()
+        discovered_all_ok = True
+        errors: List[str] = []
+
+        for ep, sni in target_map.items():
             bound = {
                 'X-Veronica-Tenant-Id': tenant_id,
                 'X-Veronica-Scope-Hash': scope_hash,
@@ -2206,15 +2874,82 @@ class RemotePreviewWorkerClient:
                 secret=self._secret, method='POST', path=path, body=body, bound_headers=bound
             )
             headers['Content-Type'] = 'application/json; charset=utf-8'
-            req = urlrequest.Request(f'{base_url}{path}', data=body, headers=headers, method='POST')
             try:
-                with urlrequest.urlopen(req, timeout=min(self._timeout, 5.0)) as resp:
-                    doc = json.loads(resp.read(65536).decode('utf-8'))
-                    if resp.status != 200 or not doc.get('ok') or int(doc.get('in_use_pending') or 0) > 0:
-                        all_ok = False
-            except Exception:
-                all_ok = False
-        return all_ok
+                status, _, raw = self._direct_request(
+                    endpoint_url=ep,
+                    tls_sni_host=sni,
+                    method='POST',
+                    path=path,
+                    headers=headers,
+                    body=body,
+                    timeout=min(self._timeout, 5.0),
+                    max_response_bytes=65536,
+                )
+                doc = json.loads(raw.decode('utf-8'))
+                resp_wid = str(doc.get('worker_instance_id') or '').strip()
+                resp_gen = int(doc.get('erased_generation') or 0)
+                in_use = int(doc.get('in_use_pending') or 0)
+                if (
+                    status == 200
+                    and doc.get('ok') is True
+                    and in_use == 0
+                    and resp_gen >= erased_gen_int
+                    and resp_wid
+                ):
+                    cleaned_instance_ids.add(resp_wid)
+                else:
+                    if ep in {d_ep for d_ep, _ in discovered}:
+                        discovered_all_ok = False
+                    errors.append(f'{ep}:status={status}:in_use={in_use}:gen={resp_gen}')
+            except Exception as exc:
+                if ep in {d_ep for d_ep, _ in discovered}:
+                    discovered_all_ok = False
+                errors.append(f'{ep}:{type(exc).__name__}')
+
+        unresolved_holders = sorted(required_holder_ids - cleaned_instance_ids)
+        # Clear local stage affinity entries for cleaned instances
+        if cleaned_instance_ids:
+            with self._route_lock:
+                for sid in [k for k, (w, _, _) in self._stage_affinity.items() if w in cleaned_instance_ids]:
+                    self._stage_affinity.pop(sid, None)
+
+        if not discovered_all_ok or unresolved_holders:
+            reason = (
+                f'cleanup_unknown:unresolved_open_holders={",".join(unresolved_holders)}'
+                if unresolved_holders
+                else f'cleanup_pending:discovered_errors={";".join(errors)[:160]}'
+            )
+            return {
+                'ok': False,
+                'reason': reason,
+                'cleaned_instance_ids': sorted(cleaned_instance_ids),
+                'unresolved_holders': unresolved_holders,
+                'errors': errors,
+            }
+        return {
+            'ok': True,
+            'reason': '',
+            'cleaned_instance_ids': sorted(cleaned_instance_ids),
+            'unresolved_holders': [],
+            'errors': [],
+        }
+
+    def purge_scope(self, *, tenant_id: str, scope_id: str, erased_generation: int = 0) -> bool:
+        """Broadcast Sig v2 stage purge to all open holders & discovered worker replicas (BP03R2)."""
+        open_holders: Sequence[Mapping[str, Any]] = ()
+        if self._holder_store is not None and hasattr(self._holder_store, 'list_open_holders'):
+            open_holders = self._holder_store.list_open_holders(
+                tenant_id=tenant_id,
+                scope_id=scope_id,
+                erased_generation=int(erased_generation),
+            )
+        res = self.purge_scope_with_holders(
+            tenant_id=tenant_id,
+            scope_id=scope_id,
+            erased_generation=int(erased_generation),
+            open_holders=open_holders,
+        )
+        return bool(res.get('ok', False))
 
 
 def create_preview_worker_server(
@@ -2225,14 +2960,19 @@ def create_preview_worker_server(
     nonce_store: Optional[NonceStorePort] = None,
     worker: Optional[IsolatedLocalConversionWorker] = None,
     max_preauth_receive_bytes: int = 96 * 1024 * 1024,
+    worker_instance_id: Optional[str] = None,
+    sweep_tmp_on_startup: bool = True,
 ) -> ThreadingHTTPServer:
     """Create the standalone Boundary-3 HTTP conversion service secured with Sig v2."""
+    instance_id = str(worker_instance_id).strip() if worker_instance_id else f'wrk_{uuid4().hex}'
     verifier = InterserviceAuthVerifier(
         shared_secret,
         nonce_store=nonce_store or InMemoryNonceStore(),
     )
     local_worker = worker or IsolatedLocalConversionWorker()
     stage_store = WorkerStageStore()
+    if sweep_tmp_on_startup:
+        _sweep_residual_worker_tmp_dirs(exclude_paths=(stage_store._dir,))
     disk_budget = _WorkerDiskBudget()
     preauth_budget = _PreAuthReceiveBudget(max_bytes=max_preauth_receive_bytes)
 
@@ -2258,6 +2998,7 @@ def create_preview_worker_server(
             self.send_response(status)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Content-Length', str(len(raw)))
+            self.send_header('X-Veronica-Worker-Instance-Id', instance_id)
             self.send_header('Cache-Control', 'no-store')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.end_headers()
@@ -2268,6 +3009,7 @@ def create_preview_worker_server(
                 self._send_json(200, {
                     'ok': True,
                     'service': 'veronica-preview-worker',
+                    'worker_instance_id': instance_id,
                     'capability_mode': local_worker.capability_mode,
                     'converter_version': CONVERTER_VERSION,
                 })
@@ -2317,13 +3059,21 @@ def create_preview_worker_server(
                     self._send_json(403, {'error': 'worker-purge-header-mismatch'})
                     return
                 try:
-                    removed, in_use_pending = stage_store.purge_scope(
+                    removed, in_use_pending, active_jobs = stage_store.purge_scope_detailed(
                         tenant_id=tid, scope_hash=sh, erased_generation=erased_gen
                     )
+                    for aj_id, aj_att in active_jobs:
+                        local_worker.cancel_job(tenant_id=tid, job_id=aj_id, attempt=aj_att)
                 except OSError:
-                    self._send_json(500, {'ok': False, 'error': 'worker-stage-purge-io-error'})
+                    self._send_json(500, {'ok': False, 'worker_instance_id': instance_id, 'error': 'worker-stage-purge-io-error'})
                     return
-                self._send_json(200, {'ok': True, 'removed': removed, 'in_use_pending': in_use_pending})
+                self._send_json(200, {
+                    'ok': True,
+                    'worker_instance_id': instance_id,
+                    'erased_generation': erased_gen,
+                    'removed': removed,
+                    'in_use_pending': in_use_pending,
+                })
                 return
 
             # Active job cancellation endpoint: POST /internal/v1/jobs/<job_id>/cancel
@@ -2370,7 +3120,7 @@ def create_preview_worker_server(
                     job_id=jid,
                     attempt=int(raw_attempt) if type(raw_attempt) is int else None,
                 )
-                self._send_json(200, {'ok': True, 'job_id': jid, 'cancelled': cancelled})
+                self._send_json(200, {'ok': True, 'worker_instance_id': instance_id, 'job_id': jid, 'cancelled': cancelled})
                 return
 
             # Streamed binary endpoints: /stage, /probe, /convert-to-pdf, /render-window
@@ -2396,11 +3146,19 @@ def create_preview_worker_server(
                         'X-Veronica-Expires-At', 'X-Veronica-Policy-Version', 'X-Veronica-Input-Sha256',
                         'X-Veronica-Format', 'X-Veronica-Filename',
                     )
+                    if uh.get('x-veronica-scope-hash'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Scope-Hash',)
+                    if uh.get('x-veronica-session-generation'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Session-Generation',)
                 elif self.path == '/internal/v1/convert-to-pdf':
                     req_hdrs = (
                         'X-Veronica-Tenant-Id', 'X-Veronica-Job-Id', 'X-Veronica-Attempt',
                         'X-Veronica-Expires-At', 'X-Veronica-Policy-Version', 'X-Veronica-Input-Sha256', 'X-Veronica-Format',
                     )
+                    if uh.get('x-veronica-scope-hash'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Scope-Hash',)
+                    if uh.get('x-veronica-session-generation'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Session-Generation',)
                 else:
                     req_hdrs = (
                         'X-Veronica-Tenant-Id', 'X-Veronica-Scope-Hash', 'X-Veronica-Job-Id',
@@ -2409,6 +3167,8 @@ def create_preview_worker_server(
                     )
                     if uh.get('x-veronica-stage-id'):
                         req_hdrs = req_hdrs + ('X-Veronica-Stage-Id',)
+                    if uh.get('x-veronica-session-generation'):
+                        req_hdrs = req_hdrs + ('X-Veronica-Session-Generation',)
                 try:
                     verifier.verify(
                         'POST', self.path, list(self.headers.items()), b'',
@@ -2426,157 +3186,198 @@ def create_preview_worker_server(
                 att = int(uh['x-veronica-attempt'])
                 pv = int(uh['x-veronica-policy-version'])
                 exp_sha = uh['x-veronica-input-sha256'].lower()
+                scope_hash = uh.get('x-veronica-scope-hash') or ''
+                sess_gen = int(uh.get('x-veronica-session-generation') or '0')
                 pinned_stage_id: Optional[str] = None
                 reserved_bytes = 0
                 upload_started_mono = time.monotonic()
 
+                # P0-02: Atomic fence check + active-task registration BEFORE writing any plaintext
                 try:
-                    with tempfile.TemporaryDirectory(prefix='veronica_wbin_') as wtmp:
-                        wroot = Path(wtmp)
-                        streamed_len = 0
-                        if self.path == '/internal/v1/render-window' and uh.get('x-veronica-stage-id'):
-                            stg_id = uh['x-veronica-stage-id']
-                            scope_hash = uh['x-veronica-scope-hash']
-                            staged_p = stage_store.acquire_path(stage_id=stg_id, tenant_id=tid, scope_hash=scope_hash, input_sha256=exp_sha)
-                            if staged_p is None:
-                                self._send_json(404, {'error': 'worker-stage-not-found'})
-                                return
-                            pinned_stage_id = stg_id
-                            in_path = staged_p
-                            # Reserve PNG output workspace even when input comes from stage store (P1-13)
-                            if not disk_budget.reserve(wroot, MAX_TOTAL_OUTPUT_BYTES):
-                                self._send_json(507, {'error': 'worker-insufficient-tmp-space'})
-                                return
-                            reserved_bytes = MAX_TOTAL_OUTPUT_BYTES
-                        else:
-                            if length <= 0:
-                                self._send_json(400, {'error': 'empty-input-body'})
-                                return
-                            convert_pdf_cap = MAX_WORKER_INPUT_BYTES
-                            if self.path == '/internal/v1/convert-to-pdf':
-                                # Bind RLIMIT_FSIZE & reservation together so small and 256 MiB inputs stay strictly within budget (P1-13)
-                                convert_pdf_cap = min(MAX_WORKER_INPUT_BYTES, max(64 * 1024 * 1024, length * 2))
-                                need_disk = length + convert_pdf_cap + 32 * 1024 * 1024
-                            elif self.path == '/internal/v1/render-window':
-                                need_disk = length + MAX_TOTAL_OUTPUT_BYTES
-                            else:
-                                need_disk = length
-                            if not disk_budget.reserve(wroot, need_disk):
-                                self._send_json(507, {'error': 'worker-insufficient-tmp-space'})
-                                return
-                            reserved_bytes = need_disk
-                            in_path = wroot / 'input.bin'
-                            h_in = hashlib.sha256()
-                            fd = os.open(in_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
-                            with os.fdopen(fd, 'wb') as fp:
-                                remaining = length
-                                while remaining > 0:
-                                    piece = self.rfile.read(min(262144, remaining))
-                                    if not piece:
-                                        break
-                                    fp.write(piece)
-                                    h_in.update(piece)
-                                    streamed_len += len(piece)
-                                    remaining -= len(piece)
-                            if streamed_len != length or h_in.hexdigest() != exp_sha:
-                                self._send_json(400, {'error': 'worker-input-digest-mismatch'})
-                                return
+                    active_task_key = stage_store.register_active_task(
+                        tenant_id=tid,
+                        scope_hash=scope_hash,
+                        session_generation=sess_gen,
+                        job_id=jid,
+                        attempt=att,
+                    )
+                except PermissionError as exc:
+                    self._send_json(409, {'error': str(exc), 'worker_instance_id': instance_id, 'plaintext_cleaned': True})
+                    return
 
-                        if self.path == '/internal/v1/stage':
-                            scope_hash = uh['x-veronica-scope-hash']
-                            sess_gen = int(uh.get('x-veronica-session-generation') or '0')
-                            try:
-                                meta = stage_store.put_file(
-                                    tenant_id=tid,
-                                    scope_hash=scope_hash,
-                                    input_sha256=exp_sha,
-                                    src_path=in_path,
-                                    size=streamed_len,
-                                    session_generation=sess_gen,
-                                    upload_started_mono=upload_started_mono,
-                                )
-                                self._send_json(200, meta)
-                            except PermissionError as exc:
-                                self._send_json(409, {'error': str(exc)})
-                            except ValueError as exc:
-                                self._send_json(413, {'error': str(exc)})
+                wtmp = Path(tempfile.mkdtemp(prefix='veronica_wbin_'))
+                wtmp_cleaned = False
+
+                def _cleanup_wtmp_and_release() -> bool:
+                    nonlocal wtmp_cleaned, pinned_stage_id, reserved_bytes
+                    if not wtmp_cleaned:
+                        wtmp_cleaned = _remove_and_verify_dir_gone(wtmp)
+                    if pinned_stage_id is not None:
+                        stage_store.release_path(pinned_stage_id)
+                        pinned_stage_id = None
+                    if reserved_bytes > 0:
+                        disk_budget.release(reserved_bytes)
+                        reserved_bytes = 0
+                    stage_store.unregister_active_task(active_task_key)
+                    return wtmp_cleaned
+
+                try:
+                    wroot = wtmp
+                    streamed_len = 0
+                    if self.path == '/internal/v1/render-window' and uh.get('x-veronica-stage-id'):
+                        stg_id = uh['x-veronica-stage-id']
+                        staged_p = stage_store.acquire_path(stage_id=stg_id, tenant_id=tid, scope_hash=scope_hash, input_sha256=exp_sha)
+                        if staged_p is None:
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(404, {'error': 'worker-stage-not-found', 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
                             return
-
-                        if self.path == '/internal/v1/probe':
-                            fmt = uh['x-veronica-format']
-                            fname = uh['x-veronica-filename']
-                            res = local_worker.probe_file(tenant_id=tid, job_id=jid, attempt=att, filename=fname, file_path=in_path, detected_format=fmt)
-                            res.update({'job_id': jid, 'tenant_id': tid, 'attempt': att, 'policy_version': pv, 'input_sha256': exp_sha})
-                            self._send_json(200 if res.get('ok') else 422, res)
+                        pinned_stage_id = stg_id
+                        in_path = staged_p
+                        if not disk_budget.reserve(wroot, MAX_TOTAL_OUTPUT_BYTES):
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(507, {'error': 'worker-insufficient-tmp-space', 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
                             return
-
+                        reserved_bytes = MAX_TOTAL_OUTPUT_BYTES
+                    else:
+                        if length <= 0:
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(400, {'error': 'empty-input-body', 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                            return
+                        convert_pdf_cap = MAX_WORKER_INPUT_BYTES
                         if self.path == '/internal/v1/convert-to-pdf':
-                            fmt = uh['x-veronica-format']
-                            dest_pdf = wroot / 'out.pdf'
-                            ok, err = local_worker.convert_office_to_pdf_file(
-                                tenant_id=tid, job_id=jid, attempt=att, src_path=in_path, ext=fmt,
-                                dest_pdf=dest_pdf, max_pdf_bytes=convert_pdf_cap,
-                            )
-                            if not ok or not dest_pdf.is_file():
-                                self._send_json(422, {'ok': False, 'error': err})
-                                return
-                            pdf_sz = os.path.getsize(dest_pdf)
-                            h_out = hashlib.sha256()
-                            with open(dest_pdf, 'rb') as fp:
-                                while True:
-                                    b = fp.read(262144)
-                                    if not b:
-                                        break
-                                    h_out.update(b)
-                            out_sha = h_out.hexdigest()
-                            self.send_response(200)
-                            self.send_header('Content-Type', 'application/pdf')
-                            self.send_header('Content-Length', str(pdf_sz))
-                            self.send_header('X-Veronica-Output-Sha256', out_sha)
-                            self.send_header('Cache-Control', 'no-store')
-                            self.send_header('X-Content-Type-Options', 'nosniff')
-                            self.end_headers()
-                            with open(dest_pdf, 'rb') as fp:
-                                while True:
-                                    b = fp.read(262144)
-                                    if not b:
-                                        break
-                                    self.wfile.write(b)
+                            convert_pdf_cap = min(MAX_WORKER_INPUT_BYTES, max(64 * 1024 * 1024, length * 2))
+                            need_disk = length + convert_pdf_cap + 32 * 1024 * 1024
+                        elif self.path == '/internal/v1/render-window':
+                            need_disk = length + MAX_TOTAL_OUTPUT_BYTES
+                        else:
+                            need_disk = length
+                        if not disk_budget.reserve(wroot, need_disk):
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(507, {'error': 'worker-insufficient-tmp-space', 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                            return
+                        reserved_bytes = need_disk
+                        in_path = wroot / 'input.bin'
+                        h_in = hashlib.sha256()
+                        fd = os.open(in_path, os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
+                        with os.fdopen(fd, 'wb') as fp:
+                            remaining = length
+                            while remaining > 0:
+                                piece = self.rfile.read(min(262144, remaining))
+                                if not piece:
+                                    break
+                                fp.write(piece)
+                                h_in.update(piece)
+                                streamed_len += len(piece)
+                                remaining -= len(piece)
+                        if streamed_len != length or h_in.hexdigest() != exp_sha:
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(400, {'error': 'worker-input-digest-mismatch', 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
                             return
 
-                        p_start = int(uh['x-veronica-page-start'])
-                        p_end = int(uh['x-veronica-page-end'])
-                        dpi = int(uh['x-veronica-render-dpi'])
-                        ok, pages, err = local_worker.render_pdf_window_from_file(
-                            tenant_id=tid, job_id=jid, attempt=att, pdf_path=in_path,
-                            page_start=p_start, page_end=p_end, dpi=dpi,
-                        )
-                        if not ok:
-                            self._send_json(422, {'ok': False, 'error': err})
-                            return
-                        manifest = {
+                    if self.path == '/internal/v1/stage':
+                        try:
+                            meta = stage_store.put_file(
+                                tenant_id=tid,
+                                scope_hash=scope_hash,
+                                input_sha256=exp_sha,
+                                src_path=in_path,
+                                size=streamed_len,
+                                session_generation=sess_gen,
+                                upload_started_mono=upload_started_mono,
+                            )
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            meta['worker_instance_id'] = instance_id
+                            meta['upload_tmp_cleaned'] = cleaned_ok
+                            self._send_json(200, meta)
+                        except PermissionError as exc:
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(409, {'error': str(exc), 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                        except ValueError as exc:
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(413, {'error': str(exc), 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                        return
+
+                    if self.path == '/internal/v1/probe':
+                        fmt = uh['x-veronica-format']
+                        fname = uh['x-veronica-filename']
+                        res = local_worker.probe_file(tenant_id=tid, job_id=jid, attempt=att, filename=fname, file_path=in_path, detected_format=fmt)
+                        # P0-02: Physically remove & verify wtmp gone BEFORE returning plaintext_cleaned: true
+                        cleaned_ok = _cleanup_wtmp_and_release()
+                        res.update({
                             'job_id': jid,
                             'tenant_id': tid,
                             'attempt': att,
                             'policy_version': pv,
                             'input_sha256': exp_sha,
-                            'dpi': dpi,
-                            'pages': [meta for _, _, meta in pages],
-                        }
-                        frame = encode_vpwg_frame(manifest, [png for _, png, _ in pages])
+                            'worker_instance_id': instance_id,
+                            'plaintext_cleaned': cleaned_ok,
+                        })
+                        self._send_json(200 if res.get('ok') else 422, res)
+                        return
+
+                    if self.path == '/internal/v1/convert-to-pdf':
+                        fmt = uh['x-veronica-format']
+                        dest_pdf = wroot / 'out.pdf'
+                        ok, err = local_worker.convert_office_to_pdf_file(
+                            tenant_id=tid, job_id=jid, attempt=att, src_path=in_path, ext=fmt,
+                            dest_pdf=dest_pdf, max_pdf_bytes=convert_pdf_cap,
+                        )
+                        if not ok or not dest_pdf.is_file():
+                            cleaned_ok = _cleanup_wtmp_and_release()
+                            self._send_json(422, {'ok': False, 'error': err, 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                            return
+                        pdf_bytes = _read_bounded_output_file(dest_pdf, convert_pdf_cap, error_code='worker-pdf-output-too-large')
+                        out_sha = hashlib.sha256(pdf_bytes).hexdigest()
+                        # P0-02: Physically delete & verify wtmp gone BEFORE sending response + X-Veronica-Plaintext-Cleaned
+                        cleaned_ok = _cleanup_wtmp_and_release()
                         self.send_response(200)
-                        self.send_header('Content-Type', 'application/x-veronica-pages')
-                        self.send_header('Content-Length', str(len(frame)))
+                        self.send_header('Content-Type', 'application/pdf')
+                        self.send_header('Content-Length', str(len(pdf_bytes)))
+                        self.send_header('X-Veronica-Output-Sha256', out_sha)
+                        self.send_header('X-Veronica-Worker-Instance-Id', instance_id)
+                        self.send_header('X-Veronica-Plaintext-Cleaned', 'true' if cleaned_ok else 'false')
                         self.send_header('Cache-Control', 'no-store')
                         self.send_header('X-Content-Type-Options', 'nosniff')
                         self.end_headers()
-                        self.wfile.write(frame)
+                        self.wfile.write(pdf_bytes)
                         return
+
+                    p_start = int(uh['x-veronica-page-start'])
+                    p_end = int(uh['x-veronica-page-end'])
+                    dpi = int(uh['x-veronica-render-dpi'])
+                    ok, pages, err = local_worker.render_pdf_window_from_file(
+                        tenant_id=tid, job_id=jid, attempt=att, pdf_path=in_path,
+                        page_start=p_start, page_end=p_end, dpi=dpi,
+                    )
+                    if not ok:
+                        cleaned_ok = _cleanup_wtmp_and_release()
+                        self._send_json(422, {'ok': False, 'error': err, 'worker_instance_id': instance_id, 'plaintext_cleaned': cleaned_ok})
+                        return
+                    manifest = {
+                        'job_id': jid,
+                        'tenant_id': tid,
+                        'attempt': att,
+                        'policy_version': pv,
+                        'input_sha256': exp_sha,
+                        'dpi': dpi,
+                        'worker_instance_id': instance_id,
+                        'pages': [meta for _, _, meta in pages],
+                    }
+                    frame = encode_vpwg_frame(manifest, [png for _, png, _ in pages])
+                    # P0-02: Physically remove & verify wtmp gone BEFORE sending response
+                    cleaned_ok = _cleanup_wtmp_and_release()
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/x-veronica-pages')
+                    self.send_header('Content-Length', str(len(frame)))
+                    self.send_header('X-Veronica-Worker-Instance-Id', instance_id)
+                    self.send_header('X-Veronica-Plaintext-Cleaned', 'true' if cleaned_ok else 'false')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    self.end_headers()
+                    self.wfile.write(frame)
+                    return
                 finally:
-                    if pinned_stage_id is not None:
-                        stage_store.release_path(pinned_stage_id)
-                    if reserved_bytes > 0:
-                        disk_budget.release(reserved_bytes)
+                    _cleanup_wtmp_and_release()
 
             if self.path != '/internal/v1/convert':
                 self._send_json(404, {'error': 'not-found'})
@@ -2615,6 +3416,7 @@ def create_preview_worker_server(
             finally:
                 preauth_budget.release(length)
 
+            active_task_key: Optional[str] = None
             try:
                 req_doc = json.loads(body.decode('utf-8'))
                 if int(req_doc.get('expires_at') or 0) < int(time.time()):
@@ -2632,9 +3434,27 @@ def create_preview_worker_server(
                 if hashlib.sha256(raw_data).hexdigest() != req_doc['input_sha256']:
                     self._send_json(400, {'error': 'worker-input-digest-mismatch'})
                     return
+                tid = str(req_doc['tenant_id'])
+                sess_raw = str(req_doc.get('session_id') or '')
+                scope_hash = str(req_doc.get('scope_hash') or '')
+                if not scope_hash and sess_raw:
+                    sc = sess_raw if sess_raw.startswith(('session:', 'share:', 'project:', 'ext:')) else f'session:{sess_raw}'
+                    scope_hash = hashlib.sha256(sc.encode('utf-8')).hexdigest()[:24]
+                sess_gen = int(req_doc.get('session_generation') or 0)
+                try:
+                    active_task_key = stage_store.register_active_task(
+                        tenant_id=tid,
+                        scope_hash=scope_hash,
+                        session_generation=sess_gen,
+                        job_id=str(req_doc['job_id']),
+                        attempt=int(req_doc['attempt']),
+                    )
+                except PermissionError as exc:
+                    self._send_json(409, {'error': str(exc), 'worker_instance_id': instance_id, 'plaintext_cleaned': True})
+                    return
                 res = local_worker.probe_and_convert(
-                    tenant_id=str(req_doc['tenant_id']),
-                    session_id=str(req_doc['session_id']),
+                    tenant_id=tid,
+                    session_id=sess_raw,
                     job_id=str(req_doc['job_id']),
                     attempt=int(req_doc['attempt']),
                     source_version=str(req_doc['source_version']),
@@ -2644,16 +3464,24 @@ def create_preview_worker_server(
                     detected_format=str(req_doc['detected_format']),
                     max_pages=int(req_doc.get('max_pages') or 100),
                 )
+                stage_store.unregister_active_task(active_task_key)
+                active_task_key = None
                 res['job_id'] = str(req_doc['job_id'])
-                res['tenant_id'] = str(req_doc['tenant_id'])
+                res['tenant_id'] = tid
                 res['attempt'] = int(req_doc['attempt'])
                 res['policy_version'] = int(req_doc['policy_version'])
                 res['input_sha256'] = str(req_doc['input_sha256'])
+                res['worker_instance_id'] = instance_id
+                res['plaintext_cleaned'] = True
                 self._send_json(200 if res.get('ok') else 422, res)
             except Exception as exc:
-                self._send_json(500, {'ok': False, 'error': str(exc)[:160]})
+                self._send_json(500, {'ok': False, 'worker_instance_id': instance_id, 'error': str(exc)[:160]})
+            finally:
+                if active_task_key is not None:
+                    stage_store.unregister_active_task(active_task_key)
 
     srv = ThreadingHTTPServer((host, port), _Handler)
+    srv.worker_instance_id = instance_id  # type: ignore[attr-defined]
     orig_close = srv.server_close
 
     def _close_with_stages() -> None:

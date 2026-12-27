@@ -1,0 +1,14 @@
+# Derived Option A3 control-plane image for Compose Preview deployments.
+# Extends a pre-built Option A3 base image without perturbing the frozen root Dockerfile.
+# Creates /mnt/shared-preview owned by UID/GID 10001 so newly initialized Docker volumes
+# inherit writable permissions for non-root UID 10001 under read_only rootfs.
+
+ARG BASE_IMAGE=veronica-a3:local
+FROM ${BASE_IMAGE}
+
+USER root
+
+RUN mkdir -p /mnt/shared-preview \
+    && chown -R 10001:10001 /mnt/shared-preview
+
+USER veronica

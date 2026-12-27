@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextlib
 from datetime import datetime, timedelta, timezone
 import hashlib
 import ipaddress
@@ -30,7 +31,7 @@ import sqlite3
 import struct
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Protocol, Tuple, runtime_checkable
 from urllib import parse as urlparse
 
 
@@ -396,6 +397,7 @@ class ControlPlaneStorePort(Protocol):
         quota: Optional[Mapping[str, Any]] = None,
         actor: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         ...
 
@@ -416,6 +418,7 @@ class ControlPlaneStorePort(Protocol):
         actor: str,
         reason: str = '',
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         ...
 
@@ -428,6 +431,7 @@ class ControlPlaneStorePort(Protocol):
         actor: str,
         reason: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         ...
 
@@ -445,6 +449,7 @@ class ControlPlaneStorePort(Protocol):
         reason: str,
         request_digest: str,
         anti_lockout_validator: Optional[Callable[[Optional[dict], Mapping[str, List[str]], Optional[dict]], None]] = None,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         ...
 
@@ -2138,6 +2143,7 @@ class SqliteControlPlaneStore:
         self._db_path = self._dir / CONTROL_PLANE_DB_FILENAME
         _ensure_no_symlink_path(self._db_path, CONTROL_PLANE_DB_FILENAME)
         self._lock = threading.RLock()
+        self._tx_auth_local = threading.local()
         self._conn = sqlite3.connect(str(self._db_path), isolation_level=None, check_same_thread=False)
         self._closed = False
         try:
@@ -2155,6 +2161,40 @@ class SqliteControlPlaneStore:
     @property
     def db_path(self) -> Path:
         return self._db_path
+
+    @contextlib.contextmanager
+    def with_platform_actor_authorizer(
+        self,
+        authorizer: Optional[Callable[[Optional[dict]], None]],
+    ) -> Iterator[None]:
+        prev = getattr(self._tx_auth_local, 'authorizer', None)
+        self._tx_auth_local.authorizer = authorizer
+        try:
+            yield
+        finally:
+            self._tx_auth_local.authorizer = prev
+
+    def _resolve_actor_authorizer(
+        self,
+        explicit: Optional[Callable[[Optional[dict]], None]] = None,
+    ) -> Optional[Callable[[Optional[dict]], None]]:
+        return explicit if explicit is not None else getattr(self._tx_auth_local, 'authorizer', None)
+
+    def _verify_platform_actor_in_tx(
+        self,
+        explicit: Optional[Callable[[Optional[dict]], None]] = None,
+    ) -> None:
+        authz = self._resolve_actor_authorizer(explicit)
+        if authz is None:
+            return
+        p_row = self._conn.execute(
+            """
+            SELECT scope, tenant_id, policy_json, version, updated_by, updated_at
+            FROM rbac_policies WHERE scope = 'platform' AND tenant_id = ''
+            """
+        ).fetchone()
+        p_doc = self._rbac_row_to_dict(p_row) if p_row is not None else None
+        authz(p_doc)
 
     def _init_schema(self) -> None:
         with self._lock:
@@ -2546,6 +2586,7 @@ class SqliteControlPlaneStore:
         quota: Optional[Mapping[str, Any]] = None,
         actor: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         d_name = _validate_display_name(display_name)
@@ -2557,6 +2598,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx(actor_authorizer)
                 existing = self._conn.execute(
                     'SELECT state FROM tenants WHERE tenant_id = ?',
                     (t_id,),
@@ -2643,6 +2685,7 @@ class SqliteControlPlaneStore:
         actor: str,
         reason: str = '',
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         actor_id = _validate_id(actor, 'actor')
@@ -2653,6 +2696,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx(actor_authorizer)
                 row = self._conn.execute(
                     """
                     SELECT tenant_id, display_name, state, metadata_json, quota_json,
@@ -2719,6 +2763,7 @@ class SqliteControlPlaneStore:
         actor: str,
         reason: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         actor_id = _validate_id(actor, 'actor')
@@ -2731,6 +2776,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx(actor_authorizer)
                 row = self._conn.execute(
                     """
                     SELECT tenant_id, display_name, state, metadata_json, quota_json,
@@ -2750,6 +2796,19 @@ class SqliteControlPlaneStore:
                     raise ControlPlaneConflictError(
                         f'tenant-invalid-transition:{t_id}:{current["state"]}->{target_state}'
                     )
+                if target_state == 'active':
+                    rbac_row = self._conn.execute(
+                        """
+                        SELECT scope, tenant_id, policy_json, version, updated_by, updated_at
+                        FROM rbac_policies WHERE scope = 'tenant' AND tenant_id = ?
+                        """,
+                        (t_id,),
+                    ).fetchone()
+                    if rbac_row is not None:
+                        dyn_rbac = self._rbac_row_to_dict(rbac_row)
+                        t_admins = [p for p, r in dyn_rbac.get('bindings', {}).items() if 'tenant_admin' in r]
+                        if not t_admins:
+                            raise ControlPlaneConflictError(f'rbac-anti-lockout-last-tenant-admin:{t_id}')
                 new_version = current['version'] + 1
                 now = _utc_now_iso()
                 archived_at = now if target_state == 'archived' else current['archived_at']
@@ -2814,6 +2873,7 @@ class SqliteControlPlaneStore:
         reason: str,
         request_digest: str,
         anti_lockout_validator: Optional[Callable[[Optional[dict], Mapping[str, List[str]], Optional[dict]], None]] = None,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         norm_scope, norm_tid = _validate_scope_and_tenant(scope, tenant_id)
         actor_id = _validate_id(actor, 'actor')
@@ -2828,6 +2888,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx(actor_authorizer)
                 tenant_rec: Optional[dict] = None
                 if norm_scope == 'tenant':
                     t_row = self._conn.execute(
@@ -3033,6 +3094,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 existing = self._conn.execute(
                     'SELECT provider_id FROM model_providers WHERE provider_id = ?',
                     (p_id,),
@@ -3139,6 +3201,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
@@ -3216,6 +3279,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
@@ -3432,6 +3496,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 existing = self._conn.execute(
                     'SELECT role_id FROM model_roles WHERE role_id = ?',
                     (r_id,),
@@ -3545,6 +3610,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT role_id, display_name, description,
@@ -3668,6 +3734,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT role_id, display_name, description,
@@ -3760,6 +3827,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 existing = self._conn.execute(
                     'SELECT offering_id FROM model_offerings WHERE offering_id = ?',
                     (o_id,),
@@ -3956,6 +4024,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
@@ -4105,6 +4174,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
@@ -4238,6 +4308,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 if self._conn.execute('SELECT rule_id FROM routing_rules WHERE rule_id = ?', (rid,)).fetchone() is not None:
                     raise ControlPlaneConflictError(f'routing-rule-already-exists:{rid}')
                 if self._conn.execute('SELECT role_id FROM model_roles WHERE role_id = ?', (t_role,)).fetchone() is None:
@@ -4365,6 +4436,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT rule_id, display_name, priority, tenant_scope, match_json,
@@ -4486,6 +4558,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 row = self._conn.execute(
                     """
                     SELECT rule_id, display_name, priority, tenant_scope, match_json,
@@ -4732,6 +4805,7 @@ class SqliteControlPlaneStore:
             self._require_open()
             self._conn.execute('BEGIN IMMEDIATE')
             try:
+                self._verify_platform_actor_in_tx()
                 prov_row = self._conn.execute(
                     'SELECT tenant_scope FROM model_providers WHERE provider_id = ?',
                     (p_id,),
@@ -5165,6 +5239,7 @@ class PostgresControlPlaneStore:
         self._dsn = _validate_postgres_dsn(dsn)
         self._connect_timeout = max(1.0, float(connect_timeout))
         self._lock = threading.RLock()
+        self._tx_auth_local = threading.local()
         self._closed = False
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._run_loop, name='veronica-pg-cp', daemon=True)
@@ -5183,6 +5258,42 @@ class PostgresControlPlaneStore:
     def _run(self, coro: Any) -> Any:
         fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return fut.result(timeout=max(30.0, self._connect_timeout * 3.0))
+
+    @contextlib.contextmanager
+    def with_platform_actor_authorizer(
+        self,
+        authorizer: Optional[Callable[[Optional[dict]], None]],
+    ) -> Iterator[None]:
+        prev = getattr(self._tx_auth_local, 'authorizer', None)
+        self._tx_auth_local.authorizer = authorizer
+        try:
+            yield
+        finally:
+            self._tx_auth_local.authorizer = prev
+
+    def _resolve_actor_authorizer(
+        self,
+        explicit: Optional[Callable[[Optional[dict]], None]] = None,
+    ) -> Optional[Callable[[Optional[dict]], None]]:
+        return explicit if explicit is not None else getattr(self._tx_auth_local, 'authorizer', None)
+
+    async def _lock_and_verify_platform_actor_in_tx(
+        self,
+        conn: Any,
+        authz: Optional[Callable[[Optional[dict]], None]],
+    ) -> None:
+        if authz is None:
+            return
+        p_lock = _pg_lock_keys('veronica:cp:rbac:platform:')
+        await conn.execute('SELECT pg_advisory_xact_lock_shared($1, $2)', p_lock[0], p_lock[1])
+        p_row = await conn.fetchrow(
+            """
+            SELECT scope, tenant_id, policy_json, version, updated_by, updated_at
+            FROM veronica_cp_rbac_policies WHERE scope = 'platform' AND tenant_id = ''
+            """
+        )
+        p_doc = self._rbac_row_to_dict(p_row) if p_row is not None else None
+        authz(p_doc)
 
     async def _async_init(self) -> None:
         try:
@@ -5538,6 +5649,7 @@ class PostgresControlPlaneStore:
         quota: Optional[Mapping[str, Any]] = None,
         actor: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         d_name = _validate_display_name(display_name)
@@ -5545,11 +5657,13 @@ class PostgresControlPlaneStore:
         norm_meta = normalize_tenant_metadata(metadata)
         norm_quota = normalize_tenant_quota(quota)
         now = _utc_now_iso()
+        eff_authz = self._resolve_actor_authorizer(actor_authorizer)
 
         async def _op() -> dict:
             t_lock = _pg_lock_keys(f'veronica:cp:tenant:{t_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', t_lock[0], t_lock[1])
                     existing = await conn.fetchrow(
                         'SELECT state FROM veronica_cp_tenants WHERE tenant_id = $1 FOR UPDATE',
@@ -5645,16 +5759,19 @@ class PostgresControlPlaneStore:
         actor: str,
         reason: str = '',
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         actor_id = _validate_id(actor, 'actor')
         if type(expected_version) is not int or expected_version < 1:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=False)
+        eff_authz = self._resolve_actor_authorizer(actor_authorizer)
 
         async def _op() -> dict:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     row = await conn.fetchrow(
                         """
                         SELECT tenant_id, display_name, state, metadata_json, quota_json,
@@ -5721,6 +5838,7 @@ class PostgresControlPlaneStore:
         actor: str,
         reason: str,
         request_digest: str,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         t_id = _validate_id(tenant_id, 'tenant_id')
         actor_id = _validate_id(actor, 'actor')
@@ -5729,10 +5847,16 @@ class PostgresControlPlaneStore:
         if target_state not in TENANT_STATES:
             raise ValueError(f'control-plane-invalid-tenant-state:{target_state}')
         clean_reason = _validate_reason(reason, required=True)
+        eff_authz = self._resolve_actor_authorizer(actor_authorizer)
 
         async def _op() -> dict:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    # Unified lock order: platform RBAC shared -> tenant RBAC advisory -> tenant row -> tenant policy row -> audit
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
+                    if target_state == 'active':
+                        t_rbac_lock = _pg_lock_keys(f'veronica:cp:rbac:tenant:{t_id}')
+                        await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', t_rbac_lock[0], t_rbac_lock[1])
                     row = await conn.fetchrow(
                         """
                         SELECT tenant_id, display_name, state, metadata_json, quota_json,
@@ -5752,6 +5876,19 @@ class PostgresControlPlaneStore:
                         raise ControlPlaneConflictError(
                             f'tenant-invalid-transition:{t_id}:{current["state"]}->{target_state}'
                         )
+                    if target_state == 'active':
+                        rbac_row = await conn.fetchrow(
+                            """
+                            SELECT scope, tenant_id, policy_json, version, updated_by, updated_at
+                            FROM veronica_cp_rbac_policies WHERE scope = 'tenant' AND tenant_id = $1 FOR UPDATE
+                            """,
+                            t_id,
+                        )
+                        if rbac_row is not None:
+                            dyn_rbac = self._rbac_row_to_dict(rbac_row)
+                            t_admins = [p for p, r in dyn_rbac.get('bindings', {}).items() if 'tenant_admin' in r]
+                            if not t_admins:
+                                raise ControlPlaneConflictError(f'rbac-anti-lockout-last-tenant-admin:{t_id}')
                     new_version = current['version'] + 1
                     now = _utc_now_iso()
                     archived_at = now if target_state == 'archived' else current['archived_at']
@@ -5821,6 +5958,7 @@ class PostgresControlPlaneStore:
         reason: str,
         request_digest: str,
         anti_lockout_validator: Optional[Callable[[Optional[dict], Mapping[str, List[str]], Optional[dict]], None]] = None,
+        actor_authorizer: Optional[Callable[[Optional[dict]], None]] = None,
     ) -> dict:
         norm_scope, norm_tid = _validate_scope_and_tenant(scope, tenant_id)
         actor_id = _validate_id(actor, 'actor')
@@ -5831,11 +5969,15 @@ class PostgresControlPlaneStore:
         for raw_p, roles in sorted(bindings.items()):
             p_id = _validate_id(raw_p, 'principal_id')
             norm_bindings[p_id] = sorted(set(str(r) for r in roles))
+        eff_authz = self._resolve_actor_authorizer(actor_authorizer)
 
         async def _op() -> dict:
             r_lock = _pg_lock_keys(f'veronica:cp:rbac:{norm_scope}:{norm_tid}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    # Unified lock order: platform RBAC (excl for platform, shared for tenant) -> tenant RBAC advisory -> tenant row -> tenant policy row -> audit
+                    if norm_scope == 'tenant':
+                        await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
                     tenant_rec: Optional[dict] = None
                     if norm_scope == 'tenant':
@@ -5858,6 +6000,9 @@ class PostgresControlPlaneStore:
                         norm_tid,
                     )
                     existing_doc = self._rbac_row_to_dict(existing_row) if existing_row is not None else None
+                    if norm_scope == 'platform' and eff_authz is not None:
+                        # Platform scope already holds exclusive `r_lock`; re-verify actor on locked row without lock upgrade.
+                        eff_authz(existing_doc)
                     current_version = existing_doc['version'] if existing_doc is not None else 0
                     if current_version != expected_version:
                         raise ControlPlaneConflictError(
@@ -6055,10 +6200,13 @@ class PostgresControlPlaneStore:
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     existing = await conn.fetchrow(
                         'SELECT provider_id FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE',
@@ -6165,10 +6313,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=False)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     row = await conn.fetchrow(
                         """
@@ -6236,11 +6387,14 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=True)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             c_lock = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', c_lock[0], c_lock[1])
                     row = await conn.fetchrow(
@@ -6464,10 +6618,13 @@ class PostgresControlPlaneStore:
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
                     existing = await conn.fetchrow(
                         'SELECT role_id FROM veronica_cp_model_roles WHERE role_id = $1 FOR UPDATE',
@@ -6578,10 +6735,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=False)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
                     row = await conn.fetchrow(
                         """
@@ -6694,10 +6854,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=True)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             r_lock = _pg_lock_keys(f'veronica:cp:role:{r_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', r_lock[0], r_lock[1])
                     row = await conn.fetchrow(
                         """
@@ -6793,10 +6956,13 @@ class PostgresControlPlaneStore:
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
                     existing = await conn.fetchrow(
                         'SELECT offering_id FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE',
@@ -6992,10 +7158,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=False)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
                     row = await conn.fetchrow(
                         """
@@ -7140,10 +7309,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=True)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             o_lock = _pg_lock_keys(f'veronica:cp:offering:{o_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', o_lock[0], o_lock[1])
                     row = await conn.fetchrow(
                         """
@@ -7285,10 +7457,13 @@ class PostgresControlPlaneStore:
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
                     if await conn.fetchrow('SELECT rule_id FROM veronica_cp_routing_rules WHERE rule_id = $1 FOR UPDATE', rid) is not None:
                         raise ControlPlaneConflictError(f'routing-rule-already-exists:{rid}')
@@ -7415,10 +7590,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=False)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
                     row = await conn.fetchrow(
                         """
@@ -7530,10 +7708,13 @@ class PostgresControlPlaneStore:
             raise ValueError('control-plane-invalid-expected-version')
         clean_reason = _validate_reason(reason, required=True)
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             rk = _pg_lock_keys(f'veronica:cp:rule:{rid}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', rk[0], rk[1])
                     row = await conn.fetchrow(
                         """
@@ -7626,11 +7807,14 @@ class PostgresControlPlaneStore:
         err_s = str(error)[:200]
         now_iso = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
                     prov_exists = await conn.fetchrow(
@@ -7709,11 +7893,14 @@ class PostgresControlPlaneStore:
         now_ts = _validate_circuit_params(failure_threshold=failure_threshold, now_unix=now_unix)
         now_iso = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
                     prov_exists = await conn.fetchrow(
@@ -7789,11 +7976,14 @@ class PostgresControlPlaneStore:
         now_ts = time.time()
         now_iso = _utc_now_iso()
 
+        eff_authz = self._resolve_actor_authorizer()
+
         async def _op() -> dict:
             p_lock = _pg_lock_keys(f'veronica:cp:provider:{p_id}')
             ck = _pg_lock_keys(f'veronica:cp:circuit:{p_id}')
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
+                    await self._lock_and_verify_platform_actor_in_tx(conn, eff_authz)
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', p_lock[0], p_lock[1])
                     await conn.execute('SELECT pg_advisory_xact_lock($1, $2)', ck[0], ck[1])
                     prov_row = await conn.fetchrow(

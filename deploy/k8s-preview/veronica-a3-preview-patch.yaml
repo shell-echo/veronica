@@ -1,0 +1,60 @@
+# Strategic Merge Patch layered onto `deploy/k8s/deployment.yaml` (`veronica-a3`).
+# Keeps the frozen `deploy/k8s/` core manifests byte-identical while wiring
+# RWX shared preview storage, `/tmp` emptyDir, and Boundary-3/4 endpoints.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: veronica-a3
+spec:
+  template:
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: veronica-a3
+          env:
+            - name: VERONICA_POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: veronica-a3-secrets
+                  key: agent-postgres-dsn
+                  optional: false
+            - name: VERONICA_SHARED_PREVIEW_DIR
+              value: /mnt/shared-preview
+            - name: VERONICA_PREVIEW_REQUIRE_SHARED_PG
+              value: "1"
+            - name: VERONICA_PREVIEW_USE_AESGCM
+              value: "1"
+            - name: VERONICA_PREVIEW_WORKER_MODE
+              value: remote_required
+            - name: VERONICA_PREVIEW_WORKER_URL
+              value: http://veronica-preview-worker:8091
+            - name: VERONICA_PREVIEW_WORKER_HEADLESS_HOST
+              value: veronica-preview-worker-headless
+            - name: VERONICA_PREVIEW_WORKER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: veronica-preview-worker-secret
+                  key: shared_secret
+                  optional: false
+            - name: VERONICA_WOPI_HOST_BASE_URL
+              value: http://veronica-a3:80
+            - name: VERONICA_OFFICE_ENGINE_URL
+              value: http://veronica-office-engine:9980
+          volumeMounts:
+            - name: veronica-tmp
+              mountPath: /tmp
+            - name: shared-preview
+              mountPath: /mnt/shared-preview
+      volumes:
+        - name: veronica-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: shared-preview
+          persistentVolumeClaim:
+            claimName: veronica-shared-preview-pvc

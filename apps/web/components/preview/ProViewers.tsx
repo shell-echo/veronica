@@ -10,9 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Columns2,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   FileAudio,
   FileText,
@@ -69,6 +69,14 @@ import type {
   SaveMode,
 } from '@/lib/preview/contract';
 import { DynamicWatermarkOverlay } from './DynamicWatermarkOverlay';
+import {
+  buildNonCollidingCopyFilename,
+  resolveOfficePatchSaveMode,
+} from '@/lib/preview/xlsxEditHelpers';
+import {
+  classifyDocxParagraphVariant,
+  estimateParagraphRows,
+} from '@/lib/preview/officeEditPolicy';
 
 function formatDuration(sec: unknown): string | null {
   const n = typeof sec === 'number' ? sec : Number(sec);
@@ -304,36 +312,46 @@ export function OfficeEngineFrame({
     }
   };
 
+  const providerLabel =
+    descriptor.office_engine_provider === 'collabora_wopi'
+      ? 'Collabora'
+      : descriptor.office_engine_provider === 'onlyoffice'
+        ? 'ONLYOFFICE'
+        : descriptor.office_engine_provider === 'wps_weboffice'
+          ? 'WPS'
+          : 'Office';
+
   return (
     <div ref={containerRef} data-testid="office-engine-frame" className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-2.5 py-1.5 text-[11px]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-2.5 py-1.5 text-[11px]">
         <div className="flex items-center gap-1.5">
-          <Badge variant="outline" className="h-5 font-mono text-[9.5px] uppercase">
-            {descriptor.office_engine_provider || 'office-engine'}
+          <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[9.5px] font-medium">
+            {mode === 'edit' ? <Pencil className="size-2.5" /> : <Eye className="size-2.5" />}
+            {providerLabel}
           </Badge>
-          <div className="inline-flex items-center rounded-md border bg-background p-0.5">
+          <div className="inline-flex items-center rounded-md border border-border/70 bg-background p-0.5 shadow-xs">
             <button
               type="button"
               onClick={() => setMode('view')}
               className={cn(
-                'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium',
+                'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors',
                 mode === 'view' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               <Eye className="size-2.5" />
-              {zh ? '高保真阅读' : 'View'}
+              {zh ? '预览' : 'Preview'}
             </button>
             {canEdit && (
               <button
                 type="button"
                 onClick={() => setMode('edit')}
                 className={cn(
-                  'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium',
+                  'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors',
                   mode === 'edit' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Pencil className="size-2.5" />
-                {zh ? '在线编辑' : 'Edit'}
+                {zh ? '编辑' : 'Edit'}
               </button>
             )}
             {canPresent && (
@@ -341,7 +359,7 @@ export function OfficeEngineFrame({
                 type="button"
                 onClick={() => setMode('present')}
                 className={cn(
-                  'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium',
+                  'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors',
                   mode === 'present' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -359,7 +377,7 @@ export function OfficeEngineFrame({
           {onFallbackToPages && (
             <Button type="button" variant="ghost" size="xs" className="h-6 gap-1 text-[10px]" onClick={onFallbackToPages}>
               <ChevronLeft className="size-2.5" />
-              {zh ? '返回原生视图' : 'Native View'}
+              {mode === 'edit' ? (zh ? '退出编辑' : 'Exit Edit') : zh ? '返回预览' : 'Back to Preview'}
             </Button>
           )}
         </div>
@@ -368,13 +386,13 @@ export function OfficeEngineFrame({
       {loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
-          {zh ? '正在建立受控 Office 会话…' : 'Starting governed Office session…'}
+          {zh ? '正在加载文档编辑器…' : 'Loading Office workspace…'}
         </div>
       ) : error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <AlertTriangle className="size-7 text-amber-500" />
           <div className="text-xs font-medium">
-            {zh ? '专业 Office 引擎暂不可用' : 'Office engine temporarily unavailable'}
+            {zh ? 'Office 编辑服务暂不可用' : 'Office service temporarily unavailable'}
           </div>
           <div className="font-mono text-[10.5px] text-muted-foreground">{error}</div>
           <div className="flex items-center gap-2">
@@ -383,7 +401,7 @@ export function OfficeEngineFrame({
             </Button>
             {onFallbackToPages && (
               <Button type="button" size="xs" onClick={onFallbackToPages}>
-                {zh ? '降级至分页视图' : 'Fallback to Page View'}
+                {zh ? '返回预览' : 'Back to Preview'}
               </Button>
             )}
           </div>
@@ -1983,7 +2001,8 @@ export function ProDocumentReader({
   zh,
   csrfToken,
   onDescriptorUpdated,
-  onSwitchToOfficeEngine,
+  editorOpen = false,
+  onEditorOpenChange,
   onSwitchToOfficePresent,
 }: {
   descriptor: PreviewDescriptor;
@@ -1991,7 +2010,8 @@ export function ProDocumentReader({
   zh: boolean;
   csrfToken?: string;
   onDescriptorUpdated?: (next: PreviewDescriptor) => void;
-  onSwitchToOfficeEngine?: () => void;
+  editorOpen?: boolean;
+  onEditorOpenChange?: (open: boolean) => void;
   onSwitchToOfficePresent?: () => void;
 }) {
   const fmt = descriptor.representation.format;
@@ -2135,14 +2155,19 @@ export function ProDocumentReader({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const sceneReqSeqRef = useRef(0);
 
-  // Veronica Native Structured OOXML Quick Editor (PPTX / DOCX)
+  // Unified Native OOXML Document & Presentation Editor (DOCX / PPTX)
   const officePatch = descriptor.office_patch ?? null;
-  const canNativeQuickEdit = Boolean(
-    officePatch &&
+  const officeEditorOpen = Boolean(
+    editorOpen &&
+      officePatch &&
       ((fmt === 'pptx' && officePatch.operations.includes('pptx_set_text')) ||
         (fmt === 'docx' && officePatch.operations.includes('docx_set_paragraph'))),
   );
-  const [quickEditOpen, setQuickEditOpen] = useState(false);
+  const [docEditLayout, setDocEditLayout] = useState<'focus' | 'split'>('split');
+  const [confirmExitDiscard, setConfirmExitDiscard] = useState(false);
+  const [officeEditSaveMode, setOfficeEditSaveMode] = useState<SaveMode>(() =>
+    resolveOfficePatchSaveMode(officePatch?.save_modes ?? []),
+  );
   const [editModel, setEditModel] = useState<OfficeEditModelResponse | null>(null);
   const [editModelLoading, setEditModelLoading] = useState(false);
   const [editModelError, setEditModelError] = useState<string | null>(null);
@@ -2151,14 +2176,14 @@ export function ProDocumentReader({
   const [draftSlideOrder, setDraftSlideOrder] = useState<string[] | null>(null);
   const [savingPatch, setSavingPatch] = useState(false);
   const [patchSaveError, setPatchSaveError] = useState<string | null>(null);
-  const pendingPatchIdemRef = useRef<{ sig: string; key: string } | null>(null);
-  const quickEditSeqRef = useRef(0);
+  const pendingPatchIdemRef = useRef<{ sig: string; key: string; targetFilename?: string } | null>(null);
+  const officeEditSeqRef = useRef(0);
   const activeDescIdRef = useRef(descriptor.descriptor_id);
   activeDescIdRef.current = descriptor.descriptor_id;
 
   useEffect(() => {
     activeScopeKeyRef.current = scopeKey;
-    quickEditSeqRef.current += 1;
+    officeEditSeqRef.current += 1;
     pageReqSeqRef.current += 1;
     // P1-07: Immediately evict & revoke cached pages whenever switching documents/versions!
     clearPageCache();
@@ -2182,7 +2207,8 @@ export function ProDocumentReader({
     sceneReqSeqRef.current += 1;
     setShowTextSearch(false);
     setTextQuery('');
-    setQuickEditOpen(false);
+    setConfirmExitDiscard(false);
+    setOfficeEditSaveMode(resolveOfficePatchSaveMode(officePatch?.save_modes ?? []));
     setEditModel(null);
     setEditModelError(null);
     setDraftTexts({});
@@ -2195,22 +2221,21 @@ export function ProDocumentReader({
     }
   }, [scopeKey, clearPageCache, fmt, descriptor.outline]);
 
-  const openQuickEdit = useCallback(async () => {
+  const loadOfficeEditModel = useCallback(async () => {
     if (!officePatch) return;
-    setQuickEditOpen(true);
-    // Auto-collapse left outline/filmstrip rail so the slide/document stage stays spacious beside the Quick Editor
     setShowOutline(false);
-    // Preserve in-progress drafts when reopening the panel for the same descriptor!
+    setConfirmExitDiscard(false);
+    // Preserve in-progress drafts when reopening the editor for the same descriptor
     if (editModel && editModel.descriptor_id === descriptor.descriptor_id) {
       return;
     }
-    const mySeq = ++quickEditSeqRef.current;
+    const mySeq = ++officeEditSeqRef.current;
     const targetDescId = descriptor.descriptor_id;
     setEditModelLoading(true);
     setEditModelError(null);
     setPatchSaveError(null);
     const res = await fetchOfficeEditModel(officePatch.model_url);
-    if (quickEditSeqRef.current !== mySeq || activeDescIdRef.current !== targetDescId) {
+    if (officeEditSeqRef.current !== mySeq || activeDescIdRef.current !== targetDescId) {
       return;
     }
     setEditModelLoading(false);
@@ -2219,6 +2244,7 @@ export function ProDocumentReader({
       return;
     }
     setEditModel(res.data);
+    setOfficeEditSaveMode(resolveOfficePatchSaveMode(officePatch.save_modes));
     setDraftTexts({});
     setDraftNotes({});
     if (res.data.model.format === 'pptx') {
@@ -2228,7 +2254,13 @@ export function ProDocumentReader({
     }
   }, [officePatch, editModel, descriptor.descriptor_id]);
 
-  const quickEditDirtyCount = useMemo(() => {
+  useEffect(() => {
+    if (officeEditorOpen) {
+      void loadOfficeEditModel();
+    }
+  }, [officeEditorOpen, loadOfficeEditModel]);
+
+  const officeEditDirtyCount = useMemo(() => {
     if (!editModel) return 0;
     let count = 0;
     if (editModel.model.format === 'docx') {
@@ -2252,10 +2284,29 @@ export function ProDocumentReader({
     return count;
   }, [editModel, draftTexts, draftNotes, draftSlideOrder]);
 
-  const handleSaveQuickEdit = useCallback(async () => {
+  const handleRevertAllOfficeEdits = useCallback(() => {
+    setDraftTexts({});
+    setDraftNotes({});
+    if (editModel?.model.format === 'pptx') {
+      setDraftSlideOrder(editModel.model.slides.map((s) => s.slide_id));
+    }
+    setPatchSaveError(null);
+    setConfirmExitDiscard(false);
+  }, [editModel]);
+
+  const handleRequestExitOfficeEdit = useCallback(() => {
+    if (officeEditDirtyCount > 0) {
+      setConfirmExitDiscard(true);
+      return;
+    }
+    setConfirmExitDiscard(false);
+    onEditorOpenChange?.(false);
+  }, [officeEditDirtyCount, onEditorOpenChange]);
+
+  const handleSaveOfficeEdits = useCallback(async () => {
     if (!officePatch || !editModel || savingPatch) return;
     if (editModel.descriptor_id !== descriptor.descriptor_id) return;
-    const mySeq = ++quickEditSeqRef.current;
+    const mySeq = ++officeEditSeqRef.current;
     const targetDescId = descriptor.descriptor_id;
     const operations: Array<Record<string, unknown>> = [];
     if (editModel.model.format === 'docx') {
@@ -2303,15 +2354,20 @@ export function ProDocumentReader({
 
     if (operations.length === 0) return;
 
-    const saveMode: SaveMode = officePatch.save_modes.includes('in_place_overwrite')
-      ? 'in_place_overwrite'
-      : officePatch.save_modes[0];
-    const sig = JSON.stringify({ v: editModel.version_token, saveMode, operations });
+    const saveMode: SaveMode = resolveOfficePatchSaveMode(officePatch.save_modes, officeEditSaveMode);
+    const baseSig = JSON.stringify({ v: editModel.version_token, saveMode, operations });
+    const reuseSamePending = pendingPatchIdemRef.current?.sig === baseSig;
+    const targetFilename =
+      saveMode === 'save_as_copy'
+        ? reuseSamePending && pendingPatchIdemRef.current?.targetFilename
+          ? pendingPatchIdemRef.current.targetFilename
+          : buildNonCollidingCopyFilename(descriptor.filename)
+        : undefined;
     const idemKey =
-      pendingPatchIdemRef.current?.sig === sig
+      reuseSamePending && pendingPatchIdemRef.current
         ? pendingPatchIdemRef.current.key
         : generateIdempotencyKey('opatch');
-    pendingPatchIdemRef.current = { sig, key: idemKey };
+    pendingPatchIdemRef.current = { sig: baseSig, key: idemKey, targetFilename };
 
     setSavingPatch(true);
     setPatchSaveError(null);
@@ -2322,9 +2378,10 @@ export function ProDocumentReader({
       expectedVersionToken: editModel.version_token,
       ifMatch: editModel.etag,
       idempotencyKey: idemKey,
+      targetFilename,
       csrfToken,
     });
-    if (quickEditSeqRef.current !== mySeq || activeDescIdRef.current !== targetDescId) {
+    if (officeEditSeqRef.current !== mySeq || activeDescIdRef.current !== targetDescId) {
       return;
     }
     setSavingPatch(false);
@@ -2341,12 +2398,13 @@ export function ProDocumentReader({
     }
 
     pendingPatchIdemRef.current = null;
+    setConfirmExitDiscard(false);
     if (res.receipt.descriptor_id && res.receipt.preview_refresh_status === 'refreshed') {
       const nextDesc = await fetchPreviewDescriptor(res.receipt.descriptor_id);
       if (activeDescIdRef.current !== targetDescId) return;
       if (nextDesc.ok && onDescriptorUpdated) {
-        toast.success(zh ? `已无损保存 ${res.receipt.applied_count} 处修改` : `Saved ${res.receipt.applied_count} changes`);
-        setQuickEditOpen(false);
+        toast.success(zh ? `已保存 ${res.receipt.applied_count} 处修改并完成复检` : `Saved ${res.receipt.applied_count} changes`);
+        onEditorOpenChange?.(false);
         onDescriptorUpdated(nextDesc.descriptor);
         return;
       }
@@ -2354,8 +2412,22 @@ export function ProDocumentReader({
     toast.warning(
       zh ? '修改已安全保存，但预览刷新暂不可用，请稍后刷新查看。' : 'Changes saved, but preview refresh is temporarily unavailable.',
     );
-    setQuickEditOpen(false);
-  }, [officePatch, editModel, descriptor.descriptor_id, savingPatch, draftTexts, draftNotes, draftSlideOrder, csrfToken, zh, onDescriptorUpdated]);
+    onEditorOpenChange?.(false);
+  }, [officePatch, editModel, descriptor.descriptor_id, descriptor.filename, savingPatch, draftTexts, draftNotes, draftSlideOrder, officeEditSaveMode, csrfToken, zh, onDescriptorUpdated, onEditorOpenChange]);
+
+  useEffect(() => {
+    if (!officeEditorOpen) return;
+    const onSaveKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (officeEditDirtyCount > 0 && !savingPatch) {
+          void handleSaveOfficeEdits();
+        }
+      }
+    };
+    window.addEventListener('keydown', onSaveKey);
+    return () => window.removeEventListener('keydown', onSaveKey);
+  }, [officeEditorOpen, officeEditDirtyCount, savingPatch, handleSaveOfficeEdits]);
 
   useEffect(() => {
     if (!pageInputFocusedRef.current) {
@@ -3030,7 +3102,13 @@ export function ProDocumentReader({
         </aside>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-hidden',
+          officeEditorOpen && fmt === 'docx' && docEditLayout === 'focus' && 'hidden',
+          officeEditorOpen && fmt === 'docx' && docEditLayout === 'split' && 'hidden lg:flex lg:max-w-[46%] lg:border-r lg:border-border/60',
+        )}
+      >
         {/* Document / PDF / Slide Control Bar */}
         <div
           className={cn(
@@ -3217,11 +3295,11 @@ export function ProDocumentReader({
                         'border-amber-500/50 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300',
                     )}
                     onClick={() => {
-                      if (quickEditDirtyCount > 0) {
+                      if (officeEditDirtyCount > 0) {
                         toast.warning(
                           zh
-                            ? '请先保存或取消当前快速编辑中的未保存更改。'
-                            : 'Please save or cancel unsaved quick edits first.',
+                            ? '请先保存或放弃当前文档中的未保存修改。'
+                            : 'Please save or discard unsaved document edits first.',
                         );
                         return;
                       }
@@ -3231,55 +3309,17 @@ export function ProDocumentReader({
                     {presentationScene && presentationScene.unsupported_features.length > 0 ? (
                       <>
                         <Sparkles className="size-2.5" />
-                        {zh ? '含高级特效 · 切换专业放映' : 'Advanced FX · Pro Slideshow'}
+                        {zh ? '含高级特效 · 放映' : 'Advanced FX · Present'}
                       </>
                     ) : (
                       <>
                         <Presentation className="size-2.5" />
-                        {zh ? '专业引擎放映' : 'Pro Slideshow'}
+                        {zh ? '放映' : 'Present'}
                       </>
                     )}
                   </Button>
                 )}
               </>
-            )}
-            {canNativeQuickEdit && !presenting && (
-              <Button
-                type="button"
-                variant={quickEditOpen ? 'default' : 'outline'}
-                size="xs"
-                className="h-6 gap-1 px-2 text-[10px]"
-                onClick={() => {
-                  if (quickEditOpen) {
-                    setQuickEditOpen(false);
-                  } else {
-                    void openQuickEdit();
-                  }
-                }}
-              >
-                <Pencil className="size-2.5" />
-                {quickEditOpen ? (zh ? '收起编辑' : 'Close Editor') : zh ? '快速编辑' : 'Quick Edit'}
-              </Button>
-            )}
-            {onSwitchToOfficeEngine && !presenting && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="h-6 gap-1 px-2 text-[10px]"
-                onClick={() => {
-                  if (quickEditDirtyCount > 0) {
-                    toast.warning(
-                      zh ? '请先保存或取消当前快速编辑中的未保存更改。' : 'Please save or cancel unsaved quick edits first.',
-                    );
-                    return;
-                  }
-                  onSwitchToOfficeEngine();
-                }}
-              >
-                <ExternalLink className="size-2.5" />
-                {zh ? '专业排版编辑' : 'Pro Layout Editor'}
-              </Button>
             )}
           </div>
         </div>
@@ -3661,15 +3701,6 @@ export function ProDocumentReader({
                       ? `结构化幻灯片视图（如需 LibreOffice / Collabora 原版像素渲染，请启用 Preview Worker 或 Office 引擎）`
                       : `Structured slide deck view (enable Preview Worker or Office Engine for pixel-exact raster rendering)`}
                   </span>
-                  {onSwitchToOfficeEngine && (
-                    <button
-                      type="button"
-                      onClick={onSwitchToOfficeEngine}
-                      className="cursor-pointer font-medium text-sky-400 underline underline-offset-2 hover:text-sky-300"
-                    >
-                      {zh ? '切换高保真引擎' : 'Open Office Engine'}
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -3812,43 +3843,172 @@ export function ProDocumentReader({
         />
       )}
 
-      {/* Veronica Native Structured OOXML Quick Editor Side Drawer (PPTX / DOCX) */}
-      {quickEditOpen && !presenting && (
-        <aside
-          data-testid="native-office-quick-editor"
-          className="flex w-80 shrink-0 flex-col border-l bg-card text-foreground lg:w-96"
+      {/* Unified Professional Office Document / Presentation Editor (DOCX / PPTX) */}
+      {officeEditorOpen && !presenting && (
+        <section
+          data-testid="office-document-editor"
+          className={cn(
+            'flex min-h-0 flex-col bg-background text-foreground',
+            fmt === 'docx'
+              ? 'min-w-0 flex-1'
+              : 'w-full max-w-[460px] shrink-0 border-l border-border/60 bg-card md:w-[400px] xl:w-[460px]',
+          )}
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/25 px-3 py-2">
-            <div className="flex items-center gap-1.5">
-              <Pencil className="size-3.5 text-primary" />
-              <span className="text-xs font-semibold">
+          {/* Unified Editor Command Bar */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3 py-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Badge variant="secondary" className="h-5 gap-1 px-1.5 text-[9.5px] font-medium">
+                <Pencil className="size-2.5" />
                 {fmt === 'pptx'
                   ? zh
-                    ? `第 ${currentPage} 页快速编辑`
-                    : `Quick Edit · Slide ${currentPage}`
+                    ? `幻灯片编辑 · ${currentPage}/${totalPages || editModel?.model.format === 'pptx' ? (editModel?.model.format === 'pptx' ? editModel.model.slides.length : totalPages) : 1}`
+                    : `Slide Editor · ${currentPage}/${editModel?.model.format === 'pptx' ? editModel.model.slides.length : totalPages || 1}`
                   : zh
-                    ? '文档内容快速编辑'
-                    : 'Document Quick Edit'}
-              </span>
-              {quickEditDirtyCount > 0 && (
-                <Badge variant="outline" className="h-4 border-amber-500/40 bg-amber-500/10 px-1.5 text-[9.5px] text-amber-600 dark:text-amber-300">
-                  {quickEditDirtyCount} {zh ? '处修改' : 'edits'}
-                </Badge>
+                    ? '文档编辑'
+                    : 'Document Editor'}
+              </Badge>
+              {fmt === 'docx' && (
+                <div className="hidden items-center rounded-md border border-border/70 bg-background p-0.5 shadow-xs lg:inline-flex">
+                  <button
+                    type="button"
+                    onClick={() => setDocEditLayout('split')}
+                    className={cn(
+                      'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10px] font-medium transition-colors',
+                      docEditLayout === 'split' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Columns2 className="size-2.5" />
+                    {zh ? '分栏' : 'Split'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDocEditLayout('focus')}
+                    className={cn(
+                      'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 text-[10px] font-medium transition-colors',
+                      docEditLayout === 'focus' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <FileText className="size-2.5" />
+                    {zh ? '专注' : 'Focus'}
+                  </button>
+                </div>
+              )}
+              {officeEditDirtyCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-600 dark:text-amber-300">
+                  <span className="size-1.5 rounded-full bg-amber-500" />
+                  {officeEditDirtyCount} {zh ? '处未保存' : 'unsaved'}
+                </span>
               )}
             </div>
-            <Button type="button" variant="ghost" size="icon-sm" className="size-6" onClick={() => setQuickEditOpen(false)}>
-              <X className="size-3" />
-            </Button>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {officeEditDirtyCount > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="h-6 gap-1 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+                  disabled={savingPatch}
+                  onClick={handleRevertAllOfficeEdits}
+                  title={zh ? '撤销全部未保存修改' : 'Revert all unsaved edits'}
+                >
+                  <RotateCcw className="size-2.5" />
+                  {zh ? '撤销' : 'Revert'}
+                </Button>
+              )}
+              {officePatch && officePatch.save_modes.length > 1 && (
+                <select
+                  aria-label={zh ? '保存模式' : 'Save mode'}
+                  disabled={savingPatch}
+                  value={officeEditSaveMode}
+                  onChange={(e) => setOfficeEditSaveMode(e.target.value as SaveMode)}
+                  className="h-6 cursor-pointer rounded-md border border-input bg-background px-2 text-[10px] text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[2px]"
+                >
+                  {officePatch.save_modes.map((m) => (
+                    <option key={m} value={m}>
+                      {m === 'in_place_overwrite'
+                        ? zh
+                          ? '覆盖原文件'
+                          : 'Overwrite'
+                        : m === 'save_as_copy'
+                          ? zh
+                            ? '另存副本'
+                            : 'Save as Copy'
+                          : zh
+                            ? '新修订版'
+                            : 'New Revision'}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Button
+                type="button"
+                size="xs"
+                className="h-6 gap-1 px-2.5 text-[10px]"
+                disabled={savingPatch || officeEditDirtyCount === 0}
+                onClick={() => void handleSaveOfficeEdits()}
+                title={zh ? '保存修改 (⌘S)' : 'Save changes (⌘S)'}
+              >
+                {savingPatch ? <Loader2 className="size-2.5 animate-spin" /> : <Save className="size-2.5" />}
+                {zh ? '保存' : 'Save'}
+              </Button>
+              {confirmExitDiscard ? (
+                <div className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-[10px]">
+                  <span className="text-destructive">{zh ? '放弃修改？' : 'Discard?'}</span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    className="h-5 px-1.5 text-[9.5px]"
+                    onClick={() => {
+                      handleRevertAllOfficeEdits();
+                      onEditorOpenChange?.(false);
+                    }}
+                  >
+                    {zh ? '确认' : 'Discard'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-5 px-1.5 text-[9.5px]"
+                    onClick={() => setConfirmExitDiscard(false)}
+                  >
+                    {zh ? '继续' : 'Keep'}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="h-6 gap-1 px-2 text-[10px]"
+                  disabled={savingPatch}
+                  onClick={handleRequestExitOfficeEdit}
+                >
+                  <X className="size-2.5" />
+                  {zh ? '退出编辑' : 'Exit'}
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+          {patchSaveError && (
+            <div className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1">{patchSaveError}</span>
+            </div>
+          )}
+
+          {/* Editor Canvas Body */}
+          <div className={cn('min-h-0 flex-1 overflow-y-auto', fmt === 'docx' ? 'bg-muted/20 p-4 sm:p-6' : 'p-3.5 space-y-3.5 text-xs')}>
             {editModelLoading ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
+              <div className="flex h-full min-h-40 items-center justify-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />
-                {zh ? '正在解析结构化编辑模型…' : 'Loading edit model…'}
+                {zh ? '正在加载文档编辑视图…' : 'Loading document editor…'}
               </div>
             ) : editModelError ? (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-[11px] text-destructive">
+              <div className="mx-auto max-w-md rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
                 {editModelError}
               </div>
             ) : editModel?.model.format === 'pptx' ? (() => {
@@ -3869,11 +4029,36 @@ export function ProDocumentReader({
               };
               return (
                 <>
-                  {editModel.model.can_reorder_slides && slides.length > 1 && (
-                    <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-2.5 py-1.5">
-                      <span className="text-[11px] text-muted-foreground">
-                        {zh ? `幻灯片顺序（${curOrderIdx + 1} / ${activeOrder.length}）` : `Slide Order (${curOrderIdx + 1}/${activeOrder.length})`}
+                  {/* Slide Navigator & Order Bar */}
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        className="size-6"
+                        disabled={currentPage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        title={zh ? '上一页' : 'Previous slide'}
+                      >
+                        <ChevronLeft className="size-3" />
+                      </Button>
+                      <span className="px-1.5 font-mono text-[11px] font-medium tabular-nums text-foreground">
+                        {curOrderIdx + 1} / {activeOrder.length}
                       </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-sm"
+                        className="size-6"
+                        disabled={currentPage >= activeOrder.length}
+                        onClick={() => setCurrentPage((p) => Math.min(activeOrder.length, p + 1))}
+                        title={zh ? '下一页' : 'Next slide'}
+                      >
+                        <ChevronRight className="size-3" />
+                      </Button>
+                    </div>
+                    {editModel.model.can_reorder_slides && slides.length > 1 && (
                       <div className="flex items-center gap-1">
                         <Button
                           type="button"
@@ -3884,7 +4069,7 @@ export function ProDocumentReader({
                           onClick={() => moveSlide(-1)}
                         >
                           <ArrowUp className="size-2.5" />
-                          {zh ? '上移' : 'Up'}
+                          {zh ? '前移' : 'Move Up'}
                         </Button>
                         <Button
                           type="button"
@@ -3895,173 +4080,276 @@ export function ProDocumentReader({
                           onClick={() => moveSlide(1)}
                         >
                           <ArrowDown className="size-2.5" />
-                          {zh ? '下移' : 'Down'}
+                          {zh ? '后移' : 'Move Down'}
                         </Button>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
 
-                  <div className="space-y-2.5">
+                  {/* Structured Slide Content Blocks */}
+                  <div className="space-y-3">
                     {activeSlide.elements.map((el) => {
                       const val = el.target_id in draftTexts ? draftTexts[el.target_id] : el.text;
                       const dirty = val !== el.text;
+                      const isTitle =
+                        el.placeholder_type === 'ctrTitle' ||
+                        el.placeholder_type === 'title' ||
+                        el.placeholder_type === 'subTitle';
                       const label =
                         el.placeholder_type === 'ctrTitle' || el.placeholder_type === 'title'
                           ? zh
                             ? '标题'
                             : 'Title'
-                          : el.placeholder_type === 'body'
+                          : el.placeholder_type === 'subTitle'
                             ? zh
-                              ? `正文 #${el.p_idx + 1}`
-                              : `Body #${el.p_idx + 1}`
-                            : el.shape_name || `Text #${el.p_idx + 1}`;
+                              ? '副标题'
+                              : 'Subtitle'
+                            : el.placeholder_type === 'body'
+                              ? zh
+                                ? `正文段落 #${el.p_idx + 1}`
+                                : `Body #${el.p_idx + 1}`
+                              : el.shape_name || (zh ? `文本框 #${el.p_idx + 1}` : `Text #${el.p_idx + 1}`);
                       return (
-                        <div key={el.target_id} className="space-y-1">
-                          <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                        <div
+                          key={el.target_id}
+                          className={cn(
+                            'rounded-lg border bg-background p-2.5 shadow-xs transition-colors',
+                            dirty ? 'border-amber-500/45' : 'border-border/70 focus-within:border-ring focus-within:ring-ring/40 focus-within:ring-[2px]',
+                          )}
+                        >
+                          <div className="mb-1.5 flex items-center justify-between gap-1.5 text-[10px]">
                             <span className="font-medium text-muted-foreground">{label}</span>
-                            {!el.editable ? (
-                              <span className="inline-flex items-center gap-0.5 text-[9.5px] text-muted-foreground">
-                                <Lock className="size-2.5" />
-                                {zh ? '复杂格式只读' : 'Complex'}
-                              </span>
-                            ) : dirty ? (
-                              <span className="text-[9.5px] font-medium text-amber-500">{zh ? '已改' : 'Edited'}</span>
-                            ) : null}
+                            <div className="flex items-center gap-1.5">
+                              {!el.editable ? (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
+                                  <Lock className="size-2.5" />
+                                  {zh ? '保留复杂排版' : 'Protected'}
+                                </span>
+                              ) : dirty ? (
+                                <>
+                                  <span className="inline-flex items-center gap-1 text-[9.5px] font-medium text-amber-600 dark:text-amber-300">
+                                    <span className="size-1.5 rounded-full bg-amber-500" />
+                                    {zh ? '已修改' : 'Modified'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDraftTexts((prev) => {
+                                        const next = { ...prev };
+                                        delete next[el.target_id];
+                                        return next;
+                                      })
+                                    }
+                                    className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    title={zh ? '还原此项' : 'Revert block'}
+                                  >
+                                    <RotateCcw className="size-2.5" />
+                                    {zh ? '还原' : 'Revert'}
+                                  </button>
+                                </>
+                              ) : null}
+                            </div>
                           </div>
-                          <textarea
-                            rows={el.placeholder_type.includes('Title') || el.placeholder_type === 'title' ? 2 : 3}
-                            disabled={!el.editable || savingPatch}
-                            value={val}
-                            onChange={(e) =>
-                              setDraftTexts((prev) => ({
-                                ...prev,
-                                [el.target_id]: e.target.value.replace(/[\r\n]+/g, ' '),
-                              }))
-                            }
-                            className={cn(
-                              'w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-xs leading-relaxed outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60',
-                              dirty && 'border-amber-500/60 bg-amber-500/5',
-                            )}
-                          />
+                          {el.editable ? (
+                            <textarea
+                              rows={estimateParagraphRows(val, isTitle ? 'h1' : 'body')}
+                              disabled={savingPatch}
+                              value={val}
+                              onChange={(e) =>
+                                setDraftTexts((prev) => ({
+                                  ...prev,
+                                  [el.target_id]: e.target.value.replace(/[\r\n]+/g, ' '),
+                                }))
+                              }
+                              className={cn(
+                                'w-full resize-none bg-transparent outline-none disabled:opacity-60',
+                                isTitle ? 'text-sm font-semibold leading-snug text-foreground' : 'text-[12.5px] leading-relaxed text-foreground',
+                              )}
+                            />
+                          ) : (
+                            <p className="text-[12px] leading-relaxed text-muted-foreground">{el.text || '—'}</p>
+                          )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {activeSlide.notes && (
-                    <div className="space-y-1 border-t pt-2.5">
-                      <div className="flex items-center justify-between text-[10.5px]">
-                        <span className="font-medium text-muted-foreground">{zh ? '演讲者备注' : 'Speaker Notes'}</span>
-                        {!activeSlide.notes.editable && (
-                          <span className="inline-flex items-center gap-0.5 text-[9.5px] text-muted-foreground">
-                            <Lock className="size-2.5" />
-                            {zh ? '只读' : 'Read-only'}
+                  {/* Speaker Notes Section */}
+                  {activeSlide.notes && (() => {
+                    const noteVal =
+                      activeSlide.notes.target_id in draftNotes
+                        ? draftNotes[activeSlide.notes.target_id]
+                        : activeSlide.notes.text;
+                    const noteDirty = noteVal !== activeSlide.notes.text;
+                    return (
+                      <div className="rounded-lg border border-border/70 bg-muted/15 p-2.5">
+                        <div className="mb-1.5 flex items-center justify-between text-[10px]">
+                          <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                            <StickyNote className="size-3" />
+                            {zh ? '演讲者备注' : 'Speaker Notes'}
                           </span>
-                        )}
+                          <div className="flex items-center gap-1.5">
+                            {!activeSlide.notes.editable ? (
+                              <span className="inline-flex items-center gap-0.5 text-[9.5px] text-muted-foreground">
+                                <Lock className="size-2.5" />
+                                {zh ? '只读' : 'Read-only'}
+                              </span>
+                            ) : noteDirty ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraftNotes((prev) => {
+                                    const next = { ...prev };
+                                    delete next[activeSlide.notes!.target_id];
+                                    return next;
+                                  })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                              >
+                                <RotateCcw className="size-2.5" />
+                                {zh ? '还原' : 'Revert'}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                        <textarea
+                          rows={4}
+                          disabled={!activeSlide.notes.editable || savingPatch}
+                          value={noteVal}
+                          placeholder={zh ? '输入本页演讲者备注…' : 'Add speaker notes for this slide…'}
+                          onChange={(e) =>
+                            setDraftNotes((prev) => ({
+                              ...prev,
+                              [activeSlide.notes!.target_id]: e.target.value,
+                            }))
+                          }
+                          className="w-full resize-y rounded-md border border-input bg-background px-2.5 py-2 text-[12px] leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[2px] disabled:opacity-60"
+                        />
                       </div>
-                      <textarea
-                        rows={3}
-                        disabled={!activeSlide.notes.editable || savingPatch}
-                        value={
-                          activeSlide.notes.target_id in draftNotes
-                            ? draftNotes[activeSlide.notes.target_id]
-                            : activeSlide.notes.text
-                        }
-                        onChange={(e) =>
-                          setDraftNotes((prev) => ({
-                            ...prev,
-                            [activeSlide.notes!.target_id]: e.target.value,
-                          }))
-                        }
-                        className="w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-xs leading-relaxed outline-none focus:border-primary disabled:opacity-60"
-                      />
-                    </div>
-                  )}
+                    );
+                  })()}
                 </>
               );
             })() : editModel?.model.format === 'docx' ? (
-              <div className="space-y-2.5">
-                {editModel.model.paragraphs.map((p) => {
-                  const val = p.target_id in draftTexts ? draftTexts[p.target_id] : p.text;
-                  const dirty = val !== p.text;
-                  return (
-                    <div key={p.target_id} className="space-y-1">
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
-                          {p.style} · #{p.p_idx + 1}
-                        </span>
-                        {!p.editable ? (
-                          <span className="inline-flex items-center gap-0.5 text-[9.5px] text-muted-foreground" title={p.readonly_reason || undefined}>
-                            <Lock className="size-2.5" />
-                            {zh ? '复杂格式只读' : 'Complex'}
-                          </span>
-                        ) : dirty ? (
-                          <span className="text-[9.5px] font-medium text-amber-500">{zh ? '已改' : 'Edited'}</span>
-                        ) : null}
-                      </div>
-                      <textarea
-                        rows={p.style.startsWith('Heading') ? 2 : 3}
-                        disabled={!p.editable || savingPatch}
-                        value={val}
-                        onChange={(e) =>
-                          setDraftTexts((prev) => ({
-                            ...prev,
-                            [p.target_id]: e.target.value.replace(/[\r\n]+/g, ' '),
-                          }))
-                        }
+              /* Paper-like Professional Document Editor Canvas */
+              <div className="mx-auto w-full max-w-3xl rounded-xl border border-border/70 bg-card px-6 py-7 shadow-xs sm:px-10 sm:py-9">
+                <div className="mb-6 flex items-center justify-between border-b border-border/50 pb-3 text-[11px] text-muted-foreground">
+                  <span className="truncate font-medium text-foreground">{descriptor.filename}</span>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums">
+                    {editModel.model.paragraphs.length} {zh ? '段落' : 'paragraphs'}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {editModel.model.paragraphs.map((p) => {
+                    const val = p.target_id in draftTexts ? draftTexts[p.target_id] : p.text;
+                    const dirty = val !== p.text;
+                    const variant = classifyDocxParagraphVariant(p.style);
+                    const typographyClass =
+                      variant === 'title'
+                        ? 'text-2xl font-bold tracking-tight leading-snug'
+                        : variant === 'h1'
+                          ? 'text-xl font-semibold tracking-tight leading-snug'
+                          : variant === 'h2'
+                            ? 'text-lg font-semibold leading-snug'
+                            : variant === 'h3'
+                              ? 'text-[15px] font-semibold leading-snug'
+                              : variant === 'quote'
+                                ? 'text-[13.5px] italic leading-7 text-muted-foreground'
+                                : 'text-[13.5px] leading-7';
+                    return (
+                      <div
+                        key={p.target_id}
                         className={cn(
-                          'w-full resize-y rounded-md border bg-background px-2.5 py-1.5 text-xs leading-relaxed outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60',
-                          dirty && 'border-amber-500/60 bg-amber-500/5',
+                          'group relative rounded-lg px-3 py-1.5 transition-colors',
+                          variant === 'list' && 'pl-7',
+                          variant === 'quote' && 'border-l-2 border-border pl-4',
+                          p.editable
+                            ? dirty
+                              ? 'bg-primary/[0.04] ring-1 ring-amber-500/40'
+                              : 'hover:bg-muted/35 focus-within:bg-background focus-within:ring-1 focus-within:ring-ring'
+                            : 'hover:bg-muted/20',
                         )}
-                      />
-                    </div>
-                  );
-                })}
+                      >
+                        {variant === 'list' && (
+                          <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-3 text-muted-foreground">
+                            •
+                          </span>
+                        )}
+                        <div
+                          className={cn(
+                            'mb-0.5 flex items-center justify-between gap-2 text-[9.5px] transition-opacity',
+                            dirty ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+                          )}
+                        >
+                          <span className="font-mono text-muted-foreground/80">
+                            {p.style || 'Normal'} · ¶{p.p_idx + 1}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {!p.editable ? (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.2 text-muted-foreground"
+                                title={p.readonly_reason || undefined}
+                              >
+                                <Lock className="size-2.5" />
+                                {zh ? '保留复杂格式 · 只读' : 'Protected formatting'}
+                              </span>
+                            ) : dirty ? (
+                              <>
+                                <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-300">
+                                  <span className="size-1.5 rounded-full bg-amber-500" />
+                                  {zh ? '已修改' : 'Edited'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraftTexts((prev) => {
+                                      const next = { ...prev };
+                                      delete next[p.target_id];
+                                      return next;
+                                    })
+                                  }
+                                  className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.2 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                >
+                                  <RotateCcw className="size-2.5" />
+                                  {zh ? '还原' : 'Revert'}
+                                </button>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+                        {p.editable ? (
+                          <textarea
+                            rows={estimateParagraphRows(val, variant)}
+                            disabled={savingPatch}
+                            value={val}
+                            onChange={(e) =>
+                              setDraftTexts((prev) => ({
+                                ...prev,
+                                [p.target_id]: e.target.value.replace(/[\r\n]+/g, ' '),
+                              }))
+                            }
+                            className={cn(
+                              'w-full resize-none bg-transparent text-foreground outline-none disabled:opacity-60',
+                              typographyClass,
+                            )}
+                          />
+                        ) : (
+                          <p className={cn('whitespace-pre-wrap text-foreground/80', typographyClass)}>{p.text || ' '}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
-
-            {patchSaveError && (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] text-destructive">
-                {patchSaveError}
-              </div>
-            )}
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t bg-muted/20 px-3 py-2">
-            <span className="text-[10px] text-muted-foreground">
-              {zh ? '保留原样式 · CAS + BP03R3 写回' : 'Style-preserving · CAS + BP03R3'}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="h-7 px-2 text-[11px]"
-                disabled={savingPatch}
-                onClick={() => {
-                  setDraftTexts({});
-                  setDraftNotes({});
-                  if (editModel?.model.format === 'pptx') {
-                    setDraftSlideOrder(editModel.model.slides.map((s) => s.slide_id));
-                  }
-                  setQuickEditOpen(false);
-                }}
-              >
-                {zh ? '取消' : 'Cancel'}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                className="h-7 gap-1 px-2.5 text-[11px]"
-                disabled={savingPatch || quickEditDirtyCount === 0}
-                onClick={() => void handleSaveQuickEdit()}
-              >
-                {savingPatch ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}
-                {zh ? '保存' : 'Save'}
-              </Button>
-            </div>
+          {/* Subtle Status Footer */}
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-3 py-1.5 text-[10px] text-muted-foreground">
+            <span>{zh ? '保留原文档样式 · 乐观锁 CAS 安全写回' : 'Style-preserving · CAS governed save'}</span>
+            <span className="font-mono">⌘S {zh ? '保存' : 'Save'}</span>
           </div>
-        </aside>
+        </section>
       )}
     </div>
   );

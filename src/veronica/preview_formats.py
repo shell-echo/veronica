@@ -38,6 +38,14 @@ from veronica.preview_contract import (
     HARD_MAX_SHEET_ROWS,
     HARD_MAX_SHEETS,
 )
+from veronica.safe_archive import (
+    ArchiveLimits,
+    SafeArchiveError,
+    SafeXmlError,
+    SafeZipArchive,
+    decode_xml_bytes_strict,
+    parse_xml_strict,
+)
 
 # ── Executable Safety Budgets ────────────────────────────────────────────────
 
@@ -287,82 +295,95 @@ def inspect_media_container(data: bytes, ext: str) -> Tuple[Optional[str], Optio
 
 
 def inspect_zip_office_file(file_path: Path) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    """Bounded disk-backed ZIP/Office security inspection (never reads full archive into RAM)."""
+    """Bounded disk-backed ZIP/Office security inspection on a single file handle (never loads full archive into RAM)."""
+    max_total_uncompressed = (
+        DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes
+        + DEFAULT_ARCHIVE_BUDGET.max_media_uncompressed_bytes
+    )
+    arch_limits = ArchiveLimits(
+        max_members=MAX_ZIP_MEMBERS,
+        max_total_uncompressed_bytes=max_total_uncompressed,
+        max_member_uncompressed_bytes=max_total_uncompressed,
+        max_compression_ratio=MAX_ZIP_COMPRESSION_RATIO,
+    )
     try:
         with open(file_path, 'rb') as fp:
             sig = fp.read(4)
-        if sig not in (b'PK\x03\x04', b'PK\x05\x06'):
-            return None, None, None
-        with ZipFile(file_path) as zf:
-            infos = zf.infolist()
-            if len(infos) > MAX_ZIP_MEMBERS:
-                return None, None, 'archive-member-limit-exceeded'
-            xml_uncompressed = 0
-            total_uncompressed = 0
-            seen_names = set()
-            max_total_uncompressed = (
-                DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes
-                + DEFAULT_ARCHIVE_BUDGET.max_media_uncompressed_bytes
-            )
-            for info in infos:
-                if info.flag_bits & 1:
-                    return None, None, 'archive-encrypted-rejected'
-                name = info.filename
-                if '\\' in name or name.startswith('/') or '..' in PurePosixPath(name).parts:
-                    return None, None, 'archive-unsafe-path'
-                if (info.external_attr >> 28) == 10:
-                    return None, None, 'archive-symlink-rejected'
-                if name in seen_names:
-                    return None, None, 'archive-duplicate-member'
-                seen_names.add(name)
-                low = name.lower()
-                if 'vbaproject' in low or 'activex' in low or 'externallinks/' in low:
-                    return None, None, 'office-macro-or-external-link-rejected'
-                fsize = max(0, int(info.file_size))
-                total_uncompressed += fsize
-                if total_uncompressed > max_total_uncompressed:
-                    return None, None, 'archive-uncompressed-limit-exceeded'
-                if info.compress_size > 0 and (fsize / float(info.compress_size)) > MAX_ZIP_COMPRESSION_RATIO:
-                    return None, None, 'archive-bomb-ratio-exceeded'
-                if low.endswith(('.xml', '.rels')):
-                    xml_uncompressed += fsize
-                    if xml_uncompressed > DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes:
-                        return None, None, 'archive-xml-uncompressed-limit-exceeded'
-                    with zf.open(info, 'r') as mf:
-                        rem = min(fsize, DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes) + 1
-                        acc = bytearray()
-                        while rem > 0:
-                            chunk = mf.read(min(65536, rem))
-                            if not chunk:
-                                break
-                            acc.extend(chunk)
-                            if len(acc) > DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes:
-                                return None, None, 'archive-xml-member-too-large'
-                            rem -= len(chunk)
+            if sig not in (b'PK\x03\x04', b'PK\x05\x06'):
+                return None, None, None
+            fp.seek(0)
+            with SafeZipArchive(fp, limits=arch_limits) as zf:
+                infos = zf.infolist()
+                xml_uncompressed = 0
+                total_declared = 0
+                seen_names = set()
+                ct_bytes: Optional[bytes] = None
+                odf_mime_bytes: Optional[bytes] = None
+                for info in infos:
+                    name = info.filename
+                    seen_names.add(name)
+                    low = name.lower()
+                    if 'vbaproject' in low or 'activex' in low or 'externallinks/' in low:
+                        return None, None, 'office-macro-or-external-link-rejected'
+                    fsize = max(0, int(info.file_size))
+                    total_declared += fsize
+                    if total_declared > max_total_uncompressed:
+                        return None, None, 'archive-uncompressed-limit-exceeded'
+                    if (
+                        fsize >= arch_limits.min_ratio_check_bytes
+                        and info.compress_size > 0
+                        and (fsize / float(info.compress_size)) > MAX_ZIP_COMPRESSION_RATIO
+                    ):
+                        return None, None, 'archive-bomb-ratio-exceeded'
+                    if info.is_dir():
+                        continue
+                    if low.endswith(('.xml', '.rels')):
+                        raw = zf.read_member(info, max_member_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
+                        xml_uncompressed += len(raw)
+                        if xml_uncompressed > DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes:
+                            return None, None, 'archive-xml-uncompressed-limit-exceeded'
+                        try:
+                            decoded = decode_xml_bytes_strict(raw, name, max_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
+                        except SafeXmlError:
+                            return None, None, 'office-unsafe-xml-or-external-ref'
+                        decoded_utf8 = decoded.encode('utf-8')
                         if (
-                            SCAN_DENY_RE.search(acc)
-                            or b'<!ENTITY' in acc.upper()
-                            or re.search(rb'<!DOCTYPE\s+[^>]*SYSTEM', acc, re.I)
-                            or _TARGET_MODE_EXT_RE.search(acc)
+                            SCAN_DENY_RE.search(raw)
+                            or SCAN_DENY_RE.search(decoded_utf8)
+                            or _TARGET_MODE_EXT_RE.search(decoded_utf8)
                         ):
                             return None, None, 'office-unsafe-xml-or-external-ref'
-            if '[Content_Types].xml' in seen_names:
-                ct = zf.read('[Content_Types].xml')
-                if b'presentationml' in ct or 'ppt/presentation.xml' in seen_names:
-                    return 'pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', None
-                if b'spreadsheetml' in ct or 'xl/workbook.xml' in seen_names:
-                    return 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', None
-                if b'wordprocessingml' in ct or 'word/document.xml' in seen_names:
-                    return 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', None
-            if 'mimetype' in seen_names:
-                mt = zf.read('mimetype').strip().decode('ascii', errors='ignore').lower()
-                if mt == 'application/vnd.oasis.opendocument.text':
-                    return 'odt', mt, None
-                if mt == 'application/vnd.oasis.opendocument.presentation':
-                    return 'odp', mt, None
-                if mt == 'application/vnd.oasis.opendocument.spreadsheet':
-                    return 'ods', mt, None
-        return None, None, 'archive-unrecognized-office-package'
+                        if name == '[Content_Types].xml':
+                            ct_bytes = decoded_utf8
+                    elif name == 'mimetype':
+                        odf_mime_bytes = zf.read_member(info, max_member_bytes=1024)
+                    else:
+                        # Stream-verify non-XML/media members in O(1) RAM to defeat spoofed file_size & ratio bombs
+                        for _chunk in zf.iter_member_chunks(info):
+                            pass
+                if '[Content_Types].xml' in seen_names:
+                    ct = ct_bytes if ct_bytes is not None else b''
+                    if b'presentationml' in ct or 'ppt/presentation.xml' in seen_names:
+                        return 'pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', None
+                    if b'spreadsheetml' in ct or 'xl/workbook.xml' in seen_names:
+                        return 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', None
+                    if b'wordprocessingml' in ct or 'word/document.xml' in seen_names:
+                        return 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', None
+                if 'mimetype' in seen_names:
+                    mt = (odf_mime_bytes or b'').strip().decode('ascii', errors='ignore').lower()
+                    if mt == 'application/vnd.oasis.opendocument.text':
+                        return 'odt', mt, None
+                    if mt == 'application/vnd.oasis.opendocument.presentation':
+                        return 'odp', mt, None
+                    if mt == 'application/vnd.oasis.opendocument.spreadsheet':
+                        return 'ods', mt, None
+            return None, None, 'archive-unrecognized-office-package'
+    except SafeArchiveError as exc:
+        if exc.code == 'archive-member-uncompressed-limit-exceeded':
+            return None, None, 'archive-xml-member-too-large'
+        if exc.code == 'archive-compression-ratio-bomb':
+            return None, None, 'archive-bomb-ratio-exceeded'
+        return None, None, exc.code
     except (BadZipFile, OSError, ValueError):
         return None, None, 'archive-corrupt-or-unreadable'
 
@@ -373,36 +394,46 @@ def inspect_zip_office(data: bytes) -> Tuple[Optional[str], Optional[str], Optio
     """Inspect a ZIP container for Office formats (DOCX/PPTX/XLSX/ODT/ODP/ODS) with strict bomb/XXE/macro budgets."""
     if not data.startswith((b'PK\x03\x04', b'PK\x05\x06')):
         return None, None, None
+    arch_limits = ArchiveLimits(
+        max_members=MAX_ZIP_MEMBERS,
+        max_total_uncompressed_bytes=MAX_ZIP_UNCOMPRESSED_BYTES,
+        max_member_uncompressed_bytes=MAX_ZIP_UNCOMPRESSED_BYTES,
+        max_compression_ratio=MAX_ZIP_COMPRESSION_RATIO,
+    )
     try:
-        with ZipFile(io.BytesIO(data)) as zf:
+        with SafeZipArchive(data, limits=arch_limits) as zf:
             infos = zf.infolist()
-            if len(infos) > MAX_ZIP_MEMBERS:
-                return None, None, 'archive-member-limit-exceeded'
             total_uncompressed = 0
             seen_names = set()
+            odf_mime_bytes: Optional[bytes] = None
             for info in infos:
-                if info.flag_bits & 1:
-                    return None, None, 'archive-encrypted-rejected'
                 name = info.filename
-                if '\\' in name or name.startswith('/') or '..' in PurePosixPath(name).parts:
-                    return None, None, 'archive-unsafe-path'
-                if (info.external_attr >> 28) == 10:
-                    return None, None, 'archive-symlink-rejected'
-                if name in seen_names:
-                    return None, None, 'archive-duplicate-member'
                 seen_names.add(name)
                 low = name.lower()
                 if 'vbaproject' in low or 'activex' in low or 'externallinks/' in low:
                     return None, None, 'office-macro-or-external-link-rejected'
-                total_uncompressed += max(0, info.file_size)
+                fsize = max(0, info.file_size)
+                total_uncompressed += fsize
                 if total_uncompressed > MAX_ZIP_UNCOMPRESSED_BYTES:
                     return None, None, 'archive-uncompressed-limit-exceeded'
-                if info.compress_size > 0 and (info.file_size / float(info.compress_size)) > MAX_ZIP_COMPRESSION_RATIO:
+                if (
+                    fsize >= arch_limits.min_ratio_check_bytes
+                    and info.compress_size > 0
+                    and (fsize / float(info.compress_size)) > MAX_ZIP_COMPRESSION_RATIO
+                ):
                     return None, None, 'archive-compression-ratio-bomb'
+                if info.is_dir():
+                    continue
+                if name == 'mimetype':
+                    odf_mime_bytes = zf.read_member(info, max_member_bytes=1024)
+                else:
+                    # Stream-verify every member in bounded chunks to defeat spoofed file_size & ratio bombs
+                    for _chunk in zf.iter_member_chunks(info):
+                        pass
 
             # ODF formats carry a literal `mimetype` member
             if 'mimetype' in seen_names:
-                mt = zf.read('mimetype').decode('ascii', errors='ignore').strip()
+                mt = (odf_mime_bytes or b'').decode('ascii', errors='ignore').strip()
                 odf_map = {
                     'application/vnd.oasis.opendocument.text': ('odt', mt),
                     'application/vnd.oasis.opendocument.presentation': ('odp', mt),
@@ -419,6 +450,20 @@ def inspect_zip_office(data: bytes) -> Tuple[Optional[str], Optional[str], Optio
             if 'xl/workbook.xml' in seen_names:
                 return 'xlsx', MIME_BY_FORMAT['xlsx'], None
             return None, None, None
+    except SafeArchiveError as exc:
+        if exc.code in (
+            'archive-member-limit-exceeded',
+            'archive-encrypted-rejected',
+            'archive-unsafe-path',
+            'archive-symlink-rejected',
+            'archive-duplicate-member',
+            'archive-uncompressed-limit-exceeded',
+            'archive-compression-ratio-bomb',
+            'archive-spoofed-file-size',
+            'archive-overlapping-entries-forbidden',
+        ):
+            return None, None, exc.code
+        return None, None, 'archive-corrupted'
     except (BadZipFile, RuntimeError, ValueError, zlib.error, EOFError):
         return None, None, 'archive-corrupted'
 
@@ -1678,11 +1723,12 @@ def parse_delimited_table(
     }
 
 
-def _safe_xml_from_zip(zf: ZipFile, member: str) -> ET.Element:
-    raw = zf.read(member)
-    if b'\x00' in raw or _XML_UNSAFE_RE.search(raw):
-        raise ValueError('office-unsafe-xml')
-    return ET.fromstring(raw.decode('utf-8-sig'))
+def _safe_xml_from_zip(zf: SafeZipArchive, member: str) -> ET.Element:
+    raw = zf.read_member(member, max_member_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
+    try:
+        return parse_xml_strict(raw, member, max_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
+    except SafeXmlError as exc:
+        raise ValueError('office-unsafe-xml') from exc
 
 
 def _excel_col_index(cell_ref: str) -> Optional[int]:
@@ -1701,7 +1747,15 @@ def parse_xlsx_workbook(data: bytes, *, max_rows_per_sheet: int = MAX_CSV_ROWS_P
     if err is not None:
         raise ValueError(err)
 
-    with ZipFile(io.BytesIO(data)) as zf:
+    with SafeZipArchive(
+        data,
+        limits=ArchiveLimits(
+            max_members=MAX_ZIP_MEMBERS,
+            max_total_uncompressed_bytes=MAX_ZIP_UNCOMPRESSED_BYTES,
+            max_member_uncompressed_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes,
+            max_compression_ratio=MAX_ZIP_COMPRESSION_RATIO,
+        ),
+    ) as zf:
         names = set(zf.namelist())
         rels = _safe_xml_from_zip(zf, 'xl/_rels/workbook.xml.rels')
         targets: Dict[str, str] = {}
@@ -1798,7 +1852,15 @@ def parse_ods_workbook(data: bytes, *, max_rows_per_sheet: int = MAX_CSV_ROWS_PA
     if err is not None:
         raise ValueError(err)
 
-    with ZipFile(io.BytesIO(data)) as zf:
+    with SafeZipArchive(
+        data,
+        limits=ArchiveLimits(
+            max_members=MAX_ZIP_MEMBERS,
+            max_total_uncompressed_bytes=MAX_ZIP_UNCOMPRESSED_BYTES,
+            max_member_uncompressed_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes,
+            max_compression_ratio=MAX_ZIP_COMPRESSION_RATIO,
+        ),
+    ) as zf:
         if 'content.xml' not in zf.namelist():
             raise ValueError('ods-missing-content-xml')
         root = _safe_xml_from_zip(zf, 'content.xml')
@@ -1875,7 +1937,15 @@ def extract_office_document_pages(data: bytes, fmt: str, *, max_pages: int = HAR
     pages: List[Dict[str, Any]] = []
     total_chars = 0
 
-    with ZipFile(io.BytesIO(data)) as zf:
+    with SafeZipArchive(
+        data,
+        limits=ArchiveLimits(
+            max_members=MAX_ZIP_MEMBERS,
+            max_total_uncompressed_bytes=MAX_ZIP_UNCOMPRESSED_BYTES,
+            max_member_uncompressed_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes,
+            max_compression_ratio=MAX_ZIP_COMPRESSION_RATIO,
+        ),
+    ) as zf:
         names = set(zf.namelist())
         if fmt == 'docx':
             doc = _safe_xml_from_zip(zf, 'word/document.xml')

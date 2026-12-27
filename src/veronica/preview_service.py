@@ -98,6 +98,7 @@ from veronica.preview_contract import (
 from veronica.preview_presentation_scene import extract_presentation_scene
 from veronica.preview_formats import (
     FormatDetectionResult,
+    MIME_BY_FORMAT,
     StreamingContentScanner,
     align_utf8_window_slice,
     check_content_safety,
@@ -1872,12 +1873,37 @@ class PreviewService:
                                 snapshot = SourceSnapshot(**{**snapshot.__dict__, 'version_token': upgraded_vt, 'sha256': final_raw_sha, 'byte_length': total_byte_len})
                             if fmt in OFFICE_FORMATS:
                                 assert tee_file_path is not None
-                                _, _, zip_err = inspect_zip_office_file(tee_file_path)
+                                real_fmt, real_mime, zip_err = inspect_zip_office_file(tee_file_path)
                                 zip_checked = True
                                 if zip_err is not None:
                                     scan_outcome = 'failed'
                                     scan_reason = zip_err
                                     closure_digest = ''
+                                elif real_fmt is None or real_fmt not in OFFICE_FORMATS:
+                                    scan_outcome = 'failed'
+                                    scan_reason = 'archive-unrecognized-office-package'
+                                    closure_digest = ''
+                                elif real_fmt != fmt or (real_mime and real_mime != det.mime_type):
+                                    # P0-08: Re-evaluate full format policy, closure digest, and cache metadata on real container format.
+                                    # Never upgrade BP03R3 `unresolved` to `passed` solely from container validity.
+                                    fmt = real_fmt
+                                    det = FormatDetectionResult(
+                                        **{
+                                            **det.__dict__,
+                                            'format': real_fmt,
+                                            'mime_type': real_mime or MIME_BY_FORMAT.get(real_fmt, det.mime_type),
+                                            'conflict_detected': True,
+                                        }
+                                    )
+                                    fmt_rule = policy.rule_for(fmt)
+                                    closure_digest = hashlib.sha256(
+                                        fmt.encode('utf-8') + b'\0' + bytes.fromhex(final_raw_sha)
+                                    ).hexdigest()
+                                    if tee_dir_path is not None and tee_file_path.exists():
+                                        new_tee_path = tee_dir_path / f'input.{real_fmt}'
+                                        if new_tee_path != tee_file_path:
+                                            os.replace(tee_file_path, new_tee_path)
+                                            tee_file_path = new_tee_path
                         finally:
                             sh.close()
 
@@ -2034,7 +2060,7 @@ class PreviewService:
                     tenant_id,
                     scope_id,
                     gen,
-                    f'rep|{src_key}|{snapshot.version_token}|{final_raw_sha}|{policy_ver}',
+                    f'rep|{src_key}|{fmt}|{snapshot.version_token}|{final_raw_sha}|{policy_ver}',
                 )
                 scoped_digest = self.keys.derive_scope_hmac(tenant_id, scope_id, gen, f'digest|{final_raw_sha}')
                 descriptor_id = 'pdesc_' + uuid4().hex

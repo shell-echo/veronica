@@ -29,7 +29,7 @@ go build -o veronica-witness .
 | :--- | :--- |
 | `verify-workorder-audit` | Tamper-evident verification of WorkOrder audit snapshots |
 | `verify-module-audit` | Tamper-evident verification of governed module audit snapshots |
-| `verify-agent-audit` | Verification of Agent grant, usage, turn, and session erasure tombstones |
+| `verify-agent-audit` | Verification of Agent 3-store audit snapshots (grants, usage ledger, and turn log; does not verify session erasure tombstones) |
 | `verify-gate-submission` | Gate submission bundle schema and integrity verification |
 | `verify-handoff-packet` | Engineering handoff packet verification |
 | `verify-a3-container-stack` | Option A3 container stack report and embedded contract digest verification (run Python `verify-k8s-contracts` separately for Kubernetes manifests) |
@@ -44,4 +44,5 @@ go build -o veronica-witness .
 ## Verification Discipline
 
 - **Strict Fail-Closed**: Rejects unknown fields, type mismatches, duplicate keys, non-finite numbers, unpaired UTF-16 surrogates, integers exceeding 4300 digits, digest mismatches, invalid signatures, and falsified honesty markers.
+- **Integer Range Contract**: Generic canonical JSON serialization accepts integers up to 4300 digits, while structured numeric counters and timestamps decoded into Go `int64` fields enforce signed 64-bit bounds (`[-2^63, 2^63 - 1]`) across Python and Go.
 - **Cross-Language Parity**: Canonical JSON serialization and SHA-256 computation match Python byte-for-byte, guarded continuously by `tests/integration/test_go_witness_cross_language.py`.

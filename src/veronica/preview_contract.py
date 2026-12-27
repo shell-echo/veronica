@@ -1556,10 +1556,14 @@ class StorageConnectionSpec:
         if self.state != 'active' or 'overwrite' not in self.allowed_operations:
             return False
         if self.backend_kind == 'object_storage':
+            if self.provider == 'oss':
+                return False
             return self.supports_conditional_write
         return self.supports_atomic_replace and self.supports_exclusive_lock
 
     def can_create_copy(self) -> bool:
+        if self.backend_kind == 'object_storage' and self.provider == 'oss':
+            return False
         return self.state == 'active' and 'create_copy' in self.allowed_operations
 
     @classmethod
@@ -1616,6 +1620,13 @@ class StorageConnectionSpec:
             if not isinstance(raw_prefixes, (list, tuple)):
                 raise PreviewContractError('storage-connection-invalid-prefixes')
             prefixes = tuple(normalize_relative_path(p, field_name='allowed_prefix', allow_empty=True) for p in raw_prefixes)
+            requested_cond_write = _require_bool(
+                payload.get('supports_conditional_write', provider != 'oss'),
+                'supports_conditional_write',
+            )
+            # P1-21: Alibaba Cloud OSS conditional overwrite / unverified create-write fail closed until
+            # dedicated OSS native conditional semantics (`x-oss-forbid-overwrite` / versioned CAS) are verified.
+            effective_cond_write = False if provider == 'oss' else requested_cond_write
             return cls(
                 schema_version=sv,
                 connection_id=conn_id,
@@ -1632,9 +1643,7 @@ class StorageConnectionSpec:
                 allowed_buckets=tuple(dict.fromkeys(buckets)),
                 allowed_prefixes=prefixes or ('',),
                 path_style=_require_bool(payload.get('path_style', True), 'path_style'),
-                supports_conditional_write=_require_bool(
-                    payload.get('supports_conditional_write', True), 'supports_conditional_write',
-                ),
+                supports_conditional_write=effective_cond_write,
                 allow_private_endpoint=_require_bool(
                     payload.get('allow_private_endpoint', False), 'allow_private_endpoint',
                 ),

@@ -1,0 +1,27 @@
+# Boundary-2 Stateless Dedicated Cookieless Frame Site image.
+# Packages Node.js 26 runtime and the preview frame server (plus shared scripts)
+# so production Compose and Kubernetes deployments do not rely on single-file bind mounts.
+
+FROM node:26-alpine
+
+ENV NODE_ENV=production \
+    PREVIEW_BIND_HOST=0.0.0.0 \
+    PORT=3101
+
+WORKDIR /srv/frame
+
+RUN addgroup -g 65532 -S frame \
+    && adduser -u 65532 -S frame -G frame
+
+COPY --chown=root:root apps/web/scripts/preview-server.ts /srv/frame/preview-server.ts
+
+RUN chmod 0444 /srv/frame/preview-server.ts
+
+USER 65532:65532
+
+EXPOSE 3101
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:3101/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+ENTRYPOINT ["node", "/srv/frame/preview-server.ts"]

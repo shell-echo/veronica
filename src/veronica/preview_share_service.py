@@ -48,6 +48,8 @@ from veronica.preview_presentation_scene import (
     extract_visible_slide_projection_map,
 )
 from veronica.preview_formats import (
+    FormatDetectionResult,
+    MIME_BY_FORMAT,
     StreamingContentScanner,
     align_utf8_window_slice,
     check_content_safety,
@@ -647,11 +649,33 @@ class PreviewShareService:
                                 dest_path=tmp_zip,
                                 max_bytes=policy.max_file_bytes,
                             )
-                            _, _, zip_err = inspect_zip_office_file(tmp_zip)
+                            real_fmt, real_mime, zip_err = inspect_zip_office_file(tmp_zip)
                         if zip_err is not None:
                             scan_outcome = 'failed'
                             scan_reason = zip_err
                             closure_digest = ''
+                        elif real_fmt is None or real_fmt not in OFFICE_FORMATS:
+                            scan_outcome = 'failed'
+                            scan_reason = 'archive-unrecognized-office-package'
+                            closure_digest = ''
+                        elif real_fmt != fmt or (real_mime and real_mime != det.mime_type):
+                            # P0-08: Re-evaluate format policy and closure digest on authentic container format.
+                            # Never promote BP03R3 `unresolved` to `passed` solely because the ZIP is valid.
+                            fmt = real_fmt
+                            det = FormatDetectionResult(
+                                **{
+                                    **det.__dict__,
+                                    'format': real_fmt,
+                                    'mime_type': real_mime or MIME_BY_FORMAT.get(real_fmt, det.mime_type),
+                                    'conflict_detected': True,
+                                }
+                            )
+                            fmt_rule = policy.rule_for(fmt)
+                            closure_digest = hashlib.sha256(
+                                fmt.encode('utf-8') + b'\0' + bytes.fromhex(item_sha256)
+                            ).hexdigest()
+                            if not fmt_rule.allow_preview:
+                                raise PreviewForbiddenError(f'share-format-preview-disabled:{fmt}')
 
                     if req.visibility in ('invited_principals', 'public_link'):
                         if scan_outcome != 'passed' or not det.safe_for_preview:
@@ -703,7 +727,7 @@ class PreviewShareService:
                     tenant_id,
                     share_scope,
                     share_gen,
-                    f'share-rep|{item_id}|{snapshot.version_token}|{item_sha256}|{policy_ver}',
+                    f'share-rep|{item_id}|{fmt}|{snapshot.version_token}|{item_sha256}|{policy_ver}',
                 )
                 scoped_digest = self._preview.keys.derive_scope_hmac(
                     tenant_id, share_scope, share_gen, f'digest|{item_sha256}'

@@ -1,0 +1,21 @@
+# Boundary 4 Optional Override: ONLYOFFICE Docs (HS256 JWT verified callbacks)
+#
+# Usage:
+#   ONLYOFFICE_JWT_SECRET=<high-entropy-secret> \
+#   docker compose -f deploy/compose/preview-production.yaml \
+#                  -f deploy/compose/preview-production.onlyoffice.yaml up -d
+#
+# Fails closed if ONLYOFFICE_JWT_SECRET is unset or empty.
+
+services:
+  onlyoffice-docs:
+    image: ${ONLYOFFICE_IMAGE:-onlyoffice/documentserver:8.3.3}
+    networks:
+      - office_engine_net
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:?ONLYOFFICE_JWT_SECRET must be a non-empty secret}
+      JWT_HEADER: Authorization
+      JWT_IN_BODY: "true"
+    mem_limit: 2048m
+    restart: unless-stopped

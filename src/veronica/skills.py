@@ -243,12 +243,20 @@ def validate_set(revision, files, execute):
             data = parts[name]
             if inspect_content(data, describe(name, data)[1], subject=revision.revision).outcome != 'passed':
                 raise ValueError('invalid-office-package')
+            from veronica.safe_archive import ArchiveLimits, SafeArchiveError, SafeZipArchive, parse_xml_strict
             try:
-                with ZipFile(BytesIO(data)) as archive:
+                with SafeZipArchive(
+                    data,
+                    limits=ArchiveLimits(
+                        max_members=2048,
+                        max_total_uncompressed_bytes=48 * 1024 * 1024,
+                        max_member_uncompressed_bytes=16 * 1024 * 1024,
+                    ),
+                ) as archive:
                     if name.endswith('.pptx'):
-                        rels = ET.fromstring(archive.read('ppt/_rels/presentation.xml.rels'))
+                        rels = parse_xml_strict(archive.read_member('ppt/_rels/presentation.xml.rels'), 'ppt/_rels/presentation.xml.rels')
                         targets = {r.get('Id'): r.get('Target', '') for r in rels}
-                        ids = ET.fromstring(archive.read('ppt/presentation.xml')).findall('./{*}sldIdLst/{*}sldId')
+                        ids = parse_xml_strict(archive.read_member('ppt/presentation.xml'), 'ppt/presentation.xml').findall('./{*}sldIdLst/{*}sldId')
                         slides = [targets.get(next((v for k, v in n.attrib.items() if k.endswith('}id')), None))
                                   for n in ids]
                         if not 1 <= len(ids) <= 100 or len(set(slides)) != len(ids):
@@ -256,7 +264,7 @@ def validate_set(revision, files, execute):
                         for slide in slides:
                             if not slide or not re.fullmatch(r'slides/slide[0-9]+\.xml', slide):
                                 raise ValueError('missing-slide')
-                            root = ET.fromstring(archive.read('ppt/' + slide))
+                            root = parse_xml_strict(archive.read_member('ppt/' + slide), 'ppt/' + slide)
                             if not any(any(node.get('type') in ('title', 'ctrTitle') for node in shape.findall('.//{*}ph'))
                                        and ''.join(shape.itertext()).strip() for shape in root.findall('.//{*}sp')):
                                 raise ValueError('missing-slide-title')
@@ -267,10 +275,10 @@ def validate_set(revision, files, execute):
                                 dict(source=digest(data), pages=len(ids), preview=digest(parts['preview.png']))):
                             raise ValueError('slide-render-unverified')
                     else:
-                        text = ''.join(ET.fromstring(archive.read('word/document.xml')).itertext())
+                        text = ''.join(parse_xml_strict(archive.read_member('word/document.xml'), 'word/document.xml').itertext())
                         if any(h not in text for h in revision.manifest['headings']):
                             raise ValueError('missing-document-section')
-            except (BadZipFile, KeyError, ET.ParseError) as exc:
+            except (SafeArchiveError, BadZipFile, KeyError, ET.ParseError) as exc:
                 raise ValueError('invalid-office-package') from exc
         if 'document.pdf' in parts:
             from veronica.adapters.document_conversion_boundary import convert

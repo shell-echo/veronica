@@ -249,6 +249,7 @@ from veronica.adapters.rbac_boundary import (
     ALL_PLATFORM_PERMISSIONS,
     ALL_RBAC_PERMISSIONS,
     PLATFORM_ADMIN_POLICY_ENV_VAR,
+    PLATFORM_ROLES,
     RBAC_POLICY_ENV_VAR,
     LayeredPlatformAdminPolicy,
     LayeredTenantRbacPolicy,
@@ -5503,6 +5504,19 @@ class MultiTenantPlatformRuntime:
             return NeutralHttpSandboxAdapter(**common)
         raise ValueError(f'sandbox-unsupported-neutral-adapter:{kind}')
 
+    def _verify_connection_execution_admission(self, conn: Mapping[str, Any]) -> None:
+        if conn['state'] != 'active':
+            raise PermissionError(f'sandbox-connection-not-active:{conn["state"]}')
+        adm = evaluate_sandbox_admission(
+            guarantee_tier=str(conn['guarantee_tier']),
+            endpoint_fencing_proven=bool(conn['endpoint_fencing_proven']),
+            formal_admitted=bool(conn.get('formal_admitted', False)),
+            tenant_explicit_grant=bool(conn.get('tenant_explicit_grant', False)),
+            adapter_kind=str(conn['adapter_kind']),
+        )
+        if not adm.business_execution_allowed:
+            raise PermissionError(f'sandbox-connection-admission-denied:{adm.reason}')
+
     def _resolve_session_neutral_connection(
         self,
         tenant_id: str,
@@ -5521,37 +5535,20 @@ class MultiTenantPlatformRuntime:
             if conn is None:
                 raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{requested_connection_id}')
             if for_execution:
-                if conn['state'] != 'active':
-                    raise PermissionError(f'sandbox-connection-not-active:{conn["state"]}')
-                adm = evaluate_sandbox_admission(
-                    guarantee_tier=conn['guarantee_tier'],
-                    endpoint_fencing_proven=conn['endpoint_fencing_proven'],
-                    formal_admitted=True,
-                    tenant_explicit_grant=True,
-                    adapter_kind=conn['adapter_kind'],
-                )
-                if not adm.business_execution_allowed:
-                    raise PermissionError(f'sandbox-connection-admission-denied:{adm.reason}')
+                self._verify_connection_execution_admission(conn)
             return conn
         binding = store.get_binding(tenant_id=tenant_id, session_id=session_id)
         if binding is not None and binding['state'] != 'revoked':
             conn = store.get_connection(tenant_id=tenant_id, connection_id=binding['connection_id'])
             if conn is not None and conn['adapter_kind'] in ('shell_echo_provider', 'neutral_http'):
                 if for_execution:
-                    # P0-3: Bound session must NEVER execute on a disabled/reconfigured connection!
+                    # P0-3 & P1-06: Bound session must NEVER execute on a disabled/reconfigured/unadmitted connection!
                     if conn['state'] != 'active':
                         raise PermissionError(f'sandbox-connection-not-active:{conn["state"]}')
-                    if int(binding['connection_revision']) != int(conn['version']):
+                    conn_cfg_rev = int(conn.get('config_revision', conn['version']))
+                    if int(binding['connection_revision']) != conn_cfg_rev:
                         raise PermissionError('sandbox-connection-revision-changed-rebind-required')
-                    adm = evaluate_sandbox_admission(
-                        guarantee_tier=conn['guarantee_tier'],
-                        endpoint_fencing_proven=conn['endpoint_fencing_proven'],
-                        formal_admitted=True,
-                        tenant_explicit_grant=True,
-                        adapter_kind=conn['adapter_kind'],
-                    )
-                    if not adm.business_execution_allowed:
-                        raise PermissionError(f'sandbox-connection-admission-denied:{adm.reason}')
+                    self._verify_connection_execution_admission(conn)
                 return conn
         if not self._sandbox_provider.is_configured():
             active = [
@@ -5559,10 +5556,11 @@ class MultiTenantPlatformRuntime:
                 if c['state'] == 'active' and c['adapter_kind'] in ('shell_echo_provider', 'neutral_http')
             ]
             if active:
-                for c in active:
-                    if c['connection_id'] == 'default':
-                        return c
-                return active[0]
+                chosen = next((c for c in active if c['connection_id'] == 'default'), active[0])
+                if for_execution:
+                    # P1-06: Default/active fallback MUST enforce real persisted admission just like explicit selection!
+                    self._verify_connection_execution_admission(chosen)
+                return chosen
         return None
 
     def admit_sandbox_connection(
@@ -5574,23 +5572,36 @@ class MultiTenantPlatformRuntime:
         approved_by: str,
         note: str = '',
     ) -> Dict[str, Any]:
-        """Record server-side formal admission approval separately from CTK behavioral evidence (P0-2)."""
+        """Record server-side formal admission approval separately from CTK behavioral evidence (P0-2/P1-06)."""
         t_tenant = _validate_identifier(tenant_id, 'tenant_id')
         cid = _validate_identifier(connection_id, 'connection_id')
         if not approved_by or not approved_by.strip():
             raise ValueError('sandbox-admission-approver-required')
-        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, int(expected_version)))
+        if type(expected_version) is not int or expected_version < 1:
+            raise ValueError('sandbox-connection-expected-version-required')
+        store = self._get_sandbox_state_store(create=False)
+        conn = store.get_connection(tenant_id=t_tenant, connection_id=cid) if store is not None else None
+        if conn is not None:
+            if int(conn['version']) != expected_version:
+                raise SandboxStateConflictError(
+                    'sandbox-connection-version-mismatch', f'expected={expected_version} actual={conn["version"]}'
+                )
+            cfg_rev = int(conn.get('config_revision', conn['version']))
+        else:
+            cfg_rev = int(expected_version)
+        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, cfg_rev))
         if ctk_ev is None or ctk_ev.get('endpoint_fencing_proven') is not True:
             raise PermissionError('sandbox-admission-requires-verified-ctk-fencing')
         rec = {
             'tenant_id': t_tenant,
             'connection_id': cid,
             'version': int(expected_version),
+            'config_revision': cfg_rev,
             'approved_by': approved_by.strip(),
             'note': str(note or '')[:256],
             'admitted_at': time.time(),
         }
-        self._admitted_sandbox_connections[(t_tenant, cid, int(expected_version))] = rec
+        self._admitted_sandbox_connections[(t_tenant, cid, cfg_rev)] = rec
         return dict(rec)
 
     def register_sandbox_secret(
@@ -5963,13 +5974,16 @@ class MultiTenantPlatformRuntime:
         conn = store.get_connection(tenant_id=t_tenant, connection_id=cid) if store is not None else None
         if conn is None or store is None:
             raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        raw_apply = (payload or {}).get('apply_ctk_evidence', True)
+        if type(raw_apply) is not bool:
+            raise ValueError('sandbox-connection-invalid-apply-ctk-evidence')
+        apply_evidence = raw_apply
         adapter = self._build_neutral_adapter_for_connection(t_tenant, conn)
         checked_at = time.time()
         try:
             report = verify_sandbox_adapter(adapter)
             report_dict = report.to_dict()
             # Persist observed fencing proof & guarantee tier cleanly on draft connection if requested
-            apply_evidence = bool((payload or {}).get('apply_ctk_evidence', True))
             cur_conn = conn
             if apply_evidence and conn['state'] == 'draft':
                 cur_conn = store.upsert_connection(
@@ -5995,7 +6009,8 @@ class MultiTenantPlatformRuntime:
                 expected_version=cur_conn['version'],
             )
             if report.all_required_passed and report.endpoint_fencing_proven:
-                self._verified_sandbox_ctk_evidence[(t_tenant, cid, updated['version'])] = {
+                cfg_rev = int(updated.get('config_revision', updated['version']))
+                self._verified_sandbox_ctk_evidence[(t_tenant, cid, cfg_rev)] = {
                     'verified_at': checked_at,
                     'observed_guarantee_tier': report.observed_guarantee_tier,
                     'endpoint_fencing_proven': True,
@@ -6040,17 +6055,27 @@ class MultiTenantPlatformRuntime:
         exp_ver = payload.get('expected_version')
         if type(exp_ver) is not int or exp_ver < 1:
             raise ValueError('sandbox-connection-expected-version-required')
-        # P0-2: Separate CTK behavioral evidence from formal governance admission!
-        # When platform-admin governance is enabled, explicit server-side `admit_sandbox_connection` is mandatory.
-        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, exp_ver))
-        has_ctk = bool(ctk_ev is not None and ctk_ev.get('endpoint_fencing_proven') is True)
-        has_platform_governance = self._static_platform_admin_policy is not None or self._control_plane_store is not None
-        has_formal_record = (t_tenant, cid, exp_ver) in self._admitted_sandbox_connections
-        formal_admitted = bool(has_ctk and (has_formal_record or not has_platform_governance))
-        tenant_explicit_grant = bool(payload.get('tenant_explicit_grant', False))
+        raw_grant = payload.get('tenant_explicit_grant', False)
+        if type(raw_grant) is not bool:
+            raise ValueError('sandbox-connection-invalid-tenant-explicit-grant')
+        tenant_explicit_grant = raw_grant
         store = self._get_sandbox_state_store(create=False)
         if store is None:
             raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        cur_conn = store.get_connection(tenant_id=t_tenant, connection_id=cid)
+        if cur_conn is None:
+            raise ControlPlaneNotFoundError(f'sandbox-connection-not-found:{cid}')
+        cfg_rev = int(cur_conn.get('config_revision', cur_conn['version']))
+        # P0-2 & P1-06: Separate CTK behavioral evidence from formal governance admission, keyed by config_revision.
+        # Check lazy control-plane store existence rather than only already-opened `_control_plane_store`.
+        ctk_ev = self._verified_sandbox_ctk_evidence.get((t_tenant, cid, cfg_rev))
+        has_ctk = bool(ctk_ev is not None and ctk_ev.get('endpoint_fencing_proven') is True)
+        has_platform_governance = (
+            self._static_platform_admin_policy is not None
+            or self._get_control_plane_store(create=False) is not None
+        )
+        has_formal_record = (t_tenant, cid, cfg_rev) in self._admitted_sandbox_connections
+        formal_admitted = bool(has_ctk and (has_formal_record or not has_platform_governance))
         if new_state == 'active':
             eff = self._resolve_effective_capability_policy(t_tenant)
             if eff.enforced:
@@ -6059,11 +6084,9 @@ class MultiTenantPlatformRuntime:
                 active_non_archived = len(store.list_connections(tenant_id=t_tenant, include_archived=False))
                 if active_non_archived > eff.max_sandbox_connections:
                     raise PermissionError('capability-entitlement-denied:max_sandbox_connections')
-                cur_conn = store.get_connection(tenant_id=t_tenant, connection_id=cid)
-                if cur_conn is not None:
-                    for prof in cur_conn.get('approved_profiles') or ():
-                        if not eff.allows_sandbox_profile(prof):
-                            raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{prof}')
+                for prof in cur_conn.get('approved_profiles') or ():
+                    if not eff.allows_sandbox_profile(prof):
+                        raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{prof}')
         try:
             updated = store.transition_connection_state(
                 tenant_id=t_tenant,
@@ -6248,8 +6271,8 @@ class MultiTenantPlatformRuntime:
                 admission = evaluate_sandbox_admission(
                     guarantee_tier=conn['guarantee_tier'],
                     endpoint_fencing_proven=conn['endpoint_fencing_proven'],
-                    formal_admitted=(conn['state'] == 'active'),
-                    tenant_explicit_grant=(conn['state'] == 'active'),
+                    formal_admitted=bool(conn.get('formal_admitted', False)),
+                    tenant_explicit_grant=bool(conn.get('tenant_explicit_grant', False)),
                     adapter_kind=conn['adapter_kind'],
                 )
                 raw_health = str(conn.get('health_status') or 'unknown')
@@ -6784,11 +6807,12 @@ class MultiTenantPlatformRuntime:
                     409, 'sandbox-workspace-lost', 'workspace was lost after binding; explicit reset=true required'
                 )
 
+            conn_cfg_rev = int(neutral_conn.get('config_revision', neutral_conn['version']))
             need_rebind = existing_binding is not None and (
                 reset_requested
                 or existing_binding['state'] == 'revoked'
                 or existing_binding['connection_id'] != neutral_conn['connection_id']
-                or int(existing_binding['connection_revision']) != int(neutral_conn['version'])
+                or int(existing_binding['connection_revision']) != conn_cfg_rev
             )
             if need_rebind and existing_binding is not None:
                 next_fence = int(existing_binding['fencing_token']) + 1
@@ -6804,7 +6828,7 @@ class MultiTenantPlatformRuntime:
                     tenant_id=t_tenant,
                     session_id=sid,
                     connection_id=neutral_conn['connection_id'],
-                    connection_revision=neutral_conn['version'],
+                    connection_revision=conn_cfg_rev,
                     adapter_kind=neutral_conn['adapter_kind'],
                     approved_profiles=eff_profiles,
                     network_policy_ref=np_str,
@@ -6825,7 +6849,7 @@ class MultiTenantPlatformRuntime:
                     tenant_id=t_tenant,
                     session_id=sid,
                     connection_id=neutral_conn['connection_id'],
-                    connection_revision=neutral_conn['version'],
+                    connection_revision=conn_cfg_rev,
                     adapter_kind=neutral_conn['adapter_kind'],
                     approved_profiles=eff_profiles,
                     network_policy_ref=np_str,
@@ -7225,14 +7249,6 @@ class MultiTenantPlatformRuntime:
         session_id: str,
         payload: dict,
     ) -> dict:
-        t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id,
-            caller_principal_id,
-            target_tenant_id,
-            session_id,
-            is_write=True,
-            require_active_grant=True,
-        )
         if not isinstance(payload, dict):
             raise ValueError('sandbox-grant-payload-must-be-object')
         cap = validate_sandbox_capability(str(payload.get('capability') or ''))
@@ -7245,28 +7261,47 @@ class MultiTenantPlatformRuntime:
         if type(raw_auto) is not bool:
             raise ValueError('sandbox-grant-invalid-auto-attach')
         auto_attach = raw_auto
+        t_tenant, sid = self._require_session_for_sandbox(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+            sandbox_permission=('sandbox:takeover' if access_mode == 'control' else None),
+            required_profile=('takeover' if access_mode == 'control' else None),
+        )
         with self._sandbox_grants_lock:
             owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
             if len(owned) >= 32:
                 raise ValueError('sandbox-too-many-active-grants')
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
-        try:
-            grant = self._sandbox_provider.issue_slot_grant(
-                ws_id, cap, access_mode=access_mode, auto_attach=auto_attach
-            )
-            self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
-        except SandboxBoundaryError as exc:
-            if exc.status_code == 404 and auto_attach:
-                self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                self._sandbox_provider.create_workspace(ws_id, ['coding'])
-                self._mark_session_sandbox_bound(
-                    t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+
+        def _issue() -> dict:
+            try:
+                g = self._sandbox_provider.issue_slot_grant(
+                    ws_id, cap, access_mode=access_mode, auto_attach=auto_attach
                 )
-                grant = self._sandbox_provider.issue_slot_grant(
-                    ws_id, cap, access_mode=access_mode, auto_attach=True
-                )
-            else:
+                self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
+                return g
+            except SandboxBoundaryError as exc:
+                if exc.status_code == 404 and auto_attach:
+                    self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
+                    self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                    self._mark_session_sandbox_bound(
+                        t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
+                    )
+                    return self._sandbox_provider.issue_slot_grant(
+                        ws_id, cap, access_mode=access_mode, auto_attach=True
+                    )
                 raise
+
+        if access_mode == 'control':
+            with self._session_control_lock(t_tenant, sid):
+                self._stop_recording_for_control_takeover(t_tenant, sid, reason='human_control_slot_grant')
+                grant = _issue()
+        else:
+            grant = _issue()
         gid = str(grant.get('grant_id') or '').strip()
         if gid:
             exp_ts = self._parse_sandbox_grant_expiry(grant)
@@ -8312,6 +8347,8 @@ class MultiTenantPlatformRuntime:
         raw_takeover = payload.get('takeover', False)
         if type(raw_takeover) is not bool:
             raise ValueError('computer-connection-invalid-takeover')
+        if access_mode == 'view' and raw_takeover:
+            raise ValueError('computer-connection-takeover-requires-control-mode')
         raw_release = payload.get('release_lease', False)
         if type(raw_release) is not bool:
             raise ValueError('computer-connection-invalid-release-lease')
@@ -8323,6 +8360,7 @@ class MultiTenantPlatformRuntime:
             is_write=True,
             require_active_grant=(access_mode == 'control'),
             sandbox_permission=('sandbox:takeover' if (access_mode == 'control' or raw_takeover) else 'sandbox:observe'),
+            required_profile=('takeover' if (access_mode == 'control' or raw_takeover) else 'observation'),
         )
         if not isinstance(self._sandbox_provider, SandboxLiveModeUpdatePort):
             raise SandboxBoundaryError(
@@ -8626,6 +8664,8 @@ class MultiTenantPlatformRuntime:
             session_id,
             is_write=True,
             require_active_grant=True,
+            sandbox_permission='sandbox:takeover',
+            required_profile='takeover',
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
@@ -8691,7 +8731,14 @@ class MultiTenantPlatformRuntime:
         payload: Optional[dict] = None,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, is_write=True
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            is_write=True,
+            require_active_grant=True,
+            sandbox_permission='sandbox:takeover',
+            required_profile='takeover',
         )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
@@ -11226,6 +11273,41 @@ class MultiTenantPlatformRuntime:
         self._effective_platform_policy().authorize(principal_id=actor, permission=permission)
         return actor
 
+    def _make_platform_tx_authorizer(
+        self,
+        actor: str,
+        permission: str,
+    ) -> Callable[[Optional[dict]], None]:
+        """Build an in-transaction platform RBAC re-verification callback (P0-05)."""
+        def _verify(platform_doc: Optional[dict]) -> None:
+            if platform_doc is not None:
+                roles = platform_doc.get('bindings', {}).get(actor, ())
+                perms: set[str] = set()
+                for role in roles:
+                    perms.update(PLATFORM_ROLES.get(str(role), ()))
+                if permission not in perms:
+                    raise PermissionError(f'platform-rbac-permission-denied:{permission}')
+            else:
+                if self._static_platform_admin_policy is None:
+                    raise PermissionError('platform-admin-policy-unconfigured')
+                self._static_platform_admin_policy.authorize(principal_id=actor, permission=permission)
+        return _verify
+
+    @contextlib.contextmanager
+    def _platform_tx_auth(
+        self,
+        cp: Any,
+        actor: str,
+        permission: str,
+    ):
+        authz = self._make_platform_tx_authorizer(actor, permission)
+        ctx_fn = getattr(cp, 'with_platform_actor_authorizer', None)
+        if callable(ctx_fn):
+            with ctx_fn(authz):
+                yield authz
+        else:
+            yield authz
+
     def platform_whoami(self, actor_principal_id: str) -> dict:
         actor = _validate_identifier(actor_principal_id, 'principal_id')
         policy = self._effective_platform_policy()
@@ -11291,6 +11373,7 @@ class MultiTenantPlatformRuntime:
                 quota=payload.get('quota'),
                 actor=actor,
                 request_digest=_cp_canonical_digest(payload),
+                actor_authorizer=self._make_platform_tx_authorizer(actor, 'platform:tenant:write'),
             )
         return {'tenant': rec, 'maturity': _honest_maturity()}
 
@@ -11321,6 +11404,7 @@ class MultiTenantPlatformRuntime:
                 actor=actor,
                 reason=payload.get('reason', ''),
                 request_digest=_cp_canonical_digest(payload),
+                actor_authorizer=self._make_platform_tx_authorizer(actor, 'platform:tenant:write'),
             )
         return {'tenant': rec, 'maturity': _honest_maturity()}
 
@@ -11347,12 +11431,8 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            if target_state == 'active':
-                dyn_rbac = cp.get_rbac_policy(scope='tenant', tenant_id=tenant_id)
-                if dyn_rbac is not None:
-                    t_admins = [p for p, r in dyn_rbac.get('bindings', {}).items() if 'tenant_admin' in r]
-                    if not t_admins:
-                        raise ControlPlaneConflictError(f'rbac-anti-lockout-last-tenant-admin:{tenant_id}')
+            # P0-05: Both actor re-authorization and `suspended -> active` tenant-admin anti-lockout check
+            # execute inside `cp.transition_tenant`'s single transaction under unified lock order.
             rec = cp.transition_tenant(
                 tenant_id=tenant_id,
                 expected_version=payload['expected_version'],
@@ -11360,6 +11440,7 @@ class MultiTenantPlatformRuntime:
                 actor=actor,
                 reason=payload.get('reason'),  # type: ignore[arg-type]
                 request_digest=_cp_canonical_digest({'target_state': target_state, **payload}),
+                actor_authorizer=self._make_platform_tx_authorizer(actor, perm),
             )
         if target_state in ('suspended', 'archived'):
             # Immediately terminate in-flight external share Range leases & Office sessions across replicas
@@ -11482,6 +11563,7 @@ class MultiTenantPlatformRuntime:
                 reason=payload.get('reason'),  # type: ignore[arg-type]
                 request_digest=_cp_canonical_digest(payload),
                 anti_lockout_validator=_anti_lockout,
+                actor_authorizer=self._make_platform_tx_authorizer(actor, 'platform:rbac:write'),
             )
         return {**doc, 'source': 'dynamic', 'maturity': _honest_maturity()}
 
@@ -11799,19 +11881,20 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.create_model_provider(
-                provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
-                display_name=payload.get('display_name'),  # type: ignore[arg-type]
-                provider_kind=payload.get('provider_kind', 'openai_compat'),  # type: ignore[arg-type]
-                base_url=payload.get('base_url', ''),  # type: ignore[arg-type]
-                api_key_env_var=payload.get('api_key_env_var', ''),  # type: ignore[arg-type]
-                models=payload.get('models'),  # type: ignore[arg-type]
-                tenant_scope=payload.get('tenant_scope'),
-                enabled=payload.get('enabled', True),
-                timeout_seconds=payload.get('timeout_seconds', 30.0),
-                actor=actor,
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.create_model_provider(
+                    provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
+                    display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                    provider_kind=payload.get('provider_kind', 'openai_compat'),  # type: ignore[arg-type]
+                    base_url=payload.get('base_url', ''),  # type: ignore[arg-type]
+                    api_key_env_var=payload.get('api_key_env_var', ''),  # type: ignore[arg-type]
+                    models=payload.get('models'),  # type: ignore[arg-type]
+                    tenant_scope=payload.get('tenant_scope'),
+                    enabled=payload.get('enabled', True),
+                    timeout_seconds=payload.get('timeout_seconds', 30.0),
+                    actor=actor,
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'provider': self._decorate_provider_record(rec), 'maturity': _honest_maturity()}
 
     def platform_get_provider(self, actor_principal_id: str, provider_id: str) -> dict:
@@ -11838,19 +11921,20 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.update_model_provider(
-                provider_id=provider_id,
-                expected_version=payload['expected_version'],
-                display_name=payload.get('display_name'),
-                base_url=payload.get('base_url'),
-                api_key_env_var=payload.get('api_key_env_var'),
-                models=payload.get('models'),
-                enabled=payload.get('enabled'),
-                timeout_seconds=payload.get('timeout_seconds'),
-                actor=actor,
-                reason=payload.get('reason', ''),
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.update_model_provider(
+                    provider_id=provider_id,
+                    expected_version=payload['expected_version'],
+                    display_name=payload.get('display_name'),
+                    base_url=payload.get('base_url'),
+                    api_key_env_var=payload.get('api_key_env_var'),
+                    models=payload.get('models'),
+                    enabled=payload.get('enabled'),
+                    timeout_seconds=payload.get('timeout_seconds'),
+                    actor=actor,
+                    reason=payload.get('reason', ''),
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'provider': self._decorate_provider_record(rec), 'maturity': _honest_maturity()}
 
     def platform_delete_provider(self, actor_principal_id: str, provider_id: str, payload: dict) -> dict:
@@ -11862,13 +11946,14 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            res = cp.delete_model_provider(
-                provider_id=provider_id,
-                expected_version=payload['expected_version'],
-                actor=actor,
-                reason=payload.get('reason'),  # type: ignore[arg-type]
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                res = cp.delete_model_provider(
+                    provider_id=provider_id,
+                    expected_version=payload['expected_version'],
+                    actor=actor,
+                    reason=payload.get('reason'),  # type: ignore[arg-type]
+                    request_digest=_cp_canonical_digest(payload),
+                )
             self._provider_circuit_breaker.reset(provider_id)
         return {**res, 'maturity': _honest_maturity()}
 
@@ -11936,12 +12021,13 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            res = cp.reset_provider_circuit(
-                provider_id=provider_id,
-                actor=actor,
-                reason=payload.get('reason'),  # type: ignore[arg-type]
-                request_digest=_cp_canonical_digest({'provider_id': provider_id, **payload}),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                res = cp.reset_provider_circuit(
+                    provider_id=provider_id,
+                    actor=actor,
+                    reason=payload.get('reason'),  # type: ignore[arg-type]
+                    request_digest=_cp_canonical_digest({'provider_id': provider_id, **payload}),
+                )
             self._provider_circuit_breaker.reset(provider_id)
         return {**res, 'maturity': _honest_maturity()}
 
@@ -11973,21 +12059,22 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.create_model_role(
-                role_id=payload.get('role_id'),  # type: ignore[arg-type]
-                display_name=payload.get('display_name'),  # type: ignore[arg-type]
-                description=payload.get('description', ''),  # type: ignore[arg-type]
-                default_input_modalities=payload.get('default_input_modalities'),  # type: ignore[arg-type]
-                default_output_modalities=payload.get('default_output_modalities'),  # type: ignore[arg-type]
-                allowed_completion_modes=payload.get('allowed_completion_modes'),  # type: ignore[arg-type]
-                default_usage_dimension=payload.get('default_usage_dimension'),  # type: ignore[arg-type]
-                default_allow_tool_calls=payload.get('default_allow_tool_calls', True),
-                require_structured_output=payload.get('require_structured_output', False),
-                enabled=payload.get('enabled', True),
-                metadata=payload.get('metadata'),
-                actor=actor,
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.create_model_role(
+                    role_id=payload.get('role_id'),  # type: ignore[arg-type]
+                    display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                    description=payload.get('description', ''),  # type: ignore[arg-type]
+                    default_input_modalities=payload.get('default_input_modalities'),  # type: ignore[arg-type]
+                    default_output_modalities=payload.get('default_output_modalities'),  # type: ignore[arg-type]
+                    allowed_completion_modes=payload.get('allowed_completion_modes'),  # type: ignore[arg-type]
+                    default_usage_dimension=payload.get('default_usage_dimension'),  # type: ignore[arg-type]
+                    default_allow_tool_calls=payload.get('default_allow_tool_calls', True),
+                    require_structured_output=payload.get('require_structured_output', False),
+                    enabled=payload.get('enabled', True),
+                    metadata=payload.get('metadata'),
+                    actor=actor,
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'role': rec, 'maturity': _honest_maturity()}
 
     def platform_get_model_role(self, actor_principal_id: str, role_id: str) -> dict:
@@ -12020,23 +12107,24 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.update_model_role(
-                role_id=role_id,
-                expected_version=payload['expected_version'],
-                display_name=payload.get('display_name'),
-                description=payload.get('description'),
-                default_input_modalities=payload.get('default_input_modalities'),
-                default_output_modalities=payload.get('default_output_modalities'),
-                allowed_completion_modes=payload.get('allowed_completion_modes'),
-                default_usage_dimension=payload.get('default_usage_dimension'),
-                default_allow_tool_calls=payload.get('default_allow_tool_calls'),
-                require_structured_output=payload.get('require_structured_output'),
-                enabled=payload.get('enabled'),
-                metadata=payload.get('metadata'),
-                actor=actor,
-                reason=payload.get('reason', ''),
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.update_model_role(
+                    role_id=role_id,
+                    expected_version=payload['expected_version'],
+                    display_name=payload.get('display_name'),
+                    description=payload.get('description'),
+                    default_input_modalities=payload.get('default_input_modalities'),
+                    default_output_modalities=payload.get('default_output_modalities'),
+                    allowed_completion_modes=payload.get('allowed_completion_modes'),
+                    default_usage_dimension=payload.get('default_usage_dimension'),
+                    default_allow_tool_calls=payload.get('default_allow_tool_calls'),
+                    require_structured_output=payload.get('require_structured_output'),
+                    enabled=payload.get('enabled'),
+                    metadata=payload.get('metadata'),
+                    actor=actor,
+                    reason=payload.get('reason', ''),
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'role': rec, 'maturity': _honest_maturity()}
 
     def platform_delete_model_role(self, actor_principal_id: str, role_id: str, payload: dict) -> dict:
@@ -12051,13 +12139,14 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            res = cp.delete_model_role(
-                role_id=role_id,
-                expected_version=payload['expected_version'],
-                actor=actor,
-                reason=payload.get('reason'),  # type: ignore[arg-type]
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                res = cp.delete_model_role(
+                    role_id=role_id,
+                    expected_version=payload['expected_version'],
+                    actor=actor,
+                    reason=payload.get('reason'),  # type: ignore[arg-type]
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {**res, 'maturity': _honest_maturity()}
 
     def _decorate_offering_record(
@@ -12124,28 +12213,29 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.create_model_offering(
-                offering_id=payload.get('offering_id'),  # type: ignore[arg-type]
-                provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
-                model_id=payload.get('model_id'),  # type: ignore[arg-type]
-                display_name=payload.get('display_name'),  # type: ignore[arg-type]
-                model_role=payload.get('model_role'),  # type: ignore[arg-type]
-                input_modalities=payload.get('input_modalities'),
-                output_modalities=payload.get('output_modalities'),
-                completion_mode=payload.get('completion_mode'),
-                usage_dimension=payload.get('usage_dimension'),
-                context_window=payload.get('context_window', 128000),
-                priority=payload.get('priority', 100),
-                allow_tool_calls=payload.get('allow_tool_calls'),
-                tier=payload.get('tier', 'balanced'),
-                cost_per_1k_tokens=payload.get('cost_per_1k_tokens', 0.0),
-                latency_ms_p50=payload.get('latency_ms_p50', 0),
-                tenant_scope=payload.get('tenant_scope'),
-                enabled=payload.get('enabled', True),
-                metadata=payload.get('metadata'),
-                actor=actor,
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.create_model_offering(
+                    offering_id=payload.get('offering_id'),  # type: ignore[arg-type]
+                    provider_id=payload.get('provider_id'),  # type: ignore[arg-type]
+                    model_id=payload.get('model_id'),  # type: ignore[arg-type]
+                    display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                    model_role=payload.get('model_role'),  # type: ignore[arg-type]
+                    input_modalities=payload.get('input_modalities'),
+                    output_modalities=payload.get('output_modalities'),
+                    completion_mode=payload.get('completion_mode'),
+                    usage_dimension=payload.get('usage_dimension'),
+                    context_window=payload.get('context_window', 128000),
+                    priority=payload.get('priority', 100),
+                    allow_tool_calls=payload.get('allow_tool_calls'),
+                    tier=payload.get('tier', 'balanced'),
+                    cost_per_1k_tokens=payload.get('cost_per_1k_tokens', 0.0),
+                    latency_ms_p50=payload.get('latency_ms_p50', 0),
+                    tenant_scope=payload.get('tenant_scope'),
+                    enabled=payload.get('enabled', True),
+                    metadata=payload.get('metadata'),
+                    actor=actor,
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'offering': rec, 'maturity': _honest_maturity()}
 
     def platform_get_model_offering(self, actor_principal_id: str, offering_id: str) -> dict:
@@ -12174,29 +12264,30 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.update_model_offering(
-                offering_id=offering_id,
-                expected_version=payload['expected_version'],
-                provider_id=payload.get('provider_id'),
-                model_id=payload.get('model_id'),
-                display_name=payload.get('display_name'),
-                model_role=payload.get('model_role'),
-                input_modalities=payload.get('input_modalities'),
-                output_modalities=payload.get('output_modalities'),
-                completion_mode=payload.get('completion_mode'),
-                usage_dimension=payload.get('usage_dimension'),
-                context_window=payload.get('context_window'),
-                priority=payload.get('priority'),
-                allow_tool_calls=payload.get('allow_tool_calls'),
-                tier=payload.get('tier'),
-                cost_per_1k_tokens=payload.get('cost_per_1k_tokens'),
-                latency_ms_p50=payload.get('latency_ms_p50'),
-                enabled=payload.get('enabled'),
-                metadata=payload.get('metadata'),
-                actor=actor,
-                reason=payload.get('reason', ''),
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.update_model_offering(
+                    offering_id=offering_id,
+                    expected_version=payload['expected_version'],
+                    provider_id=payload.get('provider_id'),
+                    model_id=payload.get('model_id'),
+                    display_name=payload.get('display_name'),
+                    model_role=payload.get('model_role'),
+                    input_modalities=payload.get('input_modalities'),
+                    output_modalities=payload.get('output_modalities'),
+                    completion_mode=payload.get('completion_mode'),
+                    usage_dimension=payload.get('usage_dimension'),
+                    context_window=payload.get('context_window'),
+                    priority=payload.get('priority'),
+                    allow_tool_calls=payload.get('allow_tool_calls'),
+                    tier=payload.get('tier'),
+                    cost_per_1k_tokens=payload.get('cost_per_1k_tokens'),
+                    latency_ms_p50=payload.get('latency_ms_p50'),
+                    enabled=payload.get('enabled'),
+                    metadata=payload.get('metadata'),
+                    actor=actor,
+                    reason=payload.get('reason', ''),
+                    request_digest=_cp_canonical_digest(payload),
+                )
             if payload.get('provider_id') is not None or payload.get('model_id') is not None:
                 self._routing_telemetry.forget_offering(offering_id)
         return {'offering': self._decorate_offering_record(rec), 'maturity': _honest_maturity()}
@@ -12213,13 +12304,14 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            res = cp.delete_model_offering(
-                offering_id=offering_id,
-                expected_version=payload['expected_version'],
-                actor=actor,
-                reason=payload.get('reason'),  # type: ignore[arg-type]
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                res = cp.delete_model_offering(
+                    offering_id=offering_id,
+                    expected_version=payload['expected_version'],
+                    actor=actor,
+                    reason=payload.get('reason'),  # type: ignore[arg-type]
+                    request_digest=_cp_canonical_digest(payload),
+                )
             self._routing_telemetry.forget_offering(offering_id)
         return {**res, 'maturity': _honest_maturity()}
 
@@ -12340,25 +12432,26 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.create_routing_rule(
-                rule_id=payload.get('rule_id'),  # type: ignore[arg-type]
-                display_name=payload.get('display_name'),  # type: ignore[arg-type]
-                priority=payload.get('priority', 100),
-                tenant_scope=payload.get('tenant_scope'),
-                match=payload.get('match'),
-                target_model_role=payload.get('target_model_role'),  # type: ignore[arg-type]
-                selection_strategy=payload.get('selection_strategy', 'priority'),
-                required_tier=payload.get('required_tier'),
-                min_context_window=payload.get('min_context_window'),
-                max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
-                max_latency_ms=payload.get('max_latency_ms'),
-                required_input_modalities=payload.get('required_input_modalities'),
-                required_output_modalities=payload.get('required_output_modalities'),
-                enabled=payload.get('enabled', True),
-                metadata=eff_meta or None,
-                actor=actor,
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.create_routing_rule(
+                    rule_id=payload.get('rule_id'),  # type: ignore[arg-type]
+                    display_name=payload.get('display_name'),  # type: ignore[arg-type]
+                    priority=payload.get('priority', 100),
+                    tenant_scope=payload.get('tenant_scope'),
+                    match=payload.get('match'),
+                    target_model_role=payload.get('target_model_role'),  # type: ignore[arg-type]
+                    selection_strategy=payload.get('selection_strategy', 'priority'),
+                    required_tier=payload.get('required_tier'),
+                    min_context_window=payload.get('min_context_window'),
+                    max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
+                    max_latency_ms=payload.get('max_latency_ms'),
+                    required_input_modalities=payload.get('required_input_modalities'),
+                    required_output_modalities=payload.get('required_output_modalities'),
+                    enabled=payload.get('enabled', True),
+                    metadata=eff_meta or None,
+                    actor=actor,
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'rule': rec, 'maturity': _honest_maturity()}
 
     def platform_get_routing_rule(self, actor_principal_id: str, rule_id: str) -> dict:
@@ -12395,27 +12488,28 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            rec = cp.update_routing_rule(
-                rule_id=rule_id,
-                expected_version=payload['expected_version'],
-                display_name=payload.get('display_name'),
-                priority=payload.get('priority'),
-                match=payload.get('match'),
-                target_model_role=payload.get('target_model_role'),
-                selection_strategy=payload.get('selection_strategy'),
-                required_tier=payload['required_tier'] if 'required_tier' in payload else CONTROL_PLANE_UNSET,
-                min_context_window=payload['min_context_window'] if 'min_context_window' in payload else CONTROL_PLANE_UNSET,
-                max_cost_per_1k_tokens=payload['max_cost_per_1k_tokens'] if 'max_cost_per_1k_tokens' in payload else CONTROL_PLANE_UNSET,
-                max_latency_ms=payload['max_latency_ms'] if 'max_latency_ms' in payload else CONTROL_PLANE_UNSET,
-                required_input_modalities=payload.get('required_input_modalities'),
-                required_output_modalities=payload.get('required_output_modalities'),
-                enabled=payload.get('enabled'),
-                metadata=eff_meta_upd,
-                description=desc_arg,
-                actor=actor,
-                reason=payload.get('reason', ''),
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                rec = cp.update_routing_rule(
+                    rule_id=rule_id,
+                    expected_version=payload['expected_version'],
+                    display_name=payload.get('display_name'),
+                    priority=payload.get('priority'),
+                    match=payload.get('match'),
+                    target_model_role=payload.get('target_model_role'),
+                    selection_strategy=payload.get('selection_strategy'),
+                    required_tier=payload['required_tier'] if 'required_tier' in payload else CONTROL_PLANE_UNSET,
+                    min_context_window=payload['min_context_window'] if 'min_context_window' in payload else CONTROL_PLANE_UNSET,
+                    max_cost_per_1k_tokens=payload['max_cost_per_1k_tokens'] if 'max_cost_per_1k_tokens' in payload else CONTROL_PLANE_UNSET,
+                    max_latency_ms=payload['max_latency_ms'] if 'max_latency_ms' in payload else CONTROL_PLANE_UNSET,
+                    required_input_modalities=payload.get('required_input_modalities'),
+                    required_output_modalities=payload.get('required_output_modalities'),
+                    enabled=payload.get('enabled'),
+                    metadata=eff_meta_upd,
+                    description=desc_arg,
+                    actor=actor,
+                    reason=payload.get('reason', ''),
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {'rule': rec, 'maturity': _honest_maturity()}
 
     def platform_delete_routing_rule(self, actor_principal_id: str, rule_id: str, payload: dict) -> dict:
@@ -12430,13 +12524,14 @@ class MultiTenantPlatformRuntime:
         with self._lease_operation():
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
-            res = cp.delete_routing_rule(
-                rule_id=rule_id,
-                expected_version=payload['expected_version'],
-                actor=actor,
-                reason=payload.get('reason'),  # type: ignore[arg-type]
-                request_digest=_cp_canonical_digest(payload),
-            )
+            with self._platform_tx_auth(cp, actor, 'platform:provider:write'):
+                res = cp.delete_routing_rule(
+                    rule_id=rule_id,
+                    expected_version=payload['expected_version'],
+                    actor=actor,
+                    reason=payload.get('reason'),  # type: ignore[arg-type]
+                    request_digest=_cp_canonical_digest(payload),
+                )
         return {**res, 'maturity': _honest_maturity()}
 
     def platform_evaluate_routing_rules(self, actor_principal_id: str, payload: dict) -> dict:

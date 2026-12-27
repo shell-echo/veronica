@@ -24,6 +24,7 @@ ENV HOSTNAME=0.0.0.0
 RUN addgroup -g 10001 -S studio && adduser -u 10001 -S studio -G studio
 COPY --from=builder --chown=studio:studio /app/.next/standalone ./
 COPY --from=builder --chown=studio:studio /app/.next/static ./.next/static
+COPY --from=builder --chown=studio:studio /app/public ./public
 USER 10001
 EXPOSE 3000
 CMD ["node", "server.js"]

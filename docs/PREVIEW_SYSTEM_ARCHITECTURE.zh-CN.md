@@ -64,7 +64,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | 本地最小模式 | [preview-minimal.yaml](../deploy/compose/preview-minimal.yaml) | 零重型依赖快速开发 | `VERONICA_PREVIEW_WORKER_MODE=minimal_local`；纯 Python 安全解析文本/代码/Markdown/JSON/YAML/CSV/TSV/HTML/SVG/图片/Office 表格与大纲；PDF/Office 光栅化与 ffprobe 显式标记受限能力 |
 | 本地完整隔离模式 | [preview-isolated.yaml](../deploy/compose/preview-isolated.yaml) | 跨站 HTTPS + 隔离转换验收 | 独立可注册跨站 HTTPS Frame 站点（`PREVIEW_REQUIRE_HTTPS_STUDIO=1`）+ 无网内部转换容器（`VERONICA_PREVIEW_WORKER_MODE=remote_required`）+ MinIO S3 夹具 |
-| 生产等价配置模板（待接入共享 PG 适配器） | [preview-production.yaml](../deploy/compose/preview-production.yaml) / [preview-stack.yaml](../deploy/k8s/preview-stack.yaml) | 企业多副本与 Kubernetes 模板 | 强制 `VERONICA_PREVIEW_WORKER_MODE=remote_required`、`VERONICA_PREVIEW_USE_AESGCM=1`、`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` 与三边界独立 NetworkPolicy；交付物目录通过独立 `VERONICA_SHARED_DELIVERY_DIR` 与派生缓存目录隔离 |
+| 生产等价配置模板（待接入共享 PG 适配器） | [preview-production.yaml](../deploy/compose/preview-production.yaml) / [preview-stack.yaml](../deploy/k8s-preview/preview-stack.yaml) | 企业多副本与 Kubernetes 模板 | 强制 `VERONICA_PREVIEW_WORKER_MODE=remote_required`、`VERONICA_PREVIEW_USE_AESGCM=1`、`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` 与三边界独立 NetworkPolicy；交付物目录通过独立 `VERONICA_SHARED_DELIVERY_DIR` 与派生缓存目录隔离 |
 
 > [!NOTE]
 > **当前实现边界与验收诚实说明**：
@@ -79,7 +79,7 @@ flowchart LR
 3. **擦除后处于 `cleanup_pending`**：访问已在毫秒级彻底阻断，排查共享存储卷写权限后触发清理重试即可迁移至 `verified_erased`。
 4. **启动或转换失败报错 `preview-remote-worker-misconfigured` / `preview-aesgcm-backend-unavailable` / `preview-shared-postgres-adapter-required`**：均为 fail-closed 安全护栏，说明当前部署开启了强隔离/加密/多副本要求但对应依赖或共享适配器尚未就绪，切勿回退至非隔离模式绕过。
 
-## 七、租户/用户任务与产物对外分享能力（`PreviewShareService`）
+## 七、三层架构下的任务与产物对外分享能力（用户 -- 租户业务层 -- 平台核心层 / `PreviewShareService`）
 
 在独立预览服务底座之上，Veronica 提供企业级受控只读对外分享层：
 
@@ -111,12 +111,11 @@ flowchart LR
    - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；仅具备完整 BP03R3 扫描的 OOXML（`docx`/`pptx`/`xlsx`）允许开启在线编辑，ODF（`odt`/`odp`/`ods`）在完整扫描能力落地前保持只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + BP03R3 全字节安全扫描 + 原子幂等预约。
    - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
    - **BP03R2 级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
-3. **原生 OOXML 快速编辑与可插拔引擎双层融合（Native First + On-Demand Engine）**：
-   - **原生无损结构化编辑（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)）**：纯 Python 标准库零依赖实现 `GET /office-edit-model` 与 `POST /office-patch`，默认提供秒开原生预览与毫秒级原地修改——支持 XLSX 权威坐标网格行内单元格编辑、DOCX 段落编辑、PPTX 标题/正文/演讲者备注编辑与幻灯片排序；未改动 ZIP 部件按原字节直通保留（完整保留动画 `<p:timing>`、过渡 `<p:transition>`、DrawingML 表格与样式），与 WOPI 引擎共享源级写互斥锁消除 TOCTOU，并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重 BP03R3 扫描。
-   - **按需拉起专业排版引擎**：当需要复杂图形排版、公式重算或 PPT 真实 OOXML 动效放映时，一键切换至带 Veronica 暗/亮色定制主题参数的 Collabora Online（`专业排版编辑`）。
+3. **统一 Office 编辑入口（无独立「快捷编辑」拆分）**：
+   - 前端对 Office 套件（`docx` / `pptx` / `xlsx`）仅保留**单一「编辑」入口**，UI 视觉与交互与 Veronica Web Studio 整体设计语言保持一致：当部署启用并授权 Boundary-4 Office 引擎（Collabora Online / ONLYOFFICE）时，点击「编辑」直接进入主题化编辑模式；在零外部依赖部署或仅允许另存的交付修订场景下，点击「编辑」进入 Veronica 原生无损 OOXML 专业编辑视图（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)，DOCX 分栏/专注纸面文档画布、PPTX 幻灯片同步编辑台、XLSX 全键盘导航与撤销栈表格编辑器），未改动 ZIP 部件按原字节直通保留，与 WOPI 共享源级写互斥锁并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重 BP03R3 扫描。
 4. **统一前端全格式专业查看器（`PreviewHost` + `ProViewers` + `FileTypeIcon`）**：
    - **PDF 连续滚动阅读器**：采用类 Chrome 连续垂直滑动交互（`IntersectionObserver` 懒预载 + 顶栏实时页码联动与输入直达 + 可折叠缩略图/大纲抽屉 + `Ctrl/Cmd` 滚轮与双指捏合缩放 + 柔和圆角与阴影）。
-   - **PPTX / DOCX / ODP / ODT**：零闪烁同文档页缓存 + 邻页预取、16:9 实景胶片缩略图、柔和圆角投影、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器，以及原生暗色侧抽屉「快速编辑」。
+   - **PPTX / DOCX / ODP / ODT**：零闪烁同文档页缓存 + 邻页预取、16:9 实景胶片缩略图、柔和圆角投影、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器，以及统一的 Office 编辑工作台。
    - **图片 / SVG**：统一采用 `ProImageViewer`（SVG 通过浏览器零脚本、零外链的 `image/svg+xml` Blob URL 渲染并支持自动沙箱回退），提供触控板/移动端双指捏合缩放、拖拽平移（带安全可视边界）、双击居中/缩放、90° 旋转、透明棋盘格、悬浮「居中复位」胶囊、全屏与键盘快捷键。
    - **音视频**：256 KiB 分块校验 + HTTP Range 断点拖动、0.5x–2x 倍速、静音/画中画、隔离 `ffprobe` 编解码与分辨率元数据展示。
    - **代码 / Markdown / JSON / YAML / CSV / TSV / HTML**：Monaco 自动换行与保存前逐行 Diff 对比、CAS 409/412 冲突对比保留草稿、Markdown 分栏预览/目录大纲与 Mermaid 流程图（支持暗/亮色同步与安全换行规范化）、JSON/YAML 交互式折叠树与路径搜索、CSV/TSV/XLSX 筛选排序与表格编辑、HTML 全屏演示模式；全站统一采用行业共识配色与符号的文件图标（`FileTypeIcon.tsx`）。

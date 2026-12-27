@@ -43,6 +43,8 @@ import time
 from typing import Any, Callable, Dict, Mapping, Optional, Protocol, Sequence, Tuple
 from urllib import parse as urlparse
 from uuid import uuid4
+
+from veronica.safe_archive import SafeXmlError, parse_xml_strict
 import xml.etree.ElementTree as ET
 
 from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
@@ -384,18 +386,17 @@ class CollaboraWopiEngineAdapter:
             if strict:
                 raise OfficeEngineError('wopi-discovery-http-error', status_code=503)
             return {}
-        xml_text = raw.decode('utf-8', errors='replace')
         actions: Dict[Tuple[str, str], str] = {}
-        if xml_text.strip().startswith('<'):
+        if raw.lstrip().startswith(b'<') or raw.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff', b'\x00\x00\xfe\xff')):
             try:
-                root = ET.fromstring(xml_text)
+                root = parse_xml_strict(raw, 'wopi-discovery', max_bytes=256 * 1024)
                 for act in root.findall('.//action'):
                     ext = (act.get('ext') or '').strip().lower()
                     name = (act.get('name') or '').strip().lower()
                     urlsrc = (act.get('urlsrc') or '').strip()
                     if ext and name and urlsrc:
                         actions[(ext, name)] = urlsrc
-            except Exception as exc:
+            except (SafeXmlError, Exception) as exc:
                 if strict:
                     raise OfficeEngineError('wopi-discovery-invalid-xml', status_code=503) from exc
         if strict and not actions:

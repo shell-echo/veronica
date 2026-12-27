@@ -19,6 +19,7 @@ from veronica.c7_blocker_verifier import (
 )
 from veronica.container_verifier import (
     validate_k8s_a3_deployment_contracts,
+    validate_k8s_preview_contracts,
     verify_a3_container_stack,
     verify_a3_multi_replica_stack,
     verify_container_stack,
@@ -357,6 +358,18 @@ def main(argv=None) -> int:
         help='Veronica repository root containing deploy/k8s/',
     )
     p_k8s.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
+
+    p_k8s_prev = sub.add_parser(
+        'verify-k8s-preview-contracts',
+        help='Validate static Kubernetes preview overlay (deploy/k8s-preview/) and companion preview Docker/Compose contracts',
+    )
+    p_k8s_prev.add_argument(
+        '--repo-root',
+        type=Path,
+        default=Path(__file__).resolve().parents[2],
+        help='Veronica repository root containing deploy/k8s/ and deploy/k8s-preview/',
+    )
+    p_k8s_prev.add_argument('--output', type=Path, default=None, help='Optional JSON report output path')
 
     p_mr = sub.add_parser(
         'verify-a3-multi-replica',
@@ -999,6 +1012,15 @@ def main(argv=None) -> int:
 
     if args.command == 'verify-k8s-contracts':
         report = validate_k8s_a3_deployment_contracts(args.repo_root)
+        encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(encoded + '\n', encoding='utf-8')
+        print(encoded)
+        return 0
+
+    if args.command == 'verify-k8s-preview-contracts':
+        report = validate_k8s_preview_contracts(args.repo_root)
         encoded = json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
         if args.output is not None:
             args.output.parent.mkdir(parents=True, exist_ok=True)

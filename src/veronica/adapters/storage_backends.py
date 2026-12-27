@@ -30,7 +30,7 @@ import time
 from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 from uuid import uuid4
-import xml.etree.ElementTree as ET
+from veronica.safe_archive import SafeXmlError, parse_xml_strict
 
 from veronica.adapters.sandbox_egress_boundary import (
     LogicalSecretRegistry,
@@ -328,7 +328,7 @@ class ObjectStorageAdapter:
                 'ok': ok,
                 'status_code': status,
                 'latency_ms': int((time.monotonic() - started) * 1000),
-                'supports_conditional_write': conn.supports_conditional_write,
+                'supports_conditional_write': (False if conn.provider == 'oss' else conn.supports_conditional_write),
                 'checked_at': time.time(),
                 'error': None if ok else f'storage-probe-http-{status}',
             }
@@ -337,7 +337,7 @@ class ObjectStorageAdapter:
                 'ok': False,
                 'status_code': None,
                 'latency_ms': int((time.monotonic() - started) * 1000),
-                'supports_conditional_write': conn.supports_conditional_write,
+                'supports_conditional_write': (False if conn.provider == 'oss' else conn.supports_conditional_write),
                 'checked_at': time.time(),
                 'error': getattr(exc, 'code', str(exc))[:120],
             }
@@ -387,9 +387,10 @@ class ObjectStorageAdapter:
         status, _, raw = self._signed_request(conn, 'GET', chosen_bucket, '', query_items=q)
         if status != 200:
             raise PermissionError(f'storage-list-failed:{status}')
-        if b'<!DOCTYPE' in raw or b'<!ENTITY' in raw:
-            raise PermissionError('storage-unsafe-xml-response')
-        root = ET.fromstring(raw.decode('utf-8-sig'))
+        try:
+            root = parse_xml_strict(raw, 's3-list-objects')
+        except SafeXmlError as exc:
+            raise PermissionError('storage-unsafe-xml-response') from exc
         entries = []
         for contents in root.findall('.//{*}Contents'):
             key = contents.findtext('{*}Key') or ''
@@ -818,6 +819,9 @@ class ObjectStorageAdapter:
     ) -> Dict[str, Any]:
         if source.kind != 'object_storage':
             raise PreviewContractError('storage-source-kind-mismatch')
+        if conn.provider == 'oss':
+            # P1-21: Fail closed for Alibaba Cloud OSS (S3 If-Match / If-None-Match semantics are not native OSS CAS).
+            raise PermissionError('storage-oss-conditional-write-unsupported')
         if create_only:
             if not conn.can_create_copy():
                 raise PermissionError('storage-connection-create-forbidden')

@@ -299,6 +299,7 @@ CREATE TABLE IF NOT EXISTS sandbox_connections (
     tenant_id TEXT NOT NULL,
     connection_id TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 1,
+    config_revision INTEGER NOT NULL DEFAULT 1,
     adapter_kind TEXT NOT NULL,
     endpoint_url TEXT NOT NULL,
     service_identity TEXT NOT NULL,
@@ -306,6 +307,8 @@ CREATE TABLE IF NOT EXISTS sandbox_connections (
     egress_scope TEXT NOT NULL,
     guarantee_tier TEXT NOT NULL,
     endpoint_fencing_proven INTEGER NOT NULL DEFAULT 0,
+    formal_admitted INTEGER NOT NULL DEFAULT 0,
+    tenant_explicit_grant INTEGER NOT NULL DEFAULT 0,
     approved_profiles_json TEXT NOT NULL,
     state TEXT NOT NULL,
     health_status TEXT NOT NULL DEFAULT 'unknown',
@@ -416,6 +419,7 @@ CREATE TABLE IF NOT EXISTS sandbox_connections (
     tenant_id TEXT NOT NULL,
     connection_id TEXT NOT NULL,
     version BIGINT NOT NULL DEFAULT 1,
+    config_revision BIGINT NOT NULL DEFAULT 1,
     adapter_kind TEXT NOT NULL,
     endpoint_url TEXT NOT NULL,
     service_identity TEXT NOT NULL,
@@ -423,6 +427,8 @@ CREATE TABLE IF NOT EXISTS sandbox_connections (
     egress_scope TEXT NOT NULL,
     guarantee_tier TEXT NOT NULL,
     endpoint_fencing_proven BOOLEAN NOT NULL DEFAULT FALSE,
+    formal_admitted BOOLEAN NOT NULL DEFAULT FALSE,
+    tenant_explicit_grant BOOLEAN NOT NULL DEFAULT FALSE,
     approved_profiles_json JSONB NOT NULL,
     state TEXT NOT NULL,
     health_status TEXT NOT NULL DEFAULT 'unknown',
@@ -432,6 +438,10 @@ CREATE TABLE IF NOT EXISTS sandbox_connections (
     updated_at DOUBLE PRECISION NOT NULL,
     PRIMARY KEY (tenant_id, connection_id)
 );
+
+ALTER TABLE sandbox_connections ADD COLUMN IF NOT EXISTS config_revision BIGINT NOT NULL DEFAULT 1;
+ALTER TABLE sandbox_connections ADD COLUMN IF NOT EXISTS formal_admitted BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE sandbox_connections ADD COLUMN IF NOT EXISTS tenant_explicit_grant BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS sandbox_bindings (
     tenant_id TEXT NOT NULL,
@@ -547,10 +557,13 @@ def _row_to_interaction_policy(row: Mapping[str, Any]) -> Dict[str, Any]:
 def _row_to_connection(row: Mapping[str, Any]) -> Dict[str, Any]:
     raw_profiles = row['approved_profiles_json']
     profiles = json.loads(raw_profiles) if isinstance(raw_profiles, str) else list(raw_profiles)
+    row_keys = set(row.keys())
+    cfg_rev = int(row['config_revision']) if 'config_revision' in row_keys and row['config_revision'] is not None else int(row['version'])
     return {
         'tenant_id': str(row['tenant_id']),
         'connection_id': str(row['connection_id']),
         'version': int(row['version']),
+        'config_revision': cfg_rev,
         'adapter_kind': str(row['adapter_kind']),
         'endpoint_url': str(row['endpoint_url']),
         'service_identity': str(row['service_identity']),
@@ -558,6 +571,8 @@ def _row_to_connection(row: Mapping[str, Any]) -> Dict[str, Any]:
         'egress_scope': str(row['egress_scope']),
         'guarantee_tier': str(row['guarantee_tier']),
         'endpoint_fencing_proven': bool(row['endpoint_fencing_proven']),
+        'formal_admitted': bool(row['formal_admitted']) if 'formal_admitted' in row_keys else False,
+        'tenant_explicit_grant': bool(row['tenant_explicit_grant']) if 'tenant_explicit_grant' in row_keys else False,
         'approved_profiles': list(profiles),
         'state': str(row['state']),
         'health_status': str(row['health_status']),
@@ -669,6 +684,14 @@ class SqliteSandboxStateStore:
             self._conn.execute('PRAGMA secure_delete = ON')
             self._conn.execute('PRAGMA busy_timeout = 5000')
             self._conn.executescript(_SQLITE_SCHEMA)
+            cols = {str(r['name']) for r in self._conn.execute('PRAGMA table_info(sandbox_connections)').fetchall()}
+            if 'config_revision' not in cols:
+                self._conn.execute('ALTER TABLE sandbox_connections ADD COLUMN config_revision INTEGER NOT NULL DEFAULT 1')
+                self._conn.execute('UPDATE sandbox_connections SET config_revision = version')
+            if 'formal_admitted' not in cols:
+                self._conn.execute('ALTER TABLE sandbox_connections ADD COLUMN formal_admitted INTEGER NOT NULL DEFAULT 0')
+            if 'tenant_explicit_grant' not in cols:
+                self._conn.execute('ALTER TABLE sandbox_connections ADD COLUMN tenant_explicit_grant INTEGER NOT NULL DEFAULT 0')
 
     @contextlib.contextmanager
     def _write_tx(self) -> Iterator[None]:
@@ -736,11 +759,12 @@ class SqliteSandboxStateStore:
                 self._conn.execute(
                     """
                     INSERT INTO sandbox_connections (
-                        tenant_id, connection_id, version, adapter_kind, endpoint_url,
+                        tenant_id, connection_id, version, config_revision, adapter_kind, endpoint_url,
                         service_identity, logical_secret_id, egress_scope, guarantee_tier,
-                        endpoint_fencing_proven, approved_profiles_json, state,
+                        endpoint_fencing_proven, formal_admitted, tenant_explicit_grant,
+                        approved_profiles_json, state,
                         health_status, health_checked_at, health_error, created_at, updated_at
-                    ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 'unknown', NULL, '', ?, ?)
+                    ) VALUES (?, ?, 1, 1, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'draft', 'unknown', NULL, '', ?, ?)
                     """,
                     (
                         tenant_id, connection_id, adapter_kind, endpoint_url,
@@ -757,11 +781,12 @@ class SqliteSandboxStateStore:
                     )
                 if str(existing['state']) == 'archived':
                     raise SandboxStateConflictError('sandbox-connection-archived')
-                # P1-04: Modifying connection configuration resets qualification state & health snapshot!
+                # P1-04 & P1-06: Modifying connection configuration increments config_revision and resets admission/health!
                 cur = self._conn.execute(
                     """
                     UPDATE sandbox_connections
                     SET version = version + 1,
+                        config_revision = config_revision + 1,
                         adapter_kind = ?,
                         endpoint_url = ?,
                         service_identity = ?,
@@ -769,6 +794,8 @@ class SqliteSandboxStateStore:
                         egress_scope = ?,
                         guarantee_tier = ?,
                         endpoint_fencing_proven = ?,
+                        formal_admitted = 0,
+                        tenant_explicit_grant = 0,
                         approved_profiles_json = ?,
                         state = 'draft',
                         health_status = 'unknown',
@@ -804,6 +831,10 @@ class SqliteSandboxStateStore:
     ) -> Dict[str, Any]:
         if new_state not in VALID_CONNECTION_STATES:
             raise ValueError(f'sandbox-invalid-connection-state:{new_state}')
+        if type(formal_admitted) is not bool:
+            raise ValueError('sandbox-connection-invalid-formal-admitted')
+        if type(tenant_explicit_grant) is not bool:
+            raise ValueError('sandbox-connection-invalid-tenant-explicit-grant')
         with self._write_tx():
             row = self._conn.execute(
                 'SELECT * FROM sandbox_connections WHERE tenant_id = ? AND connection_id = ?',
@@ -821,6 +852,8 @@ class SqliteSandboxStateStore:
                 raise SandboxStateConflictError(
                     'sandbox-connection-illegal-transition', f'{cur_state}->{new_state}'
                 )
+            next_formal = int(row['formal_admitted'])
+            next_grant = int(row['tenant_explicit_grant'])
             if new_state == 'active':
                 admission = evaluate_sandbox_admission(
                     guarantee_tier=str(row['guarantee_tier']),
@@ -831,14 +864,19 @@ class SqliteSandboxStateStore:
                 )
                 if not admission.business_execution_allowed:
                     raise PermissionError(f'sandbox-connection-admission-denied:{admission.reason}')
+                next_formal = 1 if formal_admitted else 0
+                next_grant = 1 if tenant_explicit_grant else 0
+            elif new_state in ('draft', 'archived'):
+                next_formal = 0
+                next_grant = 0
             now = time.time()
             cur = self._conn.execute(
                 """
                 UPDATE sandbox_connections
-                SET state = ?, version = version + 1, updated_at = ?
+                SET state = ?, version = version + 1, formal_admitted = ?, tenant_explicit_grant = ?, updated_at = ?
                 WHERE tenant_id = ? AND connection_id = ? AND version = ?
                 """,
-                (new_state, now, tenant_id, connection_id, cur_ver),
+                (new_state, next_formal, next_grant, now, tenant_id, connection_id, cur_ver),
             )
             if cur.rowcount != 1:
                 raise SandboxStateConflictError('sandbox-connection-version-mismatch')
@@ -1658,11 +1696,12 @@ class PostgresSandboxStateStore:
                         row = await self._conn.fetchrow(
                             """
                             INSERT INTO sandbox_connections (
-                                tenant_id, connection_id, version, adapter_kind, endpoint_url,
+                                tenant_id, connection_id, version, config_revision, adapter_kind, endpoint_url,
                                 service_identity, logical_secret_id, egress_scope, guarantee_tier,
-                                endpoint_fencing_proven, approved_profiles_json, state,
+                                endpoint_fencing_proven, formal_admitted, tenant_explicit_grant,
+                                approved_profiles_json, state,
                                 health_status, health_checked_at, health_error, created_at, updated_at
-                            ) VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, 'draft', 'unknown', NULL, '', $11, $11)
+                            ) VALUES ($1, $2, 1, 1, $3, $4, $5, $6, $7, $8, $9, FALSE, FALSE, $10::jsonb, 'draft', 'unknown', NULL, '', $11, $11)
                             RETURNING *
                             """,
                             tenant_id, connection_id, adapter_kind, endpoint_url, service_identity,
@@ -1678,9 +1717,11 @@ class PostgresSandboxStateStore:
                     row = await self._conn.fetchrow(
                         """
                         UPDATE sandbox_connections
-                        SET version = version + 1, adapter_kind = $1, endpoint_url = $2,
+                        SET version = version + 1, config_revision = config_revision + 1,
+                            adapter_kind = $1, endpoint_url = $2,
                             service_identity = $3, logical_secret_id = $4, egress_scope = $5,
                             guarantee_tier = $6, endpoint_fencing_proven = $7,
+                            formal_admitted = FALSE, tenant_explicit_grant = FALSE,
                             approved_profiles_json = $8::jsonb,
                             state = 'draft', health_status = 'unknown', health_checked_at = NULL,
                             health_error = '', updated_at = $9
@@ -1709,6 +1750,10 @@ class PostgresSandboxStateStore:
     ) -> Dict[str, Any]:
         if new_state not in VALID_CONNECTION_STATES:
             raise ValueError(f'sandbox-invalid-connection-state:{new_state}')
+        if type(formal_admitted) is not bool:
+            raise ValueError('sandbox-connection-invalid-formal-admitted')
+        if type(tenant_explicit_grant) is not bool:
+            raise ValueError('sandbox-connection-invalid-tenant-explicit-grant')
         now = time.time()
 
         async def _op() -> Dict[str, Any]:
@@ -1726,6 +1771,8 @@ class PostgresSandboxStateStore:
                     cur_state = str(row['state'])
                     if new_state not in _VALID_CONN_TRANSITIONS.get(cur_state, frozenset()):
                         raise SandboxStateConflictError('sandbox-connection-illegal-transition')
+                    next_formal = bool(row['formal_admitted'])
+                    next_grant = bool(row['tenant_explicit_grant'])
                     if new_state == 'active':
                         admission = evaluate_sandbox_admission(
                             guarantee_tier=str(row['guarantee_tier']),
@@ -1736,14 +1783,20 @@ class PostgresSandboxStateStore:
                         )
                         if not admission.business_execution_allowed:
                             raise PermissionError(f'sandbox-connection-admission-denied:{admission.reason}')
+                        next_formal = bool(formal_admitted)
+                        next_grant = bool(tenant_explicit_grant)
+                    elif new_state in ('draft', 'archived'):
+                        next_formal = False
+                        next_grant = False
                     updated = await self._conn.fetchrow(
                         """
                         UPDATE sandbox_connections
-                        SET state = $1, version = version + 1, updated_at = $2
-                        WHERE tenant_id = $3 AND connection_id = $4 AND version = $5
+                        SET state = $1, version = version + 1, formal_admitted = $2,
+                            tenant_explicit_grant = $3, updated_at = $4
+                        WHERE tenant_id = $5 AND connection_id = $6 AND version = $7
                         RETURNING *
                         """,
-                        new_state, now, tenant_id, connection_id, cur_ver,
+                        new_state, next_formal, next_grant, now, tenant_id, connection_id, cur_ver,
                     )
                     if updated is None:
                         raise SandboxStateConflictError('sandbox-connection-version-mismatch')

@@ -22,6 +22,7 @@ Design invariants:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 import hashlib
 import io
 import math
@@ -29,6 +30,15 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 import xml.etree.ElementTree as ET
 import zipfile
+
+from veronica.safe_archive import (
+    ArchiveLimits,
+    SafeArchiveError,
+    SafeXmlError,
+    SafeZipArchive,
+    decode_xml_bytes_strict,
+    parse_xml_strict,
+)
 
 
 # ── Namespaces & Constants ───────────────────────────────────────────────────
@@ -43,6 +53,11 @@ NS_CONTENT_TYPES = 'http://schemas.openxmlformats.org/package/2006/content-types
 NS_XML = 'http://www.w3.org/XML/1998/namespace'
 
 _CELL_REF_RE = re.compile(r'^([A-Z]{1,3})([1-9][0-9]{0,6})$')
+_OOXML_INT_LITERAL_RE = re.compile(r'^-?(?:0|[1-9][0-9]*)$')
+_OOXML_NUMBER_LITERAL_RE = re.compile(r'^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?$')
+_OOXML_NUMBER_MAX_LEN = 64
+_OOXML_NUMBER_MAX_ABS_EXP = 308
+_OOXML_NON_FINITE_TOKENS = frozenset({'nan', '+nan', '-nan', 'inf', '+inf', '-inf', 'infinity', '+infinity', '-infinity'})
 _XML_DANGEROUS_RE = re.compile(rb'<!(?:DOCTYPE|ENTITY)\b', re.IGNORECASE)
 _XMLNS_DECL_RE = re.compile(rb'\bxmlns(?::([A-Za-z_][\w.\-]*))?\s*=\s*(["\'])([^"\']+)\2')
 
@@ -155,43 +170,50 @@ def _read_and_validate_zip(
         raise OfficePatchError('office-patch-source-size-invalid')
     if not source_bytes.startswith(b'PK\x03\x04'):
         raise OfficePatchError('office-patch-not-ooxml-zip')
-    try:
-        zf = zipfile.ZipFile(io.BytesIO(source_bytes), 'r')
-    except zipfile.BadZipFile as exc:
-        raise OfficePatchError('office-patch-corrupt-zip') from exc
 
+    arch_limits = ArchiveLimits(
+        max_archive_bytes=limits.max_source_bytes,
+        max_members=limits.max_zip_entries,
+        max_total_uncompressed_bytes=limits.max_total_uncompressed,
+        max_member_uncompressed_bytes=limits.max_total_uncompressed,
+        max_compression_ratio=limits.max_compression_ratio,
+    )
     entries: List[Tuple[zipfile.ZipInfo, bytes]] = []
     by_name: Dict[str, bytes] = {}
-    total_uncompressed = 0
-    with zf:
-        infos = zf.infolist()
-        if len(infos) > limits.max_zip_entries:
-            raise OfficePatchError('office-patch-too-many-zip-entries')
-        for info in infos:
-            name = info.filename
-            if not name or name.startswith('/') or '\\' in name or '..' in name.split('/'):
-                raise OfficePatchError('office-patch-unsafe-zip-path', name)
-            if name in by_name:
-                raise OfficePatchError('office-patch-duplicate-zip-entry', name)
-            if info.flag_bits & 0x1:
-                raise OfficePatchError('office-patch-encrypted-package-forbidden', status_code=403)
-            low = name.lower()
-            if low.startswith('_xmlsignatures/') or '/_xmlsignatures/' in low:
-                raise OfficePatchError('office-patch-signed-package-readonly', status_code=403)
-            if 'vbaproject' in low or '/activex/' in low or low.endswith('.vba'):
-                raise OfficePatchError('office-patch-macro-package-forbidden', status_code=403)
-            if info.file_size > limits.max_total_uncompressed:
-                raise OfficePatchError('office-patch-zip-entry-too-large', name)
-            data = zf.read(info)
-            total_uncompressed += len(data)
-            if total_uncompressed > limits.max_total_uncompressed:
-                raise OfficePatchError('office-patch-zip-bomb-uncompressed-limit')
-            if info.compress_size > 0 and (len(data) / float(info.compress_size)) > limits.max_compression_ratio:
-                raise OfficePatchError('office-patch-zip-bomb-ratio-limit')
-            if low.endswith(('.xml', '.rels')) and _XML_DANGEROUS_RE.search(data):
-                raise OfficePatchError('office-patch-xxe-doctype-forbidden', name, status_code=403)
-            entries.append((info, data))
-            by_name[name] = data
+    try:
+        with SafeZipArchive(source_bytes, limits=arch_limits) as zf:
+            for info in zf.infolist():
+                name = info.filename
+                low = name.lower()
+                if low.startswith('_xmlsignatures/') or '/_xmlsignatures/' in low:
+                    raise OfficePatchError('office-patch-signed-package-readonly', status_code=403)
+                if 'vbaproject' in low or '/activex/' in low or low.endswith('.vba'):
+                    raise OfficePatchError('office-patch-macro-package-forbidden', status_code=403)
+                data = zf.read_member(info)
+                if low.endswith(('.xml', '.rels')):
+                    try:
+                        decode_xml_bytes_strict(data, name)
+                    except SafeXmlError as xexc:
+                        if xexc.code == 'xml-doctype-or-entity-forbidden':
+                            raise OfficePatchError('office-patch-xxe-doctype-forbidden', name, status_code=403) from xexc
+                        raise OfficePatchError('office-patch-invalid-xml', f'{name}: {xexc.code}') from xexc
+                entries.append((info, data))
+                by_name[name] = data
+    except OfficePatchError:
+        raise
+    except SafeArchiveError as exc:
+        code_map = {
+            'archive-member-limit-exceeded': ('office-patch-too-many-zip-entries', 400),
+            'archive-unsafe-path': ('office-patch-unsafe-zip-path', 400),
+            'archive-duplicate-member': ('office-patch-duplicate-zip-entry', 400),
+            'archive-encrypted-rejected': ('office-patch-encrypted-package-forbidden', 403),
+            'archive-uncompressed-limit-exceeded': ('office-patch-zip-bomb-uncompressed-limit', 400),
+            'archive-member-uncompressed-limit-exceeded': ('office-patch-zip-entry-too-large', 400),
+            'archive-compression-ratio-bomb': ('office-patch-zip-bomb-ratio-limit', 400),
+            'archive-overlapping-entries-forbidden': ('office-patch-zip-bomb-uncompressed-limit', 400),
+        }
+        mapped, st = code_map.get(exc.code, ('office-patch-corrupt-zip', 400))
+        raise OfficePatchError(mapped, exc.detail or exc.code, status_code=st) from exc
 
     if '[Content_Types].xml' not in by_name or '_rels/.rels' not in by_name:
         raise OfficePatchError('office-patch-invalid-opc-package')
@@ -199,11 +221,11 @@ def _read_and_validate_zip(
 
 
 def _parse_xml_strict(raw: bytes, part_name: str) -> ET.Element:
-    if _XML_DANGEROUS_RE.search(raw):
-        raise OfficePatchError('office-patch-xxe-doctype-forbidden', part_name, status_code=403)
     try:
-        return ET.fromstring(raw)
-    except ET.ParseError as exc:
+        return parse_xml_strict(raw, part_name)
+    except SafeXmlError as exc:
+        if exc.code == 'xml-doctype-or-entity-forbidden':
+            raise OfficePatchError('office-patch-xxe-doctype-forbidden', part_name, status_code=403) from exc
         raise OfficePatchError('office-patch-invalid-xml', f'{part_name}: {exc}') from exc
 
 
@@ -542,11 +564,14 @@ def _inspect_xlsx_cell(
             'readonly_reason': None,
             'expected_sha256': _text_sha256('empty|'),
         }
-    try:
-        num = float(raw_num)
-        num_val: Any = int(num) if num.is_integer() and '.' not in raw_num and 'e' not in raw_num.lower() else num
-    except ValueError:
-        num_val = raw_num
+    if _OOXML_INT_LITERAL_RE.fullmatch(raw_num) and len(raw_num) <= _OOXML_NUMBER_MAX_LEN:
+        num_val: Any = int(raw_num)
+    else:
+        try:
+            num = float(raw_num)
+            num_val = num if math.isfinite(num) else raw_num
+        except ValueError:
+            num_val = raw_num
     return {
         'cell_ref': ref,
         'row': row_n,
@@ -621,6 +646,47 @@ def _extract_xlsx_edit_model(by_name: Mapping[str, bytes], limits: OfficePatchLi
     }
 
 
+def _normalize_ooxml_number_literal(raw_val: Any) -> str:
+    """Validate and serialize an OOXML `<v>` numeric literal without float truncation or invalid syntax."""
+    if isinstance(raw_val, bool):
+        raise OfficePatchError('office-patch-number-invalid')
+    if isinstance(raw_val, int):
+        num_str = str(raw_val)
+        if len(num_str) > _OOXML_NUMBER_MAX_LEN:
+            raise OfficePatchError('office-patch-number-invalid')
+        return num_str
+    if isinstance(raw_val, float):
+        if not math.isfinite(raw_val):
+            raise OfficePatchError('office-patch-number-non-finite')
+        num_str = repr(raw_val)
+        if len(num_str) > _OOXML_NUMBER_MAX_LEN or _OOXML_NUMBER_LITERAL_RE.fullmatch(num_str) is None:
+            raise OfficePatchError('office-patch-number-invalid')
+        return num_str
+    if isinstance(raw_val, str):
+        s = raw_val.strip()
+        if not s or len(s) > _OOXML_NUMBER_MAX_LEN:
+            raise OfficePatchError('office-patch-number-invalid')
+        if s.lower() in _OOXML_NON_FINITE_TOKENS:
+            raise OfficePatchError('office-patch-number-non-finite')
+        if _OOXML_NUMBER_LITERAL_RE.fullmatch(s) is None:
+            raise OfficePatchError('office-patch-number-invalid')
+        try:
+            dec = Decimal(s)
+        except InvalidOperation as exc:
+            raise OfficePatchError('office-patch-number-invalid') from exc
+        if not dec.is_finite():
+            raise OfficePatchError('office-patch-number-non-finite')
+        if dec != 0 and abs(dec.adjusted()) > _OOXML_NUMBER_MAX_ABS_EXP:
+            raise OfficePatchError('office-patch-number-non-finite')
+        try:
+            if not math.isfinite(float(dec)):
+                raise OfficePatchError('office-patch-number-non-finite')
+        except OverflowError as exc:
+            raise OfficePatchError('office-patch-number-non-finite') from exc
+        return s
+    raise OfficePatchError('office-patch-number-invalid')
+
+
 def _apply_xlsx_ops(
     by_name: Mapping[str, bytes],
     operations: Sequence[Mapping[str, Any]],
@@ -659,19 +725,7 @@ def _apply_xlsx_ops(
             if len(raw_val) > limits.max_text_chars:
                 raise OfficePatchError('office-patch-text-too-long')
         elif val_type == 'number':
-            if isinstance(raw_val, bool):
-                raise OfficePatchError('office-patch-number-invalid')
-            try:
-                num = float(raw_val)  # type: ignore[arg-type]
-            except (TypeError, ValueError) as exc:
-                raise OfficePatchError('office-patch-number-invalid') from exc
-            if not math.isfinite(num):
-                raise OfficePatchError('office-patch-number-non-finite')
-            num_str = str(int(num)) if isinstance(raw_val, int) else str(raw_val).strip()
-            try:
-                float(num_str)
-            except ValueError:
-                num_str = repr(num)
+            num_str = _normalize_ooxml_number_literal(raw_val)
         elif val_type == 'boolean':
             if isinstance(raw_val, bool):
                 bool_val = raw_val

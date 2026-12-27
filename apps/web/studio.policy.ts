@@ -145,9 +145,30 @@ export function findGatedToolsForTenantRoute(
   body: unknown,
   gatedTools: readonly string[] = DEFAULT_HITL_APPROVAL_TOOLS,
 ): string[] {
-  if (method.toUpperCase() !== 'POST') return [];
+  const upperMethod = method.toUpperCase();
+  if (upperMethod !== 'POST' && upperMethod !== 'PATCH') return [];
   const gatedSet = new Set(gatedTools);
   if (gatedSet.size === 0) return [];
+
+  // Direct computer live connection mode switch: POST/PATCH /agent/sessions/{sid}/computer/connections/{cid}/mode
+  if (
+    segments.length === 7 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'computer' &&
+    segments[4] === 'connections' &&
+    segments[6] === 'mode' &&
+    body &&
+    typeof body === 'object' &&
+    !Array.isArray(body) &&
+    ((body as Record<string, unknown>).access_mode === 'control' ||
+      (body as Record<string, unknown>).takeover === true)
+  ) {
+    const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
+    return matched ? [matched] : [];
+  }
+
+  if (upperMethod !== 'POST') return [];
 
   // Direct B08 module invocation: /modules/{module_dir}/invoke
   if (segments.length === 3 && segments[0] === 'modules' && segments[2] === 'invoke') {
@@ -202,7 +223,7 @@ export function findGatedToolsForTenantRoute(
     return matched ? [matched] : [];
   }
 
-  // Direct computer live takeover: /agent/sessions/{sid}/computer/connections (access_mode === 'control')
+  // Direct computer live takeover: /agent/sessions/{sid}/computer/connections (access_mode === 'control' or takeover === true)
   if (
     segments.length === 5 &&
     segments[0] === 'agent' &&
@@ -212,7 +233,21 @@ export function findGatedToolsForTenantRoute(
     body &&
     typeof body === 'object' &&
     !Array.isArray(body) &&
-    (body as Record<string, unknown>).access_mode === 'control'
+    ((body as Record<string, unknown>).access_mode === 'control' ||
+      (body as Record<string, unknown>).takeover === true)
+  ) {
+    const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
+    return matched ? [matched] : [];
+  }
+
+  // Direct computer control lease acquisition: POST /agent/sessions/{sid}/computer/control
+  // Note: 30s renewal (`.../computer/control/{lid}/renew`, length 7) is intentionally NOT gated here.
+  if (
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'computer' &&
+    segments[4] === 'control'
   ) {
     const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
     return matched ? [matched] : [];

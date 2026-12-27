@@ -53,8 +53,16 @@ CONTAINER_STACK_FORMAT = 'veronica-ap00-container-stack-v1'
 MULTITENANT_CONTAINER_FORMAT = 'veronica-ap00-multitenant-container-v1'
 A3_CONTAINER_STACK_FORMAT = 'veronica-ap00-a3-container-stack-v1'
 K8S_A3_CONTRACTS_FORMAT = 'veronica-ap00-k8s-a3-contracts-v1'
+K8S_PREVIEW_CONTRACTS_FORMAT = 'veronica-ap00-k8s-preview-contracts-v1'
 A3_MULTI_REPLICA_FORMAT = 'veronica-ap00-a3-multi-replica-v1'
 BLUEPRINT_REVISION = 'veronica-blueprint-kernel-v1-revision-0036'
+_K8S_PREVIEW_REQUIRED_FILES = (
+    'README.md',
+    'kustomization.yaml',
+    'preview-stack.yaml',
+    'render_preview_manifests.py',
+    'veronica-a3-preview-patch.yaml',
+)
 _K8S_INLINE_PG_CREDS_RE = re.compile(r'postgres(?:ql)?://[^\s"\']*@', re.IGNORECASE)
 _K8S_SECRET_KIND_RE = re.compile(r'''(?m)^\s*kind:\s*["']?Secret["']?(?:\s+#.*)?\s*$''')
 _K8S_PRIVATE_KEY_RE = re.compile(r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----')
@@ -2362,6 +2370,182 @@ def validate_k8s_a3_deployment_contracts(repo_root: Path) -> dict:
     return {
         **body,
         'k8s_a3_contracts_digest': _canonical_digest(body),
+    }
+
+
+def validate_k8s_preview_contracts(repo_root: Path) -> dict:
+    """Fail-closed static verification of Kubernetes preview overlay (`deploy/k8s-preview/`) and preview Dockerfiles."""
+    root = Path(repo_root).resolve()
+    core_k8s = validate_k8s_a3_deployment_contracts(root)
+
+    deploy_dir = root / 'deploy'
+    if deploy_dir.is_symlink():
+        raise ValueError('k8s-preview-contracts-symlink-rejected:deploy')
+    preview_dir = deploy_dir / 'k8s-preview'
+    if preview_dir.is_symlink():
+        raise ValueError('k8s-preview-contracts-symlink-rejected:k8s-preview')
+    if not preview_dir.is_dir():
+        raise ValueError('k8s-preview-contracts-dir-missing')
+
+    allowed_names = set(_K8S_PREVIEW_REQUIRED_FILES)
+    for entry in sorted(preview_dir.iterdir()):
+        if entry.name not in allowed_names:
+            raise ValueError(f'k8s-preview-contracts-unexpected-entry:{entry.name}')
+
+    texts: dict = {}
+    manifest_digests: dict = {}
+    for filename in _K8S_PREVIEW_REQUIRED_FILES:
+        fpath = preview_dir / filename
+        if fpath.is_symlink():
+            raise ValueError(f'k8s-preview-contracts-symlink-rejected:{filename}')
+        if not fpath.is_file():
+            raise ValueError(f'k8s-preview-contracts-missing-file:{filename}')
+        raw = fpath.read_bytes()
+        text = raw.decode('utf-8')
+        if _K8S_PRIVATE_KEY_RE.search(text) is not None:
+            raise ValueError(f'k8s-preview-contracts-private-key-forbidden:{filename}')
+        if filename.endswith('.yaml'):
+            if _K8S_INLINE_PG_CREDS_RE.search(text) is not None:
+                raise ValueError(f'k8s-preview-contracts-inline-postgres-creds-forbidden:{filename}')
+            if _K8S_SECRET_KIND_RE.search(text) is not None:
+                raise ValueError(f'k8s-preview-contracts-committed-secret-forbidden:{filename}')
+        texts[filename] = text
+        manifest_digests[filename] = 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+    stack = texts['preview-stack.yaml']
+    patch = texts['veronica-a3-preview-patch.yaml']
+    kustom = texts['kustomization.yaml']
+
+    for forbidden, code in (
+        ('veronica-control', 'k8s-preview-legacy-control-label-forbidden'),
+        ('/opt/veronica-a3-venv/bin/python', 'k8s-preview-worker-invalid-venv-command'),
+        (':latest', 'k8s-preview-unpinned-latest-image-forbidden'),
+    ):
+        if forbidden in stack or forbidden in patch:
+            raise ValueError(code)
+
+    for token in (
+        'kind: PersistentVolumeClaim',
+        'name: veronica-shared-preview-pvc',
+        'ReadWriteMany',
+        'name: veronica-cookieless-frame',
+        'name: veronica-cookieless-frame-pdb',
+        'name: veronica-preview-worker',
+        'name: veronica-preview-worker-pdb',
+        'name: veronica-preview-worker-headless',
+        'clusterIP: None',
+        'runAsUser: 10002',
+        'command: ["python", "-B", "-m", "veronica.preview_worker_service"]',
+        'name: veronica-office-engine',
+        'name: veronica-office-engine-pdb',
+        'value: "http://veronica-a3:80"',
+        'name: veronica-a3-preview-egress',
+        'port: 8091',
+        'port: 9980',
+        'port: 8080',
+        'app.kubernetes.io/name: veronica-a3',
+    ):
+        if token not in stack:
+            raise ValueError(f'k8s-preview-stack-missing:{token}')
+
+    if stack.count('livenessProbe:') < 3:
+        raise ValueError('k8s-preview-stack-missing-liveness-probes')
+    if stack.count('readinessProbe:') < 3:
+        raise ValueError('k8s-preview-stack-missing-readiness-probes')
+    if stack.count('kind: PodDisruptionBudget') < 3:
+        raise ValueError('k8s-preview-stack-missing-pdbs')
+    if stack.count('runAsNonRoot: true') < 3:
+        raise ValueError('k8s-preview-stack-missing-run-as-non-root')
+    if stack.count('allowPrivilegeEscalation: false') < 3:
+        raise ValueError('k8s-preview-stack-missing-no-privilege-escalation')
+    if stack.count('app.kubernetes.io/name: veronica-a3') < 4:
+        raise ValueError('k8s-preview-stack-control-selector-incomplete')
+
+    for token in (
+        'name: veronica-a3',
+        'fsGroup: 10001',
+        'VERONICA_SHARED_PREVIEW_DIR',
+        '/mnt/shared-preview',
+        'VERONICA_WOPI_HOST_BASE_URL',
+        'http://veronica-a3:80',
+        'VERONICA_PREVIEW_WORKER_MODE',
+        'VERONICA_PREVIEW_REQUIRE_SHARED_PG',
+        'VERONICA_PREVIEW_USE_AESGCM',
+        'mountPath: /tmp',
+        'claimName: veronica-shared-preview-pvc',
+    ):
+        if token not in patch:
+            raise ValueError(f'k8s-preview-patch-missing:{token}')
+
+    for token in (
+        '../k8s/deployment.yaml',
+        '../k8s/service.yaml',
+        '../k8s/pdb.yaml',
+        '../k8s/networkpolicy.yaml',
+        'preview-stack.yaml',
+        'veronica-a3-preview-patch.yaml',
+    ):
+        if token not in kustom:
+            raise ValueError(f'k8s-preview-kustomization-missing:{token}')
+
+    # Verify companion preview Dockerfiles & Compose hardening
+    df_ctrl = root / 'deploy' / 'docker' / 'Dockerfile.preview-control'
+    df_frame = root / 'deploy' / 'docker' / 'Dockerfile.cookieless-frame'
+    comp_prod = root / 'deploy' / 'compose' / 'preview-production.yaml'
+    comp_oo = root / 'deploy' / 'compose' / 'preview-production.onlyoffice.yaml'
+    web_df = root / 'apps' / 'web' / 'Dockerfile'
+    for p, err in (
+        (df_ctrl, 'k8s-preview-missing-dockerfile-preview-control'),
+        (df_frame, 'k8s-preview-missing-dockerfile-cookieless-frame'),
+        (comp_prod, 'k8s-preview-missing-compose-preview-production'),
+        (comp_oo, 'k8s-preview-missing-compose-onlyoffice-override'),
+        (web_df, 'k8s-preview-missing-web-dockerfile'),
+    ):
+        if p.is_symlink() or not p.is_file():
+            raise ValueError(err)
+
+    df_ctrl_text = df_ctrl.read_text(encoding='utf-8')
+    for token in ('ARG BASE_IMAGE', '/mnt/shared-preview', '10001:10001', 'USER veronica'):
+        if token not in df_ctrl_text:
+            raise ValueError(f'k8s-preview-dockerfile-control-missing:{token}')
+
+    df_frame_text = df_frame.read_text(encoding='utf-8')
+    for token in ('preview-server.ts', 'USER 65532:65532', 'ENTRYPOINT ["node", "/srv/frame/preview-server.ts"]'):
+        if token not in df_frame_text:
+            raise ValueError(f'k8s-preview-dockerfile-frame-missing:{token}')
+
+    comp_prod_text = comp_prod.read_text(encoding='utf-8')
+    if 'ONLYOFFICE_JWT_SECRET:-' in comp_prod_text:
+        raise ValueError('k8s-preview-compose-empty-onlyoffice-jwt-forbidden')
+    if 'preview-server.ts:/srv/frame/preview-server.ts' in comp_prod_text:
+        raise ValueError('k8s-preview-compose-single-file-frame-bindmount-forbidden')
+    for token in ('deploy/docker/Dockerfile.preview-control', 'deploy/docker/Dockerfile.cookieless-frame'):
+        if token not in comp_prod_text:
+            raise ValueError(f'k8s-preview-compose-prod-missing:{token}')
+
+    comp_oo_text = comp_oo.read_text(encoding='utf-8')
+    if '${ONLYOFFICE_JWT_SECRET:?' not in comp_oo_text:
+        raise ValueError('k8s-preview-compose-onlyoffice-jwt-required-missing')
+
+    web_df_text = web_df.read_text(encoding='utf-8')
+    if 'COPY --from=builder --chown=studio:studio /app/public ./public' not in web_df_text:
+        raise ValueError('k8s-preview-web-dockerfile-missing-public-copy')
+
+    body = {
+        'format': K8S_PREVIEW_CONTRACTS_FORMAT,
+        'blueprint_revision': BLUEPRINT_REVISION,
+        'verified': True,
+        'core_k8s_a3_contracts_digest': core_k8s['k8s_a3_contracts_digest'],
+        'file_count': len(_K8S_PREVIEW_REQUIRED_FILES),
+        'preview_workloads_verified': 3,
+        'worker_headless_service_verified': True,
+        'shared_rwx_pvc_verified': True,
+        'manifest_digests': manifest_digests,
+        'maturity': _honest_maturity(),
+    }
+    return {
+        **body,
+        'k8s_preview_contracts_digest': _canonical_digest(body),
     }
 
 

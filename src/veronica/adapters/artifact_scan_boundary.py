@@ -9,7 +9,15 @@ import time
 import xml.etree.ElementTree as ET
 import posixpath
 import zlib
-from zipfile import ZipFile, BadZipFile
+from zipfile import BadZipFile
+from veronica.safe_archive import (
+    ArchiveLimits,
+    SafeArchiveError,
+    SafeXmlError,
+    SafeZipArchive,
+    decode_xml_bytes_strict,
+    parse_xml_strict,
+)
 
 
 @dataclass(frozen=True)
@@ -26,7 +34,7 @@ class Observation:
     complete: bool
 
 
-RULES = 'local-static-inspection-1'
+RULES = 'local-static-inspection-2'
 DENY = re.compile(rb'EICAR-STANDARD-ANTIVIRUS-TEST-FILE|-----BEGIN [A-Z ]*PRIVATE KEY-----|'
                   rb'<!(?:ENTITY|DOCTYPE\s+[^>]*SYSTEM)|TargetMode\s*=\s*["\x27]External|'
                   rb'vbaProject|application/vnd.ms-office.activeX', re.I)
@@ -176,31 +184,38 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
     if DENY.search(data) or PRIVATE.search(data):
         return observed('failed', 'blocked-signature')
     if representation.startswith('ooxml-'):
+        limits = ArchiveLimits(
+            max_members=2048,
+            max_total_uncompressed_bytes=48 * 1024 * 1024,
+            max_member_uncompressed_bytes=48 * 1024 * 1024,
+            max_compression_ratio=100.0,
+        )
         try:
-            with ZipFile(BytesIO(data)) as package:
+            with SafeZipArchive(data, limits=limits) as package:
                 members = package.infolist()
-                if len(members) > 2048 or sum(m.file_size for m in members) > 48 * 1024 * 1024:
-                    return observed('unresolved', 'archive-limit')
-                names = set()
+                member_names = set(package.namelist())
                 for member in members:
                     if time.monotonic() - start >= timeout:
                         return observed('unresolved', 'timeout')
                     path = PurePosixPath(member.filename)
-                    if (member.flag_bits & 1 or path.is_absolute() or '..' in path.parts or
-                            '\\' in member.filename or path in names or (member.external_attr >> 28) == 10):
-                        return observed('failed', 'unsafe-archive')
-                    names.add(path)
                     if member.is_dir():
                         continue
-                    raw = package.read(member)
+                    raw = package.read_member(member)
                     if DENY.search(raw) or PRIVATE.search(raw):
                         return observed('failed', 'blocked-member')
                     if path.suffix.lower() in ('.xml', '.rels') or member.filename == '_rels/.rels':
-                        if b'\0' in raw:
-                            return observed('unresolved', 'unknown-encoding')
-                        if b'<!DOCTYPE' in raw or b'<!ENTITY' in raw:
-                            return observed('failed', 'unsafe-xml')
-                        tree = ET.fromstring(raw.decode('utf-8-sig'))
+                        try:
+                            decoded_xml = decode_xml_bytes_strict(raw, member.filename)
+                            decoded_utf8 = decoded_xml.encode('utf-8')
+                            if DENY.search(decoded_utf8) or PRIVATE.search(decoded_utf8):
+                                return observed('failed', 'blocked-member')
+                            tree = parse_xml_strict(raw, member.filename)
+                        except SafeXmlError as xml_exc:
+                            if xml_exc.code == 'xml-doctype-or-entity-forbidden':
+                                return observed('failed', 'unsafe-xml')
+                            if xml_exc.code in ('xml-nul-byte-forbidden', 'xml-unsupported-encoding', 'xml-decode-failed'):
+                                return observed('unresolved', 'unknown-encoding')
+                            return observed('unresolved', 'invalid-archive')
                         for node in tree.iter():
                             if node is tree and PRIVATE.search(''.join(node.itertext()).encode()):
                                 return observed('failed', 'private-member')
@@ -209,11 +224,29 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
                                 base = str(path.parent.parent)
                                 member_path = posixpath.normpath(posixpath.join(base, target)).lstrip('/')
                                 if (node.get('TargetMode', 'Internal') != 'Internal' or ':' in target
-                                        or not target or member_path not in package.namelist()):
+                                        or not target or member_path not in member_names):
                                     return observed('unresolved', 'missing-relationship')
                     elif not valid_image(raw, {'.png': 'png', '.jpeg': 'jpeg', '.jpg': 'jpeg'}.get(path.suffix.lower())):
                         return observed('unresolved', 'unknown-member')
                     closure.update(sha256(member.filename.encode()).digest() + sha256(raw).digest())
+        except SafeArchiveError as exc:
+            if exc.code in (
+                'archive-unsafe-path',
+                'archive-encrypted-rejected',
+                'archive-symlink-rejected',
+                'archive-duplicate-member',
+            ):
+                return observed('failed', 'unsafe-archive')
+            if exc.code in (
+                'archive-member-limit-exceeded',
+                'archive-uncompressed-limit-exceeded',
+                'archive-member-uncompressed-limit-exceeded',
+                'archive-compression-ratio-bomb',
+                'archive-cd-size-limit-exceeded',
+                'archive-overlapping-entries-forbidden',
+            ):
+                return observed('unresolved', 'archive-limit')
+            return observed('unresolved', 'invalid-archive')
         except (BadZipFile, RuntimeError, ValueError, OSError, EOFError, ET.ParseError, zlib.error):
             return observed('unresolved', 'invalid-archive')
     elif representation == 'pdf':

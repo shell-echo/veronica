@@ -7,6 +7,14 @@
 #   - Fail-closed guard (`VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`) requiring PostgreSQL 18
 #     multi-replica persistence for control plane, projects, preview metadata, and artifact delivery.
 #
+# Prerequisites:
+#   - Build or pull the Option A3 base image first (default `veronica-a3:local`):
+#       docker build --target a3 -t veronica-a3:local .
+#   - For optional ONLYOFFICE Docs support, layer `preview-production.onlyoffice.yaml`
+#     with an explicit non-empty `ONLYOFFICE_JWT_SECRET`:
+#       docker compose -f deploy/compose/preview-production.yaml \
+#                      -f deploy/compose/preview-production.onlyoffice.yaml up -d
+#
 # Honesty notice: Formal Veronica Gate approval (`PlatformIntegrationGate` / `ProductionApproval`)
 # has NOT been executed. Single-writer SQLite stores MUST NOT be shared across multiple
 # control-plane hosts; keep `VERONICA_POSTGRES_DSN` and `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1`
@@ -35,7 +43,9 @@ services:
   veronica-control:
     build:
       context: ../..
-      dockerfile: Dockerfile
+      dockerfile: deploy/docker/Dockerfile.preview-control
+      args:
+        BASE_IMAGE: ${VERONICA_A3_IMAGE:-veronica-a3:local}
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,9 +123,9 @@ services:
     <<: *preview-worker-template
 
   veronica-cookieless-frame:
-    image: node:26-alpine
-    working_dir: /srv/frame
-    command: ["node", "preview-server.ts"]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.cookieless-frame
     deploy:
       replicas: 2
     networks:
@@ -126,8 +136,6 @@ services:
       PREVIEW_BIND_HOST: 0.0.0.0
       PREVIEW_EXPECTED_HOST: ${PREVIEW_EXPECTED_HOST:?PREVIEW_EXPECTED_HOST must be separate site e.g. preview-sandbox.example-usercontent.com}
       PORT: "3101"
-    volumes:
-      - ../../apps/web/scripts/preview-server.ts:/srv/frame/preview-server.ts:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -139,7 +147,7 @@ services:
 
   # Boundary 4 (Optional Profile): Collabora Online (MPL-2.0) — standard MS-WOPI host
   collabora-online:
-    image: collabora/code:latest
+    image: ${COLLABORA_IMAGE:-collabora/code:24.04.13.3.1}
     profiles: ["collabora"]
     networks:
       - office_engine_net
@@ -147,21 +155,6 @@ services:
       aliasgroup1: ${COLLABORA_WOPI_ALLOWLIST:-http://veronica-control:8080}
       extra_params: "--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required}"
       DONT_GEN_SSL_CERT: "1"
-    mem_limit: 2048m
-    restart: unless-stopped
-
-  # Boundary 4 (Optional Profile): ONLYOFFICE Docs — HS256 JWT verified callbacks
-  onlyoffice-docs:
-    image: onlyoffice/documentserver:latest
-    profiles: ["onlyoffice"]
-    networks:
-      - office_engine_net
-    environment:
-      JWT_ENABLED: "true"
-      # Must be explicitly injected when enabling `--profile onlyoffice` (never hardcode a shared secret)
-      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
-      JWT_HEADER: Authorization
-      JWT_IN_BODY: "true"
     mem_limit: 2048m
     restart: unless-stopped
 

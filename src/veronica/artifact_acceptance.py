@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 from veronica.adapters.artifact_scan_boundary import references, inspect_content
 from veronica.adapters.artifact_blob_boundary import output_path, snapshot
+from veronica.safe_archive import ArchiveLimits, SafeArchiveError, SafeZipArchive
 
 OFFICE = {'.docx': 'word/document.xml', '.xlsx': 'xl/workbook.xml', '.pptx': 'ppt/presentation.xml'}
 TEXT = {'.txt', '.md', '.csv', '.json', '.html', '.htm', '.css', '.xml', '.py', '.svg'}
@@ -74,11 +75,18 @@ def accept(path, data, execute, rules):
             raise ValueError('missing-markdown-heading')
     elif suffix in OFFICE:
         try:
-            with ZipFile(BytesIO(data)) as archive:
+            with SafeZipArchive(
+                data,
+                limits=ArchiveLimits(
+                    max_members=2048,
+                    max_total_uncompressed_bytes=48 * 1024 * 1024,
+                    max_member_uncompressed_bytes=16 * 1024 * 1024,
+                ),
+            ) as archive:
                 for member in ('[Content_Types].xml', '_rels/.rels', OFFICE[suffix]):
-                    if not archive.getinfo(member).file_size:
+                    if not archive.read_member(member):
                         raise ValueError('empty-office-member')
-        except (BadZipFile, KeyError) as exc:
+        except (SafeArchiveError, BadZipFile, KeyError) as exc:
             raise ValueError('invalid-office-container') from exc
     resources, assets = close_resources(path, data, representation, execute)
     return media, representation, resources, assets

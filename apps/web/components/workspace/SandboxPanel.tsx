@@ -1580,6 +1580,7 @@ export function SandboxPanel({
     }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/control`, {
       method: 'POST',
       csrfToken,
+      headers: { [HITL_APPROVED_HEADER]: '1' },
       body: { slot: targetSlot, ttl_seconds: 30, force: true },
     });
     if (activeSessionRef.current !== targetSession) return;
@@ -1638,6 +1639,7 @@ export function SandboxPanel({
     }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/control`, {
       method: 'POST',
       csrfToken,
+      headers: { [HITL_APPROVED_HEADER]: '1' },
       body: { slot: targetSlot, ttl_seconds: 30, force: true },
     });
     if (activeSessionRef.current !== targetSession) return null;

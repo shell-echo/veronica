@@ -25,7 +25,7 @@ from veronica.adapters.llm_provider_boundary import (
     _build_normalized_response,
     LlmUsageRecord,
 )
-from veronica.adapters.sandbox_boundary import ShellEchoSandboxAdapter
+from veronica.adapters.sandbox_boundary import SandboxBoundaryError, ShellEchoSandboxAdapter
 from veronica.adapters.signature_boundary import HmacSignatureAdapter, InMemoryNonceStore
 from veronica.governed_agent_runner import GovernedAgentLlmRunner, compact_agent_history
 from veronica.multi_process_topology import InterserviceAuthVerifier, sign_interservice_headers
@@ -145,7 +145,7 @@ class _MockAutonomousSandboxServer:
         self.workspaces: Dict[str, Dict[str, Any]] = {}
         self.files: Dict[str, Dict[str, bytes]] = {}
         self.contexts: Dict[str, List[Dict[str, Any]]] = {}
-        self._tx_uploads: Dict[tuple[str, str], Dict[str, Any]] = {}
+        self._tx_uploads: Dict[tuple[str, str, str], Dict[str, Any]] = {}
         self._lock = threading.Lock()
         parent = self
 
@@ -247,18 +247,25 @@ class _MockAutonomousSandboxServer:
                             and 'os.replace(tmp_n, base_n' in tokens[2]
                         ):
                             tx_op, target_p, tmp_n, uid = tokens[3], tokens[4], tokens[5], tokens[6]
-                            tx_key = (ws_id, tmp_n)
+                            parent_dir = target_p.rsplit('/', 1)[0]
+                            tx_key = (ws_id, parent_dir, tmp_n)
                             stdout = ''
                             if tx_op == 'BEGIN':
-                                parent._tx_uploads[tx_key] = {'uid': uid, 'path': target_p, 'buf': bytearray()}
-                                stdout = json.dumps({'ok': True, 'offset': 0, 'ino': 1})
+                                if tx_key in parent._tx_uploads:
+                                    exit_code = 1
+                                else:
+                                    parent._tx_uploads[tx_key] = {'uid': uid, 'path': target_p, 'buf': bytearray()}
+                                    stdout = json.dumps({'ok': True, 'offset': 0, 'ino': 1})
                             elif tx_op == 'WRITE' and len(tokens) >= 10:
                                 exp_off, c_sha, b64_data = int(tokens[7]), tokens[8], tokens[9]
                                 tx = parent._tx_uploads.get(tx_key)
-                                raw_chunk = base64.b64decode(b64_data.encode('ascii'), validate=True)
+                                try:
+                                    raw_chunk = base64.b64decode(b64_data.encode('ascii'), validate=True)
+                                except (ValueError, UnicodeEncodeError):
+                                    raw_chunk = None
                                 if tx is None or tx['uid'] != uid:
                                     exit_code = 21
-                                elif hashlib.sha256(raw_chunk).hexdigest() != c_sha:
+                                elif raw_chunk is None or hashlib.sha256(raw_chunk).hexdigest() != c_sha:
                                     exit_code = 22
                                 elif len(tx['buf']) == exp_off + len(raw_chunk):
                                     if hashlib.sha256(bytes(tx['buf'][exp_off : exp_off + len(raw_chunk)])).hexdigest() != c_sha:
@@ -282,8 +289,9 @@ class _MockAutonomousSandboxServer:
                                     parent._tx_uploads.pop(tx_key, None)
                                     if got_len != exp_len or got_sha != exp_sha:
                                         exit_code = 19
-                                    elif c_only == '1' and target_p in ws_files:
-                                        exit_code = 17
+                                    elif c_only == '1':
+                                        if target_p in ws_files:
+                                            exit_code = 17
                                     elif exp_vt:
                                         cur_raw = ws_files.get(target_p)
                                         if cur_raw is None:
@@ -715,6 +723,56 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
             self.assertIn('Base prompt.', sys_msg.content)
             self.assertIn('Runtime Clock Context', sys_msg.content)
             self.assertIn('Asia/Shanghai', sys_msg.content)
+
+    def test_mock_sandbox_transactional_chunked_write_semantics(self) -> None:
+        """Verify transactional BEGIN/WRITE/COMMIT create_only and CAS semantics against mock server."""
+        sandbox_srv = _MockAutonomousSandboxServer()
+        sandbox_srv.start()
+        self.addCleanup(sandbox_srv.close)
+        adapter = ShellEchoSandboxAdapter(sandbox_srv.base_url)
+        adapter.create_workspace('ws-tx', capabilities=['coding'])
+
+        # create_only=True takes precedence over expected_version_token on new targets (matches sandbox_boundary.py).
+        res = adapter.write_workspace_file_chunked(
+            'ws-tx',
+            '/mnt/user-data/uploads/tx.txt',
+            b'v1-content',
+            expected_version_token='sbx:ignored:0',
+            create_only=True,
+        )
+        self.assertEqual(res['bytes_written'], len(b'v1-content'))
+
+        # create_only=True against an existing file fails closed with 409.
+        with self.assertRaises(SandboxBoundaryError) as ctx_409:
+            adapter.write_workspace_file_chunked(
+                'ws-tx',
+                '/mnt/user-data/uploads/tx.txt',
+                b'v2-conflict',
+                create_only=True,
+            )
+        self.assertEqual(ctx_409.exception.status_code, 409)
+        self.assertEqual(ctx_409.exception.error_code, 'sandbox-target-already-exists')
+
+        # Overwrite with stale CAS token fails closed with 412.
+        with self.assertRaises(SandboxBoundaryError) as ctx_412:
+            adapter.write_workspace_file_chunked(
+                'ws-tx',
+                '/mnt/user-data/uploads/tx.txt',
+                b'v2-stale',
+                expected_version_token='sbx:00000000000000000000000000000000:0',
+            )
+        self.assertEqual(ctx_412.exception.status_code, 412)
+        self.assertEqual(ctx_412.exception.error_code, 'sandbox-cas-version-mismatch')
+
+        # Overwrite with matching CAS token succeeds and updates file bytes.
+        res2 = adapter.write_workspace_file_chunked(
+            'ws-tx',
+            '/mnt/user-data/uploads/tx.txt',
+            b'v2-updated',
+            expected_version_token=res['version_token'],
+        )
+        self.assertEqual(res2['bytes_written'], len(b'v2-updated'))
+        self.assertEqual(sandbox_srv.files['ws-tx']['/mnt/user-data/uploads/tx.txt'], b'v2-updated')
 
 
 if __name__ == '__main__':

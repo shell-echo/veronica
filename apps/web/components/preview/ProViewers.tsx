@@ -20,18 +20,6 @@ import {
   type TextWindowPayload,
 } from '@/lib/preview/api';
 
-function formatDuration(sec: unknown): string | null {
-  const n = typeof sec === 'number' ? sec : Number(sec);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  const total = Math.round(n);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return h > 0
-    ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-    : `${m}:${String(s).padStart(2, '0')}`;
-}
-
 function formatBytesCompact(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -39,11 +27,13 @@ function formatBytesCompact(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-// ── 1. Boundary-4 Office Engine Frame (WOPI Collabora / ONLYOFFICE / WPS) ────
+// ── Re-exports for split preview viewer modules ─────────────────────────────
 
 export { OfficeEngineFrame } from './OfficeEngineFrame';
 export { ProImageViewer, ProMediaPlayer } from './MediaViewer';
 export { NativeSlidePlayer, ProDocumentReader } from './PagedDocumentViewer';
+
+// ── Interactive JSON / YAML Structured Tree Viewer ──────────────────────────
 
 function parseSimpleYamlToObject(src: string): unknown {
   // Lightweight safe YAML-subset parser (maps/lists/scalars) purely for read-only tree navigation

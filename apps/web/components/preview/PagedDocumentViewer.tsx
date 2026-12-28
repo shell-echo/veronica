@@ -75,14 +75,7 @@ function formatDuration(sec: unknown): string | null {
     : `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function formatBytesCompact(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-// ── 1. Boundary-4 Office Engine Frame (WOPI Collabora / ONLYOFFICE / WPS) ────
+// ── Native Slide Player & Paged Document Reader ─────────────────────────────
 
 const NATIVE_SLIDE_KEYFRAMES_CSS = `
 @keyframes vrn-slide-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -3054,5 +3047,3 @@ export function ProDocumentReader({
     </div>
   );
 }
-
-// ── 5. Interactive JSON / YAML Structured Tree Viewer ────────────────────────

@@ -41,7 +41,7 @@ function formatBytesCompact(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-// ── 1. Boundary-4 Office Engine Frame (WOPI Collabora / ONLYOFFICE / WPS) ────
+// ── Image & Media Viewers ───────────────────────────────────────────────────
 
 const MIN_IMAGE_SCALE = 0.1;
 const MAX_IMAGE_SCALE = 8;

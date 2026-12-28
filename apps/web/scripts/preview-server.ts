@@ -9,10 +9,19 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { createServer as createHttpsServer } from 'node:https';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import {
+  areCrossSiteHosts,
+  matchesAllowedParentSite,
+  parseHostAndPort,
+} from './siteNormalization.ts';
 
 export interface PreviewServerOptions {
-  /** Expected Host header (hostname or hostname:port). If set, mismatched Host returns 421/403. */
+  /** Expected Host header (hostname or hostname:port). Required in production; mismatched Host returns 421. */
   expectedHost?: string;
+  /** Optional narrow-only parent site allowlist (overrides env `PREVIEW_ALLOWED_PARENT_SITE`). */
+  allowedParentSite?: string;
+  /** Explicitly require `expectedHost` (defaults to true when `NODE_ENV === 'production'`). */
+  requireExpectedHost?: boolean;
   /** Optional TLS cert & key PEM buffers/strings for native local full-isolation HTTPS mode. */
   tls?: {
     cert: string | Buffer;
@@ -23,12 +32,6 @@ export interface PreviewServerOptions {
 }
 
 const DEFAULT_MAX_PAYLOAD_CHARS = 48 * 1024 * 1024;
-
-function registrableSiteKey(hostname: string): string {
-  const parts = hostname.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
-  if (parts.length <= 2) return parts.join('.');
-  return parts.slice(-2).join('.');
-}
 
 function validateStudioOrigin(studio: string, requireHttps: boolean): URL {
   let parent: URL;
@@ -50,21 +53,42 @@ function validateStudioOrigin(studio: string, requireHttps: boolean): URL {
 }
 
 function normalizeHostHeader(hostHeader: string | undefined): string {
-  return (hostHeader ?? '').trim().toLowerCase();
+  const parsed = parseHostAndPort(hostHeader);
+  return parsed ? parsed.host : '';
 }
 
 export function previewServer(studio: string, options: PreviewServerOptions = {}) {
   const requireHttps = process.env.PREVIEW_REQUIRE_HTTPS_STUDIO === '1';
   const parent = validateStudioOrigin(studio, requireHttps);
-  const expectedHost = options.expectedHost?.trim().toLowerCase() || '';
+  const rawExpectedHost = options.expectedHost?.trim() || '';
+  const requireExpectedHost =
+    options.requireExpectedHost ?? process.env.NODE_ENV === 'production';
   const maxChars = options.maxPayloadChars ?? DEFAULT_MAX_PAYLOAD_CHARS;
 
-  if (expectedHost) {
-    const hostOnly = expectedHost.split(':')[0];
-    if (
-      hostOnly === parent.hostname.toLowerCase() ||
-      registrableSiteKey(hostOnly) === registrableSiteKey(parent.hostname)
-    ) {
+  if (requireExpectedHost && !rawExpectedHost) {
+    throw new Error('preview-expected-host-required-in-production');
+  }
+
+  let expectedHost = '';
+  if (rawExpectedHost) {
+    const parsedExpected = parseHostAndPort(rawExpectedHost);
+    if (!parsedExpected) {
+      throw new Error('invalid-preview-expected-host');
+    }
+    expectedHost = parsedExpected.host;
+    if (!areCrossSiteHosts(parsedExpected.hostname, parent.hostname)) {
+      throw new Error('preview-host-must-be-cross-site-from-studio');
+    }
+  }
+
+  // Narrow-only allowlist: restricts which Studio parent site is accepted without ever loosening cross-site isolation
+  const rawAllowedParentSite =
+    (options.allowedParentSite ?? process.env.PREVIEW_ALLOWED_PARENT_SITE ?? '').trim();
+  if (rawAllowedParentSite) {
+    if (!matchesAllowedParentSite(parent.hostname, rawAllowedParentSite)) {
+      throw new Error('studio-origin-not-in-allowed-parent-site');
+    }
+    if (expectedHost && !areCrossSiteHosts(expectedHost, rawAllowedParentSite)) {
       throw new Error('preview-host-must-be-cross-site-from-studio');
     }
   }
@@ -202,13 +226,14 @@ if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).
   const port = Number(process.env.PORT || 3101);
   const host = process.env.PREVIEW_BIND_HOST || '127.0.0.1';
   const expectedHost = process.env.PREVIEW_EXPECTED_HOST || undefined;
+  const allowedParentSite = process.env.PREVIEW_ALLOWED_PARENT_SITE || undefined;
   const certPath = process.env.PREVIEW_TLS_CERT_FILE?.trim();
   const keyPath = process.env.PREVIEW_TLS_KEY_FILE?.trim();
   const tls =
     certPath && keyPath
       ? { cert: readFileSync(certPath), key: readFileSync(keyPath) }
       : undefined;
-  const server = previewServer(studio, { expectedHost, tls });
+  const server = previewServer(studio, { expectedHost, allowedParentSite, tls });
   server.listen(port, host, () => {
     const proto = tls ? 'https' : 'http';
     console.log(`veronica-cookieless-frame listening on ${proto}://${host}:${port}/frame`);

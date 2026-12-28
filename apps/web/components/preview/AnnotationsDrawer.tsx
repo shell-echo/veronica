@@ -85,7 +85,8 @@ export function AnnotationsDrawer({
 }: AnnotationsDrawerProps) {
   const [items, setItems] = useState<DocumentAnnotationRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [transportError, setTransportError] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('all');
 
   const [anchorKind, setAnchorKind] = useState<AnnotationAnchorKind>(() => defaultAnchorKindForFormat(format));
@@ -104,12 +105,15 @@ export function AnnotationsDrawer({
   const activeDescRef = useRef(descriptorId);
   activeDescRef.current = descriptorId;
 
-  const loadAnnotations = useCallback(async () => {
+  const loadAnnotations = useCallback(async (opts?: { clearConflict?: boolean }) => {
     const myScopeGen = scopeGenRef.current;
     const myLoadGen = ++loadGenRef.current;
     const targetDescId = descriptorId;
     setLoading(true);
-    setError(null);
+    setTransportError(null);
+    if (opts?.clearConflict) {
+      setConflictNotice(null);
+    }
     const res = await listDocumentAnnotations(targetDescId);
     if (
       scopeGenRef.current !== myScopeGen ||
@@ -120,7 +124,7 @@ export function AnnotationsDrawer({
     }
     setLoading(false);
     if (!res.ok) {
-      setError(res.error || `HTTP ${res.status}`);
+      setTransportError(res.error || `HTTP ${res.status}`);
       return;
     }
     const list = Array.isArray(res.data.items) ? res.data.items : [];
@@ -133,7 +137,8 @@ export function AnnotationsDrawer({
     scopeGenRef.current += 1;
     loadGenRef.current += 1;
     setItems([]);
-    setError(null);
+    setTransportError(null);
+    setConflictNotice(null);
     setBody('');
     setAnchorKind(defaultAnchorKindForFormat(format));
     setAnchorValue('');
@@ -141,7 +146,7 @@ export function AnnotationsDrawer({
     setEditDraft('');
     setBusyId(null);
     setSubmitting(false);
-    void loadAnnotations();
+    void loadAnnotations({ clearConflict: true });
     return () => {
       scopeGenRef.current += 1;
       loadGenRef.current += 1;
@@ -167,7 +172,8 @@ export function AnnotationsDrawer({
     const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setSubmitting(true);
-    setError(null);
+    setTransportError(null);
+    setConflictNotice(null);
     try {
       const res = await createDocumentAnnotation(
         targetDescId,
@@ -176,19 +182,21 @@ export function AnnotationsDrawer({
       );
       if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
       if (!res.ok) {
-        setError(
-          res.status === 409
-            ? zh
+        if (res.status === 409) {
+          setConflictNotice(
+            zh
               ? '当前文档版本批注已达 200 条上限。'
-              : 'Reached the 200 annotations limit for this document version.'
-            : res.error || `HTTP ${res.status}`,
-        );
+              : 'Reached the 200 annotations limit for this document version.',
+          );
+        } else {
+          setTransportError(res.error || `HTTP ${res.status}`);
+        }
         return;
       }
       setBody('');
       setAnchorValue('');
       toast.success(zh ? '已添加加密批注' : 'Encrypted annotation added');
-      await loadAnnotations();
+      await loadAnnotations({ clearConflict: true });
     } finally {
       if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
         setSubmitting(false);
@@ -202,7 +210,8 @@ export function AnnotationsDrawer({
     const targetDescId = descriptorId;
     const nextState = ann.state === 'open' ? 'resolved' : 'open';
     setBusyId(ann.annotation_id);
-    setError(null);
+    setTransportError(null);
+    setConflictNotice(null);
     try {
       const res = await patchDocumentAnnotation(
         targetDescId,
@@ -213,14 +222,14 @@ export function AnnotationsDrawer({
       if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
       if (!res.ok) {
         if (res.status === 409) {
-          setError(zh ? '批注已被他人更新（409 冲突），已刷新最新内容。' : 'Annotation conflict (409); refreshed.');
+          setConflictNotice(zh ? '批注已被他人更新（409 冲突），已刷新最新内容。' : 'Annotation conflict (409); refreshed.');
           await loadAnnotations();
           return;
         }
-        setError(res.error || `HTTP ${res.status}`);
+        setTransportError(res.error || `HTTP ${res.status}`);
         return;
       }
-      await loadAnnotations();
+      await loadAnnotations({ clearConflict: true });
     } finally {
       if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
         setBusyId(null);
@@ -234,7 +243,8 @@ export function AnnotationsDrawer({
     const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
-    setError(null);
+    setTransportError(null);
+    setConflictNotice(null);
     try {
       const res = await patchDocumentAnnotation(
         targetDescId,
@@ -245,20 +255,20 @@ export function AnnotationsDrawer({
       if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
       if (!res.ok) {
         if (res.status === 403) {
-          setError(zh ? '仅批注作者本人可修改正文内容。' : 'Only the annotation author can edit the body.');
+          setTransportError(zh ? '仅批注作者本人可修改正文内容。' : 'Only the annotation author can edit the body.');
           return;
         }
         if (res.status === 409) {
-          setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
+          setConflictNotice(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
           await loadAnnotations();
           return;
         }
-        setError(res.error || `HTTP ${res.status}`);
+        setTransportError(res.error || `HTTP ${res.status}`);
         return;
       }
       setEditingId(null);
       toast.success(zh ? '批注已更新' : 'Annotation updated');
-      await loadAnnotations();
+      await loadAnnotations({ clearConflict: true });
     } finally {
       if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
         setBusyId(null);
@@ -271,7 +281,8 @@ export function AnnotationsDrawer({
     const myScopeGen = scopeGenRef.current;
     const targetDescId = descriptorId;
     setBusyId(ann.annotation_id);
-    setError(null);
+    setTransportError(null);
+    setConflictNotice(null);
     try {
       const res = await deleteDocumentAnnotation(targetDescId, ann.annotation_id, {
         expectedVersion: ann.version,
@@ -280,19 +291,19 @@ export function AnnotationsDrawer({
       if (scopeGenRef.current !== myScopeGen || activeDescRef.current !== targetDescId) return;
       if (!res.ok) {
         if (res.status === 403) {
-          setError(zh ? '仅作者或租户管理员可删除此批注。' : 'Only the author or tenant admin can delete this annotation.');
+          setTransportError(zh ? '仅作者或租户管理员可删除此批注。' : 'Only the author or tenant admin can delete this annotation.');
           return;
         }
         if (res.status === 409) {
-          setError(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
+          setConflictNotice(zh ? '批注版本冲突（409），已刷新最新内容。' : 'Version conflict (409); refreshed.');
           await loadAnnotations();
           return;
         }
-        setError(res.error || `HTTP ${res.status}`);
+        setTransportError(res.error || `HTTP ${res.status}`);
         return;
       }
       toast.success(zh ? '批注已删除' : 'Annotation deleted');
-      await loadAnnotations();
+      await loadAnnotations({ clearConflict: true });
     } finally {
       if (scopeGenRef.current === myScopeGen && activeDescRef.current === targetDescId) {
         setBusyId(null);
@@ -324,7 +335,7 @@ export function AnnotationsDrawer({
             size="icon-sm"
             className="size-6"
             disabled={loading}
-            onClick={() => void loadAnnotations()}
+            onClick={() => void loadAnnotations({ clearConflict: true })}
             title={zh ? '刷新批注' : 'Refresh'}
           >
             <RefreshCw className={cn('size-3', loading && 'animate-spin')} />
@@ -367,10 +378,33 @@ export function AnnotationsDrawer({
         </span>
       </div>
 
-      {error && (
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive">
+      {conflictNotice && (
+        <div
+          role="status"
+          data-testid="annotations-conflict-banner"
+          className="flex shrink-0 items-center gap-1.5 border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-300"
+        >
           <AlertTriangle className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 break-words">{error}</span>
+          <span className="min-w-0 flex-1 break-words">{conflictNotice}</span>
+          <button
+            type="button"
+            className="shrink-0 opacity-70 hover:opacity-100"
+            onClick={() => setConflictNotice(null)}
+            aria-label={zh ? '关闭冲突提示' : 'Dismiss conflict notice'}
+          >
+            <X className="size-3" />
+          </button>
+        </div>
+      )}
+
+      {transportError && (
+        <div
+          role="alert"
+          data-testid="annotations-transport-error"
+          className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 break-words">{transportError}</span>
         </div>
       )}
 

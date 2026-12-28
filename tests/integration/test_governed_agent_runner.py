@@ -1204,9 +1204,16 @@ class TestGovernedAgentLlmRunner(unittest.TestCase):
             self.assertTrue(a_out.is_file() and m_out.is_file())
 
     def test_ct690_agent_store_port_decoupling_and_custom_backend_injection(self) -> None:
-        # 1. GovernedAgentLlmRunner must have zero direct sqlite3 imports.
-        runner_src = (Path(__file__).resolve().parents[2] / 'src' / 'veronica' / 'governed_agent_runner.py').read_text(encoding='utf-8')
-        self.assertNotIn('import sqlite3', runner_src)
+        # 1. GovernedAgentLlmRunner and its decomposed mixins must have zero direct sqlite3 imports.
+        src_dir = Path(__file__).resolve().parents[2] / 'src' / 'veronica'
+        for fname in (
+            'governed_agent_runner.py',
+            'agent_turn_fencing.py',
+            'agent_tool_loop.py',
+            'agent_stream_orchestrator.py',
+        ):
+            runner_src = (src_dir / fname).read_text(encoding='utf-8')
+            self.assertNotIn('import sqlite3', runner_src, msg=f'direct sqlite3 import in {fname}')
 
         # 2. SqliteAgentStoreBundle satisfies AgentStorePort.
         with tempfile.TemporaryDirectory() as td:

@@ -14,8 +14,9 @@ RUN addgroup -g 65532 -S frame \
     && adduser -u 65532 -S frame -G frame
 
 COPY --chown=root:root apps/web/scripts/preview-server.ts /srv/frame/preview-server.ts
+COPY --chown=root:root apps/web/scripts/siteNormalization.ts /srv/frame/siteNormalization.ts
 
-RUN chmod 0444 /srv/frame/preview-server.ts
+RUN chmod 0444 /srv/frame/preview-server.ts /srv/frame/siteNormalization.ts
 
 USER 65532:65532
 

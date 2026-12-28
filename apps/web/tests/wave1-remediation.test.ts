@@ -297,13 +297,17 @@ describe('Unified Office editing policy & interaction helpers (no Quick Edit spl
     const dir = path.dirname(new URL(import.meta.url).pathname);
     const hostSrc = fs.readFileSync(path.resolve(dir, '../components/preview/PreviewHost.tsx'), 'utf8');
     const viewersSrc = fs.readFileSync(path.resolve(dir, '../components/preview/ProViewers.tsx'), 'utf8');
+    const pagedSrc = fs.readFileSync(path.resolve(dir, '../components/preview/PagedDocumentViewer.tsx'), 'utf8');
+    const officeFrameSrc = fs.readFileSync(path.resolve(dir, '../components/preview/OfficeEngineFrame.tsx'), 'utf8');
+    const mediaSrc = fs.readFileSync(path.resolve(dir, '../components/preview/MediaViewer.tsx'), 'utf8');
+    const allViewersSrc = [viewersSrc, pagedSrc, officeFrameSrc, mediaSrc].join('\n');
 
     for (const forbidden of ['快速编辑', '快捷编辑', 'Quick Edit', '专业排版编辑', 'Pro Layout Editor', '专业表格引擎', 'Pro Engine', 'native-office-quick-editor']) {
       assert.equal(hostSrc.includes(forbidden), false, `PreviewHost.tsx must not contain ${forbidden}`);
-      assert.equal(viewersSrc.includes(forbidden), false, `ProViewers.tsx must not contain ${forbidden}`);
+      assert.equal(allViewersSrc.includes(forbidden), false, `Preview viewer components must not contain ${forbidden}`);
     }
     assert.ok(hostSrc.includes('preview-office-edit-btn'));
-    assert.ok(viewersSrc.includes('office-document-editor'));
+    assert.ok(pagedSrc.includes('office-document-editor'));
     assert.ok(hostSrc.includes('e.nativeEvent.isComposing'), 'PreviewHost.tsx must guard XLSX keyboard handlers against IME composition');
     assert.equal(hostSrc.includes('setXlsxUndoStack'), false, 'PreviewHost.tsx must use atomic XlsxEditHistoryState without nested setState');
   });

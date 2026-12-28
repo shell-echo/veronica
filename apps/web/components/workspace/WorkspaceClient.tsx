@@ -62,6 +62,7 @@ import {
   type WorkspaceInspectorTabId,
 } from '@/lib/workspace/inspectorPanels';
 import {
+  buildInspectorKeepAliveKey,
   buildSkillTurnPrompt,
   detectIntentSkills,
   matchSkillBySlashCommand,
@@ -69,6 +70,11 @@ import {
   resolveToolResultRenderer,
   type WorkspaceSkill,
 } from '@/plugins/registry';
+import { InspectorPanelHost } from './InspectorPanelHost';
+import { useSessionTree } from './useSessionTree';
+import { useTurnStream } from './useTurnStream';
+import { useTurnRecovery, type PendingHitlRequest } from './useTurnRecovery';
+import { useWorkspaceCapabilities } from './useWorkspaceCapabilities';
 import { extractFollowUpsFromContent } from '@/lib/workspace/followups';
 import { loadSkillCustomNote } from '@/lib/workspace/skillNotes';
 import {
@@ -260,18 +266,6 @@ interface ToolEventCard {
   toolName: string;
   status: 'calling' | 'done' | 'error' | 'approved' | 'rejected';
   payload: unknown;
-}
-
-interface PendingHitlRequest {
-  sessionId: string;
-  prompt: string;
-  model: string;
-  taskTag: string;
-  continuing: boolean;
-  tools: string[];
-  gatedTools: string[];
-  grantId: string;
-  skillInvocation?: TenantSkillInvocationPayload;
 }
 
 interface TenantRoutingExplain {
@@ -489,10 +483,33 @@ export function WorkspaceClient({
     deleted_reason?: string;
   } | null>(null);
   const [sessionLoadErrorId, setSessionLoadErrorId] = useState<string | null>(null);
-  const [treeEntries, setTreeEntries] = useState<BranchTreeEntry[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [compactingContext, setCompactingContext] = useState(false);
+  const visibleSession = useRef(selectedSessionId);
+  const reloadSelectedSessionRef = useRef<(sid: string) => Promise<unknown>>(async () => {});
+  const clearBeforeBranchSwitchRef = useRef<() => void>(() => {});
+  const setBannerErrorRef = useRef<(msg: string | null) => void>(() => {});
+  const {
+    treeEntries,
+    setTreeEntries,
+    activeLeafId,
+    setActiveLeafId,
+    treeVersion,
+    setTreeVersion,
+    handleSwitchBranch,
+  } = useSessionTree({
+    selectedSessionId,
+    visibleSessionRef: visibleSession,
+    streaming,
+    compactingContext,
+    csrf,
+    locale,
+    onClearBeforeSwitch: () => clearBeforeBranchSwitchRef.current(),
+    onReloadSession: (sid) => reloadSelectedSessionRef.current(sid),
+    onError: (msg) => setBannerErrorRef.current(msg),
+    formatSwitchedInfo: (target) => t('workspace.infoSwitchedBranch', { target }),
+  });
   const [messageFeedback, setMessageFeedback] = useState<Record<string, 'up' | 'down'>>({});
-  const [activeLeafId, setActiveLeafId] = useState<string | null>(null);
-  const [treeVersion, setTreeVersion] = useState<number>(1);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [newSessionId, setNewSessionId] = useState('');
@@ -505,7 +522,35 @@ export function WorkspaceClient({
   const [autonomousMode, setAutonomousMode] = useState(false);
   const sandboxAutoEnabledRef = useRef(false);
   const [approvalPolicy, setApprovalPolicy] = useState<'readonly' | 'policy' | 'always' | 'auto'>('policy');
-  const [pendingHitl, setPendingHitl] = useState<PendingHitlRequest | null>(null);
+  const createSessionOnDemandRef = useRef<() => Promise<string | null>>(async () => null);
+  const executeStreamingTurnRef = useRef<
+    (
+      targetSessionId: string,
+      userPrompt: string,
+      model: string,
+      toolsList: string[],
+      hitlApproved?: boolean,
+      taskTag?: string,
+      continuing?: boolean,
+      skillInvocation?: TenantSkillInvocationPayload,
+    ) => Promise<void>
+  >(async () => {});
+  const recordHitlToolCardRef = useRef<
+    (entry: { toolName: string; status: 'approved' | 'rejected'; payload: Record<string, unknown> }) => void
+  >(() => {});
+  const {
+    pendingHitl,
+    setPendingHitl,
+    approveHitl,
+    rejectHitl,
+  } = useTurnRecovery({
+    selectedSessionId,
+    createSessionOnDemand: () => createSessionOnDemandRef.current(),
+    executeStreamingTurn: (...args) => executeStreamingTurnRef.current(...args),
+    onRecordToolCard: (entry) => recordHitlToolCardRef.current(entry),
+    hitlSessionChangedMessage: t('workspace.errHitlSessionChanged'),
+    formatHitlRejectedMessage: (tools) => t('workspace.infoHitlRejected', { tools }),
+  });
   const [sessionPlan, setSessionPlan] = useState<SessionPlanState | null>(null);
   const [compactedMessages, setCompactedMessages] = useState(0);
   const [sessionTitles, setSessionTitles] = useState<Record<string, string>>({});
@@ -539,7 +584,6 @@ export function WorkspaceClient({
   const [preview, setPreview] = useState<Insight | null>(null);
   const [turnUsage, setTurnUsage] = useState<LiveUsage | null>(null);
   const [contextFocusInput, setContextFocusInput] = useState('');
-  const [compactingContext, setCompactingContext] = useState(false);
   const [computerFocusStep, setComputerFocusStep] = useState<ComputerFocusRequest | null>(null);
   const focusStepSeqRef = useRef(0);
   const userDismissedRightPaneSessionsRef = useRef<Set<string>>(new Set());
@@ -583,8 +627,26 @@ export function WorkspaceClient({
   const loadSequence = useRef(0);
   const lastLoadedSessionRef = useRef<string>('');
   const loadedSessionKey = useRef<string | null>(null);
-  const visibleSession = useRef(selectedSessionId);
-  useEffect(() => { visibleSession.current = selectedSessionId; }, [selectedSessionId]);
+  const {
+    isMountedRef,
+    abortRef,
+    abortOwnerRef,
+    beginOwnedStream,
+    releaseOwnedStream,
+  } = useTurnStream({
+    selectedSessionId,
+    visibleSessionRef: visibleSession,
+    onAbortForSessionSwitch: () => {
+      setStreaming(false);
+      setStreamingText('');
+      streamingTextRef.current = '';
+      setExecutionStage('idle');
+      setLiveExecutionSteps([]);
+      setLoopWarning(false);
+      setActiveRunId(null);
+      setTurnUsage(null);
+    },
+  });
 
   // Composer & Streaming state
   const [prompt, setPrompt] = useState('');
@@ -651,7 +713,6 @@ export function WorkspaceClient({
     [persistDraftForKey, selectedSessionId],
   );
 
-  const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const streamingTextRef = useRef('');
   const [liveExecutionSteps, setLiveExecutionSteps] = useState<ExecutionStepItem[]>([]);
@@ -682,7 +743,6 @@ export function WorkspaceClient({
   const [humanControlBlocked, setHumanControlBlocked] = useState(false);
   const [releasingControl, setReleasingControl] = useState(false);
   const [sandboxRefreshKey, setSandboxRefreshKey] = useState(0);
-  const abortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const floatingComposer = useRef<HTMLDivElement>(null);
@@ -966,141 +1026,39 @@ export function WorkspaceClient({
     setInspectorTab('artifacts');
   }, [activeAppId, storageIdentity]);
 
-  // Probe sandbox reachability ONLY when current tenant/app policy explicitly allows Sandbox
-  useEffect(() => {
-    if (!inspectorLayout.sandboxAllowed || sandboxAutoEnabledRef.current) return;
-    let cancelled = false;
-    const ctrl = new AbortController();
-    void apiJson<{ sandbox?: { configured?: boolean; reachable?: boolean } }>('/api/tenant/sandbox/capabilities', {
-      signal: ctrl.signal,
-    })
-      .then((sbRes) => {
-        if (cancelled || ctrl.signal.aborted) return;
-        if (sbRes.ok && sbRes.data.sandbox?.configured && sbRes.data.sandbox?.reachable) {
-          sandboxAutoEnabledRef.current = true;
-          setAutonomousMode(true);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      safeAbort(ctrl);
-    };
-  }, [inspectorLayout.sandboxAllowed, storageIdentity, activeAppId]);
-
-  const [mountedKeepAlivePanels, setMountedKeepAlivePanels] = useState<MountedKeepAlivePanel[]>([]);
-  const mountedKeepAliveRef = useRef<MountedKeepAlivePanel[]>([]);
-  mountedKeepAliveRef.current = mountedKeepAlivePanels;
-  const authGenSignature = useMemo(
-    () => `${(sessionInfo.tenantPermissions ?? []).slice().sort().join(',')}|${(sessionInfo.platformPermissions ?? []).slice().sort().join(',')}`,
-    [sessionInfo.tenantPermissions, sessionInfo.platformPermissions],
-  );
-  const authGenRef = useRef<{ sig: string; gen: number }>({ sig: authGenSignature, gen: 1 });
-  if (authGenRef.current.sig !== authGenSignature) {
-    authGenRef.current = { sig: authGenSignature, gen: authGenRef.current.gen + 1 };
-  }
-  const activePluginPanelId = effectiveInspectorTab.startsWith('panel:')
-    ? effectiveInspectorTab.slice('panel:'.length)
-    : null;
-  const sandboxMountKey = buildSandboxMountKey({
-    tenantId: sessionInfo.session?.tenantId ?? 'anon',
-    principalId: currentPrincipalId || 'anon',
-    sessionId: selectedSessionId || '',
-    appId: activeAppId,
-    entitlementVersion: capabilityUiPolicy?.entitlement_version ?? 0,
-    authGen: authGenRef.current.gen,
-  });
-  // Security-boundary mount key (excludes sessionId so switching tasks within the same
-  // tenant/principal/app/auth scope swaps session data cleanly without destroying DOM or flashing)
-  const sandboxSecurityMountKey = buildSandboxMountKey({
-    tenantId: sessionInfo.session?.tenantId ?? 'anon',
-    principalId: currentPrincipalId || 'anon',
-    sessionId: '__tenant_scoped__',
-    appId: activeAppId,
-    entitlementVersion: capabilityUiPolicy?.entitlement_version ?? 0,
-    authGen: authGenRef.current.gen,
-  });
   const currentSessionErased = Boolean(
     sessionDetail &&
       (sessionDetail.status === 'erased' || Boolean(sessionDetail.tombstone_digest)),
   );
 
-  // Reconcile keep-alive panels: retain within same (tenant, principal, session, authGen), evict immediately on change/erasure/revoke
-  useEffect(() => {
-    const scope = {
-      tenantId: sessionInfo.session?.tenantId ?? '',
-      principalId: sessionInfo.session?.principalId ?? '',
-      sessionId: selectedSessionId,
-      bindingRev: 1,
-      authGen: authGenRef.current.gen,
-      erased: currentSessionErased,
-    };
-    const { mounted, evictedPanelIds } = reconcileKeepAlivePanels(mountedKeepAliveRef.current, {
-      scope,
-      authorizedPanels: authorizedPluginPanels,
-      activePanelId: activePluginPanelId,
-    });
-    for (const evictedId of evictedPanelIds) {
-      const panel = studioConfig.workspacePanels.find((p) => p.id === evictedId);
-      try {
-        panel?.onEvict?.();
-      } catch {
-        // Never allow panel cleanup errors to disrupt session switch or erasure
-      }
-    }
-    const prevKeys = mountedKeepAliveRef.current.map((m) => m.keepAliveKey).join('|');
-    const nextKeys = mounted.map((m) => m.keepAliveKey).join('|');
-    if (prevKeys !== nextKeys) {
-      setMountedKeepAlivePanels(mounted);
-    }
-  }, [
-    sessionInfo.session?.tenantId,
-    sessionInfo.session?.principalId,
+  const {
+    mountedKeepAlivePanels,
+    authGenRef,
+    currentBindingRev,
+    sandboxMountKey,
+    sandboxSecurityMountKey,
+    intentMatchedPluginPanel,
+    matchedExtensionPanelTab,
+  } = useWorkspaceCapabilities({
+    tenantId: sessionInfo.session?.tenantId ?? '',
+    principalId: currentPrincipalId || '',
     selectedSessionId,
-    authGenSignature,
+    activeAppId,
+    storageIdentity,
+    entitlementVersion: capabilityUiPolicy?.entitlement_version ?? 0,
+    tenantPermissions: sessionInfo.tenantPermissions ?? [],
+    platformPermissions: sessionInfo.platformPermissions ?? [],
+    effectiveInspectorTab,
     currentSessionErased,
+    sandboxAllowed: inspectorLayout.sandboxAllowed,
+    sandboxAutoEnabledRef,
     authorizedPluginPanels,
-    activePluginPanelId,
-  ]);
-
-  // Evict all keep-alive panels immediately on component unmount (logout / navigation away)
-  useEffect(() => {
-    return () => {
-      for (const entry of mountedKeepAliveRef.current) {
-        const panel = studioConfig.workspacePanels.find((p) => p.id === entry.panelId);
-        try {
-          panel?.onEvict?.();
-        } catch {
-          // ignore
-        }
-      }
-    };
-  }, []);
-
-  // Intent-driven panel matching over minimal enum-only metadata (zero raw stdout/commands/secrets)
-  const intentMatchedPluginPanel = useMemo(() => {
-    if (authorizedPluginPanels.length === 0) return null;
-    return selectIntentMatchedPanel(authorizedPluginPanels, inspectorMatchContext);
-  }, [authorizedPluginPanels, inspectorMatchContext]);
-
-  const matchedExtensionPanelTab = useMemo(() => {
-    if (!intentMatchedPluginPanel) return null;
-    return {
-      tabId: `panel:${intentMatchedPluginPanel.id}` as WorkspaceInspectorTabId,
-      label: resolveLocalizedText(intentMatchedPluginPanel.label, locale),
-    };
-  }, [intentMatchedPluginPanel, locale]);
-
-  const lastAutoMatchedPanelRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!intentMatchedPluginPanel) {
-      lastAutoMatchedPanelRef.current = null;
-      return;
-    }
-    if (lastAutoMatchedPanelRef.current === intentMatchedPluginPanel.id) return;
-    lastAutoMatchedPanelRef.current = intentMatchedPluginPanel.id;
-    setInspectorTab(`panel:${intentMatchedPluginPanel.id}`);
-  }, [intentMatchedPluginPanel]);
+    inspectorMatchContext,
+    studioConfig,
+    locale,
+    onAutoEnableSandbox: () => setAutonomousMode(true),
+    onSelectInspectorTab: (tab) => setInspectorTab(tab),
+  });
 
   const activeSkill = useMemo<WorkspaceSkill | null>(
     () => (activeSkillId ? entitledSkills.find((s) => s.id === activeSkillId) ?? null : null),
@@ -2872,48 +2830,19 @@ export function WorkspaceClient({
     await loadSidebar();
   };
 
-  const handleSwitchBranch = async (
-    entryId: string | null,
-    options?: { silentInfo?: boolean },
-  ): Promise<boolean> => {
-    if (!selectedSessionId || streaming || compactingContext) return false;
-    setBannerError(null);
-    const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(selectedSessionId)}/branch`, {
-      method: 'POST',
-      csrfToken: csrf,
-      body: {
-        target_entry_id: entryId,
-        expected_version: treeVersion,
-      },
-    }).catch(() => ({ ok: false, status: 0, error: 'offline' }));
-    if (visibleSession.current !== selectedSessionId) return false;
-    const switched = await reconcileBranch(res, () => {
-      continuation.current = null;
-      setPreview(null);
-      setTurnUsage(null);
-      setContextBudget(null);
-      setContextCheckpoint(null);
-      setRecords([]);
-      setCatalog(null);
-      setSessionDetail(null);
-      setPinnedArtifacts([]);
-      setSelectedArtifactId(null);
-      setActiveLeafId(null);
-      setTreeEntries([]);
-    }, async () => { await loadSelectedSession(selectedSessionId); });
-    if (visibleSession.current !== selectedSessionId) return false;
-    if (!switched) {
-      toast.error(
-        locale === 'zh-CN'
-          ? `切换分支失败 (${res.status}): ${res.error}`
-          : `Branch switch failed (${res.status}): ${res.error}`,
-      );
-      return false;
-    }
-    if (!options?.silentInfo) {
-      toast.info(t('workspace.infoSwitchedBranch', { target: entryId ?? 'root' }));
-    }
-    return true;
+  reloadSelectedSessionRef.current = loadSelectedSession;
+  setBannerErrorRef.current = setBannerError;
+  clearBeforeBranchSwitchRef.current = () => {
+    continuation.current = null;
+    setPreview(null);
+    setTurnUsage(null);
+    setContextBudget(null);
+    setContextCheckpoint(null);
+    setRecords([]);
+    setCatalog(null);
+    setSessionDetail(null);
+    setPinnedArtifacts([]);
+    setSelectedArtifactId(null);
   };
 
   const handleStopStream = async () => {
@@ -2974,8 +2903,7 @@ export function WorkspaceClient({
         ? continuation.current.order : 'wo-' + runId;
       continuation.current = null;
       setActiveRunId(runId);
-      const ac = new AbortController();
-      abortRef.current = ac;
+      const ac = beginOwnedStream(targetSessionId);
 
       const toolDefs = toolsList.map((name) => ({
         name,
@@ -3048,8 +2976,15 @@ export function WorkspaceClient({
           },
         );
 
+        if (ac.signal.aborted || abortRef.current !== ac || !isMountedRef.current) {
+          return;
+        }
+
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
+          if (ac.signal.aborted || abortRef.current !== ac || !isMountedRef.current) {
+            return;
+          }
           const rawErr = String(errBody.error ?? '');
           if (
             (res.status === 409 && rawErr.includes('tenant-skill-revision-stale')) ||
@@ -3092,8 +3027,10 @@ export function WorkspaceClient({
         accepted = true;
         setPrompt('');
         clearDraftKeys([targetSessionId, '__new__']);
-        await consumeSseStream(res, (ev) => {
-          if (!ev.json || ac.signal.aborted || (visibleSession.current && visibleSession.current !== targetSessionId)) return;
+        await consumeSseStream(
+          res,
+          (ev) => {
+            if (!ev.json || ac.signal.aborted || (visibleSession.current && visibleSession.current !== targetSessionId)) return;
           const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
           const event = String(ev.json.event_type ?? ev.json.type ?? ev.event);
           usage = advanceUsage(usage, event, payload);
@@ -3362,12 +3299,21 @@ export function WorkspaceClient({
           } else if (event === 'cancelled') {
             notice = t('workspace.infoCancelled');
           }
-        });
+          },
+          { signal: ac.signal },
+        );
       } catch (err) {
-        if ((err as Error).name === 'AbortError') notice = t('workspace.infoCancelled');
+        if ((err as Error).name === 'AbortError' || ac.signal.aborted) notice = t('workspace.infoCancelled');
         else if (!accepted) setBannerError(t('workspace.errStreamGeneric'));
       } finally {
-        abortRef.current = null;
+        const ownsController = abortRef.current === ac;
+        if (ownsController) {
+          abortRef.current = null;
+          abortOwnerRef.current = null;
+        }
+        if (!isMountedRef.current || !ownsController) {
+          return;
+        }
         if (!completedCleanly) {
           setExecutionStage('idle');
           setLiveHudAction(prev => prev?.phase === 'running' ? null : prev);
@@ -3692,56 +3638,18 @@ export function WorkspaceClient({
     }
   };
 
-  const approveHitl = async () => {
-    if (!pendingHitl) return;
-    const req = pendingHitl;
-    setPendingHitl(null);
-    let targetSessionId = req.sessionId;
-    if (targetSessionId) {
-      if (targetSessionId !== selectedSessionId) {
-        toast.warning(t('workspace.errHitlSessionChanged'));
-        return;
-      }
-    } else {
-      const created = await createSessionOnDemand();
-      if (!created) return;
-      targetSessionId = created;
-    }
+  createSessionOnDemandRef.current = createSessionOnDemand;
+  executeStreamingTurnRef.current = executeStreamingTurn;
+  recordHitlToolCardRef.current = (entry) => {
     setToolCards((prev) => [
       {
-        id: `hitl-ok-${++toolCardSeqRef.current}`,
-        toolName: req.gatedTools.join(', '),
-        status: 'approved',
-        payload: { decision: 'approved', session_id: targetSessionId, model: req.model, grant_id: req.grantId },
+        id: `hitl-${entry.status}-${++toolCardSeqRef.current}`,
+        toolName: entry.toolName,
+        status: entry.status,
+        payload: entry.payload,
       },
       ...prev.slice(0, 15),
     ]);
-    await executeStreamingTurn(
-      targetSessionId,
-      req.prompt,
-      req.model,
-      req.tools,
-      true,
-      req.taskTag,
-      req.continuing,
-      req.skillInvocation,
-    );
-  };
-
-  const rejectHitl = () => {
-    if (!pendingHitl) return;
-    const req = pendingHitl;
-    setPendingHitl(null);
-    setToolCards((prev) => [
-      {
-        id: `hitl-no-${++toolCardSeqRef.current}`,
-        toolName: req.gatedTools.join(', '),
-        status: 'rejected',
-        payload: { decision: 'rejected', model: req.model, grant_id: req.grantId },
-      },
-      ...prev.slice(0, 15),
-    ]);
-    toast.info(t('workspace.infoHitlRejected', { tools: req.gatedTools.join(', ') }));
   };
 
   const projectById = useMemo(() => {
@@ -6238,127 +6146,35 @@ export function WorkspaceClient({
             </div>
           )}
 
-          {effectiveInspectorTab === 'tools' && (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              <div className="space-y-2">
-                {displayToolCards.length === 0 ? (
-                  <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
-                    {t('workspace.noTools')}
-                  </div>
-                ) : (
-                  displayToolCards.map((card) => {
-                    const customRenderer = resolveToolResultRenderer(authorizedRendererConfig, card.toolName, card.payload);
-                    const human = formatToolResultHuman(card.toolName, card.payload, locale);
-                    const badgeText =
-                      card.status === 'calling'
-                        ? t('workspace.toolTrace.statusCalling')
-                        : card.status === 'rejected' || card.status === 'error'
-                          ? t('workspace.toolTrace.statusError')
-                          : t('workspace.toolTrace.statusSuccess');
-                    return (
-                      <div key={card.id}>
-                        {customRenderer ? (
-                          customRenderer.render({ toolName: card.toolName, payload: card.payload })
-                        ) : (
-                          <div className="rounded-lg border border-border/75 bg-card/85 p-2.5 text-xs">
-                            <div className="mb-1 flex items-center justify-between gap-2">
-                              <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground">
-                                <Wrench className="size-3 shrink-0 text-muted-foreground" />
-                                <span className="truncate">{getToolDisplayName(card.toolName, locale)}</span>
-                              </span>
-                              <Badge
-                                variant={
-                                  card.status === 'rejected' || card.status === 'error'
-                                    ? 'destructive'
-                                    : card.status === 'calling'
-                                      ? 'default'
-                                      : 'success'
-                                }
-                                className="shrink-0 text-[10px]"
-                              >
-                                {badgeText}
-                              </Badge>
-                            </div>
-                            <p className="text-[11px] leading-snug text-muted-foreground">{human.summary}</p>
-                            {human.detailText && (
-                              <details className="mt-1.5">
-                                <summary className="cursor-pointer select-none text-[10px] text-muted-foreground hover:text-foreground">
-                                  {t('workspace.toolTrace.viewOutput')}
-                                </summary>
-                                <pre className="mt-1 max-h-28 overflow-auto rounded border bg-background/80 p-1.5 font-mono text-[10px] text-muted-foreground whitespace-pre-wrap break-words">
-                                  {human.detailText}
-                                </pre>
-                              </details>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {effectiveInspectorTab === 'tree' && (
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
-              <div className="flex shrink-0 items-center justify-between">
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length })}
-                </span>
-                {canExecute && selectedSessionId && treeEntries.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-6 text-[10px]"
-                    onClick={() => void handleSwitchBranch(null)}
-                  >
-                    {t('workspace.resetRoot')}
-                  </Button>
-                )}
-              </div>
-              <BranchTreeGraph
-                entries={treeEntries}
-                activeLeafId={activeLeafId}
-                canSwitch={canExecute}
-                onSwitchBranch={(id) => void handleSwitchBranch(id)}
-              />
-            </div>
-          )}
-
-          {authorizedPluginPanels.map((panel) => {
-            const isActive = effectiveInspectorTab === `panel:${panel.id}`;
-            if (panel.keepAlive) {
-              const keepAliveEntry = mountedKeepAlivePanels.find((m) => m.panelId === panel.id);
-              // P1-10: Synchronously verify exact scope key before rendering so stale instances NEVER see a new sessionId!
-              const expectedScopePrefix = `${sessionInfo.session?.tenantId ?? ''}::${sessionInfo.session?.principalId ?? ''}::${selectedSessionId}::1::${authGenRef.current.gen}::${panel.id}`;
-              if (!keepAliveEntry || currentSessionErased || keepAliveEntry.keepAliveKey !== expectedScopePrefix) {
-                return null;
-              }
-              return (
-                <div
-                  key={keepAliveEntry.keepAliveKey}
-                  className={cn('min-h-0 flex-1 overflow-y-auto p-3', !isActive && 'hidden')}
-                >
-                  {panel.render({
-                    sessionId: selectedSessionId,
-                    activeSkill,
-                    locale,
-                  })}
-                </div>
-              );
-            }
-            return isActive && !currentSessionErased ? (
-              <div key={`${selectedSessionId}:${panel.id}`} className="min-h-0 flex-1 overflow-y-auto p-3">
-                {panel.render({
-                  sessionId: selectedSessionId,
-                  activeSkill,
-                  locale,
-                })}
-              </div>
-            ) : null;
-          })}
+          <InspectorPanelHost
+            effectiveInspectorTab={effectiveInspectorTab}
+            displayToolCards={displayToolCards}
+            authorizedRendererConfig={authorizedRendererConfig}
+            treeEntries={treeEntries}
+            activeLeafId={activeLeafId}
+            treeVersion={treeVersion}
+            canExecute={canExecute}
+            selectedSessionId={selectedSessionId}
+            onSwitchBranch={(id) => void handleSwitchBranch(id)}
+            authorizedPluginPanels={authorizedPluginPanels}
+            mountedKeepAlivePanels={mountedKeepAlivePanels}
+            tenantId={sessionInfo.session?.tenantId ?? ''}
+            principalId={sessionInfo.session?.principalId ?? ''}
+            currentBindingRev={currentBindingRev}
+            authGen={authGenRef.current.gen}
+            currentSessionErased={currentSessionErased}
+            activeSkill={activeSkill}
+            locale={locale}
+            labels={{
+              noTools: t('workspace.noTools'),
+              statusCalling: t('workspace.toolTrace.statusCalling'),
+              statusError: t('workspace.toolTrace.statusError'),
+              statusSuccess: t('workspace.toolTrace.statusSuccess'),
+              viewOutput: t('workspace.toolTrace.viewOutput'),
+              treeMeta: t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length }),
+              resetRoot: t('workspace.resetRoot'),
+            }}
+          />
           </>
         )}
       </aside>

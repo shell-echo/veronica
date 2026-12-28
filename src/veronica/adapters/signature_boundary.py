@@ -15,27 +15,12 @@ import threading
 import time
 from typing import Callable, Dict, List, Mapping, Protocol, Sequence, Tuple, runtime_checkable
 
-from veronica.multi_process_topology import InterserviceAuthVerifier
-
-
-class SignatureVerificationError(PermissionError):
-    """Raised when request signature verification fails (maps to HTTP 401)."""
-
-
-class NonceStoreCapacityError(RuntimeError):
-    """Raised fail-closed when a nonce store reaches capacity with active unexpired entries."""
-
-
-@runtime_checkable
-class NonceStorePort(Protocol):
-    """Pluggable anti-replay nonce store (in-memory, SQLite WAL, or distributed PostgreSQL)."""
-
-    def check_and_record(self, nonce_key: str, timestamp: int, *, ttl_seconds: int) -> bool:
-        """Atomically record `nonce_key` if unseen or expired. Returns False on replay."""
-        ...
-
-    def close(self) -> None:
-        ...
+from veronica.interservice_auth import (
+    InterserviceAuthVerifier,
+    NonceStoreCapacityError,
+    NonceStorePort,
+    SignatureVerificationError,
+)
 
 
 def _validate_nonce_args(nonce_key: str, timestamp: int, ttl_seconds: int) -> None:

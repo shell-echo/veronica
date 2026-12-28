@@ -478,9 +478,18 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     '/v1/tenants/{tenant_id}/routing/explain',
                     '/v1/tenants/{tenant_id}/routing/decisions',
                     '/v1/tenants/{tenant_id}/routing/analytics',
+                    '/v1/tenants/{tenant_id}/preview/resolve',
+                    '/v1/tenants/{tenant_id}/preview/shares',
+                    '/v1/tenants/{tenant_id}/preview/descriptors/{representation_id}/annotations',
+                    '/v1/tenants/{tenant_id}/preview/descriptors/{representation_id}/office-patch',
+                    '/v1/tenants/{tenant_id}/projects',
+                    '/v1/tenants/{tenant_id}/storage/connections',
+                    '/v1/tenants/{tenant_id}/sandbox/connections',
+                    '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/computer',
+                    '/v1/office/wopi/files/{file_id}',
                 ):
                     self.assertIn(expected_path, oa['paths'])
-                self.assertEqual(len(oa['paths']), 71)
+                self.assertGreaterEqual(len(oa['paths']), 150)
                 for suffix, method in [('', 'post'), ('/{upload_id}/chunks', 'post'),
                                        ('/{upload_id}/complete', 'post'), ('/{upload_id}', 'delete')]:
                     self.assertIn(method, oa['paths']['/v1/tenants/{tenant_id}/agent/sessions/{session_id}/uploads' + suffix])
@@ -585,9 +594,15 @@ class TestMultiTenantAsgiAdapter(unittest.TestCase):
                     ]
                     self.assertEqual(declared_path_params, tpl_vars, msg=path_key)
                     if path_key.startswith('/v1/tenants/'):
-                        op = path_item.get('get') or path_item.get('post') or path_item.get('delete')
-                        self.assertIn({'VeronicaEd25519': []}, op.get('security', []))
-                        self.assertIn({'$ref': '#/components/parameters/TenantHeader'}, op.get('parameters', []))
+                        ops = [
+                            path_item[m]
+                            for m in ('get', 'post', 'put', 'patch', 'delete', 'head')
+                            if m in path_item
+                        ]
+                        self.assertTrue(ops, msg=f'no HTTP operations declared for {path_key}')
+                        for op in ops:
+                            self.assertIn({'VeronicaEd25519': []}, op.get('security', []), msg=path_key)
+                            self.assertIn({'$ref': '#/components/parameters/TenantHeader'}, op.get('parameters', []), msg=path_key)
             finally:
                 rt.close()
 

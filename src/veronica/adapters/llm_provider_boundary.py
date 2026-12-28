@@ -34,6 +34,7 @@ from veronica.adapters.sandbox_egress_boundary import (
     SafeEgressPolicy,
     SandboxEgressError,
 )
+from veronica.governed_registries import LlmProviderDescriptor, LlmProviderRegistry
 
 
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
@@ -2153,30 +2154,10 @@ class RoutingLlmProviderAdapter:
         if rec is None:
             return self._fallback
         kind = str(rec.get('provider_kind', ''))
-        provider_id = str(rec.get('provider_id', 'custom-provider'))
-        if kind == 'stub':
-            return DeterministicStubLlmAdapter(provider_id=provider_id)
-        if kind == 'openai_compat':
-            env_var = str(rec.get('api_key_env_var') or '').strip()
-            api_key: Optional[str] = None
-            if env_var:
-                from veronica.adapters.control_plane_boundary import validate_provider_api_key_env_var
-
-                try:
-                    safe_env = validate_provider_api_key_env_var(env_var)
-                except ValueError as exc:
-                    raise LlmProviderError(f'llm-provider-api-key-env-forbidden:{provider_id}') from exc
-                api_key = os.environ.get(safe_env, '').strip() or None
-                if api_key is None:
-                    raise LlmProviderError(f'llm-provider-api-key-env-missing:{provider_id}')
-            return OpenAICompatibleHttpAdapter(
-                base_url=str(rec['base_url']),
-                api_key=api_key,
-                provider_id=provider_id,
-                timeout_seconds=float(rec.get('timeout_seconds', DEFAULT_LLM_TIMEOUT_SECONDS)),
-                allow_unauthenticated=(not env_var),
-            )
-        raise LlmProviderError(f'llm-provider-unsupported-kind:{kind}')
+        desc = DEFAULT_LLM_PROVIDER_REGISTRY.get(kind)
+        if desc is None:
+            raise LlmProviderError(f'llm-provider-unsupported-kind:{kind}')
+        return desc.adapter_factory(rec)
 
     def _select_provider(self, model: str) -> LlmProviderPort:
         rec = self._resolve_provider_fn(self._tenant_id, model)
@@ -2448,3 +2429,65 @@ class RoutingLlmProviderAdapter:
             model=resp.model,
             provider_id=resp.provider_id,
         )
+
+
+def _build_stub_llm_adapter(rec: Mapping[str, Any]) -> LlmProviderPort:
+    return DeterministicStubLlmAdapter(provider_id=str(rec.get('provider_id', 'custom-provider')))
+
+
+def _build_openai_compat_llm_adapter(rec: Mapping[str, Any]) -> LlmProviderPort:
+    provider_id = str(rec.get('provider_id', 'custom-provider'))
+    env_var = str(rec.get('api_key_env_var') or '').strip()
+    api_key: Optional[str] = None
+    if env_var:
+        from veronica.adapters.control_plane_boundary import validate_provider_api_key_env_var
+
+        try:
+            safe_env = validate_provider_api_key_env_var(env_var)
+        except ValueError as exc:
+            raise LlmProviderError(f'llm-provider-api-key-env-forbidden:{provider_id}') from exc
+        api_key = os.environ.get(safe_env, '').strip() or None
+        if api_key is None:
+            raise LlmProviderError(f'llm-provider-api-key-env-missing:{provider_id}')
+    return OpenAICompatibleHttpAdapter(
+        base_url=str(rec['base_url']),
+        api_key=api_key,
+        provider_id=provider_id,
+        timeout_seconds=float(rec.get('timeout_seconds', DEFAULT_LLM_TIMEOUT_SECONDS)),
+        allow_unauthenticated=(not env_var),
+    )
+
+
+def _build_default_llm_provider_registry() -> LlmProviderRegistry:
+    registry = LlmProviderRegistry()
+    registry.register_descriptor(
+        LlmProviderDescriptor(
+            provider_kind='stub',
+            adapter_factory=_build_stub_llm_adapter,
+            probe_fn=None,
+            requires_safe_egress=False,
+            supports_streaming=True,
+            supports_tools=True,
+            honest_maturity='candidate_runtime',
+        )
+    )
+    registry.register_descriptor(
+        LlmProviderDescriptor(
+            provider_kind='openai_compat',
+            adapter_factory=_build_openai_compat_llm_adapter,
+            probe_fn=probe_openai_compatible_provider,
+            requires_safe_egress=True,
+            supports_streaming=True,
+            supports_tools=True,
+            honest_maturity='candidate_runtime',
+        )
+    )
+    return registry
+
+
+DEFAULT_LLM_PROVIDER_REGISTRY: LlmProviderRegistry = _build_default_llm_provider_registry()
+
+
+def get_llm_provider_registry() -> LlmProviderRegistry:
+    """Return the contract-whitelist-governed LLM provider registry."""
+    return DEFAULT_LLM_PROVIDER_REGISTRY

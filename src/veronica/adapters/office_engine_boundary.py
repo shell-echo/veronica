@@ -50,6 +50,8 @@ from veronica.safe_archive import SafeXmlError, parse_xml_strict
 import xml.etree.ElementTree as ET
 
 from veronica.adapters.sandbox_egress_boundary import LogicalSecretRegistry
+from veronica.governed_registries import OfficeEngineDescriptor, OfficeEngineRegistry
+from veronica.lock_pool import KeyedLockHandle, RefCountedLockPool
 
 
 SOURCE_WRITE_COORD_DEFAULT_LEASE_SECONDS = 30.0
@@ -760,15 +762,87 @@ class WpsWebOfficeEngineAdapter:
         }
 
 
+def _build_default_office_engine_registry() -> OfficeEngineRegistry:
+    registry = OfficeEngineRegistry()
+    registry.register_descriptor(
+        OfficeEngineDescriptor(
+            provider='minimal_local',
+            adapter_factory=None,
+            supports_wopi=False,
+            supports_jwt_callback=False,
+            supports_edit=False,
+            supports_present=False,
+            honest_maturity='candidate_runtime',
+            production_approved=False,
+        )
+    )
+    registry.register_descriptor(
+        OfficeEngineDescriptor(
+            provider='raster_worker',
+            adapter_factory=None,
+            supports_wopi=False,
+            supports_jwt_callback=False,
+            supports_edit=False,
+            supports_present=False,
+            honest_maturity='candidate_runtime',
+            production_approved=False,
+        )
+    )
+    registry.register_descriptor(
+        OfficeEngineDescriptor(
+            provider='collabora_wopi',
+            adapter_factory=CollaboraWopiEngineAdapter,
+            supports_wopi=True,
+            supports_jwt_callback=False,
+            supports_edit=True,
+            supports_present=True,
+            honest_maturity='candidate_runtime',
+            production_approved=False,
+        )
+    )
+    registry.register_descriptor(
+        OfficeEngineDescriptor(
+            provider='onlyoffice',
+            adapter_factory=OnlyOfficeDocsEngineAdapter,
+            supports_wopi=False,
+            supports_jwt_callback=True,
+            supports_edit=True,
+            supports_present=True,
+            honest_maturity='candidate_runtime',
+            production_approved=False,
+        )
+    )
+    registry.register_descriptor(
+        OfficeEngineDescriptor(
+            provider='wps_weboffice',
+            adapter_factory=WpsWebOfficeEngineAdapter,
+            supports_wopi=False,
+            supports_jwt_callback=False,
+            supports_edit=False,
+            supports_present=True,
+            honest_maturity='prototype_launch_only',
+            production_approved=False,
+        )
+    )
+    return registry
+
+
+DEFAULT_OFFICE_ENGINE_REGISTRY: OfficeEngineRegistry = _build_default_office_engine_registry()
+
 _ADAPTER_REGISTRY: Mapping[str, OfficeEngineAdapter] = {
-    'collabora_wopi': CollaboraWopiEngineAdapter(),
-    'onlyoffice': OnlyOfficeDocsEngineAdapter(),
-    'wps_weboffice': WpsWebOfficeEngineAdapter(),
+    provider: adapter
+    for provider in ('collabora_wopi', 'onlyoffice', 'wps_weboffice')
+    if (adapter := DEFAULT_OFFICE_ENGINE_REGISTRY.resolve_adapter(provider)) is not None
 }
 
 
+def get_office_engine_registry() -> OfficeEngineRegistry:
+    """Return the contract-whitelist-governed Boundary-4 Office engine registry."""
+    return DEFAULT_OFFICE_ENGINE_REGISTRY
+
+
 def resolve_office_engine_adapter(provider: str) -> Optional[OfficeEngineAdapter]:
-    return _ADAPTER_REGISTRY.get(provider)
+    return DEFAULT_OFFICE_ENGINE_REGISTRY.resolve_adapter(provider)
 
 
 # ── Durable Multi-Replica Office Session & Standard WOPI Host Coordinator ────
@@ -791,19 +865,13 @@ class OfficeEngineSessionManager:
         self._db = preview_service._db
         self._is_pg = preview_service._pg_conn is not None
         self._secret_registry = secret_registry
-        self._write_locks_guard = threading.Lock()
-        self._source_write_locks: Dict[Tuple[str, str], threading.Lock] = {}
+        self._source_write_locks: RefCountedLockPool[Tuple[str, str]] = RefCountedLockPool(lock_factory=threading.Lock)
         if preview_service._pg_conn is None:
             self._init_sqlite_schema()
 
-    def _source_write_lock(self, tenant_id: str, source_key: str) -> threading.Lock:
+    def _source_write_lock(self, tenant_id: str, source_key: str) -> KeyedLockHandle[Tuple[str, str]]:
         k = (tenant_id, normalize_physical_source_key(source_key))
-        with self._write_locks_guard:
-            lk = self._source_write_locks.get(k)
-            if lk is None:
-                lk = threading.Lock()
-                self._source_write_locks[k] = lk
-            return lk
+        return self._source_write_locks.lock(k)
 
     @staticmethod
     def _trusted_engine_channel_secret() -> str:
@@ -946,7 +1014,7 @@ class OfficeEngineSessionManager:
             return {'ok': False, 'provider': cfg.provider, 'error': 'unknown-office-engine-provider'}
         return adapter.probe_health(cfg)
 
-    def source_write_lock(self, tenant_id: str, source_key: str) -> threading.Lock:
+    def source_write_lock(self, tenant_id: str, source_key: str) -> KeyedLockHandle[Tuple[str, str]]:
         """Return the shared per-source write mutex coordinating WOPI LOCK/PutFile and Native OOXML Patch."""
         return self._source_write_lock(tenant_id, source_key)
 

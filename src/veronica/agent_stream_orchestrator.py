@@ -1,0 +1,1530 @@
+"""Streaming turn and session orchestration with cancellation and observer emission (P2-01)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import contextlib
+import hashlib
+import inspect
+import json
+from pathlib import Path
+import re
+import threading
+import time
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+import uuid
+
+from veronica import (
+    APPLICATION_DEPENDENCY_LOCK_PASSED,
+    FORMAL_CONTRACT_GATE_PASSED,
+    PLATFORM_INTEGRATION_GATE_PASSED,
+    PRODUCTION_APPROVED,
+)
+from veronica.adapters.vision_boundary import ImageNotDispatched, vision_charge
+from veronica.adapters.llm_provider_boundary import (
+    DEFAULT_MODEL_COMPATIBILITY,
+    LlmCompletionRequest,
+    LlmCompletionResponse,
+    LlmMessage,
+    LlmProviderCircuitOpenError,
+    LlmProviderError,
+    LlmProviderPort,
+    LlmStreamEvent,
+    LlmToolCall,
+    LlmToolDefinition,
+    LlmUsageRecord,
+    ModelCompatibility,
+    StreamingLlmProviderPort,
+    ToolCallChunkAggregator,
+    _build_normalized_response,
+    resolve_model_compatibility,
+    strict_parse_json_object,
+)
+from veronica.adapters.openai_gateway_boundary import AgentEvent
+from veronica.context_insights import Trace, TurnUsage, branch_view, measured, nested_usage
+from veronica.context_compaction import (
+    CompactionOutcome,
+    apply_branch_checkpoint_to_rows,
+    compact_history_tiered,
+    compute_context_budget,
+    resolve_model_context_window,
+    estimate_history_tokens,
+    estimate_tool_schema_tokens,
+    is_context_length_error,
+    is_verified_pre_inference_overflow_error,
+)
+from veronica.adapters.store_boundary import (
+    AGENT_STORE_FILENAMES,
+    AgentBudgetReservationPort,
+    AgentRunIntentPort,
+    AgentSessionStorePort,
+    AgentSessionTreePort,
+    AgentStorePort,
+    AgentToolCallClaimPort,
+    AgentTurnExecutionFencePort,
+    SqliteAgentStoreBundle,
+)
+from veronica.tool_execution_guard import (
+    DEFAULT_HISTORY_MAX_CHARS,
+    DEFAULT_HISTORY_TARGET_CHARS,
+    DEFAULT_TOOL_RESULT_MAX_CHARS,
+    ToolExecutionGuard,
+    project_tool_result_for_model,
+)
+
+from veronica.agent_turn_fencing import (
+    AGENT_AUDIT_SNAPSHOT_FORMAT,
+    CONTEXT_COMPACT_KEEP_RECENT,
+    CONTEXT_COMPACT_MAX_MESSAGES,
+    MAX_TOOL_LOOP_STEPS,
+    _LeaseHeartbeat,
+    _SAFE_ID_RE,
+    _SHA256_RE,
+    _SNAPSHOT_BODY_KEYS,
+    _STORE_FILENAMES,
+    _accepts_kwarg,
+    _canonical_digest,
+    _clarification,
+    _emit_observer,
+    _estimate_history_chars,
+    _estimate_prompt_tokens,
+    _honest_maturity,
+    _public_turn,
+    _require,
+    _require_clarification_readmission,
+    _validate_id,
+    _waiting_entries,
+    compact_agent_history,
+    pending_clarification,
+    verify_agent_audit_snapshot,
+)
+from veronica.agent_tool_loop import (
+    _SECRET_VALUE_RE,
+    _SENSITIVE_ARG_TOKENS,
+    _bound_tool_result_preview,
+    _execute_tool,
+    _extract_safe_display_meta,
+    _model_tool_output,
+    _redact_secret_patterns,
+    _sanitize_tool_args_for_telemetry,
+    _summarize_tool_call_args,
+)
+
+
+class AgentStreamOrchestratorMixin:
+    """Mixin encapsulating streaming LLM turns and multi-step streaming session runs."""
+
+    def stream_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        grant_id: str,
+        work_order_id: str,
+        request: LlmCompletionRequest,
+        output_window: Optional[int] = None,
+        cancel_event: Optional[threading.Event] = None,
+        run_id: Optional[str] = None,
+        parent_run_id: Optional[str] = None,
+        delegation=None,
+        _usage: Optional[TurnUsage] = None,
+    ) -> Iterator[AgentEvent]:
+        """Execute a governed streaming turn yielding separated `AgentEvent`s with strict Stage A-F accounting."""
+        compat = self.resolve_compat(request.model)
+        eff_run_id = run_id or f'run-{uuid.uuid4().hex[:12]}'
+        exec_intent_id = f'runexec-{uuid.uuid4().hex[:16]}'
+        ev_cancel = self.register_run_intent(
+            run_id=eff_run_id,
+            principal_id=caller_principal_id,
+            execution_id=exec_intent_id,
+            cancel_event=cancel_event,
+        )
+
+        def _is_cancelled() -> bool:
+            return (
+                ev_cancel.is_set()
+                or self.is_run_cancelled(eff_run_id)
+                or (bool(parent_run_id) and self.is_run_cancelled(parent_run_id))  # type: ignore[arg-type]
+            )
+
+        try:
+            ctx = self._begin_turn_dispatch(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+                grant_id=grant_id,
+                work_order_id=work_order_id,
+                request=request,
+                output_window=output_window,
+                cancel_check=_is_cancelled,
+                defer_dispatch=True,
+            )
+            request = ctx['request']
+        except BaseException as exc:
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='cancelled' if 'cancelled' in str(exc) else 'failed',
+                    execution_id=exec_intent_id,
+                    principal_id=caller_principal_id,
+                )
+            except Exception:
+                pass
+            raise
+
+        turn_id = ctx['turn_id']
+        execution_id = ctx['execution_id']
+        seq = 1
+        hb: Optional[_LeaseHeartbeat] = None
+        settled_or_closed = False
+        provider_dispatched = False
+        try:
+            yield AgentEvent(
+                event_type='turn_start',
+                turn_id=turn_id,
+                execution_id=execution_id,
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'model': request.model,
+                    'grant_id': ctx['grant_id'],
+                    'work_order_id': ctx['work_order_id'],
+                },
+            )
+            seq += 1
+
+            if _is_cancelled():
+                ev_cancel.set()
+                raise PermissionError('agent-turn-cancelled')
+
+            if delegation is not None:
+                delegation.validate()
+            self._authorize_deferred_dispatch(ctx)
+            if isinstance(self._store, AgentTurnExecutionFencePort):
+                hb = _LeaseHeartbeat(
+                    store=self._store,
+                    turn_id=turn_id,
+                    execution_id=execution_id,
+                    owner_epoch=int(ctx['owner_epoch']),
+                    ttl_seconds=self._lease_ttl_seconds,
+                    cancel_event=ev_cancel,
+                )
+                hb.start()
+
+            agg = ToolCallChunkAggregator()
+            text_parts: list = []
+            reasoning_parts: list = []
+            seen_usage: Optional[LlmUsageRecord] = None
+            finish_reason = ''
+            model_out = request.model
+            provider_id_out = 'provider'
+            saw_terminal = False
+
+            if delegation is not None:
+                delegation.validate()
+                delegation.dispatched = True
+            provider_dispatched = True
+            if isinstance(self._provider, StreamingLlmProviderPort):
+                event_iter = self._provider.stream(request, cancel_event=ev_cancel, compat=compat)
+                for p_ev in event_iter:
+                    if delegation is not None:
+                        delegation.validate()
+                    if _is_cancelled() or (hb is not None and hb.fenced):
+                        ev_cancel.set()
+                        raise PermissionError('agent-execution-fenced' if (hb is not None and hb.fenced) else 'agent-turn-cancelled')
+                    if p_ev.model:
+                        model_out = p_ev.model
+                    if p_ev.provider_id:
+                        provider_id_out = p_ev.provider_id
+                    if p_ev.event_type == 'text_delta':
+                        text_parts.append(p_ev.text_delta)
+                        yield AgentEvent(
+                            event_type='text_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={'delta': p_ev.text_delta, 'choice_index': p_ev.choice_index},
+                        )
+                        seq += 1
+                    elif p_ev.event_type == 'thinking_delta':
+                        if compat.capture_reasoning and p_ev.thinking_delta:
+                            reasoning_parts.append(p_ev.thinking_delta)
+                            if compat.expose_reasoning_to_client:
+                                yield AgentEvent(
+                                    event_type='thinking_delta',
+                                    turn_id=turn_id,
+                                    execution_id=execution_id,
+                                    seq=seq,
+                                    payload={'delta': p_ev.thinking_delta},
+                                )
+                                seq += 1
+                    elif p_ev.event_type == 'tool_call_delta':
+                        agg.add_delta(
+                            slot_key=(p_ev.choice_index, p_ev.tool_call_index),
+                            tool_call_id=p_ev.tool_call_id or None,
+                            name=p_ev.tool_name or None,
+                            arguments_delta=p_ev.arguments_delta,
+                        )
+                        if agg.overflow:
+                            continue
+                        yield AgentEvent(
+                            event_type='tool_call_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={
+                                'choice_index': p_ev.choice_index,
+                                'tool_call_index': p_ev.tool_call_index,
+                                'call_id': p_ev.tool_call_id,
+                                'name': p_ev.tool_name,
+                                'arguments_delta': p_ev.arguments_delta,
+                            },
+                        )
+                        seq += 1
+                    elif p_ev.event_type == 'usage':
+                        if p_ev.usage is not None:
+                            seen_usage = p_ev.usage
+                    elif p_ev.event_type == 'completed':
+                        saw_terminal = True
+                        if p_ev.usage is not None:
+                            seen_usage = p_ev.usage
+                        finish_reason = p_ev.finish_reason or finish_reason
+                        if p_ev.tool_calls and not agg.has_pending():
+                            for idx, tc in enumerate(p_ev.tool_calls):
+                                agg.add_delta(
+                                    slot_key=(0, idx),
+                                    tool_call_id=tc.call_id,
+                                    name=tc.name,
+                                    arguments_delta=tc.arguments_json,
+                                )
+            else:
+                res_sync = self._provider.complete(request)
+                if (
+                    not isinstance(res_sync, LlmCompletionResponse)
+                    or not isinstance(res_sync.usage, LlmUsageRecord)
+                    or _SHA256_RE.fullmatch(res_sync.response_digest) is None
+                ):
+                    raise LlmProviderError('agent-invalid-provider-response')
+                model_out = res_sync.model
+                provider_id_out = res_sync.provider_id
+                finish_reason = res_sync.finish_reason
+                if res_sync.content:
+                    text_parts.append(res_sync.content)
+                    yield AgentEvent(
+                        event_type='text_delta',
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        seq=seq,
+                        payload={'delta': res_sync.content, 'choice_index': 0},
+                    )
+                    seq += 1
+                if res_sync.tool_calls:
+                    for idx, tc in enumerate(res_sync.tool_calls):
+                        agg.add_delta(
+                            slot_key=(0, idx),
+                            tool_call_id=tc.call_id,
+                            name=tc.name,
+                            arguments_delta=tc.arguments_json,
+                        )
+                        yield AgentEvent(
+                            event_type='tool_call_delta',
+                            turn_id=turn_id,
+                            execution_id=execution_id,
+                            seq=seq,
+                            payload={
+                                'choice_index': 0,
+                                'tool_call_index': idx,
+                                'call_id': tc.call_id,
+                                'name': tc.name,
+                                'arguments_delta': tc.arguments_json,
+                            },
+                        )
+                        seq += 1
+                seen_usage = res_sync.usage
+                saw_terminal = True
+
+            if hb is not None:
+                hb.stop()
+                hb_fenced = bool(hb.fenced)
+                hb = None
+            else:
+                hb_fenced = False
+
+            if not saw_terminal:
+                raise LlmProviderError('llm-provider-stream-incomplete')
+            if seen_usage is None:
+                raise LlmProviderError('llm-provider-missing-usage')
+
+            tool_calls = agg.finalize() if finish_reason != 'length' and agg.has_pending() else ()
+            content_final = ''.join(text_parts)
+            reasoning_final = ''.join(reasoning_parts) if compat.capture_reasoning else ''
+            eff_finish = finish_reason or ('tool_calls' if tool_calls else 'stop')
+            norm_res = _build_normalized_response(
+                content=content_final,
+                finish_reason=eff_finish,
+                model=model_out,
+                provider_id=provider_id_out,
+                prompt_tokens=seen_usage.prompt_tokens,
+                completion_tokens=seen_usage.completion_tokens,
+                total_tokens=seen_usage.total_tokens,
+                tool_calls=tool_calls,
+                reasoning_content=reasoning_final,
+            )
+            turn_res = measured(_usage or nested_usage.get(), self._settle_and_finalize_turn,
+                                ctx, res=norm_res, hb_fenced=hb_fenced)
+            settled_or_closed = True
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='completed',
+                    execution_id=exec_intent_id,
+                    principal_id=caller_principal_id,
+                )
+            except Exception:
+                pass
+            yield AgentEvent(
+                event_type='turn_end',
+                turn_id=turn_id,
+                execution_id=execution_id,
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'turn_result': turn_res,
+                    'reasoning_content': reasoning_final if compat.expose_reasoning_to_client else '',
+                    'internal_reasoning_content': reasoning_final if compat.capture_reasoning else '',
+                },
+            )
+        except BaseException as exc:
+            if hb is not None:
+                hb.stop()
+                hb = None
+            if not settled_or_closed:
+                is_cancel = isinstance(exc, GeneratorExit) or 'cancelled' in str(exc)
+                err_code = (
+                    'agent-stream-client-disconnected'
+                    if isinstance(exc, GeneratorExit)
+                    else (str(exc) if str(exc) else type(exc).__name__)
+                )
+                try:
+                    if (
+                        not provider_dispatched
+                        or isinstance(exc, (LlmProviderCircuitOpenError, ImageNotDispatched))
+                        or (
+                            isinstance(exc, LlmProviderError)
+                            and is_verified_pre_inference_overflow_error(err_code)
+                        )
+                    ):
+                        if delegation is not None:
+                            delegation.dispatched = False
+                        with self._lock, self._store_op_lock():
+                            self._abort_not_dispatched_locked(
+                                turn_id=turn_id,
+                                grant_id=ctx['grant_id'],
+                                tenant_id=ctx['tenant_id'],
+                                work_order_id=ctx['work_order_id'],
+                                request_digest=ctx['request_digest'],
+                                execution_id=execution_id,
+                                owner_epoch=int(ctx['owner_epoch']),
+                                error_code=err_code,
+                                terminal_status='cancelled' if is_cancel else 'failed',
+                            )
+                    else:
+                        self._record_dispatched_failure(
+                            ctx,
+                            error_code=err_code,
+                            terminal_status='cancelled' if is_cancel else 'failed',
+                            observed_usage=False,
+                        )
+                except Exception:
+                    pass
+                settled_or_closed = True
+                try:
+                    self.complete_run_intent(
+                        run_id=eff_run_id,
+                        final_state='cancelled' if is_cancel else 'failed',
+                        execution_id=exec_intent_id,
+                        principal_id=caller_principal_id,
+                    )
+                except Exception:
+                    pass
+                if not isinstance(exc, GeneratorExit):
+                    yield AgentEvent(
+                        event_type='cancelled' if is_cancel else 'error',
+                        turn_id=turn_id,
+                        execution_id=execution_id,
+                        seq=seq,
+                        payload={'run_id': eff_run_id, 'error': err_code},
+                    )
+            if isinstance(exc, GeneratorExit):
+                return
+        finally:
+            if hb is not None:
+                hb.stop()
+            if not settled_or_closed:
+                try:
+                    if not provider_dispatched:
+                        with self._lock, self._store_op_lock():
+                            self._abort_not_dispatched_locked(
+                                turn_id=turn_id,
+                                grant_id=ctx['grant_id'],
+                                tenant_id=ctx['tenant_id'],
+                                work_order_id=ctx['work_order_id'],
+                                request_digest=ctx['request_digest'],
+                                execution_id=execution_id,
+                                owner_epoch=int(ctx['owner_epoch']),
+                                error_code='agent-stream-aborted',
+                                terminal_status='failed',
+                            )
+                    else:
+                        self._record_dispatched_failure(
+                            ctx,
+                            error_code='agent-stream-aborted',
+                            terminal_status='failed',
+                            observed_usage=False,
+                        )
+                except Exception:
+                    pass
+                try:
+                    self.complete_run_intent(
+                        run_id=eff_run_id,
+                        final_state='failed',
+                        execution_id=exec_intent_id,
+                        principal_id=caller_principal_id,
+                    )
+                except Exception:
+                    pass
+
+    def stream_session_turn(
+        self,
+        *,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        session_id: str,
+        work_order_id: str,
+        model: str,
+        user_message: str,
+        max_tokens: int = 256,
+        temperature: float = 0.0,
+        tools: Tuple[LlmToolDefinition, ...] = (),
+        allowed_tools: Optional[Iterable[str]] = None,
+        tool_executor: Optional[Callable[[str, dict], dict]] = None,
+        max_steps: int = 4,
+        cancel_event: Optional[threading.Event] = None,
+        run_id: Optional[str] = None,
+        event_observer: Optional[Callable[[Dict[str, Any]], None]] = None,
+        context_window: Optional[int] = None,
+        active_plan_getter: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
+        branch_checkpoint: Optional[Dict[str, Any]] = None,
+        checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
+        use_llm_compaction: bool = True,
+        runtime_context: Optional[str] = None,
+    ) -> Iterator[AgentEvent]:
+        """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
+        c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
+        c_principal = _validate_id(caller_principal_id, 'principal_id')
+        sid = _validate_id(session_id, 'session_id')
+        wid = _validate_id(work_order_id, 'work_order_id')
+        if c_tenant != self._tenant_id:
+            raise PermissionError('agent-session-tenant-mismatch')
+        _require(isinstance(user_message, str) and bool(user_message.strip()), 'agent-session-invalid-user-message')
+        _require(type(max_steps) is int and 1 <= max_steps <= MAX_TOOL_LOOP_STEPS, 'agent-tool-loop-invalid-max-steps')
+        if tools:
+            _require(callable(tool_executor), 'agent-tool-executor-required')
+        s_store = self._require_session_store()
+        is_tree = isinstance(s_store, AgentSessionTreePort)
+        compat = self.resolve_compat(model)
+        eff_run_id = run_id or f'run-{uuid.uuid4().hex[:12]}'
+        exec_intent_id = f'runexec-{uuid.uuid4().hex[:16]}'
+        ev_cancel = self.register_run_intent(
+            run_id=eff_run_id,
+            principal_id=c_principal,
+            session_id=sid,
+            execution_id=exec_intent_id,
+            cancel_event=cancel_event,
+        )
+        session_exec_id = f'slot-{exec_intent_id}'
+        slot_acquired = False
+
+        try:
+            with self._lock, self._store_op_lock():
+                sess = s_store.get_session(sid)
+                if sess is None:
+                    raise ValueError(f'agent-session-not-found:{sid}')
+                if sess['tenant_id'] != c_tenant:
+                    raise PermissionError('agent-session-tenant-mismatch')
+                if sess['principal_id'] != c_principal:
+                    raise PermissionError('agent-session-principal-mismatch')
+                if sess['state'] != 'active' or sess.get('deletion_state', 'active') != 'active':
+                    raise PermissionError('agent-session-deleted')
+
+                gid = sess['grant_id']
+                expected_version = int(sess.get('version', 1))
+                expected_leaf = sess.get('active_leaf_id')
+                steps_limit = max_steps if tools else 1
+                if is_tree:
+                    s_store.acquire_session_turn_slot(
+                        session_id=sid,
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        expected_version=expected_version,
+                        expected_active_leaf_id=expected_leaf,
+                        execution_id=session_exec_id,
+                        lease_expires_at=time.time() + max(60.0, self._lease_ttl_seconds * max(2, steps_limit)),
+                    )
+                    slot_acquired = True
+
+                # Project reasoning onto the outbound wire strictly per `ModelCompatibility`:
+                # - 'disabled' / 'same_turn': never replay prior turns' reasoning (only in-flight loop steps).
+                # - 'required_for_tool_continuation': only keep same-model reasoning on an unclosed trailing continuation.
+                load_prior_reasoning = (compat.reasoning_replay == 'required_for_tool_continuation')
+                prior_rows = (
+                    s_store.list_session_messages(sid, include_reasoning=load_prior_reasoning)
+                    if is_tree
+                    else s_store.list_session_messages(sid)
+                )
+                _require_clarification_readmission(prior_rows, wid)
+                branch_checkpoint, _ = branch_view(branch_checkpoint, prior_rows)
+                prior_rows, checkpoint_applied = apply_branch_checkpoint_to_rows(prior_rows, branch_checkpoint)
+                eff_system_prompt = (
+                    f"{sess['system_prompt']}\n\n{runtime_context}"
+                    if sess['system_prompt'] and runtime_context
+                    else (runtime_context or sess['system_prompt'])
+                )
+                trace = Trace.for_rows(prior_rows, eff_system_prompt, branch_checkpoint)
+                usage = TurnUsage()
+                last_user_idx = -1
+                for idx, row in enumerate(prior_rows):
+                    if row.get('role') == 'user':
+                        last_user_idx = idx
+                unclosed_cont_start = -1
+                if load_prior_reasoning and prior_rows:
+                    tail_after_user = prior_rows[last_user_idx + 1:]
+                    has_terminal_assistant = any(
+                        r.get('role') == 'assistant' and not (r.get('tool_calls') or [])
+                        for r in tail_after_user
+                    )
+                    if tail_after_user and not has_terminal_assistant:
+                        unclosed_cont_start = last_user_idx + 1
+
+                history: list[LlmMessage] = []
+                if eff_system_prompt:
+                    history.append(LlmMessage(role='system', content=eff_system_prompt))
+                for idx, row in enumerate(prior_rows):
+                    raw_tcs = row.get('tool_calls') or []
+                    parsed_tcs = tuple(
+                        LlmToolCall(
+                            call_id=tc['call_id'],
+                            name=tc['name'],
+                            arguments_json=tc['arguments_json'],
+                        )
+                        for tc in raw_tcs
+                    )
+                    wire_reasoning = ''
+                    if (
+                        unclosed_cont_start != -1
+                        and idx >= unclosed_cont_start
+                        and row.get('role') == 'assistant'
+                        and bool(raw_tcs)
+                        and (row.get('model') or '') == model
+                    ):
+                        wire_reasoning = row.get('reasoning_content', '') or ''
+                    history.append(
+                        LlmMessage(
+                            role=row['role'],
+                            content=row.get('content', ''),
+                            tool_call_id=row.get('tool_call_id', ''),
+                            tool_calls=parsed_tcs,
+                            reasoning_content=wire_reasoning,
+                        )
+                    )
+                history.append(LlmMessage(role='user', content=user_message))
+                trace.pending(history, 0)
+        except BaseException:
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                except Exception:
+                    pass
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='failed',
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass
+            raise
+
+        declared_names = {t.name for t in tools}
+        allowed_set = declared_names
+        if allowed_tools is not None and tools:
+            allowed_set = {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
+
+        new_entries: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
+        seq = 1
+        final_turn_res: Optional[dict] = None
+        last_internal_reasoning = ''
+        aborted = False
+        sess_committed = False
+
+        try:
+            invalid_tc_recoveries = 0
+            overflow_recoveries = 0
+            calibration_ratio = 1.0
+            last_prompt_tokens: Optional[int] = None
+            compaction_rev = int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0
+            stream_auto_compaction: Dict[str, Any] = {}
+            stream_summarizer = (
+                self._make_governed_compaction_summarizer(
+                    caller_tenant_id=c_tenant,
+                    caller_principal_id=c_principal,
+                    grant_id=gid,
+                    work_order_id=wid,
+                    model=model,
+                )
+                if use_llm_compaction
+                else None
+            )
+            guard = ToolExecutionGuard(initial_plan=active_plan_getter() if callable(active_plan_getter) else None)
+            yield AgentEvent(
+                event_type='agent_start',
+                seq=seq,
+                payload={'run_id': eff_run_id, 'session_id': sid, 'grant_id': gid, 'model': model,
+                         'origin_leaf': expected_leaf},
+            )
+            seq += 1
+
+            for step_idx in range(1, steps_limit + 1):
+                if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                    ev_cancel.set()
+                    yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                    aborted = True
+                    return
+
+                cur_plan = active_plan_getter() if callable(active_plan_getter) else None
+                c_out = compact_history_tiered(
+                    history,
+                    model=model,
+                    context_window=context_window,
+                    max_output_tokens=max_tokens,
+                    tools=tools,
+                    actual_prompt_tokens=last_prompt_tokens,
+                    calibration_ratio=calibration_ratio,
+                    active_plan=cur_plan,
+                    checkpoint_revision=compaction_rev + 1,
+                    summarizer_fn=(lambda pair: measured(usage, stream_summarizer, pair)) if stream_summarizer else None,
+                )
+                if c_out.compacted:
+                    step_insight = trace.record(history, c_out, 'automatic')
+                    history = c_out.history
+                    if c_out.compacted_messages > 0:
+                        compaction_rev += 1
+                        if c_out.summary_text:
+                            stream_auto_compaction.update({
+                                'revision': compaction_rev,
+                                'summary_text': c_out.summary_text,
+                                'compacted_message_count': c_out.compacted_messages,
+                                'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                                'tokens_before': c_out.tokens_before,
+                                'tokens_after': c_out.tokens_after,
+                                'mode': c_out.mode,
+                                'tier': c_out.tier,
+                                'emergency': False,
+                                'step_idx': step_idx,
+                                'anchor_index': c_out.anchor_index,
+                            })
+                    last_prompt_tokens = None
+                    compact_ev_payload = {
+                        'run_id': eff_run_id,
+                        'tier': c_out.tier,
+                        'mode': c_out.mode,
+                        'insight': step_insight,
+                        'turn_usage': usage.snapshot(),
+                        'checkpoint_revision': compaction_rev,
+                        'pruned_tool_outputs': c_out.pruned_tool_outputs,
+                        'compacted_messages': c_out.compacted_messages,
+                        'tokens_before': c_out.tokens_before,
+                        'tokens_after': c_out.tokens_after,
+                        'retained_messages': len(history),
+                        'fallback_reason': c_out.fallback_reason,
+                        'context_budget': c_out.budget_after.to_dict() if c_out.budget_after else None,
+                    }
+                    _emit_observer(event_observer, {
+                        'kind': 'context.compacted',
+                        'step': step_idx,
+                        **compact_ev_payload,
+                    })
+                    yield AgentEvent(
+                        event_type='context_compacted',
+                        seq=seq,
+                        payload=compact_ev_payload,
+                    )
+                    seq += 1
+
+                cur_step_limit = guard.step_limit(steps_limit)
+                is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == cur_step_limit and step_idx > 1
+                is_delivery_nudge = (
+                    bool(tools)
+                    and not guard.handoff_required
+                    and not is_final_wrapup
+                    and steps_limit >= 6
+                    and step_idx == cur_step_limit - 2
+                    and step_idx > 1
+                )
+                step_tools = () if guard.handoff_required or is_final_wrapup else tools
+                if is_delivery_nudge:
+                    nudge_note = (
+                        '[System] Only 2 tool steps remain in this turn. '
+                        'Finalize deliverables into /mnt/user-data/outputs, call present_files to publish them, '
+                        'and update update_plan to reflect completed steps before finishing.'
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=nudge_note))
+                if is_final_wrapup:
+                    wrapup_note = (
+                        '[System] You have reached the final execution step for this turn. '
+                        'Do not call any more tools. Provide a clear, complete final response summarizing '
+                        'all verified results, findings, and output files created under /mnt/user-data/.'
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{wrapup_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=wrapup_note))
+
+                step_turn_res: Optional[dict] = None
+                step_err: Optional[str] = None
+                recovered_invalid_tc = False
+                for _attempt in range(2):
+                    est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
+                    req = LlmCompletionRequest(
+                        model=model,
+                        messages=tuple(history),
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        tools=step_tools,
+                    )
+                    step_turn_res = None
+                    step_err = None
+                    recovered_invalid_tc = False
+                    recovered_overflow = False
+                    for tev in self.stream_turn(
+                        caller_tenant_id=c_tenant,
+                        caller_principal_id=c_principal,
+                        grant_id=gid,
+                        work_order_id=wid,
+                        request=req,
+                        output_window=resolve_model_context_window(model, context_window),
+                        cancel_event=ev_cancel,
+                        run_id=f'{eff_run_id}-s{step_idx}' + (f'-r{_attempt}' if _attempt > 0 else ''),
+                        parent_run_id=eff_run_id,
+                        _usage=usage,
+                    ):
+                        if tev.event_type == 'turn_start':
+                            yield AgentEvent(event_type=tev.event_type, turn_id=tev.turn_id,
+                                execution_id=tev.execution_id, seq=tev.seq, payload={
+                                    **(tev.payload or {}), 'turn_usage': usage.snapshot(),
+                                    'estimated_input': est_before_call,
+                                    'context_budget': compute_context_budget(history, model=model,
+                                        context_window=context_window, max_output_tokens=max_tokens,
+                                        tools=step_tools, calibration_ratio=calibration_ratio,
+                                        checkpoint_active=compaction_rev > 0, checkpoint_revision=compaction_rev,
+                                        **trace.summary_budget(history)).to_dict(),
+                                })
+                        elif tev.event_type == 'turn_end':
+                            step_turn_res = (tev.payload or {}).get('turn_result')
+                            last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                            sanitized_payload = dict(tev.payload or {})
+                            sanitized_payload.pop('internal_reasoning_content', None)
+                            if step_turn_res:
+                                sanitized_payload['turn_result'] = _public_turn(step_turn_res)
+                                sanitized_payload['turn_usage'] = usage.snapshot()
+                            yield AgentEvent(
+                                event_type=tev.event_type,
+                                turn_id=tev.turn_id,
+                                execution_id=tev.execution_id,
+                                seq=tev.seq,
+                                payload=sanitized_payload,
+                            )
+                        elif tev.event_type in ('error', 'cancelled'):
+                            step_err = str((tev.payload or {}).get('error') or tev.event_type)
+                            if (
+                                tev.event_type == 'error'
+                                and is_context_length_error(step_err)
+                                and overflow_recoveries < 1
+                            ):
+                                overflow_recoveries += 1
+                                cur_plan_em = active_plan_getter() if callable(active_plan_getter) else None
+                                em_out = compact_history_tiered(
+                                    history,
+                                    model=model,
+                                    context_window=context_window,
+                                    max_output_tokens=max_tokens,
+                                    tools=step_tools,
+                                    calibration_ratio=calibration_ratio,
+                                    active_plan=cur_plan_em,
+                                    emergency=True,
+                                    checkpoint_revision=compaction_rev + 1,
+                                    summarizer_fn=None,
+                                )
+                                if em_out.compacted:
+                                    step_insight = trace.record(history, em_out, 'overflow')
+                                    history = em_out.history
+                                    if em_out.compacted_messages > 0:
+                                        compaction_rev += 1
+                                        if em_out.summary_text:
+                                            stream_auto_compaction.update({
+                                                'revision': compaction_rev,
+                                                'summary_text': em_out.summary_text,
+                                                'compacted_message_count': em_out.compacted_messages,
+                                                'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                                'tokens_before': em_out.tokens_before,
+                                                'tokens_after': em_out.tokens_after,
+                                                'mode': em_out.mode,
+                                                'tier': 'L3_emergency',
+                                                'emergency': True,
+                                                'step_idx': step_idx,
+                                                'anchor_index': em_out.anchor_index,
+                                            })
+                                    last_prompt_tokens = None
+                                    recovered_overflow = True
+                                    em_payload = {
+                                        'run_id': eff_run_id,
+                                        'tier': 'L3_emergency',
+                                        'mode': em_out.mode,
+                                        'trigger': 'overflow_recovery',
+                                        'insight': step_insight,
+                                        'turn_usage': usage.snapshot(),
+                                        'checkpoint_revision': compaction_rev,
+                                        'pruned_tool_outputs': em_out.pruned_tool_outputs,
+                                        'compacted_messages': em_out.compacted_messages,
+                                        'tokens_before': em_out.tokens_before,
+                                        'tokens_after': em_out.tokens_after,
+                                        'retained_messages': len(history),
+                                        'context_budget': em_out.budget_after.to_dict() if em_out.budget_after else None,
+                                    }
+                                    _emit_observer(event_observer, {
+                                        'kind': 'context.compacted',
+                                        'step': step_idx,
+                                        **em_payload,
+                                    })
+                                    yield AgentEvent(
+                                        event_type='context_compacted',
+                                        seq=seq,
+                                        payload=em_payload,
+                                    )
+                                    seq += 1
+                                    break
+                            can_recover_tc = (
+                                tev.event_type == 'error'
+                                and step_err.startswith('llm-provider-invalid-tool-calls')
+                                and bool(step_tools)
+                                and step_idx < steps_limit
+                                and invalid_tc_recoveries < 2
+                            )
+                            if can_recover_tc:
+                                invalid_tc_recoveries += 1
+                                recovered_invalid_tc = True
+                                recovery_note = (
+                                    '[System] Your previous tool call arguments were truncated or invalid JSON '
+                                    '(likely exceeded max_tokens). Keep each tool call compact: for large files '
+                                    'such as HTML/SVG reports, write a concise Python generator script using '
+                                    'sandbox_python rather than passing a huge inline file string, then continue.'
+                                )
+                                if history and history[-1].role == 'user':
+                                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
+                                else:
+                                    history.append(LlmMessage(role='user', content=recovery_note))
+                                last_prompt_tokens = None
+                                yield AgentEvent(
+                                    event_type='tool_call_recovered',
+                                    turn_id=tev.turn_id,
+                                    execution_id=tev.execution_id,
+                                    seq=seq,
+                                    payload={
+                                        'run_id': eff_run_id,
+                                        'step': step_idx,
+                                        'recovery_attempt': invalid_tc_recoveries,
+                                        'reason': 'invalid-or-truncated-tool-call-json',
+                                    },
+                                )
+                                seq += 1
+                                break
+                            yield replace(tev, payload={**(tev.payload or {}), 'turn_usage': usage.snapshot()})
+                            aborted = True
+                            return
+                        elif tev.event_type == 'tool_call_delta':
+                            # Session clients receive validated tool starts, never raw argument fragments.
+                            continue
+                        else:
+                            yield tev
+                    if recovered_overflow:
+                        continue
+                    if step_turn_res is not None:
+                        pt = ((step_turn_res.get('response') or {}).get('usage') or {}).get('prompt_tokens')
+                        if isinstance(pt, int) and pt > 0 and est_before_call > 0:
+                            last_prompt_tokens = pt
+                            raw_ratio = pt / float(est_before_call)
+                            if 0.3 <= raw_ratio <= 3.5:
+                                calibration_ratio = 0.5 * calibration_ratio + 0.5 * raw_ratio
+                    break
+
+                if recovered_invalid_tc:
+                    continue
+
+                if step_turn_res is None:
+                    if step_err is None:
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-stream-no-result'})
+                    aborted = True
+                    return
+                final_turn_res = step_turn_res
+                raw_tcs = step_turn_res['response'].get('tool_calls') or []
+                waiting = _clarification(step_turn_res, raw_tcs, declared_names, allowed_set)
+                if waiting:
+                    new_entries.extend(_waiting_entries(waiting, raw_tcs, model))
+                    final_turn_res = step_turn_res = waiting
+                    raw_tcs = []
+                if not raw_tcs:
+                    content_out = step_turn_res['response'].get('content', '')
+                    if content_out:
+                        new_entries.append({
+                            'role': 'assistant',
+                            'content': content_out,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                            'turn_id': step_turn_res['turn_id'],
+                            'model': model,
+                            'reasoning_content': last_internal_reasoning,
+                        })
+                    break
+
+                if guard.handoff_required or step_idx >= guard.step_limit(steps_limit):
+                    yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-tool-loop-max-steps-exceeded'})
+                    aborted = True
+                    return
+
+                parsed_tcs = tuple(
+                    LlmToolCall(call_id=tc['call_id'], name=tc['name'], arguments_json=tc['arguments_json'])
+                    for tc in raw_tcs
+                )
+                seen_ids: set = set()
+                validated: list = []
+                for tc in parsed_tcs:
+                    if tc.call_id in seen_ids:
+                        raise ValueError(f'agent-tool-call-duplicate-id:{tc.call_id}')
+                    seen_ids.add(tc.call_id)
+                    if tc.name not in declared_names or tc.name not in allowed_set:
+                        raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                    args_obj = strict_parse_json_object(tc.arguments_json)
+                    validated.append((tc, args_obj, _canonical_digest(args_obj)))
+
+                keep_reasoning = last_internal_reasoning if compat.reasoning_replay in ('same_turn', 'required_for_tool_continuation') else ''
+                last_prompt_tokens = None
+                history.append(
+                    LlmMessage(
+                        role='assistant',
+                        content=step_turn_res['response'].get('content', ''),
+                        tool_calls=parsed_tcs,
+                        reasoning_content=keep_reasoning,
+                    )
+                )
+                trace.pending(history, len(new_entries))
+                new_entries.append({
+                    'role': 'assistant',
+                    'content': step_turn_res['response'].get('content', ''),
+                    'tool_call_id': '',
+                    'tool_calls': [tc.to_dict() for tc in parsed_tcs],
+                    'turn_id': step_turn_res['turn_id'],
+                    'model': model,
+                    'reasoning_content': last_internal_reasoning,
+                })
+
+                has_claim = isinstance(self._store, AgentToolCallClaimPort)
+                turn_id_claims = step_turn_res['turn_id']
+                exec_id_claims = step_turn_res.get('execution_id') or turn_id_claims
+                step_guard_warnings: List[str] = []
+                for tc, args_obj, args_dig in validated:
+                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                        yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                        aborted = True
+                        return
+                    cur_grant = self._store.get_grant(gid)
+                    if cur_grant is None or cur_grant['state'] != 'active' or bool(cur_grant.get('budget_frozen', False)):
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-grant-revoked'})
+                        aborted = True
+                        return
+                    cur_sess = s_store.get_session(sid)
+                    if cur_sess is None or cur_sess['state'] != 'active' or cur_sess.get('deletion_state', 'active') != 'active':
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-deleted'})
+                        aborted = True
+                        return
+                    if slot_acquired and not s_store.verify_session_turn_slot(
+                        session_id=sid,
+                        execution_id=session_exec_id,
+                        expected_version=expected_version,
+                    ):
+                        yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
+                        aborted = True
+                        return
+                    if guard.handoff_required:
+                        # Preserve one tool reply per call without dispatching queued actions after a gate.
+                        skipped = LlmMessage(role='tool', content='{"ok":false,"error":"skipped-for-verification"}',
+                                             tool_call_id=tc.call_id)
+                        history.append(skipped)
+                        trace.pending(history, len(new_entries))
+                        new_entries.append({'role': 'tool', 'content': skipped.content, 'tool_call_id': tc.call_id,
+                                            'tool_calls': [], 'turn_id': turn_id_claims})
+                        continue
+                    pre_dec = guard.before_dispatch(tc.name, args_obj)
+                    if pre_dec.action == 'blocked':
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.blocked',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': pre_dec.reason,
+                            'attempts': pre_dec.attempts,
+                            'guidance': pre_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_blocked',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': pre_dec.reason,
+                                'attempts': pre_dec.attempts,
+                                'guidance': pre_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                        yield AgentEvent(
+                            event_type='error',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'error': f'agent-tool-loop-blocked:{pre_dec.reason}',
+                                'guidance': pre_dec.guidance,
+                            },
+                        )
+                        aborted = True
+                        return
+                    if has_claim:
+                        claim = self._store.claim_tool_call_execution(
+                            tenant_id=self._tenant_id,
+                            turn_id=turn_id_claims,
+                            tool_call_id=tc.call_id,
+                            tool_name=tc.name,
+                            args_digest=args_dig,
+                            execution_id=exec_id_claims,
+                            session_id=sid,
+                        )
+                        if not claim['claimed']:
+                            raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                    try:
+                        safe_args_obj = _sanitize_tool_args_for_telemetry(tc.name, args_obj)
+                        _emit_observer(event_observer, {
+                            'kind': 'tool.started',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'args': safe_args_obj,
+                        })
+                        yield AgentEvent(
+                            event_type='tool_call_start',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'args_preview': _summarize_tool_call_args(tc.name, safe_args_obj),
+                                'display_meta': _extract_safe_display_meta(tc.name, safe_args_obj),
+                                'step': step_idx,
+                            },
+                        )
+                        seq += 1
+
+                        pre_exec_err: Optional[str] = None
+                        if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                            pre_exec_err = 'agent-turn-cancelled'
+                        else:
+                            cur_grant2 = self._store.get_grant(gid)
+                            if cur_grant2 is None or cur_grant2['state'] != 'active' or bool(cur_grant2.get('budget_frozen', False)):
+                                pre_exec_err = 'agent-grant-revoked'
+                            else:
+                                cur_sess2 = s_store.get_session(sid)
+                                if cur_sess2 is None or cur_sess2['state'] != 'active' or cur_sess2.get('deletion_state', 'active') != 'active':
+                                    pre_exec_err = 'agent-session-deleted'
+                                elif slot_acquired and not s_store.verify_session_turn_slot(
+                                    session_id=sid,
+                                    execution_id=session_exec_id,
+                                    expected_version=expected_version,
+                                ):
+                                    pre_exec_err = 'agent-session-cas-conflict'
+                        if pre_exec_err is not None:
+                            if has_claim:
+                                try:
+                                    self._store.complete_tool_call_execution(
+                                        tenant_id=self._tenant_id,
+                                        turn_id=turn_id_claims,
+                                        tool_call_id=tc.call_id,
+                                        execution_id=exec_id_claims,
+                                        status='cancelled',
+                                        result_json='',
+                                        error_code=pre_exec_err,
+                                    )
+                                except Exception:
+                                    pass
+                            yield AgentEvent(
+                                event_type='cancelled' if pre_exec_err == 'agent-turn-cancelled' else 'error',
+                                turn_id=turn_id_claims,
+                                execution_id=exec_id_claims,
+                                seq=seq,
+                                payload={'run_id': eff_run_id, 'error': pre_exec_err},
+                            )
+                            aborted = True
+                            return
+                        tool_res = measured(usage, _execute_tool, tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
+                            parent_run=eff_run_id, cancel=ev_cancel, verify=lambda: slot_acquired and
+                            s_store.verify_session_turn_slot(session_id=sid, execution_id=session_exec_id,
+                                                             expected_version=expected_version))
+                        if not isinstance(tool_res, dict):
+                            raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                        plan_update_doc = (
+                            tool_res.pop('_veronica_plan', None)
+                            if tc.name == 'update_plan' and isinstance(tool_res.get('_veronica_plan'), dict)
+                            else None
+                        )
+                        res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+                        res_digest = _canonical_digest(tool_res)
+                    except BaseException as exc:
+                        _emit_observer(event_observer, {
+                            'kind': 'tool.failed',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'error': str(exc) or type(exc).__name__,
+                        })
+                        if has_claim:
+                            is_gen_exit = isinstance(exc, GeneratorExit)
+                            try:
+                                self._store.complete_tool_call_execution(
+                                    tenant_id=self._tenant_id,
+                                    turn_id=turn_id_claims,
+                                    tool_call_id=tc.call_id,
+                                    execution_id=exec_id_claims,
+                                    status='cancelled' if is_gen_exit else 'failed',
+                                    result_json='',
+                                    error_code='agent-stream-client-disconnected' if is_gen_exit else type(exc).__name__,
+                                )
+                            except Exception:
+                                pass
+                        raise
+                    if has_claim:
+                        self._store.complete_tool_call_execution(
+                            tenant_id=self._tenant_id,
+                            turn_id=turn_id_claims,
+                            tool_call_id=tc.call_id,
+                            execution_id=exec_id_claims,
+                            status='completed',
+                            result_json=res_json,
+                        )
+                    bounded_preview = _bound_tool_result_preview(tool_res)
+                    _emit_observer(event_observer, {
+                        'kind': 'tool.completed',
+                        'run_id': eff_run_id,
+                        'step': step_idx,
+                        'turn_id': turn_id_claims,
+                        'call_id': tc.call_id,
+                        'tool_name': tc.name,
+                        'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
+                        'output': bounded_preview,
+                        'result_digest': res_digest,
+                    })
+                    yield AgentEvent(
+                        event_type='tool_result',
+                        turn_id=turn_id_claims,
+                        execution_id=exec_id_claims,
+                        seq=seq,
+                        payload={
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'result_digest': res_digest,
+                            'output': bounded_preview,
+                            'turn_usage': usage.snapshot(),
+                            'ok': bool(tool_res.get('ok', True)),
+                            'step': step_idx,
+                        },
+                    )
+                    seq += 1
+                    if tc.name == 'present_files':
+                        for item in tool_res.get('files', []):
+                            if item.get('delivery_id'):
+                                yield AgentEvent(event_type='artifact_published', turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims, seq=seq,
+                                    payload=dict(item, pending_association=True))
+                                seq += 1
+                    if plan_update_doc is not None:
+                        _emit_observer(event_observer, {
+                            'kind': 'plan.updated',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'plan': plan_update_doc,
+                        })
+                        yield AgentEvent(
+                            event_type='plan_update',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload=plan_update_doc,
+                        )
+                        seq += 1
+                    model_res_json = _model_tool_output(tc.name, res_json)
+                    history.append(LlmMessage(role='tool', content=model_res_json, tool_call_id=tc.call_id))
+                    trace.pending(history, len(new_entries))
+                    new_entries.append({
+                        'role': 'tool',
+                        'content': ('{"guidance":"reload with activate_skill"}'
+                                    if tc.name == 'activate_skill' else model_res_json),
+                        'tool_call_id': tc.call_id,
+                        'tool_calls': [],
+                        'turn_id': turn_id_claims,
+                    })
+                    post_dec = guard.after_result(tc.name, args_obj, tool_res)
+                    if post_dec.action == 'warning':
+                        step_guard_warnings.append(post_dec.guidance)
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.warning',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': post_dec.reason,
+                            'attempts': post_dec.attempts,
+                            'guidance': post_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_warning',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                    elif post_dec.action == 'blocked':
+                        if (
+                            post_dec.reason == 'no-effective-progress'
+                            and guard.has_progress
+                            and not guard.handoff_required
+                            and step_idx < guard.step_limit(steps_limit)
+                        ):
+                            guard.handoff_required = True
+                            wrapup_guidance = (
+                                '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                'Immediately present a clear, complete final Markdown response based strictly '
+                                'on the verified data already collected above, and transparently note any items '
+                                'that could not be fetched. Never fabricate missing figures or sources.'
+                            )
+                            step_guard_warnings.append(wrapup_guidance)
+                            _emit_observer(event_observer, {
+                                'kind': 'loop.warning',
+                                'run_id': eff_run_id,
+                                'step': step_idx,
+                                'turn_id': turn_id_claims,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': wrapup_guidance,
+                            })
+                            yield AgentEvent(
+                                event_type='loop_warning',
+                                turn_id=turn_id_claims,
+                                execution_id=exec_id_claims,
+                                seq=seq,
+                                payload={
+                                    'run_id': eff_run_id,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'reason': post_dec.reason,
+                                    'attempts': post_dec.attempts,
+                                    'guidance': wrapup_guidance,
+                                },
+                            )
+                            seq += 1
+                            break
+                        _emit_observer(event_observer, {
+                            'kind': 'loop.blocked',
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'turn_id': turn_id_claims,
+                            'call_id': tc.call_id,
+                            'tool_name': tc.name,
+                            'reason': post_dec.reason,
+                            'attempts': post_dec.attempts,
+                            'guidance': post_dec.guidance,
+                        })
+                        yield AgentEvent(
+                            event_type='loop_blocked',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        seq += 1
+                        yield AgentEvent(
+                            event_type='error',
+                            turn_id=turn_id_claims,
+                            execution_id=exec_id_claims,
+                            seq=seq,
+                            payload={
+                                'run_id': eff_run_id,
+                                'error': f'agent-tool-loop-blocked:{post_dec.reason}',
+                                'guidance': post_dec.guidance,
+                            },
+                        )
+                        aborted = True
+                        return
+                if step_guard_warnings:
+                    history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
+
+            if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                aborted = True
+                return
+
+            with self._lock, self._store_op_lock():
+                if is_tree:
+                    cas_kwargs: dict = {
+                        'session_id': sid,
+                        'tenant_id': self._tenant_id,
+                        'expected_version': expected_version,
+                        'expected_active_leaf_id': expected_leaf,
+                        'entries': new_entries,
+                    }
+                    if _accepts_kwarg(s_store.append_session_entries_cas, 'execution_id'):
+                        cas_kwargs['execution_id'] = session_exec_id
+                    cas_res = s_store.append_session_entries_cas(**cas_kwargs)
+                    sess_meta = {
+                        'session_id': sid,
+                        'version': cas_res['version'],
+                        'active_leaf_id': cas_res['active_leaf_id'],
+                        'message_count': int(cas_res['active_path_count']),
+                    }
+                    try:
+                        trace.commit(checkpoint_saver, stream_auto_compaction, cas_res, usage.snapshot())
+                    except Exception:
+                        # The turn is already committed. Loss of diagnostics must not trigger a retry.
+                        pass
+                else:
+                    cnt = s_store.append_session_messages(session_id=sid, tenant_id=self._tenant_id, messages=new_entries)
+                    sess_meta = {'session_id': sid, 'message_count': cnt}
+            sess_committed = True
+
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                    slot_acquired = False
+                except Exception:
+                    pass
+
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='completed',
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass
+            final_ctx_budget = compute_context_budget(
+                history,
+                model=model,
+                context_window=context_window,
+                max_output_tokens=max_tokens,
+                tools=step_tools,
+                **trace.summary_budget(history),
+                actual_prompt_tokens=last_prompt_tokens,
+                calibration_ratio=calibration_ratio,
+                checkpoint_active=checkpoint_applied or compaction_rev > 0,
+                checkpoint_revision=compaction_rev,
+            )
+            yield AgentEvent(
+                event_type='agent_end',
+                turn_id=final_turn_res['turn_id'] if final_turn_res else '',
+                execution_id=final_turn_res.get('execution_id', '') if final_turn_res else '',
+                seq=seq,
+                payload={
+                    'run_id': eff_run_id,
+                    'session': sess_meta,
+                    'turn_usage': usage.snapshot(),
+                    'status': final_turn_res['status'] if final_turn_res else 'partial',
+                    'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
+                    'context_budget': final_ctx_budget.to_dict(),
+                },
+            )
+        except Exception as exc:
+            was_aborted = aborted
+            aborted = True
+            if not was_aborted:
+                yield AgentEvent(
+                    event_type='error',
+                    seq=seq,
+                    payload={'run_id': eff_run_id, 'error': str(exc) or type(exc).__name__, 'turn_usage': usage.snapshot()},
+                )
+        except BaseException:
+            aborted = True
+            raise
+        finally:
+            if slot_acquired:
+                try:
+                    with self._lock, self._store_op_lock():
+                        s_store.release_session_turn_slot(session_id=sid, execution_id=session_exec_id)
+                except Exception:
+                    pass
+            try:
+                self.complete_run_intent(
+                    run_id=eff_run_id,
+                    final_state='cancelled' if ev_cancel.is_set() else ('completed' if (not aborted and sess_committed) else 'failed'),
+                    session_id=sid,
+                    execution_id=exec_intent_id,
+                    principal_id=c_principal,
+                )
+            except Exception:
+                pass

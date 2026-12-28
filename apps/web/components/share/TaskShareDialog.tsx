@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -90,9 +90,8 @@ export function TaskShareDialog({
         ? '任务产物只读分享'
         : 'Task Artifacts Read-Only Share';
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    shareableItems.map((item) => item.id),
-  );
+  // Least-privilege initial state: no pre-selected artifacts, download & transcript off, passcode empty
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [title, setTitle] = useState(defaultShareTitle);
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<ShareVisibility>('tenant_internal');
@@ -116,53 +115,115 @@ export function TaskShareDialog({
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditData, setAuditData] = useState<ShareAccessLogsResponse | null>(null);
 
+  // Dialog generation + independent per-action sequence counters (P1-16)
+  const dialogGenRef = useRef(0);
+  const listSeqRef = useRef(0);
+  const createSeqRef = useRef(0);
+  const revokeSeqRef = useRef(0);
+  const auditSeqRef = useRef(0);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const loadExistingShares = useCallback(async (expectedGen?: number) => {
+    if (!sessionId) return;
+    const myGen = expectedGen ?? dialogGenRef.current;
+    const mySeq = ++listSeqRef.current;
+    setLoadingShares(true);
+    try {
+      const res = await listPreviewShares({ sessionId });
+      if (dialogGenRef.current !== myGen || listSeqRef.current !== mySeq) return;
+      if (res.ok && Array.isArray(res.data.items)) {
+        setShares(res.data.items);
+      }
+    } finally {
+      if (dialogGenRef.current === myGen && listSeqRef.current === mySeq) {
+        setLoadingShares(false);
+      }
+    }
+  }, [sessionId]);
+
   const loadShareAudit = useCallback(async (shareId: string) => {
+    const myGen = dialogGenRef.current;
+    const mySeq = ++auditSeqRef.current;
     setAuditLoading(true);
     setAuditError(null);
-    const res = await fetchShareAccessLogs(shareId, { limit: 50, offset: 0 });
-    setAuditLoading(false);
-    if (!res.ok) {
-      setAuditData(null);
-      setAuditError(res.error || `HTTP ${res.status}`);
-      return;
+    try {
+      const res = await fetchShareAccessLogs(shareId, { limit: 50, offset: 0 });
+      if (dialogGenRef.current !== myGen || auditSeqRef.current !== mySeq) return;
+      if (!res.ok) {
+        setAuditData(null);
+        setAuditError(res.error || `HTTP ${res.status}`);
+        return;
+      }
+      setAuditData(res.data);
+    } finally {
+      if (dialogGenRef.current === myGen && auditSeqRef.current === mySeq) {
+        setAuditLoading(false);
+      }
     }
-    setAuditData(res.data);
   }, []);
 
   const toggleAuditForShare = (shareId: string) => {
+    auditSeqRef.current += 1;
     if (auditShareId === shareId) {
       setAuditShareId(null);
       setAuditData(null);
       setAuditError(null);
+      setAuditLoading(false);
       return;
     }
     setAuditShareId(shareId);
+    setAuditData(null);
+    setAuditError(null);
     void loadShareAudit(shareId);
   };
 
   useEffect(() => {
-    if (open) {
-      setSelectedIds(shareableItems.map((item) => item.id));
-      setTitle(defaultShareTitle);
-      setError(null);
-      setCreatedUrl(null);
+    const nextGen = ++dialogGenRef.current;
+    listSeqRef.current += 1;
+    createSeqRef.current += 1;
+    revokeSeqRef.current += 1;
+    auditSeqRef.current += 1;
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, sessionId, defaultShareTitle]);
 
-  const loadExistingShares = useCallback(async () => {
-    if (!open || !sessionId) return;
-    setLoadingShares(true);
-    const res = await listPreviewShares({ sessionId });
-    setLoadingShares(false);
-    if (res.ok && Array.isArray(res.data.items)) {
-      setShares(res.data.items);
+    // Always reset to least-privilege defaults on open, close, or session switch
+    setSelectedIds([]);
+    setTitle(defaultShareTitle);
+    setDescription('');
+    setVisibility('tenant_internal');
+    setInvitedText('');
+    setTtlHours(24);
+    setPasscode('');
+    setMaxViews('');
+    setAllowDownload(false);
+    setIncludeTranscript(false);
+    setCreating(false);
+    setError(null);
+    setCreatedUrl(null);
+    setCopied(false);
+    setRevokingId(null);
+    setAuditShareId(null);
+    setAuditLoading(false);
+    setAuditError(null);
+    setAuditData(null);
+
+    if (open && sessionId) {
+      setShares([]);
+      void loadExistingShares(nextGen);
+    } else {
+      setLoadingShares(false);
     }
-  }, [open, sessionId]);
 
-  useEffect(() => {
-    void loadExistingShares();
-  }, [loadExistingShares]);
+    return () => {
+      dialogGenRef.current += 1;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, [open, sessionId, defaultShareTitle, loadExistingShares]);
 
   if (!open) return null;
 
@@ -204,77 +265,100 @@ export function TaskShareDialog({
       return;
     }
 
+    const myGen = dialogGenRef.current;
+    const mySeq = ++createSeqRef.current;
     setCreating(true);
     setError(null);
     setCreatedUrl(null);
-    const res = await createPreviewShare(
-      {
-        session_id: sessionId,
-        title: title.trim() || (zh ? '任务产物只读分享' : 'Shared Task Output'),
-        description: description.trim(),
-        visibility,
-        items: sources,
-        expires_in_seconds: Math.max(300, Math.min(30 * 86400, Math.round(ttlHours * 3600))),
-        allow_download: allowDownload,
-        include_sanitized_transcript: includeTranscript,
-        ...(passcode.trim() ? { passcode: passcode.trim() } : {}),
-        ...(invited.length > 0 ? { allowed_principals: invited } : {}),
-        ...(parsedMaxViews !== null ? { max_views: parsedMaxViews } : {}),
-      },
-      { csrfToken },
-    );
-    setCreating(false);
-
-    if (!res.ok) {
-      const errCode = res.error || '';
-      setError(
-        errCode.includes('disabled')
-          ? zh
-            ? `租户策略未开启此分享模式（${errCode}），请联系管理员在“策略与治理 -> 预览策略”中开启。`
-            : `Sharing is disabled by tenant policy (${errCode}). Ask an admin to enable it in Preview Policy.`
-          : errCode.includes('share-item-bp03r3-blocked')
-            ? zh
-              ? `该文件含压缩流或暂未展开的容器结构（${errCode.split(':')[1] || 'BP03R3'}），按安全策略仅支持「租户内可见」分享；请将可见性切换为「租户内可见」后重试。`
-              : `This file contains compressed or uninspected streams (${errCode.split(':')[1] || 'BP03R3'}) and cannot be shared via public link. Switch visibility to "Tenant Internal" and try again.`
-            : `${zh ? '创建分享失败' : 'Failed to create share'}: ${errCode || res.status}`,
+    try {
+      const res = await createPreviewShare(
+        {
+          session_id: sessionId,
+          title: title.trim() || (zh ? '任务产物只读分享' : 'Shared Task Output'),
+          description: description.trim(),
+          visibility,
+          items: sources,
+          expires_in_seconds: Math.max(300, Math.min(30 * 86400, Math.round(ttlHours * 3600))),
+          allow_download: allowDownload,
+          include_sanitized_transcript: includeTranscript,
+          ...(passcode.trim() ? { passcode: passcode.trim() } : {}),
+          ...(invited.length > 0 ? { allowed_principals: invited } : {}),
+          ...(parsedMaxViews !== null ? { max_views: parsedMaxViews } : {}),
+        },
+        { csrfToken },
       );
-      return;
-    }
+      if (dialogGenRef.current !== myGen || createSeqRef.current !== mySeq) return;
 
-    const sharePath = res.data.share_url || (res.data.share_token ? `/share/${encodeURIComponent(res.data.share_token)}` : '');
-    const absUrl =
-      typeof window !== 'undefined' && sharePath
-        ? `${window.location.origin}${sharePath}`
-        : sharePath;
-    setCreatedUrl(absUrl);
-    setPasscode('');
-    toast.success(zh ? '已创建只读分享链接' : 'Read-only share link created');
-    await loadExistingShares();
+      if (!res.ok) {
+        const errCode = res.error || '';
+        setError(
+          errCode.includes('disabled')
+            ? zh
+              ? `租户策略未开启此分享模式（${errCode}），请联系管理员在“策略与治理 -> 预览策略”中开启。`
+              : `Sharing is disabled by tenant policy (${errCode}). Ask an admin to enable it in Preview Policy.`
+            : errCode.includes('share-item-bp03r3-blocked')
+              ? zh
+                ? `该文件含压缩流或暂未展开的容器结构（${errCode.split(':')[1] || 'BP03R3'}），按安全策略仅支持「租户内可见」分享；请将可见性切换为「租户内可见」后重试。`
+                : `This file contains compressed or uninspected streams (${errCode.split(':')[1] || 'BP03R3'}) and cannot be shared via public link. Switch visibility to "Tenant Internal" and try again.`
+              : `${zh ? '创建分享失败' : 'Failed to create share'}: ${errCode || res.status}`,
+        );
+        return;
+      }
+
+      const sharePath = res.data.share_url || (res.data.share_token ? `/share/${encodeURIComponent(res.data.share_token)}` : '');
+      const absUrl =
+        typeof window !== 'undefined' && sharePath
+          ? `${window.location.origin}${sharePath}`
+          : sharePath;
+      setCreatedUrl(absUrl);
+      setPasscode('');
+      toast.success(zh ? '已创建只读分享链接' : 'Read-only share link created');
+      await loadExistingShares(myGen);
+    } finally {
+      if (dialogGenRef.current === myGen && createSeqRef.current === mySeq) {
+        setCreating(false);
+      }
+    }
   };
 
   const handleCopy = async (text: string) => {
+    const myGen = dialogGenRef.current;
     try {
       await navigator.clipboard.writeText(text);
+      if (dialogGenRef.current !== myGen) return;
       setCopied(true);
       toast.success(zh ? '分享链接已复制' : 'Share link copied');
-      setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        if (dialogGenRef.current === myGen) {
+          setCopied(false);
+        }
+      }, 1800);
     } catch {
       toast.error(zh ? '无法访问剪贴板' : 'Clipboard unavailable');
     }
   };
 
   const handleRevoke = async (shareId: string) => {
+    const myGen = dialogGenRef.current;
+    const mySeq = ++revokeSeqRef.current;
     setRevokingId(shareId);
-    const res = await revokePreviewShare(shareId, { csrfToken, reason: 'owner-revoked-from-ui' });
-    setRevokingId(null);
-    if (!res.ok) {
-      const msg = `${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`;
-      setError(msg);
-      toast.error(msg);
-      return;
+    try {
+      const res = await revokePreviewShare(shareId, { csrfToken, reason: 'owner-revoked-from-ui' });
+      if (dialogGenRef.current !== myGen || revokeSeqRef.current !== mySeq) return;
+      if (!res.ok) {
+        const msg = `${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`;
+        setError(msg);
+        toast.error(msg);
+        return;
+      }
+      toast.success(zh ? '已撤销该分享链接' : 'Share link revoked');
+      await loadExistingShares(myGen);
+    } finally {
+      if (dialogGenRef.current === myGen && revokeSeqRef.current === mySeq) {
+        setRevokingId(null);
+      }
     }
-    toast.success(zh ? '已撤销该分享链接' : 'Share link revoked');
-    await loadExistingShares();
   };
 
   return (

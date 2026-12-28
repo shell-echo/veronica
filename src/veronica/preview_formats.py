@@ -29,6 +29,11 @@ from zipfile import BadZipFile, ZipFile
 import zlib
 
 from veronica.adapters.artifact_scan_boundary import DENY as SCAN_DENY_RE, PRIVATE as SCAN_PRIVATE_RE, inspect_content, valid_image
+from veronica.governed_registries import (
+    FormatRuleDescriptor,
+    FormatRuleRegistry,
+    build_default_format_rule_registry,
+)
 from veronica.preview_contract import (
     DEFAULT_EDIT_MODE_BY_FORMAT,
     DEFAULT_ISOLATION_TIER_BY_FORMAT,
@@ -2093,10 +2098,38 @@ def extract_office_document_pages(data: bytes, fmt: str, *, max_pages: int = HAR
     }
 
 
+DEFAULT_FORMAT_RULE_REGISTRY: FormatRuleRegistry = build_default_format_rule_registry(
+    mime_by_format=MIME_BY_FORMAT,
+    extensions_by_format={
+        'code': sorted(_CODE_EXTS),
+        'text': sorted(_TEXT_EXTS),
+        'markdown': sorted(_MARKDOWN_EXTS),
+        'html': sorted(_HTML_EXTS),
+        'svg': ('svg',),
+        'json': sorted(_JSON_EXTS),
+        'yaml': sorted(_YAML_EXTS),
+        'csv': ('csv',),
+        'tsv': ('tsv',),
+        'image': sorted(_IMAGE_EXTS),
+        'pdf': ('pdf',),
+        'video': sorted(_VIDEO_EXTS),
+        'audio': sorted(_AUDIO_EXTS),
+        'docx': ('docx',),
+        'pptx': ('pptx',),
+        'xlsx': ('xlsx',),
+        'odt': ('odt',),
+        'odp': ('odp',),
+        'ods': ('ods',),
+        'binary': (),
+    },
+)
+
+
+def get_format_rule_registry() -> FormatRuleRegistry:
+    """Return the contract-whitelist-governed 20-format rule registry."""
+    return DEFAULT_FORMAT_RULE_REGISTRY
+
+
 def default_representation_profile(fmt: str) -> Tuple[str, str, str]:
     """Return `(transport_kind, isolation_tier, edit_mode)` defaults for a detected format."""
-    return (
-        DEFAULT_TRANSPORT_BY_FORMAT.get(fmt, 'derived_artifact'),
-        DEFAULT_ISOLATION_TIER_BY_FORMAT.get(fmt, 'trusted_ui'),
-        DEFAULT_EDIT_MODE_BY_FORMAT.get(fmt, 'none'),
-    )
+    return DEFAULT_FORMAT_RULE_REGISTRY.representation_profile(fmt)

@@ -1635,11 +1635,14 @@ class ExternalStorageAndLargeFileE2ETests(unittest.TestCase):
         with self.assertRaises(SandboxBoundaryError):
             sbx.stat_digest_and_peek_workspace_file('ws-p0', '/mnt/user-data/workspace/link.txt')
 
-        # Also verify tenant_runtime source code does NOT swallow SandboxBoundaryError into read_session_sandbox_file
-        tr_src = Path(__file__).resolve().parents[2] / 'src' / 'veronica' / 'tenant_runtime.py'
-        tr_text = tr_src.read_text(encoding='utf-8')
-        idx = tr_text.index('def _resolve_sandbox(')
-        snippet = tr_text[idx:idx + 6000]
+        # Also verify runtime_composition / tenant_runtime source code does NOT swallow SandboxBoundaryError into read_session_sandbox_file
+        src_dir = Path(__file__).resolve().parents[2] / 'src' / 'veronica'
+        combined_text = '\n'.join(
+            (src_dir / fname).read_text(encoding='utf-8')
+            for fname in ('tenant_runtime.py', 'runtime_composition.py')
+        )
+        idx = combined_text.index('def _resolve_sandbox(')
+        snippet = combined_text[idx:idx + 6000]
         self.assertNotIn('except SandboxBoundaryError', snippet)
 
     def test_p1_cas_epoch_tamper_borrowed_ownership_and_s3_header_pinning(self) -> None:

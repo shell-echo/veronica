@@ -4,6 +4,59 @@ export const SESSION_COOKIE_NAME = 'veronica_studio_session';
 export const CSRF_HEADER_NAME = 'x-studio-csrf-token';
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 
+// Process-level logout/eviction revocation map: sessionId -> original expiresAt (epoch seconds).
+// Kept until original session TTL without premature LRU eviction; only expired entries are swept.
+const REVOKED_SESSIONS_KEY = '__veronica_revoked_sessions_v1__';
+function getRevokedSessionsMap(): Map<string, number> {
+  const g = globalThis as Record<string, unknown>;
+  let map = g[REVOKED_SESSIONS_KEY] as Map<string, number> | undefined;
+  if (!(map instanceof Map)) {
+    map = new Map<string, number>();
+    g[REVOKED_SESSIONS_KEY] = map;
+  }
+  return map;
+}
+
+function purgeExpiredRevocations(map: Map<string, number>, nowSeconds: number): void {
+  for (const [sid, expiresAt] of map.entries()) {
+    if (expiresAt <= nowSeconds) {
+      map.delete(sid);
+    }
+  }
+}
+
+export function revokeSession(sessionId: string, expiresAtSeconds: number, nowSeconds?: number): void {
+  if (!sessionId || typeof sessionId !== 'string') return;
+  const now = nowSeconds ?? Math.floor(Date.now() / 1000);
+  const map = getRevokedSessionsMap();
+  purgeExpiredRevocations(map, now);
+  if (typeof expiresAtSeconds === 'number' && Number.isFinite(expiresAtSeconds) && expiresAtSeconds > now) {
+    const prev = map.get(sessionId) ?? 0;
+    map.set(sessionId, Math.max(prev, Math.ceil(expiresAtSeconds)));
+  }
+}
+
+export function isSessionRevoked(sessionId: string, nowSeconds?: number): boolean {
+  if (!sessionId) return false;
+  const now = nowSeconds ?? Math.floor(Date.now() / 1000);
+  const map = getRevokedSessionsMap();
+  const exp = map.get(sessionId);
+  if (exp === undefined) return false;
+  if (exp <= now) {
+    map.delete(sessionId);
+    return false;
+  }
+  return true;
+}
+
+export function clearRevokedSessionsForTest(): void {
+  getRevokedSessionsMap().clear();
+}
+
+export function getRevokedSessionCountForTest(): number {
+  return getRevokedSessionsMap().size;
+}
+
 export interface StudioSession {
   sessionId: string;
   tenantId: string;
@@ -62,7 +115,13 @@ export function createSignedSessionToken(
 
 export function verifySignedSessionToken(
   token: string | undefined | null,
-  options?: { secretOverride?: Buffer; nowSeconds?: number; minPolicyVersion?: number },
+  options?: {
+    secretOverride?: Buffer;
+    nowSeconds?: number;
+    minPolicyVersion?: number;
+    minTenantPolicyVersion?: number;
+    minPlatformPolicyVersion?: number;
+  },
 ): StudioSession | null {
   if (!token || typeof token !== 'string') return null;
   const dot = token.indexOf('.');
@@ -96,13 +155,95 @@ export function verifySignedSessionToken(
     }
     const now = options?.nowSeconds ?? Math.floor(Date.now() / 1000);
     if (parsed.expiresAt <= now) return null;
+    if (isSessionRevoked(parsed.sessionId, now)) return null;
     if (options?.minPolicyVersion !== undefined && parsed.policyVersion < options.minPolicyVersion) {
       return null;
+    }
+    if (options?.minTenantPolicyVersion !== undefined) {
+      const effectiveTenantPolicyVersion =
+        typeof parsed.tenantPolicyVersion === 'number' ? parsed.tenantPolicyVersion : parsed.policyVersion;
+      if (effectiveTenantPolicyVersion < options.minTenantPolicyVersion) {
+        return null;
+      }
+    }
+    if (options?.minPlatformPolicyVersion !== undefined) {
+      const effectivePlatformPolicyVersion =
+        typeof parsed.platformPolicyVersion === 'number' ? parsed.platformPolicyVersion : parsed.policyVersion;
+      if (effectivePlatformPolicyVersion < options.minPlatformPolicyVersion) {
+        return null;
+      }
     }
     return parsed;
   } catch {
     return null;
   }
+}
+
+export interface PolicyEvictionEvaluation {
+  shouldEvict: boolean;
+  reason: 'tenant-archived' | 'rbac-policy-rotated' | null;
+  livePolicyVersion: number;
+  liveTenantPolicyVersion: number | undefined;
+  livePlatformPolicyVersion: number | undefined;
+}
+
+/**
+ * Dual tenant/platform `policyVersion` check shared by `/api/auth/session` and `/ext/[slug]`.
+ */
+export function evaluateSessionPolicyEviction(
+  session: StudioSession,
+  tenantWhoami: Record<string, unknown> | null,
+  platformWhoami: Record<string, unknown> | null,
+  options?: { tenantArchived?: boolean; strictPolicyVersionLogout?: boolean },
+): PolicyEvictionEvaluation {
+  const tenantArchived = Boolean(options?.tenantArchived);
+  const strictLogout =
+    options?.strictPolicyVersionLogout ?? process.env.STUDIO_STRICT_POLICY_VERSION_LOGOUT === '1';
+
+  const tenantPermissions = Array.isArray(tenantWhoami?.permissions) ? tenantWhoami.permissions : [];
+  const platformPermissions = Array.isArray(platformWhoami?.permissions) ? platformWhoami.permissions : [];
+  const liveTenantPolicyVersion =
+    typeof tenantWhoami?.policy_version === 'number' ? tenantWhoami.policy_version : undefined;
+  const livePlatformPolicyVersion =
+    typeof platformWhoami?.policy_version === 'number' ? platformWhoami.policy_version : undefined;
+  const livePolicyVersion = (liveTenantPolicyVersion ?? 0) + (livePlatformPolicyVersion ?? 0);
+
+  const hasSplitVersions =
+    typeof session.tenantPolicyVersion === 'number' || typeof session.platformPolicyVersion === 'number';
+  const tenantPolicyRotated =
+    typeof session.tenantPolicyVersion === 'number' &&
+    typeof liveTenantPolicyVersion === 'number' &&
+    liveTenantPolicyVersion > session.tenantPolicyVersion;
+  const platformPolicyRotated =
+    typeof session.platformPolicyVersion === 'number' &&
+    typeof livePlatformPolicyVersion === 'number' &&
+    livePlatformPolicyVersion > session.platformPolicyVersion;
+  const legacyPolicyRotated =
+    !hasSplitVersions &&
+    (liveTenantPolicyVersion !== undefined || livePlatformPolicyVersion !== undefined) &&
+    livePolicyVersion > session.policyVersion;
+
+  const anyPolicyRotated = tenantPolicyRotated || platformPolicyRotated || legacyPolicyRotated;
+  const tenantRevoked =
+    Boolean(tenantWhoami?.rbac_enabled) && tenantPermissions.length === 0 && platformPermissions.length === 0;
+  const platformRevoked =
+    Boolean(platformWhoami?.platform_rbac_configured) &&
+    platformPermissions.length === 0 &&
+    (!tenantWhoami?.rbac_enabled || tenantPermissions.length === 0);
+
+  const shouldEvict =
+    tenantArchived ||
+    (anyPolicyRotated && strictLogout) ||
+    ((tenantPolicyRotated || legacyPolicyRotated) && tenantRevoked) ||
+    ((platformPolicyRotated || legacyPolicyRotated) && platformRevoked);
+
+  return {
+    shouldEvict,
+    reason: shouldEvict ? (tenantArchived ? 'tenant-archived' : 'rbac-policy-rotated') : null,
+    livePolicyVersion,
+    liveTenantPolicyVersion,
+    livePlatformPolicyVersion,
+  };
 }
 
 export function deriveCsrfToken(session: StudioSession, secretOverride?: Buffer): string {
@@ -113,17 +254,68 @@ export function deriveCsrfToken(session: StudioSession, secretOverride?: Buffer)
 }
 
 export function verifySameOrigin(request: Request): { ok: true } | { ok: false; error: string } {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('host');
-  if (origin && host) {
-    try {
-      const originHost = new URL(origin).host;
-      if (originHost !== host) {
-        return { ok: false, error: 'csrf-origin-mismatch' };
-      }
-    } catch {
-      return { ok: false, error: 'csrf-origin-invalid' };
-    }
+  const rawOrigin = request.headers.get('origin');
+  if (!rawOrigin || !rawOrigin.trim()) {
+    return { ok: false, error: 'csrf-origin-missing' };
+  }
+  const trimmedOrigin = rawOrigin.trim();
+  if (trimmedOrigin.toLowerCase() === 'null') {
+    return { ok: false, error: 'csrf-origin-null' };
+  }
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(trimmedOrigin);
+  } catch {
+    return { ok: false, error: 'csrf-origin-invalid' };
+  }
+  if (
+    (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') ||
+    originUrl.origin !== trimmedOrigin ||
+    originUrl.username ||
+    originUrl.password ||
+    originUrl.pathname !== '/' ||
+    originUrl.search ||
+    originUrl.hash
+  ) {
+    return { ok: false, error: 'csrf-origin-invalid' };
+  }
+
+  let reqUrl: URL | null = null;
+  try {
+    reqUrl = new URL(request.url);
+  } catch {
+    reqUrl = null;
+  }
+
+  const trustProxy = process.env.VERONICA_TRUST_PROXY_HEADERS === '1';
+  const fwdProtoRaw = trustProxy ? request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase() : undefined;
+  const fwdHostRaw = trustProxy ? request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() : undefined;
+
+  let expectedProto = '';
+  if (fwdProtoRaw === 'http' || fwdProtoRaw === 'https') {
+    expectedProto = `${fwdProtoRaw}:`;
+  } else if (reqUrl && (reqUrl.protocol === 'http:' || reqUrl.protocol === 'https:')) {
+    expectedProto = reqUrl.protocol;
+  }
+
+  const expectedHost = (fwdHostRaw || request.headers.get('host')?.trim() || reqUrl?.host || '').trim();
+  if (!expectedProto || !expectedHost) {
+    return { ok: false, error: 'csrf-expected-origin-unavailable' };
+  }
+
+  let expectedUrl: URL;
+  try {
+    expectedUrl = new URL(`${expectedProto}//${expectedHost}`);
+  } catch {
+    return { ok: false, error: 'csrf-expected-origin-invalid' };
+  }
+  if (expectedUrl.username || expectedUrl.password || expectedUrl.pathname !== '/' || expectedUrl.search || expectedUrl.hash) {
+    return { ok: false, error: 'csrf-expected-origin-invalid' };
+  }
+
+  if (originUrl.origin !== expectedUrl.origin) {
+    return { ok: false, error: 'csrf-origin-mismatch' };
   }
   return { ok: true };
 }

@@ -9,6 +9,8 @@ import {
   parseSafeShareContentQuery,
   parseSafeSharePageQuery,
   parseSafeShareTextWindowQuery,
+  resolveShareClientIp,
+  resolveShareItemRoute,
   resolveShareUnlockSecret,
 } from '@/server/share/params';
 import { defaultShareRateLimiter } from '@/server/share/rateLimiter';
@@ -68,13 +70,7 @@ function checkShareRateLimit(actorKey: string, tokenKey: string, isUnlock: boole
 }
 
 function clientIpFromRequest(request: Request): string {
-  // P1-09 #1: Only trust proxy forwarding headers when explicitly opted in via VERONICA_TRUST_PROXY_HEADERS=1
-  if (process.env.VERONICA_TRUST_PROXY_HEADERS !== '1') {
-    return 'unverified';
-  }
-  const xff = request.headers.get('x-forwarded-for');
-  if (xff) return xff.split(',')[0].trim() || 'unverified';
-  return request.headers.get('x-real-ip')?.trim() || 'unverified';
+  return resolveShareClientIp(request, process.env);
 }
 
 function getUnlockSecret(): Buffer | null {
@@ -295,9 +291,18 @@ async function handle(request: Request, context: RouteContext): Promise<Response
     if (path.length >= 3 && path[0] === 'items') {
       const itemId = path[1];
       const sub = path[2];
+      // Preserve explicit 400 for malformed sheet index before generic 404
+      if (path.length === 4 && sub === 'sheets' && !/^\d+$/.test(path[3])) {
+        if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
+        return jsonShareResponse({ error: 'invalid-sheet-index' }, 400);
+      }
+      const matchedItemRoute = resolveShareItemRoute(path);
+      if (!matchedItemRoute) {
+        return jsonShareResponse({ error: 'share-not-found' }, 404);
+      }
 
       // GET /items/<item_id>/descriptor
-      if (path.length === 3 && sub === 'descriptor') {
+      if (matchedItemRoute.kind === 'descriptor') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         const upstream = await veronicaPublicShareRequest(
           'GET',
@@ -310,7 +315,7 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       }
 
       // GET /items/<item_id>/presentation-scene
-      if (path.length === 3 && sub === 'presentation-scene') {
+      if (matchedItemRoute.kind === 'presentation-scene') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         const upstream = await veronicaPublicShareRequest(
           'GET',
@@ -323,10 +328,9 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       }
 
       // GET /items/<item_id>/sheets/<sheet>
-      if (path.length === 4 && sub === 'sheets') {
+      if (matchedItemRoute.kind === 'sheets') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
-        const sheetIdx = path[3];
-        if (!/^\d+$/.test(sheetIdx)) return jsonShareResponse({ error: 'invalid-sheet-index' }, 400);
+        const sheetIdx = matchedItemRoute.sheetIdx;
         const rawOffset = (url.searchParams.get('offset') ?? '0').trim();
         const rawLimit = (url.searchParams.get('limit') ?? '200').trim();
         const offset = /^\d+$/.test(rawOffset) ? rawOffset : '0';
@@ -342,7 +346,7 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       }
 
       // GET /items/<item_id>/text-window
-      if (path.length === 3 && sub === 'text-window') {
+      if (matchedItemRoute.kind === 'text-window') {
         if (method !== 'GET') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         const { mode: wMode, offset: wOff, limit: wLim } = parseSafeShareTextWindowQuery(url.searchParams);
         const upstream = await veronicaPublicShareRequest(
@@ -356,7 +360,7 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       }
 
       // POST /items/<item_id>/search
-      if (path.length === 3 && sub === 'search') {
+      if (matchedItemRoute.kind === 'search') {
         if (method !== 'POST') return jsonShareResponse({ error: 'method-not-allowed' }, 405);
         const sameOrigin = verifySameOrigin(request);
         if (!sameOrigin.ok) {
@@ -382,9 +386,9 @@ async function handle(request: Request, context: RouteContext): Promise<Response
       }
 
       // Streamed binary/media/page/poster endpoints: GET / HEAD
-      const isContent = path.length === 3 && sub === 'content';
-      const isPoster = path.length === 3 && sub === 'poster';
-      const isPage = path.length === 4 && sub === 'pages' && /^\d+$/.test(path[3]);
+      const isContent = matchedItemRoute.kind === 'content';
+      const isPoster = matchedItemRoute.kind === 'poster';
+      const isPage = matchedItemRoute.kind === 'pages';
 
       if (isContent || isPoster || isPage) {
         if (method !== 'GET' && method !== 'HEAD') {

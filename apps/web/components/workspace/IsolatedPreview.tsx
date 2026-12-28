@@ -2,14 +2,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
+import { resolveWatermarkMediaContainment } from '@/lib/preview/watermarkContainment';
+import { areCrossSiteHosts } from '@/scripts/siteNormalization';
 
 const HANDSHAKE_TIMEOUT_MS = 3000;
-
-function registrableSiteKey(hostname: string): string {
-  const parts = hostname.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
-  if (parts.length <= 2) return parts.join('.');
-  return parts.slice(-2).join('.');
-}
 
 function contentFingerprint(text: string): string {
   // Deterministic 64-bit split FNV-1a fingerprint so equal-length edits ALWAYS produce a fresh mount key
@@ -31,8 +27,7 @@ export function getDedicatedPreviewOrigin(): string {
       site.protocol !== 'https:' ||
       site.username ||
       site.password ||
-      site.hostname.toLowerCase() === window.location.hostname.toLowerCase() ||
-      registrableSiteKey(site.hostname) === registrableSiteKey(window.location.hostname) ||
+      !areCrossSiteHosts(site.hostname, window.location.hostname) ||
       site.search ||
       site.hash ||
       site.pathname !== '/'
@@ -219,7 +214,7 @@ export function IsolatedPreview({
           title={title}
           sandbox=""
           referrerPolicy="no-referrer"
-          allow={enforcedWatermark ? "fullscreen 'none'" : undefined}
+          allow={resolveWatermarkMediaContainment(enforcedWatermark).isolatedIframeAllow}
           srcDoc={safe}
           className={transparentCanvas ? 'min-h-0 w-full flex-1 border-0 bg-transparent' : 'min-h-0 w-full flex-1 border-0 bg-white'}
         />
@@ -231,7 +226,7 @@ export function IsolatedPreview({
           title={title}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
-          allow={enforcedWatermark ? "fullscreen 'none'" : undefined}
+          allow={resolveWatermarkMediaContainment(enforcedWatermark).isolatedIframeAllow}
           {...({ credentialless: true } as Record<string, unknown>)}
           src={frameSrc}
           className={

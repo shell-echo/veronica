@@ -86,6 +86,11 @@ POSTGRES_UPLOAD_SCHEMA_STATEMENTS: Tuple[str, ...] = (
 )
 
 
+def _enter_upload_lock(lock: Any) -> Any:
+    """Support either a lock factory (re-acquiring from a ref-counted lock pool) or a direct context manager."""
+    return lock() if callable(lock) else lock
+
+
 class PostgresUploadStore:
     """Multi-replica PostgreSQL-backed chunked upload store with owner-epoch install fencing (P1-20)."""
 
@@ -330,14 +335,14 @@ class PostgresUploadStore:
         route: List[str],
         payload: Dict[str, Any],
         execute: Any,
-        lock: threading.Lock,
+        lock: Any,
         authorize: Callable[[], str],
         *,
         delete: bool = False,
     ) -> Dict[str, Any]:
         self._start()
         tenant, sid, principal = owner
-        with lock:
+        with _enter_upload_lock(lock):
             grant = authorize()
             if not route and not delete:
                 return self._create(owner, payload, grant)
@@ -573,13 +578,13 @@ class PostgresUploadStore:
         data: bytes,
         name: str,
         execute: Any,
-        lock: threading.Lock,
+        lock: Any,
         authorize: Callable[[], str],
         result: Dict[str, Any],
     ) -> None:
         status, text = convert(data, fmt)
         uid = result['upload_id']
-        with lock:
+        with _enter_upload_lock(lock):
             if self.stop.is_set() or self._closed:
                 return
             try:

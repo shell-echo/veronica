@@ -39,6 +39,11 @@ import {
   Layers2,
 } from 'lucide-react';
 import { MAX_UPLOAD_BYTES, transferUpload } from '@/lib/workspace/uploads';
+import { type FrameSurfaceTarget } from '@/lib/workspace/frameCaptureCoordinator';
+import { useControlLease, type ActiveControlLease } from '@/components/workspace/useControlLease';
+import { useFrameCapture } from '@/components/workspace/useFrameCapture';
+import { SandboxFrameCanvas } from '@/components/workspace/SandboxFrameCanvas';
+import { SandboxReplayDrawer } from '@/components/workspace/SandboxReplayDrawer';
 import { apiJson } from '@/lib/studioApi';
 import { HITL_APPROVED_HEADER } from '@/studio.policy';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -185,13 +190,6 @@ interface SandboxGrant {
   redeem_url?: string;
   expires_at?: string;
   access_mode?: string;
-}
-
-interface ActiveControlLease {
-  lease_id: string;
-  slot: string;
-  control_fence?: number;
-  expires_at?: number;
 }
 
 interface ComputerTimelineEvent {
@@ -470,10 +468,25 @@ export function SandboxPanel({
   const [browserUrlInput, setBrowserUrlInput] = useState<string>('https://example.com');
   const [navigatingBrowser, setNavigatingBrowser] = useState<boolean>(false);
   const [activeConnection, setActiveConnection] = useState<LiveConnectionGrant | null>(null);
-  const [activeControlLease, setActiveControlLease] = useState<ActiveControlLease | null>(null);
-  const [latestFrame, setLatestFrame] = useState<FrameSnapshotInfo | null>(null);
-  const [autoRefreshFrame, setAutoRefreshFrame] = useState<boolean>(false);
-  const [capturingFrame, setCapturingFrame] = useState<boolean>(false);
+  const activeSessionRef = useRef<string | null>(sessionId);
+  activeSessionRef.current = sessionId;
+  const activeConnCleanupRef = useRef<{ sessionId: string; connectionId: string; csrf: string } | null>(null);
+  const {
+    activeControlLease,
+    setActiveControlLease,
+    activeControlLeaseIdRef,
+    transferControlLeaseToSlot,
+  } = useControlLease({
+    sessionId,
+    canExecute,
+    isErased,
+    csrfToken,
+    activeSessionRef,
+    activeConnCleanupRef,
+    setActiveConnection,
+    setGrantAccessMode,
+    setErrorMsg,
+  });
 
   // Read-Only Replay Scrubber state (real-time paced clock + continuous Seekable WebM manifest)
   const [timelineEvents, setTimelineEvents] = useState<ComputerTimelineEvent[]>([]);
@@ -502,14 +515,151 @@ export function SandboxPanel({
   const loadSeqRef = useRef(0);
   const filesSeqRef = useRef(0);
   const timelineSeqRef = useRef(0);
-  const frameEtagRef = useRef<string>('');
-  const activeSessionRef = useRef<string | null>(sessionId);
-  activeSessionRef.current = sessionId;
+  const attachedCapMap = useMemo(() => {
+    const map = new Map<string, SandboxSlot>();
+    for (const slot of workspace?.slots ?? []) {
+      map.set(slot.capability, slot);
+    }
+    return map;
+  }, [workspace?.slots]);
+
+  const compositeProviderMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cap of capabilities) {
+      if (!attachedCapMap.has(cap.id)) continue;
+      for (const provided of cap.composite_provides ?? []) {
+        if (!attachedCapMap.has(provided)) {
+          map.set(provided, cap.id);
+        }
+      }
+    }
+    return map;
+  }, [capabilities, attachedCapMap]);
+
+  const requiredCaps = useMemo(
+    () => new Set(activeSkill?.requiredSandboxCapabilities ?? []),
+    [activeSkill?.requiredSandboxCapabilities],
+  );
+
+  const displayCapabilities = useMemo<SandboxCapability[]>(() => {
+    if (capabilities.length > 0) return capabilities;
+    return DEFAULT_CAPABILITY_HINTS.map((id) => ({
+      id,
+      web_accessible: id !== 'coding',
+    }));
+  }, [capabilities]);
+
+  const isConnected = Boolean(health?.configured && health?.reachable);
+  const embeddedGrant = useMemo(
+    () => grants.find((g) => g.grant_id === embeddedGrantId) ?? null,
+    [grants, embeddedGrantId],
+  );
+  const embeddedSafeUrl = isSafeEmbeddableGrantUrl(embeddedGrant?.redeem_url);
+
+  // Determine best live-observable slots based on honest backend observation_features.
+  // Always pick an ACTUALLY ATTACHED slot first (preferring composite `full` when attached
+  // so terminal/desktop/browser share one ControlLease seamlessly), only falling back to
+  // `coding` when no slots are attached yet.
+  const terminalSlot = useMemo(() => {
+    for (const slotName of ['full', 'coding', 'desktop', 'browser']) {
+      if (obsBySlot[slotName]?.terminal_stream && attachedCapMap.has(slotName)) {
+        return slotName;
+      }
+    }
+    if (obsBySlot.coding?.terminal_stream && attachedCapMap.size === 0) {
+      return 'coding';
+    }
+    return null;
+  }, [obsBySlot, attachedCapMap]);
+
+  const desktopSlot = useMemo(() => {
+    for (const slotName of ['full', 'desktop']) {
+      const obs = obsBySlot[slotName];
+      const hasDesktopSurface =
+        !obs?.frame_surfaces ||
+        obs.frame_surfaces.length === 0 ||
+        obs.frame_surfaces.includes('desktop_display');
+      if (
+        attachedCapMap.has(slotName) &&
+        (supportsRfb(obs) || supportsWebRtcDesktop(obs) || (obs?.frame_capture && hasDesktopSurface))
+      ) {
+        return slotName;
+      }
+    }
+    return null;
+  }, [obsBySlot, attachedCapMap]);
+
+  const browserSlot = useMemo(() => {
+    for (const slotName of ['full', 'browser']) {
+      const obs = obsBySlot[slotName];
+      const hasBrowserSurface =
+        !obs?.frame_surfaces ||
+        obs.frame_surfaces.length === 0 ||
+        obs.frame_surfaces.includes('browser_page');
+      if (
+        attachedCapMap.has(slotName) &&
+        (supportsWebRtcBrowser(obs) || (obs?.frame_capture && hasBrowserSurface))
+      ) {
+        return slotName;
+      }
+    }
+    return null;
+  }, [obsBySlot, attachedCapMap]);
+
+  const liveVisualSlot = useMemo(() => {
+    for (const slotName of ['full', 'desktop', 'browser']) {
+      const obs = obsBySlot[slotName];
+      if (attachedCapMap.has(slotName) && (supportsRfb(obs) || supportsWebRtcDesktop(obs) || supportsWebRtcBrowser(obs))) {
+        return slotName;
+      }
+    }
+    return null;
+  }, [obsBySlot, attachedCapMap]);
+
+  const frameSlot = useMemo(() => {
+    if (screenMode === 'desktop' && desktopSlot) return desktopSlot;
+    if (screenMode === 'browser' && browserSlot) return browserSlot;
+    for (const slotName of ['full', 'desktop', 'browser']) {
+      if (obsBySlot[slotName]?.frame_capture && attachedCapMap.has(slotName)) {
+        return slotName;
+      }
+    }
+    return null;
+  }, [obsBySlot, attachedCapMap, screenMode, desktopSlot, browserSlot]);
+
+  const activeFrameSurface: FrameSurfaceTarget =
+    screenMode === 'desktop' ? 'desktop_display' : screenMode === 'browser' ? 'browser_page' : 'auto';
+
+  const {
+    latestFrame,
+    setLatestFrame,
+    autoRefreshFrame,
+    setAutoRefreshFrame,
+    capturingFrame,
+    frameEtagRef,
+    frameCoordinatorRef,
+    handleCaptureFrame,
+    resetFrameCaptureState,
+  } = useFrameCapture({
+    sessionId,
+    canExecute,
+    isErased,
+    isConnected,
+    csrfToken,
+    frameSlot,
+    activeFrameSurface,
+    activeConnection,
+    activeSurface,
+    activeSessionRef,
+    setErrorMsg,
+    frameUnavailableHint: t('workspace.computer.frameUnavailableHint'),
+  });
 
   useEffect(() => {
     activeSessionRef.current = sessionId;
     return () => {
       activeSessionRef.current = null;
+      frameCoordinatorRef.current.invalidateAll();
     };
   }, [sessionId]);
 
@@ -547,6 +697,7 @@ export function SandboxPanel({
         return;
       }
 
+      const frameSeqBeforeLoad = frameCoordinatorRef.current.currentSeq();
       const [compRes, sbRes] = await Promise.all([
         apiJson<{
           workspace_id?: string;
@@ -580,7 +731,9 @@ export function SandboxPanel({
         if (compRes.data.sandbox) {
           setHealth(compRes.data.sandbox);
         }
-        setLatestFrame(compRes.data.computer?.latest_frame ?? null);
+        if (frameCoordinatorRef.current.canApplyHydratedFrame(sessionId, frameSeqBeforeLoad)) {
+          setLatestFrame(compRes.data.computer?.latest_frame ?? null);
+        }
         setActiveControlLease(compRes.data.computer?.active_control_lease ?? null);
       } else if (compRes.status !== 404) {
         setErrorMsg(compRes.error ?? `http-${compRes.status}`);
@@ -650,7 +803,6 @@ export function SandboxPanel({
   );
 
   const manifestSeqRef = useRef(0);
-  const activeConnCleanupRef = useRef<{ sessionId: string; connectionId: string; csrf: string } | null>(null);
   activeConnCleanupRef.current =
     activeConnection && sessionId && !isErased
       ? { sessionId, connectionId: activeConnection.connection_id, csrf: csrfToken }
@@ -738,8 +890,7 @@ export function SandboxPanel({
     setEmbeddedGrantId(null);
     setActiveConnection(null);
     setActiveControlLease(null);
-    setLatestFrame(null);
-    setAutoRefreshFrame(false);
+    resetFrameCaptureState(sessionId);
     setTimelineEvents([]);
     setTimelineLoaded(false);
     setReplayManifest(null);
@@ -758,7 +909,7 @@ export function SandboxPanel({
     setRevealFilePath(null);
     setErrorMsg(null);
     setUploadStatus(null);
-    frameEtagRef.current = '';
+
     void loadSandboxState();
     void loadReplayManifest();
     return () => {
@@ -952,246 +1103,6 @@ export function SandboxPanel({
     }
   }, [viewMode, sessionId, replayIndex, displayTimelineEvents]);
 
-  // Automatic 10s lease renewal while Human Control is active
-  const activeControlLeaseIdRef = useRef<string | null>(null);
-  activeControlLeaseIdRef.current = activeControlLease?.lease_id ?? null;
-
-  useEffect(() => {
-    if (!activeControlLease || !sessionId || isErased) return;
-    const leaseId = activeControlLease.lease_id;
-    const targetSession = sessionId;
-    const timer = setInterval(() => {
-      if (activeControlLeaseIdRef.current !== leaseId) return;
-      void apiJson(
-        `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/control/${encodeURIComponent(leaseId)}/renew`,
-        {
-          method: 'POST',
-          csrfToken,
-          body: { ttl_seconds: 30 },
-        },
-      ).then((res) => {
-        if (!res.ok && activeSessionRef.current === targetSession && activeControlLeaseIdRef.current === leaseId) {
-          setActiveControlLease(null);
-          setGrantAccessMode('view');
-          const curConn = activeConnCleanupRef.current;
-          setActiveConnection((cur) => (cur && cur.access_mode === 'control' ? { ...cur, access_mode: 'view' } : cur));
-          if (curConn && curConn.connectionId) {
-            void apiJson(
-              `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/connections/${encodeURIComponent(curConn.connectionId)}/mode`,
-              { method: 'POST', csrfToken, body: { access_mode: 'view', release_lease: true } },
-            ).catch(() => {
-              // best-effort server downgrade sync
-            });
-          }
-        }
-      }).catch(() => {
-        if (activeSessionRef.current === targetSession && activeControlLeaseIdRef.current === leaseId) {
-          setActiveControlLease(null);
-          setGrantAccessMode('view');
-          setActiveConnection((cur) => (cur && cur.access_mode === 'control' ? { ...cur, access_mode: 'view' } : cur));
-        }
-      });
-    }, 10_000);
-    return () => clearInterval(timer);
-  }, [activeControlLease, sessionId, isErased, csrfToken]);
-
-  const attachedCapMap = useMemo(() => {
-    const map = new Map<string, SandboxSlot>();
-    for (const slot of workspace?.slots ?? []) {
-      map.set(slot.capability, slot);
-    }
-    return map;
-  }, [workspace?.slots]);
-
-  const compositeProviderMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const cap of capabilities) {
-      if (!attachedCapMap.has(cap.id)) continue;
-      for (const provided of cap.composite_provides ?? []) {
-        if (!attachedCapMap.has(provided)) {
-          map.set(provided, cap.id);
-        }
-      }
-    }
-    return map;
-  }, [capabilities, attachedCapMap]);
-
-  const requiredCaps = useMemo(
-    () => new Set(activeSkill?.requiredSandboxCapabilities ?? []),
-    [activeSkill?.requiredSandboxCapabilities],
-  );
-
-  const displayCapabilities = useMemo<SandboxCapability[]>(() => {
-    if (capabilities.length > 0) return capabilities;
-    return DEFAULT_CAPABILITY_HINTS.map((id) => ({
-      id,
-      web_accessible: id !== 'coding',
-    }));
-  }, [capabilities]);
-
-  const isConnected = Boolean(health?.configured && health?.reachable);
-  const embeddedGrant = useMemo(
-    () => grants.find((g) => g.grant_id === embeddedGrantId) ?? null,
-    [grants, embeddedGrantId],
-  );
-  const embeddedSafeUrl = isSafeEmbeddableGrantUrl(embeddedGrant?.redeem_url);
-
-  // Determine best live-observable slots based on honest backend observation_features.
-  // Always pick an ACTUALLY ATTACHED slot first (preferring composite `full` when attached
-  // so terminal/desktop/browser share one ControlLease seamlessly), only falling back to
-  // `coding` when no slots are attached yet.
-  const terminalSlot = useMemo(() => {
-    for (const slotName of ['full', 'coding', 'desktop', 'browser']) {
-      if (obsBySlot[slotName]?.terminal_stream && attachedCapMap.has(slotName)) {
-        return slotName;
-      }
-    }
-    if (obsBySlot.coding?.terminal_stream && attachedCapMap.size === 0) {
-      return 'coding';
-    }
-    return null;
-  }, [obsBySlot, attachedCapMap]);
-
-  const desktopSlot = useMemo(() => {
-    for (const slotName of ['full', 'desktop']) {
-      const obs = obsBySlot[slotName];
-      const hasDesktopSurface =
-        !obs?.frame_surfaces ||
-        obs.frame_surfaces.length === 0 ||
-        obs.frame_surfaces.includes('desktop_display');
-      if (
-        attachedCapMap.has(slotName) &&
-        (supportsRfb(obs) || supportsWebRtcDesktop(obs) || (obs?.frame_capture && hasDesktopSurface))
-      ) {
-        return slotName;
-      }
-    }
-    return null;
-  }, [obsBySlot, attachedCapMap]);
-
-  const browserSlot = useMemo(() => {
-    for (const slotName of ['full', 'browser']) {
-      const obs = obsBySlot[slotName];
-      const hasBrowserSurface =
-        !obs?.frame_surfaces ||
-        obs.frame_surfaces.length === 0 ||
-        obs.frame_surfaces.includes('browser_page');
-      if (
-        attachedCapMap.has(slotName) &&
-        (supportsWebRtcBrowser(obs) || (obs?.frame_capture && hasBrowserSurface))
-      ) {
-        return slotName;
-      }
-    }
-    return null;
-  }, [obsBySlot, attachedCapMap]);
-
-  const liveVisualSlot = useMemo(() => {
-    for (const slotName of ['full', 'desktop', 'browser']) {
-      const obs = obsBySlot[slotName];
-      if (attachedCapMap.has(slotName) && (supportsRfb(obs) || supportsWebRtcDesktop(obs) || supportsWebRtcBrowser(obs))) {
-        return slotName;
-      }
-    }
-    return null;
-  }, [obsBySlot, attachedCapMap]);
-
-  const frameSlot = useMemo(() => {
-    if (screenMode === 'desktop' && desktopSlot) return desktopSlot;
-    if (screenMode === 'browser' && browserSlot) return browserSlot;
-    for (const slotName of ['full', 'desktop', 'browser']) {
-      if (obsBySlot[slotName]?.frame_capture && attachedCapMap.has(slotName)) {
-        return slotName;
-      }
-    }
-    return null;
-  }, [obsBySlot, attachedCapMap, screenMode, desktopSlot, browserSlot]);
-
-  const activeFrameSurface: 'desktop_display' | 'browser_page' | 'auto' =
-    screenMode === 'desktop' ? 'desktop_display' : screenMode === 'browser' ? 'browser_page' : 'auto';
-
-  const handleCaptureFrame = useCallback(
-    async (opts?: { slot?: string; surface?: 'desktop_display' | 'browser_page' | 'auto'; force?: boolean; isRetry?: boolean }) => {
-      const targetSession = sessionId;
-      if (!targetSession || !canExecute || isErased || !isConnected) return;
-      const targetSlot = opts?.slot ?? frameSlot;
-      const targetSurface = opts?.surface ?? activeFrameSurface;
-      if (!targetSlot) return;
-      if (opts?.force) {
-        frameEtagRef.current = '';
-      }
-      setCapturingFrame(true);
-      setErrorMsg(null);
-      try {
-        const res = await apiJson<{
-          captured?: boolean;
-          not_modified?: boolean;
-          paused_for_human_control?: boolean;
-          etag?: string;
-          asset?: FrameSnapshotInfo;
-        }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/frame`, {
-          method: 'POST',
-          csrfToken,
-          body: {
-            slot: targetSlot,
-            surface: targetSurface,
-            max_width: 1280,
-            format: 'webp',
-            if_none_match: opts?.force ? undefined : frameEtagRef.current || undefined,
-            allow_during_takeover: true,
-            record: true,
-          },
-        });
-        if (activeSessionRef.current !== targetSession) return;
-        if (!res.ok) {
-          const rawErr = res.error ?? `frame-${res.status}`;
-          if (res.status === 429 || rawErr.includes('sandbox-rate-limited')) {
-            if (!opts?.isRetry) {
-              await new Promise((r) => setTimeout(r, 600));
-              if (activeSessionRef.current === targetSession) {
-                await handleCaptureFrame({ ...opts, isRetry: true });
-              }
-            }
-            return;
-          }
-          if (
-            res.status === 503 ||
-            res.status === 502 ||
-            res.status === 422 ||
-            rawErr.includes('sandbox-surface-unavailable') ||
-            rawErr.includes('sandbox-upstream-error') ||
-            rawErr.includes('sandbox-slot-not-observable')
-          ) {
-            setAutoRefreshFrame(false);
-            setErrorMsg(t('workspace.computer.frameUnavailableHint'));
-          } else {
-            setErrorMsg(rawErr);
-          }
-          return;
-        }
-        if (res.data.etag) {
-          frameEtagRef.current = res.data.etag;
-        }
-        if (res.data.captured && res.data.asset) {
-          setLatestFrame(res.data.asset);
-        }
-      } finally {
-        if (activeSessionRef.current === targetSession) {
-          setCapturingFrame(false);
-        }
-      }
-    },
-    [sessionId, canExecute, isErased, isConnected, csrfToken, frameSlot, activeFrameSurface, t],
-  );
-
-  // Auto-refresh frame snapshot loop (2s interval, paused while live stream is active)
-  useEffect(() => {
-    if (!autoRefreshFrame || !frameSlot || activeConnection || activeSurface !== 'screen') return;
-    const timer = setInterval(() => {
-      void handleCaptureFrame();
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [autoRefreshFrame, frameSlot, activeConnection, activeSurface, handleCaptureFrame]);
 
   // If the attached slot backing the active surface is detached, fall back cleanly
   useEffect(() => {
@@ -1619,44 +1530,6 @@ export function SandboxPanel({
     }
   };
 
-  const transferControlLeaseToSlot = async (targetSlot: string): Promise<string | null> => {
-    const targetSession = sessionId;
-    if (!targetSession || !canExecute || isErased) return null;
-    if (activeControlLease && activeControlLease.slot === targetSlot) {
-      return activeControlLease.lease_id;
-    }
-    if (activeControlLease) {
-      const oldLid = activeControlLease.lease_id;
-      activeControlLeaseIdRef.current = null;
-      setActiveControlLease(null);
-      await apiJson(
-        `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/control/${encodeURIComponent(oldLid)}`,
-        { method: 'DELETE', csrfToken },
-      );
-    }
-    const res = await apiJson<{
-      control_lease?: { control_lease_id?: string; control_fence?: number };
-    }>(`/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/computer/control`, {
-      method: 'POST',
-      csrfToken,
-      headers: { [HITL_APPROVED_HEADER]: '1' },
-      body: { slot: targetSlot, ttl_seconds: 30, force: true },
-    });
-    if (activeSessionRef.current !== targetSession) return null;
-    if (!res.ok || !res.data.control_lease?.control_lease_id) {
-      setErrorMsg(res.error ?? `acquire-control-${res.status}`);
-      return null;
-    }
-    const newLid = res.data.control_lease.control_lease_id;
-    setActiveControlLease({
-      lease_id: newLid,
-      slot: targetSlot,
-      control_fence: res.data.control_lease.control_fence,
-    });
-    setGrantAccessMode('control');
-    return newLid;
-  };
-
   const ensureInteractiveFullSlot = async (currentSlot: string): Promise<string | null> => {
     if (currentSlot === 'full') return 'full';
     const targetSession = sessionId;
@@ -1872,6 +1745,14 @@ export function SandboxPanel({
       } else if (activeConnection) {
         await handleDisconnectConnection();
       }
+      frameCoordinatorRef.current.setActiveTarget(
+        {
+          session: sessionId ?? '',
+          slot: desktopSlot,
+          surface: 'desktop_display',
+        },
+        { explicit: true },
+      );
       setLatestFrame(null);
       await handleCaptureFrame({ slot: desktopSlot, surface: 'desktop_display', force: true });
       return;
@@ -1913,6 +1794,14 @@ export function SandboxPanel({
       } else if (activeConnection) {
         await handleDisconnectConnection();
       }
+      frameCoordinatorRef.current.setActiveTarget(
+        {
+          session: sessionId ?? '',
+          slot: browserSlot,
+          surface: 'browser_page',
+        },
+        { explicit: true },
+      );
       setLatestFrame(null);
       await handleCaptureFrame({ slot: browserSlot, surface: 'browser_page', force: true });
     }
@@ -2097,6 +1986,14 @@ export function SandboxPanel({
         await handleDisconnectConnection();
       }
       setScreenMode('desktop');
+      frameCoordinatorRef.current.setActiveTarget(
+        {
+          session: sessionId ?? '',
+          slot: capId,
+          surface: 'desktop_display',
+        },
+        { explicit: true },
+      );
       setLatestFrame(null);
       void handleCaptureFrame({ slot: capId, surface: 'desktop_display', force: true });
     } else if (capId === 'browser') {
@@ -2105,6 +2002,14 @@ export function SandboxPanel({
         await handleDisconnectConnection();
       }
       setScreenMode('browser');
+      frameCoordinatorRef.current.setActiveTarget(
+        {
+          session: sessionId ?? '',
+          slot: 'browser',
+          surface: 'browser_page',
+        },
+        { explicit: true },
+      );
       setLatestFrame(null);
       void handleCaptureFrame({ slot: 'browser', surface: 'browser_page', force: true });
     }
@@ -3340,8 +3245,8 @@ export function SandboxPanel({
                   screenMode === 'browser' ||
                   screenMode === 'terminal' ||
                   displayTimelineEvents.length === 0) && (
-                  <div className={cn('flex min-h-0 flex-1 flex-col', viewMode !== 'live' && 'hidden')}>
-                    <ComputerLiveViewer
+                  <SandboxFrameCanvas
+                      visible={viewMode === 'live'}
                       sessionId={sessionId}
                       activeConnection={activeConnection}
                       latestFrame={latestFrame}
@@ -3349,7 +3254,6 @@ export function SandboxPanel({
                       humanControlActive={Boolean(activeControlLease)}
                       capturingFrame={capturingFrame || navigatingBrowser}
                       hasFrameSlot={Boolean(frameSlot)}
-                      hideHeader={!activeControlLease}
                       surfaceLabel={
                         screenMode === 'terminal' || activeConnection?.protocol_profile === 'product-terminal.v1'
                           ? `${locale === 'zh-CN' ? '实时终端' : 'Live Terminal'} (${activeConnection?.slot || terminalSlot || 'coding'})`
@@ -3425,16 +3329,14 @@ export function SandboxPanel({
                           : undefined
                       }
                     />
-                  </div>
                 )}
 
               {/* Continuous Seekable Video Replay Stage (Phase B: <video> master clock + chapter markers) */}
               {isVideoReplayActive && replayManifest && (
-                  <VideoReplayPlayer
+                  <SandboxReplayDrawer
                     manifest={replayManifest}
                     autoPlay={replayPlaying}
                     initialSpeed={replaySpeed}
-                    hideHeader
                     onHeaderMetaChange={setVideoReplayMeta}
                     seekRequest={videoSeekReq}
                     playbackRange={

@@ -97,6 +97,7 @@ services:
       PREVIEW_TLS_KEY_FILE: /run/certs/preview.key
     volumes:
       - ../../apps/web/scripts/preview-server.ts:/srv/frame/preview-server.ts:ro
+      - ../../apps/web/scripts/siteNormalization.ts:/srv/frame/siteNormalization.ts:ro
       - ${PREVIEW_CERTS_DIR:-./certs}:/run/certs:ro
     ports:
       - "127.0.0.1:31443:31443"

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import {
   parseOfficeSessionResponse,
   parseOptionalDynamicWatermark,
@@ -11,9 +12,12 @@ import {
 } from '../lib/preview/contract.ts';
 import { parsePublicShareView } from '../lib/preview/shareContract.ts';
 import { resolvePreviewRenderer } from '../lib/preview/registry.ts';
+import { resolveWatermarkMediaContainment } from '../lib/preview/watermarkContainment.ts';
 import { previewServer } from '../scripts/preview-server.ts';
 import { closedDocument } from '../lib/workspace/closedPreview.ts';
 import { signVeronicaV2Headers } from '../server/veronica/signer.ts';
+import { buildPublicShareBoundHeaders } from '../server/veronica/client.ts';
+import { resolveShareClientIp, resolveShareItemRoute } from '../server/share/params.ts';
 
 function validDescriptor(overrides: Record<string, unknown> = {}) {
   return {
@@ -832,16 +836,19 @@ test('presentation_scene_url, parsePresentationScene, share P0-01 isolation, and
     PreviewContractValidationError,
   );
 
-  // 4. Verify public share Next.js proxy route explicitly allowlists presentation-scene
-  const fs = await import('node:fs');
-  const path = await import('node:path');
-  const shareRoutePath = path.resolve(
-    path.dirname(new URL(import.meta.url).pathname),
-    '../app/api/share/[token]/[[...path]]/route.ts',
-  );
-  const shareRouteSource = fs.readFileSync(shareRoutePath, 'utf8');
-  assert.ok(shareRouteSource.includes("sub === 'presentation-scene'"));
-  assert.ok(shareRouteSource.includes('/presentation-scene'));
+  // 4. Behavioral allowlist verification on public share item subrouter (P2-10)
+  assert.deepEqual(resolveShareItemRoute(['items', 'sitem_42', 'presentation-scene']), {
+    kind: 'presentation-scene',
+    itemId: 'sitem_42',
+  });
+  assert.deepEqual(resolveShareItemRoute(['items', 'sitem_42', 'pages', '3']), {
+    kind: 'pages',
+    itemId: 'sitem_42',
+    pageNum: '3',
+  });
+  assert.equal(resolveShareItemRoute(['items', 'sitem_42', 'office-session']), null);
+  assert.equal(resolveShareItemRoute(['items', '../escape', 'presentation-scene']), null);
+  assert.equal(resolveShareItemRoute(['items', 'sitem_42', 'pages', 'abc']), null);
 });
 
 test('Wave 2B: watermark policy/descriptor parsing, share manifest watermark, and signed visitor IP route contract', async () => {
@@ -916,29 +923,53 @@ test('Wave 2B: watermark policy/descriptor parsing, share manifest watermark, an
     PreviewContractValidationError,
   );
 
-  // 3. Verify share client binds client_ip + X-Veronica-Share-Visitor-Sig and ProViewers enforces fullscreen/video containment
-  const fs = await import('node:fs');
-  const path = await import('node:path');
-  const dir = path.dirname(new URL(import.meta.url).pathname);
-  const clientSrc = fs.readFileSync(path.resolve(dir, '../server/veronica/client.ts'), 'utf8');
-  assert.ok(clientSrc.includes('X-Veronica-Visitor-Client-Ip'));
-  assert.ok(clientSrc.includes('X-Veronica-Share-Visitor-Sig'));
+  // 3. Behavioral tests for visitor IP proxy trust, HMAC visitor signature binding, and enforced watermark containment (P2-10)
+  const spoofedReq = new Request('https://studio.example.com/api/share/vshr_test', {
+    headers: { 'x-forwarded-for': '203.0.113.55, 10.0.0.1', 'x-real-ip': '198.51.100.7' },
+  });
+  assert.equal(resolveShareClientIp(spoofedReq, {}), 'unverified');
+  assert.equal(resolveShareClientIp(spoofedReq, { VERONICA_TRUST_PROXY_HEADERS: '0' }), 'unverified');
+  assert.equal(resolveShareClientIp(spoofedReq, { VERONICA_TRUST_PROXY_HEADERS: '1' }), '203.0.113.55');
+  const realIpReq = new Request('https://studio.example.com/api/share/vshr_test', {
+    headers: { 'x-real-ip': '198.51.100.7' },
+  });
+  assert.equal(resolveShareClientIp(realIpReq, { VERONICA_TRUST_PROXY_HEADERS: '1' }), '198.51.100.7');
 
-  const proViewersSrc = fs.readFileSync(path.resolve(dir, '../components/preview/ProViewers.tsx'), 'utf8');
-  assert.ok(proViewersSrc.includes('nodownload nofullscreen'));
-  assert.ok(proViewersSrc.includes('disablePictureInPicture'));
-  assert.ok(proViewersSrc.includes('DynamicWatermarkOverlay'));
-  assert.ok(proViewersSrc.includes("fullscreen 'none'"));
-  assert.ok(proViewersSrc.includes('controlled-video-bar'));
-  assert.ok(proViewersSrc.includes('controls={!enforcedWatermark}'));
+  const prevSecret = process.env.VERONICA_INTERSERVICE_SECRET;
+  try {
+    const testSecret = 'wave4-visitor-hmac-secret-0123456789';
+    process.env.VERONICA_INTERSERVICE_SECRET = testSecret;
+    const bound = buildPublicShareBoundHeaders({
+      visitorTenantId: 'acme',
+      visitorPrincipalId: 'alice',
+      visitorSessionId: 'acme:alice:st_1',
+      clientIp: '203.0.113.55',
+      passcodeVerified: true,
+    });
+    assert.equal(bound['X-Veronica-Visitor-Client-Ip'], '203.0.113.55');
+    assert.equal(bound['X-Veronica-Share-Passcode-Verified'], '1');
+    const expectedSig = createHmac('sha256', Buffer.from(testSecret, 'utf8'))
+      .update(Buffer.from('v1|acme|alice|acme:alice:st_1|203.0.113.55', 'utf8'))
+      .digest('hex');
+    assert.equal(bound['X-Veronica-Share-Visitor-Sig'], expectedSig);
+  } finally {
+    if (prevSecret === undefined) delete process.env.VERONICA_INTERSERVICE_SECRET;
+    else process.env.VERONICA_INTERSERVICE_SECRET = prevSecret;
+  }
 
-  const isoSrc = fs.readFileSync(path.resolve(dir, '../components/workspace/IsolatedPreview.tsx'), 'utf8');
-  assert.ok(isoSrc.includes("fullscreen 'none'"));
+  const enforced = resolveWatermarkMediaContainment(true);
+  assert.equal(enforced.videoControls, false);
+  assert.equal(enforced.videoControlsList, 'nodownload nofullscreen');
+  assert.equal(enforced.disablePictureInPicture, true);
+  assert.equal(enforced.showControlledVideoBar, true);
+  assert.equal(enforced.officeClipboardIframeAllow, "fullscreen 'none'; clipboard-read; clipboard-write");
+  assert.equal(enforced.officePlainIframeAllow, "fullscreen 'none'");
+  assert.equal(enforced.isolatedIframeAllow, "fullscreen 'none'");
 
-  const shareRouteSrc = fs.readFileSync(path.resolve(dir, '../app/api/share/[token]/[[...path]]/route.ts'), 'utf8');
-  assert.ok(shareRouteSrc.includes("VERONICA_TRUST_PROXY_HEADERS !== '1'"));
-  assert.ok(shareRouteSrc.includes("return 'unverified'"));
-
-  const pubViewerSrc = fs.readFileSync(path.resolve(dir, '../components/share/PublicShareViewer.tsx'), 'utf8');
-  assert.ok(pubViewerSrc.includes('<DynamicWatermarkOverlay watermark={view.watermark} />\n          <main'));
+  const normal = resolveWatermarkMediaContainment(false);
+  assert.equal(normal.videoControls, true);
+  assert.equal(normal.videoControlsList, undefined);
+  assert.equal(normal.disablePictureInPicture, undefined);
+  assert.equal(normal.showControlledVideoBar, false);
+  assert.equal(normal.isolatedIframeAllow, undefined);
 });

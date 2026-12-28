@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { resolveSignerFromEnv, signVeronicaV2Headers, type VeronicaSignerConfig } from './signer';
-import type { BoundTenantIdentity } from './identityBinding';
+import { resolveSignerFromEnv, signVeronicaV2Headers, type VeronicaSignerConfig } from './signer.ts';
+import type { BoundTenantIdentity } from './identityBinding.ts';
 
 export interface VeronicaUpstreamResult<T = unknown> {
   status: number;
@@ -275,7 +275,7 @@ export interface PublicShareVisitorContext {
   userAgent?: string | null;
 }
 
-function buildPublicShareBoundHeaders(
+export function buildPublicShareBoundHeaders(
   ctx: PublicShareVisitorContext | undefined,
   extra?: {
     range?: string | null;

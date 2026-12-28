@@ -38,6 +38,7 @@ from veronica.adapters.store_boundary import (
     compute_session_tombstone_digest,
     compute_session_tombstone_v2_digest,
 )
+from veronica.lock_pool import RefCountedLockPool
 
 
 _SAFE_TENANT_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
@@ -3490,33 +3491,16 @@ class PostgresPlatformStateStore(_BaseAsyncpgRunner):
         super().__init__(dsn, 'veronica-pg-platform', connect_timeout=connect_timeout)
         self._held_locks: dict = {}
         self._unlock_dirty = False
-        self._scope_locks_guard = threading.Lock()
-        self._scope_locks: dict = {}
+        self._scope_locks: RefCountedLockPool[Tuple[int, int]] = RefCountedLockPool(lock_factory=threading.RLock)
 
     @contextlib.contextmanager
     def _acquire_scope_local_lock(self, keys: Tuple[int, int], wait_timeout: float) -> Iterator[None]:
-        with self._scope_locks_guard:
-            entry = self._scope_locks.get(keys)
-            if entry is None:
-                entry = [threading.RLock(), 0]
-                self._scope_locks[keys] = entry
-            entry[1] += 1
-            lock: threading.RLock = entry[0]
-        acquired = False
-        try:
-            acquired = lock.acquire(timeout=max(0.0, wait_timeout))
-            if not acquired:
-                raise TimeoutError('postgres-advisory-lock-timeout')
+        with self._scope_locks.acquire(
+            keys,
+            timeout=max(0.0, float(wait_timeout)),
+            timeout_error='postgres-advisory-lock-timeout',
+        ):
             yield
-        finally:
-            if acquired:
-                lock.release()
-            with self._scope_locks_guard:
-                cur = self._scope_locks.get(keys)
-                if cur is not None:
-                    cur[1] -= 1
-                    if cur[1] <= 0:
-                        self._scope_locks.pop(keys, None)
 
     def __repr__(self) -> str:
         return f"PostgresPlatformStateStore(dsn={self._redacted!r})"

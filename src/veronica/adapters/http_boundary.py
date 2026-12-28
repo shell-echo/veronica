@@ -53,7 +53,7 @@ from veronica.adapters.signature_boundary import (
     SignatureVerifierPort,
     SqliteNonceStore,
 )
-from veronica.multi_process_topology import (
+from veronica.interservice_auth import (
     PREVIOUS_SECRET_ENV_VAR,
     SECRET_ENV_VAR,
     InterserviceAuthVerifier,
@@ -78,6 +78,7 @@ from veronica.project_http_router import (
     is_project_route,
     project_max_body_bytes,
 )
+from veronica.tenant_http_router import DEFAULT_TENANT_HTTP_ROUTER
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
     MAX_BODY_BYTES,
@@ -650,14 +651,7 @@ class MultiTenantAsgiAdapter:
     def _handle_tenant_put(self, req: HttpAdapterRequest) -> HttpAdapterResponse:
         path_only = req.path.split('?', 1)[0]
         parts = [p for p in path_only.split('/') if p]
-        is_interaction_put = (
-            len(parts) == 5
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'sandbox'
-            and parts[4] == 'interaction-policy'
-        )
-        if not is_interaction_put:
+        if not DEFAULT_TENANT_HTTP_ROUTER.is_known_tenant_put_route(parts):
             return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'PUT'})
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
@@ -674,20 +668,12 @@ class MultiTenantAsgiAdapter:
                 if not isinstance(parsed, dict):
                     raise ValueError('json-body-must-be-object')
                 payload = parsed
-            qs = urlparse.parse_qs(
-                req.path.split('?', 1)[1] if '?' in req.path else '',
-                keep_blank_values=True,
+            routed = DEFAULT_TENANT_HTTP_ROUTER.dispatch_tenant_put(
+                self._runtime, parts, req.path, c_tenant, c_principal, payload,
             )
-            app_vals = qs.get('app_id')
-            q_app_id = None
-            if app_vals is not None:
-                if len(app_vals) != 1 or not app_vals[0].strip():
-                    raise ValueError('sandbox-interaction-invalid-app-id')
-                q_app_id = app_vals[0].strip()
-            res = self._runtime.put_tenant_sandbox_interaction_policy(
-                c_tenant, c_principal, parts[2], payload, query_app_id=q_app_id,
-            )
-            return HttpAdapterResponse.json_response(200, res)
+            if routed is not None:
+                return HttpAdapterResponse.json_response(routed.status_code, routed.payload, extra_headers=routed.extra_headers)
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except Exception as exc:
             return self._exception_to_error_response(exc)
 
@@ -884,331 +870,6 @@ class MultiTenantAsgiAdapter:
                 if isinstance(result, bytes):
                     return HttpAdapterResponse.bytes_response(200, result, 'application/octet-stream', extra_headers=extra)
                 return HttpAdapterResponse.json_response(200, result, extra_headers=extra)
-            if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'workorders':
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_work_orders(c_tenant, c_principal, parts[2]),
-                )
-            if len(parts) == 4 and parts[0] == 'v1' and parts[1] == 'tenants' and parts[3] == 'modules':
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_modules(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'modules'
-                and parts[4] == 'audit'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                snap = self._runtime.get_module_audit_snapshot(c_tenant, c_principal, parts[2])
-                self._metrics.record_audit_snapshot()
-                return HttpAdapterResponse.json_response(200, snap)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'rbac'
-                and parts[4] == 'whoami'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.rbac_whoami(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'grants'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_agent_grants(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_agent_sessions(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'connections'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_sandbox_connections(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'interaction-policy'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(
-                    req.path.split('?', 1)[1] if '?' in req.path else '',
-                    keep_blank_values=True,
-                )
-                app_vals = qs.get('app_id')
-                q_app_id = None
-                if app_vals is not None:
-                    if len(app_vals) != 1 or not app_vals[0].strip():
-                        raise ValueError('sandbox-interaction-invalid-app-id')
-                    q_app_id = app_vals[0].strip()
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_tenant_sandbox_interaction_policy(
-                        c_tenant, c_principal, parts[2], app_id=q_app_id,
-                    ),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'secrets'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_sandbox_secrets(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'operations'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_session_sandbox_operations(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 4
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'applications'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_applications(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'capabilities'
-                and parts[4] == 'catalog'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(
-                    req.path.split('?', 1)[1] if '?' in req.path else '',
-                    keep_blank_values=True,
-                )
-                app_vals = qs.get('app_id')
-                if app_vals is not None:
-                    if len(app_vals) != 1 or not app_vals[0].strip():
-                        raise ValueError('capability-policy-invalid-identifier:app_id')
-                    app_id_q: Optional[str] = app_vals[0]
-                else:
-                    app_id_q = None
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_tenant_capabilities_catalog(c_tenant, c_principal, parts[2], app_id=app_id_q),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'capabilities'
-                and parts[4] == 'definitions'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(
-                    req.path.split('?', 1)[1] if '?' in req.path else '',
-                    keep_blank_values=True,
-                )
-                kind_vals = qs.get('kind')
-                if kind_vals is not None:
-                    if len(kind_vals) != 1 or not kind_vals[0].strip():
-                        raise ValueError('capability-catalog-invalid-kind')
-                    kind_q: Optional[str] = kind_vals[0].strip()
-                else:
-                    kind_q = None
-                inc_raw = (qs.get('include_archived') or ['false'])[0].strip().lower()
-                include_archived = inc_raw in ('1', 'true', 'yes')
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_capability_definitions(
-                        c_tenant, c_principal, parts[2], kind=kind_q, include_archived=include_archived,
-                    ),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'capabilities'
-                and parts[4] == 'definitions'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_tenant_capability_definition(c_tenant, c_principal, parts[2], parts[5], parts[6]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'capabilities'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_sandbox_capabilities(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'plan'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_agent_session_plan(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'context'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                q_model = qs.get('model', [''])[0].strip() or None
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_agent_session_context(c_tenant, c_principal, parts[2], parts[5], model=q_model),
-                )
-            if (
-                len(parts) == 9
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'files'
-                and parts[8] == 'content'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                fpath = qs.get('path', [''])[0]
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.read_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], path=fpath),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'files'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                fpath = qs.get('path', ['/mnt/user-data/workspace'])[0]
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_session_sandbox_files(c_tenant, c_principal, parts[2], parts[5], path=fpath),
-                )
-            if (
-                len(parts) == 9
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'assets'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                raw_img, ct, meta = self._runtime.read_session_computer_asset(
-                    c_tenant, c_principal, parts[2], parts[5], parts[8]
-                )
-                return HttpAdapterResponse.bytes_response(
-                    200,
-                    raw_img,
-                    ct,
-                    extra_headers=(
-                        ('cache-control', 'no-store, private'),
-                        ('x-content-type-options', 'nosniff'),
-                        ('x-veronica-asset-sha256', str(meta.get('sha256') or '')),
-                    ),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'replay'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_session_computer_replay(c_tenant, c_principal, parts[2], parts[5]),
-                )
             if (
                 len(parts) == 10
                 and parts[0] == 'v1'
@@ -1222,209 +883,23 @@ class MultiTenantAsgiAdapter:
                 return self._serve_computer_recording_video(
                     req, headers, parts[2], parts[5], parts[8], head_only=False
                 )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'timeline'
-            ):
+            if DEFAULT_TENANT_HTTP_ROUTER.is_known_tenant_get_route(parts):
                 self._verify_signature(req, headers, b'')
                 c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                try:
-                    after_seq = int(qs.get('after_seq', ['0'])[0])
-                    limit_val = int(qs.get('limit', ['200'])[0])
-                except ValueError:
-                    return HttpAdapterResponse.json_response(400, {'error': 'computer-timeline-invalid-query-params'})
-                q_text = qs.get('q', [''])[0] or None
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_session_computer_timeline(
-                        c_tenant,
-                        c_principal,
-                        parts[2],
-                        parts[5],
-                        after_seq=after_seq,
-                        limit=limit_val,
-                        query=q_text,
-                    ),
+                routed = DEFAULT_TENANT_HTTP_ROUTER.dispatch_tenant_get(
+                    self._runtime, parts, req.path, c_tenant, c_principal, metrics=self._metrics,
                 )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_session_computer(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_session_sandbox(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'tree'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_agent_session_tree(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_agent_session(c_tenant, c_principal, parts[2], parts[5]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'audit'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                snap = self._runtime.get_agent_audit_snapshot(c_tenant, c_principal, parts[2])
-                self._metrics.record_audit_snapshot()
-                return HttpAdapterResponse.json_response(200, snap)
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'openai'
-                and parts[4] == 'v1'
-                and parts[5] == 'models'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_openai_models(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'routing'
-                and parts[4] == 'catalog'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_tenant_routing_catalog(c_tenant, c_principal, parts[2]),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'routing'
-                and parts[4] == 'decisions'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                raw_lim = qs.get('limit', [None])[0]
-                lim_val = 50
-                if raw_lim is not None:
-                    try:
-                        lim_val = int(raw_lim)
-                    except ValueError as exc:
-                        raise ValueError('control-plane-routing-decision-invalid-limit') from exc
-                outcome_f = qs.get('outcome', [None])[0]
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.list_tenant_routing_decisions(
-                        c_tenant,
-                        c_principal,
-                        parts[2],
-                        outcome=outcome_f,
-                        limit=lim_val,
-                    ),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'routing'
-                and parts[4] == 'analytics'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                qs = urlparse.parse_qs(req.path.split('?', 1)[1] if '?' in req.path else '')
-                raw_wh = qs.get('window_hours', [None])[0]
-                wh_val: Optional[int] = None
-                if raw_wh is not None:
-                    try:
-                        wh_val = int(raw_wh)
-                    except ValueError as exc:
-                        raise ValueError('control-plane-analytics-invalid-window-hours') from exc
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_tenant_routing_analytics(
-                        c_tenant,
-                        c_principal,
-                        parts[2],
-                        window_hours=wh_val,
-                    ),
-                )
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'workorders'
-                and parts[5] == 'observation'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.get_observation(c_tenant, c_principal, parts[2], parts[4]),
-                )
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'workorders'
-                and parts[5] == 'audit'
-            ):
-                self._verify_signature(req, headers, b'')
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                snap = self._runtime.get_audit_snapshot(c_tenant, c_principal, parts[2], parts[4])
-                self._metrics.record_audit_snapshot()
-                return HttpAdapterResponse.json_response(200, snap)
+                if routed is not None:
+                    if routed.raw_body is not None:
+                        return HttpAdapterResponse.bytes_response(
+                            routed.status_code,
+                            routed.raw_body,
+                            routed.content_type or 'application/octet-stream',
+                            extra_headers=routed.extra_headers,
+                        )
+                    return HttpAdapterResponse.json_response(
+                        routed.status_code, routed.payload, extra_headers=routed.extra_headers,
+                    )
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except Exception as exc:
             return self._exception_to_error_response(exc)
@@ -1453,145 +928,6 @@ class MultiTenantAsgiAdapter:
 
         try:
             parts = [p for p in path_only.split('/') if p]
-            if upload_route(parts):
-                if self._signature_verifier is None:
-                    return HttpAdapterResponse.json_response(401, {'error': 'upload-signature-required'})
-                if len(req.body) >= 65536:
-                    return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
-                result = self._runtime.session_upload(*self._require_caller_headers(headers), parts, payload)
-                return HttpAdapterResponse.json_response(200, result)
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'workorders'
-                and parts[5] == 'run'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.run_work_order(c_tenant, c_principal, parts[2], parts[4])
-                self._metrics.record_work_order_run()
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'workorders'
-                and parts[5] == 'steps'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                raw_ct = payload.get('cross_tenant', False)
-                raw_unk = payload.get('attempt_reuse_while_unknown', False)
-                if type(raw_ct) is not bool or type(raw_unk) is not bool:
-                    return HttpAdapterResponse.json_response(400, {'error': 'invalid-boolean-flag'})
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.execute_step(
-                        c_tenant,
-                        c_principal,
-                        parts[2],
-                        parts[4],
-                        parts[6],
-                        cross_tenant=raw_ct,
-                        attempt_reuse_while_unknown=raw_unk,
-                    ),
-                )
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'modules'
-                and parts[5] in ('admit', 'deprecate', 'invoke', 'revoke')
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                action = parts[5]
-                if action == 'admit':
-                    res = self._runtime.admit_module(c_tenant, c_principal, parts[2], parts[4])
-                elif action == 'deprecate':
-                    res = self._runtime.deprecate_module(c_tenant, c_principal, parts[2], parts[4])
-                elif action == 'invoke':
-                    res = self._runtime.invoke_module(c_tenant, c_principal, parts[2], parts[4], payload)
-                    self._metrics.record_module_invocation()
-                else:
-                    res = self._runtime.revoke_module(c_tenant, c_principal, parts[2], parts[4])
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'grants'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.issue_agent_grant(c_tenant, c_principal, parts[2], payload)
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'grants'
-                and parts[6] == 'revoke'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.revoke_agent_grant(c_tenant, c_principal, parts[2], parts[5])
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'turns'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.execute_agent_turn(c_tenant, c_principal, parts[2], payload)
-                self._metrics.record_agent_turn()
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'tool-turns'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.execute_agent_tool_loop(c_tenant, c_principal, parts[2], payload)
-                for _ in range(int(res.get('step_count', 1))):
-                    self._metrics.record_agent_turn()
-                for _ in range(len(res.get('tool_invocations', ()))):
-                    self._metrics.record_module_invocation()
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.create_agent_session(c_tenant, c_principal, parts[2], payload)
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'branch'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.branch_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'runs'
-                and parts[6] == 'cancel'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                res = self._runtime.cancel_agent_run(c_tenant, c_principal, parts[2], parts[5], payload)
-                return HttpAdapterResponse.json_response(200, res)
             if (
                 (len(parts) == 7 or (len(parts) == 8 and parts[7] == 'stream'))
                 and parts[0] == 'v1'
@@ -1713,298 +1049,25 @@ class MultiTenantAsgiAdapter:
                 )
                 self._metrics.record_agent_turn()
                 return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-            ):
+            if DEFAULT_TENANT_HTTP_ROUTER.is_known_tenant_post_route(parts):
                 c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.ensure_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 10
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'capabilities'
-                and parts[9] == 'ensure'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.ensure_session_sandbox_capability(
-                        c_tenant, c_principal, parts[2], parts[5], parts[8], payload
-                    ),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'context'
-                and parts[7] == 'compact'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.compact_agent_session_context(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'exec'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.exec_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'files'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.write_session_sandbox_file(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'frame'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.capture_session_computer_frame(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 10
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'connections'
-                and parts[9] == 'mode'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.update_session_computer_connection_mode(
-                        c_tenant, c_principal, parts[2], parts[5], parts[8], payload
-                    ),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'connections'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.issue_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 10
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'control'
-                and parts[9] == 'renew'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.renew_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'computer'
-                and parts[7] == 'control'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.acquire_session_computer_control(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 4
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'applications'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.upsert_tenant_application(c_tenant, c_principal, parts[2], payload),
-                )
-            if (
-                len(parts) == 6
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'applications'
-                and parts[5] == 'state'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.transition_tenant_application_state(c_tenant, c_principal, parts[2], parts[4], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'capabilities'
-                and parts[4] == 'definitions'
-                and parts[7] in ('draft', 'publish', 'disable', 'archive')
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                action = parts[7]
-                if action == 'draft':
-                    res = self._runtime.save_tenant_capability_draft(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
-                elif action == 'publish':
-                    res = self._runtime.publish_tenant_capability_revision(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
-                elif action == 'disable':
-                    res = self._runtime.disable_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
-                else:
-                    res = self._runtime.archive_tenant_capability(c_tenant, c_principal, parts[2], parts[5], parts[6], payload)
-                return HttpAdapterResponse.json_response(200, res)
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'connections'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.upsert_tenant_sandbox_connection(c_tenant, c_principal, parts[2], payload),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'connections'
-                and parts[6] == 'probe'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.probe_tenant_sandbox_connection(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 7
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'sandbox'
-                and parts[4] == 'connections'
-                and parts[6] == 'state'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.transition_tenant_sandbox_connection_state(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 10
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'operations'
-                and parts[9] == 'reconcile'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.reconcile_session_sandbox_operation(c_tenant, c_principal, parts[2], parts[5], parts[8], payload),
-                )
-            if (
-                len(parts) == 8
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'agent'
-                and parts[4] == 'sessions'
-                and parts[6] == 'sandbox'
-                and parts[7] == 'grants'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.issue_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], payload),
-                )
-            if (
-                len(parts) == 5
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'routing'
-                and parts[4] == 'explain'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                return HttpAdapterResponse.json_response(
-                    200,
-                    self._runtime.explain_tenant_routing(c_tenant, c_principal, parts[2], payload),
-                )
-            if (
-                len(parts) == 4
-                and parts[0] == 'v1'
-                and parts[1] == 'tenants'
-                and parts[3] == 'mcp'
-            ):
-                c_tenant, c_principal = self._require_caller_headers(headers)
-                mcp_resp, reply_ver = self._runtime.resolve_mcp_http_request(
+                routed = DEFAULT_TENANT_HTTP_ROUTER.dispatch_tenant_post(
+                    self._runtime,
+                    parts,
                     c_tenant,
                     c_principal,
-                    parts[2],
                     payload,
-                    headers=req.headers,
+                    len(req.body),
+                    req.headers,
+                    metrics=self._metrics,
+                    signature_verifier_configured=(self._signature_verifier is not None),
                 )
-                mcp_hdrs = (('mcp-protocol-version', reply_ver),)
-                if mcp_resp is None:
-                    return HttpAdapterResponse.empty_response(202, extra_headers=mcp_hdrs)
-                if (
-                    isinstance(payload, dict)
-                    and payload.get('method') == 'tools/call'
-                    and isinstance(mcp_resp.get('result'), dict)
-                    and mcp_resp['result'].get('isError') is False
-                ):
-                    self._metrics.record_module_invocation()
-                return HttpAdapterResponse.json_response(200, mcp_resp, extra_headers=mcp_hdrs)
+                if routed is not None:
+                    if routed.is_empty:
+                        return HttpAdapterResponse.empty_response(routed.status_code, extra_headers=routed.extra_headers)
+                    return HttpAdapterResponse.json_response(
+                        routed.status_code, routed.payload, extra_headers=routed.extra_headers,
+                    )
             return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except Exception as exc:
             return self._exception_to_error_response(exc)
@@ -2014,76 +1077,7 @@ class MultiTenantAsgiAdapter:
         if path_only.startswith('/v1/platform/'):
             return self._handle_platform_mutation(req)
         parts = [p for p in path_only.split('/') if p]
-        is_session_delete = (
-            len(parts) == 6
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-        )
-        is_sandbox_delete = (
-            len(parts) == 7
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'sandbox'
-        )
-        is_sandbox_grant_delete = (
-            len(parts) == 9
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'sandbox'
-            and parts[7] == 'grants'
-        )
-        is_sandbox_capability_delete = (
-            len(parts) == 9
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'sandbox'
-            and parts[7] == 'capabilities'
-        )
-        is_computer_connection_delete = (
-            len(parts) == 9
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'computer'
-            and parts[7] == 'connections'
-        )
-        is_computer_control_delete = (
-            len(parts) == 9
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'computer'
-            and parts[7] == 'control'
-        )
-        is_context_checkpoint_delete = (
-            len(parts) == 8
-            and parts[0] == 'v1'
-            and parts[1] == 'tenants'
-            and parts[3] == 'agent'
-            and parts[4] == 'sessions'
-            and parts[6] == 'context'
-            and parts[7] == 'checkpoint'
-        )
-        if not (
-            is_session_delete
-            or (upload_route(parts) and len(parts) == 8)
-            or is_sandbox_delete
-            or is_sandbox_grant_delete
-            or is_sandbox_capability_delete
-            or is_computer_connection_delete
-            or is_computer_control_delete
-            or is_context_checkpoint_delete
-        ):
+        if not DEFAULT_TENANT_HTTP_ROUTER.is_known_tenant_delete_route(parts):
             return HttpAdapterResponse.json_response(405, {'error': 'method-not-allowed', 'method': 'DELETE'})
         if len(req.body) > self._max_body_bytes:
             return HttpAdapterResponse.json_response(413, {'error': 'request-body-too-large'})
@@ -2103,27 +1097,19 @@ class MultiTenantAsgiAdapter:
             payload = parsed
         try:
             c_tenant, c_principal = self._require_caller_headers(headers)
-            if upload_route(parts):
-                if self._signature_verifier is None:
-                    return HttpAdapterResponse.json_response(401, {'error': 'upload-signature-required'})
-                res = self._runtime.session_upload(c_tenant, c_principal, parts, payload or {}, delete=True)
-            elif is_session_delete:
-                res = self._runtime.delete_agent_session(c_tenant, c_principal, parts[2], parts[5], payload)
-            elif is_sandbox_delete:
-                res = self._runtime.destroy_session_sandbox(c_tenant, c_principal, parts[2], parts[5], payload)
-            elif is_sandbox_capability_delete:
-                res = self._runtime.detach_session_sandbox_capability(
-                    c_tenant, c_principal, parts[2], parts[5], parts[8], payload
+            routed = DEFAULT_TENANT_HTTP_ROUTER.dispatch_tenant_delete(
+                self._runtime,
+                parts,
+                c_tenant,
+                c_principal,
+                payload,
+                signature_verifier_configured=(self._signature_verifier is not None),
+            )
+            if routed is not None:
+                return HttpAdapterResponse.json_response(
+                    routed.status_code, routed.payload, extra_headers=routed.extra_headers,
                 )
-            elif is_computer_connection_delete:
-                res = self._runtime.revoke_session_computer_connection(c_tenant, c_principal, parts[2], parts[5], parts[8])
-            elif is_computer_control_delete:
-                res = self._runtime.release_session_computer_control(c_tenant, c_principal, parts[2], parts[5], parts[8])
-            elif is_context_checkpoint_delete:
-                res = self._runtime.clear_agent_session_context_checkpoint(c_tenant, c_principal, parts[2], parts[5], payload)
-            else:
-                res = self._runtime.revoke_session_sandbox_grant(c_tenant, c_principal, parts[2], parts[5], parts[8])
-            return HttpAdapterResponse.json_response(200, res)
+            return HttpAdapterResponse.json_response(404, {'error': 'not-found', 'path': req.path})
         except Exception as exc:
             return self._exception_to_error_response(exc)
 

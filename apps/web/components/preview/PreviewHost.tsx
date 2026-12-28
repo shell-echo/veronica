@@ -51,44 +51,33 @@ import {
 } from '@/components/workspace/IsolatedPreview';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
-import { detectMonacoLanguage, parseCsvPreview, utf8ByteLength } from '@/lib/workspace/filePreview';
+import { detectMonacoLanguage, parseCsvPreview } from '@/lib/workspace/filePreview';
 import {
   cancelPreviewJob,
-  fetchOfficeEditModel,
   fetchPreviewDescriptor,
   fetchPreviewSheetByUrl,
-  generateIdempotencyKey,
   getPreviewJob,
   listDocumentAnnotations,
-  savePreviewEdit,
-  submitOfficeStructuredPatch,
   type SheetPagePayload,
 } from '@/lib/preview/api';
 import {
-  type OfficeEditModelResponse,
   type OfficeSessionMode,
   type PreviewDescriptor,
   type PreviewFormat,
   type PreviewSource,
   type SaveMode,
-  type XlsxEditCell,
 } from '@/lib/preview/contract';
-import { resolvePreviewRenderer } from '@/lib/preview/registry';
+import { dispatchPreviewRenderer, resolvePreviewRenderer } from '@/lib/preview/registry';
+import { buildSafeCsvContent } from '@/lib/preview/csvExport';
 import {
-  applyXlsxCellDraft,
-  buildNonCollidingCopyFilename,
-  buildXlsxPatchOperation,
   cancelXlsxCellEditSession,
   createEmptyXlsxEditHistory,
   exceedsExcelNumericPrecision,
   resolveInitialXlsxCellType,
-  resolveOfficePatchSaveMode,
-  revertXlsxCellEdit,
-  undoXlsxEditHistory,
   type XlsxEditableValueType,
-  type XlsxEditHistoryState,
-  type XlsxPendingCellEdit,
 } from '@/lib/preview/xlsxEditHelpers';
+import { usePreviewDraft } from './usePreviewDraft';
+import { useXlsxPatch } from './useXlsxPatch';
 import {
   isOfficeEditSaveAsOnly,
   moveSpreadsheetSelection,
@@ -379,8 +368,60 @@ export function PreviewHost({
   const defaultViewMode: 'preview' | 'source' =
     isStreamingDelimited ? 'preview' : hasTextSource && (!hasRichView || rep.truncated) ? 'source' : 'preview';
 
+  const effectiveTenantId =
+    ('tenant_id' in descriptor.source && descriptor.source.tenant_id) || tenantId || '';
+  const effectiveSessionId =
+    ('session_id' in descriptor.source && descriptor.source.session_id) || sessionId || '';
+
   const [viewMode, setViewMode] = useState<'preview' | 'split' | 'source'>(defaultViewMode);
-  const [editing, setEditing] = useState(false);
+  const {
+    editing,
+    setEditing,
+    draft,
+    setDraft,
+    saving,
+    saveError,
+    setSaveError,
+    conflictState,
+    setConflictState,
+    savedNotice,
+    setSavedNotice,
+    previewUnavailableNotice,
+    setPreviewUnavailableNotice,
+    saveAsOpen,
+    setSaveAsOpen,
+    saveAsMode,
+    setSaveAsMode,
+    saveAsTargetKind,
+    setSaveAsTargetKind,
+    saveAsPath,
+    setSaveAsPath,
+    saveAsConnId,
+    setSaveAsConnId,
+    activeContextRef,
+    draftRevisionRef,
+    lastSyncedDraftRevRef,
+    pendingIdemRef,
+    handleDraftChange,
+    syncOnDescriptorChange,
+    isDirty,
+    draftBytes,
+    draftTooLarge,
+    canStartEdit,
+    jsonValidationError,
+    handleSaveInPlace,
+    handleSaveAsSubmit,
+  } = usePreviewDraft({
+    descriptor,
+    sourceIdentity,
+    inlineText,
+    effectiveTenantId,
+    effectiveSessionId,
+    csrfToken,
+    zh,
+    onDescriptorUpdated,
+  });
+
   const isLargeTextWindowActive = Boolean(
     isTextSourceFormat &&
       !editing &&
@@ -390,40 +431,7 @@ export function PreviewHost({
   );
   const isFullStreamingView =
     isLargeTextWindowActive || (isStreamingDelimited && viewMode === 'preview');
-  const [draft, setDraft] = useState(inlineText);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [conflictState, setConflictState] = useState<{ sourceId: string; currentVersion?: string } | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const [previewUnavailableNotice, setPreviewUnavailableNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  // Save-as drawer state
-  const [saveAsOpen, setSaveAsOpen] = useState(false);
-  const [saveAsMode, setSaveAsMode] = useState<SaveMode>(
-    editCap.save_modes.includes('save_as_new_revision') ? 'save_as_new_revision' : 'save_as_copy',
-  );
-  const [saveAsTargetKind, setSaveAsTargetKind] = useState<'sandbox_file' | 'object_storage' | 'cloud_fs'>(
-    descriptor.source.kind === 'object_storage'
-      ? 'object_storage'
-      : descriptor.source.kind === 'cloud_fs'
-        ? 'cloud_fs'
-        : 'sandbox_file',
-  );
-  const [saveAsPath, setSaveAsPath] = useState(
-    descriptor.source.kind === 'sandbox_file'
-      ? `${descriptor.source.path}.copy`
-      : descriptor.source.kind === 'object_storage'
-        ? `${descriptor.source.object_key}.copy`
-        : descriptor.source.kind === 'cloud_fs'
-          ? `${descriptor.source.relative_path}.copy`
-          : `/mnt/user-data/workspace/${descriptor.filename}`,
-  );
-  const [saveAsConnId, setSaveAsConnId] = useState(
-    descriptor.source.kind === 'object_storage' || descriptor.source.kind === 'cloud_fs'
-      ? descriptor.source.connection_id
-      : '',
-  );
 
   // Native Preview First: only auto-enter remote Office engine when fallback is explicitly disabled (fail_closed).
   const mustUseOfficeEngine = Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false;
@@ -482,83 +490,61 @@ export function PreviewHost({
   );
   const [docOfficeEditing, setDocOfficeEditing] = useState(false);
   const [docOfficeDirtyCount, setDocOfficeDirtyCount] = useState(0);
-  const [xlsxEditing, setXlsxEditing] = useState(false);
-  const [xlsxEditModel, setXlsxEditModel] = useState<OfficeEditModelResponse | null>(null);
-  const [xlsxModelLoading, setXlsxModelLoading] = useState(false);
-  const [xlsxEditHistory, setXlsxEditHistory] = useState<XlsxEditHistoryState>(createEmptyXlsxEditHistory);
-  const xlsxPendingEdits = xlsxEditHistory.present;
-  const xlsxUndoCount = xlsxEditHistory.past.length;
-  const [xlsxConfirmDiscard, setXlsxConfirmDiscard] = useState(false);
-  const [xlsxSaveMode, setXlsxSaveMode] = useState<SaveMode>(() =>
-    resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []),
-  );
-  const [xlsxSaving, setXlsxSaving] = useState(false);
-  const [xlsxInlineCell, setXlsxInlineCell] = useState<string | null>(null);
-  const xlsxEditHistoryRef = useRef<XlsxEditHistoryState>(xlsxEditHistory);
-  xlsxEditHistoryRef.current = xlsxEditHistory;
-  const xlsxInlineSnapshotRef = useRef<{
-    present: Record<string, XlsxPendingCellEdit>;
-    pastLength: number;
-    pushedUndo: boolean;
-  } | null>(null);
-  const xlsxFormulaSnapshotRef = useRef<{
-    key: string;
-    present: Record<string, XlsxPendingCellEdit>;
-    pastLength: number;
-    pushedUndo: boolean;
-  } | null>(null);
-  const [selectedEditCell, setSelectedEditCell] = useState<{ row: number; col: number } | null>(null);
-  const xlsxGridRef = useRef<HTMLDivElement | null>(null);
-  const pendingXlsxIdemRef = useRef<{ sig: string; key: string; targetFilename?: string } | null>(null);
-  const xlsxReqSeqRef = useRef(0);
+  const {
+    xlsxEditing,
+    setXlsxEditing,
+    xlsxModelLoading,
+    setXlsxEditHistory,
+    xlsxEditHistoryRef,
+    xlsxPendingEdits,
+    xlsxUndoCount,
+    xlsxDirtyCount,
+    xlsxConfirmDiscard,
+    setXlsxConfirmDiscard,
+    xlsxSaveMode,
+    setXlsxSaveMode,
+    xlsxSaving,
+    xlsxInlineCell,
+    setXlsxInlineCell,
+    xlsxInlineSnapshotRef,
+    xlsxFormulaSnapshotRef,
+    selectedEditCell,
+    setSelectedEditCell,
+    xlsxGridRef,
+    activeXlsxEditSheet,
+    activeXlsxCellMap,
+    isMergedSlaveCell,
+    startXlsxEdit,
+    recordXlsxCellDraft,
+    handleUndoXlsxEdit,
+    revertXlsxCell,
+    beginXlsxInlineEdit,
+    cancelXlsxInlineEdit,
+    handleSaveXlsxPatch,
+    resetXlsxEditState,
+  } = useXlsxPatch({
+    descriptor,
+    activeSheetIdx,
+    sheetData,
+    activeContextRef,
+    csrfToken,
+    zh,
+    onDescriptorUpdated,
+  });
+
   // Per-scopeKey spreadsheet page cache (cleared immediately on scopeKey change — P1-F)
   const sheetCacheRef = useRef<Map<string, SheetPagePayload>>(new Map());
   const prevSheetScopeRef = useRef<string>(scopeKey);
 
-  // Pending idempotency key for safe timeout retries of the same edit/save-as buffer
-  const pendingIdemRef = useRef<{ content: string; key: string } | null>(null);
-  const prevSourceIdentityRef = useRef<string>(sourceIdentity);
-  // NEW-P1-08: Track active descriptor/source context so stale async saves never overwrite a newly selected file
-  const activeContextRef = useRef<{ descriptorId: string; sourceIdentity: string }>({
-    descriptorId: descriptor.descriptor_id,
-    sourceIdentity,
-  });
-  activeContextRef.current = { descriptorId: descriptor.descriptor_id, sourceIdentity };
-
-  const effectiveTenantId =
-    ('tenant_id' in descriptor.source && descriptor.source.tenant_id) || tenantId || '';
-  const effectiveSessionId =
-    ('session_id' in descriptor.source && descriptor.source.session_id) || sessionId || '';
-
-  // Full reset when switching to a DIFFERENT source file; preserve draft ONLY on same-source conflict (P1-15)
+  // Full reset when switching to a DIFFERENT source file; protect active unsaved/in-flight drafts on same-source refresh (P1-16)
   useEffect(() => {
-    const sourceChanged = prevSourceIdentityRef.current !== sourceIdentity;
-    prevSourceIdentityRef.current = sourceIdentity;
-
-    if (sourceChanged) {
-      setConflictState(null);
-      setDraft(inlineText);
-      setEditing(false);
-      setSaving(false);
-      setSaveAsOpen(false);
-      setSaveAsMode(actions.save_as_new_revision ? 'save_as_new_revision' : 'save_as_copy');
-      setSaveAsTargetKind(effectiveSessionId ? 'sandbox_file' : 'object_storage');
-      setSaveAsConnId('');
-      setSaveAsPath('');
-      setSaveError(null);
-      setPreviewUnavailableNotice(null);
-      setSavedNotice(null);
-      pendingIdemRef.current = null;
-    } else if (!conflictState || conflictState.sourceId !== sourceIdentity) {
-      setDraft(inlineText);
-      setEditing(false);
-      setSaveError(null);
-      pendingIdemRef.current = null;
+    const didResetDraft = syncOnDescriptorChange();
+    if (didResetDraft) {
+      setViewMode(defaultViewMode);
+      setShowDiff(false);
     }
-    setViewMode(defaultViewMode);
     setPreferOfficeEngine(Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false);
     setOfficeInitialMode('view');
-    setShowDiff(false);
     setActiveSheetIdx(0);
     setSheetOffset(0);
     setSheetRetryNonce(0);
@@ -569,18 +555,7 @@ export function PreviewHost({
     setShareOpen(false);
     setDocOfficeEditing(false);
     setDocOfficeDirtyCount(0);
-    setXlsxEditing(false);
-    setXlsxEditModel(null);
-    setXlsxEditHistory(createEmptyXlsxEditHistory());
-    setXlsxConfirmDiscard(false);
-    setXlsxSaveMode(resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []));
-    setXlsxInlineCell(null);
-    xlsxInlineSnapshotRef.current = null;
-    xlsxFormulaSnapshotRef.current = null;
-    setSelectedEditCell(null);
-    pendingXlsxIdemRef.current = null;
-    xlsxReqSeqRef.current += 1;
-    // Deliberately exclude `conflictState` so setting conflict state does NOT wipe `saveError`!
+    resetXlsxEditState(descriptor.office_patch?.save_modes ?? []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey, sourceIdentity, inlineText, defaultViewMode, descriptor.office_session_url, descriptor.allow_fallback_to_pages]);
 
@@ -591,7 +566,6 @@ export function PreviewHost({
       prevSheetScopeRef.current = scopeKey;
       sheetCacheRef.current.clear();
       sheetOffsetStackRef.current = [];
-      // P1-F: Clear stale sheet data immediately on cross-document / version switch!
       setSheetData(null);
     }
     if (!descriptor.sheets_url_template || !selection.allowRender) {
@@ -618,7 +592,6 @@ export function PreviewHost({
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {
-          // Never cache empty budget-limited deep-jump responses so user can resume at the same offset (P1-19)
           if (!(res.data.rows.length === 0 && res.data.has_more)) {
             sheetCacheRef.current.set(cacheKey, res.data);
           }
@@ -651,228 +624,6 @@ export function PreviewHost({
       URL.revokeObjectURL(url);
     };
   }, [fmt, rep.truncated, inlineText, selection.allowRender, scopeKey]);
-
-  const isDirty = editing && draft !== inlineText;
-  const draftBytes = useMemo(() => (editing ? utf8ByteLength(draft) : 0), [editing, draft]);
-  const draftTooLarge = editing && editCap.max_edit_bytes > 0 && draftBytes > editCap.max_edit_bytes;
-  const canStartEdit =
-    editCap.edit_mode !== 'none' &&
-    editCap.edit_mode !== 'office_session' &&
-    editCap.save_modes.length > 0 &&
-    !rep.truncated;
-
-  const jsonValidationError = useMemo(() => {
-    if (fmt !== 'json' || !editing) return null;
-    try {
-      if (draft.trim()) JSON.parse(draft);
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : 'Invalid JSON';
-    }
-  }, [fmt, editing, draft]);
-
-  const getIdempotencyKeyForDraft = useCallback((content: string) => {
-    if (pendingIdemRef.current && pendingIdemRef.current.content === content) {
-      return pendingIdemRef.current.key;
-    }
-    const next = generateIdempotencyKey();
-    pendingIdemRef.current = { content, key: next };
-    return next;
-  }, []);
-
-  const handleSaveInPlace = async () => {
-    if (!editing || saving || draftTooLarge || jsonValidationError) return;
-    if (!actions.edit_in_place) {
-      setSaveAsOpen(true);
-      return;
-    }
-    const captured = { descriptorId: descriptor.descriptor_id, sourceIdentity };
-    setSaving(true);
-    setSaveError(null);
-    setPreviewUnavailableNotice(null);
-    const res = await savePreviewEdit({
-      descriptorId: descriptor.descriptor_id,
-      saveMode: 'in_place_overwrite',
-      contentUtf8: draft,
-      expectedVersionToken: editCap.version_token || rep.version_token,
-      idempotencyKey: getIdempotencyKeyForDraft(draft),
-      csrfToken,
-    });
-    if (
-      activeContextRef.current.descriptorId !== captured.descriptorId ||
-      activeContextRef.current.sourceIdentity !== captured.sourceIdentity
-    ) {
-      return;
-    }
-    setSaving(false);
-    if (!res.ok) {
-      if (res.conflict) {
-        // Keep unsaved draft intact for same-source refresh or Save-As
-        setConflictState({ sourceId: sourceIdentity, currentVersion: res.currentVersionToken });
-        setSaveError(
-          zh
-            ? '检测到版本冲突（409/412）：原文件已被修改。您的草稿已保留，可选择刷新对比或另存为副本。'
-            : 'Version conflict (409/412): the source changed concurrently. Your draft is preserved — refresh to compare or Save As.',
-        );
-        return;
-      }
-      setSaveError(res.error);
-      return;
-    }
-    pendingIdemRef.current = null;
-    setConflictState(null);
-
-    // NEW-P1-05: On idempotent replay without inline descriptor, fetch the refreshed descriptor by ID before claiming refresh
-    let nextDescriptor: PreviewDescriptor | undefined = res.result.descriptor;
-    let refreshUnavailableReason: string | null =
-      res.result.preview_refresh_status === 'unavailable' ? res.result.preview_error || 'refresh-failed' : null;
-    if (!nextDescriptor && !refreshUnavailableReason && res.result.descriptor_id) {
-      const fetched = await fetchPreviewDescriptor(res.result.descriptor_id);
-      if (
-        activeContextRef.current.descriptorId !== captured.descriptorId ||
-        activeContextRef.current.sourceIdentity !== captured.sourceIdentity
-      ) {
-        return;
-      }
-      if (fetched.ok) {
-        nextDescriptor = fetched.descriptor;
-      } else {
-        refreshUnavailableReason = fetched.error;
-      }
-    }
-
-    if (refreshUnavailableReason || !nextDescriptor) {
-      setPreviewUnavailableNotice(
-        zh
-          ? `已保存，但预览重建暂不可用（${refreshUnavailableReason || 'descriptor-unavailable'}）。`
-          : `Saved, but preview refresh is temporarily unavailable (${refreshUnavailableReason || 'descriptor-unavailable'}).`,
-      );
-      return;
-    }
-    setEditing(false);
-    const savedMsg = zh ? '已保存并完成安全复检' : 'Saved & re-verified';
-    setSavedNotice(savedMsg);
-    toast.success(savedMsg);
-    window.setTimeout(() => setSavedNotice(null), 2500);
-    onDescriptorUpdated?.(nextDescriptor);
-  };
-
-  const handleSaveAsSubmit = async () => {
-    if (saving || draftTooLarge || jsonValidationError) return;
-    const captured = { descriptorId: descriptor.descriptor_id, sourceIdentity };
-
-    let targetSource: PreviewSource | null = null;
-    if (saveAsMode === 'save_as_copy') {
-      if (saveAsTargetKind === 'sandbox_file') {
-        if (!effectiveSessionId) {
-          setSaveError(zh ? '当前来源未绑定有效会话，无法另存到沙箱工作区。' : 'No active session bound for sandbox Save-As.');
-          return;
-        }
-        if (!saveAsPath.trim()) {
-          setSaveError(zh ? '请输入目标路径。' : 'Target path is required.');
-          return;
-        }
-        targetSource = { kind: 'sandbox_file', session_id: effectiveSessionId, path: saveAsPath.trim() };
-      } else if (saveAsTargetKind === 'object_storage') {
-        if (!effectiveTenantId) {
-          setSaveError(zh ? '缺少受权租户上下文，无法另存到外部对象存储。' : 'Missing authenticated tenant context for external Save-As.');
-          return;
-        }
-        if (!saveAsConnId.trim() || !saveAsPath.trim()) {
-          setSaveError(zh ? '请填写目标连接 ID 与对象键。' : 'Connection ID and object key are required.');
-          return;
-        }
-        targetSource = {
-          kind: 'object_storage',
-          tenant_id: effectiveTenantId,
-          connection_id: saveAsConnId.trim(),
-          object_key: saveAsPath.trim(),
-        };
-      } else {
-        if (!effectiveTenantId) {
-          setSaveError(zh ? '缺少受权租户上下文，无法另存到外部云文件系统。' : 'Missing authenticated tenant context for external Save-As.');
-          return;
-        }
-        if (!saveAsConnId.trim() || !saveAsPath.trim()) {
-          setSaveError(zh ? '请填写目标连接 ID 与相对路径。' : 'Connection ID and relative path are required.');
-          return;
-        }
-        targetSource = {
-          kind: 'cloud_fs',
-          tenant_id: effectiveTenantId,
-          connection_id: saveAsConnId.trim(),
-          relative_path: saveAsPath.trim(),
-        };
-      }
-    }
-
-    setSaving(true);
-    setSaveError(null);
-    setPreviewUnavailableNotice(null);
-
-    const saveAsIdemSeed = `saveas:${saveAsMode}:${saveAsTargetKind}:${saveAsConnId}:${saveAsPath}:${draft}`;
-    const res = await savePreviewEdit({
-      descriptorId: descriptor.descriptor_id,
-      saveMode: saveAsMode,
-      contentUtf8: draft,
-      targetSource,
-      idempotencyKey: getIdempotencyKeyForDraft(saveAsIdemSeed),
-      csrfToken,
-    });
-    if (
-      activeContextRef.current.descriptorId !== captured.descriptorId ||
-      activeContextRef.current.sourceIdentity !== captured.sourceIdentity
-    ) {
-      return;
-    }
-    setSaving(false);
-    if (!res.ok) {
-      setSaveError(res.error);
-      return;
-    }
-    setSaveAsOpen(false);
-    setConflictState(null);
-
-    let nextDescriptor: PreviewDescriptor | undefined = res.result.descriptor;
-    let refreshUnavailableReason: string | null =
-      res.result.preview_refresh_status === 'unavailable' ? res.result.preview_error || 'refresh-failed' : null;
-    if (!nextDescriptor && !refreshUnavailableReason && res.result.descriptor_id) {
-      const fetched = await fetchPreviewDescriptor(res.result.descriptor_id);
-      if (
-        activeContextRef.current.descriptorId !== captured.descriptorId ||
-        activeContextRef.current.sourceIdentity !== captured.sourceIdentity
-      ) {
-        return;
-      }
-      if (fetched.ok) {
-        nextDescriptor = fetched.descriptor;
-      } else {
-        refreshUnavailableReason = fetched.error;
-      }
-    }
-
-    if (refreshUnavailableReason || !nextDescriptor) {
-      setPreviewUnavailableNotice(
-        zh
-          ? `另存成功，但新版本预览暂不可用（${refreshUnavailableReason || 'descriptor-unavailable'}）。`
-          : `Saved as new copy, preview temporarily unavailable (${refreshUnavailableReason || 'descriptor-unavailable'}).`,
-      );
-      return;
-    }
-    setEditing(false);
-    const saveAsMsg =
-      saveAsMode === 'save_as_new_revision'
-        ? zh
-          ? '已签发新交付修订'
-          : 'Published new delivery revision'
-        : zh
-          ? '已另存为新副本'
-          : 'Saved copy successfully';
-    setSavedNotice(saveAsMsg);
-    toast.success(saveAsMsg);
-    window.setTimeout(() => setSavedNotice(null), 2500);
-    onDescriptorUpdated?.(nextDescriptor);
-  };
 
   const handleCopy = async () => {
     try {
@@ -928,12 +679,11 @@ export function PreviewHost({
 
   const handleExportCsv = () => {
     if (!sheetData || !actions.download) return;
-    const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-    const lines = [
-      sheetData.headers.map(esc).join(','),
-      ...filteredSheetRows.map((row) => row.map((c) => esc(c.display)).join(',')),
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const csvText = buildSafeCsvContent(
+      sheetData.headers,
+      filteredSheetRows.map((row) => row.map((c) => c.display)),
+    );
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -960,272 +710,23 @@ export function PreviewHost({
         descriptor.source.kind === 'snippet'),
   );
 
-  // Active XLSX edit-model sheet matched strictly by sheet_name (never blind array index fallback on mismatch)
-  const activeXlsxEditSheet = useMemo(() => {
-    if (!xlsxEditModel || xlsxEditModel.model.format !== 'xlsx') return null;
-    const expectedName = rep.sheet_names[activeSheetIdx] || sheetData?.sheet_name;
-    if (expectedName) {
-      const byName = xlsxEditModel.model.sheets.find((s) => s.sheet_name === expectedName);
-      if (byName) return byName;
-    }
-    return xlsxEditModel.model.sheets[activeSheetIdx] ?? null;
-  }, [xlsxEditModel, activeSheetIdx, rep.sheet_names, sheetData?.sheet_name]);
-
-  const activeXlsxCellMap = useMemo(() => {
-    const map = new Map<string, XlsxEditCell>();
-    if (!activeXlsxEditSheet) return map;
-    for (const c of activeXlsxEditSheet.cells) {
-      map.set(c.cell_ref, c);
-    }
-    return map;
-  }, [activeXlsxEditSheet]);
-
-  const isMergedSlaveCell = useCallback(
-    (row1: number, col1: number): boolean => {
-      if (!activeXlsxEditSheet) return false;
-      for (const mr of activeXlsxEditSheet.merged_ranges || []) {
-        if (row1 >= mr.min_row && row1 <= mr.max_row && col1 >= mr.min_col && col1 <= mr.max_col) {
-          if (!(row1 === mr.min_row && col1 === mr.min_col)) return true;
-        }
-      }
-      return false;
-    },
-    [activeXlsxEditSheet],
-  );
-
-  const startXlsxEdit = useCallback(async (initialCell?: { row: number; col: number }) => {
-    if (!descriptor.office_patch || xlsxModelLoading) return;
-    if (xlsxEditModel && xlsxEditModel.descriptor_id === descriptor.descriptor_id) {
-      setXlsxEditing(true);
-      setXlsxConfirmDiscard(false);
-      setSelectedEditCell((prev) => initialCell ?? prev ?? { row: 1, col: 1 });
-      return;
-    }
-    const mySeq = ++xlsxReqSeqRef.current;
-    const targetDescId = descriptor.descriptor_id;
-    setXlsxModelLoading(true);
-    const res = await fetchOfficeEditModel(descriptor.office_patch.model_url);
-    if (xlsxReqSeqRef.current !== mySeq || activeContextRef.current.descriptorId !== targetDescId) {
-      return;
-    }
-    setXlsxModelLoading(false);
-    if (!res.ok) {
-      toast.error(zh ? `无法加载表格编辑模型：${res.error}` : `Failed to load sheet edit model: ${res.error}`);
-      return;
-    }
-    setXlsxEditModel(res.data);
-    setXlsxEditHistory(createEmptyXlsxEditHistory());
-    setXlsxConfirmDiscard(false);
-    setXlsxSaveMode(resolveOfficePatchSaveMode(descriptor.office_patch?.save_modes ?? []));
-    if (initialCell && res.data.model.format === 'xlsx') {
-      const sheet = res.data.model.sheets[activeSheetIdx] ?? res.data.model.sheets[0];
-      const maxRow = sheet ? Math.min(Math.max(sheet.max_row, 1), 500) : 1;
-      const maxCol = sheet ? Math.min(Math.max(sheet.max_col, 1), 50) : 1;
-      setSelectedEditCell({
-        row: Math.min(maxRow, Math.max(1, initialCell.row)),
-        col: Math.min(maxCol, Math.max(1, initialCell.col)),
-      });
-    } else {
-      setSelectedEditCell({ row: 1, col: 1 });
-    }
-    setXlsxEditing(true);
-  }, [descriptor.office_patch, descriptor.descriptor_id, xlsxEditModel, xlsxModelLoading, activeSheetIdx, zh]);
-
-  const handleEnterOfficeEdit = useCallback((initialCell?: { row: number; col: number }) => {
-    if (officeEditBackend === 'office_engine') {
-      setOfficeInitialMode('edit');
-      setPreferOfficeEngine(true);
-      return;
-    }
-    if (officeEditBackend === 'native_ooxml') {
-      if (fmt === 'xlsx') {
-        void startXlsxEdit(initialCell);
-      } else {
-        setDocOfficeEditing(true);
-      }
-    }
-  }, [officeEditBackend, fmt, startXlsxEdit]);
-
-  const recordXlsxCellDraft = useCallback(
-    (
-      sheetRId: string,
-      cellRef: string,
-      rawInput: string,
-      originalCell?: XlsxEditCell,
-      explicitType?: XlsxEditableValueType,
-      pushUndo = false,
-    ) => {
-      if (!xlsxEditModel || xlsxEditModel.model.format !== 'xlsx') return;
-      const emptyCellSha256 = xlsxEditModel.model.empty_cell_sha256;
-      setXlsxEditHistory((prev) =>
-        applyXlsxCellDraft(prev, {
-          sheetRId,
-          cellRef,
-          rawInput,
-          originalCell,
-          emptyCellSha256,
-          explicitType,
-          pushUndo,
-        }),
-      );
-    },
-    [xlsxEditModel],
-  );
-
-  const handleUndoXlsxEdit = useCallback(() => {
-    xlsxInlineSnapshotRef.current = null;
-    xlsxFormulaSnapshotRef.current = null;
-    setXlsxInlineCell(null);
-    setXlsxEditHistory((prev) => undoXlsxEditHistory(prev));
-  }, []);
-
-  const revertXlsxCell = useCallback((key: string) => {
-    setXlsxEditHistory((prev) => revertXlsxCellEdit(prev, key));
-  }, []);
-
-  const beginXlsxInlineEdit = useCallback(
-    (sheetRId: string, cellRef: string, initialChar?: string, originalCell?: XlsxEditCell) => {
-      const key = `${sheetRId}:${cellRef}`;
-      const curHistory = xlsxEditHistoryRef.current;
-      const curPending = curHistory.present[key];
-      const willChangeOnInitialChar =
-        initialChar !== undefined &&
-        (curPending?.valueType === 'empty' ||
-          (curPending ? curPending.rawInput : originalCell?.display ?? '') !== initialChar);
-      xlsxInlineSnapshotRef.current = {
-        present: { ...curHistory.present },
-        pastLength: curHistory.past.length,
-        pushedUndo: willChangeOnInitialChar,
-      };
-      setXlsxInlineCell(key);
-      if (initialChar !== undefined) {
-        recordXlsxCellDraft(sheetRId, cellRef, initialChar, originalCell, undefined, willChangeOnInitialChar);
-      }
-    },
-    [recordXlsxCellDraft],
-  );
-
-  const cancelXlsxInlineEdit = useCallback(() => {
-    const snap = xlsxInlineSnapshotRef.current;
-    if (snap) {
-      setXlsxEditHistory((prev) => cancelXlsxCellEditSession(prev, snap.present, snap.pastLength));
-      xlsxInlineSnapshotRef.current = null;
-    }
-    setXlsxInlineCell(null);
-    xlsxGridRef.current?.focus();
-  }, []);
-
-  const handleSaveXlsxPatch = useCallback(async () => {
-    const patchCap = descriptor.office_patch;
-    if (!patchCap || !xlsxEditModel || xlsxSaving) return;
-    if (xlsxEditModel.descriptor_id !== descriptor.descriptor_id) return;
-    const entries = Object.values(xlsxPendingEdits);
-    if (entries.length === 0) return;
-
-    const mySeq = ++xlsxReqSeqRef.current;
-    const targetDescId = descriptor.descriptor_id;
-    const operations: Array<Record<string, unknown>> = [];
-    for (const entry of entries) {
-      const built = buildXlsxPatchOperation(entry);
-      if (!built.ok) {
-        toast.error(
-          built.error.startsWith('invalid-number:')
-            ? zh
-              ? `单元格 ${entry.cell_ref} 不是合法的十进制数字（若为编号请切换为文本类型）`
-              : `Cell ${entry.cell_ref} is not a valid decimal number (use Text for IDs/codes)`
-            : zh
-              ? `单元格 ${entry.cell_ref} 布尔值仅支持 TRUE / FALSE`
-              : `Cell ${entry.cell_ref} boolean must be TRUE or FALSE`,
-        );
+  const handleEnterOfficeEdit = useCallback(
+    (initialCell?: { row: number; col: number }) => {
+      if (officeEditBackend === 'office_engine') {
+        setOfficeInitialMode('edit');
+        setPreferOfficeEngine(true);
         return;
       }
-      operations.push(built.op);
-    }
-
-    const saveMode: SaveMode = resolveOfficePatchSaveMode(patchCap.save_modes, xlsxSaveMode);
-    const baseSig = JSON.stringify({ v: xlsxEditModel.version_token, saveMode, operations });
-    const reuseSamePending = pendingXlsxIdemRef.current?.sig === baseSig;
-    const targetFilename =
-      saveMode === 'save_as_copy'
-        ? reuseSamePending && pendingXlsxIdemRef.current?.targetFilename
-          ? pendingXlsxIdemRef.current.targetFilename
-          : buildNonCollidingCopyFilename(descriptor.filename)
-        : undefined;
-    const sig = JSON.stringify({ v: xlsxEditModel.version_token, saveMode, targetFilename, operations });
-    const idemKey =
-      reuseSamePending && pendingXlsxIdemRef.current
-        ? pendingXlsxIdemRef.current.key
-        : generateIdempotencyKey('oxlsx');
-    pendingXlsxIdemRef.current = { sig: baseSig, key: idemKey, targetFilename };
-    void sig;
-
-    setXlsxSaving(true);
-    const res = await submitOfficeStructuredPatch({
-      patchUrl: patchCap.patch_url,
-      operations,
-      saveMode,
-      expectedVersionToken: xlsxEditModel.version_token,
-      ifMatch: xlsxEditModel.etag,
-      idempotencyKey: idemKey,
-      targetFilename,
-      csrfToken,
-    });
-    if (xlsxReqSeqRef.current !== mySeq || activeContextRef.current.descriptorId !== targetDescId) {
-      return;
-    }
-    setXlsxSaving(false);
-
-    if (!res.ok) {
-      toast.error(
-        res.conflict
-          ? zh
-            ? `表格保存冲突（已被修改或锁定）：${res.error}`
-            : `Sheet save conflict: ${res.error}`
-          : `${zh ? '保存失败' : 'Save failed'}: ${res.error}`,
-      );
-      return;
-    }
-
-    pendingXlsxIdemRef.current = null;
-    setXlsxEditHistory(createEmptyXlsxEditHistory());
-    setXlsxConfirmDiscard(false);
-    setXlsxInlineCell(null);
-    xlsxInlineSnapshotRef.current = null;
-    xlsxFormulaSnapshotRef.current = null;
-    setSelectedEditCell(null);
-    setXlsxEditing(false);
-    if (res.receipt.descriptor_id && res.receipt.preview_refresh_status === 'refreshed') {
-      const nextDesc = await fetchPreviewDescriptor(res.receipt.descriptor_id);
-      if (activeContextRef.current.descriptorId !== targetDescId) return;
-      if (nextDesc.ok && onDescriptorUpdated) {
-        toast.success(zh ? `已保存 ${res.receipt.applied_count} 个单元格` : `Saved ${res.receipt.applied_count} cells`);
-        onDescriptorUpdated(nextDesc.descriptor);
-        return;
-      }
-    }
-    toast.warning(zh ? '表格已保存，但预览刷新暂不可用。' : 'Spreadsheet saved; preview refresh unavailable.');
-  }, [descriptor.office_patch, descriptor.descriptor_id, descriptor.filename, xlsxEditModel, xlsxSaving, xlsxPendingEdits, xlsxSaveMode, csrfToken, zh, onDescriptorUpdated]);
-
-  const xlsxDirtyCount = Object.keys(xlsxPendingEdits).length;
-
-  useEffect(() => {
-    if (!xlsxEditing) return;
-    const onGlobalKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        if (xlsxDirtyCount > 0 && !xlsxSaving) {
-          void handleSaveXlsxPatch();
+      if (officeEditBackend === 'native_ooxml') {
+        if (fmt === 'xlsx') {
+          void startXlsxEdit(initialCell);
+        } else {
+          setDocOfficeEditing(true);
         }
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        const target = e.target as HTMLElement | null;
-        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-        e.preventDefault();
-        handleUndoXlsxEdit();
       }
-    };
-    window.addEventListener('keydown', onGlobalKeyDown);
-    return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [xlsxEditing, xlsxDirtyCount, xlsxSaving, handleSaveXlsxPatch, handleUndoXlsxEdit]);
+    },
+    [officeEditBackend, fmt, startXlsxEdit],
+  );
 
   const selectedCellSummary = useMemo(() => {
     if (!sheetData || !selectedCell) return null;
@@ -1260,6 +761,8 @@ export function PreviewHost({
       data-testid="unified-preview-host"
       data-preview-format={fmt}
       data-isolation-tier={selection.effectiveIsolationTier}
+      data-renderer-id={selection.renderer.id}
+      data-structured-edit={String(selection.supportsStructuredEdit)}
       className={cn(
         'flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-foreground',
         !borderless && 'rounded-xl border shadow-xs',
@@ -1442,6 +945,8 @@ export function PreviewHost({
                 className="h-6 px-2 text-[10px]"
                 disabled={saving}
                 onClick={() => {
+                  draftRevisionRef.current += 1;
+                  lastSyncedDraftRevRef.current = draftRevisionRef.current;
                   setDraft(inlineText);
                   setEditing(false);
                   setShowDiff(false);
@@ -1461,6 +966,8 @@ export function PreviewHost({
                 size="xs"
                 className="h-6 gap-1 px-2 text-[10px]"
                 onClick={() => {
+                  draftRevisionRef.current += 1;
+                  lastSyncedDraftRevRef.current = draftRevisionRef.current;
                   setDraft(inlineText);
                   setEditing(true);
                   setShowDiff(false);
@@ -1836,7 +1343,29 @@ export function PreviewHost({
           structureValidated={descriptor.structure_validated}
           degradedReason={descriptor.degraded_reason}
         />
-      ) : fmt === 'markdown' && viewMode === 'split' && editing ? (
+      ) : hasTextSource && (viewMode === 'source' || editing) && !(fmt === 'markdown' && viewMode === 'split' && editing) ? (
+        <MonacoCodeView
+          value={editing ? draft : inlineText}
+          language={monacoLang}
+          readOnly={!editing}
+          wordWrap={wordWrap}
+          onChange={handleDraftChange}
+          onSave={() => void handleSaveInPlace()}
+        />
+      ) : (
+        dispatchPreviewRenderer<React.ReactNode>(selection, {
+          monaco_code: () => (
+        <MonacoCodeView
+          value={editing ? draft : inlineText}
+          language={monacoLang}
+          readOnly={!editing}
+          wordWrap={wordWrap}
+          onChange={handleDraftChange}
+          onSave={() => void handleSaveInPlace()}
+        />
+          ),
+          markdown_view: () =>
+            viewMode === 'split' && editing ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
           <div className="flex min-h-0 flex-col">
             <MonacoCodeView
@@ -1844,7 +1373,7 @@ export function PreviewHost({
               language="markdown"
               readOnly={false}
               wordWrap={wordWrap}
-              onChange={setDraft}
+              onChange={handleDraftChange}
               onSave={() => void handleSaveInPlace()}
             />
           </div>
@@ -1852,16 +1381,7 @@ export function PreviewHost({
             <MarkdownMessage content={draft} />
           </div>
         </div>
-      ) : hasTextSource && (viewMode === 'source' || editing || fmt === 'code' || fmt === 'text') ? (
-        <MonacoCodeView
-          value={editing ? draft : inlineText}
-          language={monacoLang}
-          readOnly={!editing}
-          wordWrap={wordWrap}
-          onChange={setDraft}
-          onSave={() => void handleSaveInPlace()}
-        />
-      ) : fmt === 'markdown' ? (
+            ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {showMdToc && mdHeadings.length > 0 && (
             <aside className="hidden w-52 shrink-0 overflow-y-auto border-r bg-muted/15 p-2.5 md:block">
@@ -1886,17 +1406,8 @@ export function PreviewHost({
             <MarkdownMessage content={inlineText} />
           </div>
         </div>
-      ) : fmt === 'svg' && svgBlobUrl && !svgImgFailed ? (
-        <ProImageViewer
-          src={svgBlobUrl}
-          filename={descriptor.filename}
-          byteLength={rep.byte_length}
-          scopeKey={scopeKey}
-          zh={zh}
-          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
-          onImageError={() => setSvgImgFailed(true)}
-        />
-      ) : fmt === 'html' || fmt === 'svg' ? (
+            ),
+          html_isolated: () => (
         <div
           ref={htmlStageRef}
           className={cn(
@@ -1975,9 +1486,102 @@ export function PreviewHost({
             />
           </div>
         </div>
-      ) : fmt === 'json' || fmt === 'yaml' ? (
-        <JsonYamlTreeViewer content={inlineText} format={fmt} zh={zh} />
-      ) : fmt === 'csv' || fmt === 'tsv' || fmt === 'xlsx' || fmt === 'ods' ? (
+          ),
+          svg_isolated: () =>
+            svgBlobUrl && !svgImgFailed ? (
+        <ProImageViewer
+          src={svgBlobUrl}
+          filename={descriptor.filename}
+          byteLength={rep.byte_length}
+          scopeKey={scopeKey}
+          zh={zh}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
+          onImageError={() => setSvgImgFailed(true)}
+        />
+            ) : (
+        <div
+          ref={htmlStageRef}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col',
+            fmt === 'svg' ? 'bg-background' : 'bg-white',
+          )}
+        >
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-between border-b px-2.5 py-1 text-[10px]',
+              fmt === 'svg'
+                ? 'border-border/60 bg-muted/20 text-muted-foreground'
+                : 'border-zinc-200 bg-zinc-50 text-zinc-500',
+            )}
+          >
+            <span>
+              {selection.effectiveIsolationTier === 'isolated_origin_iframe'
+                ? zh
+                  ? '独立跨站无 Cookie 隔离预览（credentialless）'
+                  : 'Dedicated cross-site cookieless isolated preview'
+                : zh
+                  ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
+                  : 'Strict static sandbox preview (sandbox="", zero scripts/network)'}
+            </span>
+            <div className="flex items-center gap-1">
+              {fmt === 'svg' && (
+                <Button
+                  type="button"
+                  variant={svgCheckerboard ? 'secondary' : 'outline'}
+                  size="icon-sm"
+                  className="size-6"
+                  onClick={() => setSvgCheckerboard((v) => !v)}
+                  title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
+                >
+                  <Grid2x2 className="size-3" />
+                </Button>
+              )}
+              {fmt === 'html' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
+                    if (!el) return;
+                    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+                    else void el.requestFullscreen?.().catch(() => undefined);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Maximize2 className="size-2.5" />
+                  {zh ? '全屏演示' : 'Fullscreen'}
+                </button>
+              )}
+            </div>
+          </div>
+          <div
+            className="flex min-h-0 flex-1 flex-col"
+            style={
+              fmt === 'svg' && svgCheckerboard
+                ? {
+                    backgroundImage:
+                      'linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)',
+                    backgroundSize: '16px 16px',
+                    backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                  }
+                : undefined
+            }
+          >
+            <IsolatedPreview
+              html={inlineText}
+              title={descriptor.filename}
+              permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
+              scopeKey={scopeKey}
+              transparentCanvas={fmt === 'svg'}
+              checkerboard={fmt === 'svg' && svgCheckerboard}
+              enforcedWatermark={enforcedWatermark}
+            />
+          </div>
+        </div>
+            ),
+          structured_json_yaml: () => (
+        <JsonYamlTreeViewer content={inlineText} format={fmt === 'yaml' ? 'yaml' : 'json'} zh={zh} />
+          ),
+          tabular_grid: () => (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
           {/* Top Spreadsheet Action Bar */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-2.5 py-1.5">
@@ -2010,9 +1614,14 @@ export function PreviewHost({
                   size="xs"
                   className="h-6 gap-1 px-2 text-[10px]"
                   onClick={handleExportCsv}
+                  title={
+                    zh
+                      ? `导出当前筛选页的 ${filteredSheetRows.length} 行 CSV`
+                      : `Export current ${filteredSheetRows.length} filtered rows as CSV`
+                  }
                 >
                   <Download className="size-2.5" />
-                  CSV
+                  {zh ? `CSV (${filteredSheetRows.length} 行)` : `CSV (${filteredSheetRows.length} rows)`}
                 </Button>
               )}
               {xlsxEditing && (
@@ -2830,7 +2439,8 @@ export function PreviewHost({
             </div>
           </div>
         </div>
-      ) : fmt === 'image' ? (
+          ),
+          raster_image: () => (
         <ProImageViewer
           src={descriptor.content_url}
           filename={descriptor.filename}
@@ -2839,21 +2449,8 @@ export function PreviewHost({
           zh={zh}
           fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
         />
-      ) : fmt === 'video' || fmt === 'audio' ? (
-        <ProMediaPlayer
-          kind={fmt}
-          src={descriptor.content_url}
-          posterUrl={descriptor.poster_url}
-          filename={descriptor.filename}
-          byteLength={rep.byte_length}
-          mediaMetadata={rep.media_metadata}
-          scopeKey={scopeKey}
-          expectedEtag={rep.etag}
-          enforcedWatermark={enforcedWatermark}
-          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
-          zh={zh}
-        />
-      ) : fmt === 'pdf' || fmt === 'docx' || fmt === 'pptx' || fmt === 'odt' || fmt === 'odp' ? (
+          ),
+          pdf_pages: () => (
         <ProDocumentReader
           descriptor={descriptor}
           scopeKey={scopeKey}
@@ -2875,8 +2472,46 @@ export function PreviewHost({
               : undefined
           }
         />
-      ) : (
-        /* Unknown binary safe metadata fallback */
+          ),
+          media_stream: () => (
+        <ProMediaPlayer
+          kind={fmt === 'audio' ? 'audio' : 'video'}
+          src={descriptor.content_url}
+          posterUrl={descriptor.poster_url}
+          filename={descriptor.filename}
+          byteLength={rep.byte_length}
+          mediaMetadata={rep.media_metadata}
+          scopeKey={scopeKey}
+          expectedEtag={rep.etag}
+          enforcedWatermark={enforcedWatermark}
+          fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
+          zh={zh}
+        />
+          ),
+          office_document: () => (
+        <ProDocumentReader
+          descriptor={descriptor}
+          scopeKey={scopeKey}
+          zh={zh}
+          csrfToken={csrfToken}
+          onDescriptorUpdated={onDescriptorUpdated}
+          editorOpen={docOfficeEditing}
+          onEditorOpenChange={setDocOfficeEditing}
+          onEditorDirtyCountChange={setDocOfficeDirtyCount}
+          onSwitchToOfficePresent={
+            isOfficeFormat &&
+            descriptor.source.kind !== 'share_snapshot' &&
+            descriptor.office_session_url &&
+            descriptor.allowed_actions.present
+              ? () => {
+                  setOfficeInitialMode('present');
+                  setPreferOfficeEngine(true);
+                }
+              : undefined
+          }
+        />
+          ),
+          binary_fallback: () => (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <div className="flex size-10 items-center justify-center rounded-xl border bg-muted/60">
             <FileArchive className="size-4 text-amber-500" />
@@ -2905,6 +2540,8 @@ export function PreviewHost({
             </Button>
           )}
         </div>
+          ),
+        })
       )}
       </div>
       {canAnnotate && annotationsOpen && (

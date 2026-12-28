@@ -1,5 +1,11 @@
 import { resolveAuthProvider } from '@/server/auth/resolveAuthProvider';
-import { buildClearSessionCookieHeader, deriveCsrfToken, readSessionFromRequest } from '@/server/auth/session';
+import {
+  buildClearSessionCookieHeader,
+  deriveCsrfToken,
+  evaluateSessionPolicyEviction,
+  readSessionFromRequest,
+  revokeSession,
+} from '@/server/auth/session';
 import { veronicaPlatformRequest, veronicaPublicFetch, veronicaTenantRequest } from '@/server/veronica/client';
 import { bindTenantIdentityFromSession } from '@/server/veronica/identityBinding';
 import { resolveHitlApprovalTools } from '@/studio.policy';
@@ -64,46 +70,17 @@ export async function GET(request: Request) {
 
   const tenantPermissions = Array.isArray(tenantWhoami?.permissions) ? tenantWhoami.permissions : [];
   const platformPermissions = Array.isArray(platformWhoami?.permissions) ? platformWhoami.permissions : [];
-  const liveTenantPolicyVersion =
-    typeof tenantWhoami?.policy_version === 'number' ? tenantWhoami.policy_version : undefined;
-  const livePlatformPolicyVersion =
-    typeof platformWhoami?.policy_version === 'number' ? platformWhoami.policy_version : undefined;
-  const livePolicyVersion = (liveTenantPolicyVersion ?? 0) + (livePlatformPolicyVersion ?? 0);
+  const policyEval = evaluateSessionPolicyEviction(session, tenantWhoami, platformWhoami, {
+    tenantArchived,
+  });
+  const livePolicyVersion = policyEval.livePolicyVersion;
 
-  const hasSplitVersions =
-    typeof session.tenantPolicyVersion === 'number' || typeof session.platformPolicyVersion === 'number';
-  const tenantPolicyRotated =
-    typeof session.tenantPolicyVersion === 'number' &&
-    typeof liveTenantPolicyVersion === 'number' &&
-    liveTenantPolicyVersion > session.tenantPolicyVersion;
-  const platformPolicyRotated =
-    typeof session.platformPolicyVersion === 'number' &&
-    typeof livePlatformPolicyVersion === 'number' &&
-    livePlatformPolicyVersion > session.platformPolicyVersion;
-  const legacyPolicyRotated =
-    !hasSplitVersions &&
-    (liveTenantPolicyVersion !== undefined || livePlatformPolicyVersion !== undefined) &&
-    livePolicyVersion > session.policyVersion;
-
-  const anyPolicyRotated = tenantPolicyRotated || platformPolicyRotated || legacyPolicyRotated;
-  const tenantRevoked =
-    Boolean(tenantWhoami?.rbac_enabled) && tenantPermissions.length === 0 && platformPermissions.length === 0;
-  const platformRevoked =
-    Boolean(platformWhoami?.platform_rbac_configured) &&
-    platformPermissions.length === 0 &&
-    (!tenantWhoami?.rbac_enabled || tenantPermissions.length === 0);
-
-  const shouldEvictSession =
-    tenantArchived ||
-    (anyPolicyRotated && process.env.STUDIO_STRICT_POLICY_VERSION_LOGOUT === '1') ||
-    ((tenantPolicyRotated || legacyPolicyRotated) && tenantRevoked) ||
-    ((platformPolicyRotated || legacyPolicyRotated) && platformRevoked);
-
-  if (shouldEvictSession) {
+  if (policyEval.shouldEvict) {
+    revokeSession(session.sessionId, session.expiresAt);
     return Response.json(
       {
         authenticated: false,
-        reason: tenantArchived ? 'tenant-archived' : 'rbac-policy-rotated',
+        reason: policyEval.reason ?? 'rbac-policy-rotated',
         authProvider: {
           id: provider.id,
           displayName: provider.displayName,

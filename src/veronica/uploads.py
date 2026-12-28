@@ -52,6 +52,11 @@ def put_file(execute, name, data):
     return '/mnt/user-data/uploads/' + name
 
 
+def _enter_upload_lock(lock):
+    """Support either a lock factory (re-acquiring from a ref-counted lock pool) or a direct context manager."""
+    return lock() if callable(lock) else lock
+
+
 class UploadStore:
     def __init__(self, root, clock=time.time, *, lifecycle=None):
         self.path = Path(root) / 'uploads.sqlite'
@@ -142,7 +147,7 @@ class UploadStore:
 
     def dispatch(self, owner, route, payload, execute, lock, authorize, *, delete=False):
         self._start()
-        with lock:
+        with _enter_upload_lock(lock):
             grant = authorize()
             if not route and not delete:
                 return self._create(owner, payload, grant)
@@ -249,7 +254,7 @@ class UploadStore:
 
     def _companion(self, fmt, data, name, execute, lock, authorize, result):
         status, text = convert(data, fmt)
-        with lock:
+        with _enter_upload_lock(lock):
             if self.stop.is_set():
                 return
             try:

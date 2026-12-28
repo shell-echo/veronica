@@ -38,6 +38,7 @@ from veronica.adapters.sandbox_egress_boundary import (
     SafeEgressPolicy,
     SandboxEgressError,
 )
+from veronica.governed_registries import StorageProtocolDescriptor, StorageProtocolRegistry
 from veronica.preview_contract import (
     HARD_MAX_INLINE_BYTES,
     PreviewContractError,
@@ -188,7 +189,8 @@ class ObjectStorageAdapter:
             return {}
         if self._secrets is None:
             raise PermissionError('storage-secret-registry-unavailable')
-        auth_mode = 'gcs_bearer' if conn.provider == 'gcs' else 's3_sigv4'
+        proto = DEFAULT_STORAGE_PROTOCOL_REGISTRY.get(conn.provider)
+        auth_mode = proto.auth_scheme if proto is not None else ('gcs_bearer' if conn.provider == 'gcs' else 's3_sigv4')
         raw = self._secrets.resolve_secret(
             conn.logical_secret_id,
             tenant_id=conn.tenant_id,
@@ -1343,3 +1345,69 @@ class CloudFsAdapter:
                 finally:
                     os.close(lock_fd)
             os.close(parent_fd)
+
+
+def _build_default_storage_protocol_registry() -> StorageProtocolRegistry:
+    registry = StorageProtocolRegistry()
+    for prov, supports_cond, supports_create, notes in (
+        ('s3', True, True, 'AWS S3 SigV4 with native If-Match / If-None-Match conditional writes'),
+        ('minio', True, True, 'MinIO S3-compatible SigV4 with native If-Match / If-None-Match conditional writes'),
+        ('s3_compatible', True, True, 'S3-compatible SigV4 with native If-Match / If-None-Match conditional writes'),
+        ('oss', False, False, 'Alibaba Cloud OSS fail-closed on unverified conditional overwrite/create (P1-21)'),
+    ):
+        registry.register_descriptor(
+            StorageProtocolDescriptor(
+                provider=prov,
+                backend_kind='object_storage',
+                auth_scheme='s3_sigv4',
+                supports_conditional_write_default=supports_cond,
+                supports_create_only_default=supports_create,
+                supports_native_versioning=True,
+                adapter_factory=ObjectStorageAdapter,
+                notes=notes,
+            )
+        )
+    registry.register_descriptor(
+        StorageProtocolDescriptor(
+            provider='gcs',
+            backend_kind='object_storage',
+            auth_scheme='gcs_bearer',
+            supports_conditional_write_default=True,
+            supports_create_only_default=True,
+            supports_native_versioning=True,
+            adapter_factory=ObjectStorageAdapter,
+            notes='Google Cloud Storage JSON API with ifGenerationMatch conditional writes',
+        )
+    )
+    for prov, notes in (
+        ('nfs', 'POSIX NFS mount with dirfd O_NOFOLLOW and flock/fsync atomic replace'),
+        ('efs', 'POSIX EFS mount with dirfd O_NOFOLLOW and flock/fsync atomic replace'),
+        ('cfs', 'POSIX CFS mount with dirfd O_NOFOLLOW and flock/fsync atomic replace'),
+        ('managed_drive', 'Managed Cloud FS mount with dirfd O_NOFOLLOW and flock/fsync atomic replace'),
+        ('local_fixture', 'Local test fixture Cloud FS mount with dirfd O_NOFOLLOW'),
+    ):
+        registry.register_descriptor(
+            StorageProtocolDescriptor(
+                provider=prov,
+                backend_kind='cloud_fs',
+                auth_scheme='posix_fd',
+                supports_conditional_write_default=True,
+                supports_create_only_default=True,
+                supports_native_versioning=False,
+                adapter_factory=CloudFsAdapter,
+                notes=notes,
+            )
+        )
+    return registry
+
+
+DEFAULT_STORAGE_PROTOCOL_REGISTRY: StorageProtocolRegistry = _build_default_storage_protocol_registry()
+
+
+def get_storage_protocol_registry() -> StorageProtocolRegistry:
+    """Return the contract-whitelist-governed storage protocol registry."""
+    return DEFAULT_STORAGE_PROTOCOL_REGISTRY
+
+
+def resolve_storage_protocol_descriptor(provider: str) -> Optional[StorageProtocolDescriptor]:
+    return DEFAULT_STORAGE_PROTOCOL_REGISTRY.get(provider)

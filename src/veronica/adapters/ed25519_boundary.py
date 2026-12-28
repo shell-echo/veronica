@@ -30,8 +30,13 @@ from veronica import (
     PLATFORM_INTEGRATION_GATE_PASSED,
     PRODUCTION_APPROVED,
 )
-from veronica.adapters.signature_boundary import NonceStorePort, SignatureVerificationError
-from veronica.multi_process_topology import SIG_VERSION_HEADER, SIGNED_HEADERS_HEADER, extract_v2_signing_context
+from veronica.interservice_auth import (
+    NonceStorePort,
+    SIG_VERSION_HEADER,
+    SIGNED_HEADERS_HEADER,
+    SignatureVerificationError,
+    extract_v2_signing_context,
+)
 
 
 ED25519_ROTATION_REPORT_FORMAT = 'veronica-ap00-ed25519-rotation-v1'

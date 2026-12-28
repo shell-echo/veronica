@@ -77,6 +77,13 @@ export interface PublicShareView {
   watermark?: DynamicWatermarkPayload | null;
 }
 
+function requireStrictBoolean(val: unknown, field: string): boolean {
+  if (typeof val !== 'boolean') {
+    throw new PreviewContractValidationError(`share-view-invalid-boolean:${field}`, String(val));
+  }
+  return val;
+}
+
 export function parsePublicShareView(raw: unknown): PublicShareView {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new PreviewContractValidationError('share-view-must-be-object');
@@ -92,8 +99,9 @@ export function parsePublicShareView(raw: unknown): PublicShareView {
   if (!shareId || !title || !VISIBILITY_SET.has(visibility)) {
     throw new PreviewContractValidationError('share-view-invalid-metadata');
   }
-  const requiresPasscode = Boolean(obj.requires_passcode);
-  const unlocked = Boolean(obj.unlocked);
+  const requiresPasscode = requireStrictBoolean(obj.requires_passcode, 'requires_passcode');
+  const unlocked = requireStrictBoolean(obj.unlocked, 'unlocked');
+  const allowDownload = requireStrictBoolean(obj.allow_download, 'allow_download');
   const rawItems = Array.isArray(obj.items) ? obj.items : [];
   const items: ShareGrantItemSummary[] = [];
   for (const it of rawItems) {
@@ -110,7 +118,7 @@ export function parsePublicShareView(raw: unknown): PublicShareView {
       filename: String(io.filename ?? ''),
       format: String(io.format ?? 'binary') as PreviewFormat,
       byte_length: Number(io.byte_length ?? 0),
-      allow_download: Boolean(io.allow_download),
+      allow_download: requireStrictBoolean(io.allow_download, 'item.allow_download'),
       descriptor_url: descUrl,
     });
   }
@@ -131,7 +139,7 @@ export function parsePublicShareView(raw: unknown): PublicShareView {
         index: typeof mo.index === 'number' ? mo.index : i,
         role: mo.role,
         content: typeof mo.content === 'string' ? mo.content : '',
-        truncated: Boolean(mo.truncated),
+        truncated: requireStrictBoolean(mo.truncated, 'transcript.truncated'),
       };
     });
   }
@@ -145,7 +153,7 @@ export function parsePublicShareView(raw: unknown): PublicShareView {
     requires_passcode: requiresPasscode,
     unlocked,
     expires_at: Number(obj.expires_at ?? 0),
-    allow_download: Boolean(obj.allow_download),
+    allow_download: allowDownload,
     items,
     transcript,
     watermark: parseOptionalDynamicWatermark(obj.watermark),

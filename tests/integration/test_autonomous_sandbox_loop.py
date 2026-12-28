@@ -5,6 +5,7 @@ and M3 (Sandbox File Workspace APIs).
 from __future__ import annotations
 
 import base64
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -144,6 +145,7 @@ class _MockAutonomousSandboxServer:
         self.workspaces: Dict[str, Dict[str, Any]] = {}
         self.files: Dict[str, Dict[str, bytes]] = {}
         self.contexts: Dict[str, List[Dict[str, Any]]] = {}
+        self._tx_uploads: Dict[tuple[str, str], Dict[str, Any]] = {}
         self._lock = threading.Lock()
         parent = self
 
@@ -232,11 +234,74 @@ class _MockAutonomousSandboxServer:
                         import shlex
 
                         tokens = shlex.split(cmd)
+                        exit_code = 0
                         if tokens[:4] == ['python3', '-B', '-I', '-c'] and 'def operate(' in tokens[4]:
                             request = json.loads(base64.b64decode(tokens[5]))
                             assert request['operation'] == 'write'
                             ws_files[request['path']] = request['content'].encode()
                             stdout = json.dumps(dict(ok=True, path=request['path'], bytes_written=len(ws_files[request['path']])))
+                        elif (
+                            len(tokens) >= 7
+                            and tokens[:2] == ['python3', '-c']
+                            and 'if op == "BEGIN":' in tokens[2]
+                            and 'os.replace(tmp_n, base_n' in tokens[2]
+                        ):
+                            tx_op, target_p, tmp_n, uid = tokens[3], tokens[4], tokens[5], tokens[6]
+                            tx_key = (ws_id, tmp_n)
+                            stdout = ''
+                            if tx_op == 'BEGIN':
+                                parent._tx_uploads[tx_key] = {'uid': uid, 'path': target_p, 'buf': bytearray()}
+                                stdout = json.dumps({'ok': True, 'offset': 0, 'ino': 1})
+                            elif tx_op == 'WRITE' and len(tokens) >= 10:
+                                exp_off, c_sha, b64_data = int(tokens[7]), tokens[8], tokens[9]
+                                tx = parent._tx_uploads.get(tx_key)
+                                raw_chunk = base64.b64decode(b64_data.encode('ascii'), validate=True)
+                                if tx is None or tx['uid'] != uid:
+                                    exit_code = 21
+                                elif hashlib.sha256(raw_chunk).hexdigest() != c_sha:
+                                    exit_code = 22
+                                elif len(tx['buf']) == exp_off + len(raw_chunk):
+                                    if hashlib.sha256(bytes(tx['buf'][exp_off : exp_off + len(raw_chunk)])).hexdigest() != c_sha:
+                                        exit_code = 23
+                                    else:
+                                        stdout = json.dumps({'ok': True, 'offset': exp_off + len(raw_chunk)})
+                                elif len(tx['buf']) == exp_off:
+                                    tx['buf'].extend(raw_chunk)
+                                    stdout = json.dumps({'ok': True, 'offset': exp_off + len(raw_chunk)})
+                                else:
+                                    exit_code = 23
+                            elif tx_op == 'COMMIT' and len(tokens) >= 11:
+                                exp_len, exp_sha, exp_vt, c_only = int(tokens[7]), tokens[8], tokens[9], tokens[10]
+                                tx = parent._tx_uploads.get(tx_key)
+                                if tx is None or tx['uid'] != uid:
+                                    exit_code = 21
+                                else:
+                                    raw_buf = bytes(tx['buf'])
+                                    got_len = len(raw_buf)
+                                    got_sha = hashlib.sha256(raw_buf).hexdigest()
+                                    parent._tx_uploads.pop(tx_key, None)
+                                    if got_len != exp_len or got_sha != exp_sha:
+                                        exit_code = 19
+                                    elif c_only == '1' and target_p in ws_files:
+                                        exit_code = 17
+                                    elif exp_vt:
+                                        cur_raw = ws_files.get(target_p)
+                                        if cur_raw is None:
+                                            exit_code = 18
+                                        else:
+                                            cur_vt = f'sbx:{hashlib.sha256(cur_raw).hexdigest()[:32]}:{len(cur_raw)}'
+                                            if cur_vt != exp_vt:
+                                                exit_code = 18
+                                    if exit_code == 0:
+                                        ws_files[target_p] = raw_buf
+                                        stdout = json.dumps({'ok': True, 'size': got_len, 'sha256': got_sha})
+                            elif tx_op == 'ABORT':
+                                tx = parent._tx_uploads.get(tx_key)
+                                if tx is not None and tx['uid'] == uid:
+                                    parent._tx_uploads.pop(tx_key, None)
+                                stdout = json.dumps({'ok': True})
+                            else:
+                                exit_code = 2
                         elif len(tokens) >= 8 and 'os.replace(tmp_name, base_name' in tokens[2]:
                             target_p, _tmp_p, mode, b64_data, _commit = tokens[3], tokens[4], tokens[5], tokens[6], tokens[7]
                             raw_chunk = base64.b64decode(b64_data.encode('ascii'))
@@ -275,7 +340,7 @@ class _MockAutonomousSandboxServer:
                                 'workspace_id': ws_id,
                                 'workspace_generation': 1,
                                 'capability': 'coding',
-                                'result': {'stdout': stdout, 'stderr': '', 'exit_code': 0},
+                                'result': {'stdout': stdout, 'stderr': '', 'exit_code': exit_code},
                             },
                         },
                     )
@@ -478,6 +543,15 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                         {'path': '/mnt/user-data/uploads/brief.txt', 'content': 'Q4 Launch Brief'},
                     )
                     self.assertEqual(up_resp.status_code, 200)
+                    up_read_resp = call_v2(
+                        'GET',
+                        '/v1/tenants/acme/agent/sessions/sess-auto/sandbox/files/content?path=/mnt/user-data/uploads/brief.txt',
+                    )
+                    self.assertEqual(up_read_resp.status_code, 200)
+                    self.assertEqual(
+                        json.loads(up_read_resp.body.decode('utf-8'))['file']['content'],
+                        'Q4 Launch Brief',
+                    )
 
                     # Path traversal outside /mnt/user-data/* must fail closed (HTTP 400)!
                     bad_resp = call_v2(

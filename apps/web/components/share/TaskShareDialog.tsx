@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  AlertCircle,
   AlertTriangle,
   Check,
   Copy,
@@ -103,7 +102,9 @@ export function TaskShareDialog({
   const [includeTranscript, setIncludeTranscript] = useState(false);
 
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -348,7 +349,6 @@ export function TaskShareDialog({
       if (dialogGenRef.current !== myGen || revokeSeqRef.current !== mySeq) return;
       if (!res.ok) {
         const msg = `${zh ? '撤销分享失败' : 'Failed to revoke share'}: ${res.error || res.status}`;
-        setError(msg);
         toast.error(msg);
         return;
       }
@@ -390,13 +390,6 @@ export function TaskShareDialog({
                 : 'Each share creates an isolated read-only snapshot with its own key—never exposing session IDs, sandbox paths, or credentials. Revocation or session erasure invalidates access immediately.'}
             </AlertDescription>
           </Alert>
-
-          {error && (
-            <Alert variant="destructive" className="py-2">
-              <AlertCircle className="size-3.5" />
-              <AlertDescription className="text-xs">{error}</AlertDescription>
-            </Alert>
-          )}
 
           {createdUrl && (
             <div className="space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3">

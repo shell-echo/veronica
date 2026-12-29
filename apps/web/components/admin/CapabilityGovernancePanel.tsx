@@ -3,9 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   AppWindow,
-  CheckCircle2,
   ExternalLink,
   Plus,
   RefreshCw,
@@ -129,8 +127,9 @@ export function PlatformEntitlementsPanel({
   const [loadedTenantId, setLoadedTenantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const loadSeqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -238,7 +237,6 @@ export function PlatformEntitlementsPanel({
     if (!canWrite || !target || loadedTenantId !== target) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const maxConnNum = Math.max(0, Math.min(100, Number.parseInt(maxSandboxConnections, 10) || 0));
     const maxSkillsNum = Math.max(0, Math.min(100, Number.parseInt(maxCustomSkills, 10) || 0));
     const maxExtsNum = Math.max(0, Math.min(100, Number.parseInt(maxCustomExtensions, 10) || 0));
@@ -289,19 +287,6 @@ export function PlatformEntitlementsPanel({
 
   return (
     <div className="space-y-5">
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="size-4" />
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
-
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -697,8 +682,9 @@ export function TenantApplicationsPanel({
   const { t, locale } = useI18n();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [data, setData] = useState<TenantApplicationsResponse | null>(null);
   const [catalogModules, setCatalogModules] = useState<string[]>([]);
   const [catalogSkills, setCatalogSkills] = useState<string[]>([]);
@@ -809,7 +795,6 @@ export function TenantApplicationsPanel({
     if (!canManage || !appId.trim()) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const validSkillSet = tenantDefsLoaded ? new Set(tenantSkillDefs.map((s) => s.resource_id)) : null;
     const validExtSet = tenantDefsLoaded ? new Set(tenantExtDefs.map((e) => e.resource_id)) : null;
     const cleanTenantSkills = selectedTenantSkills.filter((id) => !validSkillSet || validSkillSet.has(id));
@@ -857,7 +842,6 @@ export function TenantApplicationsPanel({
   const handleToggleState = async (app: ApplicationProfileDoc) => {
     if (!canManage) return;
     setError(null);
-    setNotice(null);
     const nextState = app.state === 'active' ? 'disabled' : 'active';
     const res = await apiJson<{ application: ApplicationProfileDoc }>(
       `/api/tenant/applications/${encodeURIComponent(app.app_id)}/state`,
@@ -890,19 +874,6 @@ export function TenantApplicationsPanel({
 
   return (
     <div className="space-y-5">
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="size-4" />
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
-
       {ent && (
         <Card>
           <CardHeader className="pb-2">
@@ -1248,8 +1219,9 @@ export function TenantSandboxConnectionsPanel({
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [sandboxEnabled, setSandboxEnabled] = useState(true);
   const [connections, setConnections] = useState<SandboxConnRecord[]>([]);
   const [secrets, setSecrets] = useState<Array<{ logical_secret_id: string; service_identity: string; purpose: string }>>([]);
@@ -1293,7 +1265,6 @@ export function TenantSandboxConnectionsPanel({
     if (!canManage || !form.connection_id.trim() || !form.endpoint_url.trim()) return;
     setBusy('create');
     setError(null);
-    setNotice(null);
     const res = await apiJson('/api/tenant/sandbox/connections', {
       method: 'POST',
       csrfToken: csrf,
@@ -1324,7 +1295,6 @@ export function TenantSandboxConnectionsPanel({
   const handleProbe = async (connectionId: string) => {
     setBusy(`probe:${connectionId}`);
     setError(null);
-    setNotice(null);
     const res = await apiJson<{ ctk_report?: { all_required_passed?: boolean; error?: string } }>(
       `/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/probe`,
       { method: 'POST', csrfToken: csrf, body: { apply_ctk_evidence: true } },
@@ -1338,7 +1308,6 @@ export function TenantSandboxConnectionsPanel({
       toast.success(t('capabilities.sandboxes.probePassed', { id: connectionId }));
     } else {
       const msg = `${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`;
-      setError(msg);
       toast.warning(msg);
     }
     await loadConnections();
@@ -1347,7 +1316,6 @@ export function TenantSandboxConnectionsPanel({
   const handleTransition = async (connectionId: string, state: string, expectedVersion: number) => {
     setBusy(`state:${connectionId}`);
     setError(null);
-    setNotice(null);
     const res = await apiJson(`/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/state`, {
       method: 'POST',
       csrfToken: csrf,
@@ -1364,18 +1332,6 @@ export function TenantSandboxConnectionsPanel({
 
   return (
     <div className="space-y-5">
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {notice && (
-        <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="size-4" />
-          <AlertDescription>{notice}</AlertDescription>
-        </Alert>
-      )}
       {!sandboxEnabled && (
         <Alert className="border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-200">
           <AlertDescription>{t('capabilities.sandboxDisabledBanner')}</AlertDescription>

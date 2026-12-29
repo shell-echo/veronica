@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   Plug,
   Ban,
-  AlertCircle,
   Monitor,
   FolderOpen,
   FileText,
@@ -39,17 +38,24 @@ import {
   Layers2,
 } from 'lucide-react';
 import { MAX_UPLOAD_BYTES, transferUpload } from '@/lib/workspace/uploads';
+import {
+  loadCanvasViewState,
+  resolvePersistedSandboxFile,
+  updatePersistedSandboxFile,
+} from '@/lib/workspace/canvasViewState';
 import { type FrameSurfaceTarget } from '@/lib/workspace/frameCaptureCoordinator';
 import { useControlLease, type ActiveControlLease } from '@/components/workspace/useControlLease';
 import { useFrameCapture } from '@/components/workspace/useFrameCapture';
 import { SandboxFrameCanvas } from '@/components/workspace/SandboxFrameCanvas';
 import { SandboxReplayDrawer } from '@/components/workspace/SandboxReplayDrawer';
 import { apiJson } from '@/lib/studioApi';
+import { toast } from '@/lib/toast';
 import { HITL_APPROVED_HEADER } from '@/studio.policy';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import {
   formatToolResultHuman,
+  getSemanticStepTitle,
   getToolDisplayName,
 } from '@/lib/workspace/toolPresentation';
 import {
@@ -57,6 +63,7 @@ import {
   classifyActivitySurface,
   resolveReplayPosition,
   shouldAutoFollowVisualTool,
+  shouldUseAdaptiveFullHeightTerminal,
   type ActivitySurface,
   type FollowPolicy,
   type LiveHudAction,
@@ -75,7 +82,6 @@ import {
 } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   ComputerLiveViewer,
   type FrameInputAction,
@@ -108,6 +114,7 @@ import {
   type SessionTurnMeta,
   type TurnReplayScope,
 } from '@/lib/workspace/turnScope';
+import { useActiveItemAutoScroll } from '@/lib/workspace/useStickyScroll';
 import {
   canHotSwitchConnectionMode,
   selectBrowserLiveProtocol,
@@ -246,6 +253,7 @@ export interface SandboxPanelProps {
   isErased: boolean;
   activeSkill: WorkspaceSkill | null;
   refreshTrigger?: number;
+  canvasViewStorageKey?: string;
   activeSurface?: 'screen' | 'files';
   onRequestSurfaceChange?: (surface: 'screen' | 'files') => void;
   showEnvDrawer?: boolean;
@@ -269,7 +277,7 @@ export interface SandboxPanelProps {
   }) => void;
 }
 
-const DEFAULT_CAPABILITY_HINTS = ['coding', 'browser', 'desktop', 'vscode'];
+const DEFAULT_CAPABILITY_HINTS = ['coding'];
 const SANDBOX_ROOTS = [
   { id: 'workspace', path: '/mnt/user-data/workspace', label: '/workspace' },
   { id: 'uploads', path: '/mnt/user-data/uploads', label: '/uploads' },
@@ -384,6 +392,7 @@ export function SandboxPanel({
   isErased,
   activeSkill,
   refreshTrigger = 0,
+  canvasViewStorageKey,
   activeSurface = 'screen',
   onRequestSurfaceChange,
   showEnvDrawer: controlledEnvDrawer,
@@ -460,7 +469,16 @@ export function SandboxPanel({
   const [execCmd, setExecCmd] = useState('');
   const [execOutput, setExecOutput] = useState<SandboxExecOutput | null>(null);
   const [uploadStatus, setUploadStatus] = useState<{ session: string; text: string } | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const setErrorMsg: React.Dispatch<React.SetStateAction<string | null>> = useCallback((action) => {
+    const msg = typeof action === 'function' ? action(null) : action;
+    if (msg) {
+      toast.error(msg, { id: 'sandbox-panel-error' });
+    }
+  }, []);
+  const [filesSurfaceMountedForSession, setFilesSurfaceMountedForSession] = useState<string | null>(
+    activeSurface === 'files' ? (sessionId ?? '__none__') : null,
+  );
+  const restoredFileScopeRef = useRef<string>('');
 
   // Live Observation & Human Takeover state
   const [screenMode, setScreenMode] = useState<'timeline' | 'terminal' | 'desktop' | 'browser'>('timeline');
@@ -542,10 +560,12 @@ export function SandboxPanel({
   );
 
   const displayCapabilities = useMemo<SandboxCapability[]>(() => {
-    if (capabilities.length > 0) return capabilities;
+    if (capabilities.length > 0) {
+      return capabilities.filter((c) => c.enabled !== false);
+    }
     return DEFAULT_CAPABILITY_HINTS.map((id) => ({
       id,
-      web_accessible: id !== 'coding',
+      web_accessible: false,
     }));
   }, [capabilities]);
 
@@ -657,6 +677,7 @@ export function SandboxPanel({
 
   useEffect(() => {
     activeSessionRef.current = sessionId;
+    setBusyAction(null);
     return () => {
       activeSessionRef.current = null;
       frameCoordinatorRef.current.invalidateAll();
@@ -685,6 +706,8 @@ export function SandboxPanel({
             defaultNetworkPolicyAppliedRef.current = true;
             setSelectedNetworkPolicy(capRes.data.default_network_policy_ref);
           }
+        } else {
+          setCapabilities([]);
         }
         setAttached(false);
         setWorkspace(null);
@@ -724,9 +747,7 @@ export function SandboxPanel({
         setWorkspaceId(compRes.data.workspace_id ?? '');
         setAttached(Boolean(compRes.data.attached));
         setWorkspace(compRes.data.workspace ?? null);
-        if (Array.isArray(compRes.data.capabilities)) {
-          setCapabilities(compRes.data.capabilities);
-        }
+        setCapabilities(Array.isArray(compRes.data.capabilities) ? compRes.data.capabilities : []);
         setObsBySlot(compRes.data.observation_features_by_slot ?? {});
         if (compRes.data.sandbox) {
           setHealth(compRes.data.sandbox);
@@ -735,8 +756,11 @@ export function SandboxPanel({
           setLatestFrame(compRes.data.computer?.latest_frame ?? null);
         }
         setActiveControlLease(compRes.data.computer?.active_control_lease ?? null);
-      } else if (compRes.status !== 404) {
-        setErrorMsg(compRes.error ?? `http-${compRes.status}`);
+      } else {
+        setCapabilities([]);
+        if (compRes.status !== 404) {
+          setErrorMsg(compRes.error ?? `http-${compRes.status}`);
+        }
       }
 
       if (sbRes.ok) {
@@ -927,9 +951,38 @@ export function SandboxPanel({
 
   useEffect(() => {
     if (activeSurface === 'files') {
+      setFilesSurfaceMountedForSession(sessionId ?? '__none__');
       void loadFiles(currentDir);
     }
-  }, [activeSurface, currentDir, loadFiles]);
+  }, [activeSurface, currentDir, loadFiles, sessionId]);
+
+  // Restore last opened sandbox file in this session once the Files surface connects after reload
+  useEffect(() => {
+    if (activeSurface !== 'files' || !sessionId || !canvasViewStorageKey || isErased) return;
+    const isConnectedNow = Boolean(health?.configured && health?.reachable);
+    if (!isConnectedNow) return;
+    const scopeKey = `${canvasViewStorageKey}::${sessionId}`;
+    if (restoredFileScopeRef.current === scopeKey) return;
+    restoredFileScopeRef.current = scopeKey;
+    if (filePreview !== null) return;
+    const savedPath = resolvePersistedSandboxFile(loadCanvasViewState(canvasViewStorageKey), sessionId);
+    if (!savedPath) return;
+    const targetSession = sessionId;
+    const parentDir = savedPath.split('/').slice(0, -1).join('/') || '/mnt/user-data/workspace';
+    setCurrentDir(parentDir);
+    setRevealFilePath(savedPath);
+    const maxBytesParam = shouldRequestLargePreview(savedPath) ? `&max_bytes=${MAX_BINARY_PREVIEW_BYTES}` : '';
+    void apiJson<{ file?: SandboxFilePreview }>(
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/files/content?path=${encodeURIComponent(savedPath)}${maxBytesParam}`,
+    ).then((res) => {
+      if (activeSessionRef.current !== targetSession) return;
+      if (res.ok && res.data.file) {
+        setFilePreview((cur) => cur ?? res.data.file ?? null);
+      } else if (res.status === 404 || res.status === 400) {
+        updatePersistedSandboxFile(canvasViewStorageKey, targetSession, null);
+      }
+    });
+  }, [activeSurface, canvasViewStorageKey, filePreview, health?.configured, health?.reachable, isErased, sessionId]);
 
   useEffect(() => {
     if (sessionId && !isErased) {
@@ -953,7 +1006,7 @@ export function SandboxPanel({
     });
   }, [attached, health?.configured, health?.reachable, activeControlLease, latestFrame?.asset_id, workspace?.network_policy_ref, networkPolicies, onStatusSummary]);
 
-  // Deduplicated meaningful timeline steps for clean Manus-style scrubbing (skip bare tool.started when matching completion exists, and hide viewer connection noise)
+  // Deduplicated meaningful timeline steps for clean computer replay scrubbing (skip bare tool.started when matching completion exists, and hide viewer connection noise)
   const displayTimelineEvents = useMemo(() => {
     const completedCallIds = new Set<string>();
     for (const ev of timelineEvents) {
@@ -1904,16 +1957,18 @@ export function SandboxPanel({
         }
         targetSid = createdSid;
       }
-      const hasFullCap = capabilities.some((c) => c.id === 'full' && c.enabled !== false);
-      const skillCaps = activeSkill?.requiredSandboxCapabilities ?? [];
-      const skillCoveredByFull =
-        hasFullCap &&
-        (skillCaps.length === 0 || skillCaps.every((c) => c === 'coding' || c === 'browser' || c === 'desktop' || c === 'full'));
-      const initialCaps = skillCoveredByFull
-        ? ['full']
-        : skillCaps.length > 0
-          ? skillCaps
-          : ['coding'];
+      // Start minimal with lightweight `coding` plus any enabled skill-required slots so
+      // startup is instant and base file/exec operations remain available; heavier slots attach on demand.
+      const enabledCapIds = new Set(
+        capabilities.filter((c) => c.enabled !== false).map((c) => c.id),
+      );
+      const rawSkillCaps = activeSkill?.requiredSandboxCapabilities ?? [];
+      const validSkillCaps = rawSkillCaps.filter((capId) =>
+        enabledCapIds.size > 0 ? enabledCapIds.has(capId) : capId === 'coding',
+      );
+      const initialCaps = validSkillCaps.includes('full')
+        ? Array.from(new Set(validSkillCaps))
+        : Array.from(new Set(['coding', ...validSkillCaps]));
       const res = await apiJson(`/api/tenant/agent/sessions/${encodeURIComponent(targetSid)}/sandbox`, {
         method: 'POST',
         csrfToken,
@@ -1959,17 +2014,19 @@ export function SandboxPanel({
   };
 
   const handleEnsureCapability = async (capId: string) => {
-    if (!sessionId || !canExecute || isErased) return;
+    const targetSession = sessionId;
+    if (!targetSession || !canExecute || isErased) return;
     setBusyAction(`cap:${capId}`);
     setErrorMsg(null);
     const res = await apiJson(
-      `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/sandbox/capabilities/${encodeURIComponent(capId)}/ensure`,
+      `/api/tenant/agent/sessions/${encodeURIComponent(targetSession)}/sandbox/capabilities/${encodeURIComponent(capId)}/ensure`,
       {
         method: 'POST',
         csrfToken,
         body: {},
       },
     );
+    if (activeSessionRef.current !== targetSession) return;
     setBusyAction(null);
     if (!res.ok) {
       const detail =
@@ -1980,15 +2037,17 @@ export function SandboxPanel({
       return;
     }
     await loadSandboxState();
+    if (activeSessionRef.current !== targetSession) return;
     if (capId === 'desktop' || capId === 'full') {
       setShowEnvDrawer(false);
       if (activeConnection) {
         await handleDisconnectConnection();
+        if (activeSessionRef.current !== targetSession) return;
       }
       setScreenMode('desktop');
       frameCoordinatorRef.current.setActiveTarget(
         {
-          session: sessionId ?? '',
+          session: targetSession,
           slot: capId,
           surface: 'desktop_display',
         },
@@ -2000,11 +2059,12 @@ export function SandboxPanel({
       setShowEnvDrawer(false);
       if (activeConnection) {
         await handleDisconnectConnection();
+        if (activeSessionRef.current !== targetSession) return;
       }
       setScreenMode('browser');
       frameCoordinatorRef.current.setActiveTarget(
         {
-          session: sessionId ?? '',
+          session: targetSession,
           slot: 'browser',
           surface: 'browser_page',
         },
@@ -2178,6 +2238,9 @@ export function SandboxPanel({
       return;
     }
     setFilePreview(res.data.file);
+    if (canvasViewStorageKey) {
+      updatePersistedSandboxFile(canvasViewStorageKey, targetSession, res.data.file.path);
+    }
   };
 
   const handleSaveFilePreview = async (
@@ -2310,16 +2373,36 @@ export function SandboxPanel({
       const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
       const isZh = locale === 'zh-CN';
       if (toolName) {
-        const displayName = getToolDisplayName(toolName, locale);
+        const rawArgs =
+          payload.args && typeof payload.args === 'object' && !Array.isArray(payload.args)
+            ? (payload.args as Record<string, unknown>)
+            : null;
+        const argsHint =
+          (typeof rawArgs?.command === 'string' && rawArgs.command.trim()) ||
+          (typeof rawArgs?.code === 'string' && rawArgs.code.trim()) ||
+          (typeof rawArgs?.path === 'string' && rawArgs.path.trim()) ||
+          (typeof rawArgs?.url === 'string' && rawArgs.url.trim()) ||
+          (typeof rawArgs?.query === 'string' && rawArgs.query.trim()) ||
+          '';
+        const outObj = payload.output ?? payload;
+        const semanticName = getSemanticStepTitle(
+          {
+            toolName,
+            argsPreview: argsHint,
+            summary: ev.summary || '',
+            rawPayload: outObj && typeof outObj === 'object' ? (outObj as Record<string, unknown>) : rawArgs,
+          },
+          locale,
+        );
+        const displayName = semanticName || getToolDisplayName(toolName, locale);
         if (ev.kind === 'tool.started') {
           return {
-            title: isZh ? `开始：${displayName}` : `Started: ${displayName}`,
+            title: isZh ? `正在执行：${displayName}` : `Running: ${displayName}`,
             summary: ev.summary || (isZh ? '正在执行…' : 'Running...'),
             detailText: undefined as string | undefined,
             isError: false,
           };
         }
-        const outObj = payload.output ?? payload;
         const formatted = formatToolResultHuman(toolName, outObj, locale);
         return {
           title: displayName,
@@ -2391,6 +2474,13 @@ export function SandboxPanel({
         ? displayTimelineEvents.length - 1
         : Math.min(replayIndex, displayTimelineEvents.length - 1);
   const displayedEvent = displayTimelineEvents[effectiveIdx] ?? null;
+  const timelineListRef = useActiveItemAutoScroll<HTMLDivElement>({
+    open: showTimelineList,
+    activeKey:
+      displayedEvent?.event_id ??
+      (displayTimelineEvents.length > 0 ? String(effectiveIdx) : null),
+    activeSelector: '[data-active-timeline-item="true"]',
+  });
   const displayedKeyframeAssetId = useMemo(() => {
     for (let i = effectiveIdx; i >= 0; i -= 1) {
       const aid = displayTimelineEvents[i]?.asset_id;
@@ -2462,11 +2552,16 @@ export function SandboxPanel({
           : null;
     const rawDetail = displayedFormatted.detailText?.trim() ?? '';
     const rawSummary = displayedFormatted.summary?.trim() ?? '';
+    const rawSummaryPrefix = rawSummary.replace(/(?:\.\.\.|…)$/, '').trim();
+    const summaryIsTruncatedPrefix =
+      Boolean(rawSummaryPrefix) && rawDetail.startsWith(rawSummaryPrefix);
     const combinedOutput = displayedPlan
       ? undefined
-      : rawDetail && rawDetail !== rawSummary
-        ? [rawSummary, rawDetail].filter(Boolean).join('\n')
-        : rawSummary || undefined;
+      : rawDetail && (rawDetail === rawSummary || summaryIsTruncatedPrefix)
+        ? rawDetail
+        : rawDetail
+          ? [rawSummary, rawDetail].filter(Boolean).join('\n')
+          : rawSummary || undefined;
     return {
       id: displayedEvent.event_id,
       surface,
@@ -2663,22 +2758,6 @@ export function SandboxPanel({
         onBindingChanged={() => void loadSandboxState()}
       />
       {uploadStatus?.session === sessionId && uploadStatus && <p role="status" className="text-xs">{uploadStatus.text}</p>}
-      {errorMsg && (
-        <div className="shrink-0 border-b border-border/60 px-3 py-2">
-          <Alert variant="destructive" className="relative py-1.5 pr-7">
-            <AlertCircle className="size-3.5" />
-            <AlertDescription>{errorMsg}</AlertDescription>
-            <button
-              type="button"
-              onClick={() => setErrorMsg(null)}
-              aria-label="Dismiss"
-              className="absolute right-1.5 top-1.5 rounded p-0.5 text-destructive/80 hover:bg-destructive/15 hover:text-destructive"
-            >
-              <X className="size-3" />
-            </button>
-          </Alert>
-        </div>
-      )}
 
       {/* Human Control Active Banner */}
       {activeControlLease && (
@@ -2757,13 +2836,15 @@ export function SandboxPanel({
               const CapIcon =
                 cap.id === 'coding'
                   ? SquareTerminal
-                  : cap.id === 'browser'
-                    ? Globe
-                    : cap.id === 'desktop'
-                      ? Monitor
-                      : cap.id === 'full'
-                        ? Layers2
-                        : Box;
+                  : cap.id === 'office'
+                    ? FileText
+                    : cap.id === 'browser'
+                      ? Globe
+                      : cap.id === 'desktop'
+                        ? Monitor
+                        : cap.id === 'full'
+                          ? Layers2
+                          : Box;
               return (
                 <div
                   key={cap.id}
@@ -2815,7 +2896,7 @@ export function SandboxPanel({
                         {t('workspace.sandbox.providedBy', { provider: providedBy })}
                       </span>
                     )}
-                    {!slot && !providedBy && sessionId && !isErased && canExecute && (
+                    {!slot && !providedBy && capabilities.length > 0 && cap.enabled !== false && sessionId && !isErased && canExecute && (
                       <Button
                         type="button"
                         variant="outline"
@@ -3070,7 +3151,7 @@ export function SandboxPanel({
             </Empty>
           ) : (
             <>
-              {/* Single Unified Manus-Style Stage Bar (Row 2): Dynamic natural-language status in normal mode; Desktop / Browser / Terminal only during active Human Takeover */}
+              {/* Single Unified Stage Bar (Row 2): Dynamic natural-language status in normal mode; Desktop / Browser / Terminal only during active Human Takeover */}
               {attached && (
                 <div className="@container flex h-9 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-950/95 px-3">
                   <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
@@ -3367,32 +3448,44 @@ export function SandboxPanel({
               {((screenMode === 'timeline' && !activeConnection && viewMode === 'live') ||
                 (viewMode === 'replay' && !isVideoReplayActive)) &&
                 displayedEvent &&
-                displayedFormatted && (
+                displayedFormatted && (() => {
+                  const hasVisualFrame = Boolean(displayedKeyframeAssetId && sessionId);
+                  const useFullHeightTerminal = shouldUseAdaptiveFullHeightTerminal({
+                    hasVisualFrame,
+                    hasLiveVisualConnection: Boolean(activeConnection),
+                    screenMode,
+                    surface: displayedOverlayActivity?.surface,
+                    viewMode,
+                  });
+                  return (
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-zinc-950 text-zinc-100">
-                  {/* Persistent 2-Pane Split Stage: Top Rounded Screen + Bottom Terminal Output Drawer */}
+                  {/* Adaptive Stage: Full-height Terminal for shell/Python/file steps; 2-Pane Split when visual frame exists */}
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <div className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 p-2">
-                      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
-                        {displayedKeyframeAssetId && sessionId ? (
-                          <img
-                            key={displayedKeyframeAssetId}
-                            src={`/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/computer/assets/${encodeURIComponent(displayedKeyframeAssetId)}`}
-                            alt={`computer-frame-${displayedKeyframeAssetId}`}
-                            className="h-full w-full rounded-xl object-contain transition-opacity duration-150 motion-reduce:transition-none"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center gap-1.5 text-center text-xs text-zinc-500">
-                            <Monitor className="size-5 opacity-60" />
-                            <span>{locale === 'zh-CN' ? '当前步骤暂无画面帧' : 'No visual frame for this step yet'}</span>
-                          </div>
-                        )}
+                    {!useFullHeightTerminal && (
+                      <div className="relative flex min-h-0 flex-1 flex-col bg-zinc-950 p-2">
+                        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
+                          {hasVisualFrame ? (
+                            <img
+                              key={displayedKeyframeAssetId}
+                              src={`/api/tenant/agent/sessions/${encodeURIComponent(sessionId!)}/computer/assets/${encodeURIComponent(displayedKeyframeAssetId!)}`}
+                              alt={`computer-frame-${displayedKeyframeAssetId}`}
+                              className="h-full w-full rounded-xl object-contain transition-opacity duration-150 motion-reduce:transition-none"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center gap-1.5 text-center text-xs text-zinc-500">
+                              <Monitor className="size-5 opacity-60" />
+                              <span>{locale === 'zh-CN' ? '当前步骤暂无画面帧' : 'No visual frame for this step yet'}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Unified Bottom Terminal Panel (exact same component & chrome as VideoReplayPlayer) */}
+                    {/* Unified Terminal Panel (full-height when no visual frame, docked drawer when visual frame exists) */}
                     <ActivityStageOverlay
                       activity={displayedOverlayActivity}
                       alwaysVisible
+                      fullHeight={useFullHeightTerminal}
                       mode={viewMode}
                       onOpenFile={(filePath) => void openSandboxFileInExplorer(filePath)}
                       extraBody={
@@ -3470,7 +3563,7 @@ export function SandboxPanel({
                               <summary className="cursor-pointer select-none text-[10px] text-zinc-500 hover:text-zinc-300">
                                 {t('workspace.computer.viewRawEvent')}
                               </summary>
-                              <pre className="mt-1 max-h-36 overflow-auto border-l border-zinc-800 pl-2.5 text-[10px] text-zinc-400">
+                              <pre className="mt-1 whitespace-pre-wrap wrap-anywhere border-l border-zinc-800 pl-2.5 text-[10px] leading-relaxed text-zinc-400">
                                 {JSON.stringify(displayedEvent.payload, null, 2)}
                               </pre>
                             </details>
@@ -3480,7 +3573,8 @@ export function SandboxPanel({
                     />
                   </div>
                 </div>
-              )}
+                  );
+                })()}
 
               {/* Embedded One-Time Web Gateway View (e.g. VS Code / Jupyter) */}
               {embeddedGrant && embeddedSafeUrl && (
@@ -3528,7 +3622,12 @@ export function SandboxPanel({
           !(viewMode === 'replay' && replayManifest?.mode === 'video' && replayManifest.segments.length > 0) && (
           <div className="relative shrink-0 border-t border-zinc-800 bg-zinc-900/95 px-2.5 py-2 text-zinc-300">
             {showTimelineList && (
-              <div className="absolute right-2 bottom-full left-2 z-30 mb-1.5 max-h-56 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 text-zinc-200 shadow-xl">
+              <div
+                ref={timelineListRef}
+                tabIndex={-1}
+                data-testid="sandbox-timeline-list"
+                className="absolute right-2 bottom-full left-2 z-30 mb-1.5 max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 text-zinc-200 shadow-xl outline-none"
+              >
                 <div className="mb-1 flex items-center justify-between px-2 py-1 text-[10.5px] font-medium text-zinc-400">
                   <span>{t('workspace.computer.timelineHistory', { count: displayTimelineEvents.length })}</span>
                   <button
@@ -3547,11 +3646,21 @@ export function SandboxPanel({
                       <button
                         key={ev.event_id}
                         type="button"
+                        data-active-timeline-item={active ? 'true' : undefined}
                         onClick={() => {
+                          const isLatest = idx === displayTimelineEvents.length - 1;
+                          if (
+                            activeTurnScope &&
+                            ((activeTurnScope.startEventIndex !== null && idx < activeTurnScope.startEventIndex) ||
+                              (activeTurnScope.endEventIndex !== null && idx > activeTurnScope.endEventIndex))
+                          ) {
+                            setActiveTurnScope(null);
+                          }
                           setReplayPlaying(false);
                           setReplayIndex(idx);
                           setReplayPositionMs(replayTimeline.entries[idx]?.offsetMs ?? 0);
-                          setViewMode(idx === displayTimelineEvents.length - 1 ? 'live' : 'replay');
+                          setFollowPolicy(isLatest ? 'auto' : 'pinned');
+                          setViewMode(isLatest ? 'live' : 'replay');
                           setShowTimelineList(false);
                         }}
                         className={cn(
@@ -3733,29 +3842,44 @@ export function SandboxPanel({
         )}
       </div>
 
-      {/* FULL-HEIGHT FILES SURFACE (VS Code Split Explorer: Left Directory Tree + Right Preview/Editor) */}
-      {activeSurface === 'files' && (
-        <SandboxFilesExplorer
-          sessionId={sessionId}
-          tenantId={tenantId}
-          csrfToken={csrfToken}
-          roots={SANDBOX_ROOTS}
-          isConnected={isConnected}
-          canEdit={canExecute}
-          isErased={isErased}
-          busyAction={busyAction}
-          filePreview={filePreview}
-          uploadInputRef={uploadInputRef}
-          onUploadFile={(e) => void handleUploadFile(e)}
-          onOpenFile={handleOpenFile}
-          onSaveFile={handleSaveFilePreview}
-          onDownloadFile={handleDownloadPreview}
-          onClosePreview={() => setFilePreview(null)}
-          onError={setErrorMsg}
-          refreshVersion={filesRefreshVersion + refreshTrigger}
-          revealPath={revealFilePath}
-          formatBytes={formatBytes}
-        />
+      {/* FULL-HEIGHT FILES SURFACE (kept mounted via CSS `hidden` once visited so tab switches preserve preview & tree state) */}
+      {(activeSurface === 'files' ||
+        filePreview !== null ||
+        filesSurfaceMountedForSession === (sessionId ?? '__none__')) && (
+        <div
+          className={cn(
+            'flex min-h-0 flex-1 flex-col overflow-hidden',
+            activeSurface !== 'files' && 'hidden',
+          )}
+        >
+          <SandboxFilesExplorer
+            key={`files-explorer-${sessionId || 'none'}`}
+            sessionId={sessionId}
+            tenantId={tenantId}
+            csrfToken={csrfToken}
+            roots={SANDBOX_ROOTS}
+            isConnected={isConnected}
+            canEdit={canExecute}
+            isErased={isErased}
+            busyAction={busyAction}
+            filePreview={filePreview}
+            uploadInputRef={uploadInputRef}
+            onUploadFile={(e) => void handleUploadFile(e)}
+            onOpenFile={handleOpenFile}
+            onSaveFile={handleSaveFilePreview}
+            onDownloadFile={handleDownloadPreview}
+            onClosePreview={() => {
+              setFilePreview(null);
+              if (canvasViewStorageKey && sessionId) {
+                updatePersistedSandboxFile(canvasViewStorageKey, sessionId, null);
+              }
+            }}
+            onError={setErrorMsg}
+            refreshVersion={filesRefreshVersion + refreshTrigger}
+            revealPath={revealFilePath}
+            formatBytes={formatBytes}
+          />
+        </div>
       )}
     </div>
   );

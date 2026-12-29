@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -15,7 +16,21 @@ import {
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
+import { formatTerminalStdout } from '@/lib/workspace/toolPresentation';
+import {
+  TOUCH_MOVE_THRESHOLD_PX,
+  doesInnerScrollableConsume,
+  isDownwardScrollKey,
+  isEditableElementLike,
+  isScrollbarPointerEvent,
+  isUpwardScrollKey,
+  resolveTerminalScrollAction,
+  scrollChildIntoContainerNearest,
+} from '@/lib/workspace/stickyScroll';
+import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 import type { ActivitySurface } from '@/lib/workspace/visualSession';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export interface ActivityOverlayData {
   id: string;
@@ -55,6 +70,8 @@ export interface ActivityStageOverlayProps {
   onOpenFile?: (path: string) => void;
   /** Optional extra content appended inside the terminal body (e.g. plan snapshot or raw event details). */
   extraBody?: React.ReactNode;
+  /** Adaptive full-height terminal mode when the step has no browser/desktop visual frame. */
+  fullHeight?: boolean;
 }
 
 /**
@@ -70,22 +87,189 @@ export function ActivityStageOverlay({
   mode,
   onOpenFile,
   extraBody,
+  fullHeight = false,
 }: ActivityStageOverlayProps) {
   const { locale } = useI18n();
   const isZh = locale === 'zh-CN';
   const [collapsed, setCollapsed] = useState(false);
-  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const isCollapsed = !fullHeight && collapsed;
+  const isVisible = !suppressed && (Boolean(activity) || alwaysVisible);
+  const formattedStdout = activity?.stdout
+    ? formatTerminalStdout(activity.stdout, locale, fullHeight ? 6000 : 2400)
+    : null;
 
   const lastLogId = logEntries.length > 0 ? logEntries[logEntries.length - 1]?.id : '';
+  const activeLogId = logEntries.find((entry) => entry.isActive)?.id ?? null;
 
-  // Auto-scroll terminal output to bottom as live stdout/stderr or replay log advances
+  const terminalScroll = useStickyScroll<HTMLDivElement, HTMLDivElement>({
+    enabled: isVisible && !isCollapsed && mode === 'live',
+    initialPinned: true,
+    bottomThresholdPx: 24,
+    overflowThresholdPx: 8,
+  });
+
+  const prevModeRef = useRef(mode);
+  const prevReplayActivityIdRef = useRef<string | null>(null);
+  const replayLogManualLockRef = useRef(false);
+  const [replayLogUserScrolled, setReplayLogUserScrolled] = useState(false);
+  const logEntryElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  // Re-engage live sticky-follow before paint when switching from replay -> live
+  useIsomorphicLayoutEffect(() => {
+    if (prevModeRef.current !== 'live' && mode === 'live') {
+      prevReplayActivityIdRef.current = null;
+      replayLogManualLockRef.current = false;
+      setReplayLogUserScrolled(false);
+      terminalScroll.pin(true);
+    }
+    if (mode !== 'replay') {
+      prevReplayActivityIdRef.current = null;
+    }
+    prevModeRef.current = mode;
+  }, [mode, terminalScroll.pin]);
+
+  // Reset replay log manual lock when leaving replay log mode or collapsing
   useEffect(() => {
-    const el = bodyRef.current;
-    if (!el || collapsed) return;
-    el.scrollTop = el.scrollHeight;
-  }, [activity?.id, activity?.stdout, activity?.stderr, lastLogId, collapsed]);
+    if (mode !== 'replay' || Boolean(activity) || isCollapsed || !isVisible) {
+      replayLogManualLockRef.current = false;
+      setReplayLogUserScrolled(false);
+    }
+  }, [mode, activity, isCollapsed, isVisible]);
 
-  if (suppressed || (!activity && !alwaysVisible)) return null;
+  // Detect manual user scroll inside replay log mode so playback never fights user inspection
+  useEffect(() => {
+    if (!isVisible || isCollapsed || mode !== 'replay' || Boolean(activity)) return;
+    const el = terminalScroll.scrollElRef.current;
+    if (!el) return;
+
+    let touchStartY: number | null = null;
+
+    const markManual = () => {
+      if (el.scrollHeight - el.clientHeight <= 8) return;
+      replayLogManualLockRef.current = true;
+      setReplayLogUserScrolled(true);
+    };
+    const onWheel = (ev: WheelEvent) => {
+      if (ev.deltaY === 0) return;
+      const direction = ev.deltaY < 0 ? 'up' : 'down';
+      if (doesInnerScrollableConsume(ev.target, el, direction)) return;
+      markManual();
+    };
+    const onTouchStart = (ev: TouchEvent) => {
+      const touch = ev.touches[0];
+      touchStartY = touch ? touch.clientY : null;
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      const touch = ev.touches[0];
+      if (!touch || touchStartY === null) return;
+      const deltaFingerY = touch.clientY - touchStartY;
+      if (Math.abs(deltaFingerY) <= TOUCH_MOVE_THRESHOLD_PX) return;
+      touchStartY = touch.clientY;
+      const direction = deltaFingerY > 0 ? 'up' : 'down';
+      if (doesInnerScrollableConsume(ev.target, el, direction)) return;
+      markManual();
+    };
+    const onTouchEnd = () => {
+      touchStartY = null;
+    };
+    const onPointerDown = (ev: PointerEvent) => {
+      if (ev.button === 1 || (ev.button === 0 && isScrollbarPointerEvent(el, ev))) {
+        markManual();
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.ctrlKey || ev.altKey) return;
+      const targetEl = ev.target instanceof HTMLElement ? ev.target : null;
+      if (isEditableElementLike(targetEl)) return;
+      const isUp = isUpwardScrollKey(ev.key, ev.shiftKey, ev.metaKey);
+      const isDown = isDownwardScrollKey(ev.key, ev.shiftKey, ev.metaKey);
+      if (!isUp && !isDown) return;
+      if (doesInnerScrollableConsume(ev.target, el, isUp ? 'up' : 'down')) return;
+      markManual();
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: true });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown, { passive: true });
+    el.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isVisible, isCollapsed, mode, activity, terminalScroll.scrollElRef]);
+
+  // Coordinate live sticky-bottom vs replay top-header / active-log-row scrolling
+  useEffect(() => {
+    const el = terminalScroll.scrollElRef.current;
+    if (!el || !isVisible || isCollapsed) return;
+
+    const action = resolveTerminalScrollAction({
+      mode,
+      isCollapsed,
+      suppressed,
+      activityId: activity?.id ?? null,
+      prevReplayActivityId: prevReplayActivityIdRef.current,
+      activeLogId,
+      replayLogManualLock: replayLogManualLockRef.current,
+    });
+
+    if (action.kind === 'sticky_follow') {
+      const rafId = window.requestAnimationFrame(() => terminalScroll.reconcile());
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    if (action.kind === 'scroll_top') {
+      prevReplayActivityIdRef.current = activity?.id ?? null;
+      el.scrollTop = 0;
+      return;
+    }
+
+    if (mode === 'replay' && !activity) {
+      prevReplayActivityIdRef.current = null;
+    }
+
+    if (action.kind === 'scroll_active_log') {
+      const row = logEntryElsRef.current.get(action.activeLogId);
+      if (row) {
+        scrollChildIntoContainerNearest(el, row, 8);
+      }
+    }
+  }, [
+    mode,
+    isVisible,
+    isCollapsed,
+    suppressed,
+    activity?.id,
+    activity?.stdout,
+    activity?.stderr,
+    logEntries.length,
+    lastLogId,
+    activeLogId,
+    terminalScroll.reconcile,
+    terminalScroll.scrollElRef,
+  ]);
+
+  const handleFollowActiveReplayLog = useCallback(() => {
+    replayLogManualLockRef.current = false;
+    setReplayLogUserScrolled(false);
+    const el = terminalScroll.scrollElRef.current;
+    if (!el || !activeLogId) return;
+    const row = logEntryElsRef.current.get(activeLogId);
+    if (row) {
+      scrollChildIntoContainerNearest(el, row, 8);
+    }
+  }, [activeLogId, terminalScroll.scrollElRef]);
+
+  if (!isVisible) return null;
 
   const surface = activity?.surface ?? 'shell';
   const SurfaceIcon =
@@ -115,11 +299,14 @@ export function ActivityStageOverlay({
     <section
       data-testid="activity-stage-overlay"
       data-surface={surface}
-      data-visible={collapsed ? 'collapsed' : 'true'}
+      data-full-height={fullHeight ? 'true' : 'false'}
+      data-visible={isCollapsed ? 'collapsed' : 'true'}
       aria-label={isZh ? '实时终端输出' : 'Live Terminal Output'}
       className={cn(
-        'flex shrink-0 flex-col border-t border-zinc-800/90 bg-[#09090b] text-zinc-200 transition-[height] duration-150',
-        collapsed ? 'h-8' : 'h-[36%] min-h-[136px] max-h-[268px]',
+        'flex flex-col bg-[#09090b] text-zinc-200 transition-[height] duration-150',
+        fullHeight
+          ? 'min-h-0 flex-1'
+          : cn('shrink-0 border-t border-zinc-800/90', isCollapsed ? 'h-8' : 'h-[36%] min-h-[136px] max-h-[268px]'),
       )}
     >
       {/* Sleek Terminal Header Bar */}
@@ -194,26 +381,33 @@ export function ActivityStageOverlay({
             </Button>
           )}
 
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            className="size-5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-            onClick={() => setCollapsed((v) => !v)}
-            title={collapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
-            aria-label={collapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
-          >
-            {collapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-          </Button>
+          {!fullHeight && (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="size-5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              onClick={() => setCollapsed((v) => !v)}
+              title={isCollapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
+              aria-label={isCollapsed ? (isZh ? '展开终端输出' : 'Expand terminal') : (isZh ? '折叠终端输出' : 'Collapse terminal')}
+            >
+              {isCollapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+            </Button>
+          )}
         </div>
       </div>
 
       {/* Authentic Monospace Terminal Stream Body */}
-      {!collapsed && (
-        <div
-          ref={bodyRef}
-          className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2.5 font-mono text-[11.5px] leading-[1.6]"
-        >
+      {!isCollapsed && (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={terminalScroll.scrollRef}
+            tabIndex={-1}
+            data-testid="activity-terminal-scroll"
+            data-pinned={mode === 'live' ? (terminalScroll.pinned ? 'true' : 'false') : 'replay'}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] px-3 py-2.5 font-mono text-[11.5px] leading-[1.6] outline-none"
+          >
+            <div ref={terminalScroll.contentRef} className="min-w-0 space-y-1.5">
           {activity ? (
             <>
               {activity.command && (
@@ -229,7 +423,7 @@ export function ActivityStageOverlay({
                     <span className="mr-1.5 text-emerald-400">$</span>
                     <span>python3 - &lt;&lt;&apos;PY&apos;</span>
                   </div>
-                  <pre className="whitespace-pre-wrap break-words border-l border-zinc-800 pl-2.5 text-[11px] text-zinc-300">
+                  <pre className="whitespace-pre-wrap wrap-anywhere border-l border-zinc-800 pl-2.5 text-[11px] text-zinc-300">
                     {activity.code}
                   </pre>
                 </div>
@@ -243,14 +437,30 @@ export function ActivityStageOverlay({
                 </div>
               )}
 
-              {activity.stdout && (
-                <pre className="whitespace-pre-wrap break-words text-[11px] text-zinc-300">
-                  {activity.stdout}
-                </pre>
+              {formattedStdout && formattedStdout.display && (
+                formattedStdout.isJson && formattedStdout.compactSummary ? (
+                  <div className="space-y-1">
+                    {formattedStdout.prefixLine && (
+                      <div className="text-[11px] text-zinc-300">{formattedStdout.prefixLine}</div>
+                    )}
+                    <details open={fullHeight || formattedStdout.display.length <= 700} className="rounded-lg border border-zinc-800/80 bg-zinc-900/50">
+                      <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[10.5px] font-medium text-zinc-300 hover:text-zinc-100">
+                        {formattedStdout.compactSummary}
+                      </summary>
+                      <pre className="border-t border-zinc-800/70 px-2.5 py-2 whitespace-pre-wrap wrap-anywhere text-[11px] text-zinc-300">
+                        {formattedStdout.display}
+                      </pre>
+                    </details>
+                  </div>
+                ) : (
+                  <pre className="whitespace-pre-wrap wrap-anywhere text-[11px] text-zinc-300">
+                    {formattedStdout.display}
+                  </pre>
+                )
               )}
 
               {activity.stderr && (
-                <pre className="whitespace-pre-wrap break-words text-[11px] text-rose-300/90">
+                <pre className="whitespace-pre-wrap wrap-anywhere text-[11px] text-rose-300/90">
                   {activity.stderr}
                 </pre>
               )}
@@ -267,6 +477,14 @@ export function ActivityStageOverlay({
               {logEntries.map((entry) => (
                 <div
                   key={entry.id}
+                  ref={(node) => {
+                    if (node) {
+                      logEntryElsRef.current.set(entry.id, node);
+                    } else {
+                      logEntryElsRef.current.delete(entry.id);
+                    }
+                  }}
+                  data-active-log={entry.isActive ? 'true' : undefined}
                   className={cn(
                     'flex items-start gap-2 rounded px-1.5 py-0.5 text-[11px]',
                     entry.isActive ? 'bg-zinc-900/90 text-zinc-100' : 'text-zinc-400',
@@ -300,6 +518,36 @@ export function ActivityStageOverlay({
             </div>
           )}
           {extraBody}
+            </div>
+          </div>
+
+          {mode === 'live' && terminalScroll.showJumpToLatest && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-[#09090b] via-[#09090b]/85 to-transparent pt-5 pb-1.5 pr-2.5">
+              <button
+                type="button"
+                data-testid="activity-terminal-jump-latest"
+                onClick={() => terminalScroll.scrollToBottom()}
+                className="pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-zinc-700/90 bg-zinc-900/95 px-2.5 text-[10.5px] font-medium text-zinc-100 shadow-sm backdrop-blur-xs transition-colors hover:bg-zinc-800"
+              >
+                <ArrowDown className="size-3" />
+                <span>{isZh ? '最新输出' : 'Latest'}</span>
+              </button>
+            </div>
+          )}
+
+          {mode === 'replay' && !activity && replayLogUserScrolled && activeLogId && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-[#09090b] via-[#09090b]/85 to-transparent pt-5 pb-1.5 pr-2.5">
+              <button
+                type="button"
+                data-testid="activity-terminal-follow-active"
+                onClick={handleFollowActiveReplayLog}
+                className="pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-zinc-700/90 bg-zinc-900/95 px-2.5 text-[10.5px] font-medium text-zinc-100 shadow-sm backdrop-blur-xs transition-colors hover:bg-zinc-800"
+              >
+                <ArrowDown className="size-3" />
+                <span>{isZh ? '定位当前' : 'Current'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

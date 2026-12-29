@@ -1454,3 +1454,24 @@ export function resolveEffectiveIsolationTier(
   }
   return isolation_tier;
 }
+
+/**
+ * Compare two PreviewDescriptors for semantic content/policy equality (ignoring newly minted
+ * descriptor_id) so background revalidation does not destroy and remount mounted iframes/viewers.
+ */
+export function isSamePreviewContent(a: PreviewDescriptor | null, b: PreviewDescriptor | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.representation.version_token === b.representation.version_token &&
+    a.representation.etag === b.representation.etag &&
+    a.representation.byte_length === b.representation.byte_length &&
+    a.policy_version === b.policy_version &&
+    a.session_generation === b.session_generation &&
+    a.allowed_actions.read === b.allowed_actions.read &&
+    a.allowed_actions.render === b.allowed_actions.render &&
+    a.allowed_actions.edit_in_place === b.allowed_actions.edit_in_place &&
+    a.allowed_actions.interactive_html === b.allowed_actions.interactive_html &&
+    (a.job?.state ?? null) === (b.job?.state ?? null) &&
+    (a.inline_text ?? null) === (b.inline_text ?? null)
+  );
+}

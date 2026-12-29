@@ -1,81 +1,87 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-import { safeAbort } from '@/lib/studioApi';
+import { SessionStreamControllerRegistry } from '@/lib/workspace/sessionRuns';
 
 export interface UseTurnStreamOptions {
   selectedSessionId: string;
   visibleSessionRef: React.MutableRefObject<string>;
-  onAbortForSessionSwitch: () => void;
+  identityKey?: string;
+  onAbortAllForIdentityChange?: () => void;
 }
 
 /**
- * Owns SSE turn stream `AbortController` lifecycle and Wave 4A ownership invariants:
- * - Unmount aborts any active stream and clears controller refs.
- * - Switching `selectedSessionId` aborts any stream owned by a different session.
- * - `beginOwnedStream` aborts superseded controllers and binds `(controller, sessionId)`.
- * - `isOwnedController` prevents stale `finally` blocks from resetting newer turns.
+ * Owns per-session SSE turn stream `AbortController` lifecycles so tasks continue running
+ * in the background while the user switches sessions or opens a new chat:
+ * - Switching `selectedSessionId` updates `visibleSessionRef` without aborting active streams.
+ * - `beginOwnedStream(sessionId)` aborts only a superseded controller on the same `sessionId`.
+ * - `abortSessionStream(sessionId)` aborts only the specified session's stream.
+ * - Unmount or `identityKey` (tenant/principal) change aborts all active streams cleanly.
  */
 export function useTurnStream({
   selectedSessionId,
   visibleSessionRef,
-  onAbortForSessionSwitch,
+  identityKey = '',
+  onAbortAllForIdentityChange,
 }: UseTurnStreamOptions) {
   const isMountedRef = useRef(true);
-  const abortRef = useRef<AbortController | null>(null);
-  const abortOwnerRef = useRef<{ controller: AbortController; sessionId: string } | null>(null);
-  const onAbortRef = useRef(onAbortForSessionSwitch);
-  onAbortRef.current = onAbortForSessionSwitch;
+  const registryRef = useRef<SessionStreamControllerRegistry>(new SessionStreamControllerRegistry());
+  const prevIdentityRef = useRef<string>(identityKey);
+  const onAbortAllRef = useRef(onAbortAllForIdentityChange);
+  onAbortAllRef.current = onAbortAllForIdentityChange;
 
   useEffect(() => {
     isMountedRef.current = true;
+    const reg = registryRef.current;
     return () => {
       isMountedRef.current = false;
-      safeAbort(abortRef.current);
-      abortRef.current = null;
-      abortOwnerRef.current = null;
+      reg.abortAll();
     };
   }, []);
 
   useEffect(() => {
     visibleSessionRef.current = selectedSessionId;
-    if (abortOwnerRef.current && abortOwnerRef.current.sessionId !== selectedSessionId) {
-      safeAbort(abortOwnerRef.current.controller);
-      abortRef.current = null;
-      abortOwnerRef.current = null;
-      onAbortRef.current();
-    }
   }, [selectedSessionId, visibleSessionRef]);
 
+  useEffect(() => {
+    if (prevIdentityRef.current !== identityKey) {
+      prevIdentityRef.current = identityKey;
+      registryRef.current.abortAll();
+      onAbortAllRef.current?.();
+    }
+  }, [identityKey]);
+
   const beginOwnedStream = useCallback((targetSessionId: string): AbortController => {
-    const ac = new AbortController();
-    if (abortRef.current && abortRef.current !== ac) {
-      safeAbort(abortRef.current);
-    }
-    abortRef.current = ac;
-    abortOwnerRef.current = { controller: ac, sessionId: targetSessionId };
-    return ac;
+    return registryRef.current.begin(targetSessionId);
   }, []);
 
-  const isOwnedController = useCallback((controller: AbortController): boolean => {
-    return abortRef.current === controller;
+  const isOwnedController = useCallback((targetSessionId: string, controller: AbortController): boolean => {
+    return registryRef.current.isOwned(targetSessionId, controller);
   }, []);
 
-  const releaseOwnedStream = useCallback((controller: AbortController): boolean => {
-    if (abortRef.current !== controller) return false;
-    abortRef.current = null;
-    if (abortOwnerRef.current?.controller === controller) {
-      abortOwnerRef.current = null;
-    }
-    return true;
+  const releaseOwnedStream = useCallback((targetSessionId: string, controller: AbortController): boolean => {
+    return registryRef.current.release(targetSessionId, controller);
+  }, []);
+
+  const abortSessionStream = useCallback((targetSessionId: string): AbortController | null => {
+    return registryRef.current.abortSession(targetSessionId);
+  }, []);
+
+  const getSessionController = useCallback((targetSessionId: string): AbortController | null => {
+    return registryRef.current.get(targetSessionId);
+  }, []);
+
+  const abortAllStreams = useCallback((): void => {
+    registryRef.current.abortAll();
   }, []);
 
   return {
     isMountedRef,
-    abortRef,
-    abortOwnerRef,
     beginOwnedStream,
     isOwnedController,
     releaseOwnedStream,
+    abortSessionStream,
+    getSessionController,
+    abortAllStreams,
   };
 }

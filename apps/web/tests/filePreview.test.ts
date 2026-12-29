@@ -76,7 +76,7 @@ test('utf8ToBase64 and base64ToUint8Array round-trip multibyte Chinese and emoji
   assert.equal(new TextDecoder().decode(bytes), sample);
 });
 
-import { buildSandboxedPreviewDoc, canDownloadPreview } from '../lib/workspace/filePreview.ts';
+import { buildInteractiveSandboxedHtmlDoc, buildSandboxedPreviewDoc, canDownloadPreview } from '../lib/workspace/filePreview.ts';
 
 test('only confirmed complete preview bytes can be downloaded', () => {
   assert.equal(canDownloadPreview(null), false);
@@ -93,4 +93,17 @@ test('policy precedes untrusted markup without changing the document layout', ()
     assert.ok(doc.split('<html')[0].includes(directive + " 'none'"));
   }
   assert.match(buildSandboxedPreviewDoc('<svg></svg>'), /place-items:center/);
+});
+
+test('interactive sandboxed HTML doc enforces strict zero-network CSP and strips competing base/CSP tags', () => {
+  const raw = '<!DOCTYPE html><html><head><base href="https://evil.test/"><meta http-equiv="Content-Security-Policy" content="default-src *"></head><body><h1>Demo</h1><script>localStorage.setItem("k","v")</script></body></html>';
+  const doc = buildInteractiveSandboxedHtmlDoc(raw);
+  assert.ok(!doc.includes('https://evil.test/'));
+  assert.ok(!doc.includes('default-src *'));
+  assert.ok(doc.includes("connect-src 'none'"));
+  assert.ok(doc.includes("form-action 'none'"));
+  assert.ok(doc.includes("base-uri 'none'"));
+  assert.ok(doc.includes('localStorage'));
+  assert.ok(doc.includes('makeStore'));
+  assert.ok(doc.indexOf('makeStore') < doc.indexOf('localStorage.setItem'));
 });

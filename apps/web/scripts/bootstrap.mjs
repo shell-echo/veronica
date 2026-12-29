@@ -24,13 +24,25 @@ const withSandbox =
   cliArgs.has('--with-sandbox') ||
   process.env.VERONICA_DEV_WITH_SANDBOX === '1' ||
   process.env.VERONICA_DEV_WITH_SANDBOX === 'true';
+const explicitNoOffice =
+  cliArgs.has('--no-office') ||
+  process.env.VERONICA_DEV_NO_OFFICE === '1' ||
+  process.env.VERONICA_DEV_NO_OFFICE === 'true';
+const explicitWithOffice =
+  cliArgs.has('--with-office') ||
+  process.env.VERONICA_DEV_WITH_OFFICE === '1' ||
+  process.env.VERONICA_DEV_WITH_OFFICE === 'true';
 const preflightOnly = cliArgs.has('--preflight-only');
 const apiPort = Number(process.env.VERONICA_DEV_API_PORT || '8080');
 const webPort = Number(process.env.VERONICA_DEV_WEB_PORT || '3000');
 const sandboxPort = Number(process.env.VERONICA_DEV_SANDBOX_PORT || '8081');
 const sandboxLivePort = Number(process.env.VERONICA_DEV_SANDBOX_LIVE_PORT || '8086');
+const officePort = Number(process.env.VERONICA_DEV_OFFICE_PORT || '9980');
+const officeImage = process.env.VERONICA_DEV_OFFICE_IMAGE || 'collabora/code:24.04.13.3.1';
 const apiBase = `http://127.0.0.1:${apiPort}`;
 const sandboxBase = `http://127.0.0.1:${sandboxPort}`;
+const officeBase = `http://127.0.0.1:${officePort}`;
+const officePublicOrigin = `http://localhost:${officePort}`;
 
 function resolvePythonBin() {
   const venvPy = path.join(repoRoot, 'tools', 'runtime', '.venv', 'bin', 'python');
@@ -89,6 +101,37 @@ async function waitForHealth(timeoutMs = 20000) {
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`Timed out waiting for Veronica runtime at ${apiBase}/health`);
+}
+
+function hasLocalDockerImage(imageName, dockerHost) {
+  try {
+    execFileSync('docker', ['image', 'inspect', imageName], {
+      env: { ...process.env, ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}) },
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForOfficeReady(timeoutMs = 45000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${officeBase}/hosting/discovery`);
+      if (res.ok) {
+        const body = await res.text();
+        if (body.includes('wopi-discovery') || body.includes('<action')) {
+          return true;
+        }
+      }
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return false;
 }
 
 async function signedPost(secret, reqPath, bodyObj, boundHeaders, { allowConflict = false } = {}) {
@@ -172,17 +215,25 @@ function preflightSandboxEnvironment({ dryRun = false } = {}) {
     process.env.VERONICA_SANDBOX_FULL_IMAGE ||
     (checkDockerImage('sandbox/full:veronica') ? 'sandbox/full:veronica' : 'sandbox/full:local');
   const codingImage = process.env.VERONICA_SANDBOX_CODING_IMAGE || 'sandbox/coding-dev:local';
+  const officeImage =
+    process.env.VERONICA_SANDBOX_OFFICE_IMAGE ||
+    (checkDockerImage('sandbox/office:veronica') ? 'sandbox/office:veronica' : 'sandbox/office:local');
   const browserImage =
     process.env.VERONICA_SANDBOX_BROWSER_IMAGE ||
     (checkDockerImage('sandbox/browser:veronica') ? 'sandbox/browser:veronica' : 'sandbox/browser:local');
   const egressImage = process.env.VERONICA_SANDBOX_EGRESS_IMAGE || 'sandbox/egress-gateway:local';
 
-  const missing = [fullImage, codingImage, egressImage].filter((img) => !checkDockerImage(img));
+  // Minimal startup only requires lightweight coding + egress-gateway; heavier capabilities
+  // (`office`, `full`, `browser`) are dynamically loaded on demand when their images are present.
+  const missing = [codingImage, egressImage].filter((img) => !checkDockerImage(img));
   if (missing.length > 0) {
     throw new Error(
-      `Missing required Docker images: ${missing.join(', ')}. Build profiles/full, profiles/coding-dev, and profiles/egress-gateway in ../sandbox first.`,
+      `Missing required Docker images: ${missing.join(', ')}. Build profiles/coding-dev and profiles/egress-gateway in ../sandbox first.`,
     );
   }
+  const hasOfficeImage = checkDockerImage(officeImage);
+  const hasFullImage = checkDockerImage(fullImage);
+  const hasBrowserImage = checkDockerImage(browserImage);
   const uplinkNet = process.env.VERONICA_SANDBOX_UPLINK_NETWORK || 'veronica-uplink';
   let uplinkNetworkExists = true;
   try {
@@ -195,7 +246,18 @@ function preflightSandboxEnvironment({ dryRun = false } = {}) {
       uplinkNetworkExists = true;
     }
   }
-  return { fullImage, codingImage, browserImage, egressImage, uplinkNet, uplinkNetworkExists };
+  return {
+    fullImage,
+    codingImage,
+    officeImage,
+    browserImage,
+    egressImage,
+    hasOfficeImage,
+    hasFullImage,
+    hasBrowserImage,
+    uplinkNet,
+    uplinkNetworkExists,
+  };
 }
 
 async function waitForSandboxReady(token, timeoutMs = 20000) {
@@ -208,13 +270,9 @@ async function waitForSandboxReady(token, timeoutMs = 20000) {
       if (res.ok) {
         const body = await res.json();
         const caps = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
-        const fullCap = caps.find((c) => c && c.id === 'full');
-        if (!fullCap) {
-          throw new Error('Sandbox preflight failed: "full" capability is not registered.');
-        }
-        const obs = fullCap.observation_features || {};
-        if (!obs.rfb && !obs.frame_capture) {
-          throw new Error('Sandbox preflight failed: "full" capability is missing X11/RFB/frame_capture features.');
+        const codingCap = caps.find((c) => c && c.id === 'coding');
+        if (!codingCap) {
+          throw new Error('Sandbox preflight failed: minimal "coding" capability is not registered.');
         }
         return caps;
       }
@@ -261,6 +319,17 @@ function writeSandboxDevConfig(sbDir, images, token) {
   const allowedOrigins = Array.from(
     new Set([`http://127.0.0.1:${webPort}`, `http://localhost:${webPort}`]),
   );
+  const rawPluginsDir = path.join(repoRoot, 'deploy', 'sandbox', 'plugins');
+  const officeManifest = path.join(rawPluginsDir, 'office', 'capability.yaml');
+  const pluginsDir =
+    images.hasOfficeImage && fs.existsSync(officeManifest) ? fs.realpathSync(rawPluginsDir) : '';
+  const enabledPlugins = pluginsDir ? ['office'] : [];
+  const enableFullComposite = Boolean(images.hasFullImage && images.hasBrowserImage);
+  if (images.hasFullImage && !images.hasBrowserImage) {
+    console.warn(
+      `[bootstrap] Skipping composite "full" capability because required dependency image "${images.browserImage}" is missing; minimal "coding"${pluginsDir ? ' and "office"' : ''} remain enabled.`,
+    );
+  }
   const configPath = path.join(sbDir, 'sandbox-dev.toml');
   const toml = [
     '[application]',
@@ -308,12 +377,13 @@ function writeSandboxDevConfig(sbDir, images, token) {
     '[composable]',
     'enabled = true',
     `default_workload_user = ${JSON.stringify(workloadUser)}`,
+    ...(pluginsDir ? [`plugins_dir = ${JSON.stringify(pluginsDir)}`, `enabled_plugins = ${JSON.stringify(enabledPlugins)}`] : []),
     'max_total_slots = 16',
     'max_total_memory_bytes = 17179869184',
     'max_workspace_slots = 4',
-    'max_workspace_memory_bytes = 4294967296',
+    'max_workspace_memory_bytes = 6442450944',
     'slot_idle_ttl_seconds = 600',
-    'slot_idle_protected_capabilities = []',
+    'slot_idle_protected_capabilities = ["coding"]',
     '',
     '[composable.egress_gateway]',
     'enabled = true',
@@ -361,30 +431,55 @@ function writeSandboxDevConfig(sbDir, images, token) {
     `image = ${JSON.stringify(images.codingImage)}`,
     'enabled = true',
     `user = ${JSON.stringify(workloadUser)}`,
+    'env = { PIP_CACHE_DIR = "/mnt/user-data/.pip-cache", MPLCONFIGDIR = "/mnt/user-data/.mpl" }',
     'warm_min_ready = 0',
     'warm_max_idle = 0',
     '',
-    '[capabilities.browser]',
-    ...(checkDockerImage(images.browserImage) ? [`image = ${JSON.stringify(images.browserImage)}`] : []),
-    'enabled = true',
-    `user = ${JSON.stringify(workloadUser)}`,
-    'warm_min_ready = 0',
-    'warm_max_idle = 0',
-    '',
-    '[capabilities.desktop]',
-    'enabled = true',
-    'warm_min_ready = 0',
-    'warm_max_idle = 0',
-    '',
-    '[capabilities.full]',
-    'enabled = true',
-    `image = ${JSON.stringify(images.fullImage)}`,
-    `user = ${JSON.stringify(workloadUser)}`,
-    'workspace_mount_mode = "rw"',
-    'env = { FULL_ENABLE_X11 = "1", FULL_ENABLE_CDP = "1", FULL_SCREEN = "1280x800x24" }',
-    'warm_min_ready = 0',
-    'warm_max_idle = 0',
-    '',
+    ...(pluginsDir
+      ? [
+          '[capabilities.office]',
+          `image = ${JSON.stringify(images.officeImage)}`,
+          'enabled = true',
+          `user = ${JSON.stringify(workloadUser)}`,
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+        ]
+      : []),
+    ...(images.hasBrowserImage
+      ? [
+          '[capabilities.browser]',
+          `image = ${JSON.stringify(images.browserImage)}`,
+          'enabled = true',
+          `user = ${JSON.stringify(workloadUser)}`,
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+        ]
+      : []),
+    ...(enableFullComposite
+      ? [
+          '[capabilities.desktop]',
+          'enabled = true',
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+          '[capabilities.full]',
+          'enabled = true',
+          `image = ${JSON.stringify(images.fullImage)}`,
+          `user = ${JSON.stringify(workloadUser)}`,
+          'workspace_mount_mode = "rw"',
+          'memory_bytes = 2147483648',
+          'env = { FULL_ENABLE_X11 = "1", FULL_ENABLE_CDP = "1", FULL_SCREEN = "1280x800x24", PIP_CACHE_DIR = "/mnt/user-data/.pip-cache", MPLCONFIGDIR = "/mnt/user-data/.mpl" }',
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+        ]
+      : []),
   ].join('\n');
   fs.writeFileSync(configPath, toml, { mode: 0o600 });
   return configPath;
@@ -446,6 +541,8 @@ async function main() {
   );
 
   const children = [];
+  let officeContainerName = null;
+  let officeDockerHost = null;
 
   const cleanup = () => {
     for (const child of children) {
@@ -456,6 +553,17 @@ async function main() {
           // ignore
         }
       }
+    }
+    if (officeContainerName) {
+      try {
+        execFileSync('docker', ['rm', '-f', officeContainerName], {
+          env: { ...process.env, ...(officeDockerHost ? { DOCKER_HOST: officeDockerHost } : {}) },
+          stdio: 'ignore',
+        });
+      } catch {
+        // ignore
+      }
+      officeContainerName = null;
     }
     if (!persistentDir) {
       try {
@@ -493,8 +601,9 @@ async function main() {
     });
     children.push(sbProc);
     const caps = await waitForSandboxReady(sandboxToken);
+    const capIds = caps.map((c) => c && c.id).filter(Boolean).join(', ');
     console.log(
-      `[bootstrap] Sandbox preflight OK (${caps.length} capabilities; full X11+CDP+RFB ready).`,
+      `[bootstrap] Sandbox preflight OK (minimal start: coding; ${caps.length} dynamic capabilities ready: ${capIds}).`,
     );
     sandboxEnv = {
       VERONICA_SANDBOX_BASE_URL: sandboxBase,
@@ -506,6 +615,130 @@ async function main() {
     console.log('[bootstrap] Preflight OK (without sandbox).');
     cleanup();
     return;
+  }
+
+  // Optional Boundary-4 Professional Office Engine (Collabora Online WOPI):
+  // Automatically enabled when `collabora/code:24.04.13.3.1` is locally present in Docker unless `--no-office` is set.
+  let officeEngineReady = false;
+  let officeThemeName = 'veronica';
+  if (!explicitNoOffice) {
+    const dockerHost = resolveDockerHost();
+    const imageAvailable = hasLocalDockerImage(officeImage, dockerHost);
+    if (imageAvailable || explicitWithOffice) {
+      const cname = `veronica-dev-office-${process.pid}`;
+      officeDockerHost = dockerHost;
+      // Remove any stale dev container holding the port
+      try {
+        execFileSync('docker', ['rm', '-f', cname], {
+          env: { ...process.env, ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}) },
+          stdio: 'ignore',
+        });
+      } catch {
+        // ignore
+      }
+      console.log(`[bootstrap] Starting Collabora Online Office Engine (${officeImage}) on ${officeBase}...`);
+      const officeThemeCss = path.join(repoRoot, 'deploy', 'office', 'veronica-collabora-theme.css');
+      const officeBrandingJs = path.join(repoRoot, 'deploy', 'office', 'veronica-collabora-branding.js');
+      const officeFontsConf = path.join(repoRoot, 'deploy', 'office', 'veronica-collabora-fonts.conf');
+      const officeDarkIconsDir = path.join(repoRoot, 'deploy', 'office', 'dark-icons');
+      const officeDarkIcons = [
+        'lc_convertformulatovalue.svg',
+        'lc_notesmode.svg',
+        'lc_presenterconsole.svg',
+      ].filter((name) => fs.existsSync(path.join(officeDarkIconsDir, name)));
+      const hasOfficeThemeCss = fs.existsSync(officeThemeCss);
+      const hasOfficeBrandingJs = fs.existsSync(officeBrandingJs);
+      const hasOfficeFontsConf = fs.existsSync(officeFontsConf);
+      const officeThemeHash = hasOfficeThemeCss
+        ? createHash('sha256')
+            .update(fs.readFileSync(officeThemeCss))
+            .update(hasOfficeBrandingJs ? fs.readFileSync(officeBrandingJs) : '')
+            .digest('hex')
+            .slice(0, 8)
+        : '';
+      const officeThemeSuffix = officeThemeHash ? `vrn${officeThemeHash}` : '';
+      officeThemeName = officeThemeHash ? `veronica_${officeThemeHash}` : 'veronica';
+      const officeArgs = [
+        'run',
+        '--rm',
+        '--name',
+        cname,
+        '--memory',
+        '2048m',
+        '--cap-add',
+        'MKNOD',
+        '-p',
+        `127.0.0.1:${officePort}:9980`,
+        ...(hasOfficeThemeCss
+          ? [
+              '-v',
+              `${officeThemeCss}:/usr/share/coolwsd/browser/dist/branding-desktop.css:ro`,
+              '-v',
+              `${officeThemeCss}:/usr/share/coolwsd/browser/dist/veronica/branding.css:ro`,
+              '-v',
+              `${officeThemeCss}:/usr/share/coolwsd/browser/dist/veronica/branding-desktop.css:ro`,
+              '-v',
+              `${officeThemeCss}:/usr/share/coolwsd/browser/dist/veronica/branding-tablet.css:ro`,
+              '-v',
+              `${officeThemeCss}:/usr/share/coolwsd/browser/dist/veronica/branding-mobile.css:ro`,
+              ...(officeThemeName !== 'veronica'
+                ? [
+                    '-v',
+                    `${officeThemeCss}:/usr/share/coolwsd/browser/dist/${officeThemeName}/branding.css:ro`,
+                    '-v',
+                    `${officeThemeCss}:/usr/share/coolwsd/browser/dist/${officeThemeName}/branding-desktop.css:ro`,
+                    '-v',
+                    `${officeThemeCss}:/usr/share/coolwsd/browser/dist/${officeThemeName}/branding-tablet.css:ro`,
+                    '-v',
+                    `${officeThemeCss}:/usr/share/coolwsd/browser/dist/${officeThemeName}/branding-mobile.css:ro`,
+                  ]
+                : []),
+            ]
+          : []),
+        ...(hasOfficeBrandingJs
+          ? [
+              '-v',
+              `${officeBrandingJs}:/usr/share/coolwsd/browser/dist/branding.js:ro`,
+              '-v',
+              `${officeBrandingJs}:/usr/share/coolwsd/browser/dist/veronica/branding.js:ro`,
+              ...(officeThemeName !== 'veronica'
+                ? ['-v', `${officeBrandingJs}:/usr/share/coolwsd/browser/dist/${officeThemeName}/branding.js:ro`]
+                : []),
+            ]
+          : []),
+        ...(hasOfficeFontsConf
+          ? ['-v', `${officeFontsConf}:/etc/fonts/local.conf:ro`]
+          : []),
+        ...officeDarkIcons.flatMap((name) => [
+          '-v',
+          `${path.join(officeDarkIconsDir, name)}:/usr/share/coolwsd/browser/dist/images/dark/${name}:ro`,
+        ]),
+        '-e',
+        `aliasgroup1=http://host.docker.internal:${apiPort},http://127.0.0.1:${apiPort}`,
+        '-e',
+        `extra_params=--o:ssl.enable=false --o:ssl.termination=false --o:home_mode.enable=true --o:net.frame_ancestors=http://localhost:${webPort} http://127.0.0.1:${webPort}${officeThemeSuffix ? ` --o:ver_suffix=${officeThemeSuffix}` : ''}`,
+        '-e',
+        'DONT_GEN_SSL_CERT=1',
+        '-e',
+        'NO_PROXY=localhost,127.0.0.1,host.docker.internal',
+        '-e',
+        'no_proxy=localhost,127.0.0.1,host.docker.internal',
+        officeImage,
+      ];
+      const officeProc = spawn('docker', officeArgs, {
+        cwd: repoRoot,
+        env: { ...process.env, ...(dockerHost ? { DOCKER_HOST: dockerHost } : {}) },
+        stdio: 'ignore',
+      });
+      children.push(officeProc);
+      officeContainerName = cname;
+      officeEngineReady = await waitForOfficeReady(45000);
+      if (officeEngineReady) {
+        console.log(`[bootstrap] Professional Office Engine ready (${officePublicOrigin}; WOPI -> host.docker.internal:${apiPort}).`);
+      } else {
+        console.warn('[bootstrap] Professional Office Engine did not become ready in time; continuing with fallback preview.');
+      }
+    }
   }
 
   console.log(`[bootstrap] Starting Veronica ASGI runtime on ${apiBase} using ${pythonBin}...`);
@@ -551,9 +784,17 @@ async function main() {
     env: {
       ...process.env,
       ...sandboxEnv,
+      ...(officeEngineReady
+        ? {
+            VERONICA_OFFICE_ENGINE_ALLOWED_ORIGINS: `${officeBase},${officePublicOrigin}`,
+            VERONICA_OFFICE_POSTMESSAGE_ORIGIN: `http://localhost:${webPort}`,
+            VERONICA_OFFICE_THEME_NAME: officeThemeName,
+          }
+        : {}),
       PYTHONPATH: path.join(repoRoot, 'src'),
       PYTHONDONTWRITEBYTECODE: '1',
       VERONICA_INTERSERVICE_SECRET: hmacSecret,
+      VERONICA_PREVIEW_WORKER_MODE: process.env.VERONICA_PREVIEW_WORKER_MODE || 'local_full_dev',
     },
     stdio: 'inherit',
   });
@@ -589,6 +830,7 @@ async function main() {
         'exec',
         'files',
         'code_interpreter',
+        'document_render',
         'browser',
         'observation',
         'takeover',
@@ -797,6 +1039,52 @@ async function main() {
     );
   }
 
+  // Seed governed Office Suite product preset (Preview + Professional WYSIWYG Edit + Watermarked Tenant/External Share)
+  await signedPut(
+    hmacSecret,
+    '/v1/tenants/acme/preview/policy',
+    {
+      expected_version: 0,
+      reason: 'dev bootstrap enable office suite product preset',
+      policy: {
+        allow_external_share: true,
+        allow_public_link_share: true,
+        allow_share_download: false,
+        max_share_ttl_seconds: 86400,
+        watermark: {
+          enabled: true,
+          apply_to_workspace: false,
+          apply_to_share: true,
+          enforced: true,
+          mode: 'client_overlay_deterrent',
+          include_timestamp: true,
+          include_viewer_id: true,
+          include_share_id: true,
+        },
+        ...(officeEngineReady
+          ? {
+              office_engine: {
+                provider: 'collabora_wopi',
+                endpoint_url: officeBase,
+                public_frame_origin: officePublicOrigin,
+                wopi_host_base_url: `http://host.docker.internal:${apiPort}`,
+                fallback_policy: 'fallback_to_minimal',
+                allow_office_edit: true,
+                allow_office_present: true,
+              },
+            }
+          : {}),
+        formats: {
+          docx: { allow_preview: true, allow_edit: true, allow_download: true },
+          pptx: { allow_preview: true, allow_edit: true, allow_download: true },
+          xlsx: { allow_preview: true, allow_edit: true, allow_download: true },
+        },
+      },
+    },
+    { 'X-Veronica-Tenant-Id': 'acme', 'X-Veronica-Principal-Id': 'alice' },
+    idempotent,
+  );
+
   const hasLiveDeepSeek = Boolean(process.env.DEEPSEEK_API_KEY && process.env.DEEPSEEK_API_KEY.trim());
   const defaultAllowedModels = hasLiveDeepSeek
     ? ['deepseek-chat', 'deepseek-reasoner', 'gpt-4o-mini', 'jev-arbiter-v1', 'vision-pro-v1', 'imagen-studio-v1']
@@ -834,6 +1122,7 @@ async function main() {
       display_name: 'Veronica Local Deterministic Stub',
       provider_kind: 'stub',
       models: stubModels,
+      icon: 'cpu',
       enabled: true,
     },
     { 'X-Veronica-Principal-Id': 'plat-admin' },
@@ -852,6 +1141,7 @@ async function main() {
         base_url: 'https://api.deepseek.com/v1',
         api_key_env_var: 'DEEPSEEK_API_KEY',
         models: ['deepseek-chat', 'deepseek-reasoner'],
+        icon: 'deepseek',
         enabled: true,
       },
       { 'X-Veronica-Principal-Id': 'plat-admin' },
@@ -869,7 +1159,7 @@ async function main() {
             display_name: 'DeepSeek Chat (Live)',
             model_role: 'text_chat',
             priority: 1,
-            context_window: 64000,
+            context_window: 128000,
             tier: 'balanced',
             cost_per_1k_tokens: 0.0004,
             latency_ms_p50: 850,
@@ -880,8 +1170,9 @@ async function main() {
             model_id: 'deepseek-reasoner',
             display_name: 'DeepSeek Reasoner (Live)',
             model_role: 'text_chat',
+            icon: 'deepseek-reasoner',
             priority: 5,
-            context_window: 64000,
+            context_window: 128000,
             tier: 'frontier',
             cost_per_1k_tokens: 0.002,
             latency_ms_p50: 1800,
@@ -894,8 +1185,9 @@ async function main() {
             model_id: 'deepseek-chat',
             display_name: 'DeepSeek Chat Economy Fallback',
             model_role: 'text_chat',
+            icon: 'deepseek',
             priority: 20,
-            context_window: 64000,
+            context_window: 128000,
             tier: 'economy',
             cost_per_1k_tokens: 0.0004,
             latency_ms_p50: 260,
@@ -907,6 +1199,7 @@ async function main() {
       model_id: 'gpt-4o-mini',
       display_name: 'GPT-4o Mini Primary Chat',
       model_role: 'text_chat',
+      icon: 'openai',
       priority: 10,
       context_window: 128000,
       tier: 'balanced',
@@ -919,6 +1212,7 @@ async function main() {
       model_id: 'vision-pro-v1',
       display_name: 'Vision Pro Multimodal Reader',
       model_role: 'vision_understand',
+      icon: 'vision',
       priority: 10,
       context_window: 128000,
       tier: 'frontier',
@@ -931,6 +1225,7 @@ async function main() {
       model_id: 'jev-arbiter-v1',
       display_name: 'JEV Deterministic Judge Arbiter',
       model_role: 'judge_arbiter',
+      icon: 'arbiter',
       priority: 10,
       context_window: 64000,
       tier: 'frontier',
@@ -944,6 +1239,7 @@ async function main() {
       model_id: 'imagen-studio-v1',
       display_name: 'Imagen Studio Asset Generator',
       model_role: 'image_generation',
+      icon: 'image',
       priority: 10,
       context_window: 8192,
       tier: 'balanced',
@@ -1040,6 +1336,8 @@ async function main() {
       STUDIO_AUTH_MODE: 'local-dev',
       STUDIO_ENABLE_LOCAL_DEV_AUTH: '1',
       STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1',
+      NEXT_PUBLIC_ALLOW_SANDBOXED_HTML_INTERACTION: '1',
+      ...(officeEngineReady ? { VERONICA_OFFICE_PUBLIC_ORIGIN: officePublicOrigin } : {}),
     },
     stdio: 'inherit',
   });

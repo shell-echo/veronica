@@ -3,8 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
-  CheckCircle2,
   ExternalLink,
   Lock,
   Save,
@@ -126,11 +124,9 @@ export function CapabilityDetailDialog({
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [skillNote, setSkillNote] = useState('');
 
   useEffect(() => {
-    setFeedback(null);
     setBusy(null);
     if (selected?.kind === 'ui_skill') {
       setSkillNote(loadSkillCustomNote(tenantId, principalId, selected.item.id));
@@ -144,7 +140,6 @@ export function CapabilityDetailDialog({
   const runModuleAction = async (moduleId: string, action: 'admit' | 'deprecate' | 'revoke') => {
     if (!csrfToken || !canManageModules) return;
     setBusy(action);
-    setFeedback(null);
     const res = await apiJson(`/api/tenant/modules/${encodeURIComponent(moduleId)}/${action}`, {
       method: 'POST',
       csrfToken,
@@ -153,12 +148,10 @@ export function CapabilityDetailDialog({
     setBusy(null);
     if (!res.ok) {
       const text = `${action} failed (${res.status}): ${res.error ?? ''}`;
-      setFeedback({ ok: false, text });
       toast.error(text);
       return;
     }
     const doneText = t('capabilities.detail.actionDone', { action });
-    setFeedback({ ok: true, text: doneText });
     toast.success(doneText);
     await onMutated();
   };
@@ -166,7 +159,6 @@ export function CapabilityDetailDialog({
   const runSandboxProbe = async (connectionId: string) => {
     if (!csrfToken || !canManageSandboxes) return;
     setBusy('probe');
-    setFeedback(null);
     const res = await apiJson<{ ctk_report?: { all_required_passed?: boolean; error?: string } }>(
       `/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/probe`,
       { method: 'POST', csrfToken, body: { apply_ctk_evidence: true } },
@@ -174,17 +166,14 @@ export function CapabilityDetailDialog({
     setBusy(null);
     if (!res.ok) {
       const text = `${t('capabilities.sandboxes.probeFailed')} (${res.status}): ${res.error ?? ''}`;
-      setFeedback({ ok: false, text });
       toast.error(text);
       return;
     }
     if (res.data.ctk_report?.all_required_passed) {
       const text = t('capabilities.sandboxes.probePassed', { id: connectionId });
-      setFeedback({ ok: true, text });
       toast.success(text);
     } else {
       const text = `${t('capabilities.sandboxes.probeIncomplete', { id: connectionId })}: ${res.data.ctk_report?.error ?? ''}`;
-      setFeedback({ ok: false, text });
       toast.warning(text);
     }
     await onMutated();
@@ -193,7 +182,6 @@ export function CapabilityDetailDialog({
   const runSandboxState = async (connectionId: string, state: string, expectedVersion: number) => {
     if (!csrfToken || !canManageSandboxes) return;
     setBusy(state);
-    setFeedback(null);
     const res = await apiJson(`/api/tenant/sandbox/connections/${encodeURIComponent(connectionId)}/state`, {
       method: 'POST',
       csrfToken,
@@ -202,12 +190,10 @@ export function CapabilityDetailDialog({
     setBusy(null);
     if (!res.ok) {
       const text = `${t('capabilities.sandboxes.stateFailed')} (${res.status}): ${res.error ?? ''}`;
-      setFeedback({ ok: false, text });
       toast.error(text);
       return;
     }
     const text = t('capabilities.sandboxes.stateUpdated', { id: connectionId, state });
-    setFeedback({ ok: true, text });
     toast.success(text);
     await onMutated();
   };
@@ -216,7 +202,6 @@ export function CapabilityDetailDialog({
     if (selected.kind !== 'ui_skill') return;
     saveSkillCustomNote(tenantId, principalId, selected.item.id, skillNote);
     const text = t('capabilities.detail.skillNoteSaved');
-    setFeedback({ ok: true, text });
     toast.success(text);
   };
 
@@ -276,19 +261,6 @@ export function CapabilityDetailDialog({
           </DialogTitle>
           <DialogDescription className="font-mono text-xs">{subtitle}</DialogDescription>
         </DialogHeader>
-
-        {feedback && (
-          <div
-            className={
-              feedback.ok
-                ? 'flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300'
-                : 'flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
-            }
-          >
-            {feedback.ok ? <CheckCircle2 className="size-3.5 shrink-0" /> : <AlertCircle className="size-3.5 shrink-0" />}
-            <span>{feedback.text}</span>
-          </div>
-        )}
 
         {/* 1. B08 / MCP Tool */}
         {selected.kind === 'tool' && (

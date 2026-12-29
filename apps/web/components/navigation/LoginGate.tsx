@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
   KeyRound,
   Languages,
@@ -16,9 +15,9 @@ import studioConfig from '@/studio.config';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { toast } from '@/lib/toast';
 import type { MessageKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,18 +40,16 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tenantId, setTenantId] = useState('acme');
   const [principalId, setPrincipalId] = useState('alice');
-  const [error, setError] = useState<string | null>(null);
 
   const loginWithPersona = async (personaId: string) => {
     setBusyId(personaId);
-    setError(null);
     const res = await apiJson('/api/auth/login', {
       method: 'POST',
       body: { personaId },
     });
     setBusyId(null);
     if (!res.ok) {
-      setError(res.error ?? t('login.authFailed'));
+      toast.error(t('login.authFailed'), { description: res.error ?? undefined });
       return;
     }
     await onAuthenticated();
@@ -61,14 +58,13 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
   const loginCustom = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyId('custom');
-    setError(null);
     const res = await apiJson('/api/auth/login', {
       method: 'POST',
       body: { tenantId, principalId },
     });
     setBusyId(null);
     if (!res.ok) {
-      setError(res.error ?? t('login.authFailed'));
+      toast.error(t('login.authFailed'), { description: res.error ?? undefined });
       return;
     }
     await onAuthenticated();
@@ -145,14 +141,6 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                     : t('login.oidcDescription')}
                 </p>
               </div>
-
-              {error && (
-                <Alert variant="destructive" className="mb-5">
-                  <AlertCircle className="size-4" />
-                  <AlertTitle>{t('login.authFailed')}</AlertTitle>
-                  <AlertDescription className="font-mono text-xs">{error}</AlertDescription>
-                </Alert>
-              )}
 
               {sessionInfo.authProvider.isDevelopmentMode ? (
                 <div className="space-y-5">

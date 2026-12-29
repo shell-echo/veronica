@@ -2,9 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Archive,
-  CheckCircle2,
   History,
   PauseCircle,
   Rocket,
@@ -34,7 +32,6 @@ import {
   type TenantSkillSpec,
 } from '@/lib/capabilities/runtimeCatalog';
 import { DeclarativeExtensionRenderer } from '@/components/workspace/DeclarativeExtensionRenderer';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -98,8 +95,9 @@ export function TenantCapabilityEditorDialog({
   const [dialogTab, setDialogTab] = useState<'editor' | 'revisions'>('editor');
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [loadedScopeKey, setLoadedScopeKey] = useState<string | null>(null);
   const loadSeqRef = useRef(0);
@@ -215,7 +213,6 @@ export function TenantCapabilityEditorDialog({
     setDialogTab('editor');
     setConfirmArchive(false);
     setError(null);
-    setNotice(null);
     setChangeNote('');
     if (kind === 'skill') {
       setRidInput('');
@@ -316,7 +313,6 @@ export function TenantCapabilityEditorDialog({
     }
     if (resourceId) {
       setDialogTab('editor');
-      setNotice(null);
       void loadExisting(resourceId, expectedScopeKey);
     } else {
       resetForCreate();
@@ -468,7 +464,6 @@ export function TenantCapabilityEditorDialog({
     const targetScopeKey = `${tenantId}:${kind}:${rid}`;
     setBusy(true);
     setError(null);
-    setNotice(null);
     const expGen = definition?.generation ?? 0;
     const draftRes = await apiJson<{ definition: CapabilityDefinitionDoc; revision: CapabilityRevisionDoc }>(
       `/api/tenant/capabilities/definitions/${encodeURIComponent(kind)}/${encodeURIComponent(rid)}/draft`,
@@ -516,7 +511,6 @@ export function TenantCapabilityEditorDialog({
         return;
       }
       const msg = t('capabilities.editor.publishedNotice', { rev: pubRes.data.revision.revision_id });
-      setNotice(msg);
       toast.success(msg);
       setChangeNote('');
       await loadExisting(rid, targetScopeKey);
@@ -525,7 +519,6 @@ export function TenantCapabilityEditorDialog({
     }
     setBusy(false);
     const draftMsg = t('capabilities.editor.draftSavedNotice', { rev: draftRes.data.revision.revision_id });
-    setNotice(draftMsg);
     toast.success(draftMsg);
     setChangeNote('');
     await loadExisting(rid, targetScopeKey);
@@ -538,7 +531,6 @@ export function TenantCapabilityEditorDialog({
     const rid = definition.resource_id;
     setBusy(true);
     setError(null);
-    setNotice(null);
     const res = await apiJson<{ definition: CapabilityDefinitionDoc; revision: CapabilityRevisionDoc }>(
       `/api/tenant/capabilities/definitions/${encodeURIComponent(kind)}/${encodeURIComponent(rid)}/publish`,
       {
@@ -561,7 +553,6 @@ export function TenantCapabilityEditorDialog({
       return;
     }
     const msg = t('capabilities.editor.publishedNotice', { rev: revId });
-    setNotice(msg);
     toast.success(msg);
     await loadExisting(rid, expectedScopeKey);
     await onChanged();
@@ -573,7 +564,6 @@ export function TenantCapabilityEditorDialog({
     const rid = definition.resource_id;
     setBusy(true);
     setError(null);
-    setNotice(null);
     const res = await apiJson<{ definition: CapabilityDefinitionDoc }>(
       `/api/tenant/capabilities/definitions/${encodeURIComponent(kind)}/${encodeURIComponent(rid)}/disable`,
       {
@@ -592,7 +582,6 @@ export function TenantCapabilityEditorDialog({
       return;
     }
     const msg = t('capabilities.editor.disabledNotice');
-    setNotice(msg);
     toast.success(msg);
     await loadExisting(rid, expectedScopeKey);
     await onChanged();
@@ -604,7 +593,6 @@ export function TenantCapabilityEditorDialog({
     const rid = definition.resource_id;
     setBusy(true);
     setError(null);
-    setNotice(null);
     const res = await apiJson<{ definition: CapabilityDefinitionDoc }>(
       `/api/tenant/capabilities/definitions/${encodeURIComponent(kind)}/${encodeURIComponent(rid)}/archive`,
       {
@@ -786,19 +774,6 @@ export function TenantCapabilityEditorDialog({
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="size-4" />
-              <AlertDescription className="text-xs">{error}</AlertDescription>
-            </Alert>
-          )}
-          {notice && (
-            <Alert className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-xs">{notice}</AlertDescription>
-            </Alert>
-          )}
-
           {loading ? (
             <div className="py-12 text-center text-xs text-muted-foreground">{t('common.loading')}</div>
           ) : dialogTab === 'revisions' && definition ? (

@@ -41,6 +41,8 @@ services:
       VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
       VERONICA_SHARED_PREVIEW_DIR: /var/lib/veronica/shared_preview
       VERONICA_WOPI_HOST_BASE_URL: ${VERONICA_WOPI_HOST_BASE_URL:-http://veronica-control:8080}
+      STUDIO_SITE_ORIGIN: ${STUDIO_SITE_ORIGIN:-https://studio.veronica.test:30443}
+      VERONICA_OFFICE_POSTMESSAGE_ORIGIN: ${VERONICA_OFFICE_POSTMESSAGE_ORIGIN:-${STUDIO_SITE_ORIGIN:-https://studio.veronica.test:30443}}
     volumes:
       - preview_isolated_data:/var/lib/veronica
     ports:
@@ -154,16 +156,36 @@ services:
 
   # Boundary 4 (Optional Profile): Collabora Online (MPL-2.0) via Standard MS-WOPI
   collabora-online:
-    image: collabora/code:latest
+    image: ${COLLABORA_IMAGE:-collabora/code:24.04.13.3.1}
     profiles: ["collabora"]
     networks:
       - office_engine_net
     environment:
       aliasgroup1: ${COLLABORA_WOPI_ALLOWLIST:-http://veronica-control:8080,http://host.docker.internal:8080}
-      extra_params: "--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:-http://localhost:3000}"
+      extra_params: "--o:ssl.enable=false --o:ssl.termination=${COLLABORA_SSL_TERMINATION:-false} --o:home_mode.enable=${COLLABORA_HOME_MODE:-true} --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:-https://studio.veronica.test:30443} http://localhost:3000 http://127.0.0.1:3000 --o:ver_suffix=${COLLABORA_THEME_SUFFIX:-vrn2dbd6d5f}"
       DONT_GEN_SSL_CERT: "1"
+      NO_PROXY: "localhost,127.0.0.1,host.docker.internal,veronica-control,collabora-online"
+      no_proxy: "localhost,127.0.0.1,host.docker.internal,veronica-control,collabora-online"
+    volumes:
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/branding-desktop.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-desktop.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-tablet.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-mobile.css:ro
+      - ../office/veronica-collabora-branding.js:/usr/share/coolwsd/browser/dist/branding.js:ro
+      - ../office/veronica-collabora-branding.js:/usr/share/coolwsd/browser/dist/veronica/branding.js:ro
+      - ../office/veronica-collabora-fonts.conf:/etc/fonts/local.conf:ro
+      - ../office/dark-icons/lc_convertformulatovalue.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_convertformulatovalue.svg:ro
+      - ../office/dark-icons/lc_notesmode.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_notesmode.svg:ro
+      - ../office/dark-icons/lc_presenterconsole.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_presenterconsole.svg:ro
     ports:
       - "127.0.0.1:9980:9980"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9980/hosting/discovery >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
     cap_drop:
       - ALL
     cap_add:
@@ -177,7 +199,7 @@ services:
 
   # Boundary 4 (Optional Profile): ONLYOFFICE Docs with HS256 JWT Verification
   onlyoffice-docs:
-    image: onlyoffice/documentserver:latest
+    image: ${ONLYOFFICE_IMAGE:-onlyoffice/documentserver:8.3.3}
     profiles: ["onlyoffice"]
     networks:
       - office_engine_net
@@ -188,8 +210,16 @@ services:
       JWT_HEADER: Authorization
       JWT_IN_BODY: "true"
       USE_UNAUTHORIZED_STORAGE: "false"
+      NO_PROXY: "localhost,127.0.0.1,host.docker.internal,veronica-control,onlyoffice-docs"
+      no_proxy: "localhost,127.0.0.1,host.docker.internal,veronica-control,onlyoffice-docs"
     ports:
       - "127.0.0.1:9981:80"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:80/healthcheck >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
     mem_limit: 2048m
 
 networks:

@@ -287,3 +287,32 @@ export function buildSandboxedPreviewDoc(content: string): string {
   }
   return prefix + content.replace(/^\s*<!doctype html\s*>/i, '');
 }
+
+const INTERACTIVE_SANDBOX_POLICY =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; media-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'";
+
+const SAFE_STORAGE_SHIM =
+  '<script>(function(){function makeStore(){var m=Object.create(null);return{get length(){return Object.keys(m).length;},key:function(i){var k=Object.keys(m);return i>=0&&i<k.length?k[i]:null;},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},setItem:function(k,v){m[String(k)]=String(v);},removeItem:function(k){delete m[String(k)];},clear:function(){m=Object.create(null);}};}["localStorage","sessionStorage"].forEach(function(n){try{var t=window[n];t.getItem("__v__");}catch(_e){try{Object.defineProperty(window,n,{value:makeStore(),configurable:true});}catch(_e2){}}});})();</script>';
+
+/**
+ * Build a self-contained HTML document for an opaque-origin `<iframe sandbox="allow-scripts">`
+ * preview (NO `allow-same-origin`, zero network via `connect-src 'none'`, zero parent access).
+ * Strips `<base>` / competing CSP meta tags and installs a memory fallback for Web Storage so
+ * interactive apps & animated decks run smoothly without SecurityError.
+ */
+export function buildInteractiveSandboxedHtmlDoc(content: string): string {
+  const withoutDoctype = (content || '').replace(/^\s*<!doctype html\s*>/i, '');
+  const stripped = withoutDoctype
+    .replace(/<base\b[^>]*>/gi, '')
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, '');
+  const guardHead =
+    `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${INTERACTIVE_SANDBOX_POLICY}">` +
+    SAFE_STORAGE_SHIM;
+  if (/<head\b[^>]*>/i.test(stripped)) {
+    return '<!doctype html>' + stripped.replace(/<head\b[^>]*>/i, (m) => m + guardHead);
+  }
+  if (/<html\b[^>]*>/i.test(stripped)) {
+    return '<!doctype html>' + stripped.replace(/<html\b[^>]*>/i, (m) => m + `<head>${guardHead}</head>`);
+  }
+  return `<!doctype html><html><head>${guardHead}</head><body>${stripped}</body></html>`;
+}

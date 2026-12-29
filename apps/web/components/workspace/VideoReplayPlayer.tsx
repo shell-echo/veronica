@@ -34,6 +34,7 @@ import {
   type ScrubberTaskNotch,
 } from './ReplayScrubberBar';
 import type { TaskTimelineMarker } from '@/lib/workspace/turnScope';
+import { useActiveItemAutoScroll } from '@/lib/workspace/useStickyScroll';
 
 export interface ReplayVideoSegment {
   kind: 'video';
@@ -123,7 +124,7 @@ export interface VideoReplayPlayerProps {
   autoPlay?: boolean;
   /** Inherit the selected replay speed from the outer scrubber bar. */
   initialSpeed?: ReplaySpeed;
-  /** Omit the internal top bar when the parent renders a unified single-row Manus-style status header. */
+  /** Omit the internal top bar when the parent renders a unified single-row status header. */
   hideHeader?: boolean;
   /** Report current chapter title, surface, and clock to the parent header. */
   onHeaderMetaChange?: (meta: VideoReplayHeaderMeta) => void;
@@ -266,6 +267,11 @@ export function VideoReplayPlayer({
     () => findActiveChapter(manifest.chapters, positionMs),
     [manifest.chapters, positionMs],
   );
+  const chaptersListRef = useActiveItemAutoScroll<HTMLDivElement>({
+    open: showChapters,
+    activeKey: activeChapter ? `${activeChapter.event_id}:${activeChapter.offset_ms}` : null,
+    activeSelector: '[data-active-chapter="true"]',
+  });
 
   const activeChapterSurface: ActivitySurface = activeChapter ? resolveChapterSurface(activeChapter) : 'browser';
   const activeChapterTitle = activeChapter
@@ -761,7 +767,12 @@ export function VideoReplayPlayer({
 
       {/* Expandable Chapter List */}
       {showChapters && manifest.chapters.length > 0 && (
-        <div className="max-h-44 shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-900/95 p-1.5">
+        <div
+          ref={chaptersListRef}
+          tabIndex={-1}
+          data-testid="video-replay-chapters-list"
+          className="max-h-44 shrink-0 overflow-y-auto overscroll-contain border-t border-zinc-800 bg-zinc-900/95 p-1.5 outline-none"
+        >
           {manifest.chapters.map((ch) => {
             const isActive = activeChapter?.event_id === ch.event_id;
             const chSurface = resolveChapterSurface(ch);
@@ -770,6 +781,7 @@ export function VideoReplayPlayer({
               <button
                 key={`${ch.event_id}-${ch.offset_ms}`}
                 type="button"
+                data-active-chapter={isActive ? 'true' : undefined}
                 onClick={() => {
                   seekToGlobalMs(isOverlaySurface(chSurface) ? ch.offset_ms : Math.max(0, ch.offset_ms - 200));
                   setShowChapters(false);

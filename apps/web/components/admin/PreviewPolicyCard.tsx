@@ -2,8 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
   Eye,
   FileSpreadsheet,
   PlugZap,
@@ -17,7 +15,6 @@ import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -99,8 +96,9 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
   const [saving, setSaving] = useState(false);
   const activeScopeRef = useRef<string>(selectedAppId);
   activeScopeRef.current = selectedAppId;
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [probingEngine, setProbingEngine] = useState(false);
   const [probeResult, setProbeResult] = useState<{ ok: boolean; detail: string } | null>(null);
   const reqSeqRef = useRef(0);
@@ -145,7 +143,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
   }, [loadApps]);
 
   useEffect(() => {
-    setNotice(null);
     setReason('');
     setSaving(false);
     void loadPolicy(selectedAppId);
@@ -175,7 +172,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
         },
       };
     });
-    setNotice(null);
   };
 
   const updateOfficeEngine = (patch: Partial<OfficeEngineConfigData>) => {
@@ -191,7 +187,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
       };
     });
     setProbeResult(null);
-    setNotice(null);
   };
 
   const handleProbeEngine = async () => {
@@ -232,7 +227,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
         },
       };
     });
-    setNotice(null);
   };
 
   const handleSave = async () => {
@@ -242,7 +236,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
     if ((serverData.app_id ?? '') !== submitScope) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const body: Record<string, unknown> = {
       expected_version: serverData?.scope_version ?? 0,
       policy: draft,
@@ -283,7 +276,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
     if (serverData && (serverData.app_id ?? '') !== submitScope) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const res = await apiJson<PreviewPolicyResponse>('/api/tenant/preview/policy', {
       method: 'PUT',
       csrfToken: csrf,
@@ -372,19 +364,6 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive" className="py-2">
-            <AlertCircle className="size-3.5" />
-            <AlertDescription className="text-xs">{error}</AlertDescription>
-          </Alert>
-        )}
-        {notice && (
-          <Alert className="border-emerald-500/30 bg-emerald-500/10 py-2 text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-3.5" />
-            <AlertDescription className="text-xs">{notice}</AlertDescription>
-          </Alert>
-        )}
-
         {draft && (
           <>
             {/* Budgets & High-Risk Governance Toggles */}
@@ -499,9 +478,9 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
                   <div className="min-w-0">
-                    <div className="text-[11.5px] font-medium">{zh ? '允许对外分享' : 'Allow External Share'}</div>
+                    <div className="text-[11.5px] font-medium">{zh ? '允许创建分享' : 'Allow Document Sharing'}</div>
                     <div className="text-[10px] text-muted-foreground">
-                      {zh ? '开启租户内/受邀人分享' : 'Enable tenant & invited shares'}
+                      {zh ? '总开关：开启租户内成员与受邀人分享' : 'Master toggle for tenant & invited shares'}
                     </div>
                   </div>
                   <Switch
@@ -523,9 +502,9 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
 
                 <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
                   <div className="min-w-0">
-                    <div className="text-[11.5px] font-medium">{zh ? '允许公开链接' : 'Allow Public Links'}</div>
+                    <div className="text-[11.5px] font-medium">{zh ? '允许外部只读链接' : 'Allow External Read-Only Links'}</div>
                     <div className="text-[10px] text-muted-foreground">
-                      {zh ? '匿名持高熵链接只读预览' : 'Anonymous read-only high-entropy link'}
+                      {zh ? '受控高熵链接只读预览（受动态水印保护）' : 'Governed high-entropy read-only link with dynamic watermark'}
                     </div>
                   </div>
                   <Switch
@@ -916,9 +895,13 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
 
                 <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
                   <div className="min-w-0">
-                    <div className="text-[11.5px] font-medium">{zh ? '允许 Office 引擎在线编辑' : 'Allow Office Online Edit'}</div>
+                    <div className="text-[11.5px] font-medium">
+                      {zh ? '允许外部 Office 引擎在线编辑' : 'Allow External Office Engine Edit'}
+                    </div>
                     <div className="text-[10px] text-muted-foreground">
-                      {zh ? '受 WOPI Lock + CAS + BP03R3 保护（交付物不可原地改）' : 'WOPI Lock + CAS + BP03R3 (delivery immutable)'}
+                      {zh
+                        ? '用于 Collabora / ONLYOFFICE 会话编辑（受 WOPI Lock + CAS 保护）；内置原生 DOCX/PPTX/XLSX 编辑由下方格式表独立控制'
+                        : 'Enables Collabora / ONLYOFFICE edit sessions (WOPI Lock + CAS); native DOCX/PPTX/XLSX editing is controlled per format below'}
                     </div>
                   </div>
                   <Switch
@@ -959,11 +942,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                   {PREVIEW_FORMATS.map((fmt) => {
                     const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
                     const isWritableOfficeFmt = WRITABLE_OFFICE_FORMAT_SET.has(fmt);
-                    const supportsEdit =
-                      EDITABLE_FORMATS.has(fmt) ||
-                      (isWritableOfficeFmt &&
-                        Boolean(officeEngine.allow_office_edit) &&
-                        officeEngine.provider !== 'wps_weboffice');
+                    const supportsEdit = EDITABLE_FORMATS.has(fmt) || isWritableOfficeFmt;
                     return (
                       <tr key={fmt} className="hover:bg-muted/25">
                         <td className="px-3 py-1.5 font-mono text-[11px] font-medium uppercase">{fmt}</td>

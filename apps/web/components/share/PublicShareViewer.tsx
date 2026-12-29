@@ -28,6 +28,7 @@ import {
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import type { PublicShareView } from '@/lib/preview/shareContract';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 function formatByteSize(bytes: number): string {
@@ -63,7 +64,6 @@ export function PublicShareViewer({ token }: { token: string }) {
 
   const [passcode, setPasscode] = useState('');
   const [unlocking, setUnlocking] = useState(false);
-  const [unlockError, setUnlockError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'items' | 'transcript'>('items');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -123,16 +123,15 @@ export function PublicShareViewer({ token }: { token: string }) {
     e.preventDefault();
     if (!passcode.trim() || unlocking) return;
     setUnlocking(true);
-    setUnlockError(null);
     const res = await unlockPublicShare(token, passcode.trim());
     setUnlocking(false);
     if (!res.ok) {
       if (res.status === 429) {
-        setUnlockError(
+        toast.error(
           zh ? '密码错误次数过多，分享已临时锁定，请稍后再试。' : 'Too many failed passcode attempts. Please try again later.',
         );
       } else {
-        setUnlockError(zh ? '访问密码不正确，请重试。' : 'Incorrect passcode. Please try again.');
+        toast.error(zh ? '访问密码不正确，请重试。' : 'Incorrect passcode. Please try again.');
       }
       return;
     }
@@ -236,12 +235,6 @@ export function PublicShareViewer({ token }: { token: string }) {
               </p>
             </div>
           </div>
-
-          {unlockError && (
-            <Alert variant="destructive" className="py-2">
-              <AlertDescription className="text-xs">{unlockError}</AlertDescription>
-            </Alert>
-          )}
 
           <div className="space-y-2">
             <Input

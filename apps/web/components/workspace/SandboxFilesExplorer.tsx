@@ -103,6 +103,7 @@ export function SandboxFilesExplorer({
 
   const [treeOpen, setTreeOpen] = useState(true);
   const [treeWidth, setTreeWidth] = useState(216);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [dirEntries, setDirEntries] = useState<Record<string, SandboxTreeEntry[]>>({});
   const [loadingDirs, setLoadingDirs] = useState<Record<string, boolean>>({});
   const [expandedDirs, setExpandedDirs] = useState<Record<string, boolean>>(() => {
@@ -121,6 +122,39 @@ export function SandboxFilesExplorer({
   const reqSeqRef = useRef(0);
   const draggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const prevPreviewPathRef = useRef<string | null>(null);
+
+  // Measure explorer pane width so narrow layouts (e.g. 1280px split pane) never crush HTML/Office preview iframes
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setContainerWidth(w);
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Auto-collapse directory tree when opening a file preview in narrow pane widths (< 640px).
+  // Wait until a positive container width is measured so hidden/initial-mount opens still collapse reliably.
+  useEffect(() => {
+    const nextPath = filePreview?.path ?? null;
+    if (!nextPath) {
+      prevPreviewPathRef.current = null;
+      return;
+    }
+    if (nextPath === prevPreviewPathRef.current) return;
+    const liveW = containerWidth || Math.round(containerRef.current?.getBoundingClientRect().width ?? 0);
+    if (liveW <= 0) return;
+    prevPreviewPathRef.current = nextPath;
+    if (liveW < 640) {
+      setTreeOpen(false);
+    }
+  }, [filePreview?.path, containerWidth]);
 
   const fetchDir = useCallback(
     async (dirPath: string, opts?: { silent?: boolean }) => {
@@ -196,7 +230,10 @@ export function SandboxFilesExplorer({
       acc = `${acc}/${parts[i]}`;
       ancestors.push(acc);
     }
-    setTreeOpen(true);
+    const liveW = containerWidth || Math.round(containerRef.current?.getBoundingClientRect().width ?? 0);
+    if (!liveW || liveW >= 640) {
+      setTreeOpen(true);
+    }
     setExpandedDirs((prev) => {
       const next = { ...prev };
       for (const dir of ancestors) next[dir] = true;
@@ -247,18 +284,6 @@ export function SandboxFilesExplorer({
 
   const anyLoading = Object.keys(loadingDirs).length > 0;
   const readingFilePath = busyAction?.startsWith('read:') ? busyAction.slice('read:'.length) : null;
-
-  const breadcrumbSegments = useMemo(() => {
-    if (!filePreview?.path) return [];
-    const matchedRoot = roots.find(
-      (r) => filePreview.path === r.path || filePreview.path.startsWith(`${r.path}/`),
-    );
-    if (!matchedRoot) {
-      return filePreview.path.split('/').filter(Boolean);
-    }
-    const rest = filePreview.path.slice(matchedRoot.path.length).replace(/^\/+/, '');
-    return [matchedRoot.label.replace(/^\//, ''), ...rest.split('/').filter(Boolean)];
-  }, [filePreview?.path, roots]);
 
   const renderTreeChildren = (dirPath: string, depth: number): React.ReactNode => {
     const entries = dirEntries[dirPath];
@@ -370,6 +395,40 @@ export function SandboxFilesExplorer({
     );
   }
 
+  const effectiveTreeWidth =
+    containerWidth > 0 && containerWidth < 640
+      ? Math.min(treeWidth, Math.max(140, Math.floor(containerWidth * 0.42)))
+      : treeWidth;
+
+  const explorerLeadingSlot = filePreview ? (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="h-6 shrink-0 gap-1 px-1.5 text-[11px] font-medium text-foreground hover:bg-accent sm:hidden"
+        onClick={() => {
+          setTreeOpen(true);
+          onClosePreview();
+        }}
+      >
+        <ArrowLeft className="size-3.5" />
+        <span>{isZh ? '文件' : 'Files'}</span>
+      </Button>
+      <Button
+        type="button"
+        variant={treeOpen ? 'secondary' : 'ghost'}
+        size="icon-sm"
+        className="hidden size-6 shrink-0 text-muted-foreground hover:text-foreground sm:inline-flex"
+        title={treeOpen ? (isZh ? '收起目录树' : 'Hide explorer') : (isZh ? '展开目录树' : 'Show explorer')}
+        aria-label={treeOpen ? (isZh ? '收起目录树' : 'Hide explorer') : (isZh ? '展开目录树' : 'Show explorer')}
+        onClick={() => setTreeOpen((v) => !v)}
+      >
+        <PanelLeft className="size-3.5" />
+      </Button>
+    </div>
+  ) : null;
+
   return (
     <div
       ref={containerRef}
@@ -390,7 +449,7 @@ export function SandboxFilesExplorer({
       {(treeOpen || (!filePreview && !readingFilePath)) && (
         <>
           <aside
-            style={{ '--tree-w': `${treeWidth}px` } as React.CSSProperties}
+            style={{ '--tree-w': `${effectiveTreeWidth}px` } as React.CSSProperties}
             aria-label={isZh ? '文件目录树' : 'File Explorer'}
             className={cn(
               'min-h-0 shrink-0 flex-col border-border/60 bg-muted/20 sm:w-[var(--tree-w)] sm:border-r',
@@ -507,7 +566,7 @@ export function SandboxFilesExplorer({
         </>
       )}
 
-      {/* Right VS Code Editor / Content Preview Pane */}
+      {/* Right Editor / Content Preview Pane (2-layer header: Panel Tabs -> Single PreviewHost Action Bar) */}
       <div
         className={cn(
           'min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card',
@@ -515,64 +574,21 @@ export function SandboxFilesExplorer({
         )}
       >
         {filePreview ? (
-          <>
-            {/* Slim Breadcrumb Strip */}
-            <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border/50 bg-muted/15 px-2 text-[10.5px] text-muted-foreground sm:h-7 sm:gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="h-6 shrink-0 gap-1 px-1.5 text-[11px] font-medium text-foreground hover:bg-accent sm:hidden"
-                onClick={() => {
-                  setTreeOpen(true);
-                  onClosePreview();
-                }}
-              >
-                <ArrowLeft className="size-3.5" />
-                <span>{isZh ? '文件列表' : 'Files'}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="hidden size-5 shrink-0 text-muted-foreground hover:text-foreground sm:inline-flex"
-                title={treeOpen ? (isZh ? '收起目录树' : 'Hide explorer') : (isZh ? '展开目录树' : 'Show explorer')}
-                onClick={() => setTreeOpen((v) => !v)}
-              >
-                <PanelLeft className="size-3" />
-              </Button>
-              <div className="flex min-w-0 items-center gap-1 overflow-hidden font-mono">
-                {breadcrumbSegments.map((seg, idx) => (
-                  <React.Fragment key={`${seg}-${idx}`}>
-                    {idx > 0 && <ChevronRight className="size-2.5 shrink-0 opacity-50" />}
-                    <span
-                      className={cn(
-                        'truncate',
-                        idx === breadcrumbSegments.length - 1 ? 'font-medium text-foreground' : 'text-muted-foreground',
-                      )}
-                    >
-                      {seg}
-                    </span>
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
-            <FilePreviewPane
-              file={filePreview}
-              sessionId={sessionId}
-              tenantId={tenantId}
-              csrfToken={csrfToken}
-              canEdit={Boolean(isConnected && sessionId && !isErased && canEdit)}
-              onSaveContent={onSaveFile}
-              onDownload={onDownloadFile}
-              onClose={() => {
-                onClosePreview();
-              }}
-              formatBytes={formatBytes}
-              borderless
-            />
-          </>
+          <FilePreviewPane
+            file={filePreview}
+            sessionId={sessionId}
+            tenantId={tenantId}
+            csrfToken={csrfToken}
+            canEdit={Boolean(isConnected && sessionId && !isErased && canEdit)}
+            onSaveContent={onSaveFile}
+            onDownload={onDownloadFile}
+            onClose={() => {
+              onClosePreview();
+            }}
+            formatBytes={formatBytes}
+            borderless
+            leadingSlot={explorerLeadingSlot}
+          />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {!treeOpen && (

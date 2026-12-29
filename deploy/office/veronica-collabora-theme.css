@@ -1,0 +1,674 @@
+/*
+ * Veronica Studio — Native Minimalist Theme Override for Collabora Online (24.04+)
+ * Mounted read-only at /usr/share/coolwsd/browser/dist/veronica/branding*.css
+ * (plus fallback /branding-desktop.css) and paired with:
+ * - `theme=veronica` + `--o:ver_suffix=vrn<hash>` cache-busting
+ * - WOPI `ui_defaults` (`UITheme=dark|light;SavedUIState=false`)
+ * - `veronica-collabora-branding.js` (keeps dark zinc chrome + true WYSIWYG white paper)
+ */
+
+/* --------------------------------------------------------------------------
+ * 1. Unified Neutral Zinc Token System (Aligned 1:1 with office_engine_boundary.py)
+ * -------------------------------------------------------------------------- */
+:root,
+html:not([data-theme="dark"]) {
+  --veronica-accent-rgb: 24, 24, 27;
+  --doc-type: 24, 24, 27;
+  --blue1-txt-primary-color: 24, 24, 27;
+  --green0-txt-primary-color: 24, 24, 27;
+  --orange1-txt-primary-color: 24, 24, 27;
+  --yellow0-txt-primary-color: 24, 24, 27;
+  --co-primary-elment-rgb: 24, 24, 27;
+
+  --co-body-bg: #ffffff;
+  --co-color-main-text: #09090b;
+  --co-color-background-dark: #fafafa;
+  --co-color-background-light: #ffffff;
+  --co-color-background-hover: #f4f4f5;
+  --co-color-border-dark: #e4e4e7;
+  --co-color-bg-nb-tab: #e4e4e7;
+  --co-color-text-nb-tab: #09090b;
+  --co-primary-element: #18181b;
+  --co-primary-text: #ffffff;
+
+  --color-main-background: #fafafa;
+  --color-background: #ffffff;
+  --color-background-document: #ffffff;
+  --color-background-normal: #ffffff;
+  --color-background-lighter: #ffffff;
+  --color-background-dark: #fafafa;
+  --color-background-darker: #e4e4e7;
+  --color-background-tabs-group: #f4f4f5;
+  --color-canvas: #f4f4f5;
+
+  --color-main-text: #09090b;
+  --color-text-dark: #18181b;
+  --color-text-darker: #09090b;
+  --color-text-lighter: #52525b;
+
+  --color-border: #e4e4e7;
+  --color-border-dark: #d4d4d8;
+  --color-border-darker: #a1a1aa;
+  --color-border-lighter: #f4f4f5;
+  --color-toolbar-border: #e4e4e7;
+  --color-btn-border: #e4e4e7;
+
+  --color-primary: #18181b;
+  --color-primary-dark: #09090b;
+  --color-primary-darker: #09090b;
+  --color-primary-lighter: #a1a1aa;
+  --color-primary-text: #ffffff;
+  --color-box-shadow: none;
+  --impress-color: #fafafa;
+  --writer-color: #fafafa;
+  --calc-color: #fafafa;
+  --draw-color: #fafafa;
+
+  /* Crisp >=3.1:1 Excel gridlines & unmistakable column/row header dividers */
+  --color-calc-header: #f4f4f5;
+  --color-calc-header-hover: #e4e4e7;
+  --color-calc-header-selected: #d4d4d8;
+  --color-text-calc-header-selected: #09090b;
+  --color-border-calc-header: #9ca3af;
+  --color-calc-grid: #8c929d;
+
+  --border-radius: 6px;
+  --border-radius-large: 10px;
+  --header-height: 36px;
+  --cool-font: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --jquery-ui-font: var(--cool-font);
+}
+
+html[data-theme="dark"] {
+  --veronica-accent-rgb: 244, 244, 245;
+  --doc-type: 244, 244, 245;
+  --blue1-txt-primary-color: 244, 244, 245;
+  --green0-txt-primary-color: 244, 244, 245;
+  --orange1-txt-primary-color: 244, 244, 245;
+  --yellow0-txt-primary-color: 244, 244, 245;
+  --co-primary-elment-rgb: 244, 244, 245;
+
+  --co-body-bg: #09090b;
+  --co-color-main-text: #f4f4f5;
+  --co-color-background-dark: #09090b;
+  --co-color-background-light: #141417;
+  --co-color-background-hover: #27272a;
+  --co-color-border-dark: #27272a;
+  --co-color-bg-nb-tab: #27272a;
+  --co-color-text-nb-tab: #fafafa;
+  --co-primary-element: #fafafa;
+  --co-primary-text: #09090b;
+
+  --color-main-background: #09090b;
+  --color-background: #09090b;
+  --color-background-document: #ffffff;
+  --color-background-normal: #141417;
+  --color-background-lighter: #141417;
+  --color-background-dark: #09090b;
+  --color-background-darker: #27272a;
+  --color-background-tabs-group: #141417;
+  --color-canvas: #09090b;
+
+  --color-main-text: #f4f4f5;
+  --color-text-dark: #e4e4e7;
+  --color-text-darker: #fafafa;
+  --color-text-lighter: #a1a1aa;
+
+  --color-border: #27272a;
+  --color-border-dark: #3f3f46;
+  --color-border-darker: #52525b;
+  --color-border-lighter: #18181b;
+  --color-toolbar-border: #27272a;
+  --color-btn-border: #27272a;
+
+  --color-primary: #fafafa;
+  --color-primary-dark: #ffffff;
+  --color-primary-darker: #ffffff;
+  --color-primary-lighter: #a1a1aa;
+  --color-primary-text: #09090b;
+  --color-box-shadow: none;
+  --impress-color: #141417;
+  --writer-color: #141417;
+  --calc-color: #141417;
+  --draw-color: #141417;
+
+  /* Sleek dark column/row headers framing crisp WYSIWYG spreadsheet grid */
+  --color-calc-header: #1c1c20;
+  --color-calc-header-hover: #27272a;
+  --color-calc-header-selected: #3f3f46;
+  --color-text-calc-header-selected: #ffffff;
+  --color-border-calc-header: #52525b;
+  --color-calc-grid: #8c929d;
+
+  --border-radius: 6px;
+  --border-radius-large: 10px;
+  --header-height: 36px;
+  --cool-font: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --jquery-ui-font: var(--cool-font);
+}
+
+/* Explicit paper-theme gridline parity:
+ * - Light WYSIWYG paper (`data-bg-theme="light"`): crisp #8c929d gridlines (>=3.1:1 on #ffffff)
+ * - Inverted dark paper (`data-bg-theme="dark"`): crisp #71717a gridlines (>=3.8:1 on #141417) */
+html[data-theme="dark"][data-bg-theme="light"] {
+  --color-background-document: #ffffff;
+  --color-calc-grid: #8c929d;
+}
+
+html[data-theme="dark"][data-bg-theme="dark"] {
+  --color-background-document: #141417;
+  --color-calc-grid: #71717a;
+}
+
+/* Strip per-app green/orange/blue accent colors without shadowing light/dark surface vars */
+[data-doctype="text"],
+[data-doctype="spreadsheet"],
+[data-doctype="presentation"],
+[data-doctype="drawing"] {
+  --doc-type: var(--veronica-accent-rgb);
+  --blue1-txt-primary-color: var(--veronica-accent-rgb);
+  --green0-txt-primary-color: var(--veronica-accent-rgb);
+  --orange1-txt-primary-color: var(--veronica-accent-rgb);
+  --yellow0-txt-primary-color: var(--veronica-accent-rgb);
+  --co-primary-elment-rgb: var(--veronica-accent-rgb);
+}
+
+/* Explicit root body ink & surface in BOTH themes (prevents browser rgb(0,0,0) bleed) */
+html:not([data-theme="dark"]),
+html:not([data-theme="dark"]) body {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+  font-family: var(--cool-font) !important;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background-color: #09090b !important;
+  color: #f4f4f5 !important;
+  font-family: var(--cool-font) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Hide Duplicate Third-Party Chrome (Owned by Veronica's Header Bar)
+ * -------------------------------------------------------------------------- */
+.document-logo,
+#document-header,
+#document-titlebar,
+.notebookbar-shortcuts-bar,
+#shortcutstoolbox,
+#closebuttonwrapper,
+#closebuttonwrapperseparator {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. VIEW MODE (Readonly): Pure Document Canvas
+ * -------------------------------------------------------------------------- */
+.main-nav.readonly,
+nav.main-nav.readonly,
+#main-menu.readonly {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+}
+
+body:has(.main-nav.readonly) #presentation-controls-wrapper {
+  display: none !important;
+}
+
+body:has(.main-nav.readonly) #tb_spreadsheet-toolbar_item_insertsheet,
+body:has(.main-nav.readonly) #insertsheet {
+  display: none !important;
+}
+
+/* Hide blinking text insertion caret in readonly Preview mode (Edit mode keeps full cursor) */
+html[data-veronica-readonly="true"] .leaflet-cursor-container,
+html[data-veronica-readonly="true"] .leaflet-cursor,
+html[data-veronica-readonly="true"] .blinking-cursor,
+html[data-veronica-readonly="true"] .leaflet-cursor-handler,
+body:has(.main-nav.readonly) .leaflet-cursor-container,
+body:has(.main-nav.readonly) .leaflet-cursor,
+body:has(.main-nav.readonly) .blinking-cursor,
+body:has(.main-nav.readonly) .leaflet-cursor-handler {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+html[data-veronica-readonly="true"] .leaflet-pane.leaflet-map-pane,
+html[data-veronica-readonly="true"] .leaflet-interactive {
+  cursor: default !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. EDIT MODE: Clean Veronica Top Tab Bar (Zero Green/Blue/Orange)
+ * -------------------------------------------------------------------------- */
+html:not([data-theme="dark"]) .main-nav:not(.readonly) {
+  background: #fafafa !important;
+  background-color: #fafafa !important;
+  color: #09090b !important;
+  border-bottom: 1px solid #e4e4e7 !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] .main-nav:not(.readonly) {
+  background: #09090b !important;
+  background-color: #09090b !important;
+  color: #f4f4f5 !important;
+  border-bottom: 1px solid #27272a !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  box-shadow: none !important;
+}
+
+/* Classic menu fallback */
+html:not([data-theme="dark"]) .lo-menu > li > a,
+html:not([data-theme="dark"]) .lo-menu > li > a.has-submenu {
+  color: #3f3f46 !important;
+  background-color: transparent !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+}
+
+html:not([data-theme="dark"]) .lo-menu > li > a:hover,
+html:not([data-theme="dark"]) .lo-menu > li > a:focus,
+html:not([data-theme="dark"]) .lo-menu > li > a.highlighted {
+  background-color: #f4f4f5 !important;
+  color: #09090b !important;
+  border-color: transparent !important;
+}
+
+html[data-theme="dark"] .lo-menu > li > a,
+html[data-theme="dark"] .lo-menu > li > a.has-submenu {
+  color: #d4d4d8 !important;
+  background-color: transparent !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+}
+
+html[data-theme="dark"] .lo-menu > li > a:hover,
+html[data-theme="dark"] .lo-menu > li > a:focus,
+html[data-theme="dark"] .lo-menu > li > a.highlighted {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+  border-color: transparent !important;
+}
+
+/* Notebookbar tabs styled as Veronica shadcn pills + keep utility icons flush-right */
+.main-nav.hasnotebookbar .notebookbar-tabs-container {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  gap: 2px !important;
+  height: 100% !important;
+  margin-inline-start: 0 !important;
+}
+
+.main-nav.hasnotebookbar .notebookbar-options-section {
+  margin-inline-start: auto !important;
+  flex: 0 0 auto !important;
+}
+
+.main-nav.hasnotebookbar .ui-tabs-root.notebookbar {
+  background: transparent !important;
+}
+
+html:not([data-theme="dark"]) .main-nav.hasnotebookbar button.ui-tab.notebookbar {
+  color: #52525b !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  height: 26px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+html:not([data-theme="dark"]) .main-nav.hasnotebookbar button.ui-tab.notebookbar:hover {
+  background-color: #f4f4f5 !important;
+  color: #09090b !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="dark"]) .main-nav.hasnotebookbar .ui-tab.selected.notebookbar,
+html:not([data-theme="dark"]) .main-nav.hasnotebookbar .ui-tab.selected.notebookbar:hover {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+  font-weight: 600 !important;
+  height: 26px !important;
+  margin: 0 !important;
+  border: 1px solid #e4e4e7 !important;
+  border-radius: 6px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+
+html[data-theme="dark"] .main-nav.hasnotebookbar button.ui-tab.notebookbar {
+  color: #a1a1aa !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  height: 26px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+html[data-theme="dark"] .main-nav.hasnotebookbar button.ui-tab.notebookbar:hover {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] .main-nav.hasnotebookbar .ui-tab.selected.notebookbar,
+html[data-theme="dark"] .main-nav.hasnotebookbar .ui-tab.selected.notebookbar:hover {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+  font-weight: 600 !important;
+  height: 26px !important;
+  margin: 0 !important;
+  border: 1px solid #3f3f46 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. Ribbon Surface, Controls, Comboboxes & Paired Foreground/Background Contrast
+ * -------------------------------------------------------------------------- */
+#toolbar-wrapper.hasnotebookbar,
+#toolbar-wrapper,
+.notebookbar-scroll-wrapper {
+  background-color: var(--color-background-lighter) !important;
+  color: var(--color-main-text) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  box-shadow: none !important;
+}
+
+.unotoolbutton.notebookbar .unobutton,
+.ui-toolbar .unotoolbutton .unobutton {
+  border-radius: 6px !important;
+  color: var(--color-main-text) !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease !important;
+}
+
+.unotoolbutton.notebookbar .unolabel,
+.ui-toolbar .unotoolbutton .unolabel {
+  color: var(--color-text-dark) !important;
+  font-size: 11.5px !important;
+}
+
+.unotoolbutton.notebookbar:hover .unobutton,
+.ui-toolbar .unotoolbutton:hover .unobutton {
+  background-color: var(--co-color-background-hover) !important;
+  border-color: var(--color-border) !important;
+}
+
+.unotoolbutton.notebookbar.selected .unobutton,
+.ui-toolbar .unotoolbutton.selected .unobutton {
+  background-color: var(--color-background-darker) !important;
+  border-color: var(--color-border-dark) !important;
+}
+
+/* Comboboxes / Font pickers / Number format selects — paired bg+fg in BOTH modes */
+html:not([data-theme="dark"]) .ui-combobox,
+html:not([data-theme="dark"]) .ui-combobox-content,
+html:not([data-theme="dark"]) .ui-listbox-container,
+html:not([data-theme="dark"]) select.ui-listbox,
+html:not([data-theme="dark"]) input.ui-combobox-content,
+html:not([data-theme="dark"]) #fontnamecombobox,
+html:not([data-theme="dark"]) #fontnamecombobox input,
+html:not([data-theme="dark"]) #fontnamecombobox-input,
+html:not([data-theme="dark"]) #fontsizecombobox,
+html:not([data-theme="dark"]) #fontsizecombobox input,
+html:not([data-theme="dark"]) #fontsizecombobox-input,
+html:not([data-theme="dark"]) .select2-selection__rendered {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+  border-color: #d4d4d8 !important;
+  border-radius: 6px !important;
+}
+
+html[data-theme="dark"] .ui-combobox,
+html[data-theme="dark"] .ui-combobox-content,
+html[data-theme="dark"] .ui-listbox-container,
+html[data-theme="dark"] select.ui-listbox,
+html[data-theme="dark"] input.ui-combobox-content,
+html[data-theme="dark"] #fontnamecombobox,
+html[data-theme="dark"] #fontnamecombobox input,
+html[data-theme="dark"] #fontnamecombobox-input,
+html[data-theme="dark"] #fontsizecombobox,
+html[data-theme="dark"] #fontsizecombobox input,
+html[data-theme="dark"] #fontsizecombobox-input,
+html[data-theme="dark"] .select2-selection__rendered {
+  background-color: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #3f3f46 !important;
+  border-radius: 6px !important;
+}
+
+html[data-theme="dark"] .ui-combobox-content::placeholder,
+html[data-theme="dark"] input.ui-edit::placeholder {
+  color: #a1a1aa !important;
+}
+
+html[data-theme="dark"] .ui-combobox-button,
+html[data-theme="dark"] .ui-menubutton .arrowbackground {
+  background-color: transparent !important;
+  color: #e4e4e7 !important;
+}
+
+.ui-separator.vertical,
+.notebookbar.vertical-separator {
+  background-color: var(--color-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. Formula Bar, Sheet Tabs & Statusbar (Paired bg+fg + Matched Hover Specificity)
+ * -------------------------------------------------------------------------- */
+#formulabar-row,
+#calc-inputbar-wrapper,
+#formulabar {
+  background-color: var(--color-main-background) !important;
+  color: var(--color-main-text) !important;
+  border-top: none !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+html[data-theme="dark"] #pos_window,
+html[data-theme="dark"] #pos_window input,
+html[data-theme="dark"] #pos_window select,
+html[data-theme="dark"] #sc_input_window,
+html[data-theme="dark"] #calc-inputbar,
+html[data-theme="dark"] #calc-inputbar .ui-text,
+html[data-theme="dark"] #formulabar input,
+html[data-theme="dark"] #formulabar textarea {
+  background-color: #141417 !important;
+  color: #fafafa !important;
+  border-color: #27272a !important;
+}
+
+#spreadsheet-toolbar {
+  background-color: var(--color-main-background) !important;
+  border-top: 1px solid var(--color-border) !important;
+  height: 34px !important;
+}
+
+:where(.spreadsheet-tab) {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--color-text-lighter) !important;
+  background-color: transparent !important;
+  border-radius: 6px 6px 0 0 !important;
+  transition: background-color 0.14s ease, color 0.14s ease !important;
+}
+
+html:not([data-theme="dark"]) #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected {
+  background-color: #ffffff !important;
+  color: #09090b !important;
+  border: 1px solid #d4d4d8 !important;
+  border-bottom: 2px solid #18181b !important;
+  font-weight: 600 !important;
+}
+
+html:not([data-theme="dark"]) #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected:hover {
+  background-color: #f4f4f5 !important;
+  color: #09090b !important;
+}
+
+html:not([data-theme="dark"]) #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected > div:not(.lock) {
+  color: #09090b !important;
+  border-bottom: none !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme="dark"] #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+  border: 1px solid #3f3f46 !important;
+  border-bottom: 2px solid #fafafa !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme="dark"] #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected:hover {
+  background-color: #3f3f46 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] #spreadsheet-tab-scroll button.spreadsheet-tab.spreadsheet-tab-selected > div:not(.lock) {
+  color: #fafafa !important;
+  border-bottom: none !important;
+  font-weight: 600 !important;
+}
+
+#spreadsheet-tab-scroll button.spreadsheet-tab:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: -2px !important;
+}
+
+#toolbar-down {
+  background-color: var(--color-main-background) !important;
+  border-top: 1px solid var(--color-border) !important;
+  font-size: 11.5px !important;
+  color: var(--color-text-lighter) !important;
+}
+
+html[data-theme="dark"] #toolbar-down {
+  background-color: #09090b !important;
+  color: #d4d4d8 !important;
+}
+
+html[data-theme="dark"] #toolbar-down .ui-text,
+html[data-theme="dark"] #toolbar-down label,
+html[data-theme="dark"] #toolbar-down button,
+html[data-theme="dark"] #toolbar-down .unolabel {
+  background-color: transparent !important;
+  color: #d4d4d8 !important;
+}
+
+html[data-theme="dark"] #toolbar-down button:hover {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+}
+
+#slide-sorter {
+  background-color: var(--color-main-background) !important;
+  border-right: 1px solid var(--color-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 7. Popovers, Menus, Dialogs & Utility Icons (Paired Dark bg+fg)
+ * -------------------------------------------------------------------------- */
+.lo-menu ul,
+.jsdialog.ui-menu,
+.ui-dialog,
+.lokdialog.ui-dialog-content,
+.ui-combobox-entries {
+  border: 1px solid var(--color-border) !important;
+  border-radius: 8px !important;
+  background-color: var(--color-background-lighter) !important;
+  color: var(--color-main-text) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24) !important;
+}
+
+html[data-theme="dark"] .ui-combobox-entry,
+html[data-theme="dark"] .jsdialog.ui-menu li,
+html[data-theme="dark"] .jsdialog.ui-menu a {
+  background-color: #141417 !important;
+  color: #e4e4e7 !important;
+}
+
+html[data-theme="dark"] .ui-combobox-entry:hover,
+html[data-theme="dark"] .ui-combobox-entry.selected,
+html[data-theme="dark"] .jsdialog.ui-menu li:hover,
+html[data-theme="dark"] .jsdialog.ui-menu a:hover {
+  background-color: #27272a !important;
+  color: #fafafa !important;
+}
+
+/* Right-side notebookbar utility icons cleanly balanced in light & dark */
+html:not([data-theme="dark"]) #optionstoolboxdown .unobutton img {
+  filter: grayscale(100%) contrast(1.05) opacity(0.72) !important;
+  transition: opacity 0.14s ease, filter 0.14s ease !important;
+}
+
+html:not([data-theme="dark"]) #optionstoolboxdown .unotoolbutton:hover .unobutton img,
+html:not([data-theme="dark"]) #optionstoolboxdown .unotoolbutton.selected .unobutton img {
+  filter: grayscale(100%) contrast(1.15) opacity(1) !important;
+}
+
+html[data-theme="dark"] #optionstoolboxdown .unobutton img {
+  filter: grayscale(100%) brightness(1.6) opacity(0.78) !important;
+  transition: opacity 0.14s ease, filter 0.14s ease !important;
+}
+
+html[data-theme="dark"] #optionstoolboxdown .unotoolbutton:hover .unobutton img,
+html[data-theme="dark"] #optionstoolboxdown .unotoolbutton.selected .unobutton img {
+  filter: grayscale(100%) brightness(1.9) opacity(1) !important;
+}
+
+/* Prevent localized CJK font-size combobox labels ("20 点 (pt)") from clipping */
+#fontsizecombobox,
+#fontsizecombobox .ui-combobox {
+  min-width: 92px !important;
+}
+
+/* Writer Styles preview gallery in Dark Mode: eliminate stark white cutout while keeping crisp contrast */
+html[data-theme="dark"] #stylesview,
+html[data-theme="dark"] #stylesview.ui-iconview {
+  background-color: #141417 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 6px !important;
+}
+
+html[data-theme="dark"] #stylesview .ui-iconview-entry {
+  background-color: #1c1c20 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 4px !important;
+}
+
+html[data-theme="dark"] #stylesview .ui-iconview-entry:hover,
+html[data-theme="dark"] #stylesview .ui-iconview-entry.selected {
+  background-color: #27272a !important;
+  border-color: #52525b !important;
+}
+
+html[data-theme="dark"] #stylesview .ui-iconview-entry img {
+  filter: invert(0.91) hue-rotate(180deg) contrast(1.06) !important;
+}
+
+/* Document canvas backdrop */
+#document-container,
+#main-document-content {
+  background-color: var(--color-canvas) !important;
+}

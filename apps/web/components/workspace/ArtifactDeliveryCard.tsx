@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, Expand, Eye, FileCheck2, Image as ImageIcon, Maximize2, Minimize2, PanelRight, X } from 'lucide-react';
+import { Download, Expand, Eye, Image as ImageIcon, Maximize2, Minimize2, PanelRight, X } from 'lucide-react';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -114,18 +115,48 @@ export function ArtifactDeliveryCard({ file, session, onPreview, compact = false
       : []),
   ];
 
+  const formatBadge = (() => {
+    const ext = file.filename?.split('.').pop()?.trim().toUpperCase();
+    if (ext && ext.length <= 6 && ext !== file.filename?.toUpperCase()) return ext;
+    const sub = file.media_type?.split('/')[1]?.split('+')[0]?.trim().toUpperCase();
+    return sub && sub.length <= 8 ? sub : 'FILE';
+  })();
+
   return (
     <>
-      <article className="flex flex-col gap-2 rounded-xl border border-border/75 bg-card/85 px-3 py-2.5 shadow-2xs transition-colors hover:border-border">
+      <article
+        data-testid="artifact-delivery-card"
+        className="group/card flex flex-col gap-2 rounded-xl border border-border/80 bg-card/90 px-3 py-2.5 shadow-2xs transition-colors hover:border-foreground/25 hover:bg-card"
+      >
         <div className="flex flex-wrap items-start gap-2.5">
-          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/60 text-muted-foreground">
-            {isInlineRasterImage ? <ImageIcon className="size-3.5" /> : <FileCheck2 className="size-3.5" />}
-          </span>
+          <button
+            type="button"
+            disabled={!available}
+            onClick={available ? onPreview : undefined}
+            className="mt-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border/75 bg-muted/55 text-foreground/85 transition-colors group-hover/card:border-foreground/20 disabled:cursor-default disabled:opacity-60"
+            title={available ? (zh ? `在右侧预览 ${file.filename}` : `Preview ${file.filename}`) : undefined}
+          >
+            <FileTypeIcon filename={file.filename} mediaType={file.media_type} className="size-4" />
+          </button>
           <div className="min-w-0 flex-1 basis-36 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <p className="truncate text-xs font-medium text-foreground" title={file.filename}>
-                {file.filename}
-              </p>
+              {available ? (
+                <button
+                  type="button"
+                  onClick={onPreview}
+                  className="max-w-full cursor-pointer truncate text-left text-xs font-medium text-foreground underline-offset-2 hover:underline"
+                  title={file.filename}
+                >
+                  {file.filename}
+                </button>
+              ) : (
+                <p className="truncate text-xs font-medium text-foreground" title={file.filename}>
+                  {file.filename}
+                </p>
+              )}
+              <Badge variant="secondary" className="h-4 px-1.5 font-mono text-[9.5px] font-medium uppercase">
+                {formatBadge}
+              </Badge>
               {file.alias && (
                 <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px] font-normal">
                   {file.alias}
@@ -136,8 +167,9 @@ export function ArtifactDeliveryCard({ file, session, onPreview, compact = false
               <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">{file.description}</p>
             )}
             <p className="break-words font-mono text-[10.5px] text-muted-foreground">
-              {file.media_type} · {formatByteSize(file.byte_length)}
+              {formatByteSize(file.byte_length)}
               {imgDims ? ` · ${imgDims.w}×${imgDims.h}` : ''}
+              {file.media_type ? ` · ${file.media_type}` : ''}
             </p>
             <ul className="flex flex-wrap gap-1 pt-0.5">
               {statusBadges.map((item, i) => (

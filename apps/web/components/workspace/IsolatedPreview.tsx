@@ -216,7 +216,11 @@ export function IsolatedPreview({
           referrerPolicy="no-referrer"
           allow={resolveWatermarkMediaContainment(enforcedWatermark).isolatedIframeAllow}
           srcDoc={safe}
-          className={transparentCanvas ? 'min-h-0 w-full flex-1 border-0 bg-transparent' : 'min-h-0 w-full flex-1 border-0 bg-white'}
+          className={
+            transparentCanvas
+              ? 'h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-transparent'
+              : 'h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-white'
+          }
         />
       )}
       {frameSrc && permitted && !timedOut && (
@@ -232,8 +236,8 @@ export function IsolatedPreview({
           className={
             ready
               ? transparentCanvas
-                ? 'min-h-0 w-full flex-1 border-0 bg-transparent'
-                : 'min-h-0 w-full flex-1 border-0 bg-white'
+                ? 'h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-transparent'
+                : 'h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-white'
               : 'hidden'
           }
         />

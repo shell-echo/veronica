@@ -2,9 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   Check,
-  CheckCircle2,
   Gauge,
   MousePointerClick,
   RefreshCw,
@@ -17,7 +15,6 @@ import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -148,8 +145,9 @@ export function SandboxInteractionPolicyCard({
   const [apps, setApps] = useState<TenantAppLite[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
 
   const [serverData, setServerData] = useState<PolicyResponse | null>(null);
   const [draft, setDraft] = useState<SandboxInteractionPolicyData>(DEFAULT_PRESETS.balanced);
@@ -181,7 +179,6 @@ export function SandboxInteractionPolicyCard({
   }, [loadApps]);
 
   useEffect(() => {
-    setNotice(null);
     setReason('');
     void loadPolicy(selectedAppId);
   }, [selectedAppId, loadPolicy]);
@@ -198,7 +195,6 @@ export function SandboxInteractionPolicyCard({
     if (!effectiveCanManage) return;
     const base = serverData?.presets?.[presetKey] ?? DEFAULT_PRESETS[presetKey];
     setDraft({ ...base, preset: presetKey });
-    setNotice(null);
   };
 
   const updateDraftField = <K extends keyof SandboxInteractionPolicyData>(
@@ -213,14 +209,12 @@ export function SandboxInteractionPolicyCard({
       next.preset = inferPreset(next);
       return next;
     });
-    setNotice(null);
   };
 
   const handleSave = async () => {
     if (!effectiveCanManage || saving) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const body: Record<string, unknown> = {
       expected_version: serverData?.scope_version ?? 0,
       policy: {
@@ -271,7 +265,6 @@ export function SandboxInteractionPolicyCard({
     if (!effectiveCanManage || !selectedAppId || saving) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     const res = await apiJson<PolicyResponse>('/api/tenant/sandbox/interaction-policy', {
       method: 'PUT',
       csrfToken: csrf,
@@ -411,19 +404,6 @@ export function SandboxInteractionPolicyCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive" className="py-2">
-            <AlertCircle className="size-3.5" />
-            <AlertDescription className="text-xs">{error}</AlertDescription>
-          </Alert>
-        )}
-        {notice && (
-          <Alert className="border-emerald-500/30 bg-emerald-500/10 py-2 text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-3.5" />
-            <AlertDescription className="text-xs">{notice}</AlertDescription>
-          </Alert>
-        )}
-
         {/* Preset Cards */}
         <div className="grid gap-2.5 md:grid-cols-3">
           {presetCards.map((item) => {

@@ -10,7 +10,6 @@ import {
   Boxes,
   Download,
   RefreshCw,
-  AlertCircle,
   CheckCircle2,
   Cpu,
   Activity,
@@ -23,7 +22,6 @@ import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,6 +50,8 @@ import {
   resolveSyncedLeftRailWidth,
 } from '@/lib/workspace/layoutStorage';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
+import { ModelIconPicker } from '@/components/admin/ModelIconPicker';
+import { ModelIcon } from '@/components/workspace/ModelIcon';
 import {
   PlatformEntitlementsPanel,
   TenantApplicationsPanel,
@@ -120,6 +120,7 @@ interface ModelProviderRecord {
   tenant_scope: string | null;
   enabled: boolean;
   timeout_seconds: number;
+  icon?: string | null;
   version: number;
   circuit?: {
     circuit_state: 'closed' | 'open' | 'half_open';
@@ -193,7 +194,9 @@ export function AdminConsoleClient({
   const hasAnyPlatform = pPerms.size > 0;
 
   const [tab, setTab] = useState<AdminTab>(hasAnyPlatform ? 'platform-tenants' : 'tenant-grants');
-  const [error, setError] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const setNotice = useCallback((msg: string | null) => {
     if (msg) toast.success(msg);
   }, []);
@@ -232,6 +235,14 @@ export function AdminConsoleClient({
   const [provKeyEnv, setProvKeyEnv] = useState('OPENAI_API_KEY');
   const [provModels, setProvModels] = useState('gpt-4o-mini,gpt-4o*');
   const [provScope, setProvScope] = useState('');
+  const [provIcon, setProvIcon] = useState('');
+  const [editingProviderId, setEditingProviderId] = useState<string | null>(null);
+  const [savingProviderId, setSavingProviderId] = useState<string | null>(null);
+  const [editProvName, setEditProvName] = useState('');
+  const [editProvUrl, setEditProvUrl] = useState('');
+  const [editProvKeyEnv, setEditProvKeyEnv] = useState('');
+  const [editProvModels, setEditProvModels] = useState('');
+  const [editProvIcon, setEditProvIcon] = useState('');
   const [probeResults, setProbeResults] = useState<
     Record<string, { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null }>
   >({});
@@ -346,6 +357,7 @@ export function AdminConsoleClient({
         api_key_env_var: provKind === 'stub' ? '' : provKeyEnv.trim(),
         models,
         tenant_scope: provScope.trim() || null,
+        icon: provIcon.trim() || null,
         enabled: true,
       },
     });
@@ -355,8 +367,55 @@ export function AdminConsoleClient({
     }
     setProvId('');
     setProvName('');
+    setProvIcon('');
     setNotice('Model provider registered in control plane.');
     await loadProviders();
+  };
+
+  const startEditProvider = (p: ModelProviderRecord) => {
+    setEditingProviderId(p.provider_id);
+    setEditProvName(p.display_name);
+    setEditProvUrl(p.base_url);
+    setEditProvKeyEnv(p.api_key_env_var);
+    setEditProvModels(p.models.join(', '));
+    setEditProvIcon(p.icon ?? '');
+  };
+
+  const saveEditProvider = async (p: ModelProviderRecord) => {
+    if (savingProviderId) return;
+    clearFlash();
+    const models = editProvModels
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const body: Record<string, unknown> = {
+      expected_version: p.version,
+      display_name: editProvName.trim(),
+      models,
+      icon: editProvIcon.trim() || null,
+      reason: 'studio-edit-provider',
+    };
+    if (p.provider_kind === 'openai_compat') {
+      body.base_url = editProvUrl.trim();
+      body.api_key_env_var = editProvKeyEnv.trim();
+    }
+    setSavingProviderId(p.provider_id);
+    try {
+      const res = await apiJson(`/api/platform/providers/${encodeURIComponent(p.provider_id)}`, {
+        method: 'PATCH',
+        csrfToken: csrf,
+        body,
+      });
+      if (!res.ok) {
+        setError(`Update provider failed (${res.status}): ${res.error}`);
+        return;
+      }
+      setEditingProviderId(null);
+      setNotice(t('admin.providers.updatedNotice', { id: p.provider_id, version: p.version + 1 }));
+      await loadProviders();
+    } finally {
+      setSavingProviderId(null);
+    }
   };
 
   const toggleProviderEnabled = async (p: ModelProviderRecord) => {
@@ -822,13 +881,6 @@ export function AdminConsoleClient({
               <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
             </div>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertCircle className="size-4" />
-                <AlertDescription className="font-mono text-xs">{error}</AlertDescription>
-              </Alert>
-            )}
-
         {/* PLATFORM: TENANTS */}
         {tab === 'platform-tenants' && (
           <div className="space-y-5">
@@ -1139,12 +1191,20 @@ export function AdminConsoleClient({
                       />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <Input
-                        value={provScope}
-                        onChange={(e) => setProvScope(e.target.value)}
-                        placeholder={t('admin.providers.scopePlaceholder')}
-                        className="h-8 flex-1 font-mono text-xs sm:max-w-xs"
-                      />
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <Input
+                          value={provScope}
+                          onChange={(e) => setProvScope(e.target.value)}
+                          placeholder={t('admin.providers.scopePlaceholder')}
+                          className="h-8 flex-1 font-mono text-xs sm:max-w-xs"
+                        />
+                        <ModelIconPicker
+                          value={provIcon}
+                          onChange={setProvIcon}
+                          previewModelId={provModels.split(',')[0]?.trim() || provId}
+                          className="w-44"
+                        />
+                      </div>
                       <Button type="submit" size="sm" className="h-8 px-4 text-xs">
                         {t('admin.providers.registerBtn')}
                       </Button>
@@ -1172,10 +1232,18 @@ export function AdminConsoleClient({
                   <TableBody>
                     {providers.map((p) => {
                       const pr = probeResults[p.provider_id];
+                      const isEditingProv = editingProviderId === p.provider_id;
                       return (
                         <TableRow key={p.provider_id}>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
+                                <ModelIcon
+                                  modelId={p.models[0] || p.provider_id}
+                                  icon={isEditingProv ? editProvIcon || null : p.icon}
+                                  className="size-3.5"
+                                />
+                              </span>
                               <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
                               <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
                                 {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
@@ -1199,31 +1267,79 @@ export function AdminConsoleClient({
                                 </Badge>
                               )}
                             </div>
-                            <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
-                            {p.base_url && (
-                              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{p.base_url}</div>
+                            {isEditingProv ? (
+                              <div className="mt-1.5 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <Input
+                                    value={editProvName}
+                                    onChange={(e) => setEditProvName(e.target.value)}
+                                    placeholder={t('admin.providers.namePlaceholder')}
+                                    className="h-7 min-w-[140px] flex-1 text-xs"
+                                  />
+                                  <ModelIconPicker
+                                    value={editProvIcon}
+                                    onChange={setEditProvIcon}
+                                    previewModelId={editProvModels.split(',')[0]?.trim() || p.provider_id}
+                                    compact
+                                    className="w-36"
+                                  />
+                                </div>
+                                {p.provider_kind === 'openai_compat' && (
+                                  <Input
+                                    value={editProvUrl}
+                                    onChange={(e) => setEditProvUrl(e.target.value)}
+                                    placeholder={t('admin.providers.urlPlaceholder')}
+                                    className="h-7 font-mono text-[11px]"
+                                  />
+                                )}
+                              </div>
+                            ) : (
+                              <>
+                                <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
+                                {p.base_url && (
+                                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{p.base_url}</div>
+                                )}
+                              </>
                             )}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className="font-mono text-[10px]">
                               scope={p.tenant_scope ?? t('common.global')}
                             </Badge>
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                              {p.models.join(', ')}
-                            </div>
+                            {isEditingProv ? (
+                              <Input
+                                value={editProvModels}
+                                onChange={(e) => setEditProvModels(e.target.value)}
+                                placeholder={t('admin.providers.modelsPlaceholder')}
+                                className="mt-1 h-7 font-mono text-[11px]"
+                              />
+                            ) : (
+                              <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                                {p.models.join(', ')}
+                              </div>
+                            )}
                           </TableCell>
                           <TableCell>
                             <div className="space-y-1">
-                              <Badge
-                                variant={
-                                  !p.api_key_env_var ? 'secondary' : p.api_key_configured ? 'success' : 'destructive'
-                                }
-                                className="font-mono text-[10px]"
-                              >
-                                {p.api_key_env_var
-                                  ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
-                                  : t('admin.providers.keyless')}
-                              </Badge>
+                              {isEditingProv && p.provider_kind === 'openai_compat' ? (
+                                <Input
+                                  value={editProvKeyEnv}
+                                  onChange={(e) => setEditProvKeyEnv(e.target.value)}
+                                  placeholder={t('admin.providers.keyEnvPlaceholder')}
+                                  className="h-7 font-mono text-[11px]"
+                                />
+                              ) : (
+                                <Badge
+                                  variant={
+                                    !p.api_key_env_var ? 'secondary' : p.api_key_configured ? 'success' : 'destructive'
+                                  }
+                                  className="font-mono text-[10px]"
+                                >
+                                  {p.api_key_env_var
+                                    ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
+                                    : t('admin.providers.keyless')}
+                                </Badge>
+                              )}
                               {pr && (
                                 <div
                                   className={cn(
@@ -1240,43 +1356,75 @@ export function AdminConsoleClient({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="inline-flex gap-1.5">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="xs"
-                                onClick={() => void probeProvider(p.provider_id)}
-                              >
-                                <Activity className="size-3" /> {t('admin.providers.probe')}
-                              </Button>
-                              {pPerms.has('platform:provider:write') && (
+                              {isEditingProv ? (
                                 <>
-                                  {p.circuit &&
-                                    (p.circuit.circuit_state !== 'closed' || p.circuit.consecutive_failures > 0) && (
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    disabled={savingProviderId === p.provider_id}
+                                    onClick={() => void saveEditProvider(p)}
+                                  >
+                                    {t('admin.providers.saveBtn')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    disabled={savingProviderId === p.provider_id}
+                                    onClick={() => setEditingProviderId(null)}
+                                  >
+                                    {t('admin.providers.cancelBtn')}
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onClick={() => void probeProvider(p.provider_id)}
+                                  >
+                                    <Activity className="size-3" /> {t('admin.providers.probe')}
+                                  </Button>
+                                  {pPerms.has('platform:provider:write') && (
+                                    <>
                                       <Button
                                         type="button"
                                         variant="outline"
                                         size="xs"
-                                        onClick={() => void resetProviderCircuit(p.provider_id)}
+                                        onClick={() => startEditProvider(p)}
                                       >
-                                        {t('admin.providers.resetCircuit')}
+                                        {t('admin.providers.editBtn')}
                                       </Button>
-                                    )}
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="xs"
-                                    onClick={() => void toggleProviderEnabled(p)}
-                                  >
-                                    {p.enabled ? t('common.disable') : t('common.enable')}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="xs"
-                                    onClick={() => void deleteProvider(p)}
-                                  >
-                                    {t('common.delete')}
-                                  </Button>
+                                      {p.circuit &&
+                                        (p.circuit.circuit_state !== 'closed' || p.circuit.consecutive_failures > 0) && (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="xs"
+                                            onClick={() => void resetProviderCircuit(p.provider_id)}
+                                          >
+                                            {t('admin.providers.resetCircuit')}
+                                          </Button>
+                                        )}
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="xs"
+                                        onClick={() => void toggleProviderEnabled(p)}
+                                      >
+                                        {p.enabled ? t('common.disable') : t('common.enable')}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="xs"
+                                        onClick={() => void deleteProvider(p)}
+                                      >
+                                        {t('common.delete')}
+                                      </Button>
+                                    </>
+                                  )}
                                 </>
                               )}
                             </div>
@@ -1305,11 +1453,9 @@ export function AdminConsoleClient({
               csrf={csrf}
               refreshToken={providerRefreshToken}
               onNotice={(msg) => {
-                setError(null);
                 toast.success(msg);
               }}
               onError={(msg) => {
-                setError(msg);
                 toast.error(msg);
               }}
             />

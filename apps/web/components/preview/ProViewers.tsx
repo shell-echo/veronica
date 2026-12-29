@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   fetchTextWindow,
@@ -377,7 +378,6 @@ export function LargeTextWindowViewer({
   const [hasSearched, setHasSearched] = useState(false);
   const [searchCursor, setSearchCursor] = useState<number>(0);
   const [searchEof, setSearchEof] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
   const reqSeqRef = useRef(0);
   const searchSeqRef = useRef(0);
   const activeSearchSigRef = useRef<string>('');
@@ -413,7 +413,6 @@ export function LargeTextWindowViewer({
     setMatchesCapped(false);
     setSearchCursor(0);
     setSearchEof(false);
-    setSearchError(null);
     void loadWindow('head', 0);
   }, [scopeKey, loadWindow]);
 
@@ -428,7 +427,6 @@ export function LargeTextWindowViewer({
       const mySeq = ++searchSeqRef.current;
       setSearching(true);
       setHasSearched(true);
-      setSearchError(null);
       const expectedScope = scopeKey;
       const res = await searchTextByUrl(
         searchUrl,
@@ -438,7 +436,7 @@ export function LargeTextWindowViewer({
       if (searchSeqRef.current !== mySeq || scopeRef.current !== expectedScope) return;
       setSearching(false);
       if (!res.ok) {
-        setSearchError(res.error || 'search-failed');
+        toast.error(res.error || 'search-failed');
         return;
       }
       setMatches((prev) => {
@@ -571,10 +569,6 @@ export function LargeTextWindowViewer({
           </form>
         )}
       </div>
-
-      {searchError && (
-        <div className="shrink-0 border-b bg-destructive/10 px-3 py-1 text-[10.5px] text-destructive">{searchError}</div>
-      )}
 
       {matches.length > 0 && (
         <div className="max-h-28 shrink-0 overflow-auto border-b bg-muted/10 px-2.5 py-1">

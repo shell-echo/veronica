@@ -136,7 +136,9 @@ export function ProjectsHubClient({
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [sessionPrefs, setSessionPrefs] = useState<SessionPreferenceMap>({});
   const [loading, setLoading] = useState(true);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const setActionError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [selectedId, setSelectedId] = useState<string>(initialProjectId);
   const [detailTab, setDetailTab] = useState<'sessions' | 'config' | 'notes' | 'artifacts'>('sessions');
   const [searchQuery, setSearchQuery] = useState('');
@@ -711,27 +713,6 @@ export function ProjectsHubClient({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {actionError && (
-          <div className="mx-auto mt-4 flex w-full max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
-            <div className="flex flex-1 items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
-              <span className="inline-flex items-center gap-2">
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{actionError}</span>
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="h-6 gap-1 px-2 text-[11px]"
-                onClick={() => void fetchProjects()}
-              >
-                <RefreshCw className="size-3" />
-                {t('common.refresh')}
-              </Button>
-            </div>
-          </div>
-        )}
-
         {!activeProject ? (
           /* Projects Directory View */
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3.5 py-4 sm:px-8 sm:py-6">

@@ -54,6 +54,7 @@ import type {
   SaveMode,
 } from '@/lib/preview/contract';
 import { DynamicWatermarkOverlay } from './DynamicWatermarkOverlay';
+import { VERONICA_CHECKERBOARD_STYLE } from './MediaViewer';
 import {
   buildNonCollidingCopyFilename,
   resolveOfficePatchSaveMode,
@@ -860,7 +861,6 @@ export function ProDocumentReader({
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
   const [draftSlideOrder, setDraftSlideOrder] = useState<string[] | null>(null);
   const [savingPatch, setSavingPatch] = useState(false);
-  const [patchSaveError, setPatchSaveError] = useState<string | null>(null);
   const pendingPatchIdemRef = useRef<{ sig: string; key: string; targetFilename?: string } | null>(null);
   const officeEditSeqRef = useRef(0);
   const activeDescIdRef = useRef(descriptor.descriptor_id);
@@ -900,7 +900,6 @@ export function ProDocumentReader({
     setDraftTexts({});
     setDraftNotes({});
     setDraftSlideOrder(null);
-    setPatchSaveError(null);
     pendingPatchIdemRef.current = null;
     if (scrollSurfaceRef.current) {
       scrollSurfaceRef.current.scrollTop = 0;
@@ -919,7 +918,6 @@ export function ProDocumentReader({
     const targetDescId = descriptor.descriptor_id;
     setEditModelLoading(true);
     setEditModelError(null);
-    setPatchSaveError(null);
     const res = await fetchOfficeEditModel(officePatch.model_url);
     if (officeEditSeqRef.current !== mySeq || activeDescIdRef.current !== targetDescId) {
       return;
@@ -980,7 +978,6 @@ export function ProDocumentReader({
     if (editModel?.model.format === 'pptx') {
       setDraftSlideOrder(editModel.model.slides.map((s) => s.slide_id));
     }
-    setPatchSaveError(null);
     setConfirmExitDiscard(false);
   }, [editModel]);
 
@@ -1060,7 +1057,6 @@ export function ProDocumentReader({
     pendingPatchIdemRef.current = { sig: baseSig, key: idemKey, targetFilename };
 
     setSavingPatch(true);
-    setPatchSaveError(null);
     const res = await submitOfficeStructuredPatch({
       patchUrl: officePatch.patch_url,
       operations,
@@ -1082,7 +1078,6 @@ export function ProDocumentReader({
           ? `保存冲突（文件已在其他编辑器修改或被锁定）：${res.error}`
           : `Save conflict (modified or locked elsewhere): ${res.error}`
         : `${zh ? '保存失败' : 'Save failed'}: ${res.error}`;
-      setPatchSaveError(msg);
       toast.error(msg);
       return;
     }
@@ -2056,16 +2051,12 @@ export function ProDocumentReader({
         <div
           ref={scrollSurfaceRef}
           data-testid={isContinuousPdf ? 'pdf-continuous-scroll' : undefined}
+          data-checkerboard={!presenting ? 'true' : undefined}
           className={cn(
             'relative flex min-h-0 flex-1 overflow-auto p-3 sm:p-5',
-            presenting
-              ? 'bg-zinc-950'
-              : isSlideDeck
-                ? 'bg-zinc-900/90 dark:bg-zinc-950/95'
-                : isContinuousPdf
-                  ? 'bg-muted/35 dark:bg-zinc-900/75'
-                  : 'bg-muted/25',
+            presenting ? 'bg-zinc-950' : 'bg-muted/20 dark:bg-zinc-950',
           )}
+          style={!presenting ? VERONICA_CHECKERBOARD_STYLE : undefined}
         >
           {isContinuousPdf ? (
             /* Chrome-style Continuous Vertical Scroll PDF Viewer (Isolated Server-Rasterized Pages) */
@@ -2129,7 +2120,7 @@ export function ProDocumentReader({
                             : undefined
                         }
                         className={cn(
-                          'relative flex w-full items-center justify-center overflow-hidden rounded-lg shadow-[0_8px_28px_-6px_rgba(0,0,0,0.28)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.65)]',
+                          'relative flex w-full items-center justify-center overflow-hidden rounded-lg ring-1 ring-black/12 shadow-[0_8px_28px_-6px_rgba(0,0,0,0.28)] dark:ring-white/15 dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.65)]',
                           zoomMode === 'fit' && 'h-full',
                         )}
                       >
@@ -2684,13 +2675,6 @@ export function ProDocumentReader({
               )}
             </div>
           </div>
-
-          {patchSaveError && (
-            <div className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-3 py-1.5 text-[11px] text-destructive">
-              <AlertTriangle className="size-3.5 shrink-0" />
-              <span className="min-w-0 flex-1">{patchSaveError}</span>
-            </div>
-          )}
 
           {/* Editor Canvas Body */}
           <div className={cn('min-h-0 flex-1 overflow-y-auto', fmt === 'docx' ? 'bg-muted/20 p-4 sm:p-6' : 'p-3.5 space-y-3.5 text-xs')}>

@@ -21,7 +21,13 @@ import { MarkdownMessage } from '@/components/workspace/MarkdownMessage';
 import { MonacoCodeView } from '@/components/workspace/MonacoCodeView';
 import { PreviewHost } from '@/components/preview/PreviewHost';
 import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
-import { resolvePreviewDescriptor } from '@/lib/preview/api';
+import {
+  getCachedPreviewDescriptor,
+  invalidatePreviewDescriptorCache,
+  isSamePreviewContent,
+  resolvePreviewDescriptor,
+  setCachedPreviewDescriptor,
+} from '@/lib/preview/api';
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -86,10 +92,16 @@ export function FilePreviewPane({
   leadingSlot,
 }: FilePreviewPaneProps) {
   const { t, locale } = useI18n();
+  const rawInitialCached =
+    sessionId && file.path
+      ? getCachedPreviewDescriptor({ kind: 'sandbox_file', session_id: sessionId, path: file.path })
+      : null;
+  const initialCachedDescriptor =
+    rawInitialCached && rawInitialCached.representation.byte_length === file.size ? rawInitialCached : null;
   const [unifiedStatus, setUnifiedStatus] = useState<'idle' | 'loading' | 'ready' | 'error' | 'fallback'>(
-    sessionId ? 'loading' : 'fallback',
+    sessionId ? (initialCachedDescriptor ? 'ready' : 'loading') : 'fallback',
   );
-  const [unifiedDescriptor, setUnifiedDescriptor] = useState<PreviewDescriptor | null>(null);
+  const [unifiedDescriptor, setUnifiedDescriptor] = useState<PreviewDescriptor | null>(initialCachedDescriptor);
   const [unifiedDeniedError, setUnifiedDeniedError] = useState<string | null>(null);
   const [unifiedSwitching, setUnifiedSwitching] = useState(false);
   const prevUnifiedSessionRef = React.useRef<string | undefined>(sessionId);
@@ -121,9 +133,16 @@ export function FilePreviewPane({
       setUnifiedStatus('fallback');
       return;
     }
+    const source = { kind: 'sandbox_file' as const, session_id: sessionId, path: file.path };
+    const cached = getCachedPreviewDescriptor(source);
+    const cacheMatchesSize = Boolean(cached && cached.representation.byte_length === file.size);
     // Cross-session switch MUST clear previous descriptor immediately; within the same session,
-    // keep the current PreviewHost mounted under a subtle loading pill to prevent full-panel flash!
-    if (sessionChanged) {
+    // use cached descriptor immediately or keep current PreviewHost mounted under a subtle loading pill!
+    if (cacheMatchesSize && cached) {
+      setUnifiedDescriptor(cached);
+      setUnifiedStatus('ready');
+      setUnifiedSwitching(false);
+    } else if (sessionChanged) {
       setUnifiedDescriptor(null);
       setUnifiedStatus('loading');
       setUnifiedSwitching(false);
@@ -132,20 +151,23 @@ export function FilePreviewPane({
     }
     let cancelled = false;
     void resolvePreviewDescriptor(
-      { kind: 'sandbox_file', session_id: sessionId, path: file.path },
+      source,
       { csrfToken, asyncConversion: useAsyncConversion },
     ).then((res) => {
       if (cancelled) return;
       setUnifiedSwitching(false);
       if (res.ok) {
-        setUnifiedDescriptor(res.descriptor);
+        // Preserve existing cached object reference when content/policy/version is unchanged so iframes don't remount
+        setUnifiedDescriptor((prev) => (isSamePreviewContent(prev, res.descriptor) ? prev : res.descriptor));
         setUnifiedDeniedError(null);
         setUnifiedStatus('ready');
       } else if (res.status === 501) {
+        invalidatePreviewDescriptorCache(source);
         // NEW-P1-07: Only fall back when unified preview endpoint is explicitly unimplemented (501), never on 404 resource-not-found
         setUnifiedDescriptor(null);
         setUnifiedStatus('fallback');
       } else {
+        invalidatePreviewDescriptorCache(source);
         // P1-02 / NEW-P1-07: Never silently fall back to legacy renderer on auth/policy/erasure/server errors
         setUnifiedDescriptor(null);
         setUnifiedDeniedError(res.error || `preview-denied-${res.status}`);
@@ -167,7 +189,6 @@ export function FilePreviewPane({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(textContent);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [copied, setCopied] = useState(false);
   const [imageZoom, setImageZoom] = useState<'fit' | 'actual'>('fit');
@@ -179,7 +200,6 @@ export function FilePreviewPane({
     setViewMode(hasRenderedPreview ? 'preview' : 'source');
     setEditing(false);
     setDraft(textContent);
-    setSaveError(null);
     setSavedNotice(false);
     setImageZoom('fit');
     setCsvQuery('');
@@ -239,7 +259,6 @@ export function FilePreviewPane({
   const handleStartEdit = () => {
     if (!isEditableFile) return;
     setDraft(textContent);
-    setSaveError(null);
     setSavedNotice(false);
     setViewMode('source');
     setEditing(true);
@@ -247,18 +266,16 @@ export function FilePreviewPane({
 
   const handleCancelEdit = () => {
     setDraft(textContent);
-    setSaveError(null);
     setEditing(false);
   };
 
   const handleSave = async () => {
     if (!editing || saving || draftTooLarge) return;
     setSaving(true);
-    setSaveError(null);
     try {
       const res = await onSaveContent(file.path, draft);
       if (!res.ok) {
-        setSaveError(res.error ?? t('workspace.sandbox.previewSaveFailed'));
+        toast.error(res.error ?? t('workspace.sandbox.previewSaveFailed'));
         return;
       }
       setEditing(false);
@@ -294,7 +311,7 @@ export function FilePreviewPane({
         )}
       >
         <Loader2 className="size-4 animate-spin" />
-        <span>{t('common.loading')}</span>
+        <span>{locale === 'zh-CN' ? '正在加载文件预览…' : 'Loading preview…'}</span>
       </div>
     );
   }
@@ -320,7 +337,7 @@ export function FilePreviewPane({
         {unifiedSwitching && (
           <div className="pointer-events-none absolute top-2 right-2 z-20 inline-flex items-center gap-1.5 rounded-full border bg-background/90 px-2.5 py-1 text-[10.5px] text-muted-foreground shadow-xs backdrop-blur-xs">
             <Loader2 className="size-3 animate-spin" />
-            <span>{t('common.loading')}</span>
+            <span>{locale === 'zh-CN' ? '切换预览中…' : 'Loading…'}</span>
           </div>
         )}
         <PreviewHost
@@ -328,7 +345,12 @@ export function FilePreviewPane({
           csrfToken={csrfToken}
           tenantId={tenantId}
           sessionId={sessionId}
-          onDescriptorUpdated={setUnifiedDescriptor}
+          onDescriptorUpdated={(nextDesc) => {
+            if (sessionId && file.path) {
+              setCachedPreviewDescriptor({ kind: 'sandbox_file', session_id: sessionId, path: file.path }, nextDesc);
+            }
+            setUnifiedDescriptor(nextDesc);
+          }}
           onRefreshDescriptor={async () => {
             if (!sessionId) return;
             const res = await resolvePreviewDescriptor(
@@ -517,12 +539,6 @@ export function FilePreviewPane({
         <div className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-2.5 py-1 text-[10.5px] text-destructive">
           <AlertTriangle className="size-3 shrink-0" />
           <span>{t('workspace.sandbox.previewEditTooLarge', { size: formatBytes(draftBytes) })}</span>
-        </div>
-      )}
-      {saveError && (
-        <div className="flex shrink-0 items-center gap-1.5 border-b border-destructive/25 bg-destructive/10 px-2.5 py-1 text-[10.5px] text-destructive">
-          <AlertTriangle className="size-3 shrink-0" />
-          <span className="truncate">{saveError}</span>
         </div>
       )}
 

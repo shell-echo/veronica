@@ -2,11 +2,18 @@ import type { PreviewDescriptor } from './contract';
 
 export type UnifiedOfficeEditBackend = 'office_engine' | 'native_ooxml' | 'none';
 
+export type ProfessionalOfficeEditAction =
+  | 'office_engine'
+  | 'copy_to_workspace_and_edit'
+  | 'engine_unavailable'
+  | 'readonly';
+
 export type DocxParagraphVariant = 'title' | 'h1' | 'h2' | 'h3' | 'list' | 'quote' | 'body';
 
 export type SpreadsheetNavDirection = 'up' | 'down' | 'left' | 'right' | 'tab' | 'shift-tab' | 'enter';
 
 const OFFICE_FORMATS = new Set(['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods']);
+const WRITABLE_OFFICE_FORMATS = new Set(['docx', 'pptx', 'xlsx']);
 
 /**
  * Resolves the single unified editing backend for an Office suite document.
@@ -53,6 +60,78 @@ export function resolveUnifiedOfficeEditBackend(
   }
 
   return 'none';
+}
+
+/**
+ * Resolves the product-grade Professional Office Suite editing action.
+ *
+ * Never silently downgrades Office users into legacy sidebar `<textarea>` quick-edit forms:
+ * - Mutable files with a configured Boundary-4 Office engine launch WYSIWYG editing directly.
+ * - Immutable `delivery_revision` files with an active session & Office engine copy into a
+ *   governed mutable sandbox working copy first, then open WYSIWYG editing without mutating the delivery.
+ * - Writable Office files without a running Boundary-4 Office engine report `engine_unavailable`
+ *   cleanly (preserving read-only preview) instead of falling back to form-based textareas.
+ */
+export function resolveProfessionalOfficeEditAction(
+  descriptor: Pick<
+    PreviewDescriptor,
+    | 'source'
+    | 'representation'
+    | 'allowed_actions'
+    | 'edit_capability'
+    | 'office_session_url'
+    | 'office_patch'
+    | 'office_engine_provider'
+  >,
+  options?: { hasSessionId?: boolean },
+): ProfessionalOfficeEditAction {
+  if (descriptor.source.kind === 'share_snapshot') {
+    return 'readonly';
+  }
+  const fmt = descriptor.representation.format;
+  if (!OFFICE_FORMATS.has(fmt) || !WRITABLE_OFFICE_FORMATS.has(fmt)) {
+    return 'readonly';
+  }
+
+  if (
+    Boolean(descriptor.office_session_url) &&
+    descriptor.allowed_actions.edit_in_place &&
+    descriptor.edit_capability.edit_mode === 'office_session'
+  ) {
+    return 'office_engine';
+  }
+
+  const hasWriteIntent = Boolean(
+    descriptor.allowed_actions.edit_in_place ||
+      descriptor.allowed_actions.save_as_new_revision ||
+      descriptor.allowed_actions.save_as_copy ||
+      (descriptor.office_patch && descriptor.office_patch.save_modes.length > 0) ||
+      descriptor.edit_capability.save_modes.length > 0,
+  );
+
+  if (
+    descriptor.source.kind === 'delivery_revision' &&
+    Boolean(descriptor.office_session_url) &&
+    Boolean(options?.hasSessionId) &&
+    Boolean(descriptor.allowed_actions.download) &&
+    hasWriteIntent
+  ) {
+    return 'copy_to_workspace_and_edit';
+  }
+
+  if (hasWriteIntent && !descriptor.office_session_url) {
+    return 'engine_unavailable';
+  }
+
+  return 'readonly';
+}
+
+export function shouldAutoOpenOfficeEngine(
+  descriptor: Pick<PreviewDescriptor, 'source' | 'representation' | 'office_session_url'>,
+): boolean {
+  if (descriptor.source.kind === 'share_snapshot') return false;
+  if (!OFFICE_FORMATS.has(descriptor.representation.format)) return false;
+  return Boolean(descriptor.office_session_url);
 }
 
 export function isOfficeEditSaveAsOnly(

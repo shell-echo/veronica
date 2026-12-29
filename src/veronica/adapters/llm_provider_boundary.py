@@ -39,11 +39,12 @@ from veronica.governed_registries import LlmProviderDescriptor, LlmProviderRegis
 
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
 DEFAULT_LLM_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+DEFAULT_LLM_MAX_STREAM_BYTES = 16 * 1024 * 1024
 _ALLOWED_ROLES = frozenset(('system', 'user', 'assistant', 'tool'))
 _LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
 _TOOL_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 DEFAULT_SSE_MAX_EVENT_BYTES = 64 * 1024
-DEFAULT_TOOL_ARGS_MAX_BYTES = 32 * 1024
+DEFAULT_TOOL_ARGS_MAX_BYTES = 256 * 1024
 DEFAULT_TOOL_ARGS_MAX_DEPTH = 16
 _REASONING_REPLAY_MODES = frozenset(('disabled', 'same_turn', 'required_for_tool_continuation'))
 _WIRE_PROTOCOLS = frozenset(('openai_chat', 'openai_responses'))
@@ -835,6 +836,7 @@ class OpenAICompatibleHttpAdapter:
         provider_id: str = 'openai-compatible',
         timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS,
         max_response_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
+        max_stream_bytes: Optional[int] = None,
         allow_unauthenticated: bool = False,
         egress_client: Optional[PinnedEgressHttpClient] = None,
         egress_policy: Optional[SafeEgressPolicy] = None,
@@ -857,10 +859,21 @@ class OpenAICompatibleHttpAdapter:
             'llm-provider-invalid-timeout',
         )
         _require(type(max_response_bytes) is int and max_response_bytes > 0, 'llm-provider-invalid-max-response-bytes')
+        if max_stream_bytes is not None:
+            _require(type(max_stream_bytes) is int and max_stream_bytes > 0, 'llm-provider-invalid-max-stream-bytes')
+            resolved_stream_bytes = max_stream_bytes
+        elif max_response_bytes < DEFAULT_LLM_MAX_RESPONSE_BYTES:
+            # Honor an explicitly tightened response cap on streaming wire bytes as well.
+            resolved_stream_bytes = max_response_bytes
+        else:
+            # SSE wraps each token in a ~300-350 B JSON envelope; allow a larger bounded wire cap
+            # while keeping per-event (64 KiB) and decoded payload (max_response_bytes) strictly bounded.
+            resolved_stream_bytes = max(DEFAULT_LLM_MAX_STREAM_BYTES, max_response_bytes)
         self._api_key = api_key.strip() if isinstance(api_key, str) and api_key.strip() else None
         self._provider_id = provider_id.strip()
         self._timeout = float(timeout_seconds)
         self._max_response_bytes = max_response_bytes
+        self._max_stream_bytes = resolved_stream_bytes
         if egress_client is not None:
             self._egress_client = egress_client
         else:
@@ -1021,7 +1034,7 @@ class OpenAICompatibleHttpAdapter:
                 body=payload_bytes,
                 headers=stream_headers,
                 timeout=self._timeout,
-                max_bytes=self._max_response_bytes,
+                max_bytes=self._max_stream_bytes,
                 chunk_size=16384,
                 incremental=True,
             )
@@ -1092,6 +1105,7 @@ class OpenAICompatibleHttpAdapter:
         aggregator = ToolCallChunkAggregator()
         text_parts: List[str] = []
         reasoning_parts: List[str] = []
+        decoded_payload_bytes = 0
         seen_usage: Optional[LlmUsageRecord] = None
         seen_finish_reason = ''
         saw_choice_zero = False
@@ -1102,7 +1116,7 @@ class OpenAICompatibleHttpAdapter:
         try:
             for sse_ev in iter_sse_events(
                 _chunks(),
-                max_total_bytes=self._max_response_bytes,
+                max_total_bytes=self._max_stream_bytes,
                 cancel_event=cancel_event,
                 deadline_monotonic=deadline,
                 close_on_cancel=_close_conn,
@@ -1212,6 +1226,9 @@ class OpenAICompatibleHttpAdapter:
                             raise LlmProviderError('llm-provider-data-after-finish')
                         r_chunk = delta.get('reasoning_content')
                         if isinstance(r_chunk, str) and r_chunk and compat.capture_reasoning:
+                            decoded_payload_bytes += len(r_chunk.encode('utf-8'))
+                            if decoded_payload_bytes > self._max_response_bytes:
+                                raise LlmProviderError('llm-provider-response-too-large')
                             reasoning_parts.append(r_chunk)
                             yield LlmStreamEvent(
                                 event_type='thinking_delta',
@@ -1222,6 +1239,9 @@ class OpenAICompatibleHttpAdapter:
                             )
                         c_chunk = delta.get('content')
                         if isinstance(c_chunk, str) and c_chunk:
+                            decoded_payload_bytes += len(c_chunk.encode('utf-8'))
+                            if decoded_payload_bytes > self._max_response_bytes:
+                                raise LlmProviderError('llm-provider-response-too-large')
                             text_parts.append(c_chunk)
                             yield LlmStreamEvent(
                                 event_type='text_delta',
@@ -1256,6 +1276,10 @@ class OpenAICompatibleHttpAdapter:
                                 )
                                 if aggregator.overflow:
                                     continue
+                                if fn_args:
+                                    decoded_payload_bytes += len(fn_args.encode('utf-8'))
+                                    if decoded_payload_bytes > self._max_response_bytes:
+                                        raise LlmProviderError('llm-provider-response-too-large')
                                 yield LlmStreamEvent(
                                     event_type='tool_call_delta',
                                     choice_index=ch_idx,

@@ -149,7 +149,7 @@ SANDBOX_CAPABILITY_CATALOG: Mapping[str, SandboxCapabilitySpec] = {
         classification='internal',
         required_permissions=('sandbox:use', 'sandbox:exec'),
         default_enabled=True,
-        legacy_slot_aliases=('coding', 'full'),
+        legacy_slot_aliases=('coding', 'office', 'full'),
     ),
     'files': SandboxCapabilitySpec(
         alias='files',
@@ -165,7 +165,7 @@ SANDBOX_CAPABILITY_CATALOG: Mapping[str, SandboxCapabilitySpec] = {
         classification='internal',
         required_permissions=('sandbox:use', 'sandbox:exec'),
         default_enabled=True,
-        legacy_slot_aliases=('coding', 'full'),
+        legacy_slot_aliases=('coding', 'office', 'full'),
     ),
     'browser': SandboxCapabilitySpec(
         alias='browser',
@@ -213,7 +213,7 @@ SANDBOX_CAPABILITY_CATALOG: Mapping[str, SandboxCapabilitySpec] = {
         classification='internal',
         required_permissions=('sandbox:use', 'sandbox:exec'),
         default_enabled=True,
-        legacy_slot_aliases=('coding', 'full'),
+        legacy_slot_aliases=('office', 'coding', 'full'),
     ),
 }
 

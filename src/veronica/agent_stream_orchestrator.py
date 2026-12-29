@@ -24,6 +24,7 @@ from veronica import (
 from veronica.adapters.vision_boundary import ImageNotDispatched, vision_charge
 from veronica.adapters.llm_provider_boundary import (
     DEFAULT_MODEL_COMPATIBILITY,
+    DEFAULT_TOOL_ARGS_MAX_BYTES,
     LlmCompletionRequest,
     LlmCompletionResponse,
     LlmMessage,
@@ -100,15 +101,22 @@ from veronica.agent_turn_fencing import (
     verify_agent_audit_snapshot,
 )
 from veronica.agent_tool_loop import (
+    _SANDBOX_MUTATING_TOOL_NAMES,
     _SECRET_VALUE_RE,
     _SENSITIVE_ARG_TOKENS,
     _bound_tool_result_preview,
+    _build_concrete_fallback_summary,
+    _build_final_synthesis_prompt,
+    _collect_presented_signatures,
+    _collect_sandbox_file_inventory,
     _execute_tool,
     _extract_safe_display_meta,
     _model_tool_output,
+    _reconcile_plan_on_clean_completion,
     _redact_secret_patterns,
     _sanitize_tool_args_for_telemetry,
     _summarize_tool_call_args,
+    _try_auto_harvest_outputs,
 )
 
 
@@ -669,9 +677,19 @@ class AgentStreamOrchestratorMixin:
         last_internal_reasoning = ''
         aborted = False
         sess_committed = False
+        soft_landing_nudged_limit = 0
+        ran_sandbox_mutation = False
+        asked_clarification = False
+        waiting_clarification = False
+        has_tool_activity = False
+        cap_stop_reason = ''
+        last_step_turn_id = ''
+        last_step_exec_id = ''
+        step_tools: Tuple[LlmToolDefinition, ...] = tools
 
         try:
             invalid_tc_recoveries = 0
+            length_recoveries = 0
             overflow_recoveries = 0
             calibration_ratio = 1.0
             last_prompt_tokens: Optional[int] = None
@@ -766,20 +784,24 @@ class AgentStreamOrchestratorMixin:
 
                 cur_step_limit = guard.step_limit(steps_limit)
                 is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == cur_step_limit and step_idx > 1
+                remaining_tool_steps = cur_step_limit - step_idx
                 is_delivery_nudge = (
                     bool(tools)
                     and not guard.handoff_required
                     and not is_final_wrapup
+                    and soft_landing_nudged_limit != cur_step_limit
                     and steps_limit >= 6
-                    and step_idx == cur_step_limit - 2
                     and step_idx > 1
+                    and 1 <= remaining_tool_steps <= 3
                 )
                 step_tools = () if guard.handoff_required or is_final_wrapup else tools
                 if is_delivery_nudge:
+                    soft_landing_nudged_limit = cur_step_limit
                     nudge_note = (
-                        '[System] Only 2 tool steps remain in this turn. '
-                        'Finalize deliverables into /mnt/user-data/outputs, call present_files to publish them, '
-                        'and update update_plan to reflect completed steps before finishing.'
+                        f'[System] Tool budget soft-landing: only {remaining_tool_steps} tool step(s) remain in this turn. '
+                        'STOP further exploration, package installs, or retries immediately. '
+                        'Finalize deliverable(s) into /mnt/user-data/outputs/, call present_files to publish them, '
+                        'mark completed steps done via update_plan, and prepare your concise final summary.'
                     )
                     if history and history[-1].role == 'user':
                         history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
@@ -788,8 +810,8 @@ class AgentStreamOrchestratorMixin:
                 if is_final_wrapup:
                     wrapup_note = (
                         '[System] You have reached the final execution step for this turn. '
-                        'Do not call any more tools. Provide a clear, complete final response summarizing '
-                        'all verified results, findings, and output files created under /mnt/user-data/.'
+                        'Do NOT call any more tools. Provide a clear, complete final response summarizing '
+                        'all verified results, findings, and output files created under /mnt/user-data/outputs/.'
                     )
                     if history and history[-1].role == 'user':
                         history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{wrapup_note}')
@@ -921,9 +943,13 @@ class AgentStreamOrchestratorMixin:
                                     )
                                     seq += 1
                                     break
+                            is_tool_args_too_large = step_err.startswith('llm-provider-tool-args-too-large')
                             can_recover_tc = (
                                 tev.event_type == 'error'
-                                and step_err.startswith('llm-provider-invalid-tool-calls')
+                                and (
+                                    step_err.startswith('llm-provider-invalid-tool-calls')
+                                    or is_tool_args_too_large
+                                )
                                 and bool(step_tools)
                                 and step_idx < steps_limit
                                 and invalid_tc_recoveries < 2
@@ -931,12 +957,21 @@ class AgentStreamOrchestratorMixin:
                             if can_recover_tc:
                                 invalid_tc_recoveries += 1
                                 recovered_invalid_tc = True
-                                recovery_note = (
-                                    '[System] Your previous tool call arguments were truncated or invalid JSON '
-                                    '(likely exceeded max_tokens). Keep each tool call compact: for large files '
-                                    'such as HTML/SVG reports, write a concise Python generator script using '
-                                    'sandbox_python rather than passing a huge inline file string, then continue.'
-                                )
+                                if is_tool_args_too_large:
+                                    recovery_note = (
+                                        f'[System] Your previous tool call arguments exceeded the {DEFAULT_TOOL_ARGS_MAX_BYTES // 1024} KiB per-tool-call '
+                                        'argument limit. Keep each tool call compact: for large files such as '
+                                        'single-file HTML apps or SVG reports, write a concise Python generator script '
+                                        'via sandbox_python (or write in smaller chunks) instead of passing a huge '
+                                        'inline string to sandbox_write_file, then continue.'
+                                    )
+                                else:
+                                    recovery_note = (
+                                        '[System] Your previous tool call arguments were truncated or invalid JSON '
+                                        '(likely exceeded max_tokens). Keep each tool call compact: for large files '
+                                        'such as HTML/SVG reports, write a concise Python generator script using '
+                                        'sandbox_python rather than passing a huge inline file string, then continue.'
+                                    )
                                 if history and history[-1].role == 'user':
                                     history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
                                 else:
@@ -951,7 +986,11 @@ class AgentStreamOrchestratorMixin:
                                         'run_id': eff_run_id,
                                         'step': step_idx,
                                         'recovery_attempt': invalid_tc_recoveries,
-                                        'reason': 'invalid-or-truncated-tool-call-json',
+                                        'reason': (
+                                            'tool-call-args-too-large'
+                                            if is_tool_args_too_large
+                                            else 'invalid-or-truncated-tool-call-json'
+                                        ),
                                     },
                                 )
                                 seq += 1
@@ -985,14 +1024,54 @@ class AgentStreamOrchestratorMixin:
                     return
                 final_turn_res = step_turn_res
                 raw_tcs = step_turn_res['response'].get('tool_calls') or []
+                step_finish_reason = str(step_turn_res['response'].get('finish_reason') or '')
+                if (
+                    step_finish_reason == 'length'
+                    and not raw_tcs
+                    and not str(step_turn_res['response'].get('content') or '').strip()
+                    and bool(step_tools)
+                    and ('sandbox_write_file' in declared_names or 'sandbox_exec' in declared_names)
+                    and not guard.handoff_required
+                    and step_idx < guard.step_limit(steps_limit)
+                    and length_recoveries < 2
+                ):
+                    length_recoveries += 1
+                    recovery_note = (
+                        '[System] Your previous response hit max_tokens (finish_reason=length) before finishing '
+                        'its tool call, so the truncated call was dropped and NOT executed. '
+                        'Do NOT generate an entire deck/app/script in one huge tool call! '
+                        'Immediately split the deliverable into compact, modular calls (each under ~200 lines / ~8 KiB) '
+                        'via `sandbox_write_file` (e.g., data/theme module -> compact builder script -> run it -> '
+                        'compact interactive index.html <= 12 KiB), then verify and call `present_files`.'
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=recovery_note))
+                    last_prompt_tokens = None
+                    yield AgentEvent(
+                        event_type='tool_call_recovered',
+                        turn_id=step_turn_res.get('turn_id', ''),
+                        execution_id=step_turn_res.get('execution_id', ''),
+                        seq=seq,
+                        payload={
+                            'run_id': eff_run_id,
+                            'step': step_idx,
+                            'recovery_attempt': length_recoveries,
+                            'reason': 'output-truncated-length',
+                        },
+                    )
+                    seq += 1
+                    continue
                 waiting = _clarification(step_turn_res, raw_tcs, declared_names, allowed_set)
                 if waiting:
+                    waiting_clarification = True
                     new_entries.extend(_waiting_entries(waiting, raw_tcs, model))
                     final_turn_res = step_turn_res = waiting
                     raw_tcs = []
                 if not raw_tcs:
                     content_out = step_turn_res['response'].get('content', '')
-                    if content_out:
+                    if content_out and content_out.strip():
                         new_entries.append({
                             'role': 'assistant',
                             'content': content_out,
@@ -1002,9 +1081,17 @@ class AgentStreamOrchestratorMixin:
                             'model': model,
                             'reasoning_content': last_internal_reasoning,
                         })
+                    elif has_tool_activity and not waiting_clarification:
+                        if guard.handoff_required:
+                            cap_stop_reason = cap_stop_reason or 'stagnation-handoff'
+                        elif is_final_wrapup:
+                            cap_stop_reason = cap_stop_reason or 'step-cap'
                     break
 
                 if guard.handoff_required or step_idx >= guard.step_limit(steps_limit):
+                    if has_tool_activity and steps_limit >= 4:
+                        cap_stop_reason = 'stagnation-handoff' if guard.handoff_required else 'step-cap'
+                        break
                     yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-tool-loop-max-steps-exceeded'})
                     aborted = True
                     return
@@ -1275,6 +1362,13 @@ class AgentStreamOrchestratorMixin:
                         },
                     )
                     seq += 1
+                    has_tool_activity = True
+                    last_step_turn_id = turn_id_claims or last_step_turn_id
+                    last_step_exec_id = exec_id_claims or last_step_exec_id
+                    if tc.name in _SANDBOX_MUTATING_TOOL_NAMES:
+                        ran_sandbox_mutation = True
+                    if tc.name == 'ask_clarification':
+                        asked_clarification = True
                     if tc.name == 'present_files':
                         for item in tool_res.get('files', []):
                             if item.get('delivery_id'):
@@ -1339,47 +1433,73 @@ class AgentStreamOrchestratorMixin:
                         )
                         seq += 1
                     elif post_dec.action == 'blocked':
-                        if (
-                            post_dec.reason == 'no-effective-progress'
-                            and guard.has_progress
-                            and not guard.handoff_required
-                            and step_idx < guard.step_limit(steps_limit)
-                        ):
-                            guard.handoff_required = True
-                            wrapup_guidance = (
-                                '[System] Tool progress limit reached. Do NOT invoke any more tools. '
-                                'Immediately present a clear, complete final Markdown response based strictly '
-                                'on the verified data already collected above, and transparently note any items '
-                                'that could not be fetched. Never fabricate missing figures or sources.'
-                            )
-                            step_guard_warnings.append(wrapup_guidance)
-                            _emit_observer(event_observer, {
-                                'kind': 'loop.warning',
-                                'run_id': eff_run_id,
-                                'step': step_idx,
-                                'turn_id': turn_id_claims,
-                                'call_id': tc.call_id,
-                                'tool_name': tc.name,
-                                'reason': post_dec.reason,
-                                'attempts': post_dec.attempts,
-                                'guidance': wrapup_guidance,
-                            })
-                            yield AgentEvent(
-                                event_type='loop_warning',
-                                turn_id=turn_id_claims,
-                                execution_id=exec_id_claims,
-                                seq=seq,
-                                payload={
+                        if post_dec.reason == 'no-effective-progress' and not guard.handoff_required:
+                            if guard.has_progress and step_idx < guard.step_limit(steps_limit):
+                                guard.handoff_required = True
+                                wrapup_guidance = (
+                                    '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                    'Immediately present a clear, complete final Markdown response based strictly '
+                                    'on the verified data already collected above, and transparently note any items '
+                                    'that could not be fetched. Never fabricate missing figures or sources.'
+                                )
+                                step_guard_warnings.append(wrapup_guidance)
+                                _emit_observer(event_observer, {
+                                    'kind': 'loop.warning',
                                     'run_id': eff_run_id,
+                                    'step': step_idx,
+                                    'turn_id': turn_id_claims,
                                     'call_id': tc.call_id,
                                     'tool_name': tc.name,
                                     'reason': post_dec.reason,
                                     'attempts': post_dec.attempts,
                                     'guidance': wrapup_guidance,
-                                },
-                            )
-                            seq += 1
-                            break
+                                })
+                                yield AgentEvent(
+                                    event_type='loop_warning',
+                                    turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims,
+                                    seq=seq,
+                                    payload={
+                                        'run_id': eff_run_id,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': post_dec.reason,
+                                        'attempts': post_dec.attempts,
+                                        'guidance': wrapup_guidance,
+                                    },
+                                )
+                                seq += 1
+                                continue
+                            if has_tool_activity and steps_limit >= 4:
+                                guard.handoff_required = True
+                                cap_stop_reason = 'no-effective-progress'
+                                _emit_observer(event_observer, {
+                                    'kind': 'loop.warning',
+                                    'run_id': eff_run_id,
+                                    'step': step_idx,
+                                    'turn_id': turn_id_claims,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'reason': post_dec.reason,
+                                    'attempts': post_dec.attempts,
+                                    'guidance': post_dec.guidance,
+                                })
+                                yield AgentEvent(
+                                    event_type='loop_warning',
+                                    turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims,
+                                    seq=seq,
+                                    payload={
+                                        'run_id': eff_run_id,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': post_dec.reason,
+                                        'attempts': post_dec.attempts,
+                                        'guidance': post_dec.guidance,
+                                    },
+                                )
+                                seq += 1
+                                continue
                         _emit_observer(event_observer, {
                             'kind': 'loop.blocked',
                             'run_id': eff_run_id,
@@ -1419,6 +1539,8 @@ class AgentStreamOrchestratorMixin:
                         )
                         aborted = True
                         return
+                if cap_stop_reason:
+                    break
                 if step_guard_warnings:
                     history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
 
@@ -1426,6 +1548,241 @@ class AgentStreamOrchestratorMixin:
                 yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
                 aborted = True
                 return
+
+            if not aborted:
+                final_tid = str((final_turn_res or {}).get('turn_id') or last_step_turn_id or '')
+                final_eid = str((final_turn_res or {}).get('execution_id') or last_step_exec_id or '')
+                harvested_items = _try_auto_harvest_outputs(
+                    new_entries,
+                    tool_executor=tool_executor,
+                    model=model,
+                    turn_id=final_tid,
+                    execution_id=final_eid,
+                    ran_sandbox_mutation=ran_sandbox_mutation,
+                    waiting_clarification=waiting_clarification,
+                    already_presented_paths=_collect_presented_signatures(new_entries),
+                )
+                for h_item in harvested_items:
+                    yield AgentEvent(
+                        event_type='artifact_published',
+                        turn_id=final_tid,
+                        execution_id=final_eid,
+                        seq=seq,
+                        payload=dict(h_item, pending_association=True),
+                    )
+                    seq += 1
+
+                has_final_assistant_prose = bool(
+                    new_entries
+                    and new_entries[-1].get('role') == 'assistant'
+                    and not new_entries[-1].get('tool_calls')
+                    and str(new_entries[-1].get('content') or '').strip()
+                )
+                if (
+                    has_tool_activity
+                    and not asked_clarification
+                    and not waiting_clarification
+                    and not has_final_assistant_prose
+                ):
+                    inventory = _collect_sandbox_file_inventory(
+                        new_entries,
+                        tool_executor=tool_executor,
+                        harvested_items=harvested_items,
+                    )
+                    synth_note = _build_final_synthesis_prompt(inventory, stop_reason=cap_stop_reason)
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{synth_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=synth_note))
+                    synth_max_tokens = min(max_tokens, 1024)
+                    cur_plan_synth = active_plan_getter() if callable(active_plan_getter) else None
+                    synth_c_out = compact_history_tiered(
+                        history,
+                        model=model,
+                        context_window=context_window,
+                        max_output_tokens=synth_max_tokens,
+                        tools=(),
+                        calibration_ratio=calibration_ratio,
+                        active_plan=cur_plan_synth,
+                        checkpoint_revision=compaction_rev + 1,
+                        summarizer_fn=None,
+                    )
+                    if synth_c_out.compacted:
+                        trace.record(history, synth_c_out, 'automatic')
+                        history = synth_c_out.history
+                        if synth_c_out.compacted_messages > 0:
+                            compaction_rev += 1
+                        last_prompt_tokens = None
+                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                        ev_cancel.set()
+                        yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                        aborted = True
+                        return
+                    synth_turn_res: Optional[dict] = None
+                    synth_reasoning = ''
+                    synth_streamed_text = ''
+                    synth_req = LlmCompletionRequest(
+                        model=model,
+                        messages=tuple(history),
+                        max_tokens=synth_max_tokens,
+                        temperature=temperature,
+                        tenant_id=c_tenant,
+                        work_order_id=wid,
+                        tools=(),
+                    )
+                    try:
+                        est_synth_input = estimate_history_tokens(history)
+                        for tev in self.stream_turn(
+                            caller_tenant_id=c_tenant,
+                            caller_principal_id=c_principal,
+                            grant_id=gid,
+                            work_order_id=wid,
+                            request=synth_req,
+                            output_window=resolve_model_context_window(model, context_window),
+                            cancel_event=ev_cancel,
+                            run_id=f'{eff_run_id}-final-synth',
+                            parent_run_id=eff_run_id,
+                            _usage=usage,
+                        ):
+                            if tev.event_type == 'cancelled':
+                                yield replace(tev, payload={**(tev.payload or {}), 'turn_usage': usage.snapshot()})
+                                aborted = True
+                                return
+                            if tev.event_type == 'error':
+                                break
+                            if tev.event_type == 'tool_call_delta':
+                                continue
+                            if tev.event_type == 'turn_start':
+                                yield AgentEvent(
+                                    event_type=tev.event_type,
+                                    turn_id=tev.turn_id,
+                                    execution_id=tev.execution_id,
+                                    seq=tev.seq,
+                                    payload={
+                                        **(tev.payload or {}),
+                                        'turn_usage': usage.snapshot(),
+                                        'estimated_input': est_synth_input,
+                                        'context_budget': compute_context_budget(
+                                            history,
+                                            model=model,
+                                            context_window=context_window,
+                                            max_output_tokens=synth_max_tokens,
+                                            tools=(),
+                                            calibration_ratio=calibration_ratio,
+                                            checkpoint_active=compaction_rev > 0,
+                                            checkpoint_revision=compaction_rev,
+                                            **trace.summary_budget(history),
+                                        ).to_dict(),
+                                    },
+                                )
+                            elif tev.event_type == 'turn_end':
+                                synth_turn_res = (tev.payload or {}).get('turn_result')
+                                synth_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                                sanitized_payload = dict(tev.payload or {})
+                                sanitized_payload.pop('internal_reasoning_content', None)
+                                if synth_turn_res:
+                                    sanitized_payload['turn_result'] = _public_turn(synth_turn_res)
+                                    sanitized_payload['turn_usage'] = usage.snapshot()
+                                yield AgentEvent(
+                                    event_type=tev.event_type,
+                                    turn_id=tev.turn_id,
+                                    execution_id=tev.execution_id,
+                                    seq=tev.seq,
+                                    payload=sanitized_payload,
+                                )
+                            else:
+                                if tev.event_type == 'text_delta':
+                                    synth_streamed_text += str((tev.payload or {}).get('delta') or '')
+                                yield tev
+                    except Exception:
+                        synth_turn_res = None
+
+                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                        ev_cancel.set()
+                        yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                        aborted = True
+                        return
+
+                    synth_content = (
+                        str((synth_turn_res.get('response') or {}).get('content') or '')
+                        if isinstance(synth_turn_res, dict)
+                        else ''
+                    )
+                    if synth_content.strip():
+                        synth_resp = dict(synth_turn_res.get('response') or {})
+                        synth_resp['content'] = synth_content
+                        synth_resp['tool_calls'] = []
+                        final_turn_res = dict(synth_turn_res, response=synth_resp)
+                        step_tools = ()
+                        final_tid = str(synth_turn_res.get('turn_id') or final_tid)
+                        final_eid = str(synth_turn_res.get('execution_id') or final_eid)
+                        new_entries.append({
+                            'role': 'assistant',
+                            'content': synth_content,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                            'turn_id': final_tid,
+                            'model': model,
+                            'reasoning_content': synth_reasoning,
+                        })
+                    else:
+                        fallback_text = _build_concrete_fallback_summary(
+                            new_entries,
+                            inventory,
+                            user_message=user_message,
+                            stop_reason=cap_stop_reason,
+                        )
+                        delta_text = f'\n\n{fallback_text}' if synth_streamed_text.strip() else fallback_text
+                        full_text = f'{synth_streamed_text}{delta_text}' if synth_streamed_text.strip() else fallback_text
+                        yield AgentEvent(
+                            event_type='text_delta',
+                            turn_id=final_tid,
+                            execution_id=final_eid,
+                            seq=seq,
+                            payload={'delta': delta_text, 'choice_index': 0},
+                        )
+                        seq += 1
+                        new_entries.append({
+                            'role': 'assistant',
+                            'content': full_text,
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                            'turn_id': final_tid,
+                            'model': model,
+                            'reasoning_content': '',
+                        })
+                        if isinstance(final_turn_res, dict):
+                            resp_copy = dict(final_turn_res.get('response') or {})
+                            resp_copy['content'] = full_text
+                            resp_copy['tool_calls'] = []
+                            final_turn_res = dict(final_turn_res, response=resp_copy)
+
+                if (
+                    final_turn_res is not None
+                    and not cap_stop_reason
+                    and str((final_turn_res.get('response') or {}).get('finish_reason') or '') != 'length'
+                ):
+                    reconciled_plan = _reconcile_plan_on_clean_completion(
+                        new_entries,
+                        active_plan_getter() if callable(active_plan_getter) else None,
+                        asked_clarification=asked_clarification,
+                        turn_status=str(final_turn_res.get('status') or ''),
+                    )
+                    if reconciled_plan is not None:
+                        _emit_observer(event_observer, {
+                            'kind': 'plan.updated',
+                            'run_id': eff_run_id,
+                            'turn_id': final_tid,
+                            'plan': reconciled_plan,
+                        })
+                        yield AgentEvent(
+                            event_type='plan_update',
+                            turn_id=final_tid,
+                            execution_id=final_eid,
+                            seq=seq,
+                            payload=reconciled_plan,
+                        )
+                        seq += 1
 
             with self._lock, self._store_op_lock():
                 if is_tree:
@@ -1485,19 +1842,32 @@ class AgentStreamOrchestratorMixin:
                 checkpoint_active=checkpoint_applied or compaction_rev > 0,
                 checkpoint_revision=compaction_rev,
             )
+            end_payload: Dict[str, Any] = {
+                'run_id': eff_run_id,
+                'session': sess_meta,
+                'turn_usage': usage.snapshot(),
+                'status': final_turn_res['status'] if final_turn_res else 'partial',
+                'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
+                'context_budget': final_ctx_budget.to_dict(),
+            }
+            if (
+                waiting_clarification
+                and isinstance(final_turn_res, dict)
+                and final_turn_res.get('status') == 'waiting_for_clarification'
+                and final_turn_res.get('clarification') is not None
+            ):
+                end_payload['pending_clarification'] = {
+                    'request_id': str(final_turn_res.get('clarification_request_id') or ''),
+                    'work_order_id': str(final_turn_res.get('work_order_id') or wid),
+                    'turn_id': str(final_turn_res.get('turn_id') or ''),
+                    'questions': final_turn_res['clarification'],
+                }
             yield AgentEvent(
                 event_type='agent_end',
                 turn_id=final_turn_res['turn_id'] if final_turn_res else '',
                 execution_id=final_turn_res.get('execution_id', '') if final_turn_res else '',
                 seq=seq,
-                payload={
-                    'run_id': eff_run_id,
-                    'session': sess_meta,
-                    'turn_usage': usage.snapshot(),
-                    'status': final_turn_res['status'] if final_turn_res else 'partial',
-                    'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
-                    'context_budget': final_ctx_budget.to_dict(),
-                },
+                payload=end_payload,
             )
         except Exception as exc:
             was_aborted = aborted

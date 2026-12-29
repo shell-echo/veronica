@@ -326,26 +326,201 @@ def compact_agent_history(
     return compacted, len(middle)
 
 
+_CLARIFICATION_MAX_JSON_BYTES = 8192
+_CLARIFICATION_V1_FIELDS = ('goal', 'audience', 'format')
+_CLARIFICATION_V1_FIELD_SET = frozenset(_CLARIFICATION_V1_FIELDS)
+_CLARIFICATION_V2_KEYS = frozenset(('schema_version', 'questions'))
+_CLARIFICATION_QUESTION_KEYS = frozenset((
+    'id',
+    'prompt',
+    'selection',
+    'options',
+    'recommended_option_id',
+    'allow_custom',
+))
+_CLARIFICATION_OPTION_KEYS = frozenset(('id', 'label', 'description'))
+_CLARIFICATION_QUESTION_ID_RE = re.compile(r'^[a-z][a-z0-9_-]{0,31}\Z')
+_CLARIFICATION_OPTION_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,31}\Z')
+
+
+def _validate_clarification_v2(args: dict) -> Tuple[dict, str]:
+    keys = set(args.keys())
+    if not keys.isdisjoint(_CLARIFICATION_V1_FIELD_SET) or not keys.issubset(_CLARIFICATION_V2_KEYS):
+        raise ValueError('invalid-clarification')
+    if 'questions' not in args:
+        raise ValueError('invalid-clarification')
+    if 'schema_version' in args:
+        sv = args['schema_version']
+        if type(sv) is not int or sv != 2:
+            raise ValueError('invalid-clarification')
+
+    raw_questions = args['questions']
+    if not isinstance(raw_questions, list) or not (1 <= len(raw_questions) <= 3):
+        raise ValueError('invalid-clarification')
+
+    seen_q_ids: set[str] = set()
+    normalized_questions: List[Dict[str, Any]] = []
+    for raw_q in raw_questions:
+        if type(raw_q) is not dict:
+            raise ValueError('invalid-clarification')
+        q_keys = set(raw_q.keys())
+        if not q_keys.issubset(_CLARIFICATION_QUESTION_KEYS):
+            raise ValueError('invalid-clarification')
+        qid = raw_q.get('id')
+        if not isinstance(qid, str) or _CLARIFICATION_QUESTION_ID_RE.fullmatch(qid) is None or qid in seen_q_ids:
+            raise ValueError('invalid-clarification')
+        seen_q_ids.add(qid)
+
+        raw_prompt = raw_q.get('prompt')
+        if not isinstance(raw_prompt, str):
+            raise ValueError('invalid-clarification')
+        prompt_clean = raw_prompt.strip()
+        if not (1 <= len(prompt_clean) <= 240):
+            raise ValueError('invalid-clarification')
+
+        selection = raw_q.get('selection')
+        if selection not in ('single', 'multiple', 'text'):
+            raise ValueError('invalid-clarification')
+
+        if 'allow_custom' in raw_q:
+            if type(raw_q['allow_custom']) is not bool:
+                raise ValueError('invalid-clarification')
+            allow_custom = raw_q['allow_custom']
+        else:
+            allow_custom = True
+
+        normalized_options: List[Dict[str, Any]] = []
+        seen_opt_ids: set[str] = set()
+        if selection in ('single', 'multiple'):
+            raw_options = raw_q.get('options')
+            if not isinstance(raw_options, list) or not (2 <= len(raw_options) <= 6):
+                raise ValueError('invalid-clarification')
+            for raw_opt in raw_options:
+                if type(raw_opt) is not dict:
+                    raise ValueError('invalid-clarification')
+                if not set(raw_opt.keys()).issubset(_CLARIFICATION_OPTION_KEYS):
+                    raise ValueError('invalid-clarification')
+                oid = raw_opt.get('id')
+                if not isinstance(oid, str) or _CLARIFICATION_OPTION_ID_RE.fullmatch(oid) is None or oid in seen_opt_ids:
+                    raise ValueError('invalid-clarification')
+                seen_opt_ids.add(oid)
+
+                raw_label = raw_opt.get('label')
+                if not isinstance(raw_label, str):
+                    raise ValueError('invalid-clarification')
+                label_clean = raw_label.strip()
+                if not (1 <= len(label_clean) <= 80):
+                    raise ValueError('invalid-clarification')
+
+                opt_norm: Dict[str, Any] = {'id': oid, 'label': label_clean}
+                if 'description' in raw_opt:
+                    raw_desc = raw_opt['description']
+                    if not isinstance(raw_desc, str):
+                        raise ValueError('invalid-clarification')
+                    desc_clean = raw_desc.strip()
+                    if len(desc_clean) > 180:
+                        raise ValueError('invalid-clarification')
+                    if desc_clean:
+                        opt_norm['description'] = desc_clean
+                normalized_options.append(opt_norm)
+        else:
+            if 'options' in raw_q:
+                raw_options = raw_q['options']
+                if not isinstance(raw_options, list) or len(raw_options) != 0:
+                    raise ValueError('invalid-clarification')
+
+        q_norm: Dict[str, Any] = {
+            'id': qid,
+            'prompt': prompt_clean,
+            'selection': selection,
+            'options': normalized_options,
+            'allow_custom': allow_custom,
+        }
+        if 'recommended_option_id' in raw_q:
+            rec_id = raw_q['recommended_option_id']
+            if selection != 'single' or not isinstance(rec_id, str) or rec_id not in seen_opt_ids:
+                raise ValueError('invalid-clarification')
+            q_norm['recommended_option_id'] = rec_id
+
+        normalized_questions.append(q_norm)
+
+    normalized = {'schema_version': 2, 'questions': normalized_questions}
+    summary_lines: List[str] = []
+    multi = len(normalized_questions) > 1
+    for idx, q_item in enumerate(normalized_questions, 1):
+        prefix = f'{idx}. ' if multi else ''
+        summary_lines.append(f'- {prefix}{q_item["prompt"]}')
+        rec_opt_id = q_item.get('recommended_option_id')
+        for opt_item in q_item['options']:
+            rec_suffix = ' (recommended)' if rec_opt_id and opt_item['id'] == rec_opt_id else ''
+            desc = opt_item.get('description')
+            if desc:
+                summary_lines.append(f'  - {opt_item["label"]}{rec_suffix}: {desc}')
+            else:
+                summary_lines.append(f'  - {opt_item["label"]}{rec_suffix}')
+    return normalized, '\n'.join(summary_lines)
+
+
+def _clarification_request_id(turn: dict, call_id: str) -> str:
+    existing = turn.get('clarification_request_id')
+    if isinstance(existing, str) and existing.strip():
+        return existing.strip()
+    tid = str(turn.get('turn_id') or '').strip()
+    cid = str(call_id or '').strip()
+    if tid and cid:
+        return f'clar_{tid}_{cid}'
+    if cid:
+        return f'clar_{cid}'
+    if tid:
+        return f'clar_{tid}'
+    return f'clar_{uuid.uuid4().hex[:12]}'
+
+
 def _clarification(turn, calls, declared, allowed):
     if not any(tc['name'] == 'ask_clarification' for tc in calls):
         return None
     if len(calls) != 1 or 'ask_clarification' not in declared or 'ask_clarification' not in allowed:
         raise PermissionError('clarification-must-be-authorized-and-alone')
-    args = strict_parse_json_object(calls[0]['arguments_json'])
-    fields = ('goal', 'audience', 'format')
-    if set(args) != set(fields) or not all(isinstance(args[k], str) and 1 <= len(args[k].strip()) <= 400 for k in fields):
+    raw_args = calls[0].get('arguments_json', '')
+    if not isinstance(raw_args, str) or len(raw_args.encode('utf-8')) > _CLARIFICATION_MAX_JSON_BYTES:
         raise ValueError('invalid-clarification')
-    content = '\n'.join(f'- {args[k].strip()}' for k in fields)
-    return dict(turn, status='waiting_for_clarification', clarification=args,
-                response=dict(turn['response'], content=content, tool_calls=[], finish_reason='stop'))
+    args = strict_parse_json_object(raw_args)
+    if set(args) == set(_CLARIFICATION_V1_FIELDS):
+        if not all(isinstance(args[k], str) and 1 <= len(args[k].strip()) <= 400 for k in _CLARIFICATION_V1_FIELDS):
+            raise ValueError('invalid-clarification')
+        clarification_payload = args
+        content = '\n'.join(f'- {args[k].strip()}' for k in _CLARIFICATION_V1_FIELDS)
+    else:
+        clarification_payload, content = _validate_clarification_v2(args)
+    request_id = _clarification_request_id(turn, str(calls[0].get('call_id') or ''))
+    return dict(
+        turn,
+        status='waiting_for_clarification',
+        clarification=clarification_payload,
+        clarification_request_id=request_id,
+        response=dict(turn['response'], content=content, tool_calls=[], finish_reason='stop'),
+    )
 
 
 def _waiting_entries(turn, calls, model):
+    call_id = str(calls[0].get('call_id') or '')
+    request_id = _clarification_request_id(turn, call_id)
+    tool_payload = {
+        'status': turn['status'],
+        'request_id': request_id,
+        'turn_id': turn.get('turn_id', ''),
+        'work_order_id': turn['work_order_id'],
+        'questions': turn['clarification'],
+    }
     return [
         dict(role='assistant', content='', tool_calls=calls, tool_call_id='', model=model, turn_id=turn['turn_id']),
-        dict(role='tool', content=json.dumps(dict(status=turn['status'], questions=turn['clarification'], work_order_id=turn['work_order_id']),
-                                            ensure_ascii=False), tool_calls=[], tool_call_id=calls[0]['call_id'],
-             turn_id=turn['turn_id']),
+        dict(
+            role='tool',
+            content=json.dumps(tool_payload, ensure_ascii=False),
+            tool_calls=[],
+            tool_call_id=call_id,
+            turn_id=turn['turn_id'],
+        ),
     ]
 
 
@@ -358,7 +533,15 @@ def pending_clarification(rows):
     result = rows[end - 1]
     if any(c['name'] == 'ask_clarification' and c['call_id'] == result['tool_call_id']
            for c in rows[end - 2].get('tool_calls') or []):
-        return json.loads(result['content'])
+        parsed = json.loads(result['content'])
+        if isinstance(parsed, dict):
+            tid = str(parsed.get('turn_id') or result.get('turn_id') or rows[end - 2].get('turn_id') or '').strip()
+            cid = str(result.get('tool_call_id') or '').strip()
+            if not parsed.get('request_id'):
+                parsed['request_id'] = f'clar_{tid}_{cid}' if tid and cid else (f'clar_{cid}' if cid else '')
+            if 'turn_id' not in parsed:
+                parsed['turn_id'] = tid
+        return parsed
     return None
 
 

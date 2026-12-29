@@ -33,14 +33,16 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from veronica.adapters.llm_provider_boundary import LlmMessage, LlmToolDefinition
 
 DEFAULT_CONTEXT_WINDOW = 64_000
-DEFAULT_L1_RATIO = 0.72
-DEFAULT_L2_RATIO = 0.84
-DEFAULT_TARGET_RATIO = 0.55
+DEFAULT_L1_RATIO = 0.76
+DEFAULT_L2_RATIO = 0.88
+DEFAULT_TARGET_RATIO = 0.58
 DEFAULT_EMERGENCY_TARGET_RATIO = 0.40
-DEFAULT_MICRO_COMPACT_MIN_CHARS = 480
-DEFAULT_KEEP_RECENT_TOOL_GROUPS = 3
-DEFAULT_KEEP_RECENT_MESSAGES = 10
-DEFAULT_MAX_MESSAGES = 36
+DEFAULT_MICRO_COMPACT_MIN_CHARS = 2400
+DEFAULT_MICRO_COMPACT_MIN_SAVINGS_CHARS = 4000
+DEFAULT_KEEP_RECENT_TOOL_GROUPS = 6
+DEFAULT_KEEP_RECENT_MESSAGES = 16
+DEFAULT_MAX_MESSAGES = 120
+DEFAULT_PROTECTED_TOOL_NAMES = frozenset(('activate_skill', 'update_plan', 'present_files'))
 
 CHECKPOINT_HEADER_PREFIX = '[Veronica Context Checkpoint'
 LEGACY_COMPACT_PREFIX = '[Compacted Context Summary:'
@@ -247,7 +249,7 @@ def compute_context_budget(
 ) -> ContextBudgetSnapshot:
     """Compute apples-to-apples context budget without double-counting tool schemas."""
     win = resolve_model_context_window(model, context_window)
-    reserved_out = max(256, min(int(max_output_tokens or 1024), win // 3))
+    reserved_out = max(256, min(int(max_output_tokens or 1024), 16_384, win // 4))
     schema_toks = estimate_tool_schema_tokens(tools)
     # Total prompt budget (history + tool schemas) vs total input window (win - reserved_out)
     total_input_window = max(1024, win - reserved_out)
@@ -428,6 +430,7 @@ def micro_compact_history(
     *,
     keep_recent_tool_groups: int = DEFAULT_KEEP_RECENT_TOOL_GROUPS,
     min_chars: int = DEFAULT_MICRO_COMPACT_MIN_CHARS,
+    protect_tools: Sequence[str] = tuple(DEFAULT_PROTECTED_TOOL_NAMES),
 ) -> Tuple[List[LlmMessage], int, int]:
     """L1 Micro-Compaction: prune older large tool outputs without dropping any messages or reasoning.
 
@@ -436,6 +439,7 @@ def micro_compact_history(
     if not history:
         return list(history), 0, 0
 
+    protected_set = set(protect_tools)
     call_names: Dict[str, str] = {}
     for m in history:
         if m.role == 'assistant' and m.tool_calls:
@@ -462,9 +466,12 @@ def micro_compact_history(
             msg = out[k]
             if msg.role != 'tool' or len(msg.content) < min_chars:
                 continue
+            tname = call_names.get(msg.tool_call_id, '')
+            if tname in protected_set:
+                continue
             if _is_already_micro_compacted(msg.content):
                 continue
-            stub = _compact_tool_payload_stub(msg.content, tool_name=call_names.get(msg.tool_call_id, ''))
+            stub = _compact_tool_payload_stub(msg.content, tool_name=tname)
             if len(stub) + 40 < len(msg.content):
                 chars_saved += len(msg.content) - len(stub)
                 out[k] = LlmMessage(
@@ -696,7 +703,9 @@ def build_llm_compaction_prompt(
             '### Workspace Files & Artifacts\n'
             '### Environment Limits & Failed Paths\n'
             '### Pending Next Steps\n'
-            'Keep exact file paths (e.g. /mnt/user-data/...), exact numbers, and exact error causes verbatim. '
+            'Keep exact file paths (e.g. /mnt/user-data/...), active script filenames and key helper/function signatures, '
+            'exact numbers, active skill constraints, and exact unresolved error causes verbatim so the agent never needs to '
+            're-read files it just created. '
             'Do NOT copy secrets or credentials. Do NOT invent facts. Keep total summary under 450 words.'
         ),
     )
@@ -906,10 +915,11 @@ def compact_history_tiered(
     # Tier 1: L1 Micro-Compaction (zero LLM cost, coarse batch when crossing L1 threshold)
     keep_tool_groups = 0 if emergency else (2 if force else DEFAULT_KEEP_RECENT_TOOL_GROUPS)
     min_tool_chars = 200 if emergency else DEFAULT_MICRO_COMPACT_MIN_CHARS
-    l1_history, pruned_tools, _ = micro_compact_history(
+    l1_history, pruned_tools, chars_saved = micro_compact_history(
         orig,
         keep_recent_tool_groups=keep_tool_groups,
         min_chars=min_tool_chars,
+        protect_tools=() if emergency else tuple(DEFAULT_PROTECTED_TOOL_NAMES),
     )
     l1_snap = compute_context_budget(
         l1_history,
@@ -927,6 +937,25 @@ def compact_history_tiered(
         or len(l1_history) > max_messages
     )
     if not needs_l2:
+        # Hysteresis: avoid cache-busting tiny 1-output nibbles every step before L2 pressure builds.
+        if (
+            not emergency
+            and not force
+            and pruned_tools > 0
+            and chars_saved < DEFAULT_MICRO_COMPACT_MIN_SAVINGS_CHARS
+            and tokens_before <= before_snap.l2_threshold_tokens
+        ):
+            return CompactionOutcome(
+                history=orig,
+                compacted=False,
+                tier='none',
+                mode='none',
+                pruned_tool_outputs=0,
+                compacted_messages=0,
+                tokens_before=tokens_before,
+                tokens_after=tokens_before,
+                budget_after=before_snap,
+            )
         return CompactionOutcome(
             history=l1_history,
             compacted=pruned_tools > 0,

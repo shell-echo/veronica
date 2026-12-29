@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from veronica.adapters.control_plane_contract import (
     ALLOWED_PROVIDER_KEY_ENV_VARS_ENV,
+    BUILTIN_MODEL_ICON_KEYS,
     BUILTIN_MODEL_ROLES,
     CONTROL_PLANE_DB_DIRNAME,
     CONTROL_PLANE_DB_FILENAME,
@@ -33,6 +34,7 @@ from veronica.adapters.control_plane_contract import (
     _LOOPBACK_HOSTS,
     _MAX_DESCRIPTION_LEN,
     _MAX_DISPLAY_NAME_LEN,
+    _MAX_ICON_LEN,
     _MAX_METADATA_JSON_BYTES,
     _MAX_REASON_LEN,
     _MODEL_PATTERN_RE,
@@ -76,6 +78,7 @@ from veronica.adapters.control_plane_contract import (
     _validate_extensible_metadata,
     _validate_id,
     _validate_latency_ms,
+    _validate_model_icon,
     _validate_model_role_id,
     _validate_offering_model_id,
     _validate_optional_max_cost,
@@ -103,6 +106,7 @@ from veronica.adapters.control_plane_contract import (
     normalize_tenant_metadata,
     normalize_tenant_quota,
     resolve_model_offering_from_records,
+    validate_model_icon,
     validate_provider_api_key_env_var,
     verify_control_plane_audit_chain,
 )
@@ -114,6 +118,7 @@ from veronica.adapters.control_plane_sqlite import SqliteControlPlaneStore
 
 __all__ = (
     'ALLOWED_PROVIDER_KEY_ENV_VARS_ENV',
+    'BUILTIN_MODEL_ICON_KEYS',
     'BUILTIN_MODEL_ROLES',
     'CONTROL_PLANE_DB_DIRNAME',
     'CONTROL_PLANE_DB_FILENAME',
@@ -140,6 +145,7 @@ __all__ = (
     '_LOOPBACK_HOSTS',
     '_MAX_DESCRIPTION_LEN',
     '_MAX_DISPLAY_NAME_LEN',
+    '_MAX_ICON_LEN',
     '_MAX_METADATA_JSON_BYTES',
     '_MAX_REASON_LEN',
     '_MODEL_PATTERN_RE',
@@ -183,6 +189,7 @@ __all__ = (
     '_validate_extensible_metadata',
     '_validate_id',
     '_validate_latency_ms',
+    '_validate_model_icon',
     '_validate_model_role_id',
     '_validate_offering_model_id',
     '_validate_optional_max_cost',
@@ -211,6 +218,7 @@ __all__ = (
     'normalize_tenant_metadata',
     'normalize_tenant_quota',
     'resolve_model_offering_from_records',
+    'validate_model_icon',
     'validate_provider_api_key_env_var',
     'verify_control_plane_audit_chain',
 )

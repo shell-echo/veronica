@@ -326,40 +326,82 @@ def _pinned_http_get(
 
 _COLLABORA_THEME_CSS_VARS: Dict[str, str] = {
     'dark': (
-        '--color-background-darker=#09090b;'
-        '--color-background-dark=#111114;'
-        '--color-background-normal=#18181b;'
-        '--color-background-lighter=#27272a;'
-        '--color-main-text=#fafafa;'
-        '--color-text-darker=#f4f4f5;'
+        '--color-main-background=#09090b;'
+        '--color-background=#09090b;'
+        '--color-canvas=#09090b;'
+        '--color-background-darker=#27272a;'
+        '--color-background-dark=#09090b;'
+        '--color-background-normal=#141417;'
+        '--color-background-lighter=#141417;'
+        '--color-background-tabs-group=#141417;'
+        '--color-toolbar-border=#27272a;'
+        '--color-main-text=#f4f4f5;'
+        '--color-text-darker=#fafafa;'
         '--color-text-dark=#e4e4e7;'
         '--color-text-lighter=#a1a1aa;'
         '--color-border=#27272a;'
         '--color-border-dark=#3f3f46;'
-        '--color-primary=#38bdf8;'
-        '--color-primary-dark=#0284c7;'
+        '--color-primary=#fafafa;'
+        '--color-primary-dark=#ffffff;'
         '--color-primary-text=#09090b;'
         '--color-box-shadow=none;'
-        '--impress-color=#18181b;'
-        '--writer-color=#18181b;'
-        '--calc-color=#18181b;'
-        '--draw-color=#18181b;'
+        '--co-body-bg=#09090b;'
+        '--co-color-main-text=#f4f4f5;'
+        '--co-color-background-dark=#09090b;'
+        '--co-color-background-light=#141417;'
+        '--co-color-background-hover=#27272a;'
+        '--co-color-border-dark=#27272a;'
+        '--co-color-bg-nb-tab=#27272a;'
+        '--co-color-text-nb-tab=#fafafa;'
+        '--co-primary-element=#fafafa;'
+        '--co-primary-text=#09090b;'
+        '--doc-type=244, 244, 245;'
+        '--blue1-txt-primary-color=244, 244, 245;'
+        '--green0-txt-primary-color=244, 244, 245;'
+        '--orange1-txt-primary-color=244, 244, 245;'
+        '--yellow0-txt-primary-color=244, 244, 245;'
+        '--co-primary-elment-rgb=244, 244, 245;'
+        '--impress-color=#141417;'
+        '--writer-color=#141417;'
+        '--calc-color=#141417;'
+        '--draw-color=#141417;'
     ),
     'light': (
+        '--doc-type=24, 24, 27;'
+        '--blue1-txt-primary-color=24, 24, 27;'
+        '--green0-txt-primary-color=24, 24, 27;'
+        '--orange1-txt-primary-color=24, 24, 27;'
+        '--yellow0-txt-primary-color=24, 24, 27;'
+        '--co-primary-elment-rgb=24, 24, 27;'
+        '--color-main-background=#fafafa;'
+        '--color-background=#ffffff;'
+        '--color-canvas=#fafafa;'
         '--color-background-darker=#f4f4f5;'
         '--color-background-dark=#fafafa;'
         '--color-background-normal=#ffffff;'
-        '--color-background-lighter=#f4f4f5;'
+        '--color-background-lighter=#ffffff;'
+        '--color-background-tabs-group=#f4f4f5;'
+        '--color-toolbar-border=#e4e4e7;'
         '--color-main-text=#09090b;'
         '--color-text-darker=#09090b;'
         '--color-text-dark=#18181b;'
         '--color-text-lighter=#71717a;'
         '--color-border=#e4e4e7;'
         '--color-border-dark=#d4d4d8;'
-        '--color-primary=#0f172a;'
-        '--color-primary-dark=#020617;'
+        '--color-primary=#18181b;'
+        '--color-primary-dark=#09090b;'
         '--color-primary-text=#ffffff;'
         '--color-box-shadow=none;'
+        '--co-body-bg=#ffffff;'
+        '--co-color-main-text=#09090b;'
+        '--co-color-background-dark=#fafafa;'
+        '--co-color-background-light=#f4f4f5;'
+        '--co-color-background-hover=#f4f4f5;'
+        '--co-color-border-dark=#e4e4e7;'
+        '--co-color-bg-nb-tab=#e4e4e7;'
+        '--co-color-text-nb-tab=#09090b;'
+        '--co-primary-element=#18181b;'
+        '--co-primary-text=#ffffff;'
         '--impress-color=#f4f4f5;'
         '--writer-color=#f4f4f5;'
         '--calc-color=#f4f4f5;'
@@ -494,12 +536,17 @@ class CollaboraWopiEngineAdapter:
         safe_ui_mode = ui_mode if ui_mode in _VALID_UI_MODES else 'compact'
 
         actions = self._fetch_discovery_actions(config.endpoint_url, strict=strict_fail_closed)
-        urlsrc = (
-            actions.get((fmt, action_name))
-            or actions.get((fmt, 'edit'))
-            or actions.get((fmt, 'view'))
-            or ''
-        )
+        if effective_mode == 'edit':
+            urlsrc = actions.get((fmt, 'edit')) or ''
+            if actions and not urlsrc:
+                raise OfficeEngineError('wopi-discovery-edit-action-unsupported', status_code=503)
+        else:
+            urlsrc = (
+                actions.get((fmt, action_name))
+                or actions.get((fmt, 'edit'))
+                or actions.get((fmt, 'view'))
+                or ''
+            )
         if strict_fail_closed and not urlsrc:
             raise OfficeEngineError('wopi-discovery-format-unsupported', status_code=503)
 
@@ -511,12 +558,33 @@ class CollaboraWopiEngineAdapter:
         else:
             rebased = f'{frame_origin}/browser/dist/cool.html'
 
+        raw_theme_name = os.environ.get('VERONICA_OFFICE_THEME_NAME', '').strip()
+        theme_name = (
+            raw_theme_name
+            if 1 <= len(raw_theme_name) <= 32
+            and all(ch in 'abcdefghijklmnopqrstuvwxyz0123456789_-' for ch in raw_theme_name)
+            else 'veronica'
+        )
+        doc_type = (
+            'spreadsheet'
+            if fmt in ('xlsx', 'ods')
+            else 'presentation'
+            if fmt in ('pptx', 'odp')
+            else 'text'
+        )
         qs_params: Dict[str, str] = {
             'WOPISrc': wopi_src,
             'permission': 'edit' if effective_mode == 'edit' else 'readonly',
             'closebutton': '0',
             'lang': 'zh-CN',
+            'theme': theme_name,
+            'v_doctype': doc_type,
         }
+        # Do NOT pass `darkTheme=true` in the query string: Collabora 24.04's
+        # ViewModeInitializer clobbers `window.uiDefaults` with `{darkTheme: true}`
+        # (boolean), which `_getUIDefault` rejects because it requires strings!
+        # `UITheme=dark|light;SavedUIState=false` in `ui_defaults` sets string
+        # `darkTheme="true"|"false"` cleanly along with all sidebar/mode defaults.
         if effective_mode == 'present' and fmt in ('pptx', 'odp') and can_present:
             qs_params['presentation'] = '1'
         launch_url = f'{rebased}?{urlparse.urlencode(qs_params)}'
@@ -524,9 +592,12 @@ class CollaboraWopiEngineAdapter:
         ui_defaults = (
             f'UIMode={safe_ui_mode};'
             f'TextRuler=false;'
+            f'TextSidebar=false;'
             f'PresentationStatusbar=false;'
+            f'PresentationSidebar=false;'
             f'SpreadsheetSidebar=false;'
-            f'DarkTheme={"true" if safe_theme == "dark" else "false"}'
+            f'UITheme={safe_theme};'
+            f'SavedUIState=false'
         )
 
         return {
@@ -596,6 +667,8 @@ class OnlyOfficeDocsEngineAdapter:
         principal_label: str,
         secret_resolver: Callable[[Optional[str]], Optional[str]],
         strict_fail_closed: bool = False,
+        theme: str = 'dark',
+        ui_mode: str = 'tabbed',
     ) -> Dict[str, Any]:
         assert config.endpoint_url
         jwt_secret = secret_resolver(config.logical_secret_id)
@@ -609,6 +682,8 @@ class OnlyOfficeDocsEngineAdapter:
 
         frame_origin = (config.public_frame_origin or config.endpoint_url).rstrip('/')
         effective_mode = mode if (mode != 'edit' or can_edit) else 'view'
+        safe_theme = theme if theme in _VALID_THEMES else 'dark'
+        safe_ui_mode = ui_mode if ui_mode in _VALID_UI_MODES else 'tabbed'
         doc_type = (
             'slide'
             if fmt in ('pptx', 'odp')
@@ -641,6 +716,7 @@ class OnlyOfficeDocsEngineAdapter:
                 },
             },
             'editorConfig': {
+                'lang': 'zh-CN',
                 'mode': 'edit' if (effective_mode == 'edit' and can_edit) else 'view',
                 'callbackUrl': callback_url if (effective_mode == 'edit' and can_edit) else '',
                 'user': {
@@ -648,6 +724,14 @@ class OnlyOfficeDocsEngineAdapter:
                     'name': principal_label[:64],
                 },
                 'customization': {
+                    'uiTheme': 'theme-dark' if safe_theme == 'dark' else 'theme-classic-light',
+                    'compactHeader': True,
+                    'compactToolbar': safe_ui_mode == 'compact',
+                    'toolbarHideFileName': True,
+                    'hideRightMenu': True,
+                    'help': False,
+                    'feedback': False,
+                    'about': False,
                     'autosave': True,
                     'forcesave': True,
                 },
@@ -663,6 +747,10 @@ class OnlyOfficeDocsEngineAdapter:
             'readonly': effective_mode != 'edit',
             'supports_present': bool(can_present and fmt in ('pptx', 'odp')),
             'supports_edit': bool(can_edit),
+            'supports_theme': True,
+            'supports_compact_ui': True,
+            'theme': safe_theme,
+            'ui_mode': safe_ui_mode,
             'config': doc_config,
         }
 
@@ -1410,7 +1498,7 @@ class OfficeEngineSessionManager:
         mode: str = 'view',
         wopi_host_base_url: Optional[str] = None,
         theme: str = 'dark',
-        ui_mode: str = 'compact',
+        ui_mode: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Issue a short-lived, single-file, mode-bound & provider-bound Boundary-4 Office session."""
         if mode not in OFFICE_SESSION_MODES:
@@ -1519,9 +1607,10 @@ class OfficeEngineSessionManager:
             ),
             'strict_fail_closed': (cfg.fallback_policy == 'fail_closed'),
         }
-        if cfg.provider == 'collabora_wopi':
+        if cfg.provider in ('collabora_wopi', 'onlyoffice'):
             launch_kwargs['theme'] = theme if theme in _VALID_THEMES else 'dark'
-            launch_kwargs['ui_mode'] = ui_mode if ui_mode in _VALID_UI_MODES else 'compact'
+            default_ui = 'tabbed' if mode == 'edit' else 'compact'
+            launch_kwargs['ui_mode'] = ui_mode if ui_mode in _VALID_UI_MODES else default_ui
         launch = adapter.build_session_launch(**launch_kwargs)
 
         with self._lock:
@@ -1729,7 +1818,16 @@ class OfficeEngineSessionManager:
             doc['allowed_actions'].get('save_as_new_revision') or doc['allowed_actions'].get('save_as_copy')
         )
         opaque_user = hashlib.sha256(f'{tenant_id}|{principal_id}|{session_id}'.encode('utf-8')).hexdigest()[:24]
-        return {
+        raw_pm_origin = (
+            os.environ.get('VERONICA_OFFICE_POSTMESSAGE_ORIGIN', '').strip()
+            or os.environ.get('STUDIO_SITE_ORIGIN', '').strip()
+        )
+        pm_origin: Optional[str] = None
+        if raw_pm_origin:
+            parsed_pm = urlparse.urlparse(raw_pm_origin)
+            if parsed_pm.scheme in ('http', 'https') and parsed_pm.netloc and not parsed_pm.username:
+                pm_origin = f'{parsed_pm.scheme}://{parsed_pm.netloc}'
+        info: Dict[str, Any] = {
             'BaseFileName': str(doc['filename']),
             'Size': int(doc['representation']['byte_length']),
             'OwnerId': opaque_user,
@@ -1748,8 +1846,14 @@ class OfficeEngineSessionManager:
             'DisableExport': not can_dl,
             'DisablePrint': not can_dl,
             'HidePrintOption': not can_dl,
+            'HideSaveOption': False,
+            'HideUserList': True,
+            'EnableInsertRemoteImage': False,
             'UserCanPresent': int(srow['can_present']) == 1,
         }
+        if pm_origin:
+            info['PostMessageOrigin'] = pm_origin
+        return info
 
     def wopi_get_file(
         self,

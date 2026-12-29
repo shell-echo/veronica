@@ -81,6 +81,7 @@ from veronica.adapters.control_plane_contract import (
     _validate_extensible_metadata,
     _validate_id,
     _validate_latency_ms,
+    _validate_model_icon,
     _validate_model_role_id,
     _validate_offering_model_id,
     _validate_optional_max_cost,
@@ -269,10 +270,16 @@ class SqliteControlPlaneStore:
                         timeout_seconds REAL NOT NULL DEFAULT 30.0,
                         version INTEGER NOT NULL CHECK (version >= 1),
                         created_at TEXT NOT NULL,
-                        updated_at TEXT NOT NULL
+                        updated_at TEXT NOT NULL,
+                        icon TEXT NOT NULL DEFAULT ''
                     )
                     """
                 )
+                existing_prov_cols = {
+                    str(r[1]) for r in self._conn.execute('PRAGMA table_info(model_providers)').fetchall()
+                }
+                if 'icon' not in existing_prov_cols:
+                    self._conn.execute("ALTER TABLE model_providers ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
                 self._conn.execute(
                     """
                     CREATE TABLE IF NOT EXISTS model_roles (
@@ -317,7 +324,8 @@ class SqliteControlPlaneStore:
                         updated_at TEXT NOT NULL,
                         tier TEXT NOT NULL DEFAULT 'balanced',
                         cost_per_1k_tokens REAL NOT NULL DEFAULT 0.0 CHECK (cost_per_1k_tokens >= 0.0),
-                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0)
+                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0),
+                        icon TEXT NOT NULL DEFAULT ''
                     )
                     """
                 )
@@ -334,6 +342,8 @@ class SqliteControlPlaneStore:
                     self._conn.execute(
                         'ALTER TABLE model_offerings ADD COLUMN latency_ms_p50 INTEGER NOT NULL DEFAULT 0'
                     )
+                if 'icon' not in existing_off_cols:
+                    self._conn.execute("ALTER TABLE model_offerings ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
                 self._conn.execute(
                     """
                     CREATE TABLE IF NOT EXISTS routing_rules (
@@ -1032,6 +1042,7 @@ class SqliteControlPlaneStore:
     @staticmethod
     def _provider_row_to_dict(row: tuple) -> dict:
         scope = str(row[6])
+        raw_icon = str(row[12]) if len(row) > 12 and row[12] is not None else ''
         return {
             'provider_id': str(row[0]),
             'display_name': str(row[1]),
@@ -1045,6 +1056,7 @@ class SqliteControlPlaneStore:
             'version': int(row[9]),
             'created_at': str(row[10]),
             'updated_at': str(row[11]),
+            'icon': raw_icon if raw_icon else None,
         }
 
     def create_model_provider(
@@ -1059,6 +1071,7 @@ class SqliteControlPlaneStore:
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         timeout_seconds: float = 30.0,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -1072,6 +1085,7 @@ class SqliteControlPlaneStore:
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-provider-enabled')
         timeout = _validate_timeout_seconds(timeout_seconds)
+        clean_icon = _validate_model_icon(icon)
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
         with self._lock:
@@ -1089,12 +1103,12 @@ class SqliteControlPlaneStore:
                     """
                     INSERT INTO model_providers (
                         provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                        models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                        models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
                     """,
                     (
                         p_id, d_name, kind, clean_url, clean_env,
-                        _canonical_json(clean_models), scope, 1 if enabled else 0, timeout, now, now,
+                        _canonical_json(clean_models), scope, 1 if enabled else 0, timeout, now, now, clean_icon,
                     ),
                 )
                 self._append_audit_in_tx(
@@ -1107,7 +1121,7 @@ class SqliteControlPlaneStore:
                 row = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM model_providers WHERE provider_id = ?
                     """,
                     (p_id,),
@@ -1126,7 +1140,7 @@ class SqliteControlPlaneStore:
             row = self._conn.execute(
                 """
                 SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                 FROM model_providers WHERE provider_id = ?
                 """,
                 (p_id,),
@@ -1153,7 +1167,7 @@ class SqliteControlPlaneStore:
             rows = self._conn.execute(
                 f"""
                 SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                       models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                 FROM model_providers {where_sql}
                 ORDER BY provider_id ASC
                 """,
@@ -1172,6 +1186,7 @@ class SqliteControlPlaneStore:
         models: Optional[List[str]] = None,
         enabled: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -1189,7 +1204,7 @@ class SqliteControlPlaneStore:
                 row = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM model_providers WHERE provider_id = ?
                     """,
                     (p_id,),
@@ -1209,18 +1224,19 @@ class SqliteControlPlaneStore:
                     raise ValueError('control-plane-invalid-provider-enabled')
                 new_enabled = enabled if enabled is not None else cur['enabled']
                 new_timeout = _validate_timeout_seconds(timeout_seconds) if timeout_seconds is not None else cur['timeout_seconds']
+                new_icon = _validate_model_icon(icon) if icon is not CONTROL_PLANE_UNSET else (cur.get('icon') or '')
                 new_ver = cur['version'] + 1
                 now = _utc_now_iso()
                 self._conn.execute(
                     """
                     UPDATE model_providers
                     SET display_name = ?, base_url = ?, api_key_env_var = ?, models_json = ?,
-                        enabled = ?, timeout_seconds = ?, version = ?, updated_at = ?
+                        enabled = ?, timeout_seconds = ?, version = ?, updated_at = ?, icon = ?
                     WHERE provider_id = ? AND version = ?
                     """,
                     (
                         new_display, new_url, new_env, _canonical_json(new_models),
-                        1 if new_enabled else 0, new_timeout, new_ver, now, p_id, expected_version,
+                        1 if new_enabled else 0, new_timeout, new_ver, now, new_icon, p_id, expected_version,
                     ),
                 )
                 self._append_audit_in_tx(
@@ -1233,7 +1249,7 @@ class SqliteControlPlaneStore:
                 updated = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM model_providers WHERE provider_id = ?
                     """,
                     (p_id,),
@@ -1267,7 +1283,7 @@ class SqliteControlPlaneStore:
                 row = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM model_providers WHERE provider_id = ?
                     """,
                     (p_id,),
@@ -1323,7 +1339,7 @@ class SqliteControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM model_offerings
                     ORDER BY priority ASC, offering_id ASC
                     """
@@ -1331,7 +1347,7 @@ class SqliteControlPlaneStore:
                 prov_rows = self._conn.execute(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM model_providers
                     ORDER BY provider_id ASC
                     """
@@ -1388,6 +1404,7 @@ class SqliteControlPlaneStore:
     @staticmethod
     def _model_offering_row_to_dict(row: tuple) -> dict:
         scope = str(row[12])
+        raw_icon = str(row[21]) if len(row) > 21 and row[21] is not None else ''
         return {
             'offering_id': str(row[0]),
             'provider_id': str(row[1]),
@@ -1410,6 +1427,7 @@ class SqliteControlPlaneStore:
             'tier': str(row[18]) if len(row) > 18 else 'balanced',
             'cost_per_1k_tokens': float(row[19]) if len(row) > 19 else 0.0,
             'latency_ms_p50': int(row[20]) if len(row) > 20 else 0,
+            'icon': raw_icon if raw_icon else None,
         }
 
     @staticmethod
@@ -1786,6 +1804,7 @@ class SqliteControlPlaneStore:
         tier: str = 'balanced',
         cost_per_1k_tokens: float = 0.0,
         latency_ms_p50: int = 0,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -1799,6 +1818,7 @@ class SqliteControlPlaneStore:
         norm_tier = _validate_tier(tier)
         norm_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens)
         norm_lat = _validate_latency_ms(latency_ms_p50)
+        clean_icon = _validate_model_icon(icon)
         scope = _validate_optional_tenant_scope(tenant_scope)
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-offering-enabled')
@@ -1873,15 +1893,15 @@ class SqliteControlPlaneStore:
                         input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                         context_window, priority, allow_tool_calls, tenant_scope, enabled,
                         version, metadata_json, created_at, updated_at,
-                        tier, cost_per_1k_tokens, latency_ms_p50
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+                        tier, cost_per_1k_tokens, latency_ms_p50, icon
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         o_id, p_id, m_id, d_name, r_id,
                         _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
                         ctx_win, prio, 1 if eff_tools else 0, scope, 1 if enabled else 0,
                         _canonical_json(norm_meta), now, now,
-                        norm_tier, norm_cost, norm_lat,
+                        norm_tier, norm_cost, norm_lat, clean_icon,
                     ),
                 )
                 self._append_audit_in_tx(
@@ -1904,7 +1924,7 @@ class SqliteControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -1926,7 +1946,7 @@ class SqliteControlPlaneStore:
                        input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                        context_window, priority, allow_tool_calls, tenant_scope, enabled,
                        version, metadata_json, created_at, updated_at,
-                       tier, cost_per_1k_tokens, latency_ms_p50
+                       tier, cost_per_1k_tokens, latency_ms_p50, icon
                 FROM model_offerings WHERE offering_id = ?
                 """,
                 (o_id,),
@@ -1966,7 +1986,7 @@ class SqliteControlPlaneStore:
                        input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                        context_window, priority, allow_tool_calls, tenant_scope, enabled,
                        version, metadata_json, created_at, updated_at,
-                       tier, cost_per_1k_tokens, latency_ms_p50
+                       tier, cost_per_1k_tokens, latency_ms_p50, icon
                 FROM model_offerings {where_sql}
                 ORDER BY priority ASC, offering_id ASC
                 """,
@@ -1995,6 +2015,7 @@ class SqliteControlPlaneStore:
         tier: Optional[str] = None,
         cost_per_1k_tokens: Optional[float] = None,
         latency_ms_p50: Optional[int] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -2015,7 +2036,7 @@ class SqliteControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -2092,6 +2113,7 @@ class SqliteControlPlaneStore:
                 new_tier = _validate_tier(tier) if tier is not None else cur['tier']
                 new_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens) if cost_per_1k_tokens is not None else cur['cost_per_1k_tokens']
                 new_lat = _validate_latency_ms(latency_ms_p50) if latency_ms_p50 is not None else cur['latency_ms_p50']
+                new_icon = _validate_model_icon(icon) if icon is not CONTROL_PLANE_UNSET else (cur.get('icon') or '')
                 new_ver = cur['version'] + 1
                 now = _utc_now_iso()
                 self._conn.execute(
@@ -2101,7 +2123,7 @@ class SqliteControlPlaneStore:
                         input_modalities_json = ?, output_modalities_json = ?, completion_mode = ?,
                         usage_dimension = ?, context_window = ?, priority = ?, allow_tool_calls = ?,
                         enabled = ?, version = ?, metadata_json = ?, updated_at = ?,
-                        tier = ?, cost_per_1k_tokens = ?, latency_ms_p50 = ?
+                        tier = ?, cost_per_1k_tokens = ?, latency_ms_p50 = ?, icon = ?
                     WHERE offering_id = ? AND version = ?
                     """,
                     (
@@ -2109,7 +2131,7 @@ class SqliteControlPlaneStore:
                         _canonical_json(new_in), _canonical_json(new_out), new_mode,
                         new_usage, new_ctx, new_prio, 1 if new_tools else 0,
                         1 if new_enabled else 0, new_ver, _canonical_json(new_meta), now,
-                        new_tier, new_cost, new_lat,
+                        new_tier, new_cost, new_lat, new_icon,
                         o_id, expected_version,
                     ),
                 )
@@ -2128,7 +2150,7 @@ class SqliteControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),
@@ -2164,7 +2186,8 @@ class SqliteControlPlaneStore:
                     SELECT offering_id, provider_id, model_id, display_name, model_role,
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                           version, metadata_json, created_at, updated_at
+                           version, metadata_json, created_at, updated_at,
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM model_offerings WHERE offering_id = ?
                     """,
                     (o_id,),

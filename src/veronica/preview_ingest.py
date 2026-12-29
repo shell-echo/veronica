@@ -3524,6 +3524,8 @@ class PreviewIngestMixin:
             return mime_type, data, etag, 'client_overlay_deterrent'
         norm_mime = mime_type.strip().lower().split(';', 1)[0]
         if norm_mime not in RASTERIZABLE_IMAGE_MIMES:
+            if surface == 'share' and bool(getattr(wm_cfg, 'enforced', False)):
+                raise PreviewForbiddenError('preview-server-watermark-unsupported-mime')
             return mime_type, data, etag, 'client_overlay_deterrent'
         wm_doc = build_dynamic_watermark(
             wm_cfg,

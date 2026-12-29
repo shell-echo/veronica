@@ -473,11 +473,12 @@ class ComputerServiceMixin:
                     run_id=run_id,
                 )
 
-            # Best-effort bounded keyframe capture on graphical slots when no human takeover is active
+            # Best-effort bounded keyframe capture ONLY for visual browser/desktop tools when no human takeover is active
+            # (never capture a blank about:blank Chromium window for pure shell/python/file operations on `full`).
             if (
                 kind == 'tool.completed'
                 and (ev.get('output') or {}).get('ok') is True
-                and tool_name in ('sandbox_exec', 'sandbox_python', 'sandbox_write_file', 'sandbox_str_replace', 'sandbox_ensure_capability')
+                and tool_name in ('sandbox_browser_open', 'sandbox_browser_action', 'sandbox_desktop_action')
                 and self._sandbox_provider.is_configured()
                 and isinstance(self._sandbox_provider, SandboxObservationPort)
                 and store.get_active_control_lease(sid) is None
@@ -577,7 +578,15 @@ class ComputerServiceMixin:
             health = self._sandbox_provider.health()
         else:
             try:
-                caps = self._sandbox_provider.list_capabilities()
+                raw_caps = self._sandbox_provider.list_capabilities()
+                try:
+                    eff_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+                except Exception:
+                    eff_policy = None
+                if eff_policy is not None and eff_policy.enforced and not eff_policy.allows_sandbox_profile('document_render'):
+                    caps = [c for c in raw_caps if not (isinstance(c, dict) and c.get('id') == 'office')]
+                else:
+                    caps = raw_caps
                 health = {
                     'provider': self._sandbox_provider.provider_name(),
                     'configured': True,

@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/button';
 import { BranchTreeGraph, type BranchTreeEntry } from '@/components/workspace/BranchTreeGraph';
 import { PluginPanelErrorBoundary, PluginPanelRenderer } from '@/components/workspace/PluginPanelHost';
 import { type MountedKeepAlivePanel } from '@/lib/workspace/inspectorPanels';
+import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
+import {
+  buildPluginPanelRenderInput,
+  type StudioPluginHost,
+} from '@/lib/workspace/studioPluginHost';
 import { formatToolResultHuman, getToolDisplayName } from '@/lib/workspace/toolPresentation';
 import { cn } from '@/lib/utils';
 import {
@@ -39,10 +44,13 @@ export interface InspectorPanelHostProps {
   mountedKeepAlivePanels: MountedKeepAlivePanel[];
   tenantId: string;
   principalId: string;
+  appId?: string;
   currentBindingRev: number;
   authGen: number;
   currentSessionErased: boolean;
   activeSkill: WorkspaceSkill | null;
+  liveArtifacts?: readonly LiveArtifactSnapshot[];
+  pluginHost?: StudioPluginHost;
   locale: StudioLocale;
   labels: {
     noTools: string;
@@ -73,10 +81,13 @@ export function InspectorPanelHost({
   mountedKeepAlivePanels,
   tenantId,
   principalId,
+  appId = '',
   currentBindingRev,
   authGen,
   currentSessionErased,
   activeSkill,
+  liveArtifacts = [],
+  pluginHost,
   locale,
   labels,
 }: InspectorPanelHostProps) {
@@ -171,6 +182,14 @@ export function InspectorPanelHost({
 
       {authorizedPluginPanels.map((panel) => {
         const isActive = effectiveInspectorTab === `panel:${panel.id}`;
+        const renderInput = buildPluginPanelRenderInput({
+          panel,
+          sessionId: selectedSessionId,
+          activeSkill,
+          locale,
+          liveArtifacts,
+          host: pluginHost,
+        });
         if (panel.keepAlive) {
           const keepAliveEntry = mountedKeepAlivePanels.find((m) => m.panelId === panel.id);
           // Synchronously verify exact scope key (including live bindingRev) before rendering
@@ -178,6 +197,7 @@ export function InspectorPanelHost({
           const expectedScopePrefix = buildInspectorKeepAliveKey({
             tenantId,
             principalId,
+            appId,
             sessionId: selectedSessionId,
             bindingRev: currentBindingRev,
             authGen,
@@ -196,17 +216,12 @@ export function InspectorPanelHost({
                 resetKey={keepAliveEntry.keepAliveKey}
                 locale={locale}
               >
-                <PluginPanelRenderer
-                  panel={panel}
-                  sessionId={selectedSessionId}
-                  activeSkill={activeSkill}
-                  locale={locale}
-                />
+                <PluginPanelRenderer panel={panel} {...renderInput} />
               </PluginPanelErrorBoundary>
             </div>
           );
         }
-        const ephemKey = `${selectedSessionId}:${currentBindingRev}:${authGen}:${panel.id}`;
+        const ephemKey = `${appId || '__tenant__'}:${selectedSessionId}:${currentBindingRev}:${authGen}:${panel.id}`;
         return isActive && !currentSessionErased ? (
           <div key={ephemKey} className="min-h-0 flex-1 overflow-y-auto p-3">
             <PluginPanelErrorBoundary
@@ -214,12 +229,7 @@ export function InspectorPanelHost({
               resetKey={ephemKey}
               locale={locale}
             >
-              <PluginPanelRenderer
-                panel={panel}
-                sessionId={selectedSessionId}
-                activeSkill={activeSkill}
-                locale={locale}
-              />
+              <PluginPanelRenderer panel={panel} {...renderInput} />
             </PluginPanelErrorBoundary>
           </div>
         ) : null;

@@ -17,6 +17,7 @@ DeploymentQualificationGate, or ProductionApproval.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -29,7 +30,7 @@ import sys
 import threading
 import types
 import time
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from data_handling_r36 import common as dhc
 from evidence_trust_r36.model import Ref
@@ -54,6 +55,44 @@ EXTRA_MODULES_DIR_ENV_VAR = 'VERONICA_EXTRA_MODULES_DIR'
 DEFAULT_SUBPROCESS_TIMEOUT_SECONDS = 10.0
 MAX_SUBPROCESS_OUTPUT_BYTES = 1024 * 1024
 MAX_SUBPROCESS_STDERR_BYTES = 64 * 1024
+MAX_MODULE_MANIFEST_BYTES = 64 * 1024
+MAX_MODULE_DESCRIPTION_CHARS = 512
+MAX_MODULE_ANNOTATION_TITLE_CHARS = 128
+MAX_MODULE_SCHEMA_BYTES = 16 * 1024
+MAX_MODULE_SCHEMA_DEPTH = 8
+MAX_MODULE_SCHEMA_NODES = 256
+MAX_MODULE_SCHEMA_ENUM_ITEMS = 64
+MAX_MODULE_SCHEMA_PATTERN_CHARS = 256
+ALLOWED_MODULE_SIDE_EFFECT_LEVELS = frozenset(('read_only', 'bounded_write', 'external_side_effect'))
+ALLOWED_MODULE_ANNOTATION_BOOL_KEYS = frozenset(
+    ('readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint')
+)
+ALLOWED_MODULE_ANNOTATION_KEYS = frozenset(('title', *ALLOWED_MODULE_ANNOTATION_BOOL_KEYS))
+ALLOWED_MODULE_SCHEMA_TYPES = frozenset(('object', 'array', 'string', 'integer', 'number', 'boolean', 'null'))
+ALLOWED_MODULE_SCHEMA_KEYWORDS = frozenset((
+    'type',
+    'title',
+    'description',
+    'properties',
+    'required',
+    'additionalProperties',
+    'items',
+    'enum',
+    'const',
+    'default',
+    'minimum',
+    'maximum',
+    'exclusiveMinimum',
+    'exclusiveMaximum',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'minItems',
+    'maxItems',
+    'uniqueItems',
+    'minProperties',
+    'maxProperties',
+))
 _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
 
@@ -92,6 +131,207 @@ _SUBPROCESS_BOOTSTRAP = (
 def _canonical_digest(obj: dict) -> str:
     raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _reject_duplicate_json_keys(pairs: List[Tuple[str, Any]]) -> dict:
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f'module-manifest-duplicate-key:{k}')
+        out[k] = v
+    return out
+
+
+def _reject_nonfinite_json_constant(val: str) -> Any:
+    raise ValueError(f'module-manifest-nonfinite-json:{val}')
+
+
+def _parse_strict_manifest_json(raw_bytes: bytes) -> dict:
+    if len(raw_bytes) > MAX_MODULE_MANIFEST_BYTES:
+        raise ValueError('module-manifest-too-large')
+    try:
+        text = raw_bytes.decode('utf-8')
+    except UnicodeDecodeError as exc:
+        raise ValueError('module-manifest-invalid-utf8') from exc
+    try:
+        parsed = json.loads(
+            text,
+            object_pairs_hook=_reject_duplicate_json_keys,
+            parse_constant=_reject_nonfinite_json_constant,
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(('module-manifest-duplicate-key:', 'module-manifest-nonfinite-json:')):
+            raise
+        raise ValueError('module-manifest-invalid-json') from exc
+    if type(parsed) is not dict:
+        raise ValueError('module-manifest-format-invalid')
+    return parsed
+
+
+def _is_finite_number(val: Any) -> bool:
+    if type(val) is int:
+        return True
+    if type(val) is float:
+        return math.isfinite(val)
+    return False
+
+
+def _validate_bounded_json_value(val: Any, *, depth: int, budget: List[int]) -> None:
+    if depth > MAX_MODULE_SCHEMA_DEPTH:
+        raise ValueError('module-manifest-input-schema-depth-exceeded')
+    budget[0] += 1
+    if budget[0] > MAX_MODULE_SCHEMA_NODES:
+        raise ValueError('module-manifest-input-schema-too-complex')
+    if val is None or type(val) is bool or _is_finite_number(val):
+        return
+    if type(val) is str:
+        if '\x00' in val or len(val) > MAX_MODULE_DESCRIPTION_CHARS:
+            raise ValueError('module-manifest-input-schema-value-invalid')
+        return
+    if type(val) is list:
+        if len(val) > MAX_MODULE_SCHEMA_ENUM_ITEMS:
+            raise ValueError('module-manifest-input-schema-value-invalid')
+        for item in val:
+            _validate_bounded_json_value(item, depth=depth + 1, budget=budget)
+        return
+    if type(val) is dict:
+        if len(val) > MAX_MODULE_SCHEMA_ENUM_ITEMS:
+            raise ValueError('module-manifest-input-schema-value-invalid')
+        for k, v in val.items():
+            if type(k) is not str or not k or '\x00' in k or len(k) > 128:
+                raise ValueError('module-manifest-input-schema-value-invalid')
+            _validate_bounded_json_value(v, depth=depth + 1, budget=budget)
+        return
+    raise ValueError('module-manifest-input-schema-value-invalid')
+
+
+def _validate_module_schema_node(node: Any, *, depth: int, budget: List[int]) -> None:
+    if depth > MAX_MODULE_SCHEMA_DEPTH:
+        raise ValueError('module-manifest-input-schema-depth-exceeded')
+    budget[0] += 1
+    if budget[0] > MAX_MODULE_SCHEMA_NODES:
+        raise ValueError('module-manifest-input-schema-too-complex')
+    if type(node) is not dict:
+        raise ValueError('module-manifest-input-schema-invalid')
+    for key, val in node.items():
+        if key not in ALLOWED_MODULE_SCHEMA_KEYWORDS:
+            raise ValueError(f'module-manifest-input-schema-keyword-forbidden:{key}')
+        if key == 'type':
+            if type(val) is not str or val not in ALLOWED_MODULE_SCHEMA_TYPES:
+                raise ValueError('module-manifest-input-schema-type-invalid')
+        elif key in ('title', 'description'):
+            if type(val) is not str or '\x00' in val or len(val) > MAX_MODULE_DESCRIPTION_CHARS:
+                raise ValueError(f'module-manifest-input-schema-{key}-invalid')
+        elif key == 'pattern':
+            if type(val) is not str or '\x00' in val or len(val) > MAX_MODULE_SCHEMA_PATTERN_CHARS:
+                raise ValueError('module-manifest-input-schema-pattern-invalid')
+        elif key == 'properties':
+            if type(val) is not dict:
+                raise ValueError('module-manifest-input-schema-properties-invalid')
+            for prop_name, prop_schema in val.items():
+                if type(prop_name) is not str or not prop_name or '\x00' in prop_name or len(prop_name) > 128:
+                    raise ValueError('module-manifest-input-schema-property-name-invalid')
+                _validate_module_schema_node(prop_schema, depth=depth + 1, budget=budget)
+        elif key == 'required':
+            if type(val) is not list:
+                raise ValueError('module-manifest-input-schema-required-invalid')
+            seen_req: set[str] = set()
+            for req_key in val:
+                if (
+                    type(req_key) is not str
+                    or not req_key
+                    or '\x00' in req_key
+                    or len(req_key) > 128
+                    or req_key in seen_req
+                ):
+                    raise ValueError('module-manifest-input-schema-required-invalid')
+                seen_req.add(req_key)
+        elif key == 'additionalProperties':
+            if type(val) is bool:
+                pass
+            elif type(val) is dict:
+                _validate_module_schema_node(val, depth=depth + 1, budget=budget)
+            else:
+                raise ValueError('module-manifest-input-schema-additional-properties-invalid')
+        elif key == 'items':
+            _validate_module_schema_node(val, depth=depth + 1, budget=budget)
+        elif key == 'enum':
+            if type(val) is not list or not (1 <= len(val) <= MAX_MODULE_SCHEMA_ENUM_ITEMS):
+                raise ValueError('module-manifest-input-schema-enum-invalid')
+            for item in val:
+                if item is None or type(item) is bool or _is_finite_number(item):
+                    continue
+                if type(item) is str and '\x00' not in item and len(item) <= 256:
+                    continue
+                raise ValueError('module-manifest-input-schema-enum-invalid')
+        elif key in ('const', 'default'):
+            _validate_bounded_json_value(val, depth=depth + 1, budget=budget)
+        elif key in ('minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'):
+            if not _is_finite_number(val):
+                raise ValueError(f'module-manifest-input-schema-{key}-invalid')
+        elif key in ('minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties'):
+            if type(val) is not int or val < 0:
+                raise ValueError(f'module-manifest-input-schema-{key}-invalid')
+        elif key == 'uniqueItems':
+            if type(val) is not bool:
+                raise ValueError('module-manifest-input-schema-unique-items-invalid')
+
+
+def validate_optional_manifest_tool_metadata(manifest: dict) -> None:
+    """Validate optional self-describing tool metadata fields on a B08 module manifest fail-closed."""
+    if 'description' in manifest:
+        desc = manifest['description']
+        if (
+            type(desc) is not str
+            or not desc.strip()
+            or '\x00' in desc
+            or len(desc) > MAX_MODULE_DESCRIPTION_CHARS
+        ):
+            raise ValueError('module-manifest-description-invalid')
+
+    if 'side_effect_level' in manifest:
+        sel = manifest['side_effect_level']
+        if type(sel) is not str or sel not in ALLOWED_MODULE_SIDE_EFFECT_LEVELS:
+            raise ValueError('module-manifest-side-effect-level-invalid')
+
+    if 'annotations' in manifest:
+        ann = manifest['annotations']
+        if type(ann) is not dict:
+            raise ValueError('module-manifest-annotations-invalid')
+        for k, v in ann.items():
+            if k not in ALLOWED_MODULE_ANNOTATION_KEYS:
+                raise ValueError(f'module-manifest-annotation-key-forbidden:{k}')
+            if k == 'title':
+                if (
+                    type(v) is not str
+                    or not v.strip()
+                    or '\x00' in v
+                    or len(v) > MAX_MODULE_ANNOTATION_TITLE_CHARS
+                ):
+                    raise ValueError('module-manifest-annotation-title-invalid')
+            elif type(v) is not bool:
+                raise ValueError(f'module-manifest-annotation-hint-invalid:{k}')
+
+    if 'input_schema' in manifest:
+        schema = manifest['input_schema']
+        if type(schema) is not dict:
+            raise ValueError('module-manifest-input-schema-invalid')
+        try:
+            encoded = json.dumps(
+                schema,
+                sort_keys=True,
+                separators=(',', ':'),
+                ensure_ascii=False,
+                allow_nan=False,
+            ).encode('utf-8')
+        except (TypeError, ValueError) as exc:
+            raise ValueError('module-manifest-input-schema-invalid') from exc
+        if len(encoded) > MAX_MODULE_SCHEMA_BYTES:
+            raise ValueError('module-manifest-input-schema-too-large')
+        if schema.get('type') != 'object':
+            raise ValueError('module-manifest-input-schema-root-must-be-object')
+        _validate_module_schema_node(schema, depth=0, budget=[0])
 
 
 def _is_valid_sha256(val: object) -> bool:
@@ -260,8 +500,10 @@ class GovernedModuleHost:
         manifest_path = resolved_mod / 'manifest.json'
         if manifest_path.is_symlink() or not manifest_path.is_file():
             raise ValueError('module-manifest-missing-or-symlink')
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-        if not isinstance(manifest, dict) or manifest.get('format') != MODULE_MANIFEST_FORMAT:
+        if manifest_path.stat().st_size > MAX_MODULE_MANIFEST_BYTES:
+            raise ValueError('module-manifest-too-large')
+        manifest = _parse_strict_manifest_json(manifest_path.read_bytes())
+        if manifest.get('format') != MODULE_MANIFEST_FORMAT:
             raise ValueError('module-manifest-format-invalid')
         if manifest.get('prototype_only') is not True:
             raise ValueError('module-manifest-prototype-flag-required')
@@ -271,6 +513,7 @@ class GovernedModuleHost:
         body = {k: v for k, v in manifest.items() if k != 'manifest_digest'}
         if _canonical_digest(body) != claimed:
             raise ValueError('module-manifest-tampered')
+        validate_optional_manifest_tool_metadata(manifest)
 
         ep_name = manifest.get('entrypoint')
         if not isinstance(ep_name, str) or not ep_name.endswith('.py') or '/' in ep_name or '\\' in ep_name or '..' in ep_name:
@@ -810,7 +1053,7 @@ class GovernedModuleHost:
                 'response_digest': _canonical_digest(result),
             }
 
-    def list_modules(self, *, now: int = 25) -> list:
+    def list_modules(self, *, now: int = 25, include_tool_metadata: bool = False) -> list:
         """Read-only inventory of discovered governed modules and their authoritative BP02 lifecycle state."""
         with self._lock, self.trust.frame_scope():
             all_roots = [self.modules_root, *self.extra_modules_roots]
@@ -853,7 +1096,7 @@ class GovernedModuleHost:
                 else:
                     state = 'unadmitted'
                     record_digest = None
-                items.append({
+                item: Dict[str, Any] = {
                     'module_dir': mod_dir_name,
                     'module_id': mod_id,
                     'version': str(manifest.get('version', '')),
@@ -861,7 +1104,17 @@ class GovernedModuleHost:
                     'dependency_ids': list(manifest['dependency_ids']),
                     'state': state,
                     'record_digest': record_digest,
-                })
+                }
+                if include_tool_metadata:
+                    if 'description' in manifest:
+                        item['description'] = manifest['description']
+                    if 'input_schema' in manifest:
+                        item['input_schema'] = copy.deepcopy(manifest['input_schema'])
+                    if 'annotations' in manifest:
+                        item['annotations'] = dict(manifest['annotations'])
+                    if 'side_effect_level' in manifest:
+                        item['side_effect_level'] = manifest['side_effect_level']
+                items.append(item)
             return items
 
     def close(self) -> None:

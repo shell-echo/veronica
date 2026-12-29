@@ -1,6 +1,6 @@
 # 能力中心（Capability Hub）与意图驱动侧边栏设计方案
 
-**状态：架构评审提案（尚未实施，不代表治理批准、公开扩展或生产承诺）。** 本方案是[自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md)的配套工作台发现、选择与侧边栏交互方案；下游前端扩展机制基线见[业务扩展与升级指南](BUSINESS_DEVELOPMENT_GUIDE.md)与[插件与沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md)。两份方案共用同一套 BP02 精确能力身份、RBAC 权限语义与五阶段门槛。
+**状态：部分已落地（应用层原型基线，不代表正式治理批准、BP05 公开扩展冻结或生产承诺）。** 能力中心（`/capabilities`）、意图驱动保活侧边栏、集中式 UI 权限裁剪与平台扩展底座能力已分阶段落地，当前已实现与待规划边界请以[平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.md)为准；外部多提供方沙箱演进提案见[自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md)，下游前端扩展机制基线见[业务扩展与升级指南](BUSINESS_DEVELOPMENT_GUIDE.md)与[扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.md)。
 
 ## 1. 背景与目标
 

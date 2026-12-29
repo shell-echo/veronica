@@ -51,6 +51,7 @@ DEFAULT_TOOL_ARGS_MAX_DEPTH = 16
 _REASONING_REPLAY_MODES = frozenset(('disabled', 'same_turn', 'required_for_tool_continuation'))
 _WIRE_PROTOCOLS = frozenset(('openai_chat', 'openai_responses'))
 _RESPONSE_FORMATS = frozenset(('', 'json_object'))
+ALLOWED_STREAM_MODES = frozenset(('incremental', 'buffered_fallback', 'unknown'))
 
 
 class LlmProviderError(RuntimeError):
@@ -500,6 +501,7 @@ class LlmStreamEvent:
     error_code: str = ''
     model: str = ''
     provider_id: str = ''
+    stream_mode: str = ''  # '' (unspecified -> 'unknown') | 'incremental' | 'buffered_fallback' | 'unknown'
 
 
 @runtime_checkable
@@ -1162,6 +1164,7 @@ class OpenAICompatibleHttpAdapter:
                         reasoning_content=reasoning_content,
                         model=model_out,
                         provider_id=self._provider_id,
+                        stream_mode='incremental',
                     )
                     continue
                 try:
@@ -1201,6 +1204,7 @@ class OpenAICompatibleHttpAdapter:
                         usage=usage_rec,
                         model=model_out,
                         provider_id=self._provider_id,
+                        stream_mode='incremental',
                     )
 
                 choices = doc.get('choices')
@@ -1238,6 +1242,7 @@ class OpenAICompatibleHttpAdapter:
                                 choice_index=ch_idx,
                                 model=model_out,
                                 provider_id=self._provider_id,
+                                stream_mode='incremental',
                             )
                         c_chunk = delta.get('content')
                         if isinstance(c_chunk, str) and c_chunk:
@@ -1251,6 +1256,7 @@ class OpenAICompatibleHttpAdapter:
                                 choice_index=ch_idx,
                                 model=model_out,
                                 provider_id=self._provider_id,
+                                stream_mode='incremental',
                             )
                         raw_tcs = delta.get('tool_calls')
                         if raw_tcs is not None:
@@ -1291,6 +1297,7 @@ class OpenAICompatibleHttpAdapter:
                                     arguments_delta=fn_args,
                                     model=model_out,
                                     provider_id=self._provider_id,
+                                    stream_mode='incremental',
                                 )
                     fr = ch.get('finish_reason')
                     if isinstance(fr, str) and fr and ch_idx == 0:
@@ -1382,6 +1389,7 @@ class DeterministicStubLlmAdapter:
                 thinking_delta=reasoning_text,
                 model=request.model,
                 provider_id=self._provider_id,
+                stream_mode='incremental',
             )
 
         resp = self.complete(request)
@@ -1400,6 +1408,7 @@ class DeterministicStubLlmAdapter:
                     arguments_delta=args[:mid],
                     model=resp.model,
                     provider_id=self._provider_id,
+                    stream_mode='incremental',
                 )
                 if args[mid:]:
                     if cancel_event is not None and cancel_event.is_set():
@@ -1411,6 +1420,7 @@ class DeterministicStubLlmAdapter:
                         arguments_delta=args[mid:],
                         model=resp.model,
                         provider_id=self._provider_id,
+                        stream_mode='incremental',
                     )
         elif resp.content:
             words = resp.content.split(' ')
@@ -1424,12 +1434,14 @@ class DeterministicStubLlmAdapter:
                     choice_index=0,
                     model=resp.model,
                     provider_id=self._provider_id,
+                    stream_mode='incremental',
                 )
         yield LlmStreamEvent(
             event_type='usage',
             usage=resp.usage,
             model=resp.model,
             provider_id=self._provider_id,
+            stream_mode='incremental',
         )
         yield LlmStreamEvent(
             event_type='completed',
@@ -1441,6 +1453,7 @@ class DeterministicStubLlmAdapter:
             reasoning_content=reasoning_text if compat.capture_reasoning else '',
             model=resp.model,
             provider_id=self._provider_id,
+            stream_mode='incremental',
         )
 
 
@@ -2840,12 +2853,14 @@ class RoutingLlmProviderAdapter:
                 text_delta=resp.content,
                 model=resp.model,
                 provider_id=resp.provider_id,
+                stream_mode='buffered_fallback',
             )
         yield LlmStreamEvent(
             event_type='usage',
             usage=resp.usage,
             model=resp.model,
             provider_id=resp.provider_id,
+            stream_mode='buffered_fallback',
         )
         yield LlmStreamEvent(
             event_type='completed',
@@ -2856,6 +2871,7 @@ class RoutingLlmProviderAdapter:
             content=resp.content,
             model=resp.model,
             provider_id=resp.provider_id,
+            stream_mode='buffered_fallback',
         )
 
 

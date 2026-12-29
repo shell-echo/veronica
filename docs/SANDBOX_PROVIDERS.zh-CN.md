@@ -1,6 +1,6 @@
 # 自定义沙箱接入与独立升级方案
 
-**状态：架构评审提案（尚未实施，不构成治理批准或公共兼容承诺）。** 当前单机可用接入方式见[插件与沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md)，下游业务二次开发边界见[业务扩展与升级指南](BUSINESS_DEVELOPMENT_GUIDE.md)，配套的用户侧统一发现与侧边栏交互设计见[能力中心与意图驱动侧边栏设计方案](CAPABILITY_HUB.zh-CN.md)。下文的配置、协议轮廓、能力组合与验收条件仅用于架构评审与阶段规划，不代表正式蓝图修订、公开扩展承诺、生产资格授予或兼容保证。
+**状态：部分已落地（当前已实现中性能力契约 `sandbox_contract.py`、多租户能力授权裁剪、`coding`/`office`/`full`/`desktop` 可组合槽位与 `postgres_computer_store.py`；多提供方协调器与非 Shell Echo 第三方 Provider 适配仍为架构评审提案，不构成治理批准或公共兼容承诺）。** 当前已落地能力状态总览见[平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.md)，单机可用接入方式见[插件与沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md)，下游业务二次开发边界见[业务扩展与升级指南](BUSINESS_DEVELOPMENT_GUIDE.md)，配套的用户侧统一发现与侧边栏交互设计见[能力中心与意图驱动侧边栏设计方案](CAPABILITY_HUB.zh-CN.md)。下文尚未实施的多提供方协议与验收条件仅用于架构评审与阶段规划，不代表正式蓝图修订、公开扩展承诺、生产资格授予或兼容保证。
 
 ## 1. 目标、定位与架构红线
 

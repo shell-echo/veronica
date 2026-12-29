@@ -3,12 +3,16 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import type { StudioLocale, WorkspaceInspectorPanel, WorkspaceSkill } from '@/plugins/registry';
+import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
+import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
 
 interface PluginPanelRendererProps {
   panel: WorkspaceInspectorPanel;
   sessionId: string;
   activeSkill: WorkspaceSkill | null;
   locale: StudioLocale;
+  liveArtifacts?: readonly LiveArtifactSnapshot[];
+  host?: StudioPluginHost;
 }
 
 /**
@@ -20,8 +24,10 @@ export function PluginPanelRenderer({
   sessionId,
   activeSkill,
   locale,
+  liveArtifacts,
+  host,
 }: PluginPanelRendererProps) {
-  return <>{panel.render({ sessionId, activeSkill, locale })}</>;
+  return <>{panel.render({ sessionId, activeSkill, locale, liveArtifacts, host })}</>;
 }
 
 export interface PluginPanelErrorBoundaryProps {

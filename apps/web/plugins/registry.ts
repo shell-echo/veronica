@@ -1,4 +1,11 @@
 import type { ReactNode } from 'react';
+import type { LiveArtifactSnapshot } from '../lib/workspace/liveArtifacts.ts';
+import type { StructuredStreamArtifact } from '../lib/workspace/structuredStream.ts';
+import type {
+  ExtensionPageSearchParams,
+  StudioPageSessionSummary,
+  StudioPluginHost,
+} from '../lib/workspace/studioPluginHost.ts';
 
 export type StudioLocale = 'en' | 'zh-CN';
 
@@ -110,6 +117,10 @@ export interface ArtifactRenderCandidate {
   title: string;
   language: string;
   content: string;
+  /** True while this artifact is still receiving incremental streaming chunks. */
+  isStreaming?: boolean;
+  /** Optional pre-parsed live structured snapshot supplied by the host (avoids re-fencing). */
+  liveSnapshot?: LiveArtifactSnapshot;
 }
 
 export interface ArtifactRenderer {
@@ -117,8 +128,29 @@ export interface ArtifactRenderer {
   /** Fenced block language identifiers handled by this renderer (lowercased). */
   languages: string[];
   label?: LocalizedText;
+  /** Hide the generic Code/Preview/Copy/Save toolbar when the renderer provides its own studio chrome. */
+  hideDefaultToolbar?: boolean;
+  /** Optional custom actions rendered in the artifact preview header. */
+  headerActions?: (ctx: {
+    artifact: ArtifactRenderCandidate;
+    locale: StudioLocale;
+    host?: StudioPluginHost;
+  }) => ReactNode;
   validate: (artifact: ArtifactRenderCandidate) => boolean;
-  render: (ctx: { artifact: ArtifactRenderCandidate; locale: StudioLocale }) => ReactNode;
+  render: (ctx: {
+    artifact: ArtifactRenderCandidate;
+    locale: StudioLocale;
+    liveSnapshot?: LiveArtifactSnapshot;
+    host?: StudioPluginHost;
+  }) => ReactNode;
+}
+
+/** Domain-neutral card summary returned by a plugin for collapsed structured stream blocks in chat. */
+export interface StructuredArtifactCardSummary {
+  title: string;
+  subtitle?: string;
+  itemCount?: number;
+  itemLabel?: string;
 }
 
 /**
@@ -130,6 +162,8 @@ export interface WorkspaceInspectorMatchContext {
   enabledCapabilityProfiles: readonly string[];
   activeToolKinds: readonly string[];
   artifactMediaTypes: readonly string[];
+  /** Normalized structured stream language tags currently present in the active session/branch. */
+  activeLiveArtifactLanguages?: readonly string[];
   hasActiveLiveSession: boolean;
 }
 
@@ -140,6 +174,7 @@ export interface WorkspaceInspectorMatchContext {
 export function buildInspectorKeepAliveKey(parts: {
   tenantId: string;
   principalId: string;
+  appId?: string;
   sessionId: string;
   bindingRev: number;
   authGen: number;
@@ -148,6 +183,7 @@ export function buildInspectorKeepAliveKey(parts: {
   return [
     parts.tenantId,
     parts.principalId,
+    parts.appId || '__tenant__',
     parts.sessionId,
     String(parts.bindingRev),
     String(parts.authGen),
@@ -168,10 +204,16 @@ export interface WorkspaceInspectorPanel {
   keepAlive?: boolean;
   /** Optional cleanup hook invoked immediately on session switch, permission revoke, or logout. */
   onEvict?: () => void;
+  /** Optional list of structured stream languages this panel is authorized to observe via `liveArtifacts`. */
+  subscribedArtifactLanguages?: readonly string[];
   render: (ctx: {
     sessionId: string;
     activeSkill: WorkspaceSkill | null;
     locale: StudioLocale;
+    /** Scoped, read-only live structured artifact snapshots filtered to `subscribedArtifactLanguages`. */
+    liveArtifacts?: readonly LiveArtifactSnapshot[];
+    /** Scoped, read-only workspace host view and safe navigation/prefill actions. */
+    host?: StudioPluginHost;
   }) => ReactNode;
 }
 
@@ -184,8 +226,23 @@ export interface StudioPlugin {
   skills?: WorkspaceSkill[];
   artifactRenderers?: ArtifactRenderer[];
   workspacePanels?: WorkspaceInspectorPanel[];
+  /** Fenced JSONL structured stream language tags handled by this plugin (e.g. `structured-doc`). */
+  structuredStreamLanguages?: readonly string[];
+  /** Optional domain summary callback for collapsed structured stream progress cards in chat. */
+  summarizeStructuredArtifact?: (
+    artifact: StructuredStreamArtifact,
+    locale: StudioLocale,
+  ) => StructuredArtifactCardSummary | null;
+  /** Optional custom inline card renderer for collapsed structured stream blocks in chat. */
+  renderInlineCard?: (ctx: {
+    artifact: StructuredStreamArtifact;
+    locale: StudioLocale;
+    onOpen?: () => void;
+  }) => ReactNode;
   themeTokens?: Record<string, string>;
 }
+
+export type ExtensionPageLayoutMode = 'default' | 'fullscreen-studio';
 
 export interface ExtensionPageDefinition {
   /** Safe URL slug automatically mounted at `/ext/<slug>` without editing `apps/web/app/`. */
@@ -196,7 +253,14 @@ export interface ExtensionPageDefinition {
   permission: string;
   /** Automatically register `/ext/<slug>` in the top Studio navigation bar (default: true). */
   showInNav?: boolean;
-  render: (ctx: { sessionInfo: unknown; locale: StudioLocale }) => ReactNode;
+  /** Page layout chrome (`fullscreen-studio` locks viewport height and removes the outer padded header). */
+  layout?: ExtensionPageLayoutMode;
+  render: (ctx: {
+    sessionInfo: unknown;
+    sessionSummary?: StudioPageSessionSummary;
+    searchParams?: ExtensionPageSearchParams;
+    locale: StudioLocale;
+  }) => ReactNode;
 }
 
 export interface StudioExtension {
@@ -204,6 +268,8 @@ export interface StudioExtension {
   branding?: Partial<StudioBranding>;
   /** Include upstream's domain-neutral starter templates plugin (default: true). */
   includeStarterTemplates?: boolean;
+  /** Selectively disable specific built-in starter skill IDs (e.g. `['skill.template.deck']`) without hiding all starters. */
+  disabledStarterSkillIds?: readonly string[];
   /** Downstream business plugins (skills, artifact renderers, tool renderers, inspector panels, nav). */
   plugins?: StudioPlugin[];
   /** Downstream custom full pages automatically routed at `/ext/<slug>`. */
@@ -229,6 +295,7 @@ export interface StudioConfig {
   skills: WorkspaceSkill[];
   artifactRenderers: ArtifactRenderer[];
   workspacePanels: WorkspaceInspectorPanel[];
+  structuredStreamLanguages: string[];
   extensionPages: ExtensionPageDefinition[];
   i18nOverrides: Partial<Record<StudioLocale, Record<string, string>>>;
   themeTokens: Record<string, string>;
@@ -239,6 +306,7 @@ export interface StudioConfig {
 const SAFE_PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const SAFE_SLASH_CMD_RE = /^\/[a-z0-9][a-z0-9_-]{0,31}$/;
 const SAFE_PAGE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+const SAFE_STREAM_LANG_RE = /^[a-z0-9][a-z0-9._+-]{0,47}$/;
 
 export function defineStudioConfig(input: {
   branding: StudioBranding;
@@ -258,6 +326,7 @@ export function defineStudioConfig(input: {
   const mergedSkills: WorkspaceSkill[] = [];
   const mergedArtifactRenderers: ArtifactRenderer[] = [];
   const mergedPanels: WorkspaceInspectorPanel[] = [];
+  const mergedStructuredStreamLanguages: string[] = [];
   const mergedPages: ExtensionPageDefinition[] = [];
   const mergedTokens: Record<string, string> = {
     '--studio-accent': input.branding.accentColor,
@@ -275,6 +344,7 @@ export function defineStudioConfig(input: {
       .map((r) => [r.id, r]),
   );
   const seenPanelIds = new Set<string>();
+  const seenStreamLanguages = new Set<string>();
   const seenPageSlugs = new Set<string>();
 
   for (const page of input.extensionPages ?? []) {
@@ -393,6 +463,19 @@ export function defineStudioConfig(input: {
         mergedPanels.push(panel);
       }
     }
+    if (plugin.structuredStreamLanguages) {
+      for (const rawLang of plugin.structuredStreamLanguages) {
+        const lang = (rawLang || '').trim().toLowerCase();
+        if (!SAFE_STREAM_LANG_RE.test(lang)) {
+          throw new Error(`studio-structured-stream-invalid-language:${plugin.id}:${rawLang}`);
+        }
+        if (seenStreamLanguages.has(lang)) {
+          throw new Error(`studio-structured-stream-duplicate-language:${lang}`);
+        }
+        seenStreamLanguages.add(lang);
+        mergedStructuredStreamLanguages.push(lang);
+      }
+    }
     if (plugin.themeTokens) {
       Object.assign(mergedTokens, plugin.themeTokens);
     }
@@ -406,6 +489,7 @@ export function defineStudioConfig(input: {
     skills: mergedSkills,
     artifactRenderers: mergedArtifactRenderers,
     workspacePanels: mergedPanels,
+    structuredStreamLanguages: mergedStructuredStreamLanguages,
     extensionPages: mergedPages,
     i18nOverrides: input.i18nOverrides ?? {},
     themeTokens: mergedTokens,
@@ -423,6 +507,8 @@ export function applyStudioExtension(
     navigation: StudioNavItem[];
     corePlugins: StudioPlugin[];
     starterPlugin?: StudioPlugin;
+    /** Official optional plugin packs resolved explicitly at build time (default-off upstream). */
+    optionalPluginPacks?: readonly StudioPlugin[];
     themeTokens?: Record<string, string>;
     hitlApprovalTools: readonly string[];
   },
@@ -432,9 +518,23 @@ export function applyStudioExtension(
     defineStudioExtension(extension);
   }
   const includeStarter = extension?.includeStarterTemplates !== false;
+  const disabledStarterSkillSet = new Set(
+    (extension?.disabledStarterSkillIds ?? []).map((id) => id.trim()).filter(Boolean),
+  );
+  const filteredStarterPlugin: StudioPlugin | undefined =
+    includeStarter && base.starterPlugin
+      ? disabledStarterSkillSet.size > 0
+        ? {
+            ...base.starterPlugin,
+            skills: (base.starterPlugin.skills ?? []).filter((s) => !disabledStarterSkillSet.has(s.id)),
+          }
+        : base.starterPlugin
+      : undefined;
+
   const plugins: StudioPlugin[] = [
     ...base.corePlugins,
-    ...(includeStarter && base.starterPlugin ? [base.starterPlugin] : []),
+    ...(filteredStarterPlugin ? [filteredStarterPlugin] : []),
+    ...(base.optionalPluginPacks ?? []),
     ...(extension?.plugins ?? []),
   ];
   const mergedBranding: StudioBranding = {

@@ -26,6 +26,12 @@
   2. 受影响模块及核心/集成回归测试（Python 3.14+ 均使用 `-B` 避免污染工作区，涉及离线验证时同步运行 `go test ./...`）；
   3. 跨模块、契约、安全、持久化或部署类变更需经独立审查确认无遗留问题后再合入。
 
+## 平台底座与业务插件协同规范
+
+- 任何垂直业务插件、技能、模块或定制页面在设计与实施前，必须先查阅 `docs/PLATFORM_EXTENSION_FOUNDATION.md`、`tools/platform_foundation_registry.py`（`CAP-01`–`CAP-13`）与 `docs/EXTENSION_SDK_GUIDE.md`，严禁在业务插件内重复实现流式解析器、CoW 状态归约、安全预览框、权限判定或临时交付对账等平台底座能力。
+- 发现现有底座无法覆盖的通用能力缺口时，须按 `docs/PLATFORM_REQUIREMENT_INTAKE.md` 模板收敛为领域无关契约并先沉淀至平台底座，不得把垂直业务术语或特定领域逻辑反向注入 `src/veronica/`、`apps/web/studio.config.ts` 的 `corePlugins` 或 `apps/web/lib/workspace/`。
+- 官方可选插件包通过 `apps/web/plugins/packs/`（`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`）按需启用，上游 `apps/web/extensions/index.ts` 与 `policy.ts` 保持空桩；新增或变更平台底座能力时，必须同步更新能力台账、文档与 `tests/integration/test_platform_foundation_sync.py` 门禁测试。
+
 ## Git 与外部操作安全
 
 - 保留用户未提交的无关工作，不强制覆盖或重写共享历史。

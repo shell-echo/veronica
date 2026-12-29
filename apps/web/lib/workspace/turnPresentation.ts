@@ -1,4 +1,5 @@
 import type { LiveUsage } from './contextInsights.ts';
+import type { StructuredStreamArtifact } from './structuredStream.ts';
 import type { ExecutionStepItem, GroupedConversationItem, WorkspaceSessionMessage } from './toolPresentation.ts';
 
 export type InterruptedTurn = {
@@ -7,6 +8,8 @@ export type InterruptedTurn = {
   owner?: string;
   prompt: string;
   partial: string;
+  copyablePartial?: string;
+  preParsedStructuredArtifacts?: readonly StructuredStreamArtifact[];
   notice: string;
   usage: LiveUsage;
   steps: ExecutionStepItem[];

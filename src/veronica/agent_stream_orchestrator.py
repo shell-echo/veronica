@@ -188,6 +188,7 @@ class AgentStreamOrchestratorMixin:
         hb: Optional[_LeaseHeartbeat] = None
         settled_or_closed = False
         provider_dispatched = False
+        initial_stream_mode = 'unknown' if isinstance(self._provider, StreamingLlmProviderPort) else 'buffered_fallback'
         try:
             yield AgentEvent(
                 event_type='turn_start',
@@ -199,6 +200,7 @@ class AgentStreamOrchestratorMixin:
                     'model': request.model,
                     'grant_id': ctx['grant_id'],
                     'work_order_id': ctx['work_order_id'],
+                    'stream_mode': initial_stream_mode,
                 },
             )
             seq += 1
@@ -229,6 +231,7 @@ class AgentStreamOrchestratorMixin:
             model_out = request.model
             provider_id_out = 'provider'
             saw_terminal = False
+            observed_stream_mode = initial_stream_mode
 
             if delegation is not None:
                 delegation.validate()
@@ -242,6 +245,9 @@ class AgentStreamOrchestratorMixin:
                     if _is_cancelled() or (hb is not None and hb.fenced):
                         ev_cancel.set()
                         raise PermissionError('agent-execution-fenced' if (hb is not None and hb.fenced) else 'agent-turn-cancelled')
+                    ev_stream_mode = getattr(p_ev, 'stream_mode', '')
+                    if ev_stream_mode in ('incremental', 'buffered_fallback', 'unknown'):
+                        observed_stream_mode = ev_stream_mode
                     if p_ev.model:
                         model_out = p_ev.model
                     if p_ev.provider_id:
@@ -308,6 +314,7 @@ class AgentStreamOrchestratorMixin:
                                     arguments_delta=tc.arguments_json,
                                 )
             else:
+                observed_stream_mode = 'buffered_fallback'
                 res_sync = self._provider.complete(request)
                 if (
                     not isinstance(res_sync, LlmCompletionResponse)
@@ -400,6 +407,7 @@ class AgentStreamOrchestratorMixin:
                 payload={
                     'run_id': eff_run_id,
                     'turn_result': turn_res,
+                    'stream_mode': observed_stream_mode,
                     'reasoning_content': reasoning_final if compat.expose_reasoning_to_client else '',
                     'internal_reasoning_content': reasoning_final if compat.capture_reasoning else '',
                 },
@@ -687,6 +695,7 @@ class AgentStreamOrchestratorMixin:
         cap_stop_reason = ''
         last_step_turn_id = ''
         last_step_exec_id = ''
+        last_observed_stream_mode = 'unknown'
         step_tools: Tuple[LlmToolDefinition, ...] = tools
 
         try:
@@ -864,6 +873,9 @@ class AgentStreamOrchestratorMixin:
                         elif tev.event_type == 'turn_end':
                             step_turn_res = (tev.payload or {}).get('turn_result')
                             last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                            ev_sm = (tev.payload or {}).get('stream_mode')
+                            if ev_sm in ('incremental', 'buffered_fallback', 'unknown'):
+                                last_observed_stream_mode = ev_sm
                             sanitized_payload = dict(tev.payload or {})
                             sanitized_payload.pop('internal_reasoning_content', None)
                             if step_turn_res:
@@ -1692,6 +1704,9 @@ class AgentStreamOrchestratorMixin:
                             elif tev.event_type == 'turn_end':
                                 synth_turn_res = (tev.payload or {}).get('turn_result')
                                 synth_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                                ev_sm = (tev.payload or {}).get('stream_mode')
+                                if ev_sm in ('incremental', 'buffered_fallback', 'unknown'):
+                                    last_observed_stream_mode = ev_sm
                                 sanitized_payload = dict(tev.payload or {})
                                 sanitized_payload.pop('internal_reasoning_content', None)
                                 if synth_turn_res:
@@ -1862,6 +1877,7 @@ class AgentStreamOrchestratorMixin:
                 'turn_usage': usage.snapshot(),
                 'status': final_turn_res['status'] if final_turn_res else 'partial',
                 'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
+                'stream_mode': last_observed_stream_mode,
                 'context_budget': final_ctx_budget.to_dict(),
             }
             if (

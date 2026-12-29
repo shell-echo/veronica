@@ -7,6 +7,9 @@
 | 文档 | 内容说明 | English |
 |---|---|---|
 | [实机演示与示例](EXAMPLES.zh-CN.md) | Web Studio 实机截图、零依赖可运行 Python 示例脚本、`studio.config.ts` 定制配方与离线审计示例 | [Live Demos & Examples](EXAMPLES.md) |
+| [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.md) | 平台级扩展底座 `CAP-01`–`CAP-13` 唯一事实源，涵盖官方可选插件包、只读 Host SDK、Track 2 预览、B08 自描述与 OTLP 遥测 | [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) |
+| [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.md) | 轻量垂直业务插件、CoW 结构化流式画布、Track 2 无脚本预览、全屏 `/ext/<slug>` 与自描述 B08 模块开发指南 | [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) |
+| [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.md) | 跨团队评估现有能力与提出领域无关平台底座缺口的标准流程与红线约束 | [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) |
 | [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md) | 零冲突业务扩展架构（`apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR`）、`/ext/<slug>` 扩展页面、服务端 HITL 扩展策略与上游升级 SOP | [Business Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) |
 | [工作台插件与安全沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md) | `StudioPlugin` 技能与制品渲染器协议、`shell-echo/sandbox` 集成与自主沙箱执行闭环 | [Workspace Plugins & Security Sandbox](PLUGIN_AND_SANDBOX_GUIDE.md) |
 | [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) | 设计提案，涵盖第三方接入、会话绑定、兼容迁移与验收 | — |

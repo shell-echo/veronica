@@ -8,6 +8,7 @@ import {
 export interface InspectorScopeIdentity {
   tenantId: string;
   principalId: string;
+  appId?: string;
   sessionId: string;
   bindingRev: number;
   authGen: number;
@@ -23,6 +24,7 @@ export function buildMinimalInspectorMatchContext(input: {
   enabledCapabilityProfiles?: readonly string[];
   activeToolKinds?: readonly string[];
   artifactMediaTypes?: readonly string[];
+  activeLiveArtifactLanguages?: readonly string[];
   hasActiveLiveSession?: boolean;
 }): WorkspaceInspectorMatchContext {
   const safeToken = (raw: string) => raw.trim().slice(0, 64);
@@ -36,6 +38,9 @@ export function buildMinimalInspectorMatchContext(input: {
     ),
     artifactMediaTypes: Array.from(
       new Set((input.artifactMediaTypes ?? []).filter((s) => typeof s === 'string' && s.trim()).map(safeToken)),
+    ),
+    activeLiveArtifactLanguages: Array.from(
+      new Set((input.activeLiveArtifactLanguages ?? []).filter((s) => typeof s === 'string' && s.trim()).map((s) => safeToken(s).toLowerCase())),
     ),
     hasActiveLiveSession: Boolean(input.hasActiveLiveSession),
   };
@@ -120,6 +125,7 @@ export function reconcileKeepAlivePanels(
     const expectedKey = buildInspectorKeepAliveKey({
       tenantId: scope.tenantId,
       principalId: scope.principalId,
+      appId: scope.appId,
       sessionId: scope.sessionId,
       bindingRev: scope.bindingRev,
       authGen: scope.authGen,
@@ -136,6 +142,7 @@ export function reconcileKeepAlivePanels(
     const activeKey = buildInspectorKeepAliveKey({
       tenantId: scope.tenantId,
       principalId: scope.principalId,
+      appId: scope.appId,
       sessionId: scope.sessionId,
       bindingRev: scope.bindingRev,
       authGen: scope.authGen,

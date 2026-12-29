@@ -26,6 +26,7 @@ export interface UseWorkspaceCapabilitiesOptions {
   entitlementVersion: number;
   tenantPermissions: readonly string[];
   platformPermissions: readonly string[];
+  authGenOverride?: number;
   effectiveInspectorTab: string;
   currentSessionErased: boolean;
   sandboxAllowed: boolean;
@@ -36,6 +37,32 @@ export interface UseWorkspaceCapabilitiesOptions {
   locale: StudioLocale;
   onAutoEnableSandbox: () => void;
   onSelectInspectorTab: (tab: string) => void;
+}
+
+/**
+ * Tracks a monotonically increasing authorization generation whenever tenant/platform
+ * permissions change, so scoped caches (live artifacts, pending deliveries, keepAlive panels)
+ * evict immediately on permission revocation or escalation.
+ */
+export function useAuthGeneration(
+  tenantPermissions: readonly string[],
+  platformPermissions: readonly string[],
+): number {
+  const authGenSignature = useMemo(
+    () => `${[...tenantPermissions].sort().join(',')}|${[...platformPermissions].sort().join(',')}`,
+    [tenantPermissions, platformPermissions],
+  );
+  const [authGenState, setAuthGenState] = useState<{ sig: string; gen: number }>(() => ({
+    sig: authGenSignature,
+    gen: 1,
+  }));
+  const authGen = authGenState.sig === authGenSignature ? authGenState.gen : authGenState.gen + 1;
+  useEffect(() => {
+    setAuthGenState((prev) =>
+      prev.sig === authGenSignature ? prev : { sig: authGenSignature, gen: prev.gen + 1 },
+    );
+  }, [authGenSignature]);
+  return authGen;
 }
 
 /**
@@ -52,6 +79,7 @@ export function useWorkspaceCapabilities({
   entitlementVersion,
   tenantPermissions,
   platformPermissions,
+  authGenOverride,
   effectiveInspectorTab,
   currentSessionErased,
   sandboxAllowed,
@@ -98,10 +126,10 @@ export function useWorkspaceCapabilities({
     () => `${[...tenantPermissions].sort().join(',')}|${[...platformPermissions].sort().join(',')}`,
     [tenantPermissions, platformPermissions],
   );
-  const authGenRef = useRef<{ sig: string; gen: number }>({ sig: authGenSignature, gen: 1 });
-  if (authGenRef.current.sig !== authGenSignature) {
-    authGenRef.current = { sig: authGenSignature, gen: authGenRef.current.gen + 1 };
-  }
+  const internalAuthGen = useAuthGeneration(tenantPermissions, platformPermissions);
+  const authGen = authGenOverride ?? internalAuthGen;
+  const authGenRef = useRef<{ sig: string; gen: number }>({ sig: authGenSignature, gen: authGen });
+  authGenRef.current = { sig: authGenSignature, gen: authGen };
 
   const activePluginPanelId = effectiveInspectorTab.startsWith('panel:')
     ? effectiveInspectorTab.slice('panel:'.length)
@@ -113,7 +141,7 @@ export function useWorkspaceCapabilities({
     sessionId: selectedSessionId || '',
     appId: activeAppId,
     entitlementVersion,
-    authGen: authGenRef.current.gen,
+    authGen,
   });
 
   // Security-boundary mount key (excludes sessionId so switching tasks within the same
@@ -124,7 +152,7 @@ export function useWorkspaceCapabilities({
     sessionId: '__tenant_scoped__',
     appId: activeAppId,
     entitlementVersion,
-    authGen: authGenRef.current.gen,
+    authGen,
   });
 
   const currentBindingRev = entitlementVersion;
@@ -135,9 +163,10 @@ export function useWorkspaceCapabilities({
     const scope = {
       tenantId,
       principalId,
+      appId: activeAppId,
       sessionId: selectedSessionId,
       bindingRev: currentBindingRev,
-      authGen: authGenRef.current.gen,
+      authGen,
       erased: currentSessionErased,
     };
     const { mounted, evictedPanelIds } = reconcileKeepAlivePanels(mountedKeepAliveRef.current, {
@@ -161,8 +190,10 @@ export function useWorkspaceCapabilities({
   }, [
     tenantId,
     principalId,
+    activeAppId,
     selectedSessionId,
     currentBindingRev,
+    authGen,
     authGenSignature,
     currentSessionErased,
     authorizedPluginPanels,
@@ -211,6 +242,7 @@ export function useWorkspaceCapabilities({
 
   return {
     mountedKeepAlivePanels,
+    authGen,
     authGenRef,
     currentBindingRev,
     sandboxMountKey,

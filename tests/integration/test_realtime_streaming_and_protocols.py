@@ -2445,3 +2445,175 @@ class TestRealtimeStreamingAndProtocols(unittest.TestCase):
                     rt_v.close()
             finally:
                 store.close()
+
+    def test_adapter_originated_stream_mode_observability_all_paths(self) -> None:
+        from veronica.adapters.llm_provider_boundary import (
+            DeterministicStubLlmAdapter,
+            RoutingLlmProviderAdapter,
+            _build_normalized_response,
+        )
+
+        class _SyncOnlyProvider:
+            def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                return _build_normalized_response(
+                    content='sync fallback body',
+                    finish_reason='stop',
+                    model=request.model,
+                    provider_id='sync-only-provider',
+                    prompt_tokens=3,
+                    completion_tokens=3,
+                    total_tokens=6,
+                )
+
+        class _UnspecifiedModeStreamingProvider:
+            def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                return _build_normalized_response(
+                    content='a b c',
+                    finish_reason='stop',
+                    model=request.model,
+                    provider_id='opaque-stream-provider',
+                    prompt_tokens=2,
+                    completion_tokens=3,
+                    total_tokens=5,
+                )
+
+            def stream(self, request: LlmCompletionRequest, *, cancel_event=None, compat=None):
+                # Emits multiple text_delta chunks WITHOUT declaring stream_mode -> must report 'unknown', never guess!
+                resp = self.complete(request)
+                for tok in ('a', ' ', 'b', ' ', 'c'):
+                    yield LlmStreamEvent(event_type='text_delta', text_delta=tok, model=resp.model, provider_id='opaque-stream-provider')
+                yield LlmStreamEvent(event_type='usage', usage=resp.usage, model=resp.model, provider_id='opaque-stream-provider')
+                yield LlmStreamEvent(
+                    event_type='completed',
+                    finish_reason='stop',
+                    usage=resp.usage,
+                    response_digest=resp.response_digest,
+                    content=resp.content,
+                    model=resp.model,
+                    provider_id='opaque-stream-provider',
+                )
+
+        class _FailingStreamProvider:
+            def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                raise LlmProviderError('boom')
+
+            def stream(self, request: LlmCompletionRequest, *, cancel_event=None, compat=None):
+                raise LlmProviderError('upstream-stream-boom')
+                yield  # pragma: no cover
+
+        def _run_session_stream(provider, root_dir: Path, *, cancel_before: bool = False):
+            runner = GovernedAgentLlmRunner(root_dir, 't-sm', provider)
+            try:
+                runner.issue_grant(
+                    grant_id='g-sm',
+                    principal_id='p-sm',
+                    allowed_models=['m-1'],
+                    budget_token_limit=500,
+                    max_tokens_per_call=64,
+                )
+                runner.create_session(
+                    caller_tenant_id='t-sm',
+                    caller_principal_id='p-sm',
+                    session_id='s-sm',
+                    grant_id='g-sm',
+                    system_prompt='sys',
+                )
+                cancel_ev = threading.Event()
+                if cancel_before:
+                    cancel_ev.set()
+                return list(
+                    runner.stream_session_turn(
+                        caller_tenant_id='t-sm',
+                        caller_principal_id='p-sm',
+                        session_id='s-sm',
+                        work_order_id='wo-sm',
+                        model='m-1',
+                        user_message='hello world',
+                        max_tokens=32,
+                        cancel_event=cancel_ev,
+                    )
+                )
+            finally:
+                runner.close()
+
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+
+            # 1. Direct streaming provider -> turn_end & agent_end report 'incremental'
+            evs_inc = _run_session_stream(DeterministicStubLlmAdapter(provider_id='stub-inc'), base / 'inc')
+            turn_end_inc = [e for e in evs_inc if e.event_type == 'turn_end']
+            agent_end_inc = [e for e in evs_inc if e.event_type == 'agent_end']
+            self.assertEqual(len(turn_end_inc), 1)
+            self.assertEqual(turn_end_inc[0].payload['stream_mode'], 'incremental')
+            self.assertEqual(agent_end_inc[0].payload['stream_mode'], 'incremental')
+
+            # 2. Direct non-streaming fallback -> turn_start, turn_end & agent_end report 'buffered_fallback'
+            evs_sync = _run_session_stream(_SyncOnlyProvider(), base / 'sync')
+            turn_start_sync = [e for e in evs_sync if e.event_type == 'turn_start']
+            turn_end_sync = [e for e in evs_sync if e.event_type == 'turn_end']
+            agent_end_sync = [e for e in evs_sync if e.event_type == 'agent_end']
+            self.assertEqual(turn_start_sync[0].payload['stream_mode'], 'buffered_fallback')
+            self.assertEqual(turn_end_sync[0].payload['stream_mode'], 'buffered_fallback')
+            self.assertEqual(agent_end_sync[0].payload['stream_mode'], 'buffered_fallback')
+
+            # 3. Routed adapter internal sync fallback (_stream_single -> selected.complete) -> 'buffered_fallback'
+            routed_sync = RoutingLlmProviderAdapter(
+                tenant_id='t-sm',
+                resolve_provider_fn=lambda _t, _m: None,
+                fallback_provider=_SyncOnlyProvider(),
+            )
+            evs_routed = _run_session_stream(routed_sync, base / 'routed_sync')
+            turn_end_routed = [e for e in evs_routed if e.event_type == 'turn_end']
+            agent_end_routed = [e for e in evs_routed if e.event_type == 'agent_end']
+            self.assertEqual(turn_end_routed[0].payload['stream_mode'], 'buffered_fallback')
+            self.assertEqual(agent_end_routed[0].payload['stream_mode'], 'buffered_fallback')
+
+            # 4. Opaque custom streaming adapter with many deltas -> stays 'unknown' (never guessed from delta count)
+            evs_unk = _run_session_stream(_UnspecifiedModeStreamingProvider(), base / 'unk')
+            turn_end_unk = [e for e in evs_unk if e.event_type == 'turn_end']
+            agent_end_unk = [e for e in evs_unk if e.event_type == 'agent_end']
+            self.assertEqual(turn_end_unk[0].payload['stream_mode'], 'unknown')
+            self.assertEqual(agent_end_unk[0].payload['stream_mode'], 'unknown')
+
+            # 5. Cancelled and error paths must NEVER emit turn_end or fabricate 'incremental'
+            evs_cancel = _run_session_stream(DeterministicStubLlmAdapter(provider_id='stub-c'), base / 'cancel', cancel_before=True)
+            self.assertFalse(any(e.event_type == 'turn_end' for e in evs_cancel))
+            self.assertTrue(any(e.event_type == 'cancelled' for e in evs_cancel))
+            for ev in evs_cancel:
+                self.assertNotEqual((ev.payload or {}).get('stream_mode'), 'incremental')
+
+            evs_err = _run_session_stream(_FailingStreamProvider(), base / 'err')
+            self.assertFalse(any(e.event_type == 'turn_end' for e in evs_err))
+            self.assertTrue(any(e.event_type == 'error' for e in evs_err))
+            for ev in evs_err:
+                self.assertNotEqual((ev.payload or {}).get('stream_mode'), 'incremental')
+
+            # 6. Mid-stream cancel after first text_delta must NOT emit turn_end or fabricate incremental agent_end
+            class _MidCancelStreamingProvider:
+                def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                    raise AssertionError('should stream')
+
+                def stream(self, request: LlmCompletionRequest, *, cancel_event=None, compat=None):
+                    yield LlmStreamEvent(
+                        event_type='text_delta',
+                        text_delta='partial ',
+                        model=request.model,
+                        provider_id='mid-cancel-provider',
+                        stream_mode='incremental',
+                    )
+                    if cancel_event is not None:
+                        cancel_event.set()
+                    yield LlmStreamEvent(
+                        event_type='text_delta',
+                        text_delta='tail',
+                        model=request.model,
+                        provider_id='mid-cancel-provider',
+                        stream_mode='incremental',
+                    )
+
+            evs_mid_cancel = _run_session_stream(_MidCancelStreamingProvider(), base / 'mid_cancel')
+            self.assertFalse(any(e.event_type == 'turn_end' for e in evs_mid_cancel))
+            self.assertFalse(any(e.event_type == 'agent_end' for e in evs_mid_cancel))
+            self.assertTrue(any(e.event_type == 'cancelled' for e in evs_mid_cancel))
+            for ev in evs_mid_cancel:
+                self.assertNotEqual((ev.payload or {}).get('stream_mode'), 'incremental')

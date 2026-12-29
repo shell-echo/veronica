@@ -3,6 +3,10 @@ import {
   normalizeClarificationPrompt,
   type NormalizedClarificationPrompt,
 } from './clarification.ts';
+import {
+  projectTurnStructuredMessages,
+  type StructuredStreamArtifact,
+} from './structuredStream.ts';
 import type { Locale } from '@/lib/i18n';
 
 export interface WorkspaceToolCallRef {
@@ -77,6 +81,9 @@ export type GroupedConversationItem =
       steps: ExecutionStepItem[];
       plan: TurnPlanState | null;
       finalMessage: WorkspaceSessionMessage | null;
+      projectedFinalProse?: string;
+      projectedTurnArtifacts?: readonly StructuredStreamArtifact[];
+      hasCrossSegmentStructuredFence?: boolean;
     };
 
 function safeJsonParse(raw: string | undefined): Record<string, unknown> | null {
@@ -713,6 +720,7 @@ export function extractPlanFromSteps(steps: ExecutionStepItem[]): TurnPlanState 
 export function groupConversationMessages(
   messages: WorkspaceSessionMessage[],
   locale: Locale,
+  options?: { structuredStreamLanguages?: ReadonlySet<string> },
 ): GroupedConversationItem[] {
   const consumedToolIndices = new Set<number>();
   const items: GroupedConversationItem[] = [];
@@ -769,6 +777,39 @@ export function groupConversationMessages(
     const steps: ExecutionStepItem[] = [];
     let finalMessage: WorkspaceSessionMessage | null = null;
 
+    // Pre-scan assistant messages belonging to this turn so multi-step structured fences
+    // maintain exact cross-tool-call continuity when projecting step narrations.
+    const turnAssistantIndices: number[] = [];
+    const turnAssistantTexts: string[] = [];
+    {
+      let scan = i;
+      while (scan < messages.length && messages[scan].role !== 'user') {
+        const mScan = messages[scan];
+        if (mScan.role === 'assistant') {
+          turnAssistantIndices.push(scan);
+          turnAssistantTexts.push(mScan.content || '');
+          const scanCalls = Array.isArray(mScan.tool_calls) ? mScan.tool_calls : [];
+          if (scanCalls.length === 0) break;
+        }
+        scan += 1;
+      }
+    }
+    const turnNarrationByMsgIdx = new Map<number, string>();
+    let projectedTurnArtifacts: readonly StructuredStreamArtifact[] | undefined;
+    let hasCrossSegmentStructuredFence = false;
+    if (options?.structuredStreamLanguages && options.structuredStreamLanguages.size > 0 && turnAssistantTexts.length > 0) {
+      const projected = projectTurnStructuredMessages(turnAssistantTexts, options.structuredStreamLanguages);
+      turnAssistantIndices.forEach((msgIdx, segIdx) => {
+        turnNarrationByMsgIdx.set(msgIdx, projected.proseBySegment[segIdx] ?? '');
+      });
+      if (projected.artifacts.length > 0) {
+        projectedTurnArtifacts = projected.artifacts;
+      }
+      hasCrossSegmentStructuredFence = projected.hasCrossSegmentFence;
+    }
+
+    let finalMessageIdx = -1;
+
     while (i < messages.length && messages[i].role !== 'user') {
       const cur = messages[i];
       if (cur.role === 'tool') {
@@ -785,7 +826,10 @@ export function groupConversationMessages(
             const id = messages[j].tool_call_id;
             if (id) toolResultByCallId.set(id, messages[j]);
           }
-          const narration = cur.content?.trim() || undefined;
+          const projectedNarration = turnNarrationByMsgIdx.has(i)
+            ? turnNarrationByMsgIdx.get(i)
+            : (cur.content?.trim() || '');
+          const narration = projectedNarration?.trim() || undefined;
           calls.forEach((tc, tcIdx) => {
             const toolName = tc.name || 'tool';
             const callId = tc.call_id;
@@ -822,6 +866,7 @@ export function groupConversationMessages(
         // Final assistant message (no tool calls)
         if ((cur.content || '').trim()) {
           finalMessage = cur;
+          finalMessageIdx = i;
           lastIdx = i;
         }
         i += 1;
@@ -831,6 +876,10 @@ export function groupConversationMessages(
     }
 
     if (steps.length > 0 || finalMessage) {
+      const projectedFinalProse =
+        finalMessageIdx >= 0 && turnNarrationByMsgIdx.has(finalMessageIdx)
+          ? turnNarrationByMsgIdx.get(finalMessageIdx)
+          : undefined;
       items.push({
         kind: 'assistant_turn',
         idx: startIdx,
@@ -838,6 +887,9 @@ export function groupConversationMessages(
         steps,
         plan: extractPlanFromSteps(steps),
         finalMessage,
+        ...(projectedFinalProse !== undefined ? { projectedFinalProse } : {}),
+        ...(projectedTurnArtifacts ? { projectedTurnArtifacts } : {}),
+        ...(hasCrossSegmentStructuredFence ? { hasCrossSegmentStructuredFence: true } : {}),
       });
     }
   }

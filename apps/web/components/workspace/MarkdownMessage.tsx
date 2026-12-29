@@ -5,10 +5,16 @@ import type { Delivery } from '@/lib/workspace/artifacts';
 import type { Source } from '@/lib/workspace/sources';
 
 import React, { useState } from 'react';
-import { Check, Code2, Copy, Eye, FileCode2 } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Code2, Copy, Eye, FileCode2, Loader2, PanelRightOpen, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
+import {
+  projectStructuredMessageSegments,
+  type StructuredStreamArtifact,
+} from '@/lib/workspace/structuredStream';
+import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
+import type { StudioConfig } from '@/plugins/registry';
 
 export interface WorkspaceArtifact {
   id: string;
@@ -16,6 +22,8 @@ export interface WorkspaceArtifact {
   language: string;
   content: string;
   sourceIndex: number;
+  isStreaming?: boolean;
+  liveSnapshot?: LiveArtifactSnapshot;
 }
 
 const FENCE_RE = /```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
@@ -457,17 +465,116 @@ function renderProseBlock(text: string, blockKey: number, sources?: Map<string, 
   return <div key={blockKey} className="min-w-0 max-w-full">{elements}</div>;
 }
 
-export function MarkdownMessage({
-  files,
-  sources,
-  content,
-  onOpenArtifact,
+function StructuredStreamProgressCard({
+  artifact,
+  rendererConfig,
+  onOpen,
 }: {
-  files?: InlineFiles;
-  sources?: Map<string, Source>;
-  content: string;
-  onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
+  artifact: StructuredStreamArtifact;
+  rendererConfig?: StudioConfig;
+  onOpen?: (artifact: StructuredStreamArtifact) => void;
 }) {
+  const { locale } = useI18n();
+  const zh = locale === 'zh-CN';
+  const isLive = artifact.state === 'streaming' || artifact.state === 'commit_received';
+  const isBroken = artifact.state === 'invalid' || artifact.state === 'interrupted';
+
+  // Delegate custom card rendering or domain summary to the authorized owning plugin (zero hardcoded domain ops)
+  const ownerPlugin = rendererConfig?.plugins.find((pl) =>
+    (pl.structuredStreamLanguages ?? []).some((l) => l.trim().toLowerCase() === artifact.language),
+  );
+  if (ownerPlugin?.renderInlineCard) {
+    try {
+      const customCard = ownerPlugin.renderInlineCard({
+        artifact,
+        locale,
+        onOpen: onOpen ? () => onOpen(artifact) : undefined,
+      });
+      if (customCard) return <>{customCard}</>;
+    } catch {
+      // Fail-safe fallback to domain-neutral summary card
+    }
+  }
+
+  let pluginSummary = null;
+  if (ownerPlugin?.summarizeStructuredArtifact) {
+    try {
+      pluginSummary = ownerPlugin.summarizeStructuredArtifact(artifact, locale);
+    } catch {
+      pluginSummary = null;
+    }
+  }
+
+  const title = pluginSummary?.title?.trim() || artifact.language;
+  const itemCount =
+    typeof pluginSummary?.itemCount === 'number' ? pluginSummary.itemCount : artifact.records.length;
+  const itemLabel = pluginSummary?.itemLabel || (zh ? '条记录' : 'record(s)');
+
+  return (
+    <div
+      data-testid={`structured-stream-card-${artifact.language}`}
+      className="my-2.5 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/90 px-3.5 py-2.5 shadow-2xs"
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/50">
+          {isLive ? (
+            <Loader2 className="size-4 animate-spin text-emerald-500" />
+          ) : isBroken ? (
+            <AlertTriangle className="size-4 text-amber-500" />
+          ) : (
+            <CheckCircle2 className="size-4 text-emerald-500" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="size-3 shrink-0 text-primary" />
+            <span className="truncate text-xs font-semibold text-foreground">{title}</span>
+            {isLive && (
+              <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-600 dark:text-emerald-400">
+                {zh ? '右侧实时生成中' : 'Live in sidebar'}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {pluginSummary?.subtitle
+              ? pluginSummary.subtitle
+              : isLive
+                ? zh
+                  ? `已同步 ${itemCount} ${itemLabel}，正在流式编排…`
+                  : `Synced ${itemCount} ${itemLabel}, streaming live…`
+                : isBroken
+                  ? zh
+                    ? `生成未完整闭合（已保留 ${itemCount} ${itemLabel}，${artifact.diagnostics.length} 条诊断）`
+                    : `Incomplete stream (${itemCount} ${itemLabel} preserved, ${artifact.diagnostics.length} diagnostic(s))`
+                  : zh
+                    ? `已完成编排（共 ${itemCount} ${itemLabel}）`
+                    : `Composed ${itemCount} ${itemLabel}`}
+          </p>
+        </div>
+      </div>
+      {onOpen && (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="h-7 shrink-0 gap-1 px-2.5 text-[11px]"
+          onClick={() => onOpen(artifact)}
+        >
+          <PanelRightOpen className="size-3" />
+          <span>{zh ? '查看预览' : 'Preview'}</span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function renderMarkdownChunk(
+  content: string,
+  keyPrefix: string,
+  sources?: Map<string, Source>,
+  files?: InlineFiles,
+  onOpenArtifact?: (artifact: WorkspaceArtifact) => void,
+): React.ReactNode[] {
   const blocks: React.ReactNode[] = [];
   FENCE_RE.lastIndex = 0;
   let lastIdx = 0;
@@ -475,11 +582,11 @@ export function MarkdownMessage({
   let key = 0;
   while ((match = FENCE_RE.exec(content)) !== null) {
     if (match.index > lastIdx) {
-      blocks.push(renderProseBlock(content.slice(lastIdx, match.index), key++, sources, files));
+      blocks.push(renderProseBlock(content.slice(lastIdx, match.index), `${keyPrefix}-${key++}` as unknown as number, sources, files));
     }
     blocks.push(
       <CodeBlock
-        key={key++}
+        key={`${keyPrefix}-cb-${key++}`}
         language={match[1] || 'text'}
         code={match[2].replace(/\r?\n$/, '')}
         onOpenArtifact={onOpenArtifact}
@@ -492,19 +599,77 @@ export function MarkdownMessage({
     const openFence = tail.match(/^([\s\S]*?)```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*)$/);
     if (openFence) {
       if (openFence[1]) {
-        blocks.push(renderProseBlock(openFence[1], key++, sources, files));
+        blocks.push(renderProseBlock(openFence[1], `${keyPrefix}-${key++}` as unknown as number, sources, files));
       }
       blocks.push(
         <CodeBlock
-          key={key++}
+          key={`${keyPrefix}-cb-${key++}`}
           language={openFence[2] || 'text'}
           code={openFence[3]}
           onOpenArtifact={onOpenArtifact}
         />,
       );
     } else {
-      blocks.push(renderProseBlock(tail, key++, sources, files));
+      blocks.push(renderProseBlock(tail, `${keyPrefix}-${key++}` as unknown as number, sources, files));
     }
+  }
+  return blocks;
+}
+
+export function MarkdownMessage({
+  files,
+  sources,
+  content,
+  onOpenArtifact,
+  structuredStreamLanguages,
+  preParsedStructuredArtifacts,
+  rendererConfig,
+  isStreaming = false,
+  onOpenStructuredArtifact,
+}: {
+  files?: InlineFiles;
+  sources?: Map<string, Source>;
+  content: string;
+  onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
+  structuredStreamLanguages?: ReadonlySet<string>;
+  preParsedStructuredArtifacts?: readonly StructuredStreamArtifact[];
+  rendererConfig?: StudioConfig;
+  isStreaming?: boolean;
+  onOpenStructuredArtifact?: (artifact: StructuredStreamArtifact) => void;
+}) {
+  const blocks: React.ReactNode[] = [];
+  if (preParsedStructuredArtifacts && preParsedStructuredArtifacts.length > 0) {
+    preParsedStructuredArtifacts.forEach((artifact, aIdx) => {
+      blocks.push(
+        <StructuredStreamProgressCard
+          key={`pre-card-${artifact.id}-${aIdx}`}
+          artifact={artifact}
+          rendererConfig={rendererConfig}
+          onOpen={onOpenStructuredArtifact}
+        />,
+      );
+    });
+    if (content.trim()) {
+      blocks.push(...renderMarkdownChunk(content, 'pre-prose', sources, files, onOpenArtifact));
+    }
+  } else if (structuredStreamLanguages && structuredStreamLanguages.size > 0) {
+    const segments = projectStructuredMessageSegments(content, structuredStreamLanguages, { isStreaming });
+    segments.forEach((seg, sIdx) => {
+      if (seg.kind === 'structured_card') {
+        blocks.push(
+          <StructuredStreamProgressCard
+            key={`s-card-${seg.artifact.id}-${sIdx}`}
+            artifact={seg.artifact}
+            rendererConfig={rendererConfig}
+            onOpen={onOpenStructuredArtifact}
+          />,
+        );
+      } else {
+        blocks.push(...renderMarkdownChunk(seg.content, `seg-${sIdx}`, sources, files, onOpenArtifact));
+      }
+    });
+  } else {
+    blocks.push(...renderMarkdownChunk(content, 'root', sources, files, onOpenArtifact));
   }
   const cited = Array.from(sources?.values() ?? []).filter(s => content.includes('[' + s.source_id + ']'));
   return <div className="min-w-0 max-w-full space-y-1">{blocks}

@@ -637,6 +637,431 @@ class GovernedModuleHostTest(unittest.TestCase):
             finally:
                 host5.close()
 
+    def test_b08_self_describing_manifest_validation_and_cross_surface_agent_parity(self) -> None:
+        import hashlib
+        from veronica.adapters.llm_provider_boundary import (
+            LlmCompletionRequest,
+            LlmCompletionResponse,
+            LlmStreamEvent,
+            LlmUsageRecord,
+            _build_normalized_response,
+        )
+        from veronica.module_host import _canonical_digest
+
+        def _write_custom_module(
+            mod_root: Path,
+            dir_name: str,
+            *,
+            extra_manifest: dict | None = None,
+            raw_manifest_text: str | None = None,
+        ) -> Path:
+            mod_dir = mod_root / dir_name
+            mod_dir.mkdir(parents=True, exist_ok=True)
+            ep_code = (
+                'def handle(payload):\n'
+                '    return {"ok": True, "query": str(payload.get("query", "")), "limit": int(payload.get("limit", 1))}\n'
+            )
+            ep_path = mod_dir / 'module.py'
+            ep_path.write_text(ep_code, encoding='utf-8')
+            ep_sha = 'sha256:' + hashlib.sha256(ep_path.read_bytes()).hexdigest()
+            if raw_manifest_text is not None:
+                (mod_dir / 'manifest.json').write_text(raw_manifest_text, encoding='utf-8')
+                return mod_dir
+            body = {
+                'format': 'veronica-module-manifest-v1',
+                'module_id': dir_name.replace('_', '-'),
+                'version': '0.1.0',
+                'entrypoint': 'module.py',
+                'entrypoint_sha256': ep_sha,
+                'dependency_ids': [],
+                'prototype_only': True,
+            }
+            if extra_manifest:
+                body.update(extra_manifest)
+            manifest = {**body, 'manifest_digest': _canonical_digest(body)}
+            (mod_dir / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+            return mod_dir
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            valid_schema = {
+                'type': 'object',
+                'properties': {
+                    'query': {'type': 'string', 'minLength': 1, 'maxLength': 120},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20},
+                },
+                'required': ['query'],
+                'additionalProperties': False,
+            }
+            valid_ann = {
+                'title': 'Self-Describing Query Tool',
+                'readOnlyHint': True,
+                'destructiveHint': False,
+                'idempotentHint': True,
+                'openWorldHint': False,
+            }
+
+            ext_root = root / 'ext_valid'
+            _write_custom_module(
+                ext_root,
+                'custom_query_module',
+                extra_manifest={
+                    'description': 'Run a bounded self-describing query.',
+                    'side_effect_level': 'read_only',
+                    'annotations': valid_ann,
+                    'input_schema': valid_schema,
+                },
+            )
+
+            # 1. Valid manifest loads, preserves audit snapshot structure without schema bloat,
+            #    and exposes validated descriptors when include_tool_metadata=True.
+            host = GovernedModuleHost(root / 'host_valid', REPO_ROOT / 'modules', extra_modules_roots=[ext_root])
+            try:
+                loaded = host.load_manifest('custom_query_module')
+                self.assertEqual(loaded['description'], 'Run a bounded self-describing query.')
+                self.assertEqual(loaded['side_effect_level'], 'read_only')
+                self.assertEqual(loaded['annotations'], valid_ann)
+                self.assertEqual(loaded['input_schema'], valid_schema)
+
+                host.admit_and_activate('custom_query_module', now=10)
+                lean = {m['module_dir']: m for m in host.list_modules(now=12)}
+                self.assertNotIn('input_schema', lean['custom_query_module'])
+                rich = {m['module_dir']: m for m in host.list_modules(now=12, include_tool_metadata=True)}
+                self.assertEqual(rich['custom_query_module']['description'], 'Run a bounded self-describing query.')
+                self.assertEqual(rich['custom_query_module']['input_schema'], valid_schema)
+                self.assertEqual(rich['custom_query_module']['annotations'], valid_ann)
+                self.assertEqual(rich['custom_query_module']['side_effect_level'], 'read_only')
+                # Built-in manifests remain untouched without synthesized optional fields
+                self.assertNotIn('input_schema', rich['echo_governed_module'])
+            finally:
+                host.close()
+
+            # 1b. Exact boundary acceptance (512-char description, 128-char title, depth 8, 256 nodes)
+            #     and canonical key-order digest equivalence.
+            depth8_schema: dict = {'type': 'string'}
+            for lvl in range(8):
+                depth8_schema = {'type': 'object', 'properties': {f'p{lvl}': depth8_schema}}
+            # Root (1) + 255 leaf properties = 256 nodes (exact cap)
+            nodes256_schema = {
+                'type': 'object',
+                'properties': {f'k{i}': {'type': 'string'} for i in range(255)},
+            }
+            nodes257_schema = {
+                'type': 'object',
+                'properties': {f'k{i}': {'type': 'string'} for i in range(256)},
+            }
+            exact_root = root / 'ext_exact_bounds'
+            _write_custom_module(
+                exact_root,
+                'exact_depth8_mod',
+                extra_manifest={
+                    'description': 'd' * 512,
+                    'annotations': {'title': 't' * 128, 'readOnlyHint': True},
+                    'input_schema': depth8_schema,
+                },
+            )
+            _write_custom_module(
+                exact_root,
+                'exact_nodes256_mod',
+                extra_manifest={
+                    'description': 'Exact 256-node schema boundary.',
+                    'input_schema': nodes256_schema,
+                },
+            )
+            exact_host = GovernedModuleHost(root / 'host_exact', REPO_ROOT / 'modules', extra_modules_roots=[exact_root])
+            try:
+                m_d8 = exact_host.load_manifest('exact_depth8_mod')
+                self.assertEqual(len(m_d8['description']), 512)
+                self.assertEqual(len(m_d8['annotations']['title']), 128)
+                m_n256 = exact_host.load_manifest('exact_nodes256_mod')
+                self.assertEqual(len(m_n256['input_schema']['properties']), 255)
+                # Key-order re-serialization yields identical canonical digest
+                reordered = dict(reversed(list(m_d8.items())))
+                reordered.pop('manifest_digest', None)
+                reordered.pop('_entrypoint_path', None)
+                reordered.pop('_module_source', None)
+                self.assertEqual(_canonical_digest(reordered), m_d8['manifest_digest'])
+            finally:
+                exact_host.close()
+
+            over_nodes_root = root / 'ext_over_nodes'
+            _write_custom_module(over_nodes_root, 'over_nodes257_mod', extra_manifest={'input_schema': nodes257_schema})
+            over_nodes_host = GovernedModuleHost(root / 'host_over_nodes', REPO_ROOT / 'modules', extra_modules_roots=[over_nodes_root])
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-manifest-input-schema-too-complex'):
+                    over_nodes_host.load_manifest('over_nodes257_mod')
+            finally:
+                over_nodes_host.close()
+
+            # 2. Invalid/boundary manifests fail closed
+            invalid_cases = [
+                ('bad_desc_empty', {'description': '   '}, 'module-manifest-description-invalid'),
+                ('bad_desc_len', {'description': 'a' * 513}, 'module-manifest-description-invalid'),
+                ('bad_sel', {'side_effect_level': 'arbitrary_write'}, 'module-manifest-side-effect-level-invalid'),
+                ('bad_ann_key', {'annotations': {'unknownHint': True}}, 'module-manifest-annotation-key-forbidden'),
+                ('bad_ann_bool', {'annotations': {'readOnlyHint': 1}}, 'module-manifest-annotation-hint-invalid'),
+                ('bad_ann_title', {'annotations': {'title': 'x' * 129}}, 'module-manifest-annotation-title-invalid'),
+                ('bad_schema_root', {'input_schema': {'type': 'array'}}, 'module-manifest-input-schema-root-must-be-object'),
+                (
+                    'bad_schema_ref',
+                    {'input_schema': {'type': 'object', 'properties': {'a': {'$ref': 'https://evil.example/s.json'}}}},
+                    'module-manifest-input-schema-keyword-forbidden',
+                ),
+                (
+                    'bad_schema_depth',
+                    {
+                        'input_schema': {
+                            'type': 'object',
+                            'properties': {
+                                'a': {'type': 'object', 'properties': {
+                                    'b': {'type': 'object', 'properties': {
+                                        'c': {'type': 'object', 'properties': {
+                                            'd': {'type': 'object', 'properties': {
+                                                'e': {'type': 'object', 'properties': {
+                                                    'f': {'type': 'object', 'properties': {
+                                                        'g': {'type': 'object', 'properties': {
+                                                            'h': {'type': 'object', 'properties': {'i': {'type': 'string'}}},
+                                                        }},
+                                                    }},
+                                                }},
+                                            }},
+                                        }},
+                                    }},
+                                }},
+                            },
+                        }
+                    },
+                    'module-manifest-input-schema-depth-exceeded',
+                ),
+            ]
+            for name, extra_fields, err_pat in invalid_cases:
+                bad_root = root / f'bad_{name}'
+                _write_custom_module(bad_root, name, extra_manifest=extra_fields)
+                bad_host = GovernedModuleHost(root / f'host_{name}', REPO_ROOT / 'modules', extra_modules_roots=[bad_root])
+                try:
+                    with self.assertRaisesRegex(ValueError, err_pat, msg=f'case {name}'):
+                        bad_host.load_manifest(name)
+                finally:
+                    bad_host.close()
+
+            # Duplicate JSON key & non-finite NaN JSON fail closed
+            dup_root = root / 'bad_dup_key'
+            _write_custom_module(
+                dup_root,
+                'dup_key_mod',
+                raw_manifest_text='{"format":"veronica-module-manifest-v1","module_id":"dup","module_id":"dup2"}',
+            )
+            dup_host = GovernedModuleHost(root / 'host_dup', REPO_ROOT / 'modules', extra_modules_roots=[dup_root])
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-manifest-duplicate-key'):
+                    dup_host.load_manifest('dup_key_mod')
+            finally:
+                dup_host.close()
+
+            nan_root = root / 'bad_nan'
+            _write_custom_module(
+                nan_root,
+                'nan_mod',
+                raw_manifest_text='{"format":"veronica-module-manifest-v1","x":NaN}',
+            )
+            nan_host = GovernedModuleHost(root / 'host_nan', REPO_ROOT / 'modules', extra_modules_roots=[nan_root])
+            try:
+                with self.assertRaisesRegex(ValueError, 'module-manifest-nonfinite-json'):
+                    nan_host.load_manifest('nan_mod')
+            finally:
+                nan_host.close()
+
+            # 3. Cross-surface parity: Ordinary Agent, Session Agent, Streaming Session Agent, and MCP
+            #    all observe the exact authoritative manifest description & input_schema.
+            captured_tools: list[tuple[str, dict]] = []
+
+            class _CapturingStreamingProvider:
+                provider_id = 'capturing-provider'
+
+                def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+                    for td in request.tools:
+                        captured_tools.append((td.name, {'description': td.description, 'parameters': json.loads(td.parameters_json)}))
+                    return _build_normalized_response(
+                        content='done',
+                        finish_reason='stop',
+                        model=request.model,
+                        provider_id=self.provider_id,
+                        prompt_tokens=3,
+                        completion_tokens=2,
+                        total_tokens=5,
+                    )
+
+                def stream(self, request: LlmCompletionRequest, *, cancel_event=None, compat=None):
+                    resp = self.complete(request)
+                    yield LlmStreamEvent(
+                        event_type='text_delta',
+                        text_delta=resp.content,
+                        model=resp.model,
+                        provider_id=self.provider_id,
+                        stream_mode='incremental',
+                    )
+                    yield LlmStreamEvent(
+                        event_type='usage',
+                        usage=resp.usage,
+                        model=resp.model,
+                        provider_id=self.provider_id,
+                        stream_mode='incremental',
+                    )
+                    yield LlmStreamEvent(
+                        event_type='completed',
+                        finish_reason='stop',
+                        usage=resp.usage,
+                        response_digest=resp.response_digest,
+                        content=resp.content,
+                        model=resp.model,
+                        provider_id=self.provider_id,
+                        stream_mode='incremental',
+                    )
+
+            rt = MultiTenantPlatformRuntime(
+                root / 'parity_rt',
+                modules_root=REPO_ROOT / 'modules',
+                extra_modules_roots=[ext_root],
+                llm_provider=_CapturingStreamingProvider(),
+            )
+            try:
+                rt.admit_module('t-parity', 'p-1', 't-parity', 'custom_query_module')
+                rt.issue_agent_grant(
+                    't-parity', 'p-1', 't-parity',
+                    {
+                        'grant_id': 'g-parity',
+                        'allowed_models': ['gpt-4o-mini'],
+                        'budget_token_limit': 1000,
+                        'max_tokens_per_call': 100,
+                    },
+                )
+                rt.create_agent_session(
+                    't-parity', 'p-1', 't-parity',
+                    {'session_id': 's-parity', 'grant_id': 'g-parity', 'system_prompt': 'sys'},
+                )
+                # Caller sends spoofed/generic placeholder -> server enforces authoritative manifest descriptor
+                caller_tool_ref = [{
+                    'name': 'custom_query_module',
+                    'description': 'Governed B08 module custom_query_module',
+                    'parameters': {'type': 'object', 'additionalProperties': True},
+                }]
+
+                # (a) Ordinary Agent tool loop
+                captured_tools.clear()
+                rt.execute_agent_tool_loop(
+                    't-parity', 'p-1', 't-parity',
+                    {
+                        'grant_id': 'g-parity',
+                        'work_order_id': 'wo-ord',
+                        'model': 'gpt-4o-mini',
+                        'max_tokens': 32,
+                        'messages': [{'role': 'user', 'content': 'hi'}],
+                        'tools': caller_tool_ref,
+                    },
+                )
+                self.assertEqual(len(captured_tools), 1)
+                ord_tool = captured_tools[0][1]
+
+                # (b) Session Agent turn
+                captured_tools.clear()
+                rt.execute_agent_session_turn(
+                    't-parity', 'p-1', 't-parity', 's-parity',
+                    {
+                        'work_order_id': 'wo-sess',
+                        'model': 'gpt-4o-mini',
+                        'max_tokens': 32,
+                        'message': 'hi',
+                        'tools': caller_tool_ref,
+                    },
+                )
+                self.assertEqual(len(captured_tools), 1)
+                sess_tool = captured_tools[0][1]
+
+                # (c) Streaming Session Agent turn
+                captured_tools.clear()
+                first_chunk, rest_iter = rt.open_agent_session_turn_stream(
+                    't-parity', 'p-1', 't-parity', 's-parity',
+                    {
+                        'work_order_id': 'wo-stream',
+                        'model': 'gpt-4o-mini',
+                        'max_tokens': 32,
+                        'message': 'hi',
+                        'tools': caller_tool_ref,
+                    },
+                )
+                stream_raw = first_chunk + b''.join(rest_iter)
+                self.assertIn(b'agent_end', stream_raw)
+                self.assertEqual(len(captured_tools), 1)
+                stream_tool = captured_tools[0][1]
+
+                # (d) MCP tools/list
+                mcp_res = rt.handle_mcp_jsonrpc(
+                    't-parity', 'p-1', 't-parity',
+                    {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'},
+                )
+                mcp_tool = mcp_res['result']['tools'][0]
+                expected = {'description': 'Run a bounded self-describing query.', 'parameters': valid_schema}
+                self.assertEqual(ord_tool, expected)
+                self.assertEqual(sess_tool, expected)
+                self.assertEqual(stream_tool, expected)
+                self.assertEqual(mcp_tool['description'], expected['description'])
+                self.assertEqual(mcp_tool['inputSchema'], expected['parameters'])
+                self.assertEqual(mcp_tool['annotations'], valid_ann)
+                self.assertEqual(mcp_tool['_meta']['side_effect_level'], 'read_only')
+
+                # P2-02 regression: even for an admitted self-describing module (`custom_query_module`),
+                # explicit null / empty / malformed / non-object string `parameters` MUST fail closed
+                # BEFORE authoritative manifest schema override, while valid JSON object `"{}"` succeeds.
+                invalid_param_cases = (
+                    (None, 'llm-tool-parameters-must-be-object'),
+                    ('', 'llm-tool-invalid-parameters'),
+                    ('   ', 'llm-tool-invalid-parameters'),
+                    ('{', 'llm-tool-invalid-parameters-json'),
+                    ('null', 'llm-tool-parameters-must-be-object'),
+                    ('[]', 'llm-tool-parameters-must-be-object'),
+                )
+                for idx, (bad_params, expected_err) in enumerate(invalid_param_cases):
+                    with self.assertRaisesRegex(ValueError, expected_err):
+                        rt.execute_agent_tool_loop(
+                            't-parity', 'p-1', 't-parity',
+                            {
+                                'grant_id': 'g-parity',
+                                'work_order_id': f'wo-bad-params-ord-{idx}',
+                                'model': 'gpt-4o-mini',
+                                'max_tokens': 32,
+                                'messages': [{'role': 'user', 'content': 'hi'}],
+                                'tools': [{'name': 'custom_query_module', 'parameters': bad_params}],
+                            },
+                        )
+                    with self.assertRaisesRegex(ValueError, expected_err):
+                        rt.execute_agent_session_turn(
+                            't-parity', 'p-1', 't-parity', 's-parity',
+                            {
+                                'work_order_id': f'wo-bad-params-sess-{idx}',
+                                'model': 'gpt-4o-mini',
+                                'max_tokens': 32,
+                                'message': 'hi',
+                                'tools': [{'name': 'custom_query_module', 'parameters': bad_params}],
+                            },
+                        )
+                # Valid JSON object string `"{}"` continues to be accepted and resolves authoritative schema
+                captured_tools.clear()
+                rt.execute_agent_tool_loop(
+                    't-parity', 'p-1', 't-parity',
+                    {
+                        'grant_id': 'g-parity',
+                        'work_order_id': 'wo-ok-str-params-ord',
+                        'model': 'gpt-4o-mini',
+                        'max_tokens': 32,
+                        'messages': [{'role': 'user', 'content': 'hi'}],
+                        'tools': [{'name': 'custom_query_module', 'parameters': '{}'}],
+                    },
+                )
+                self.assertEqual(len(captured_tools), 1)
+                self.assertEqual(captured_tools[0][1]['parameters'], valid_schema)
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

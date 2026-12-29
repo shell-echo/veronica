@@ -1,5 +1,6 @@
 import { builtinGovernancePlugin } from './plugins/builtins';
 import { starterTemplatesPlugin } from './plugins/starterTemplates';
+import { resolveEnabledOfficialPluginPacks } from './plugins/packs/catalog';
 import { applyStudioExtension } from './plugins/registry';
 import { studioExtension } from './extensions';
 import { resolveHitlApprovalTools } from './studio.policy';
@@ -12,6 +13,10 @@ import { resolveHitlApprovalTools } from './studio.policy';
  * and i18n overrides inside `apps/web/extensions/index.ts`, and add server-enforced HITL
  * tools inside `apps/web/extensions/policy.ts`, so upstream upgrades (`git merge upstream/main`)
  * stay conflict-free.
+ *
+ * Official optional plugin packs are default-off in upstream builds and opt-in at build time
+ * via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`. Runtime access remains governed by `capabilityUiPolicy`
+ * and RBAC.
  */
 const studioConfig = applyStudioExtension(
   {
@@ -41,6 +46,7 @@ const studioConfig = applyStudioExtension(
     ],
     corePlugins: [builtinGovernancePlugin],
     starterPlugin: starterTemplatesPlugin,
+    optionalPluginPacks: resolveEnabledOfficialPluginPacks(),
     hitlApprovalTools: resolveHitlApprovalTools(),
   },
   studioExtension,

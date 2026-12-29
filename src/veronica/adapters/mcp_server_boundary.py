@@ -17,6 +17,7 @@ Security & Governance Invariants:
 
 from __future__ import annotations
 
+import copy
 import json
 import signal
 import sys
@@ -198,26 +199,56 @@ def _is_valid_jsonrpc_id(val: Any) -> bool:
     return type(val) in (str, int)
 
 
+def resolve_module_tool_descriptor(mod_entry: Mapping[str, Any]) -> Tuple[str, dict, Optional[dict]]:
+    """Resolve authoritative `(description, input_schema, annotations)` for a validated B08 module entry.
+
+    Consumes validated manifest-declared metadata first, falling back to built-in canonical
+    descriptors or the generic object fallback schema. Shared across MCP and Agent surfaces.
+    """
+    mod_dir = str(mod_entry['module_dir'])
+    mod_id = str(mod_entry['module_id'])
+    ver = str(mod_entry.get('version', '0.1.0'))
+    fallback_desc, fallback_schema = _MODULE_TOOL_SCHEMAS.get(
+        mod_dir,
+        (f'Veronica B08 governed module {mod_id} (v{ver}).', _FALLBACK_SCHEMA),
+    )
+    raw_desc = mod_entry.get('description')
+    desc = raw_desc.strip() if isinstance(raw_desc, str) and raw_desc.strip() else fallback_desc
+
+    raw_schema = mod_entry.get('input_schema')
+    schema = copy.deepcopy(raw_schema) if isinstance(raw_schema, dict) else copy.deepcopy(fallback_schema)
+
+    raw_ann = mod_entry.get('annotations')
+    if isinstance(raw_ann, dict):
+        annotations: Optional[dict] = dict(raw_ann)
+    elif mod_dir in _MODULE_TOOL_ANNOTATIONS:
+        annotations = dict(_MODULE_TOOL_ANNOTATIONS[mod_dir])
+    else:
+        annotations = None
+    return desc, schema, annotations
+
+
 def _tool_descriptor_from_module(mod_entry: Mapping[str, Any], *, include_annotations: bool = True) -> dict:
     mod_dir = str(mod_entry['module_dir'])
     mod_id = str(mod_entry['module_id'])
     ver = str(mod_entry.get('version', '0.1.0'))
-    desc, schema = _MODULE_TOOL_SCHEMAS.get(
-        mod_dir,
-        (f'Veronica B08 governed module {mod_id} (v{ver}).', _FALLBACK_SCHEMA),
-    )
+    desc, schema, annotations = resolve_module_tool_descriptor(mod_entry)
+    meta: Dict[str, Any] = {
+        'veronica_module_id': mod_id,
+        'version': ver,
+        'state': mod_entry['state'],
+    }
+    raw_sel = mod_entry.get('side_effect_level')
+    if isinstance(raw_sel, str) and raw_sel:
+        meta['side_effect_level'] = raw_sel
     out = {
         'name': mod_dir,
         'description': desc,
         'inputSchema': schema,
-        '_meta': {
-            'veronica_module_id': mod_id,
-            'version': ver,
-            'state': mod_entry['state'],
-        },
+        '_meta': meta,
     }
-    if include_annotations and mod_dir in _MODULE_TOOL_ANNOTATIONS:
-        out['annotations'] = dict(_MODULE_TOOL_ANNOTATIONS[mod_dir])
+    if include_annotations and annotations is not None:
+        out['annotations'] = annotations
     return out
 
 

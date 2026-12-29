@@ -22,7 +22,8 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import studioConfig from '@/studio.config';
-import { resolveArtifactRenderer, resolveLocalizedText } from '@/plugins/registry';
+import { resolveArtifactRenderer, resolveLocalizedText, type StudioConfig } from '@/plugins/registry';
+import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
 import { MarkdownMessage, type WorkspaceArtifact } from './MarkdownMessage';
 import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 
@@ -91,14 +92,19 @@ function SnippetsPanel({
   artifacts,
   selectedId,
   onSelect,
+  rendererConfig = studioConfig,
+  pluginHost,
 }: {
   artifacts: WorkspaceArtifact[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Capability-filtered StudioConfig (P0 fail-closed authorization parity with InspectorPanelHost). */
+  rendererConfig?: StudioConfig;
+  pluginHost?: StudioPluginHost;
 }) {
   const { t, locale } = useI18n();
   const active = artifacts.find((a) => a.id === selectedId) ?? artifacts[0] ?? null;
-  const pluginRenderer = active ? resolveArtifactRenderer(studioConfig, active) : null;
+  const pluginRenderer = active ? resolveArtifactRenderer(rendererConfig, active) : null;
   const canSandboxedHtmlPreview = active ? active.language === 'html' || active.language === 'svg' : false;
   const canMarkdownPreview = active ? active.language === 'markdown' || active.language === 'md' : false;
   const canVisualPreview = Boolean(pluginRenderer) || canSandboxedHtmlPreview || canMarkdownPreview;
@@ -163,32 +169,42 @@ function SnippetsPanel({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground">
-            {pluginRenderer && <Sparkles className="size-3 text-primary" />}
-            {pluginRenderer?.label ? resolveLocalizedText(pluginRenderer.label, locale) : active.language.toUpperCase()}
-          </span>
-          <div className="flex items-center gap-1">
-            {canVisualPreview && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setPreviewMode((m) => (m === 'code' ? 'preview' : 'code'))}
-              >
-                {previewMode === 'code' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
-                {previewMode === 'code' ? t('artifacts.preview') : t('artifacts.source')}
+        {!(previewMode === 'preview' && pluginRenderer?.hideDefaultToolbar) && (
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/50 px-2.5 py-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+              {pluginRenderer && <Sparkles className="size-3 text-primary" />}
+              {pluginRenderer?.label ? resolveLocalizedText(pluginRenderer.label, locale) : active.language.toUpperCase()}
+              {active.isStreaming && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  LIVE
+                </span>
+              )}
+            </span>
+            <div className="flex items-center gap-1">
+              {pluginRenderer?.headerActions &&
+                pluginRenderer.headerActions({ artifact: active, locale, host: pluginHost })}
+              {canVisualPreview && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setPreviewMode((m) => (m === 'code' ? 'preview' : 'code'))}
+                >
+                  {previewMode === 'code' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
+                  {previewMode === 'code' ? t('artifacts.preview') : t('artifacts.source')}
+                </Button>
+              )}
+              <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
+                {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
               </Button>
-            )}
-            <Button type="button" variant="ghost" size="xs" onClick={() => void handleCopy()}>
-              {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-            </Button>
-            <Button type="button" variant="secondary" size="xs" onClick={handleDownload}>
-              <Download className="size-3" />
-              {t('common.save')}
-            </Button>
+              <Button type="button" variant="secondary" size="xs" onClick={handleDownload}>
+                <Download className="size-3" />
+                {t('common.save')}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         {previewMode === 'preview' && pluginRenderer ? (
           <ArtifactRenderErrorBoundary
@@ -200,7 +216,12 @@ function SnippetsPanel({
             }
           >
             <div className="min-h-0 flex-1 overflow-auto bg-background">
-              {pluginRenderer.render({ artifact: active, locale })}
+              {pluginRenderer.render({
+                artifact: active,
+                locale,
+                liveSnapshot: active.liveSnapshot,
+                host: pluginHost,
+              })}
             </div>
           </ArtifactRenderErrorBoundary>
         ) : canMarkdownPreview && previewMode === 'preview' ? (

@@ -405,6 +405,115 @@ class TestMcpGovernedHost(unittest.TestCase):
             self.assertEqual(lines[4]['error']['code'], JSONRPC_PARSE_ERROR)
             self.assertEqual(lines[5]['id'], 9)
 
+    def test_mcp_self_describing_module_protocol_version_matrix(self) -> None:
+        import hashlib
+        from veronica.module_host import _canonical_digest
+
+        with TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            ext_root = tmp_root / 'ext_mcp'
+            mod_dir = ext_root / 'custom_mcp_tool'
+            mod_dir.mkdir(parents=True)
+            ep = mod_dir / 'module.py'
+            ep.write_text('def handle(payload):\n    return {"echo": payload.get("text", "")}\n', encoding='utf-8')
+            ep_sha = 'sha256:' + hashlib.sha256(ep.read_bytes()).hexdigest()
+            schema = {
+                'type': 'object',
+                'properties': {'text': {'type': 'string', 'minLength': 1}},
+                'required': ['text'],
+                'additionalProperties': False,
+            }
+            annotations = {
+                'title': 'Custom MCP Echo',
+                'readOnlyHint': True,
+                'destructiveHint': False,
+                'idempotentHint': True,
+                'openWorldHint': False,
+            }
+            body = {
+                'format': 'veronica-module-manifest-v1',
+                'module_id': 'custom-mcp-tool',
+                'version': '0.2.0',
+                'entrypoint': 'module.py',
+                'entrypoint_sha256': ep_sha,
+                'dependency_ids': [],
+                'prototype_only': True,
+                'description': 'Custom MCP self-describing tool.',
+                'side_effect_level': 'read_only',
+                'annotations': annotations,
+                'input_schema': schema,
+            }
+            (mod_dir / 'manifest.json').write_text(
+                json.dumps({**body, 'manifest_digest': _canonical_digest(body)}, indent=2),
+                encoding='utf-8',
+            )
+
+            rt = MultiTenantPlatformRuntime(tmp_root / 'rt_mcp_sd', extra_modules_roots=[ext_root])
+            try:
+                rt.admit_module('t-sd', 'p-1', 't-sd', 'custom_mcp_tool')
+                # 2024-11-05 omits annotations and structuredContent
+                r_2024 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'},
+                    protocol_version='2024-11-05',
+                )
+                t_2024 = r_2024['result']['tools'][0]
+                self.assertEqual(t_2024['description'], 'Custom MCP self-describing tool.')
+                self.assertEqual(t_2024['inputSchema'], schema)
+                self.assertNotIn('annotations', t_2024)
+
+                # 2025-03-26 includes annotations, omits structuredContent
+                r_2025_03 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+                    protocol_version='2025-03-26',
+                )
+                t_2025_03 = r_2025_03['result']['tools'][0]
+                self.assertEqual(t_2025_03['annotations'], annotations)
+                c_2025_03 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'custom_mcp_tool', 'arguments': {'text': 'ok'}}},
+                    protocol_version='2025-03-26',
+                )
+                self.assertNotIn('structuredContent', c_2025_03['result'])
+
+                # 2025-06-18 includes both annotations and structuredContent
+                r_2025_06 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 35, 'method': 'tools/list'},
+                    protocol_version='2025-06-18',
+                )
+                t_2025_06 = r_2025_06['result']['tools'][0]
+                self.assertEqual(t_2025_06['description'], 'Custom MCP self-describing tool.')
+                self.assertEqual(t_2025_06['inputSchema'], schema)
+                self.assertEqual(t_2025_06['annotations'], annotations)
+                self.assertEqual(t_2025_06['_meta']['side_effect_level'], 'read_only')
+                c_2025_06 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 36, 'method': 'tools/call', 'params': {'name': 'custom_mcp_tool', 'arguments': {'text': 'mid'}}},
+                    protocol_version='2025-06-18',
+                )
+                self.assertEqual(c_2025_06['result']['structuredContent'], {'echo': 'mid'})
+
+                # 2025-11-25 includes both annotations and structuredContent
+                c_2025_11 = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': 'custom_mcp_tool', 'arguments': {'text': 'ok'}}},
+                    protocol_version='2025-11-25',
+                )
+                self.assertEqual(c_2025_11['result']['structuredContent'], {'echo': 'ok'})
+
+                # Revoking hides it immediately
+                rt.revoke_module('t-sd', 'p-1', 't-sd', 'custom_mcp_tool')
+                r_after = rt.handle_mcp_jsonrpc(
+                    't-sd', 'p-1', 't-sd',
+                    {'jsonrpc': '2.0', 'id': 5, 'method': 'tools/list'},
+                    protocol_version='2025-11-25',
+                )
+                self.assertEqual(r_after['result']['tools'], [])
+            finally:
+                rt.close()
+
 
 if __name__ == '__main__':
     unittest.main()

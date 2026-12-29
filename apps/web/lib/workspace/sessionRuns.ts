@@ -8,11 +8,13 @@ export interface PerSessionRunRecord<
   TUsage = unknown,
   THud = unknown,
   TCard = unknown,
+  TStruct = unknown,
 > {
   sessionId: string;
   runId: string;
   pendingUserMessage: TMsg;
   streamingText: string;
+  streamingStructuredArtifacts?: readonly TStruct[];
   steps: TStep[];
   stage: TStage;
   routeSummary: string | null;

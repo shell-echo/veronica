@@ -58,6 +58,7 @@ from veronica.adapters.llm_provider_boundary import (
 from veronica.adapters.mcp_server_boundary import (
     MCP_PROTOCOL_VERSION,
     dispatch_mcp_jsonrpc,
+    resolve_module_tool_descriptor,
     validate_mcp_protocol_header,
 )
 from veronica.adapters.openai_gateway_boundary import (
@@ -1898,7 +1899,7 @@ class MultiTenantPlatformRuntime(
                 self._sync_modules_from_shared(t_tenant)
                 host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
                 now = self._module_now(t_tenant, advance=False)
-                mods = host.list_modules(now=now)
+                mods = host.list_modules(now=now, include_tool_metadata=True)
         if eff.enforced:
             mods = [
                 m
@@ -3040,6 +3041,105 @@ class MultiTenantPlatformRuntime(
             reply_version = mcp_resp['result']['protocolVersion']
         return mcp_resp, reply_version
 
+    def _active_entitled_module_descriptors(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        app_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> Dict[str, dict]:
+        """Return currently active, capability-entitled B08 modules with validated tool metadata."""
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        eff_rbac = self._effective_tenant_rbac(t_tenant)
+        if eff_rbac is not None:
+            perms = eff_rbac.permissions_for(tenant_id=t_tenant, principal_id=caller_principal_id)
+            if 'module:read' not in perms and 'module:invoke' not in perms:
+                return {}
+        eff = self._resolve_effective_capability_policy(t_tenant, app_id=app_id, session_id=session_id)
+        with self._lease_operation():
+            with self._get_module_op_lock(t_tenant), self._mod_shared_lock(t_tenant):
+                self._sync_modules_from_shared(t_tenant)
+                host, _ = self._get_or_create_module_host(caller_tenant_id, caller_principal_id, t_tenant)
+                now = self._module_now(t_tenant, advance=False)
+                mods = host.list_modules(now=now, include_tool_metadata=True)
+        out: Dict[str, dict] = {}
+        for mod in mods:
+            if mod.get('state') != 'active':
+                continue
+            mod_dir = str(mod.get('module_dir') or '')
+            if not mod_dir:
+                continue
+            if eff.enforced and not self._module_allowed_by_policy(eff, mod_dir):
+                continue
+            out[mod_dir] = mod
+        return out
+
+    @staticmethod
+    def _build_governed_tool_definition(
+        t_item: Any,
+        active_modules_by_dir: Mapping[str, dict],
+    ) -> LlmToolDefinition:
+        """Build an `LlmToolDefinition`, resolving authoritative B08 module descriptors server-side."""
+        if not isinstance(t_item, dict):
+            raise ValueError('agent-tool-loop-invalid-tools')
+        tool_name = t_item.get('name')
+        has_params = 'parameters' in t_item
+        raw_params = t_item['parameters'] if has_params else {'type': 'object', 'properties': {}}
+        if isinstance(raw_params, dict):
+            caller_params_dict: Optional[dict] = raw_params
+            caller_params_json = json.dumps(raw_params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+        elif isinstance(raw_params, str):
+            if not raw_params.strip():
+                raise ValueError('llm-tool-invalid-parameters')
+            try:
+                parsed_params = json.loads(raw_params)
+            except Exception as exc:
+                raise ValueError('llm-tool-invalid-parameters-json') from exc
+            if type(parsed_params) is not dict:
+                raise ValueError('llm-tool-parameters-must-be-object')
+            caller_params_dict = parsed_params
+            caller_params_json = raw_params
+        else:
+            raise ValueError('llm-tool-parameters-must-be-object')
+
+        caller_desc = t_item.get('description')
+        if caller_desc is not None and not isinstance(caller_desc, str):
+            raise ValueError('llm-tool-invalid-description')
+        mod_entry = active_modules_by_dir.get(tool_name) if isinstance(tool_name, str) else None
+        if mod_entry is not None:
+            auth_desc, auth_schema, _ = resolve_module_tool_descriptor(mod_entry)
+            is_generic_desc = (
+                not isinstance(caller_desc, str)
+                or not caller_desc.strip()
+                or caller_desc.strip().startswith('Governed B08 module ')
+            )
+            is_generic_params = (
+                not has_params
+                or caller_params_dict in (
+                    {'type': 'object', 'properties': {}},
+                    {'type': 'object', 'additionalProperties': True},
+                    {'type': 'object'},
+                )
+            )
+            eff_desc = auth_desc if ('description' in mod_entry or is_generic_desc) else caller_desc
+            if 'input_schema' in mod_entry or is_generic_params:
+                eff_params_json = json.dumps(auth_schema, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+            else:
+                eff_params_json = caller_params_json
+            return LlmToolDefinition(
+                name=tool_name,  # type: ignore[arg-type]
+                description=eff_desc,  # type: ignore[arg-type]
+                parameters_json=eff_params_json,
+            )
+
+        return LlmToolDefinition(
+            name=tool_name,  # type: ignore[arg-type]
+            description=caller_desc,  # type: ignore[arg-type]
+            parameters_json=caller_params_json,
+        )
+
     def execute_agent_tool_loop(
         self,
         caller_tenant_id: str,
@@ -3062,24 +3162,15 @@ class MultiTenantPlatformRuntime(
         raw_tools = payload.get('tools')
         if not isinstance(raw_tools, list) or not raw_tools:
             raise ValueError('agent-tool-loop-invalid-tools')
-        tool_defs = []
-        for t_item in raw_tools:
-            if not isinstance(t_item, dict):
-                raise ValueError('agent-tool-loop-invalid-tools')
-            params = t_item.get('parameters', {'type': 'object', 'properties': {}})
-            if isinstance(params, dict):
-                params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-            elif isinstance(params, str):
-                params_json = params
-            else:
-                raise ValueError('llm-tool-parameters-must-be-object')
-            tool_defs.append(
-                LlmToolDefinition(
-                    name=t_item.get('name'),  # type: ignore[arg-type]
-                    description=t_item.get('description'),  # type: ignore[arg-type]
-                    parameters_json=params_json,
-                )
-            )
+        active_modules_by_dir = self._active_entitled_module_descriptors(
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+        )
+        tool_defs = [
+            self._build_governed_tool_definition(t_item, active_modules_by_dir)
+            for t_item in raw_tools
+        ]
 
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
@@ -3924,21 +4015,18 @@ class MultiTenantPlatformRuntime(
         if raw_tools is not None:
             if not isinstance(raw_tools, list):
                 raise ValueError('agent-tool-loop-invalid-tools')
-            for t_item in raw_tools:
-                if not isinstance(t_item, dict):
-                    raise ValueError('agent-tool-loop-invalid-tools')
-                params = t_item.get('parameters', {'type': 'object', 'properties': {}})
-                if isinstance(params, dict):
-                    params_json = json.dumps(params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                elif isinstance(params, str):
-                    params_json = params
-                else:
-                    raise ValueError('llm-tool-parameters-must-be-object')
-                td = LlmToolDefinition(
-                    name=t_item.get('name'),  # type: ignore[arg-type]
-                    description=t_item.get('description'),  # type: ignore[arg-type]
-                    parameters_json=params_json,
+            active_modules_by_dir = (
+                self._active_entitled_module_descriptors(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id=session_id,
                 )
+                if raw_tools
+                else {}
+            )
+            for t_item in raw_tools:
+                td = self._build_governed_tool_definition(t_item, active_modules_by_dir)
                 if td.name in reserved_builtin_names:
                     raise ValueError('reserved-delivery-tool')
                 if td.name not in seen_names:

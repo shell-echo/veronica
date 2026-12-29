@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AlertCircle, ShieldAlert } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import {
@@ -8,6 +9,11 @@ import {
   type ExtensionPageDefinition,
   type StudioLocale,
 } from '@/plugins/registry';
+import {
+  projectSessionSummaryForExtensionPage,
+  type ExtensionPageSearchParams,
+  type StudioPageSessionSummary,
+} from '@/lib/workspace/studioPluginHost';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { StudioShell } from '@/components/navigation/StudioShell';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -15,13 +21,17 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 function ExtensionPageBody({
   page,
   sessionInfo,
+  sessionSummary,
+  searchParams,
   locale,
 }: {
   page: ExtensionPageDefinition;
   sessionInfo: unknown;
+  sessionSummary: StudioPageSessionSummary;
+  searchParams: ExtensionPageSearchParams;
   locale: StudioLocale;
 }) {
-  return <>{page.render({ sessionInfo, locale })}</>;
+  return <>{page.render({ sessionInfo, sessionSummary, searchParams, locale })}</>;
 }
 
 class ExtensionPageErrorBoundary extends React.Component<
@@ -56,12 +66,33 @@ class ExtensionPageErrorBoundary extends React.Component<
   }
 }
 
-export function ExtensionSlugClient({ slug }: { slug: string }) {
+function ExtensionSlugContent({ slug }: { slug: string }) {
   const { locale } = useI18n();
+  const rawSearch = useSearchParams();
   const page = studioConfig.extensionPages.find((p) => p.slug === slug) ?? null;
+  const isFullscreenStudio = page?.layout === 'fullscreen-studio';
+
+  const parsedSearchParams = useMemo<ExtensionPageSearchParams>(() => {
+    const raw: Record<string, string> = {};
+    if (rawSearch) {
+      rawSearch.forEach((value, key) => {
+        raw[key] = value;
+      });
+    }
+    const cleanParam = (k: string): string | undefined => {
+      const v = raw[k]?.trim();
+      return v ? v : undefined;
+    };
+    return {
+      sessionId: cleanParam('sessionId'),
+      branchLeafId: cleanParam('branchLeafId'),
+      artifactId: cleanParam('artifactId'),
+      raw,
+    };
+  }, [rawSearch]);
 
   return (
-    <StudioShell>
+    <StudioShell viewportLock={isFullscreenStudio}>
       {({ sessionInfo }) => {
         if (!page) {
           return (
@@ -93,6 +124,26 @@ export function ExtensionSlugClient({ slug }: { slug: string }) {
           );
         }
 
+        const sessionSummary = projectSessionSummaryForExtensionPage(sessionInfo, {
+          appId: parsedSearchParams.raw.appId || parsedSearchParams.raw.app_id || undefined,
+        });
+
+        if (isFullscreenStudio) {
+          return (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <ExtensionPageErrorBoundary key={page.slug}>
+                <ExtensionPageBody
+                  page={page}
+                  sessionInfo={sessionInfo}
+                  sessionSummary={sessionSummary}
+                  searchParams={parsedSearchParams}
+                  locale={locale}
+                />
+              </ExtensionPageErrorBoundary>
+            </div>
+          );
+        }
+
         return (
           <div className="w-full px-4 py-6 lg:px-8">
             <div className="mb-4 border-b pb-3">
@@ -106,11 +157,25 @@ export function ExtensionSlugClient({ slug }: { slug: string }) {
               )}
             </div>
             <ExtensionPageErrorBoundary key={page.slug}>
-              <ExtensionPageBody page={page} sessionInfo={sessionInfo} locale={locale} />
+              <ExtensionPageBody
+                page={page}
+                sessionInfo={sessionInfo}
+                sessionSummary={sessionSummary}
+                searchParams={parsedSearchParams}
+                locale={locale}
+              />
             </ExtensionPageErrorBoundary>
           </div>
         );
       }}
     </StudioShell>
+  );
+}
+
+export function ExtensionSlugClient({ slug }: { slug: string }) {
+  return (
+    <Suspense fallback={null}>
+      <ExtensionSlugContent slug={slug} />
+    </Suspense>
   );
 }

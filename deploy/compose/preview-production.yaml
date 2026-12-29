@@ -80,6 +80,8 @@ services:
       VERONICA_PREVIEW_WORKER_PEERS: http://veronica-preview-worker-1:8091,http://veronica-preview-worker-2:8091
       VERONICA_PREVIEW_WORKER_SECRET: ${VERONICA_PREVIEW_WORKER_SECRET:?VERONICA_PREVIEW_WORKER_SECRET required}
       VERONICA_WOPI_HOST_BASE_URL: ${VERONICA_WOPI_HOST_BASE_URL:-http://veronica-control:8080}
+      STUDIO_SITE_ORIGIN: ${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required}
+      VERONICA_OFFICE_POSTMESSAGE_ORIGIN: ${VERONICA_OFFICE_POSTMESSAGE_ORIGIN:-${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required}}
     volumes:
       - control_data:/var/lib/veronica
       - shared_preview_store:/mnt/shared-preview
@@ -153,8 +155,20 @@ services:
       - office_engine_net
     environment:
       aliasgroup1: ${COLLABORA_WOPI_ALLOWLIST:-http://veronica-control:8080}
-      extra_params: "--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required}"
+      extra_params: "--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=${STUDIO_SITE_ORIGIN:?STUDIO_SITE_ORIGIN required} --o:ver_suffix=${COLLABORA_THEME_SUFFIX:-vrn2dbd6d5f}"
       DONT_GEN_SSL_CERT: "1"
+    volumes:
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/branding-desktop.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-desktop.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-tablet.css:ro
+      - ../office/veronica-collabora-theme.css:/usr/share/coolwsd/browser/dist/veronica/branding-mobile.css:ro
+      - ../office/veronica-collabora-branding.js:/usr/share/coolwsd/browser/dist/branding.js:ro
+      - ../office/veronica-collabora-branding.js:/usr/share/coolwsd/browser/dist/veronica/branding.js:ro
+      - ../office/veronica-collabora-fonts.conf:/etc/fonts/local.conf:ro
+      - ../office/dark-icons/lc_convertformulatovalue.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_convertformulatovalue.svg:ro
+      - ../office/dark-icons/lc_notesmode.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_notesmode.svg:ro
+      - ../office/dark-icons/lc_presenterconsole.svg:/usr/share/coolwsd/browser/dist/images/dark/lc_presenterconsole.svg:ro
     mem_limit: 2048m
     restart: unless-stopped
 

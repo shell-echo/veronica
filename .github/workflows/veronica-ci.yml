@@ -442,11 +442,11 @@ jobs:
               await waitOk('http://127.0.0.1:13891/api/auth/session');
               const base = 'http://127.0.0.1:13891';
               assert.equal((await fetch(base + '/api/platform/tenants')).status, 401);
-              const lr = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ personaId: 'platform-admin' }) });
+              const lr = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ personaId: 'platform-admin' }) });
               assert.equal(lr.status, 200);
               const cookie = lr.headers.get('set-cookie').split(';')[0];
               const { csrfToken } = await lr.json();
-              const h = { cookie, 'x-studio-csrf-token': csrfToken, 'content-type': 'application/json' };
+              const h = { cookie, origin: base, 'x-studio-csrf-token': csrfToken, 'content-type': 'application/json' };
               assert.equal((await fetch(base + '/api/platform/tenants', { method: 'POST', headers: h, body: JSON.stringify({ tenant_id: 'acme', display_name: 'Acme CI' }) })).status, 201);
               assert.equal((await fetch(base + '/api/tenant/agent/grants', { method: 'POST', headers: h, body: JSON.stringify({ grant_id: 'g1', allowed_models: ['gpt-4o-mini'], budget_token_limit: 2000 }) })).status, 200);
               assert.equal((await fetch(base + '/api/tenant/agent/sessions', { method: 'POST', headers: h, body: JSON.stringify({ session_id: 's1', grant_id: 'g1' }) })).status, 200);

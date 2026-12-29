@@ -27,6 +27,7 @@ import {
   Maximize2,
   MessageSquareText,
   Pencil,
+  Presentation,
   RefreshCw,
   RotateCcw,
   Save,
@@ -51,15 +52,19 @@ import {
 } from '@/components/workspace/IsolatedPreview';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
-import { detectMonacoLanguage, parseCsvPreview } from '@/lib/workspace/filePreview';
+import { buildInteractiveSandboxedHtmlDoc, detectMonacoLanguage, parseCsvPreview } from '@/lib/workspace/filePreview';
 import {
   cancelPreviewJob,
   fetchPreviewDescriptor,
   fetchPreviewSheetByUrl,
   getPreviewJob,
   listDocumentAnnotations,
+  resolvePreviewDescriptor,
   type SheetPagePayload,
 } from '@/lib/preview/api';
+import { apiJson } from '@/lib/studioApi';
+import { HITL_APPROVED_HEADER } from '@/studio.policy';
+import { transferUpload } from '@/lib/workspace/uploads';
 import {
   type OfficeSessionMode,
   type PreviewDescriptor,
@@ -79,10 +84,15 @@ import {
 import { usePreviewDraft } from './usePreviewDraft';
 import { useXlsxPatch } from './useXlsxPatch';
 import {
-  isOfficeEditSaveAsOnly,
   moveSpreadsheetSelection,
-  resolveUnifiedOfficeEditBackend,
+  resolveProfessionalOfficeEditAction,
+  shouldAutoOpenOfficeEngine,
 } from '@/lib/preview/officeEditPolicy';
+import {
+  canAcceptWorkingCopyResult,
+  evaluateOfficeExitGuard,
+} from '@/lib/preview/officeSessionState';
+import { type OfficeEngineStatusSnapshot } from './OfficeEngineFrame';
 import {
   JsonYamlTreeViewer,
   LargeTextWindowViewer,
@@ -118,6 +128,8 @@ export interface PreviewHostProps {
   onDescriptorUpdated?: (next: PreviewDescriptor) => void;
   /** Called when the user clicks Refresh (e.g. after CAS 409/412 conflict). */
   onRefreshDescriptor?: () => Promise<void> | void;
+  /** Reports active unsaved/saving editor status so outer modals/navigators can enforce exit protection. */
+  onUnsavedStateChange?: (state: { hasUnsaved: boolean; isSaving: boolean }) => void;
   onClose?: () => void;
   borderless?: boolean;
   /** Compact embedded mode: omits duplicate filename and redundant download button when nested inside outer chrome. */
@@ -193,6 +205,7 @@ export function PreviewHost({
   sessionId,
   onDescriptorUpdated,
   onRefreshDescriptor,
+  onUnsavedStateChange,
   onClose,
   borderless = false,
   embedded = false,
@@ -204,10 +217,29 @@ export function PreviewHost({
 
   // Local refreshed descriptor fallback when async job completes and caller did not replace propDescriptor yet
   const [polledDescriptor, setPolledDescriptor] = useState<PreviewDescriptor | null>(null);
+  // Governed mutable sandbox working copy when the user edits an immutable delivery_revision in the Office engine
+  const [workingCopyState, setWorkingCopyState] = useState<{
+    sourceDescriptorId: string;
+    descriptor: PreviewDescriptor;
+    path: string;
+  } | null>(null);
+  const [preparingWorkingCopy, setPreparingWorkingCopy] = useState(false);
+  const [pendingOfficeExit, setPendingOfficeExit] = useState<{
+    kind: 'view' | 'present' | 'fallback_pages' | 'close';
+    saveFirst: boolean;
+  } | null>(null);
+  const workingCopyReqSeqRef = useRef(0);
+  const propDescIdRef = useRef(propDescriptor.descriptor_id);
+  propDescIdRef.current = propDescriptor.descriptor_id;
+  const activeWorkingCopy =
+    workingCopyState && workingCopyState.sourceDescriptorId === propDescriptor.descriptor_id
+      ? workingCopyState
+      : null;
   const descriptor =
-    polledDescriptor && polledDescriptor.descriptor_id === propDescriptor.descriptor_id
+    activeWorkingCopy?.descriptor ??
+    (polledDescriptor && polledDescriptor.descriptor_id === propDescriptor.descriptor_id
       ? polledDescriptor
-      : propDescriptor;
+      : propDescriptor);
 
   const [asyncJobState, setAsyncJobState] = useState<string | null>(descriptor.job?.state ?? null);
   const [asyncJobError, setAsyncJobError] = useState<string | null>(descriptor.job?.error_code ?? null);
@@ -215,7 +247,14 @@ export function PreviewHost({
   const asyncPollGenRef = useRef(0);
 
   useEffect(() => {
+    workingCopyReqSeqRef.current += 1;
     setPolledDescriptor((prev) => (prev && prev.descriptor_id === propDescriptor.descriptor_id ? prev : null));
+    setWorkingCopyState((prev) => (prev && prev.sourceDescriptorId === propDescriptor.descriptor_id ? prev : null));
+    setPreparingWorkingCopy(false);
+    setPendingOfficeExit(null);
+    return () => {
+      workingCopyReqSeqRef.current += 1;
+    };
   }, [propDescriptor.descriptor_id]);
 
   // Poll queued/running async conversion jobs with bounded backoff, timeout, and request-generation guard (no AbortSignal!)
@@ -373,6 +412,25 @@ export function PreviewHost({
   const effectiveSessionId =
     ('session_id' in descriptor.source && descriptor.source.session_id) || sessionId || '';
 
+  const isLocalInteractiveHtmlEnabled =
+    process.env.NEXT_PUBLIC_ALLOW_SANDBOXED_HTML_INTERACTION === '1';
+  const [htmlRunMode, setHtmlRunMode] = useState<'static' | 'interactive'>(() =>
+    isLocalInteractiveHtmlEnabled && !descriptor.watermark?.enforced ? 'interactive' : 'static',
+  );
+  useEffect(() => {
+    setHtmlRunMode(
+      isLocalInteractiveHtmlEnabled && !descriptor.watermark?.enforced ? 'interactive' : 'static',
+    );
+  }, [scopeKey, isLocalInteractiveHtmlEnabled, descriptor.watermark?.enforced]);
+  const useLocalInteractiveHtml =
+    fmt === 'html' &&
+    selection.effectiveIsolationTier !== 'isolated_origin_iframe' &&
+    htmlRunMode === 'interactive' &&
+    !descriptor.watermark?.enforced;
+  const interactiveHtmlDoc = useMemo(
+    () => (useLocalInteractiveHtml ? buildInteractiveSandboxedHtmlDoc(inlineText) : ''),
+    [useLocalInteractiveHtml, inlineText],
+  );
   const [viewMode, setViewMode] = useState<'preview' | 'split' | 'source'>(defaultViewMode);
   const {
     editing,
@@ -433,10 +491,16 @@ export function PreviewHost({
     isLargeTextWindowActive || (isStreamingDelimited && viewMode === 'preview');
   const [copied, setCopied] = useState(false);
 
-  // Native Preview First: only auto-enter remote Office engine when fallback is explicitly disabled (fail_closed).
-  const mustUseOfficeEngine = Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false;
-  const [preferOfficeEngine, setPreferOfficeEngine] = useState(mustUseOfficeEngine);
+  // Professional Office Engine First: auto-open Collabora/ONLYOFFICE for crisp WYSIWYG preview & seamless edit
+  const autoOpenOfficeEngine = shouldAutoOpenOfficeEngine(descriptor);
+  const [preferOfficeEngine, setPreferOfficeEngine] = useState(autoOpenOfficeEngine);
   const [officeInitialMode, setOfficeInitialMode] = useState<OfficeSessionMode>('view');
+  const [officeEngineStatus, setOfficeEngineStatus] = useState<OfficeEngineStatusSnapshot>({
+    connectionState: 'creating_session',
+    saveState: 'idle',
+    error: null,
+  });
+  const [officeSaveTriggerSeq, setOfficeSaveTriggerSeq] = useState(0);
   const [wordWrap, setWordWrap] = useState<'on' | 'off'>('on');
   const [showDiff, setShowDiff] = useState(false);
   const [showMdToc, setShowMdToc] = useState(false);
@@ -482,11 +546,10 @@ export function PreviewHost({
     });
   }, [canAnnotate, descriptor.descriptor_id, rep.version_token]);
 
-  // Unified Office Editing state (XLSX native editor + DOCX/PPTX editor + Boundary-4 Office engine)
-  const officeEditBackend = useMemo(() => resolveUnifiedOfficeEditBackend(descriptor), [descriptor]);
-  const officeEditSaveAsOnly = useMemo(
-    () => isOfficeEditSaveAsOnly(descriptor, officeEditBackend),
-    [descriptor, officeEditBackend],
+  // Professional Office Editing state (Boundary-4 WYSIWYG Office engine; never falls back to textarea quick-edit)
+  const officeEditAction = useMemo(
+    () => resolveProfessionalOfficeEditAction(descriptor, { hasSessionId: Boolean(effectiveSessionId) }),
+    [descriptor, effectiveSessionId],
   );
   const [docOfficeEditing, setDocOfficeEditing] = useState(false);
   const [docOfficeDirtyCount, setDocOfficeDirtyCount] = useState(0);
@@ -543,8 +606,11 @@ export function PreviewHost({
       setViewMode(defaultViewMode);
       setShowDiff(false);
     }
-    setPreferOfficeEngine(Boolean(descriptor.office_session_url) && descriptor.allow_fallback_to_pages === false);
-    setOfficeInitialMode('view');
+    setPreferOfficeEngine(shouldAutoOpenOfficeEngine(descriptor));
+    setOfficeInitialMode((prev) =>
+      activeWorkingCopy && descriptor.descriptor_id === activeWorkingCopy.descriptor.descriptor_id ? prev : 'view',
+    );
+    setOfficeEngineStatus({ connectionState: 'creating_session', saveState: 'idle', error: null });
     setActiveSheetIdx(0);
     setSheetOffset(0);
     setSheetRetryNonce(0);
@@ -703,6 +769,28 @@ export function PreviewHost({
   const isAnyOfficeEditing = Boolean(
     xlsxEditing || docOfficeEditing || (activeOfficeFrame && officeInitialMode === 'edit'),
   );
+  // Notify the Workspace host so full-feature Office editing automatically expands into widescreen
+  // and cleanly restores split view when returning to preview or unmounting.
+  const emittedOfficeEditRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isAnyOfficeEditing !== emittedOfficeEditRef.current) {
+      emittedOfficeEditRef.current = isAnyOfficeEditing;
+      window.dispatchEvent(
+        new CustomEvent('veronica:office-edit-mode', { detail: { editing: isAnyOfficeEditing } }),
+      );
+    }
+  }, [isAnyOfficeEditing]);
+  useEffect(() => {
+    return () => {
+      if (emittedOfficeEditRef.current && typeof window !== 'undefined') {
+        emittedOfficeEditRef.current = false;
+        window.dispatchEvent(
+          new CustomEvent('veronica:office-edit-mode', { detail: { editing: false } }),
+        );
+      }
+    };
+  }, []);
   const canShareCurrentSource = Boolean(
     effectiveSessionId &&
       (descriptor.source.kind === 'sandbox_file' ||
@@ -710,22 +798,277 @@ export function PreviewHost({
         descriptor.source.kind === 'snippet'),
   );
 
+  const effectiveSessionIdRef = useRef<string>(effectiveSessionId ?? '');
+  effectiveSessionIdRef.current = effectiveSessionId ?? '';
+  const officeInitialModeRef = useRef<OfficeSessionMode>(officeInitialMode);
+  officeInitialModeRef.current = officeInitialMode;
+  const activeWorkingCopyPathRef = useRef<string | null>(activeWorkingCopy?.path ?? null);
+  activeWorkingCopyPathRef.current = activeWorkingCopy?.path ?? null;
+  const prevOfficeSaveStateRef = useRef(officeEngineStatus.saveState);
+
+  // Invalidate in-flight working-copy creation/refresh whenever sessionId changes too
+  useEffect(() => {
+    workingCopyReqSeqRef.current += 1;
+    setPreparingWorkingCopy(false);
+  }, [effectiveSessionId]);
+
+  // Notify outer host containers (e.g. ArtifactsLibraryClient modal) about active unsaved/saving state
+  useEffect(() => {
+    const officeDirty = activeOfficeFrame && officeInitialMode === 'edit' && officeEngineStatus.saveState === 'dirty';
+    const officeSaving = activeOfficeFrame && officeInitialMode === 'edit' && officeEngineStatus.saveState === 'saving';
+    const localDirty = Boolean(isDirty || (xlsxEditing && xlsxDirtyCount > 0) || (docOfficeEditing && docOfficeDirtyCount > 0));
+    onUnsavedStateChange?.({
+      hasUnsaved: Boolean(officeDirty || localDirty),
+      isSaving: Boolean(officeSaving),
+    });
+  }, [
+    activeOfficeFrame,
+    docOfficeDirtyCount,
+    docOfficeEditing,
+    isDirty,
+    officeEngineStatus.saveState,
+    officeInitialMode,
+    onUnsavedStateChange,
+    xlsxDirtyCount,
+    xlsxEditing,
+  ]);
+
+  const refreshActiveAfterOfficeEdit = useCallback(async () => {
+    const wc = activeWorkingCopy;
+    if (wc && effectiveSessionId) {
+      const targetSeq = ++workingCopyReqSeqRef.current;
+      const originDescId = propDescriptor.descriptor_id;
+      const originSessId = effectiveSessionId;
+      const targetPath = wc.path;
+      const resolved = await resolvePreviewDescriptor(
+        { kind: 'sandbox_file', session_id: originSessId, path: targetPath },
+        { csrfToken },
+      );
+      if (
+        !canAcceptWorkingCopyResult({
+          requestSeq: targetSeq,
+          currentSeq: workingCopyReqSeqRef.current,
+          originDescriptorId: originDescId,
+          currentDescriptorId: propDescIdRef.current,
+          originSessionId: originSessId,
+          currentSessionId: effectiveSessionIdRef.current,
+        }) ||
+        officeInitialModeRef.current === 'edit' ||
+        activeWorkingCopyPathRef.current !== targetPath
+      ) {
+        return;
+      }
+      if (resolved.ok) {
+        setWorkingCopyState({
+          sourceDescriptorId: originDescId,
+          descriptor: resolved.descriptor,
+          path: targetPath,
+        });
+      }
+      return;
+    }
+    void onRefreshDescriptor?.();
+  }, [activeWorkingCopy, csrfToken, effectiveSessionId, onRefreshDescriptor, propDescriptor.descriptor_id]);
+
+  const executeOfficeExit = useCallback(
+    (kind: 'view' | 'present' | 'fallback_pages' | 'close') => {
+      const wasEditing = officeInitialMode === 'edit';
+      if (activeOfficeFrame && wasEditing && officeEngineStatus.saveState === 'saving') {
+        toast.info(
+          zh
+            ? '文档正在保存，请等待保存确认后再切换或关闭。'
+            : 'Document save is still in progress; wait for confirmation before leaving.',
+        );
+        return;
+      }
+      setPendingOfficeExit(null);
+      if (kind === 'close') {
+        onClose?.();
+        return;
+      }
+      if (kind === 'fallback_pages') {
+        setOfficeInitialMode('view');
+        setPreferOfficeEngine(false);
+        if (wasEditing) {
+          void refreshActiveAfterOfficeEdit();
+        }
+        return;
+      }
+      setOfficeInitialMode(kind);
+      if (wasEditing) {
+        void refreshActiveAfterOfficeEdit();
+      }
+    },
+    [activeOfficeFrame, officeEngineStatus.saveState, officeInitialMode, onClose, refreshActiveAfterOfficeEdit, zh],
+  );
+
+  const requestOfficeExit = useCallback(
+    (kind: 'view' | 'present' | 'fallback_pages' | 'close') => {
+      const decision = evaluateOfficeExitGuard({
+        inEditMode: activeOfficeFrame && officeInitialMode === 'edit',
+        saveState: officeEngineStatus.saveState,
+      });
+      if (decision === 'block_saving') {
+        toast.info(
+          zh
+            ? '文档正在保存，请等待保存确认后再切换或关闭。'
+            : 'Document save is still in progress; wait for confirmation before leaving.',
+        );
+        return;
+      }
+      if (decision === 'confirm_dirty') {
+        setPendingOfficeExit({ kind, saveFirst: false });
+        return;
+      }
+      executeOfficeExit(kind);
+    },
+    [activeOfficeFrame, executeOfficeExit, officeEngineStatus.saveState, officeInitialMode, zh],
+  );
+
+  useEffect(() => {
+    const prevState = prevOfficeSaveStateRef.current;
+    prevOfficeSaveStateRef.current = officeEngineStatus.saveState;
+    if (!pendingOfficeExit || !pendingOfficeExit.saveFirst) return;
+    if (officeEngineStatus.saveState === 'saved') {
+      executeOfficeExit(pendingOfficeExit.kind);
+    } else if (
+      officeEngineStatus.saveState === 'dirty' &&
+      (Boolean(officeEngineStatus.error) || prevState === 'saving')
+    ) {
+      // Unlock confirmation bar cleanly if save failed, timed out, or user edited again during save
+      setPendingOfficeExit((prev) => (prev ? { ...prev, saveFirst: false } : null));
+    }
+  }, [executeOfficeExit, officeEngineStatus.error, officeEngineStatus.saveState, pendingOfficeExit]);
+
+  const handleCopyDeliveryToWorkspaceAndEdit = useCallback(async () => {
+    if (!effectiveSessionId || !descriptor.download_url || preparingWorkingCopy) return;
+    const mySeq = ++workingCopyReqSeqRef.current;
+    const originDescId = propDescriptor.descriptor_id;
+    const originSessId = effectiveSessionId;
+    const isFresh = () =>
+      canAcceptWorkingCopyResult({
+        requestSeq: mySeq,
+        currentSeq: workingCopyReqSeqRef.current,
+        originDescriptorId: originDescId,
+        currentDescriptorId: propDescIdRef.current,
+        originSessionId: originSessId,
+        currentSessionId: effectiveSessionIdRef.current,
+      });
+    setPreparingWorkingCopy(true);
+    try {
+      const resp = await fetch(descriptor.download_url, { credentials: 'same-origin' });
+      if (!isFresh()) return;
+      if (!resp.ok) {
+        toast.error(zh ? `读取原文档失败 (${resp.status})` : `Failed to load source file (${resp.status})`);
+        return;
+      }
+      const blob = await resp.blob();
+      if (!isFresh()) return;
+      const rawName = descriptor.filename || `document.${fmt}`;
+      const dotIdx = rawName.lastIndexOf('.');
+      const stem = dotIdx > 0 ? rawName.slice(0, dotIdx) : rawName;
+      const ext = dotIdx > 0 ? rawName.slice(dotIdx) : `.${fmt}`;
+      const copyName = `${stem}-edit${ext}`;
+      const fileObj = new File([blob], copyName, {
+        type: blob.type || descriptor.representation.mime_type || 'application/octet-stream',
+      });
+      const uploadReceipt = await transferUpload(
+        fileObj,
+        async (suffix, body, method) => {
+          const res = await apiJson<Record<string, unknown>>(
+            `/api/tenant/agent/sessions/${encodeURIComponent(originSessId)}/uploads${suffix}`,
+            {
+              method: method ?? 'POST',
+              csrfToken,
+              headers: { [HITL_APPROVED_HEADER]: '1' },
+              body: method === 'DELETE' ? undefined : body,
+            },
+          );
+          if (!res.ok) {
+            throw new Error(res.error || `upload-failed-${res.status}`);
+          }
+          return res.data;
+        },
+        isFresh,
+      );
+      if (!isFresh()) return;
+      const uploadedPath =
+        typeof uploadReceipt.path === 'string' && uploadReceipt.path.startsWith('/mnt/user-data/')
+          ? uploadReceipt.path
+          : '';
+      if (!uploadedPath) {
+        toast.error(zh ? '创建可编辑副本失败：未返回沙箱路径' : 'Failed to create editable workspace copy');
+        return;
+      }
+      const resolved = await resolvePreviewDescriptor(
+        { kind: 'sandbox_file', session_id: originSessId, path: uploadedPath },
+        { csrfToken },
+      );
+      if (!isFresh()) return;
+      if (!resolved.ok) {
+        toast.error(resolved.error || (zh ? '无法打开工作区副本' : 'Failed to open editable copy'));
+        return;
+      }
+      setWorkingCopyState({
+        sourceDescriptorId: originDescId,
+        descriptor: resolved.descriptor,
+        path: uploadedPath,
+      });
+      setOfficeInitialMode('edit');
+      setPreferOfficeEngine(true);
+      toast.success(
+        zh
+          ? '已创建可编辑工作区副本（原交付物保持只读不可变）'
+          : 'Opened editable workspace copy (original delivery stays immutable)',
+      );
+    } catch (err) {
+      if (!isFresh()) return;
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : zh
+            ? '创建可编辑工作区副本失败'
+            : 'Failed to prepare editable workspace copy',
+      );
+    } finally {
+      if (isFresh()) {
+        setPreparingWorkingCopy(false);
+      }
+    }
+  }, [
+    csrfToken,
+    descriptor.download_url,
+    descriptor.filename,
+    descriptor.representation.mime_type,
+    effectiveSessionId,
+    fmt,
+    preparingWorkingCopy,
+    propDescriptor.descriptor_id,
+    zh,
+  ]);
+
   const handleEnterOfficeEdit = useCallback(
-    (initialCell?: { row: number; col: number }) => {
-      if (officeEditBackend === 'office_engine') {
+    () => {
+      // Cancel any stale in-flight working-copy refresh before re-entering edit mode
+      workingCopyReqSeqRef.current += 1;
+      if (officeEditAction === 'office_engine') {
         setOfficeInitialMode('edit');
         setPreferOfficeEngine(true);
         return;
       }
-      if (officeEditBackend === 'native_ooxml') {
-        if (fmt === 'xlsx') {
-          void startXlsxEdit(initialCell);
-        } else {
-          setDocOfficeEditing(true);
-        }
+      if (officeEditAction === 'copy_to_workspace_and_edit') {
+        void handleCopyDeliveryToWorkspaceAndEdit();
+        return;
+      }
+      if (officeEditAction === 'engine_unavailable') {
+        toast.info(
+          zh
+            ? '专业 Office 编辑引擎尚未连接，请启动 Collabora / ONLYOFFICE 或在管理台预览策略中配置引擎端点。'
+            : 'Professional Office editor engine is not connected. Configure Collabora or ONLYOFFICE in Admin Preview Policy.',
+        );
       }
     },
-    [officeEditBackend, fmt, startXlsxEdit],
+    [officeEditAction, handleCopyDeliveryToWorkspaceAndEdit, zh],
   );
 
   const selectedCellSummary = useMemo(() => {
@@ -782,23 +1125,90 @@ export function PreviewHost({
             </>
           )}
           <SourceBadge source={descriptor.source} zh={zh} />
+          {activeWorkingCopy && (
+            <Badge
+              variant="outline"
+              className="h-4 gap-1 border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[9.5px] font-normal text-emerald-700 dark:text-emerald-300"
+              title={activeWorkingCopy.path}
+            >
+              {zh ? '工作区编辑副本' : 'Editable Copy'}
+            </Badge>
+          )}
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
             {formatByteSize(rep.byte_length)}
           </span>
-          {!canStartEdit && officeEditBackend === 'none' && (
+          {!canStartEdit &&
+            (officeEditAction === 'readonly' || officeEditAction === 'engine_unavailable') && (
             <span
               className="inline-flex shrink-0 items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground"
               title={
                 isOfficeFormat
-                  ? zh
-                    ? '当前为只读预览模式；如需在线编辑 Office 文档，请在管理台预览策略开启对应格式的编辑权限。'
-                    : 'Read-only preview mode. Enable edit permissions in Admin Preview Policy.'
+                  ? officeEditAction === 'engine_unavailable'
+                    ? zh
+                      ? '需连接专业 Office 引擎（Collabora / ONLYOFFICE）以启用完整所见即所得编辑。'
+                      : 'Connect Collabora or ONLYOFFICE in Admin Preview Policy to enable full WYSIWYG editing.'
+                    : zh
+                      ? '当前为只读预览模式；如需在线编辑 Office 文档，请在管理台预览策略开启对应格式的编辑权限。'
+                      : 'Read-only preview mode. Enable edit permissions in Admin Preview Policy.'
                   : editCap.readonly_reason || undefined
               }
             >
               <Lock className="size-2.5" />
-              {zh ? '只读' : 'Read-only'}
+              {officeEditAction === 'engine_unavailable'
+                ? zh
+                  ? '需编辑引擎'
+                  : 'Engine Required'
+                : zh
+                  ? '只读'
+                  : 'Read-only'}
             </span>
+          )}
+          {activeOfficeFrame && officeEngineStatus.saveState === 'dirty' && (
+            <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-600 dark:text-amber-300">
+              {zh ? '未保存' : 'Unsaved'}
+            </span>
+          )}
+          {activeOfficeFrame && officeEngineStatus.saveState === 'saving' && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
+              <Loader2 className="size-2.5 animate-spin" />
+              {zh ? '保存中…' : 'Saving…'}
+            </span>
+          )}
+          {activeOfficeFrame && officeEngineStatus.saveState === 'saved' && officeInitialMode === 'edit' && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-600 dark:text-emerald-300">
+              <Check className="size-2.5" />
+              {zh ? '已保存' : 'Saved'}
+            </span>
+          )}
+          {activeOfficeFrame && officeEngineStatus.error && officeEngineStatus.connectionState === 'ready' && (
+            <span
+              className="inline-flex shrink-0 items-center gap-0.5 rounded bg-destructive/15 px-1.5 py-0.5 text-[9.5px] font-medium text-destructive"
+              title={officeEngineStatus.error}
+            >
+              <AlertTriangle className="size-2.5" />
+              {zh ? '保存异常' : 'Save Error'}
+            </span>
+          )}
+          {activeWorkingCopy && (
+            <button
+              type="button"
+              onClick={() => {
+                if (officeInitialMode === 'edit' && (officeEngineStatus.saveState === 'dirty' || officeEngineStatus.saveState === 'saving')) {
+                  toast.info(
+                    zh ? '请先保存或放弃当前工作副本的更改后再返回原交付物。' : 'Save or discard working copy changes before viewing the original delivery.',
+                  );
+                  return;
+                }
+                workingCopyReqSeqRef.current += 1;
+                setWorkingCopyState(null);
+                setOfficeInitialMode('view');
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 text-[9.5px] font-medium text-muted-foreground hover:text-foreground"
+              title={zh ? '切换回只读原交付物' : 'Switch back to original immutable delivery'}
+            >
+              <Undo2 className="size-2.5" />
+              {zh ? '原交付物' : 'Original'}
+            </button>
           )}
           {(isDirty || (xlsxEditing && xlsxDirtyCount > 0) || (docOfficeEditing && docOfficeDirtyCount > 0)) && (
             <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-600 dark:text-amber-300">
@@ -983,8 +1393,84 @@ export function PreviewHost({
                     ? '编辑并另存'
                     : 'Edit & Save As'}
               </Button>
+            ) : activeOfficeFrame ? (
+              <div className="inline-flex items-center gap-1.5">
+                <div
+                  data-testid="preview-office-mode-switch"
+                  className="inline-flex items-center rounded-md border border-border/70 bg-background p-0.5 shadow-2xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => requestOfficeExit('view')}
+                    className={cn(
+                      'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors',
+                      officeInitialMode === 'view'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Eye className="size-2.5" />
+                    {zh ? '预览' : 'Preview'}
+                  </button>
+                  {(officeEditAction === 'office_engine' || officeEditAction === 'copy_to_workspace_and_edit') && (
+                    <button
+                      type="button"
+                      data-testid="preview-office-edit-btn"
+                      disabled={preparingWorkingCopy}
+                      onClick={() => handleEnterOfficeEdit()}
+                      className={cn(
+                        'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors disabled:opacity-60',
+                        officeInitialMode === 'edit'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {preparingWorkingCopy ? (
+                        <Loader2 className="size-2.5 animate-spin" />
+                      ) : (
+                        <Pencil className="size-2.5" />
+                      )}
+                      {zh ? '编辑' : 'Edit'}
+                    </button>
+                  )}
+                  {actions.present && (fmt === 'pptx' || fmt === 'odp') && (
+                    <button
+                      type="button"
+                      onClick={() => requestOfficeExit('present')}
+                      className={cn(
+                        'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-medium transition-colors',
+                        officeInitialMode === 'present'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Presentation className="size-2.5" />
+                      {zh ? '放映' : 'Present'}
+                    </button>
+                  )}
+                </div>
+                {officeInitialMode === 'edit' &&
+                  descriptor.office_engine_provider === 'collabora_wopi' &&
+                  officeEngineStatus.connectionState === 'ready' && (
+                    <Button
+                      type="button"
+                      variant={officeEngineStatus.saveState === 'dirty' ? 'default' : 'outline'}
+                      size="xs"
+                      className="h-6 gap-1 px-2 text-[10px]"
+                      disabled={officeEngineStatus.saveState === 'saving'}
+                      onClick={() => setOfficeSaveTriggerSeq((s) => s + 1)}
+                    >
+                      {officeEngineStatus.saveState === 'saving' ? (
+                        <Loader2 className="size-2.5 animate-spin" />
+                      ) : (
+                        <Save className="size-2.5" />
+                      )}
+                      {zh ? '保存' : 'Save'}
+                    </Button>
+                  )}
+              </div>
             ) : (
-              officeEditBackend !== 'none' &&
+              (officeEditAction === 'office_engine' || officeEditAction === 'copy_to_workspace_and_edit') &&
               !isAnyOfficeEditing &&
               selection.allowRender &&
               !isAsyncJobPending &&
@@ -995,17 +1481,15 @@ export function PreviewHost({
                   size="xs"
                   data-testid="preview-office-edit-btn"
                   className="h-6 gap-1 px-2 text-[10px]"
-                  disabled={xlsxModelLoading}
+                  disabled={preparingWorkingCopy}
                   onClick={() => handleEnterOfficeEdit()}
                 >
-                  {xlsxModelLoading ? <Loader2 className="size-2.5 animate-spin" /> : <Pencil className="size-2.5" />}
-                  {officeEditSaveAsOnly
-                    ? zh
-                      ? '编辑并另存'
-                      : 'Edit & Save As'
-                    : zh
-                      ? '编辑'
-                      : 'Edit'}
+                  {preparingWorkingCopy ? (
+                    <Loader2 className="size-2.5 animate-spin" />
+                  ) : (
+                    <Pencil className="size-2.5" />
+                  )}
+                  {zh ? '编辑' : 'Edit'}
                 </Button>
               )
             )
@@ -1051,6 +1535,27 @@ export function PreviewHost({
             </Button>
           )}
 
+          {activeOfficeFrame && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-6"
+              title={zh ? '全屏' : 'Fullscreen'}
+              onClick={() => {
+                const el = previewSurfaceRef.current;
+                if (!el) return;
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => undefined);
+                } else {
+                  void el.requestFullscreen?.().catch(() => undefined);
+                }
+              }}
+            >
+              <Maximize2 className="size-3" />
+            </Button>
+          )}
+
           {!embedded && actions.download && (
             <Button type="button" variant="outline" size="xs" className="h-6 gap-1 px-2 text-[10px]" asChild>
               <a href={descriptor.download_url} download={descriptor.filename}>
@@ -1061,12 +1566,81 @@ export function PreviewHost({
           )}
 
           {onClose && (
-            <Button type="button" variant="ghost" size="icon-sm" className="size-6" onClick={onClose}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-6"
+              onClick={() => {
+                if (activeOfficeFrame && officeInitialMode === 'edit') {
+                  requestOfficeExit('close');
+                } else {
+                  onClose();
+                }
+              }}
+            >
               <X className="size-3" />
             </Button>
           )}
         </div>
       </div>
+
+      {/* Unsaved Office edit exit confirmation bar (NEW-P1-02) */}
+      {pendingOfficeExit && (
+        <div
+          role="alert"
+          data-testid="office-unsaved-exit-bar"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/12 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-200"
+        >
+          <div className="flex items-center gap-1.5">
+            <AlertTriangle className="size-3.5 shrink-0" />
+            <span>
+              {zh
+                ? '当前文档有尚未保存的更改，离开编辑模式前请选择操作：'
+                : 'You have unsaved document changes. Choose how to proceed:'}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              className="h-6 px-2 text-[10px]"
+              disabled={pendingOfficeExit.saveFirst || officeEngineStatus.saveState === 'saving'}
+              onClick={() => {
+                setPendingOfficeExit((prev) => (prev ? { ...prev, saveFirst: true } : null));
+                setOfficeSaveTriggerSeq((n) => n + 1);
+              }}
+            >
+              {pendingOfficeExit.saveFirst ? (
+                <Loader2 className="size-2.5 animate-spin" />
+              ) : (
+                <Save className="size-2.5" />
+              )}
+              {zh ? '保存并继续' : 'Save & Continue'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 px-2 text-[10px]"
+              disabled={pendingOfficeExit.saveFirst || officeEngineStatus.saveState === 'saving'}
+              onClick={() => executeOfficeExit(pendingOfficeExit.kind)}
+            >
+              {zh ? '放弃更改' : 'Discard'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-6 px-2 text-[10px]"
+              disabled={pendingOfficeExit.saveFirst || officeEngineStatus.saveState === 'saving'}
+              onClick={() => setPendingOfficeExit(null)}
+            >
+              {zh ? '取消' : 'Cancel'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Status & Safety Banners */}
       {rep.truncated && !isFullStreamingView && (
@@ -1316,18 +1890,21 @@ export function PreviewHost({
           descriptor={descriptor}
           csrfToken={csrfToken}
           zh={zh}
-          initialMode={officeInitialMode}
+          mode={officeInitialMode}
+          onModeChange={(nextMode) => {
+            if (officeInitialMode === 'edit' && nextMode !== 'edit') {
+              requestOfficeExit(nextMode === 'present' ? 'present' : 'view');
+              return;
+            }
+            setOfficeInitialMode(nextMode);
+          }}
+          hideChromeHeader
+          saveTriggerSeq={officeSaveTriggerSeq}
+          onStatusChange={setOfficeEngineStatus}
           fullscreenTargetRef={enforcedWatermark ? previewSurfaceRef : undefined}
           onFallbackToPages={
             descriptor.allow_fallback_to_pages !== false
-              ? () => {
-                  const wasEditing = officeInitialMode === 'edit';
-                  setOfficeInitialMode('view');
-                  setPreferOfficeEngine(false);
-                  if (wasEditing) {
-                    void onRefreshDescriptor?.();
-                  }
-                }
+              ? () => requestOfficeExit('fallback_pages')
               : undefined
           }
         />
@@ -1411,59 +1988,92 @@ export function PreviewHost({
         <div
           ref={htmlStageRef}
           className={cn(
-            'flex min-h-0 flex-1 flex-col',
+            'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
             fmt === 'svg' ? 'bg-background' : 'bg-white',
           )}
         >
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-between border-b px-2.5 py-1 text-[10px]',
-              fmt === 'svg'
-                ? 'border-border/60 bg-muted/20 text-muted-foreground'
-                : 'border-zinc-200 bg-zinc-50 text-zinc-500',
-            )}
-          >
-            <span>
-              {selection.effectiveIsolationTier === 'isolated_origin_iframe'
-                ? zh
-                  ? '独立跨站无 Cookie 隔离预览（credentialless）'
-                  : 'Dedicated cross-site cookieless isolated preview'
-                : zh
-                  ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
-                  : 'Strict static sandbox preview (sandbox="", zero scripts/network)'}
-            </span>
-            <div className="flex items-center gap-1">
-              {fmt === 'svg' && (
-                <Button
-                  type="button"
-                  variant={svgCheckerboard ? 'secondary' : 'outline'}
-                  size="icon-sm"
-                  className="size-6"
-                  onClick={() => setSvgCheckerboard((v) => !v)}
-                  title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
-                >
-                  <Grid2x2 className="size-3" />
-                </Button>
-              )}
-              {fmt === 'html' && (
+          <div className="flex shrink-0 items-center justify-end gap-1.5 border-b border-border/60 bg-muted/30 px-2.5 py-1">
+            {fmt === 'html' && selection.effectiveIsolationTier !== 'isolated_origin_iframe' && !enforcedWatermark ? (
+              <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/70 bg-background/90 text-[10px] shadow-2xs backdrop-blur-xs">
                 <button
                   type="button"
-                  onClick={() => {
-                    const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
-                    if (!el) return;
-                    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-                    else void el.requestFullscreen?.().catch(() => undefined);
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
+                  onClick={() => setHtmlRunMode('static')}
+                  title={zh ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）' : 'Strict static sandbox preview (zero scripts/network)'}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 px-1.5 py-0.5 transition-colors',
+                    htmlRunMode === 'static'
+                      ? 'bg-secondary font-medium text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  <Maximize2 className="size-2.5" />
-                  {zh ? '全屏演示' : 'Fullscreen'}
+                  <ShieldCheck className="size-2.5 text-emerald-500" />
+                  <span>{zh ? '静态' : 'Static'}</span>
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setHtmlRunMode('interactive')}
+                  title={zh ? '不透明源交互沙箱（allow-scripts，零同源权限，零网络外发，内存 Storage 垫片）' : 'Opaque-origin interactive sandbox (no same-origin, no network)'}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 border-l border-border/70 px-1.5 py-0.5 transition-colors',
+                    htmlRunMode === 'interactive'
+                      ? 'bg-primary/15 font-medium text-primary'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{zh ? '交互' : 'Interactive'}</span>
+                </button>
+              </div>
+            ) : (
+              <span
+                title={
+                  selection.effectiveIsolationTier === 'isolated_origin_iframe'
+                    ? zh
+                      ? '独立跨站无 Cookie 隔离预览（credentialless）'
+                      : 'Dedicated cross-site cookieless isolated preview'
+                    : zh
+                      ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
+                      : 'Strict static sandbox preview (sandbox="", zero scripts/network)'
+                }
+                className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/85 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-2xs backdrop-blur-xs"
+              >
+                <ShieldCheck className="size-2.5 text-emerald-500" />
+                <span>
+                  {selection.effectiveIsolationTier === 'isolated_origin_iframe'
+                    ? (zh ? '隔离预览' : 'Isolated')
+                    : (zh ? '静态沙箱' : 'Static')}
+                </span>
+              </span>
+            )}
+            {fmt === 'svg' && (
+              <Button
+                type="button"
+                variant={svgCheckerboard ? 'secondary' : 'outline'}
+                size="icon-sm"
+                className="pointer-events-auto size-6 bg-background/85 backdrop-blur-xs"
+                onClick={() => setSvgCheckerboard((v) => !v)}
+                title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
+              >
+                <Grid2x2 className="size-3" />
+              </Button>
+            )}
+            {fmt === 'html' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
+                  if (!el) return;
+                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+                  else void el.requestFullscreen?.().catch(() => undefined);
+                }}
+                className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/85 px-1.5 py-0.5 text-[10px] text-foreground shadow-2xs backdrop-blur-xs hover:bg-accent"
+              >
+                <Maximize2 className="size-2.5" />
+                {zh ? '全屏' : 'Fullscreen'}
+              </button>
+            )}
           </div>
           <div
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
             style={
               fmt === 'svg' && svgCheckerboard
                 ? {
@@ -1475,15 +2085,27 @@ export function PreviewHost({
                 : undefined
             }
           >
-            <IsolatedPreview
-              html={inlineText}
-              title={descriptor.filename}
-              permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
-              scopeKey={scopeKey}
-              transparentCanvas={fmt === 'svg'}
-              checkerboard={fmt === 'svg' && svgCheckerboard}
-              enforcedWatermark={enforcedWatermark}
-            />
+            {useLocalInteractiveHtml ? (
+              <iframe
+                key={`interactive-${scopeKey}`}
+                title={descriptor.filename}
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'"
+                srcDoc={interactiveHtmlDoc}
+                className="h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-white"
+              />
+            ) : (
+              <IsolatedPreview
+                html={inlineText}
+                title={descriptor.filename}
+                permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
+                scopeKey={scopeKey}
+                transparentCanvas={fmt === 'svg'}
+                checkerboard={fmt === 'svg' && svgCheckerboard}
+                enforcedWatermark={enforcedWatermark}
+              />
+            )}
           </div>
         </div>
           ),
@@ -1502,59 +2124,92 @@ export function PreviewHost({
         <div
           ref={htmlStageRef}
           className={cn(
-            'flex min-h-0 flex-1 flex-col',
+            'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
             fmt === 'svg' ? 'bg-background' : 'bg-white',
           )}
         >
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-between border-b px-2.5 py-1 text-[10px]',
-              fmt === 'svg'
-                ? 'border-border/60 bg-muted/20 text-muted-foreground'
-                : 'border-zinc-200 bg-zinc-50 text-zinc-500',
-            )}
-          >
-            <span>
-              {selection.effectiveIsolationTier === 'isolated_origin_iframe'
-                ? zh
-                  ? '独立跨站无 Cookie 隔离预览（credentialless）'
-                  : 'Dedicated cross-site cookieless isolated preview'
-                : zh
-                  ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
-                  : 'Strict static sandbox preview (sandbox="", zero scripts/network)'}
-            </span>
-            <div className="flex items-center gap-1">
-              {fmt === 'svg' && (
-                <Button
-                  type="button"
-                  variant={svgCheckerboard ? 'secondary' : 'outline'}
-                  size="icon-sm"
-                  className="size-6"
-                  onClick={() => setSvgCheckerboard((v) => !v)}
-                  title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
-                >
-                  <Grid2x2 className="size-3" />
-                </Button>
-              )}
-              {fmt === 'html' && (
+          <div className="flex shrink-0 items-center justify-end gap-1.5 border-b border-border/60 bg-muted/30 px-2.5 py-1">
+            {fmt === 'html' && selection.effectiveIsolationTier !== 'isolated_origin_iframe' && !enforcedWatermark ? (
+              <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/70 bg-background/90 text-[10px] shadow-2xs backdrop-blur-xs">
                 <button
                   type="button"
-                  onClick={() => {
-                    const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
-                    if (!el) return;
-                    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-                    else void el.requestFullscreen?.().catch(() => undefined);
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100"
+                  onClick={() => setHtmlRunMode('static')}
+                  title={zh ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）' : 'Strict static sandbox preview (zero scripts/network)'}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 px-1.5 py-0.5 transition-colors',
+                    htmlRunMode === 'static'
+                      ? 'bg-secondary font-medium text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
-                  <Maximize2 className="size-2.5" />
-                  {zh ? '全屏演示' : 'Fullscreen'}
+                  <ShieldCheck className="size-2.5 text-emerald-500" />
+                  <span>{zh ? '静态' : 'Static'}</span>
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setHtmlRunMode('interactive')}
+                  title={zh ? '不透明源交互沙箱（allow-scripts，零同源权限，零网络外发，内存 Storage 垫片）' : 'Opaque-origin interactive sandbox (no same-origin, no network)'}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 border-l border-border/70 px-1.5 py-0.5 transition-colors',
+                    htmlRunMode === 'interactive'
+                      ? 'bg-primary/15 font-medium text-primary'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span>{zh ? '交互' : 'Interactive'}</span>
+                </button>
+              </div>
+            ) : (
+              <span
+                title={
+                  selection.effectiveIsolationTier === 'isolated_origin_iframe'
+                    ? zh
+                      ? '独立跨站无 Cookie 隔离预览（credentialless）'
+                      : 'Dedicated cross-site cookieless isolated preview'
+                    : zh
+                      ? '严格静态沙箱预览（sandbox=""，零脚本/零外发）'
+                      : 'Strict static sandbox preview (sandbox="", zero scripts/network)'
+                }
+                className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/85 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-2xs backdrop-blur-xs"
+              >
+                <ShieldCheck className="size-2.5 text-emerald-500" />
+                <span>
+                  {selection.effectiveIsolationTier === 'isolated_origin_iframe'
+                    ? (zh ? '隔离预览' : 'Isolated')
+                    : (zh ? '静态沙箱' : 'Static')}
+                </span>
+              </span>
+            )}
+            {fmt === 'svg' && (
+              <Button
+                type="button"
+                variant={svgCheckerboard ? 'secondary' : 'outline'}
+                size="icon-sm"
+                className="pointer-events-auto size-6 bg-background/85 backdrop-blur-xs"
+                onClick={() => setSvgCheckerboard((v) => !v)}
+                title={zh ? '切换透明棋盘格' : 'Toggle transparency grid'}
+              >
+                <Grid2x2 className="size-3" />
+              </Button>
+            )}
+            {fmt === 'html' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = (enforcedWatermark && previewSurfaceRef.current) || htmlStageRef.current;
+                  if (!el) return;
+                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+                  else void el.requestFullscreen?.().catch(() => undefined);
+                }}
+                className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/85 px-1.5 py-0.5 text-[10px] text-foreground shadow-2xs backdrop-blur-xs hover:bg-accent"
+              >
+                <Maximize2 className="size-2.5" />
+                {zh ? '全屏' : 'Fullscreen'}
+              </button>
+            )}
           </div>
           <div
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
             style={
               fmt === 'svg' && svgCheckerboard
                 ? {
@@ -1566,15 +2221,27 @@ export function PreviewHost({
                 : undefined
             }
           >
-            <IsolatedPreview
-              html={inlineText}
-              title={descriptor.filename}
-              permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
-              scopeKey={scopeKey}
-              transparentCanvas={fmt === 'svg'}
-              checkerboard={fmt === 'svg' && svgCheckerboard}
-              enforcedWatermark={enforcedWatermark}
-            />
+            {useLocalInteractiveHtml ? (
+              <iframe
+                key={`interactive-${scopeKey}`}
+                title={descriptor.filename}
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
+                allow="camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'"
+                srcDoc={interactiveHtmlDoc}
+                className="h-full min-h-[240px] min-w-0 w-full flex-1 border-0 bg-white"
+              />
+            ) : (
+              <IsolatedPreview
+                html={inlineText}
+                title={descriptor.filename}
+                permitted={selection.effectiveIsolationTier === 'isolated_origin_iframe'}
+                scopeKey={scopeKey}
+                transparentCanvas={fmt === 'svg'}
+                checkerboard={fmt === 'svg' && svgCheckerboard}
+                enforcedWatermark={enforcedWatermark}
+              />
+            )}
           </div>
         </div>
             ),
@@ -2258,10 +2925,7 @@ export function PreviewHost({
                               key={cIdx}
                               onClick={() => setSelectedCell({ row: rIdx, col: cIdx })}
                               onDoubleClick={() => {
-                                if (officeEditBackend === 'none') return;
-                                if (officeEditBackend === 'native_ooxml' && !tableFilter.trim() && sortCol === null) {
-                                  handleEnterOfficeEdit({ row: sheetOffset + rIdx + 2, col: cIdx + 1 });
-                                } else {
+                                if (officeEditAction === 'office_engine' || officeEditAction === 'copy_to_workspace_and_edit') {
                                   handleEnterOfficeEdit();
                                 }
                               }}

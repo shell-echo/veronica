@@ -325,13 +325,44 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     assert.equal(parsedBad.cleanedContent, malformed);
   });
 
-  it('detects server-side HITL gated tools by default when enable_sandbox_tools or enable_planner is set', async () => {
+  it('enforces tiered HITL by default and strict sandbox gating when configured', async () => {
+    // Tiered default: routine in-sandbox analysis/file authoring flows without pre-flight modal
     const defaultGated = findGatedToolsInPayload({ enable_sandbox_tools: true }, DEFAULT_HITL_APPROVAL_TOOLS);
-    assert.deepEqual(defaultGated.sort(), ['present_files', 'sandbox_exec', 'sandbox_python', 'sandbox_str_replace', 'sandbox_write_file']);
+    assert.deepEqual(defaultGated, []);
+
+    // High-risk governed modules and human takeover remain gated by default
+    assert.deepEqual(
+      findGatedToolsForTenantRoute('POST', ['agent', 'sessions', 's', 'computer', 'control'], {}, DEFAULT_HITL_APPROVAL_TOOLS),
+      ['sandbox_takeover'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute(
+        'POST',
+        ['agent', 'sessions', 's', 'computer', 'connections', 'c1', 'mode'],
+        { access_mode: 'control' },
+        DEFAULT_HITL_APPROVAL_TOOLS,
+      ),
+      ['sandbox_takeover'],
+    );
+    assert.deepEqual(
+      findGatedToolsForTenantRoute('POST', ['modules', 'json_policy_eval_module', 'invoke'], {}, DEFAULT_HITL_APPROVAL_TOOLS),
+      ['json_policy_eval_module'],
+    );
+
+    // Strict enterprise deployment mode via `STUDIO_HITL_APPROVAL_TOOLS=strict` gates all in-sandbox write/exec tools
+    const strictGated = findGatedToolsInPayload({ enable_sandbox_tools: true }, resolveHitlApprovalTools('strict'));
+    assert.deepEqual(strictGated.sort(), ['present_files', 'sandbox_exec', 'sandbox_python', 'sandbox_str_replace', 'sandbox_write_file']);
 
     for (const suffix of [['turns'], ['turns', 'stream']]) {
-      assert.deepEqual(findGatedToolsForTenantRoute('POST', ['agent', 'sessions', 's', ...suffix],
-        { allowed_tools: ['sandbox_str_replace'] }), ['sandbox_str_replace']);
+      assert.deepEqual(
+        findGatedToolsForTenantRoute(
+          'POST',
+          ['agent', 'sessions', 's', ...suffix],
+          { allowed_tools: ['sandbox_str_replace'] },
+          resolveHitlApprovalTools('strict'),
+        ),
+        ['sandbox_str_replace'],
+      );
     }
     const customGated = findGatedToolsInPayload(
       { enable_sandbox_tools: true, enable_planner: true },
@@ -347,7 +378,7 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     assert.ok(mergedEnvHitl.includes('custom_write_module'));
 
     // Non-streaming tenant BFF routes also enforce HITL symmetrically with stream proxy.
-    const effectiveTools = resolveHitlApprovalTools('custom_write_module');
+    const effectiveTools = resolveHitlApprovalTools('strict, custom_write_module');
     assert.deepEqual(
       findGatedToolsForTenantRoute('POST', ['modules', 'custom_write_module', 'invoke'], {}, effectiveTools),
       ['custom_write_module'],

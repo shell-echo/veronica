@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertCircle,
   ArrowLeft,
   BarChart3,
   Blocks,
@@ -227,7 +226,11 @@ export function CapabilityHubClient({
   const [selectedAppId, setSelectedAppId] = useState<string>(initialAppId ?? '');
   const [availableApps, setAvailableApps] = useState<Array<{ app_id: string; display_name: string; state: string }>>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const setError = useCallback((msg: string | null) => {
+    setLoadFailed(Boolean(msg));
+    if (msg) toast.error(msg);
+  }, []);
   const [selectedDetail, setSelectedDetail] = useState<CapabilityDetailItem | null>(null);
   const [tenantDefs, setTenantDefs] = useState<TenantCapabilityDefinitionsResponse | null>(null);
   const [editorState, setEditorState] = useState<{ open: boolean; kind: TenantCapabilityKind; resourceId: string | null }>({
@@ -346,7 +349,7 @@ export function CapabilityHubClient({
   const stateLabel = (s: CatalogState) => t(`capabilities.state.${s}` as Parameters<typeof t>[0]);
 
   const uiPolicy = catalog?.ui_policy ?? null;
-  const catalogReady = catalog !== null && uiPolicy !== null && !loading && !error;
+  const catalogReady = catalog !== null && uiPolicy !== null && !loading && !loadFailed;
   const sandboxPolicyEnabled =
     catalogReady &&
     catalog.sections.sandboxes.sandbox_enabled !== false &&
@@ -752,13 +755,6 @@ export function CapabilityHubClient({
               </div>
             )}
           </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
 
           {/* TAB 1: Tools & Integrations (B08/MCP Tools + Execution Environments) */}
           {activeTab === 'tools' && (

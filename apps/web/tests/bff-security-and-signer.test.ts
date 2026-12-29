@@ -25,7 +25,12 @@ import {
 import { bindTenantIdentityFromSession, sanitizeUpstreamSegments } from '../server/veronica/identityBinding.ts';
 import { signVeronicaV2Headers } from '../server/veronica/signer.ts';
 import { defineStudioConfig, resolveToolResultRenderer } from '../plugins/registry.ts';
-import { DEFAULT_HITL_APPROVAL_TOOLS, findGatedToolsInPayload } from '../studio.policy.ts';
+import {
+  DEFAULT_HITL_APPROVAL_TOOLS,
+  STRICT_SANDBOX_HITL_TOOLS,
+  findGatedToolsInPayload,
+  resolveHitlApprovalTools,
+} from '../studio.policy.ts';
 import { MESSAGE_CATALOGS, SUPPORTED_LOCALES, normalizeLocale, translate, type MessageKey } from '../lib/i18n/index.ts';
 import { nextThemeMode, normalizeThemeMode, resolveThemeMode } from '../lib/theme/mode.ts';
 
@@ -484,7 +489,7 @@ test('Server-side HITL tool gate detects gated tools across allowed_tools, opera
     ),
     ['json_policy_eval_module'],
   );
-  // Operation-ID based HITL mapping prevents renamed/neutral tools from bypassing legacy gates
+  // Default tiered HITL gates takeover & interactive preview without blocking routine in-sandbox operations
   assert.deepEqual(
     findGatedToolsInPayload(
       {
@@ -492,6 +497,19 @@ test('Server-side HITL tool gate detects gated tools across allowed_tools, opera
         tools: [{ type: 'function', function: { name: 'custom_runner', operation_id: 'sandbox.code.execute' } }],
       },
       DEFAULT_HITL_APPROVAL_TOOLS,
+    ),
+    ['sandbox_takeover', 'sandbox_web_preview_interact'],
+  );
+  // Strict enterprise tier (`STUDIO_HITL_APPROVAL_TOOLS=strict`) maps all operation IDs including in-sandbox exec/code/write
+  const strictTierTools = resolveHitlApprovalTools('strict');
+  assert.ok(STRICT_SANDBOX_HITL_TOOLS.every((t) => strictTierTools.includes(t)));
+  assert.deepEqual(
+    findGatedToolsInPayload(
+      {
+        allowed_operations: ['sandbox.exec', 'sandbox.files.write', 'sandbox.takeover', 'sandbox.web_preview.interact'],
+        tools: [{ type: 'function', function: { name: 'custom_runner', operation_id: 'sandbox.code.execute' } }],
+      },
+      strictTierTools,
     ),
     ['sandbox_exec', 'sandbox_write_file', 'sandbox_takeover', 'sandbox_web_preview_interact', 'sandbox_python'],
   );

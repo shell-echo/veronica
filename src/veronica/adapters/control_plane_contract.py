@@ -27,6 +27,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
 import sqlite3
 import struct
 import threading
@@ -71,6 +72,51 @@ _PROVIDER_KINDS: Tuple[str, ...] = ('openai_compat', 'stub')
 SELECTION_STRATEGIES: Tuple[str, ...] = ('priority', 'lowest_cost', 'lowest_latency', 'highest_capacity')
 _ROUTING_SURFACES: Tuple[str, ...] = ('sync', 'sse', 'ws')
 _MAX_DESCRIPTION_LEN = 512
+_MAX_ICON_LEN = 512
+_ALLOWED_ICON_RASTER_EXTENSIONS: Tuple[str, ...] = (
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.webp',
+    '.gif',
+    '.avif',
+    '.ico',
+)
+BUILTIN_MODEL_ICON_KEYS: Tuple[str, ...] = (
+    'deepseek',
+    'deepseek-reasoner',
+    'openai',
+    'anthropic',
+    'claude',
+    'gemini',
+    'qwen',
+    'glm',
+    'moonshot',
+    'kimi',
+    'llama',
+    'mistral',
+    'cohere',
+    'xai',
+    'grok',
+    'minimax',
+    'doubao',
+    'ollama',
+    'vllm',
+    'vision',
+    'image',
+    'arbiter',
+    'reasoning',
+    'audio',
+    'video',
+    'code',
+    'auto',
+    'sparkle',
+    'cpu',
+    'globe',
+    'bot',
+    'zap',
+)
+_BUILTIN_MODEL_ICON_KEY_SET = frozenset(BUILTIN_MODEL_ICON_KEYS)
 CONTROL_PLANE_UNSET: Any = object()
 
 BUILTIN_MODEL_ROLES: Tuple[Mapping[str, Any], ...] = (
@@ -486,6 +532,7 @@ class ControlPlaneStorePort(Protocol):
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         timeout_seconds: float = 30.0,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -513,6 +560,7 @@ class ControlPlaneStorePort(Protocol):
         models: Optional[List[str]] = None,
         enabled: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -608,6 +656,7 @@ class ControlPlaneStorePort(Protocol):
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         metadata: Optional[Mapping[str, Any]] = None,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -644,6 +693,7 @@ class ControlPlaneStorePort(Protocol):
         allow_tool_calls: Optional[bool] = None,
         enabled: Optional[bool] = None,
         metadata: Optional[Mapping[str, Any]] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -962,6 +1012,100 @@ def _validate_timeout_seconds(raw: object) -> float:
     if not math.isfinite(val) or val < 1.0 or val > 300.0:
         raise ValueError('control-plane-invalid-provider-timeout')
     return val
+
+
+_INVALID_PERCENT_ESCAPE_RE = re.compile(r'%(?![0-9A-Fa-f]{2})')
+
+
+def _is_forbidden_icon_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast:
+        return True
+    if isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj.packed[0] == 0:
+        return True
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        mapped = ip_obj.ipv4_mapped
+        if mapped.is_link_local or mapped.is_unspecified or mapped.is_multicast or mapped.packed[0] == 0:
+            return True
+    return False
+
+
+def _has_unsafe_icon_path(path: str) -> bool:
+    if not path or _INVALID_PERCENT_ESCAPE_RE.search(path):
+        return True
+    for seg in path.split('/'):
+        if seg in ('.', '..'):
+            return True
+        decoded = urlparse.unquote(seg)
+        if decoded in ('.', '..') or '/' in decoded or '\\' in decoded:
+            return True
+        if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in decoded):
+            return True
+    return False
+
+
+def validate_model_icon(raw: object) -> str:
+    """Validate optional model/provider icon key or safe HTTPS/same-origin raster image URL (fail-closed)."""
+    if raw is None or raw == '':
+        return ''
+    if not isinstance(raw, str):
+        raise ValueError('control-plane-invalid-icon')
+    cleaned = raw.strip()
+    if not cleaned:
+        return ''
+    if len(cleaned) > _MAX_ICON_LEN:
+        raise ValueError('control-plane-icon-too-long')
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in cleaned):
+        raise ValueError('control-plane-unsafe-icon')
+    if '\\' in cleaned or '#' in cleaned:
+        raise ValueError('control-plane-unsafe-icon')
+    lower = cleaned.lower()
+    if lower in _BUILTIN_MODEL_ICON_KEY_SET:
+        return lower
+    if cleaned.startswith('/'):
+        if cleaned.startswith('//'):
+            raise ValueError('control-plane-unsafe-icon')
+        parsed = urlparse.urlsplit(cleaned)
+        if parsed.scheme or parsed.netloc or parsed.fragment:
+            raise ValueError('control-plane-unsafe-icon')
+        if _has_unsafe_icon_path(parsed.path):
+            raise ValueError('control-plane-unsafe-icon')
+        if not parsed.path.lower().endswith(_ALLOWED_ICON_RASTER_EXTENSIONS):
+            raise ValueError('control-plane-icon-must-be-raster-image')
+        return cleaned
+    if ':' not in cleaned:
+        raise ValueError(f'control-plane-unknown-icon-key:{cleaned[:64]}')
+    parsed = urlparse.urlsplit(cleaned)
+    if parsed.scheme.lower() != 'https':
+        raise ValueError('control-plane-unsafe-icon-scheme')
+    if not lower.startswith('https://'):
+        raise ValueError('control-plane-unsafe-icon')
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError('control-plane-unsafe-icon') from exc
+    if not parsed.hostname or '@' in parsed.netloc or parsed.username or parsed.password or parsed.fragment:
+        raise ValueError('control-plane-unsafe-icon')
+    host = parsed.hostname.lower().rstrip('.')
+    if not host:
+        raise ValueError('control-plane-unsafe-icon')
+    ip_obj: Optional[ipaddress.IPv4Address | ipaddress.IPv6Address] = None
+    try:
+        ip_obj = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            ip_obj = ipaddress.IPv4Address(socket.inet_aton(host))
+        except OSError:
+            ip_obj = None
+    if ip_obj is not None and _is_forbidden_icon_ip(ip_obj):
+        raise ValueError('control-plane-icon-forbidden-ip')
+    if _has_unsafe_icon_path(parsed.path):
+        raise ValueError('control-plane-unsafe-icon')
+    if not parsed.path.lower().endswith(_ALLOWED_ICON_RASTER_EXTENSIONS):
+        raise ValueError('control-plane-icon-must-be-raster-image')
+    return cleaned
+
+
+_validate_model_icon = validate_model_icon
 
 
 def _validate_optional_tenant_scope(raw: object) -> str:

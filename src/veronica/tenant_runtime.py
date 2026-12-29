@@ -73,6 +73,7 @@ from veronica.adapters.openai_gateway_boundary import (
 )
 from veronica.adapters.sandbox_boundary import (
     MAX_CHUNKED_FILE_WRITE_BYTES,
+    MAX_EXEC_COMMAND_BYTES,
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
     MAX_INTERNAL_STAGE_WRITE_BYTES,
@@ -319,7 +320,10 @@ from veronica.runtime_composition import (
     RuntimeCompositionMixin,
     build_default_llm_provider_from_env,
 )
-from veronica.sandbox_service import SandboxServiceMixin
+from veronica.sandbox_service import (
+    SandboxServiceMixin,
+    wrap_sandbox_shell_command_with_tmp_env,
+)
 from veronica.openapi_schema import build_openapi_schema
 from veronica.tenant_http_router import (
     DEFAULT_TENANT_HTTP_ROUTER,
@@ -436,6 +440,9 @@ class MultiTenantPlatformRuntime(
         self._sandbox_session_grants: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {}
         self._sandbox_bound_sessions: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self._sandbox_session_network_policies: Dict[Tuple[str, str], str] = {}
+        self._sandbox_env_cache_lock = threading.Lock()
+        self._sandbox_env_cache: OrderedDict[str, Tuple[float, Dict[str, Any]]] = OrderedDict()
+        self._sandbox_env_cache_gen: Dict[str, int] = {}
         self._sandbox_state_lock = threading.Lock()
         self._sandbox_state_db_path = self.data_dir / 'sandbox_state.sqlite'
         if sandbox_state_store is not None:
@@ -3113,6 +3120,12 @@ class MultiTenantPlatformRuntime(
         waiting = pending_clarification(res.get('messages') or [])
         if waiting:
             res['waiting_for_clarification'] = waiting['questions']
+            res['pending_clarification'] = {
+                'request_id': str(waiting.get('request_id') or ''),
+                'work_order_id': str(waiting.get('work_order_id') or ''),
+                'turn_id': str(waiting.get('turn_id') or ''),
+                'questions': waiting['questions'],
+            }
         cap_store = self._get_capability_policy_store(create=False)
         bound_app = cap_store.get_session_application(target_tenant_id, session_id) if cap_store is not None else None
         out = {**res, 'maturity': _honest_maturity()}
@@ -3296,25 +3309,40 @@ class MultiTenantPlatformRuntime(
         cp = self._get_control_plane_store(create=False)
         if cp is not None:
             try:
-                offerings = cp.list_model_offerings(tenant_id=tenant_id, include_global=True)
                 target_off_id = str((resolution_meta or {}).get('offering_id') or '').strip()
-                target_model = str((resolution_meta or {}).get('executed_model_id') or model or '').strip()
-                for off in offerings:
-                    if not isinstance(off, dict):
-                        continue
-                    if target_off_id and off.get('offering_id') == target_off_id:
-                        cw = off.get('context_window')
-                        if isinstance(cw, int) and cw >= 2048:
+                exec_model = str((resolution_meta or {}).get('executed_model_id') or '').strip()
+                candidate_models = tuple(
+                    m for m in (exec_model, str(model or '').strip()) if m
+                )
+                if target_off_id and hasattr(cp, 'get_model_offering'):
+                    exact = cp.get_model_offering(target_off_id)
+                    if isinstance(exact, dict) and exact.get('enabled', True):
+                        cw = exact.get('context_window')
+                        if isinstance(cw, int) and not isinstance(cw, bool) and cw >= 2048:
                             configured = cw
-                            break
-                if configured is None and target_model:
+                if configured is None:
+                    offerings = cp.list_model_offerings(enabled_only=True)
+                    best_rank = 99
                     for off in offerings:
                         if not isinstance(off, dict):
                             continue
-                        if str(off.get('model_id') or '').strip() == target_model:
-                            cw = off.get('context_window')
-                            if isinstance(cw, int) and cw >= 2048:
-                                configured = cw
+                        cw = off.get('context_window')
+                        if not (isinstance(cw, int) and not isinstance(cw, bool) and cw >= 2048):
+                            continue
+                        scope = str(off.get('tenant_scope') or '').strip()
+                        if scope and scope != tenant_id:
+                            continue
+                        oid = str(off.get('offering_id') or '').strip()
+                        mid = str(off.get('model_id') or '').strip()
+                        rank = 99
+                        if target_off_id and oid == target_off_id:
+                            rank = 0
+                        elif mid in candidate_models:
+                            rank = 1 if scope == tenant_id else 2
+                        if rank < best_rank:
+                            best_rank = rank
+                            configured = cw
+                            if rank == 0:
                                 break
             except Exception:
                 configured = None
@@ -3857,16 +3885,105 @@ class MultiTenantPlatformRuntime(
             builtin('spawn_subagent', ['task', 'acceptance_criteria', 'mode'],
                     'One read-only review with no tools. Mode isolated (task only) or snapshot (recent conversation).')
 
-        if enable_planner or eff_sandbox_enabled:
-            builtin('ask_clarification', ['goal', 'audience', 'format'],
-                    'Use ONLY when a request is genuinely ambiguous and cannot be executed directly with sensible defaults. '
-                    'Ask three concise QUESTIONS to the user in the user language (do NOT write assumed statements, and do NOT call this when required live data or tools are unavailable). '
-                    'Call alone and wait for a fresh user turn before proceeding.',
-                    field_descriptions={
-                        'goal': 'A short question asking the user to clarify the exact goal or scope.',
-                        'audience': 'A short question asking who the deliverable is for or what depth is expected.',
-                        'format': 'A short question asking the preferred output format or structure.',
-                    })
+        if (
+            enable_planner
+            or eff_sandbox_enabled
+            or (explicit_allow_set is not None and 'ask_clarification' in explicit_allow_set)
+        ):
+            if explicit_allow_set is None or 'ask_clarification' in explicit_allow_set:
+                clarification_schema = {
+                    'type': 'object',
+                    'additionalProperties': False,
+                    'required': ['schema_version', 'questions'],
+                    'properties': {
+                        'schema_version': {
+                            'type': 'integer',
+                            'enum': [2],
+                            'description': 'Schema version; always 2 for structured decision prompts.',
+                        },
+                        'questions': {
+                            'type': 'array',
+                            'minItems': 1,
+                            'maxItems': 3,
+                            'description': '1 to 3 concise decision questions for the user.',
+                            'items': {
+                                'type': 'object',
+                                'additionalProperties': False,
+                                'required': ['id', 'prompt', 'selection'],
+                                'properties': {
+                                    'id': {
+                                        'type': 'string',
+                                        'pattern': '^[a-z][a-z0-9_-]{0,31}$',
+                                        'description': 'Unique lowercase question identifier (e.g. direction, format).',
+                                    },
+                                    'prompt': {
+                                        'type': 'string',
+                                        'minLength': 1,
+                                        'maxLength': 240,
+                                        'description': 'Concise question in the user language asking the user to decide.',
+                                    },
+                                    'selection': {
+                                        'type': 'string',
+                                        'enum': ['single', 'multiple', 'text'],
+                                        'description': 'single (pick one option), multiple (pick one or more), or text (freeform input).',
+                                    },
+                                    'options': {
+                                        'type': 'array',
+                                        'minItems': 0,
+                                        'maxItems': 6,
+                                        'description': '2 to 6 clear options when selection is single or multiple; omit or empty for text.',
+                                        'items': {
+                                            'type': 'object',
+                                            'additionalProperties': False,
+                                            'required': ['id', 'label'],
+                                            'properties': {
+                                                'id': {
+                                                    'type': 'string',
+                                                    'pattern': '^[a-z0-9][a-z0-9_-]{0,31}$',
+                                                    'description': 'Unique option identifier within the question.',
+                                                },
+                                                'label': {
+                                                    'type': 'string',
+                                                    'minLength': 1,
+                                                    'maxLength': 80,
+                                                    'description': 'Short action-oriented option title.',
+                                                },
+                                                'description': {
+                                                    'type': 'string',
+                                                    'maxLength': 180,
+                                                    'description': 'Optional concise explanation of scope or trade-offs.',
+                                                },
+                                            },
+                                        },
+                                    },
+                                    'recommended_option_id': {
+                                        'type': 'string',
+                                        'description': 'Optional option id highlighted as recommended (valid only when selection is single).',
+                                    },
+                                    'allow_custom': {
+                                        'type': 'boolean',
+                                        'description': 'Allow the user to enter a custom answer (defaults to true).',
+                                    },
+                                },
+                            },
+                        },
+                    },
+                }
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name='ask_clarification',
+                        description=(
+                            'Present 1 to 3 concise structured decision questions to the user in the user language '
+                            'whenever asking the user to choose among directions, plans, deliverables, or formats '
+                            '(call this tool with structured options instead of writing A/B/C text lists). '
+                            'Do NOT call unnecessarily when the user request is already clear and actionable with sensible defaults, '
+                            'and do NOT call when required live data or tools are unavailable. '
+                            'Call alone and wait for a fresh user turn before proceeding.'
+                        ),
+                        parameters_json=json.dumps(clarification_schema, separators=(',', ':')),
+                    )
+                )
+                seen_names.add('ask_clarification')
         def research_policy():
             if not eff_sandbox_enabled or not research or not research[0]:
                 return None
@@ -3991,10 +4108,31 @@ class MultiTenantPlatformRuntime(
                     target_tenant_id,
                     session_id,
                     code=kw['code'],
+                    capability=kw.get('capability'),
                     timeout_seconds=kw.get('timeout_seconds'),
                 )
                 self._assert_no_human_control_takeover(t_tenant, sid)
                 return res
+
+        def _raw_fenced_exec(**kw: Any) -> dict:
+            return _fenced_exec(**kw)
+
+        def _agent_fenced_exec(**kw: Any) -> dict:
+            cmd = kw.get('command')
+            raw_cmd = cmd if isinstance(cmd, str) else ''
+            target_cap = str(kw.get('capability') or '').strip() or self._preferred_exec_capability(t_tenant, sid)
+            if raw_cmd.strip():
+                if target_cap == 'coding':
+                    kw = dict(kw, command=wrap_sandbox_shell_command_with_tmp_env(raw_cmd))
+                else:
+                    # Keep non-coding slots (e.g. Debian/glibc `office`) isolated from Alpine `.venv` & `.tmp` overrides.
+                    dir_init = 'mkdir -p /mnt/user-data/workspace /mnt/user-data/outputs /mnt/user-data/uploads 2>/dev/null || true; '
+                    if not raw_cmd.startswith(dir_init) and len((dir_init + raw_cmd).encode('utf-8')) <= MAX_EXEC_COMMAND_BYTES:
+                        kw = dict(kw, command=dir_init + raw_cmd)
+            res = _fenced_exec(**kw)
+            if raw_cmd and re.search(r'\b(?:pip3?|uv\s+pip|venv|virtualenv|conda|npm|pnpm)\b', raw_cmd, re.IGNORECASE):
+                self._invalidate_sandbox_env_cache(t_tenant, sid)
+            return res
 
         def _file_op(*, req, call_id):
             with self._session_control_lock(t_tenant, sid):
@@ -4003,7 +4141,11 @@ class MultiTenantPlatformRuntime(
                                                   is_write=req['operation'] != 'read', require_active_grant=True)
                 with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                     ledger = runner.tool_claim_store() if req['operation'] == 'append' else None
-                    return execute_file_op(req, _fenced_exec, ledger=ledger, session=(t_tenant, sid), call_id=call_id)
+                    def _slot_exec(**kw: Any) -> dict:
+                        if kw.get('capability') == 'coding':
+                            kw = dict(kw, capability=self._preferred_exec_capability(t_tenant, sid))
+                        return _raw_fenced_exec(**kw)
+                    return execute_file_op(req, _slot_exec, ledger=ledger, session=(t_tenant, sid), call_id=call_id)
 
         def _fenced_ensure_cap(**kw: Any) -> dict:
             with self._session_control_lock(t_tenant, sid):
@@ -4051,8 +4193,210 @@ class MultiTenantPlatformRuntime(
                     session = runner.get_session(caller_tenant_id=caller_tenant_id,
                                                  caller_principal_id=caller_principal_id, session_id=sid)
                     delivery.catalog(session['messages'])
-                return delivery.present(files, _fenced_exec, turn_id=turn_id, call_id=call_id,
+                def _present_exec(**kw: Any) -> dict:
+                    if kw.get('capability') == 'office':
+                        eff_cap_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+                        self._require_sandbox_capability_entitlement(eff_cap_policy, 'office')
+                        avail = self._list_enabled_sandbox_capabilities()
+                        if not any(c.get('id') == 'office' for c in avail):
+                            raise SandboxBoundaryError(
+                                400,
+                                'sandbox-office-capability-unavailable',
+                                'PPT slide render verification requires the enabled `office` capability slot.',
+                            )
+                        kw = dict(kw, capability='office')
+                    elif kw.get('capability') == 'coding':
+                        kw = dict(kw, capability=self._preferred_exec_capability(t_tenant, sid))
+                    return _raw_fenced_exec(**kw)
+                return delivery.present(files, _present_exec, turn_id=turn_id, call_id=call_id,
                                         limit=self._delivery_limit, execution_id=execution_id)
+
+        def _harvest_outputs(
+            *,
+            turn_id: str,
+            call_id: str,
+            execution_id: str,
+            already_presented: Sequence[Any] = (),
+        ) -> Optional[dict]:
+            if delivery is None or not eff_sandbox_enabled or 'present_files' not in seen_names:
+                return None
+            # Still run governed _present() even when a skill is active; _present() enforces
+            # the exact skill_check and AcceptanceRules without bypassing any gate.
+            try:
+                listing_res = self.list_session_sandbox_files(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    path='/mnt/user-data/outputs',
+                )
+            except Exception:
+                return None
+            listing = listing_res.get('listing') if isinstance(listing_res, dict) else None
+            entries = listing.get('entries') if isinstance(listing, dict) else None
+            if not isinstance(entries, list) or not entries:
+                return None
+            presented_paths_opaque: set[str] = set()
+            latest_sig_by_path: Dict[str, Tuple[int, str]] = {}
+            try:
+                with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
+                    sess = runner.get_session(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        session_id=sid,
+                    )
+                    sess_messages = sess.get('messages') or []
+                    existing_rows = delivery.catalog(sess_messages)
+            except Exception:
+                sess_messages = []
+                existing_rows = []
+            entry_order = {
+                str(m.get('entry_id')): idx
+                for idx, m in enumerate(sess_messages)
+                if isinstance(m, dict) and m.get('entry_id')
+            }
+            ordered_existing = sorted(
+                enumerate(existing_rows),
+                key=lambda pair: (
+                    entry_order.get(str(pair[1].get('entry_id') or ''), -1)
+                    if isinstance(pair[1], dict)
+                    else -1,
+                    pair[0],
+                ),
+            )
+            for _, r in ordered_existing:
+                if not isinstance(r, dict) or r.get('status') != 'available':
+                    continue
+                r_path = str(r.get('path') or '').strip()
+                r_size = r.get('byte_length')
+                r_sha = r.get('sha256')
+                if (
+                    r_path
+                    and isinstance(r_size, int)
+                    and r_size >= 0
+                    and isinstance(r_sha, str)
+                    and r_sha.strip()
+                ):
+                    latest_sig_by_path[r_path] = (r_size, r_sha.strip().lower())
+            # Overlay current-turn presentations in chronological order so the most recent
+            # effective delivery per path wins (never treating a reverted historical version as duplicate).
+            for item in already_presented:
+                if isinstance(item, str) and item.strip():
+                    p_str = item.strip()
+                    presented_paths_opaque.add(p_str)
+                    latest_sig_by_path.pop(p_str, None)
+                elif isinstance(item, (tuple, list)) and len(item) >= 2 and isinstance(item[0], str) and item[0].strip():
+                    p_str = item[0].strip()
+                    bl_val = item[1] if isinstance(item[1], int) and item[1] >= 0 else None
+                    sha_raw = item[2] if len(item) >= 3 and isinstance(item[2], str) and item[2].strip() else None
+                    if bl_val is not None and sha_raw is not None:
+                        latest_sig_by_path[p_str] = (bl_val, sha_raw.strip().lower())
+                        presented_paths_opaque.discard(p_str)
+                    else:
+                        # Presented in THIS turn without a digest (e.g. legacy mock): skip duplicate in same turn
+                        presented_paths_opaque.add(p_str)
+                        latest_sig_by_path.pop(p_str, None)
+
+            ws_id_for_digest = derive_sandbox_workspace_id(t_tenant, sid)
+
+            def _probe_current_sha256(entry_obj: Mapping[str, Any], fpath_val: str, size_val: int) -> Optional[str]:
+                inline_sha = entry_obj.get('sha256')
+                if isinstance(inline_sha, str) and inline_sha.strip():
+                    return inline_sha.strip().lower()
+                stat_digest_fn = getattr(self._sandbox_provider, 'stat_digest_and_peek_workspace_file', None)
+                if callable(stat_digest_fn):
+                    try:
+                        probe = stat_digest_fn(ws_id_for_digest, fpath_val, peek_bytes=1)
+                        probe_sha = probe.get('sha256') if isinstance(probe, dict) else None
+                        if isinstance(probe_sha, str) and probe_sha.strip():
+                            return probe_sha.strip().lower()
+                    except Exception:
+                        pass
+                if size_val <= MAX_FILE_READ_BYTES:
+                    try:
+                        read_res = self.read_session_sandbox_file(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            session_id,
+                            path=fpath_val,
+                            max_bytes=max(1, size_val),
+                        )
+                        fdoc = read_res.get('file') if isinstance(read_res, dict) else None
+                        if isinstance(fdoc, dict) and not fdoc.get('truncated'):
+                            b64_val = fdoc.get('content_base64')
+                            if isinstance(b64_val, str) and b64_val:
+                                return hashlib.sha256(base64.b64decode(b64_val)).hexdigest().lower()
+                    except Exception:
+                        pass
+                return None
+
+            all_file_entries: List[Dict[str, Any]] = []
+            subdirs: List[str] = []
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                name = str(entry.get('name') or '').strip()
+                fpath = str(entry.get('path') or '').strip()
+                if not name or not fpath or name.startswith('.'):
+                    continue
+                if entry.get('is_dir'):
+                    if len(subdirs) < 4:
+                        subdirs.append(fpath)
+                else:
+                    all_file_entries.append(entry)
+            for subdir in subdirs:
+                try:
+                    sub_res = self.list_session_sandbox_files(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        path=subdir,
+                    )
+                    sub_listing = sub_res.get('listing') if isinstance(sub_res, dict) else None
+                    sub_entries = sub_listing.get('entries') if isinstance(sub_listing, dict) else None
+                    if isinstance(sub_entries, list):
+                        for se in sub_entries:
+                            if isinstance(se, dict) and not se.get('is_dir'):
+                                all_file_entries.append(se)
+                except Exception:
+                    continue
+
+            candidates: List[Dict[str, str]] = []
+            for entry in all_file_entries:
+                name = str(entry.get('name') or '').strip()
+                fpath = str(entry.get('path') or '').strip()
+                size = entry.get('size', 0)
+                if not name or not fpath or name.startswith('.'):
+                    continue
+                if name.endswith(('.tmp', '.part', '.swp', '~', '.bak')):
+                    continue
+                if not isinstance(size, int) or size <= 0:
+                    continue
+                if fpath in presented_paths_opaque:
+                    continue
+                latest_sig = latest_sig_by_path.get(fpath)
+                if latest_sig is not None and latest_sig[0] == size:
+                    current_sha = _probe_current_sha256(entry, fpath, size)
+                    if current_sha and current_sha == latest_sig[1]:
+                        continue
+                candidates.append({'path': fpath, 'title': name})
+                if len(candidates) >= min(self._delivery_limit, 16):
+                    break
+            if not candidates:
+                return None
+            try:
+                res = _present(candidates, turn_id=turn_id, call_id=call_id, execution_id=execution_id)
+            except Exception:
+                return None
+            files_out = res.get('files') if isinstance(res, dict) else None
+            if not isinstance(files_out, list) or not any(
+                isinstance(f, dict) and f.get('delivery_id') and f.get('status') == 'available'
+                for f in files_out
+            ):
+                return None
+            return {'files_requested': candidates, 'result': res}
 
         def web(name, args):
             self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, t_tenant, sid,
@@ -4077,11 +4421,12 @@ class MultiTenantPlatformRuntime(
 
         sandbox_ops = {
             'spawn': spawn,
+            'default_capability': lambda: self._preferred_exec_capability(t_tenant, sid),
             'authorize_result': lambda: self._require_session_for_sandbox(
                 caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                 is_write=False, require_active_grant=True),
             'list_capabilities': self._sandbox_provider.list_capabilities,
-            'exec': _fenced_exec,
+            'exec': _agent_fenced_exec,
             'python': _fenced_python,
             'list_files': lambda **kw: self.list_session_sandbox_files(
                 caller_tenant_id,
@@ -4128,6 +4473,68 @@ class MultiTenantPlatformRuntime(
             enable_sandbox=eff_sandbox_enabled,
             enable_planner=enable_planner,
         )
+        def _list_sandbox_summary() -> Dict[str, List[str]]:
+            out_paths: List[str] = []
+            ws_paths: List[str] = []
+            for bucket, root_dir in ((out_paths, '/mnt/user-data/outputs'), (ws_paths, '/mnt/user-data/workspace')):
+                try:
+                    res = self.list_session_sandbox_files(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        path=root_dir,
+                    )
+                except Exception:
+                    continue
+                listing = res.get('listing') if isinstance(res, dict) else None
+                entries = listing.get('entries') if isinstance(listing, dict) else None
+                if not isinstance(entries, list):
+                    continue
+                subdirs: List[str] = []
+                for entry in entries:
+                    if not isinstance(entry, dict):
+                        continue
+                    name = str(entry.get('name') or '').strip()
+                    fpath = str(entry.get('path') or '').strip()
+                    if not name or not fpath or name.startswith('.'):
+                        continue
+                    if entry.get('is_dir'):
+                        if root_dir == '/mnt/user-data/outputs' and len(subdirs) < 4:
+                            subdirs.append(fpath)
+                    elif len(bucket) < 20:
+                        bucket.append(fpath)
+                for subdir in subdirs:
+                    if len(bucket) >= 20:
+                        break
+                    try:
+                        sub_res = self.list_session_sandbox_files(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            session_id,
+                            path=subdir,
+                        )
+                    except Exception:
+                        continue
+                    sub_listing = sub_res.get('listing') if isinstance(sub_res, dict) else None
+                    sub_entries = sub_listing.get('entries') if isinstance(sub_listing, dict) else None
+                    if isinstance(sub_entries, list):
+                        for se in sub_entries:
+                            if not isinstance(se, dict) or se.get('is_dir'):
+                                continue
+                            sname = str(se.get('name') or '').strip()
+                            spath = str(se.get('path') or '').strip()
+                            if sname and spath and not sname.startswith('.') and len(bucket) < 20:
+                                bucket.append(spath)
+            return {'outputs': out_paths, 'workspace': ws_paths}
+
+        dispatcher.sandbox_enabled = eff_sandbox_enabled
+        dispatcher.planner_enabled = enable_planner
+        if eff_sandbox_enabled:
+            dispatcher.list_sandbox_summary = _list_sandbox_summary
+        if eff_sandbox_enabled and delivery is not None and 'present_files' in seen_names:
+            dispatcher.harvest_outputs = _harvest_outputs
         return tuple(tool_defs), allowed_tools, dispatcher
 
     def execute_agent_session_turn(
@@ -4199,7 +4606,15 @@ class MultiTenantPlatformRuntime(
                         tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
                                                           if pinned_route else (resolved_model,))
                     projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
-                    runtime_date_ctx = self._build_runtime_date_context(payload)
+                    runtime_turn_ctx = self._build_turn_runtime_context(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        payload,
+                        sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                        planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+                    )
                     self._record_tenant_skill_invocation_audit(
                         target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
                     )
@@ -4221,11 +4636,14 @@ class MultiTenantPlatformRuntime(
                         active_plan_getter=getattr(tool_executor, 'current_plan', None),
                         branch_checkpoint=projection,
                         checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                        runtime_context=runtime_date_ctx,
+                        runtime_context=runtime_turn_ctx,
                     )
                 finally:
                     self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
-                if any(tc.get('tool_name') == 'present_files' for tc in res.get('tool_invocations', [])):
+                if (
+                    any(tc.get('tool_name') == 'present_files' for tc in res.get('tool_invocations', []))
+                    or res.get('auto_harvested_artifacts')
+                ):
                     self.session_artifacts(caller_tenant_id, caller_principal_id, target_tenant_id, session_id)
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = {**res, 'maturity': _honest_maturity()}
@@ -4414,7 +4832,45 @@ class MultiTenantPlatformRuntime(
                     tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
                                                       if pinned_route else (resolved_model,))
                 projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
-                runtime_date_ctx = self._build_runtime_date_context(payload)
+                if cancel_event is not None and cancel_event.is_set():
+                    outcome = 'cancelled'
+                    route_outcome['outcome'] = 'failed'
+                    route_outcome['error_code'] = 'cancelled'
+                    self._record_stream_outcome(outcome, unresolved=False)
+                    yield format_sse_frame(
+                        {
+                            'event_type': 'cancelled',
+                            'seq': 1,
+                            'payload': {'run_id': run_id or '', 'error': 'agent-turn-cancelled'},
+                        },
+                        event='cancelled',
+                    )
+                    yield format_sse_frame('[DONE]', event='done')
+                    return
+                runtime_turn_ctx = self._build_turn_runtime_context(
+                    caller_tenant_id,
+                    caller_principal_id,
+                    target_tenant_id,
+                    session_id,
+                    payload,
+                    sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                    planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+                )
+                if cancel_event is not None and cancel_event.is_set():
+                    outcome = 'cancelled'
+                    route_outcome['outcome'] = 'failed'
+                    route_outcome['error_code'] = 'cancelled'
+                    self._record_stream_outcome(outcome, unresolved=False)
+                    yield format_sse_frame(
+                        {
+                            'event_type': 'cancelled',
+                            'seq': 1,
+                            'payload': {'run_id': run_id or '', 'error': 'agent-turn-cancelled'},
+                        },
+                        event='cancelled',
+                    )
+                    yield format_sse_frame('[DONE]', event='done')
+                    return
                 self._record_tenant_skill_invocation_audit(
                     target_tenant_id, caller_principal_id, session_id, _skill_invocation_meta
                 )
@@ -4438,7 +4894,7 @@ class MultiTenantPlatformRuntime(
                     active_plan_getter=getattr(tool_executor, 'current_plan', None),
                     branch_checkpoint=projection,
                     checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                    runtime_context=runtime_date_ctx,
+                    runtime_context=runtime_turn_ctx,
                 )
                 try:
                     published = set()
@@ -4532,6 +4988,7 @@ class MultiTenantPlatformRuntime(
                 'tenant_id': target_tenant_id,
                 'roles': roles,
                 'offerings': [],
+                'providers': [],
                 'rules': [],
                 'task_tags': [],
                 'maturity': _honest_maturity(),
@@ -4554,11 +5011,21 @@ class MultiTenantPlatformRuntime(
         ]
 
         raw_provs = cp.list_model_providers()
-        eligible_prov_ids = {
-            str(p['provider_id'])
+        eligible_provs_by_id: Dict[str, dict] = {
+            str(p['provider_id']): p
             for p in raw_provs
             if p.get('enabled', True) and (p.get('tenant_scope') is None or p.get('tenant_scope') == target_tenant_id)
         }
+        safe_provs = [
+            {
+                'provider_id': pid,
+                'display_name': str(p.get('display_name', '')),
+                'icon': p.get('icon') or None,
+                'models': list(p.get('models', [])),
+                'tenant_scope': p.get('tenant_scope'),
+            }
+            for pid, p in eligible_provs_by_id.items()
+        ]
         circuit_snaps = self._provider_circuit_breaker.all_snapshots(force_sync=False)
         tel_snaps = self._routing_telemetry.all_offering_snapshots(force_sync=False)
         raw_offs = cp.list_model_offerings(enabled_only=True)
@@ -4568,17 +5035,25 @@ class MultiTenantPlatformRuntime(
             if t_scope is not None and t_scope != target_tenant_id:
                 continue
             pid = str(off.get('provider_id', ''))
-            if pid not in eligible_prov_ids:
+            prov = eligible_provs_by_id.get(pid)
+            if prov is None:
                 continue
             if str(off.get('model_role', '')) not in enabled_role_ids:
                 continue
             oid = str(off['offering_id'])
             cb = circuit_snaps.get(pid)
+            off_icon = off.get('icon') or None
+            prov_icon = prov.get('icon') or None
+            resolved_icon = off_icon or prov_icon
             safe_offs.append({
                 'offering_id': oid,
+                'provider_id': pid,
                 'model_id': str(off['model_id']),
                 'display_name': str(off['display_name']),
                 'model_role': str(off['model_role']),
+                'icon': resolved_icon,
+                'offering_icon': off_icon,
+                'provider_icon': prov_icon,
                 'input_modalities': list(off.get('input_modalities', [])),
                 'output_modalities': list(off.get('output_modalities', [])),
                 'completion_mode': str(off.get('completion_mode', 'sync')),
@@ -4624,6 +5099,7 @@ class MultiTenantPlatformRuntime(
             'tenant_id': target_tenant_id,
             'roles': safe_roles,
             'offerings': safe_offs,
+            'providers': safe_provs,
             'rules': safe_rules,
             'task_tags': sorted(task_tags_set),
             'maturity': _honest_maturity(),

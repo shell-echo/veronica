@@ -47,6 +47,7 @@ import {
 } from '@/lib/preview/api';
 import type { PreviewDescriptor, StorageConnectionRecord } from '@/lib/preview/contract';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -221,7 +222,7 @@ export interface ArtifactsLibraryClientProps {
 }
 
 /**
- * Cross-session Artifacts Library (Manus-inspired `资料库`) bounded strictly to the
+ * Cross-session Artifacts Library (`资料库`) bounded strictly to the
  * authenticated caller's tenant and principal sessions, with full-viewport modal preview.
  */
 export function ArtifactsLibraryClient({
@@ -242,7 +243,9 @@ export function ArtifactsLibraryClient({
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
   const [appId, setAppId] = useState(appIdOverride ?? '');
   const [librarySourceTab, setLibrarySourceTab] = useState<'deliveries' | 'external'>('deliveries');
 
@@ -434,9 +437,19 @@ export function ArtifactsLibraryClient({
     return () => safeAbort(storageAbortRef.current);
   }, [librarySourceTab, selectedConnId, storagePrefix, loadStorageDir]);
 
-  const closePreview = useCallback(() => {
+  const previewUnsavedRef = useRef<{ hasUnsaved: boolean; isSaving: boolean }>({
+    hasUnsaved: false,
+    isSaving: false,
+  });
+  const [previewIsSaving, setPreviewIsSaving] = useState(false);
+  const [pendingOuterAction, setPendingOuterAction] = useState<{ label: string; run: () => void } | null>(null);
+
+  const performClosePreview = useCallback(() => {
     safeAbort(previewAbortRef.current);
     previewSeqRef.current += 1;
+    previewUnsavedRef.current = { hasUnsaved: false, isSaving: false };
+    setPreviewIsSaving(false);
+    setPendingOuterAction(null);
     setPreviewTarget(null);
     setActiveDescriptor(null);
     setPreviewLoading(false);
@@ -448,6 +461,30 @@ export function ArtifactsLibraryClient({
       window.setTimeout(() => prev.focus(), 0);
     }
   }, []);
+
+  const guardOuterPreviewAction = useCallback(
+    (label: string, action: () => void) => {
+      if (previewUnsavedRef.current.isSaving) {
+        toast.info(
+          zh
+            ? '文档正在保存，请等待保存确认后再关闭或切换。'
+            : 'Document save is still in progress; wait for confirmation before closing or switching.',
+        );
+        return;
+      }
+      if (previewUnsavedRef.current.hasUnsaved) {
+        setPendingOuterAction({ label, run: action });
+        return;
+      }
+      setPendingOuterAction(null);
+      action();
+    },
+    [zh],
+  );
+
+  const closePreview = useCallback(() => {
+    guardOuterPreviewAction(zh ? '关闭预览窗口' : 'close preview', performClosePreview);
+  }, [guardOuterPreviewAction, performClosePreview, zh]);
 
   const openDeliveryPreview = useCallback(
     async (entry: IndexedArtifact) => {
@@ -599,15 +636,15 @@ export function ArtifactsLibraryClient({
       if (editable) return;
       if (e.key === 'ArrowLeft' && previewNav.prev) {
         e.preventDefault();
-        previewNav.prev();
+        guardOuterPreviewAction(zh ? '切换上一个产物' : 'switch to previous artifact', () => previewNav.prev?.());
       } else if (e.key === 'ArrowRight' && previewNav.next) {
         e.preventDefault();
-        previewNav.next();
+        guardOuterPreviewAction(zh ? '切换下一个产物' : 'switch to next artifact', () => previewNav.next?.());
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [previewTarget, previewNav, closePreview]);
+  }, [previewTarget, previewNav, closePreview, guardOuterPreviewAction, zh]);
 
   const counts = useMemo(() => {
     const map: Record<ArtifactCategory, number> = {
@@ -722,7 +759,11 @@ export function ArtifactsLibraryClient({
                         size="icon-sm"
                         className="size-6"
                         disabled={!previewNav.prev}
-                        onClick={() => previewNav.prev?.()}
+                        onClick={() =>
+                          guardOuterPreviewAction(zh ? '切换上一个产物' : 'switch to previous artifact', () =>
+                            previewNav.prev?.(),
+                          )
+                        }
                         title={zh ? '上一个产物 (←)' : 'Previous artifact (←)'}
                         aria-label={zh ? '上一个产物' : 'Previous artifact'}
                       >
@@ -737,7 +778,11 @@ export function ArtifactsLibraryClient({
                         size="icon-sm"
                         className="size-6"
                         disabled={!previewNav.next}
-                        onClick={() => previewNav.next?.()}
+                        onClick={() =>
+                          guardOuterPreviewAction(zh ? '切换下一个产物' : 'switch to next artifact', () =>
+                            previewNav.next?.(),
+                          )
+                        }
                         title={zh ? '下一个产物 (→)' : 'Next artifact (→)'}
                         aria-label={zh ? '下一个产物' : 'Next artifact'}
                       >
@@ -757,8 +802,10 @@ export function ArtifactsLibraryClient({
                           onClick={() => {
                             const sid = previewTarget.sessionId;
                             const revId = previewTarget.file.revision_id;
-                            closePreview();
-                            onOpenSession(sid, revId);
+                            guardOuterPreviewAction(zh ? '跳转会话' : 'open session', () => {
+                              performClosePreview();
+                              onOpenSession(sid, revId);
+                            });
                           }}
                         >
                           <ExternalLink className="size-3" />
@@ -813,6 +860,56 @@ export function ArtifactsLibraryClient({
                 </div>
               </div>
 
+              {/* Outer unsaved edit guard bar */}
+              {pendingOuterAction && (
+                <div
+                  role="alert"
+                  data-testid="library-unsaved-exit-bar"
+                  className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/12 px-4 py-1.5 text-[11px] text-amber-800 dark:text-amber-200"
+                >
+                  <span>
+                    {zh
+                      ? `当前文档有未保存更改，确认放弃更改并${pendingOuterAction.label}吗？`
+                      : `You have unsaved changes. Discard edits and ${pendingOuterAction.label}?`}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-6 px-2 text-[10px]"
+                      disabled={previewIsSaving}
+                      onClick={() => {
+                        if (previewUnsavedRef.current.isSaving) {
+                          toast.info(
+                            zh
+                              ? '文档正在保存，请等待保存确认后再关闭或切换。'
+                              : 'Document save is still in progress; wait for confirmation before closing or switching.',
+                          );
+                          return;
+                        }
+                        const run = pendingOuterAction.run;
+                        previewUnsavedRef.current = { hasUnsaved: false, isSaving: false };
+                        setPreviewIsSaving(false);
+                        setPendingOuterAction(null);
+                        run();
+                      }}
+                    >
+                      {zh ? '放弃更改并继续' : 'Discard & Continue'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() => setPendingOuterAction(null)}
+                    >
+                      {zh ? '留在此页' : 'Stay'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Modal Body */}
               <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
                 {previewLoading ? (
@@ -854,6 +951,13 @@ export function ArtifactsLibraryClient({
                     borderless
                     className="h-full min-h-0 flex-1 rounded-none border-0 shadow-none"
                     onDescriptorUpdated={setActiveDescriptor}
+                    onUnsavedStateChange={(st) => {
+                      previewUnsavedRef.current = st;
+                      setPreviewIsSaving(st.isSaving);
+                      if ((!st.hasUnsaved && !st.isSaving) || st.isSaving) {
+                        setPendingOuterAction(null);
+                      }
+                    }}
                     onRefreshDescriptor={async () => {
                       const seq = ++previewSeqRef.current;
                       const targetSource = activeDescriptor.source;
@@ -1143,13 +1247,6 @@ export function ArtifactsLibraryClient({
               />
             </div>
           </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              <AlertCircle className="size-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
 
           {loading ? (
             <div className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">

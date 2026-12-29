@@ -232,6 +232,7 @@ export function SlashCommandPalette({
 export interface FollowUpBarProps {
   parsedFollowUps: FollowUpSuggestionBlock[];
   activeSkill: WorkspaceSkill | null;
+  contextualSuggestions?: string[];
   locale: StudioLocale;
   disabled: boolean;
   onSelectFollowUp: (text: string) => void;
@@ -240,6 +241,7 @@ export interface FollowUpBarProps {
 export function FollowUpBar({
   parsedFollowUps,
   activeSkill,
+  contextualSuggestions = [],
   locale,
   disabled,
   onSelectFollowUp,
@@ -248,8 +250,10 @@ export function FollowUpBar({
   const skillFollowUps = (activeSkill?.followUpSuggestions ?? [])
     .map((item) => resolveLocalizedText(item, locale))
     .filter(Boolean);
+  const fallbackSuggestions =
+    parsedFollowUps.length === 0 && skillFollowUps.length === 0 ? contextualSuggestions : [];
 
-  if (parsedFollowUps.length === 0 && skillFollowUps.length === 0) {
+  if (parsedFollowUps.length === 0 && skillFollowUps.length === 0 && fallbackSuggestions.length === 0) {
     return null;
   }
 
@@ -294,6 +298,31 @@ export function FollowUpBar({
                 className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal wrap-anywhere"
               >
                 <CornerDownRight className="size-3" />
+                {text}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {fallbackSuggestions.length > 0 && (
+        <div className="space-y-1.5" data-testid="contextual-followup-chips">
+          <div className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground">
+            <CornerDownRight className="size-3" />
+            <span>{locale === 'zh-CN' ? '后续可继续' : 'Suggested next steps'}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {fallbackSuggestions.map((text, idx) => (
+              <Button
+                variant="outline"
+                size="sm"
+                key={idx}
+                type="button"
+                disabled={disabled}
+                onClick={() => onSelectFollowUp(text)}
+                className="h-auto max-w-full rounded-full py-1 text-left whitespace-normal wrap-anywhere"
+              >
+                <CornerDownRight className="size-3 text-muted-foreground" />
                 {text}
               </Button>
             ))}

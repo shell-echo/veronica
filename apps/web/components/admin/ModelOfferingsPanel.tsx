@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ModelIconPicker } from '@/components/admin/ModelIconPicker';
+import { ModelIcon } from '@/components/workspace/ModelIcon';
 
 export interface ModelRoleRecord {
   role_id: string;
@@ -55,6 +57,7 @@ export interface ModelOfferingRecord {
   } | null;
   tenant_scope: string | null;
   enabled: boolean;
+  icon?: string | null;
   version: number;
   metadata: Record<string, unknown>;
 }
@@ -143,6 +146,7 @@ interface ProviderOption {
   provider_id: string;
   display_name: string;
   enabled: boolean;
+  icon?: string | null;
 }
 
 interface ResolutionResult {
@@ -270,6 +274,7 @@ export function ModelOfferingsPanel({
   const [offCost, setOffCost] = useState('0');
   const [offLatency, setOffLatency] = useState('0');
   const [offScope, setOffScope] = useState('');
+  const [offIcon, setOffIcon] = useState('');
   const [offAllowTools, setOffAllowTools] = useState(true);
 
   // Custom role creation form
@@ -285,6 +290,7 @@ export function ModelOfferingsPanel({
 
   // Inline edit state for model offerings
   const [editingOfferingId, setEditingOfferingId] = useState<string | null>(null);
+  const [savingOfferingId, setSavingOfferingId] = useState<string | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editPriority, setEditPriority] = useState('100');
   const [editTier, setEditTier] = useState('balanced');
@@ -292,6 +298,7 @@ export function ModelOfferingsPanel({
   const [editLatency, setEditLatency] = useState('0');
   const [editInMods, setEditInMods] = useState('');
   const [editOutMods, setEditOutMods] = useState('');
+  const [editIcon, setEditIcon] = useState('');
   const [editAllowTools, setEditAllowTools] = useState(true);
 
   // Auto-routing rule creation form
@@ -345,6 +352,12 @@ export function ModelOfferingsPanel({
     for (const r of roles) map.set(r.role_id, r);
     return map;
   }, [roles]);
+
+  const providerById = useMemo(() => {
+    const map = new Map<string, ProviderOption>();
+    for (const p of providers) map.set(p.provider_id, p);
+    return map;
+  }, [providers]);
 
   const onErrorRef = useRef(onError);
   useEffect(() => {
@@ -464,6 +477,7 @@ export function ModelOfferingsPanel({
         latency_ms_p50: parseNonNegativeInt(offLatency, 0),
         allow_tool_calls: offAllowTools,
         tenant_scope: offScope.trim() || null,
+        icon: offIcon.trim() || null,
         enabled: true,
       },
     });
@@ -476,6 +490,7 @@ export function ModelOfferingsPanel({
     setOffModelId('');
     setOffDisplayName('');
     setOffScope('');
+    setOffIcon('');
     setResolution(null);
     await loadAll();
   }
@@ -489,37 +504,45 @@ export function ModelOfferingsPanel({
     setEditLatency(String(off.latency_ms_p50 ?? 0));
     setEditInMods(off.input_modalities.join(','));
     setEditOutMods(off.output_modalities.join(','));
+    setEditIcon(off.icon ?? '');
     setEditAllowTools(off.allow_tool_calls);
   }
 
   async function saveEditOffering(off: ModelOfferingRecord) {
-    const res = await apiJson<{ offering?: ModelOfferingRecord }>(
-      `/api/platform/model-offerings/${encodeURIComponent(off.offering_id)}`,
-      {
-        method: 'PATCH',
-        csrfToken: csrf,
-        body: {
-          expected_version: off.version,
-          display_name: editDisplayName.trim(),
-          priority: parseNonNegativeInt(editPriority, off.priority),
-          tier: editTier.trim().toLowerCase() || 'balanced',
-          cost_per_1k_tokens: parseNonNegativeFloat(editCost, off.cost_per_1k_tokens ?? 0),
-          latency_ms_p50: parseNonNegativeInt(editLatency, off.latency_ms_p50 ?? 0),
-          input_modalities: parseCsvTokens(editInMods),
-          output_modalities: parseCsvTokens(editOutMods),
-          allow_tool_calls: editAllowTools,
-          reason: 'admin-edit-offering',
+    if (savingOfferingId) return;
+    setSavingOfferingId(off.offering_id);
+    try {
+      const res = await apiJson<{ offering?: ModelOfferingRecord }>(
+        `/api/platform/model-offerings/${encodeURIComponent(off.offering_id)}`,
+        {
+          method: 'PATCH',
+          csrfToken: csrf,
+          body: {
+            expected_version: off.version,
+            display_name: editDisplayName.trim(),
+            priority: parseNonNegativeInt(editPriority, off.priority),
+            tier: editTier.trim().toLowerCase() || 'balanced',
+            cost_per_1k_tokens: parseNonNegativeFloat(editCost, off.cost_per_1k_tokens ?? 0),
+            latency_ms_p50: parseNonNegativeInt(editLatency, off.latency_ms_p50 ?? 0),
+            input_modalities: parseCsvTokens(editInMods),
+            output_modalities: parseCsvTokens(editOutMods),
+            icon: editIcon.trim() || null,
+            allow_tool_calls: editAllowTools,
+            reason: 'admin-edit-offering',
+          },
         },
-      },
-    );
-    if (!res.ok) {
-      onError(res.error ?? 'update-model-offering-failed');
-      return;
+      );
+      if (!res.ok) {
+        onError(res.error ?? 'update-model-offering-failed');
+        return;
+      }
+      setEditingOfferingId(null);
+      setResolution(null);
+      onNotice(t('admin.offerings.updatedNotice', { id: off.offering_id, version: off.version + 1 }));
+      await loadAll();
+    } finally {
+      setSavingOfferingId(null);
     }
-    setEditingOfferingId(null);
-    setResolution(null);
-    onNotice(t('admin.offerings.updatedNotice', { id: off.offering_id, version: off.version + 1 }));
-    await loadAll();
   }
 
   async function toggleOfferingEnabled(off: ModelOfferingRecord) {
@@ -1025,7 +1048,20 @@ export function ModelOfferingsPanel({
                       placeholder={t('admin.offerings.scopePlaceholder')}
                       className="font-mono text-xs"
                     />
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
+                    <ModelIconPicker
+                      value={offIcon}
+                      onChange={setOffIcon}
+                      previewModelId={offModelId}
+                      fallbackProviderIcon={providerById.get(offProviderId)?.icon}
+                      previewModelRole={offRole}
+                      inheritLabel={
+                        providerById.get(offProviderId)?.icon
+                          ? t('admin.iconPicker.inheritLabel')
+                          : t('admin.iconPicker.autoLabel')
+                      }
+                      className="h-9 w-full"
+                    />
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground">
                       <input
                         type="checkbox"
                         checked={offAllowTools}
@@ -1057,23 +1093,49 @@ export function ModelOfferingsPanel({
                 <TableBody>
                   {offerings.map((off) => {
                     const rSpec = roleById.get(off.model_role);
+                    const provIcon = providerById.get(off.provider_id)?.icon ?? null;
                     const effTools = Boolean(off.allow_tool_calls && (rSpec?.default_allow_tool_calls ?? true));
                     const isEditing = editingOfferingId === off.offering_id;
                     return (
                       <TableRow key={off.offering_id}>
                         <TableCell>
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
+                              <ModelIcon
+                                modelId={off.model_id}
+                                offeringIcon={isEditing ? editIcon || null : off.icon}
+                                providerIcon={provIcon}
+                                modelRole={off.model_role}
+                                className="size-3.5"
+                              />
+                            </span>
                             <span className="font-mono text-xs font-semibold">{off.offering_id}</span>
                             <Badge variant={off.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
                               {off.enabled ? t('common.enabled') : t('common.disabled')} · v{off.version}
                             </Badge>
                           </div>
                           {isEditing ? (
-                            <Input
-                              value={editDisplayName}
-                              onChange={(e) => setEditDisplayName(e.target.value)}
-                              className="mt-1 h-7 text-xs"
-                            />
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <Input
+                                value={editDisplayName}
+                                onChange={(e) => setEditDisplayName(e.target.value)}
+                                className="h-7 min-w-[140px] flex-1 text-xs"
+                              />
+                              <ModelIconPicker
+                                value={editIcon}
+                                onChange={setEditIcon}
+                                previewModelId={off.model_id}
+                                fallbackProviderIcon={provIcon}
+                                previewModelRole={off.model_role}
+                                inheritLabel={
+                                  provIcon
+                                    ? t('admin.iconPicker.inheritLabel')
+                                    : t('admin.iconPicker.autoLabel')
+                                }
+                                compact
+                                className="w-36"
+                              />
+                            </div>
                           ) : (
                             <div className="mt-0.5 text-xs text-muted-foreground">{off.display_name}</div>
                           )}
@@ -1199,13 +1261,19 @@ export function ModelOfferingsPanel({
                             <div className="inline-flex gap-1.5">
                               {isEditing ? (
                                 <>
-                                  <Button type="button" size="xs" onClick={() => void saveEditOffering(off)}>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    disabled={savingOfferingId === off.offering_id}
+                                    onClick={() => void saveEditOffering(off)}
+                                  >
                                     {t('admin.offerings.saveBtn')}
                                   </Button>
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="xs"
+                                    disabled={savingOfferingId === off.offering_id}
                                     onClick={() => setEditingOfferingId(null)}
                                   >
                                     {t('admin.offerings.cancelBtn')}

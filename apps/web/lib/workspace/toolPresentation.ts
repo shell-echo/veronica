@@ -1,4 +1,8 @@
 import { webSources, type Source } from './sources.ts';
+import {
+  normalizeClarificationPrompt,
+  type NormalizedClarificationPrompt,
+} from './clarification.ts';
 import type { Locale } from '@/lib/i18n';
 
 export interface WorkspaceToolCallRef {
@@ -10,6 +14,7 @@ export interface WorkspaceToolCallRef {
 export interface WorkspaceSessionMessage {
   role: string;
   content: string;
+  optimistic?: boolean;
   entry_id?: string;
   unexecutedCall?: boolean;
   proseBeforeCall?: string;
@@ -144,6 +149,14 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
       return isZh ? '澄清任务需求' : 'Ask Clarification';
     case 'update_plan':
       return isZh ? '更新执行计划' : 'Update Plan';
+    case 'sandbox_takeover':
+      return isZh ? '人工接管远程控制' : 'Human Remote Takeover';
+    case 'sandbox_web_preview_interact':
+      return isZh ? '交互式网页预览操作' : 'Interactive Web Preview';
+    case 'workspace_search_module':
+      return isZh ? '工作区受控检索' : 'Governed Workspace Search';
+    case 'json_policy_eval_module':
+      return isZh ? '策略规则求值' : 'JSON Policy Evaluation';
     default:
       return toolName.replace(/^sandbox_/, '').replace(/_/g, ' ');
   }
@@ -158,6 +171,10 @@ export function getCapabilityDisplayName(cap: string, locale: Locale): string {
       return isZh ? '桌面 (desktop)' : 'Desktop';
     case 'coding':
       return isZh ? '编程容器 (coding)' : 'Coding';
+    case 'office':
+      return isZh ? '办公渲染 (office)' : 'Office Suite (office)';
+    case 'full':
+      return isZh ? '完整桌面 (full)' : 'Full Desktop (full)';
     case 'jupyter':
       return 'Jupyter';
     case 'vscode':
@@ -184,17 +201,23 @@ export function summarizeToolArgsFromJson(toolName: string, argumentsJson: strin
   if (toolName === 'web_search') return typeof obj.query === 'string' ? safePreview(obj.query) : '';
   if (toolName === 'web_fetch') return '';
   if (toolName === 'sandbox_exec') {
+    const cap = typeof obj.capability === 'string' && obj.capability.trim() && obj.capability.trim() !== 'coding'
+      ? `[${obj.capability.trim()}] `
+      : '';
     const cmd = typeof obj.command === 'string' ? obj.command.trim() : '';
     const first = cmd.split('\n').map((s) => s.trim()).find(Boolean) ?? '';
-    return clipText(first, 90);
+    return clipText(`${cap}${first}`, 90);
   }
   if (toolName === 'sandbox_python') {
+    const cap = typeof obj.capability === 'string' && obj.capability.trim() && obj.capability.trim() !== 'coding'
+      ? `[${obj.capability.trim()}] `
+      : '';
     const code = typeof obj.code === 'string' ? obj.code.trim() : '';
     const lines = code.split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
     const head = lines[0] ?? code.split('\n')[0]?.trim() ?? '';
     const lineCount = code ? code.split('\n').length : 0;
     const suffix = lineCount > 1 ? (locale === 'zh-CN' ? `（${lineCount} 行）` : ` (${lineCount} lines)`) : '';
-    return head ? `${clipText(head, 68)}${suffix}` : suffix.trim();
+    return head ? `${cap}${clipText(head, 68)}${suffix}` : `${cap}${suffix.trim()}`.trim();
   }
   if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file' || toolName === 'sandbox_str_replace') {
     return typeof obj.path === 'string' ? safePreview(obj.path) : '/mnt/user-data/workspace';
@@ -234,6 +257,17 @@ export function summarizeToolArgsFromJson(toolName: string, argumentsJson: strin
     const steps = Array.isArray(obj.steps) ? obj.steps : [];
     if (goal) return clipText(goal, 80);
     if (steps.length > 0) return locale === 'zh-CN' ? `${steps.length} 个步骤` : `${steps.length} steps`;
+    return '';
+  }
+  if (toolName === 'ask_clarification') {
+    const normalized = normalizeClarificationPrompt(obj, locale);
+    if (normalized && normalized.questions.length > 0) {
+      return normalized.questions.length === 1
+        ? clipText(normalized.questions[0].prompt, 80)
+        : locale === 'zh-CN'
+          ? `${normalized.questions.length} 个决策问题`
+          : `${normalized.questions.length} questions`;
+    }
     return '';
   }
   const pairs: string[] = [];
@@ -536,22 +570,33 @@ export function formatToolResultHuman(
   }
 
   if (toolName === 'ask_clarification') {
-    const q =
-      obj.questions && typeof obj.questions === 'object' && !Array.isArray(obj.questions)
-        ? (obj.questions as Record<string, unknown>)
-        : null;
-    const count = q ? Object.values(q).filter((v) => typeof v === 'string' && v.trim()).length : 0;
+    const normalized = normalizeClarificationPrompt(obj, locale);
+    if (normalized && normalized.questions.length > 0) {
+      const count = normalized.questions.length;
+      const summary =
+        count === 1
+          ? isZh
+            ? `等待确认：${clipText(normalized.questions[0].prompt, 64)}`
+            : `Awaiting choice: ${clipText(normalized.questions[0].prompt, 64)}`
+          : isZh
+            ? `等待确认 ${count} 项任务决策`
+            : `Awaiting ${count} task decisions`;
+      const detailLines: string[] = [];
+      for (const q of normalized.questions) {
+        detailLines.push(q.prompt);
+        for (const opt of q.options) {
+          detailLines.push(opt.description ? `  - ${opt.label}: ${opt.description}` : `  - ${opt.label}`);
+        }
+      }
+      return {
+        status: 'success',
+        summary,
+        detailText: detailLines.join('\n') || undefined,
+      };
+    }
     return {
       status: 'success',
-      summary: isZh
-        ? `等待确认 ${count || 3} 项任务细节`
-        : `Waiting to confirm ${count || 3} task details`,
-      detailText: q
-        ? Object.entries(q)
-            .filter(([, v]) => typeof v === 'string' && v.trim())
-            .map(([k, v]) => `${k}: ${String(v).trim()}`)
-            .join('\n')
-        : undefined,
+      summary: isZh ? '等待确认任务细节' : 'Waiting to confirm task details',
     };
   }
 
@@ -581,30 +626,22 @@ export function formatToolResultHuman(
   };
 }
 
-export interface ClarificationPromptState {
-  goal: string;
-  audience: string;
-  format: string;
-}
+export type ClarificationPromptState = NormalizedClarificationPrompt;
 
-export function extractClarificationFromSteps(steps: ExecutionStepItem[]): ClarificationPromptState | null {
+export function extractClarificationFromSteps(
+  steps: ExecutionStepItem[],
+  locale: Locale = 'zh-CN',
+): NormalizedClarificationPrompt | null {
   for (let i = steps.length - 1; i >= 0; i -= 1) {
     const step = steps[i];
     if (step.toolName !== 'ask_clarification' || step.status === 'error') continue;
     const raw = step.rawPayload;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
-    const rec = raw as Record<string, unknown>;
-    const q =
-      rec.questions && typeof rec.questions === 'object' && !Array.isArray(rec.questions)
-        ? (rec.questions as Record<string, unknown>)
-        : null;
-    if (!q) continue;
-    const goal = typeof q.goal === 'string' ? q.goal.trim() : '';
-    const audience = typeof q.audience === 'string' ? q.audience.trim() : '';
-    const format = typeof q.format === 'string' ? q.format.trim() : '';
-    if (goal || audience || format) {
-      return { goal, audience, format };
-    }
+    const normalized = normalizeClarificationPrompt(raw, locale, {
+      requestId: step.callId ? `clar_${step.callId}` : undefined,
+      source: 'tool',
+    });
+    if (normalized) return normalized;
   }
   return null;
 }
@@ -841,4 +878,360 @@ export function attachPlan(steps: ExecutionStepItem[], plan: TurnPlanState, loca
     return steps.map((step, idx) => (idx === matchIdx ? updated : step));
   }
   return [...steps, updated];
+}
+
+function extractUrlHost(text: string): string | null {
+  const m = text.match(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})(?::\d+)?/i);
+  if (!m?.[1]) return null;
+  return m[1].replace(/^www\./i, '');
+}
+
+function extractBasenameFromPath(rawPath: string): string {
+  const clean = rawPath.trim().replace(/['"`]+$/g, '').replace(/^['"`]+/g, '');
+  if (!clean) return '';
+  const parts = clean.split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? clean;
+}
+
+function inferPythonPurpose(snippet: string, isZh: boolean): string | null {
+  const low = snippet.toLowerCase();
+  if (/openpyxl|xlsxwriter|\.xlsx\b|workbook\(/i.test(low)) {
+    return isZh ? '生成 Excel 工作簿' : 'Generate Excel workbook';
+  }
+  if (/matplotlib|pyplot|plt\.|seaborn|savefig\(/i.test(low)) {
+    return isZh ? '绘制数据可视化图表' : 'Render data chart';
+  }
+  if (/python-docx|from docx|document\(/i.test(low)) {
+    return isZh ? '生成 Word 文档' : 'Generate Word document';
+  }
+  if (/python-pptx|from pptx|presentation\(/i.test(low)) {
+    return isZh ? '生成演示文稿' : 'Generate presentation deck';
+  }
+  if (/reportlab|weasyprint|pypdf|\.pdf\b/i.test(low)) {
+    return isZh ? '生成或解析 PDF 文档' : 'Generate or inspect PDF';
+  }
+  if (/<!doctype\s+html|<html\b|\.html\b/i.test(low)) {
+    return isZh ? '构建交互式 HTML 页面' : 'Build HTML deliverable';
+  }
+  if (/urllib|requests\.|httpx|fetch|api\.github\.com|pypi\.org/i.test(low)) {
+    const host = extractUrlHost(snippet);
+    if (host) return isZh ? `抓取 ${host} 数据` : `Fetch ${host} data`;
+    return isZh ? '抓取并解析网络数据' : 'Fetch & parse remote data';
+  }
+  if (/pandas|csv\.|statistics|json\.loads|dataframe/i.test(low)) {
+    return isZh ? '处理与分析结构化数据' : 'Analyze structured data';
+  }
+  return null;
+}
+
+/**
+ * Derive a concise, human-readable semantic title for a tool execution step instead of
+ * repeating generic labels like "沙箱命令" across multi-step autonomous runs.
+ */
+export function getSemanticStepTitle(
+  step: Pick<ExecutionStepItem, 'toolName' | 'argsPreview' | 'summary' | 'rawPayload'>,
+  locale: Locale,
+): string {
+  const isZh = locale === 'zh-CN';
+  const args = (step.argsPreview || '').trim();
+  const payloadObj =
+    step.rawPayload && typeof step.rawPayload === 'object' && !Array.isArray(step.rawPayload)
+      ? (step.rawPayload as Record<string, unknown>)
+      : null;
+
+  if (step.toolName === 'sandbox_exec') {
+    const cmd = args;
+    if (!cmd) return getToolDisplayName(step.toolName, locale);
+    const low = cmd.toLowerCase();
+
+    // Package installation / venv setup
+    if (/\b(?:pip3?|uv\s+pip)\s+install\b/i.test(cmd)) {
+      const afterInstall = cmd.replace(/^.*?\binstall\b\s*/i, '');
+      const installSegment = afterInstall.split(/(?:&&|\|\||[;|]|2?>)/)[0] ?? '';
+      const rawTokens = installSegment.trim().split(/\s+/).filter(Boolean);
+      const VALUE_FLAGS = new Set([
+        '-r',
+        '-c',
+        '-i',
+        '-f',
+        '-t',
+        '-e',
+        '--requirement',
+        '--constraint',
+        '--index-url',
+        '--extra-index-url',
+        '--find-links',
+        '--target',
+        '--prefix',
+        '--cache-dir',
+        '--python',
+      ]);
+      const pkgs: string[] = [];
+      for (let i = 0; i < rawTokens.length && pkgs.length < 3; i += 1) {
+        const tok = rawTokens[i].replace(/^['"]|['"]$/g, '');
+        if (!tok) continue;
+        if (tok.startsWith('-')) {
+          if (!tok.includes('=') && VALUE_FLAGS.has(tok.toLowerCase())) {
+            i += 1;
+          }
+          continue;
+        }
+        if (tok.startsWith('/') || tok.startsWith('.')) continue;
+        const cleanPkg = tok.replace(/\[.*$/, '').replace(/[<>=!~].*$/, '').replace(/[^a-z0-9._-]/gi, '');
+        if (cleanPkg) pkgs.push(cleanPkg);
+      }
+      if (pkgs.length > 0) {
+        return isZh ? `安装 Python 依赖（${pkgs.join(', ')}）` : `Install Python packages (${pkgs.join(', ')})`;
+      }
+      return isZh ? '安装 Python 依赖包' : 'Install Python dependencies';
+    }
+    if (/\bvenv\b/.test(low) && /python/.test(low)) {
+      return isZh ? '准备独立 Python 环境' : 'Prepare Python virtual environment';
+    }
+    // Syntax / test verification
+    if (/\bnode\s+--check\b/.test(low) || /\b(?:tsc|eslint|py_compile)\b/.test(low)) {
+      return isZh ? '校验代码语法' : 'Verify code syntax';
+    }
+    if (/\b(?:pytest|unittest|go\s+test|pnpm\s+test|npm\s+test)\b/.test(low)) {
+      return isZh ? '运行自动化验证测试' : 'Run verification tests';
+    }
+    // Network fetch
+    if (/^\s*(?:curl|wget)\b/i.test(cmd) || /\bcurl\s+/i.test(cmd)) {
+      const host = extractUrlHost(cmd);
+      if (host) return isZh ? `拉取 ${host} 数据` : `Fetch ${host}`;
+      return isZh ? '请求外部接口数据' : 'Fetch remote endpoint';
+    }
+    // Python script invocation
+    const pyFileMatch = cmd.match(/\bpython3?\s+(?:-[a-zA-Z]+\s+)*([^\s'"`;&|]+\.py)\b/);
+    if (pyFileMatch?.[1]) {
+      const base = extractBasenameFromPath(pyFileMatch[1]);
+      return isZh ? `执行脚本 ${base}` : `Run ${base}`;
+    }
+    if (/\bpython3?\s+-c\b/i.test(cmd) || /\bpython3?\s+<<\s*['"]?[A-Z_]+/i.test(cmd)) {
+      const purpose = inferPythonPurpose(cmd, isZh);
+      if (purpose) return purpose;
+      return isZh ? '运行 Python 处理任务' : 'Run inline Python task';
+    }
+    // Directory / file inspection
+    if (/^\s*(?:ls|find|tree|du|df)\b/i.test(cmd)) {
+      if (cmd.includes('/outputs')) return isZh ? '检查 /outputs 产物目录' : 'Inspect /outputs directory';
+      if (cmd.includes('/uploads')) return isZh ? '检查 /uploads 上传目录' : 'Inspect /uploads directory';
+      return isZh ? '检查工作区目录与空间' : 'Inspect workspace directory';
+    }
+    if (/^\s*(?:cat|head|tail|wc|grep|rg|sed|awk)\b/i.test(cmd)) {
+      const pathMatch = cmd.match(/\/mnt\/user-data\/[^\s'"`;&|]+/);
+      if (pathMatch?.[0]) {
+        const base = extractBasenameFromPath(pathMatch[0]);
+        return isZh ? `查看 ${base}` : `Inspect ${base}`;
+      }
+      return isZh ? '检索文件内容' : 'Inspect file contents';
+    }
+    if (/^\s*(?:mkdir|cp|mv|rm|chmod|touch)\b/i.test(cmd)) {
+      return isZh ? '整理工作区文件' : 'Organize workspace files';
+    }
+    const purpose = inferPythonPurpose(cmd, isZh);
+    if (purpose) return purpose;
+    return isZh ? `执行命令：${clipText(cmd, 42)}` : `Run: ${clipText(cmd, 46)}`;
+  }
+
+  if (step.toolName === 'sandbox_python') {
+    const purpose = inferPythonPurpose(args, isZh);
+    if (purpose) return purpose;
+    return isZh ? '运行 Python 脚本' : 'Run Python script';
+  }
+
+  if (step.toolName === 'sandbox_write_file') {
+    const target = args || (typeof payloadObj?.path === 'string' ? payloadObj.path : '');
+    const base = extractBasenameFromPath(target);
+    if (base) return isZh ? `写入 ${base}` : `Write ${base}`;
+    return getToolDisplayName(step.toolName, locale);
+  }
+
+  if (step.toolName === 'sandbox_str_replace') {
+    const target = args || (typeof payloadObj?.path === 'string' ? payloadObj.path : '');
+    const base = extractBasenameFromPath(target);
+    if (base) return isZh ? `编辑 ${base}` : `Edit ${base}`;
+    return getToolDisplayName(step.toolName, locale);
+  }
+
+  if (step.toolName === 'sandbox_read_file') {
+    const target = args || (typeof payloadObj?.path === 'string' ? payloadObj.path : '');
+    const base = extractBasenameFromPath(target);
+    if (base) return isZh ? `读取 ${base}` : `Read ${base}`;
+    return getToolDisplayName(step.toolName, locale);
+  }
+
+  if (step.toolName === 'sandbox_list_files') {
+    const shortDir = args.replace(/^\/mnt\/user-data/, '') || '/workspace';
+    return isZh ? `查看目录 ${shortDir}` : `List ${shortDir}`;
+  }
+
+  if (step.toolName === 'sandbox_browser_open') {
+    const host = extractUrlHost(args);
+    if (host) return isZh ? `浏览器打开 ${host}` : `Open ${host} in browser`;
+    return getToolDisplayName(step.toolName, locale);
+  }
+
+  if (step.toolName === 'web_search' && args) {
+    return isZh ? `检索：${clipText(args, 36)}` : `Search: ${clipText(args, 42)}`;
+  }
+
+  if (step.toolName === 'present_files') {
+    const files = Array.isArray(payloadObj?.files) ? payloadObj.files : [];
+    const avail = files.filter(
+      (f): f is Record<string, unknown> => Boolean(f && typeof f === 'object' && (f as Record<string, unknown>).status === 'available'),
+    );
+    if (avail.length === 1 && typeof avail[0].filename === 'string') {
+      return isZh ? `发布交付物 ${avail[0].filename}` : `Publish ${avail[0].filename}`;
+    }
+    if (avail.length > 1) {
+      return isZh ? `发布 ${avail.length} 个交付文件` : `Publish ${avail.length} deliverables`;
+    }
+    return getToolDisplayName(step.toolName, locale);
+  }
+
+  return getToolDisplayName(step.toolName, locale);
+}
+
+export interface FormattedTerminalStdout {
+  display: string;
+  isJson: boolean;
+  compactSummary?: string;
+  prefixLine?: string;
+}
+
+/**
+ * Format dense/escaped JSON terminal stdout cleanly and summarize oversized JSON payloads
+ * so terminal views stay readable instead of scrolling walls of escaped JSON text.
+ */
+export function formatTerminalStdout(raw: string, locale: Locale, maxPrettyChars = 2400): FormattedTerminalStdout {
+  const isZh = locale === 'zh-CN';
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { display: '', isJson: false };
+
+  let prefixLine: string | undefined;
+  let candidate = trimmed;
+  const isJsonEnvelope = (s: string) =>
+    (s.startsWith('{') && s.endsWith('}')) || (s.startsWith('[') && s.endsWith(']'));
+
+  if (!isJsonEnvelope(candidate)) {
+    // Support outputs where a single status/summary line precedes a raw JSON payload
+    const firstNl = trimmed.indexOf('\n');
+    if (firstNl > 0) {
+      const head = trimmed.slice(0, firstNl).trim();
+      const tail = trimmed.slice(firstNl + 1).trim();
+      if (isJsonEnvelope(tail)) {
+        prefixLine = head;
+        candidate = tail;
+      } else {
+        return { display: raw, isJson: false };
+      }
+    } else {
+      return { display: raw, isJson: false };
+    }
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(candidate);
+    const pretty = JSON.stringify(parsed, null, 2);
+    const sizeLabel = formatBytes(candidate.length);
+    let compactSummary: string;
+    if (Array.isArray(parsed)) {
+      compactSummary = isZh
+        ? `JSON 数组 · ${parsed.length} 项 · ${sizeLabel}`
+        : `JSON array · ${parsed.length} items · ${sizeLabel}`;
+    } else if (parsed && typeof parsed === 'object') {
+      const keys = Object.keys(parsed as Record<string, unknown>);
+      const keyPreview = keys.slice(0, 4).join(', ');
+      compactSummary = isZh
+        ? `JSON 对象 · ${keys.length} 个字段${keyPreview ? ` (${keyPreview}${keys.length > 4 ? ', …' : ''})` : ''} · ${sizeLabel}`
+        : `JSON object · ${keys.length} keys${keyPreview ? ` (${keyPreview}${keys.length > 4 ? ', …' : ''})` : ''} · ${sizeLabel}`;
+    } else {
+      compactSummary = `JSON · ${sizeLabel}`;
+    }
+
+    const display =
+      pretty.length > maxPrettyChars
+        ? `${pretty.slice(0, maxPrettyChars)}\n… (${isZh ? '已折叠其余内容，完整长度' : 'truncated, full size'} ${sizeLabel})`
+        : pretty;
+    return { display, isJson: true, compactSummary, prefixLine };
+  } catch {
+    return { display: raw, isJson: false };
+  }
+}
+
+export type TraceSummaryTone = 'running' | 'completed' | 'interrupted' | 'warning';
+
+export interface TraceSummaryState {
+  tone: TraceSummaryTone;
+  label: string;
+  stepCountLabel: string;
+  failedCount: number;
+  failedLabel: string | null;
+}
+
+/**
+ * Derive collapsed trace header status & tone so interrupted or failed turns
+ * never display a green "Completed" badge above an interruption banner.
+ */
+export function resolveTraceSummaryState(options: {
+  steps: ReadonlyArray<Pick<ExecutionStepItem, 'status'>>;
+  live?: boolean;
+  interrupted?: boolean;
+  locale: Locale;
+}): TraceSummaryState {
+  const { steps, live = false, interrupted = false, locale } = options;
+  const zh = locale === 'zh-CN';
+  const count = steps.length;
+  const failedCount = steps.filter((step) => step.status === 'error').length;
+  const hasUnfinishedStep = !live && steps.some((step) => step.status === 'running');
+  const allFailed = count > 0 && failedCount === count;
+  const stepCountLabel = zh ? `${count} 步` : count === 1 ? '1 step' : `${count} steps`;
+  const failedLabel = failedCount > 0
+    ? (zh ? `${failedCount} 项未成功` : `${failedCount} failed`)
+    : null;
+
+  if (live) {
+    return {
+      tone: 'running',
+      label: zh ? '执行过程' : 'Running steps',
+      stepCountLabel,
+      failedCount,
+      failedLabel,
+    };
+  }
+  if (interrupted || hasUnfinishedStep) {
+    return {
+      tone: 'interrupted',
+      label: zh ? '已中断' : 'Interrupted',
+      stepCountLabel,
+      failedCount,
+      failedLabel,
+    };
+  }
+  if (allFailed) {
+    return {
+      tone: 'interrupted',
+      label: zh ? '执行失败' : 'Failed',
+      stepCountLabel,
+      failedCount,
+      failedLabel,
+    };
+  }
+  if (failedCount > 0) {
+    return {
+      tone: 'warning',
+      label: zh ? '已完成' : 'Completed',
+      stepCountLabel,
+      failedCount,
+      failedLabel,
+    };
+  }
+  return {
+    tone: 'completed',
+    label: zh ? '已完成' : 'Completed',
+    stepCountLabel,
+    failedCount,
+    failedLabel,
+  };
 }

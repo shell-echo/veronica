@@ -29,7 +29,13 @@ import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 import { IsolatedPreview } from './IsolatedPreview';
 import { PreviewHost } from '@/components/preview/PreviewHost';
 import { TaskShareDialog } from '@/components/share/TaskShareDialog';
-import { resolvePreviewDescriptor } from '@/lib/preview/api';
+import {
+  getCachedPreviewDescriptor,
+  invalidatePreviewDescriptorCache,
+  isSamePreviewContent,
+  resolvePreviewDescriptor,
+  setCachedPreviewDescriptor,
+} from '@/lib/preview/api';
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { closedDocument } from '@/lib/workspace/closedPreview';
 import { apiJson, safeAbort } from '@/lib/studioApi';
@@ -219,28 +225,48 @@ function SnippetsPanel({
   );
 }
 
-function DeliveryPreview({ session, tenantId, file, csrfToken }: { session: string; tenantId?: string; file: Delivery; csrfToken?: string }) {
+function DeliveryPreview({
+  session,
+  tenantId,
+  file,
+  csrfToken,
+  leadingSlot,
+}: {
+  session: string;
+  tenantId?: string;
+  file: Delivery;
+  csrfToken?: string;
+  leadingSlot?: React.ReactNode;
+}) {
   const zh = useI18n().locale === 'zh-CN';
-  const [descriptor, setDescriptor] = useState<PreviewDescriptor | null>(null);
+  const source = useMemo(
+    () => ({ kind: 'delivery_revision' as const, session_id: session, revision_id: file.revision_id }),
+    [session, file.revision_id],
+  );
+  const [descriptor, setDescriptor] = useState<PreviewDescriptor | null>(() => getCachedPreviewDescriptor(source));
   const [deniedError, setDeniedError] = useState<string | null>(null);
   const [page, setPage] = useState<{ content: string; interactive_permitted?: boolean; truncated: boolean; kind: string } | null>();
   useEffect(() => {
     const controller = new AbortController();
-    setDescriptor(null);
+    const cached = getCachedPreviewDescriptor(source);
+    setDescriptor(cached);
     setDeniedError(null);
     setPage(undefined);
 
     void resolvePreviewDescriptor(
-      { kind: 'delivery_revision', session_id: session, revision_id: file.revision_id },
+      source,
       { csrfToken, signal: controller.signal },
     ).then(async (unifiedRes) => {
       if (controller.signal.aborted) return;
       if (unifiedRes.ok) {
-        setDescriptor(unifiedRes.descriptor);
+        // Keep existing cached descriptor reference when content/policy/version is unchanged to prevent iframe remount
+        setDescriptor((prev) => (isSamePreviewContent(prev, unifiedRes.descriptor) ? prev : unifiedRes.descriptor));
         return;
       }
+      invalidatePreviewDescriptorCache(source);
       // P1-02 / NEW-P1-07: Only fall back when unified preview endpoint is explicitly unimplemented (501); never bypass 404/auth/policy/server errors
       if (unifiedRes.status !== 501) {
+        setDescriptor(null);
         setDeniedError(unifiedRes.error || `preview-denied-${unifiedRes.status}`);
         return;
       }
@@ -266,15 +292,8 @@ function DeliveryPreview({ session, tenantId, file, csrfToken }: { session: stri
     });
 
     return () => safeAbort(controller);
-  }, [session, file.revision_id, file.representation, csrfToken]);
+  }, [source, session, file.revision_id, file.representation, csrfToken]);
 
-  if (deniedError) {
-    return (
-      <p role="alert" className="p-2 text-xs text-destructive">
-        {zh ? `预览被策略拒绝：${deniedError}` : `Preview denied: ${deniedError}`}
-      </p>
-    );
-  }
   if (descriptor) {
     return (
       <PreviewHost
@@ -282,19 +301,71 @@ function DeliveryPreview({ session, tenantId, file, csrfToken }: { session: stri
         csrfToken={csrfToken}
         tenantId={tenantId}
         sessionId={session}
-        onDescriptorUpdated={setDescriptor}
+        onDescriptorUpdated={(nextDesc) => {
+          setCachedPreviewDescriptor(source, nextDesc);
+          setDescriptor(nextDesc);
+        }}
+        leadingSlot={leadingSlot}
         borderless
         embedded
         className="min-h-[260px]"
       />
     );
   }
-  if (page === undefined) return <p role="status">{zh ? '加载预览中…' : 'Loading preview…'}</p>;
-  if (!page) return <p role="alert">{zh ? '预览不可用，请刷新交付目录。' : 'Preview unavailable. Refresh the catalog.'}</p>;
-  if (page.kind !== 'text') return <p>{zh ? '此格式仅支持完整下载。' : 'Download this format to view it.'}</p>;
+  const fallbackBar = leadingSlot ? (
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-2.5 py-1">
+      <div className="flex min-w-0 items-center gap-1.5">
+        {leadingSlot}
+        <span className="truncate text-xs font-medium text-foreground" title={file.filename}>
+          {file.filename}
+        </span>
+      </div>
+      <Button asChild variant="secondary" size="xs" className="h-6 gap-1 px-2 text-[11px]">
+        <a href={deliveryPath(session, file.revision_id, 'content')} download={file.filename}>
+          <Download className="size-3" />
+          <span>{zh ? '下载' : 'Download'}</span>
+        </a>
+      </Button>
+    </div>
+  ) : null;
+  if (deniedError) {
+    return (
+      <>
+        {fallbackBar}
+        <p role="alert" className="p-2 text-xs text-destructive">
+          {zh ? `预览被策略拒绝：${deniedError}` : `Preview denied: ${deniedError}`}
+        </p>
+      </>
+    );
+  }
+  if (page === undefined) {
+    return (
+      <>
+        {fallbackBar}
+        <p role="status" className="p-3 text-xs text-muted-foreground">{zh ? '加载预览中…' : 'Loading preview…'}</p>
+      </>
+    );
+  }
+  if (!page) {
+    return (
+      <>
+        {fallbackBar}
+        <p role="alert" className="p-3 text-xs text-muted-foreground">{zh ? '预览不可用，请刷新交付目录。' : 'Preview unavailable. Refresh the catalog.'}</p>
+      </>
+    );
+  }
+  if (page.kind !== 'text') {
+    return (
+      <>
+        {fallbackBar}
+        <p className="p-3 text-xs text-muted-foreground">{zh ? '此格式仅支持完整下载。' : 'Download this format to view it.'}</p>
+      </>
+    );
+  }
   const html = ['utf8-html', 'utf8-htm', 'utf8-svg'].includes(file.representation);
   return <>
-    {page.truncated && <p className="text-xs">{zh ? '预览已截断，请使用完整下载通道' : 'Preview truncated. Use the full download.'}</p>}
+    {fallbackBar}
+    {page.truncated && <p className="px-3 py-1 text-xs">{zh ? '预览已截断，请使用完整下载通道' : 'Preview truncated. Use the full download.'}</p>}
     {html ? (
       <IsolatedPreview
         html={page.content}
@@ -574,59 +645,63 @@ export function ArtifactsPanel({
     ? orderedEntries[activeEntryIdx + 1]
     : null;
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        {showKindToggle ? (
-          <div className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border/70 bg-muted/45 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setViewKind('files');
-                if (snippetSelected) snippets.onSelect('');
-              }}
-              className={cn(
-                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-                !showSnippets
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {zh ? `产物文件 (${files.length})` : `Files (${files.length})`}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewKind('snippets');
-                snippets.onSelect(snippets.artifacts[0]?.id ?? '');
-              }}
-              className={cn(
-                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-                showSnippets
-                  ? 'bg-background text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {zh ? `代码片段 (${snippets.artifacts.length})` : `Snippets (${snippets.artifacts.length})`}
-            </button>
-          </div>
-        ) : (
-          <div />
-        )}
+  const isPreviewingDelivery = Boolean(!showSnippets && activeFile && activeFile.status === 'available');
 
-        {files.some((f) => f.status === 'available') && (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-6 gap-1 px-2 text-[11px]"
-            onClick={() => setShareOpen(true)}
-          >
-            <Share2 className="size-3" />
-            <span>{zh ? '对外分享' : 'Share'}</span>
-          </Button>
-        )}
-      </div>
+  return (
+    <div className={cn('flex min-h-0 flex-1 flex-col', isPreviewingDelivery ? 'gap-0' : 'gap-2.5')}>
+      {!isPreviewingDelivery && (
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          {showKindToggle ? (
+            <div className="inline-flex w-fit shrink-0 items-center rounded-lg border border-border/70 bg-muted/45 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewKind('files');
+                  if (snippetSelected) snippets.onSelect('');
+                }}
+                className={cn(
+                  'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                  !showSnippets
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {zh ? `产物文件 (${files.length})` : `Files (${files.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewKind('snippets');
+                  snippets.onSelect(snippets.artifacts[0]?.id ?? '');
+                }}
+                className={cn(
+                  'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                  showSnippets
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {zh ? `代码片段 (${snippets.artifacts.length})` : `Snippets (${snippets.artifacts.length})`}
+              </button>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {files.some((f) => f.status === 'available') && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-6 gap-1 px-2 text-[11px]"
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 className="size-3" />
+              <span>{zh ? '对外分享' : 'Share'}</span>
+            </Button>
+          )}
+        </div>
+      )}
 
       <TaskShareDialog
         open={shareOpen}
@@ -639,93 +714,78 @@ export function ArtifactsPanel({
       {showSnippets ? (
         <SnippetsPanel {...snippets} />
       ) : activeFile && activeFile.status === 'available' ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-          <div className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-2 py-1.5">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                onClick={() => snippets.onSelect('')}
-              >
-                <ArrowLeft className="size-3" />
-                <span>{zh ? '列表' : 'List'}</span>
-              </Button>
-              <span className="h-3.5 w-px bg-border/80" />
-              {activeEntry && (
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                  #{activeEntry.orderIndex}
-                </span>
-              )}
-              <span className="truncate text-xs font-medium text-foreground" title={activeFile.filename}>
-                {activeFile.filename}
-              </span>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              {orderedEntries.length > 1 && (
-                <div className="flex items-center">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-6 text-muted-foreground hover:text-foreground"
-                    disabled={!prevEntry}
-                    title={zh ? '上一个产物' : 'Previous output'}
-                    onClick={() => prevEntry && snippets.onSelect(prevEntry.file.revision_id)}
-                  >
-                    <ChevronLeft className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-6 text-muted-foreground hover:text-foreground"
-                    disabled={!nextEntry}
-                    title={zh ? '下一个产物' : 'Next output'}
-                    onClick={() => nextEntry && snippets.onSelect(nextEntry.file.revision_id)}
-                  >
-                    <ChevronRight className="size-3.5" />
-                  </Button>
-                </div>
-              )}
-              {activeEntry?.group.anchorKey && onLocateMessage && (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/70 bg-card/50">
+          <DeliveryPreview
+            key={activeFile.delivery_id}
+            session={session}
+            tenantId={tenantId}
+            file={activeFile}
+            csrfToken={csrfToken}
+            leadingSlot={
+              <div className="flex shrink-0 items-center gap-0.5">
                 <Button
                   type="button"
                   variant="ghost"
                   size="xs"
                   className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                  title={zh ? '定位到对应消息' : 'Locate originating message'}
-                  onClick={() => onLocateMessage(activeEntry.group.anchorKey!)}
+                  title={zh ? '返回产物列表' : 'Back to outputs list'}
+                  onClick={() => snippets.onSelect('')}
                 >
-                  <CornerUpLeft className="size-3" />
-                  <span className="hidden sm:inline">{zh ? '定位消息' : 'Message'}</span>
+                  <ArrowLeft className="size-3" />
+                  <span className="hidden sm:inline">{zh ? '列表' : 'List'}</span>
                 </Button>
-              )}
-              <Button
-                asChild
-                variant="secondary"
-                size="xs"
-                className="h-6 gap-1 px-2 text-[11px]"
-              >
-                <a href={deliveryPath(session, activeFile.revision_id, 'content')} download={activeFile.filename}>
-                  <Download className="size-3" />
-                  <span>{zh ? '下载' : 'Download'}</span>
-                </a>
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/70 bg-card/50">
-            <DeliveryPreview
-              key={activeFile.delivery_id}
-              session={session}
-              tenantId={tenantId}
-              file={activeFile}
-              csrfToken={csrfToken}
-            />
-          </div>
+                {orderedEntries.length > 1 && (
+                  <div className="flex items-center">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-6 text-muted-foreground hover:text-foreground"
+                      disabled={!prevEntry}
+                      title={zh ? '上一个产物' : 'Previous output'}
+                      onClick={() => prevEntry && snippets.onSelect(prevEntry.file.revision_id)}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-6 text-muted-foreground hover:text-foreground"
+                      disabled={!nextEntry}
+                      title={zh ? '下一个产物' : 'Next output'}
+                      onClick={() => nextEntry && snippets.onSelect(nextEntry.file.revision_id)}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </Button>
+                  </div>
+                )}
+                {activeEntry?.group.anchorKey && onLocateMessage && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-6 text-muted-foreground hover:text-foreground"
+                    title={zh ? '定位到对应消息' : 'Locate originating message'}
+                    onClick={() => onLocateMessage(activeEntry.group.anchorKey!)}
+                  >
+                    <CornerUpLeft className="size-3" />
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-6 text-muted-foreground hover:text-foreground"
+                  title={zh ? '对外分享' : 'Share'}
+                  onClick={() => setShareOpen(true)}
+                >
+                  <Share2 className="size-3" />
+                </Button>
+                <span className="mx-0.5 h-3.5 w-px bg-border/80" />
+              </div>
+            }
+          />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">

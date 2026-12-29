@@ -245,7 +245,7 @@ export function usePreviewDraft({
           );
           return;
         }
-        setSaveError(res.error);
+        toast.error(res.error);
         return;
       }
       pendingIdemRef.current = null;
@@ -356,21 +356,21 @@ export function usePreviewDraft({
     if (saveAsMode === 'save_as_copy') {
       if (saveAsTargetKind === 'sandbox_file') {
         if (!effectiveSessionId) {
-          setSaveError(zh ? '当前来源未绑定有效会话，无法另存到沙箱工作区。' : 'No active session bound for sandbox Save-As.');
+          toast.error(zh ? '当前来源未绑定有效会话，无法另存到沙箱工作区。' : 'No active session bound for sandbox Save-As.');
           return;
         }
         if (!saveAsPath.trim()) {
-          setSaveError(zh ? '请输入目标路径。' : 'Target path is required.');
+          toast.error(zh ? '请输入目标路径。' : 'Target path is required.');
           return;
         }
         targetSource = { kind: 'sandbox_file', session_id: effectiveSessionId, path: saveAsPath.trim() };
       } else if (saveAsTargetKind === 'object_storage') {
         if (!effectiveTenantId) {
-          setSaveError(zh ? '缺少受权租户上下文，无法另存到外部对象存储。' : 'Missing authenticated tenant context for external Save-As.');
+          toast.error(zh ? '缺少受权租户上下文，无法另存到外部对象存储。' : 'Missing authenticated tenant context for external Save-As.');
           return;
         }
         if (!saveAsConnId.trim() || !saveAsPath.trim()) {
-          setSaveError(zh ? '请填写目标连接 ID 与对象键。' : 'Connection ID and object key are required.');
+          toast.error(zh ? '请填写目标连接 ID 与对象键。' : 'Connection ID and object key are required.');
           return;
         }
         targetSource = {
@@ -381,11 +381,11 @@ export function usePreviewDraft({
         };
       } else {
         if (!effectiveTenantId) {
-          setSaveError(zh ? '缺少受权租户上下文，无法另存到外部云文件系统。' : 'Missing authenticated tenant context for external Save-As.');
+          toast.error(zh ? '缺少受权租户上下文，无法另存到外部云文件系统。' : 'Missing authenticated tenant context for external Save-As.');
           return;
         }
         if (!saveAsConnId.trim() || !saveAsPath.trim()) {
-          setSaveError(zh ? '请填写目标连接 ID 与相对路径。' : 'Connection ID and relative path are required.');
+          toast.error(zh ? '请填写目标连接 ID 与相对路径。' : 'Connection ID and relative path are required.');
           return;
         }
         targetSource = {
@@ -419,7 +419,7 @@ export function usePreviewDraft({
         return;
       }
       if (!res.ok) {
-        setSaveError(res.error);
+        toast.error(res.error);
         return;
       }
       setSaveAsOpen(false);

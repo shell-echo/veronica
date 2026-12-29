@@ -670,13 +670,14 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
         self.assertIn('stdlib', r2['plan']['revision_reason'])
         self.assertEqual(len(r2['plan']['revisions']), 1)
 
-    def test_runtime_date_context_and_full_default_capability(self) -> None:
+    def test_runtime_date_context_and_minimal_coding_with_dynamic_office(self) -> None:
         from veronica.adapters.sandbox_boundary import UnconfiguredSandboxAdapter
 
         class _CapSandbox(UnconfiguredSandboxAdapter):
             def __init__(self, caps):
                 self._caps = caps
                 self.created_caps = []
+                self.python_caps = []
             def provider_name(self): return 'stub'
             def is_configured(self): return True
             def list_capabilities(self): return list(self._caps)
@@ -685,7 +686,10 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                 return {'id': ws_id, 'slots': []}
             def inspect_workspace(self, ws_id): return {'id': ws_id, 'slots': []}
             def exec_in_workspace(self, ws_id, cmd, **kw):
-                return {'workspace_id': ws_id, 'capability': kw.get('capability') or 'full', 'result': {'exit_code': 0, 'stdout': 'ok', 'stderr': ''}}
+                return {'workspace_id': ws_id, 'capability': kw.get('capability') or 'coding', 'result': {'exit_code': 0, 'stdout': 'ok', 'stderr': ''}}
+            def execute_workspace_python(self, ws_id, code, **kw):
+                self.python_caps.append(kw.get('capability'))
+                return {'stdout': 'ok', 'stderr': '', 'result': 'ok', 'error': None, 'timed_out': False}
 
         class _CaptureLlm:
             def __init__(self):
@@ -699,7 +703,11 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                 )
 
         with tempfile.TemporaryDirectory() as tmp:
-            sb = _CapSandbox([{'id': 'coding'}, {'id': 'full', 'enabled': True}])
+            sb = _CapSandbox([
+                {'id': 'coding', 'enabled': True},
+                {'id': 'office', 'enabled': True},
+                {'id': 'full', 'enabled': True},
+            ])
             llm = _CaptureLlm()
             rt = MultiTenantPlatformRuntime(Path(tmp), llm_provider=llm, sandbox_provider=sb)
             self.addCleanup(rt.close)
@@ -710,12 +718,20 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
             rt.create_agent_session('acme', 'alice', 'acme', {
                 'session_id': 'sess-tz', 'grant_id': 'g-tz', 'system_prompt': 'Base prompt.',
             })
+            # Minimal startup: workspace always starts with lightweight `coding` only.
             rt.ensure_session_sandbox('acme', 'alice', 'acme', 'sess-tz', {})
-            self.assertEqual(sb.created_caps, [['full']])
+            self.assertEqual(sb.created_caps, [['coding']])
+            self.assertEqual(rt._preferred_exec_capability('acme', 'sess-tz'), 'coding')
+            self.assertEqual(rt._preferred_office_capability('acme', 'sess-tz'), 'office')
+
+            # Dynamic capability targeting via sandbox_python(capability='office').
+            rt.exec_session_sandbox_python('acme', 'alice', 'acme', 'sess-tz', code='print(1)', capability='office')
+            self.assertEqual(sb.python_caps, ['office'])
 
             rt.execute_agent_session_turn('acme', 'alice', 'acme', 'sess-tz', {
                 'work_order_id': 'wo-tz', 'model': 'gpt-4o-mini',
                 'message': 'What date is today?', 'client_timezone': 'Asia/Shanghai',
+                'enable_sandbox_tools': True,
             })
             self.assertIsNotNone(llm.last_req)
             sys_msg = llm.last_req.messages[0]
@@ -723,6 +739,8 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
             self.assertIn('Base prompt.', sys_msg.content)
             self.assertIn('Runtime Clock Context', sys_msg.content)
             self.assertIn('Asia/Shanghai', sys_msg.content)
+            self.assertIn('office', sys_msg.content)
+            self.assertIn('pdftoppm', sys_msg.content)
 
     def test_mock_sandbox_transactional_chunked_write_semantics(self) -> None:
         """Verify transactional BEGIN/WRITE/COMMIT create_only and CAS semantics against mock server."""
@@ -773,6 +791,165 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
         )
         self.assertEqual(res2['bytes_written'], len(b'v2-updated'))
         self.assertEqual(sandbox_srv.files['ws-tx']['/mnt/user-data/uploads/tx.txt'], b'v2-updated')
+
+    def test_office_capability_default_cap_isolation_entitlement_and_python_context_404_recovery(self) -> None:
+        """Verify P0-1 default-cap non-poisoning, P0-2 Python context 404 recovery, P0-3 document_render gate, P1-1 .venv isolation."""
+        from veronica.adapters.sandbox_boundary import UnconfiguredSandboxAdapter
+
+        # 1. ShellEchoSandboxAdapter: office/browser never poison default cap, destroy cleans cache,
+        #    and stale Python context 404 recreates context cleanly without surfacing workspace 404.
+        adapter = ShellEchoSandboxAdapter('http://127.0.0.1:18081')
+        adapter.set_workspace_default_capability('ws-1', 'coding')
+        adapter.set_workspace_default_capability('ws-1', 'office')
+        adapter.set_workspace_default_capability('ws-1', 'browser')
+        self.assertEqual(adapter._default_exec_cap('ws-1'), 'coding')
+
+        req_log = []
+        def _fake_request(method: str, path: str, **kw):
+            req_log.append((method, path, kw.get('body')))
+            if method == 'GET' and path.endswith('/code/contexts'):
+                return ([{'context_id': 'ctx-stale', 'language': 'python', 'capability': 'office'}], {})
+            if method == 'POST' and '/code/contexts/ctx-stale/execute' in path:
+                raise SandboxBoundaryError(404, 'sandbox-not-found', 'context expired')
+            if method == 'POST' and path.endswith('/code/contexts'):
+                return ({'context_id': 'ctx-fresh'}, {})
+            if method == 'POST' and '/code/contexts/ctx-fresh/execute' in path:
+                return ({'stdout': 'ok-fresh', 'stderr': '', 'result': 'ok', 'error': None, 'timed_out': False}, {})
+            if method == 'DELETE' and '/composable/workspaces/' in path:
+                return ({'deleted': True}, {})
+            raise AssertionError(f'unexpected request: {method} {path}')
+
+        adapter._request = _fake_request  # type: ignore[method-assign]
+        py_res = adapter.execute_workspace_python('ws-1', 'print(1)', capability='office')
+        self.assertEqual(py_res['stdout'], 'ok-fresh')
+        self.assertEqual(adapter._default_exec_cap('ws-1'), 'coding')
+        adapter.destroy_workspace('ws-1')
+        self.assertNotIn('ws-1', adapter._workspace_default_caps)
+
+        # 2. Runtime entitlement enforcement (`document_render`) + P1-1 cross-distro .venv isolation + neutral slots view
+        class _InspectCapSandbox(UnconfiguredSandboxAdapter):
+            def __init__(self):
+                self.py_calls = []
+                self.exec_calls = []
+                self.default_cap_writes = []
+            def provider_name(self): return 'stub'
+            def is_configured(self): return True
+            def list_capabilities(self):
+                return [{'id': 'coding', 'enabled': True}, {'id': 'office', 'enabled': True}]
+            def set_workspace_default_capability(self, ws_id, cap):
+                self.default_cap_writes.append((ws_id, cap))
+            def create_workspace(self, ws_id, caps, **kw):
+                return {'id': ws_id, 'slots': [{'capability': c} for c in caps]}
+            def inspect_workspace(self, ws_id):
+                return {'id': ws_id, 'slots': [{'capability': 'coding'}, {'capability': 'office'}]}
+            def ensure_capability(self, ws_id, cap, **kw):
+                return {'capability': cap, 'reused': False}
+            def exec_in_workspace(self, ws_id, cmd, **kw):
+                self.exec_calls.append((kw.get('capability'), cmd))
+                return {'workspace_id': ws_id, 'capability': kw.get('capability') or 'coding', 'result': {'exit_code': 0, 'stdout': 'ok', 'stderr': ''}}
+            def execute_workspace_python(self, ws_id, code, **kw):
+                self.py_calls.append((kw.get('capability'), code))
+                return {'stdout': 'ok', 'stderr': '', 'result': 'ok', 'error': None, 'timed_out': False}
+
+        from veronica.adapters.rbac_boundary import StaticPlatformAdminPolicy
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sb = _InspectCapSandbox()
+            rt = MultiTenantPlatformRuntime(
+                Path(tmp),
+                sandbox_provider=sb,
+                platform_admin_policy=StaticPlatformAdminPolicy({'plat-admin': ['platform_admin']}),
+                enforce_capability_entitlements=True,
+            )
+            self.addCleanup(rt.close)
+            rt.platform_put_tenant_capability_entitlement('plat-admin', 'acme', {
+                'expected_version': 0,
+                'sandbox_enabled': True,
+                'allowed_sandbox_profiles': ['workspace', 'exec', 'files', 'code_interpreter'],
+                'allowed_module_ids': [],
+                'allowed_skill_packages': [],
+                'reason': 'no document_render test',
+            })
+            rt.issue_agent_grant('acme', 'alice', 'acme', {
+                'grant_id': 'g-ent', 'principal_id': 'alice',
+                'allowed_models': ['gpt-4o-mini'], 'budget_token_limit': 10000, 'max_tokens_per_call': 256,
+            })
+            rt.create_agent_session('acme', 'alice', 'acme', {
+                'session_id': 'sess-ent', 'grant_id': 'g-ent',
+            })
+            # Without `document_render`, every office entry point MUST fail closed
+            with self.assertRaises(PermissionError):
+                rt.ensure_session_sandbox_capability('acme', 'alice', 'acme', 'sess-ent', 'office')
+            with self.assertRaises(PermissionError):
+                rt.exec_session_sandbox('acme', 'alice', 'acme', 'sess-ent', {'command': 'echo hi', 'capability': 'office'})
+            with self.assertRaises(PermissionError):
+                rt.exec_session_sandbox_python('acme', 'alice', 'acme', 'sess-ent', code='print(1)', capability='office')
+            with self.assertRaises(PermissionError):
+                rt.ensure_session_sandbox('acme', 'alice', 'acme', 'sess-ent', {'capabilities': ['coding', 'office']})
+            ctx_no_office = rt._build_turn_runtime_context(
+                'acme', 'alice', 'acme', 'sess-ent', {}, sandbox_enabled=True, planner_enabled=False
+            )
+            self.assertNotIn('capability="office"', ctx_no_office)
+
+            # Grant `document_render` -> office now succeeds, never poisons default cap, and skips Alpine `.venv` preamble
+            rt.platform_put_tenant_capability_entitlement('plat-admin', 'acme', {
+                'expected_version': 1,
+                'sandbox_enabled': True,
+                'allowed_sandbox_profiles': ['workspace', 'exec', 'files', 'code_interpreter', 'document_render'],
+                'allowed_module_ids': [],
+                'allowed_skill_packages': [],
+                'reason': 'enable document_render',
+            })
+            rt.exec_session_sandbox_python('acme', 'alice', 'acme', 'sess-ent', code='print("office")', capability='office')
+            rt.exec_session_sandbox_python('acme', 'alice', 'acme', 'sess-ent', code='print("coding")')
+            self.assertEqual(sb.py_calls[0][0], 'office')
+            self.assertNotIn('/mnt/user-data/.venv', sb.py_calls[0][1])
+            self.assertIn('/mnt/user-data/.venv', sb.py_calls[1][1])
+            self.assertTrue(all(cap == 'coding' for _, cap in sb.default_cap_writes))
+
+            # Neutral view parses `slots` DTO and maps `office` -> `document_render`
+            nv = rt._build_neutral_sandbox_view(
+                'acme', 'sess-ent', attached=True, workspace={'slots': [{'capability': 'coding'}, {'capability': 'office'}]}
+            )
+            self.assertIn('veronica.sandbox.document_render@1.0.0/document-render-v1', nv['enabled_profiles'])
+
+            # End-to-end turn execution of sandbox_exec(capability='office') must succeed via _agent_fenced_exec
+            # without NameError and without injecting Alpine `/mnt/user-data/.venv` onto PATH.
+            class _OfficeExecTurnLlm:
+                def __init__(self):
+                    self.calls = 0
+                def provider_name(self): return 'office-exec-llm'
+                def complete(self, req):
+                    self.calls += 1
+                    if self.calls == 1:
+                        return _build_normalized_response(
+                            content='', finish_reason='tool_calls', model=req.model,
+                            provider_id='office-exec-llm', prompt_tokens=10, completion_tokens=10, total_tokens=20,
+                            tool_calls=(LlmToolCall(
+                                call_id='call_off_1',
+                                name='sandbox_exec',
+                                arguments_json=json.dumps({'command': 'soffice --version', 'capability': 'office'}),
+                            ),),
+                        )
+                    return _build_normalized_response(
+                        content='done', finish_reason='stop', model=req.model,
+                        provider_id='office-exec-llm', prompt_tokens=10, completion_tokens=5, total_tokens=15,
+                    )
+
+            rt._llm_provider = _OfficeExecTurnLlm()
+            rt._agent_runners.clear()
+            sb.exec_calls.clear()
+            turn_res = rt.execute_agent_session_turn('acme', 'alice', 'acme', 'sess-ent', {
+                'work_order_id': 'wo-office-exec',
+                'model': 'gpt-4o-mini',
+                'message': 'check soffice in office slot',
+                'enable_sandbox_tools': True,
+            })
+            self.assertIn('done', json.dumps(turn_res, ensure_ascii=False))
+            office_cmds = [cmd for cap, cmd in sb.exec_calls if cap == 'office']
+            self.assertEqual(len(office_cmds), 1)
+            self.assertIn('soffice --version', office_cmds[0])
+            self.assertNotIn('/mnt/user-data/.venv', office_cmds[0])
 
 
 if __name__ == '__main__':

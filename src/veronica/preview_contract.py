@@ -1491,6 +1491,58 @@ class TenantPreviewPolicy:
         )
 
 
+def build_office_suite_product_preset(
+    *,
+    provider: str = 'collabora_wopi',
+    endpoint_url: Optional[str] = None,
+    public_frame_origin: Optional[str] = None,
+    wopi_host_base_url: Optional[str] = None,
+    logical_secret_id: Optional[str] = None,
+    watermark_mode: str = 'server_rasterized',
+    max_share_ttl_seconds: int = 86400,
+) -> Dict[str, Any]:
+    """Build a governed tenant preview policy preset enabling default Office preview,
+    professional WYSIWYG editing, and controlled tenant/external watermarked sharing.
+
+    `TenantPreviewPolicy.default()` remains strictly fail-closed; this preset is applied
+    explicitly during governed tenant onboarding or local development bootstrap.
+    """
+    safe_mode = watermark_mode if watermark_mode in VALID_WATERMARK_MODES else 'server_rasterized'
+    preset: Dict[str, Any] = {
+        'schema_version': CURRENT_PREVIEW_SCHEMA_VERSION,
+        'allow_external_share': True,
+        'allow_public_link_share': True,
+        'allow_share_download': False,
+        'max_share_ttl_seconds': max(60, min(int(max_share_ttl_seconds), HARD_MAX_SHARE_TTL_SECONDS)),
+        'watermark': {
+            'enabled': True,
+            'apply_to_workspace': False,
+            'apply_to_share': True,
+            'enforced': True,
+            'mode': safe_mode,
+            'include_timestamp': True,
+            'include_viewer_id': True,
+            'include_share_id': True,
+        },
+        'formats': {
+            fmt: {'allow_preview': True, 'allow_edit': True, 'allow_download': True}
+            for fmt in WRITABLE_OFFICE_FORMATS
+        },
+    }
+    if endpoint_url:
+        preset['office_engine'] = {
+            'provider': provider,
+            'endpoint_url': endpoint_url,
+            'public_frame_origin': public_frame_origin,
+            'wopi_host_base_url': wopi_host_base_url,
+            'logical_secret_id': logical_secret_id,
+            'fallback_policy': 'fallback_to_minimal',
+            'allow_office_edit': True,
+            'allow_office_present': True,
+        }
+    return preset
+
+
 # ── Storage Connection Governance Contract ───────────────────────────────────
 
 STORAGE_LIFECYCLE_TRANSITIONS: Mapping[str, FrozenSet[str]] = {

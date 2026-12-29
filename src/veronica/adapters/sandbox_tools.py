@@ -9,15 +9,17 @@ BP03 grant/budget, RBAC, HITL, and audit-claim governance loop.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import time
 import urllib.parse
+import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from veronica.adapters.sandbox_file_ops import prepare_request
 from veronica.adapters.tool_result_store import ToolResultRef, ToolResultStore
-from veronica.adapters.llm_provider_boundary import LlmToolDefinition
+from veronica.adapters.llm_provider_boundary import DEFAULT_TOOL_ARGS_MAX_BYTES, LlmToolDefinition
 from veronica.sandbox_contract import normalize_bounded_exec_output
 from veronica.tool_execution_guard import (
     build_sandbox_constraint_guidance,
@@ -98,6 +100,84 @@ _ADAPTIVE_REPLAN_HINT = (
     'or mark obsolete steps as skipped/blocked).'
 )
 _MAX_PLAN_STEPS = 20
+_WRITE_CHUNK_JSON_TARGET_BYTES = 12 * 1024
+
+
+def _split_write_content_for_slices(
+    args: Dict[str, Any],
+    *,
+    max_chunk_json_bytes: int = _WRITE_CHUNK_JSON_TARGET_BYTES,
+) -> List[str]:
+    """Validate and split a large sandbox_write_file payload (<= 256 KiB) into <=12 KiB JSON slices."""
+    if not isinstance(args.get('content'), str):
+        raise ValueError('sandbox-file-invalid-write')
+    # Reuse prepare_request's exact field, version, and path validation on empty content first.
+    prepare_request('sandbox_write_file', dict(args, content=''))
+    raw_total = json.dumps(args, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+    if len(raw_total) > DEFAULT_TOOL_ARGS_MAX_BYTES:
+        raise ValueError('sandbox-file-slice-too-large')
+    content = args['content']
+    chunks: List[str] = []
+    pos = 0
+    total_len = len(content)
+    while pos < total_len:
+        base_template = (
+            dict(args, content='')
+            if not chunks
+            else {'path': args['path'], 'content': '', 'append': True, 'expected_sha256': '0' * 64}
+        )
+        base_overhead = len(
+            json.dumps(base_template, ensure_ascii=False, separators=(',', ':'), sort_keys=True).encode('utf-8')
+        )
+        budget = max_chunk_json_bytes - base_overhead
+        if budget < 64:
+            raise ValueError('sandbox-file-slice-too-large')
+        lo = pos + 1
+        hi = min(total_len, pos + budget)
+        best = lo
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            encoded_slice = json.dumps(content[pos:mid], ensure_ascii=False).encode('utf-8')
+            if len(encoded_slice) - 2 <= budget:
+                best = mid
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        chunks.append(content[pos:best])
+        pos = best
+    return chunks or ['']
+
+
+def _execute_chunked_write_file(
+    args: Dict[str, Any],
+    file_op_fn: Callable[..., Dict[str, Any]],
+    tool_call_id: str,
+) -> Dict[str, Any]:
+    """Execute a >16 KiB (<=256 KiB) sandbox_write_file via bounded write + chained append slices."""
+    chunks = _split_write_content_for_slices(args)
+    base_call_id = tool_call_id or f'auto-write-{uuid.uuid4().hex}'
+    first_req = prepare_request('sandbox_write_file', dict(args, content=chunks[0]))
+    res = file_op_fn(req=first_req, call_id=base_call_id)
+    if not isinstance(res, dict) or not res.get('ok'):
+        return res
+    for idx in range(1, len(chunks)):
+        next_sha = res.get('sha256')
+        if not isinstance(next_sha, str) or not next_sha:
+            raise ValueError('sandbox-file-outcome-unknown')
+        next_req = prepare_request(
+            'sandbox_write_file',
+            {
+                'path': args['path'],
+                'content': chunks[idx],
+                'append': True,
+                'expected_sha256': next_sha,
+            },
+        )
+        chunk_call_id = hashlib.sha256(f'{base_call_id}:chunk:{idx}'.encode('utf-8')).hexdigest()[:48]
+        res = file_op_fn(req=next_req, call_id=chunk_call_id)
+        if not isinstance(res, dict) or not res.get('ok'):
+            return res
+    return res
 
 
 def _schema_json(obj: Dict[str, Any]) -> str:
@@ -131,7 +211,11 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
                     'command': {'type': 'string', 'description': 'Shell command to run (<= 32 KiB).'},
                     'capability': {
                         'type': 'string',
-                        'description': 'Optional capability slot to target (default: coding).',
+                        'description': (
+                            'Optional capability slot to target (defaults to the lightweight "coding" slot; '
+                            'pass "office" for headless LibreOffice/pdftoppm/CJK fonts/python-pptx/openpyxl/matplotlib/pandas, '
+                            'or "full" for Chromium/X11 desktop). Target exec slots attach dynamically on demand and share /mnt/user-data.'
+                        ),
                     },
                     'cwd': {'type': 'string', 'description': 'Optional working directory inside container.'},
                     'timeout_seconds': {
@@ -147,12 +231,21 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
             name='sandbox_python',
             description=(
                 'Run Python code in the session persistent stateful code interpreter inside the sandbox. '
-                'Variables and imports persist across calls in the same session.'
+                'Variables and imports persist across calls in the same session and capability slot. '
+                'Defaults to lightweight "coding"; pass capability="office" for Office/charting libraries '
+                '(python-pptx, openpyxl, python-docx, matplotlib, pandas, numpy, Pillow, pypdf) without pip install.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
                     'code': {'type': 'string', 'description': 'Python source code to execute.'},
+                    'capability': {
+                        'type': 'string',
+                        'description': (
+                            'Optional exec capability slot (default: "coding"; pass "office" for pre-installed '
+                            'Office/charting libraries and LibreOffice/pdftoppm, or "full" for Chromium/X11).'
+                        ),
+                    },
                     'timeout_seconds': {
                         'type': 'integer',
                         'description': 'Timeout in seconds (1..300, default 30).',
@@ -223,8 +316,8 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
             name='sandbox_write_file',
             description=(
                 'Overwrite by default. Append requires expected_sha256 or expected_size from the previous result. '
-                'Target 8–16 KiB UTF-8 per serialized JSON call (16 KiB max). Prefer a short sandbox_python '
-                'generator for complex HTML, PPTX or XLSX.'
+                'Supports up to 256 KiB UTF-8 per serialized JSON call (large writes are transparently chunked safely '
+                'on the server). Prefer sandbox_python for programmatic XLSX, PDF, or chart generation.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
@@ -245,14 +338,17 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         LlmToolDefinition(
             name='sandbox_ensure_capability',
             description=(
-                'Hot-attach a composable capability slot to the session sandbox (prefer "full" for '
-                'interactive browser/desktop + command work; standalone "browser"/"desktop" slots do not '
-                'accept shell exec).'
+                'Hot-attach a composable capability slot to the session sandbox on demand (all slots share /mnt/user-data). '
+                'Use "office" for headless LibreOffice (soffice), Poppler (pdftoppm/pdfinfo), CJK fonts, and Python Office/chart libraries; '
+                'use "full" for visible Chromium browser + X11 desktop + shell exec; standalone "browser"/"desktop" slots do not accept shell exec.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
-                    'capability': {'type': 'string', 'description': 'Capability slot ID (e.g. full, browser, desktop).'},
+                    'capability': {
+                        'type': 'string',
+                        'description': 'Capability slot ID (e.g. office, full, browser, desktop, vscode, jupyter).',
+                    },
                     'access_mode': {
                         'type': 'string',
                         'enum': ['view', 'control'],
@@ -689,27 +785,56 @@ def build_autonomous_tool_dispatcher(
         return res
 
     def _capture_command(result: dict, truncated: bool) -> dict:
-        if any(_verification_response(result.get(key)) for key in ('stdout', 'stderr', 'result')):
+        stdout_val = result.get('stdout')
+        stderr_val = result.get('stderr')
+        res_val = result.get('result')
+        stdout_hit = _verification_response(stdout_val)
+        res_hit = _verification_response(res_val)
+        stderr_hit = _verification_response(stderr_val)
+        if stdout_hit or res_hit:
             # Never replay a verification redirect, cookies or challenge parameters to the model.
             return {'ok': False, 'error': 'SOURCE_VERIFICATION_REQUIRED',
-                    'guidance': 'The source requires verification. Stop requests. Ask for user-provided data '
+                    'guidance': 'The source requires verification. Stop requests to that source. Ask for user-provided data '
                                 'or permission to use another source. No live browser page was confirmed.'}
+        if stderr_hit:
+            # Multi-source shell commands (e.g. querying 3 APIs) may emit one Location: challenge header
+            # on stderr while stdout already holds valid data from other sources. Scrub stderr instead
+            # of killing the entire turn; still fail closed when stdout is empty/tiny.
+            stdout_str = str(stdout_val or '').strip()
+            if len(stdout_str) < 200:
+                return {'ok': False, 'error': 'SOURCE_VERIFICATION_REQUIRED',
+                        'guidance': 'The source requires verification. Stop requests to that source. Ask for user-provided data '
+                                    'or permission to use another source. No live browser page was confirmed.'}
+            result = dict(
+                result,
+                stderr='[redacted verification redirect from one source; rely only on verified stdout sources]',
+                partial_source_verification_warning=True,
+                guidance='One request in this multi-source command hit a verification redirect and was redacted from stderr. '
+                         'Do NOT retry that blocked URL/source; continue using the verified data in stdout.',
+            )
         if 'result' in result:
             result['result'] = str(result['result'])
         return _attach_replan_hint(results.capture(result, source_truncated=truncated))
+
+    def _diagnose_unavailable_slot(capability: Optional[str], exc: SandboxBoundaryError) -> None:
+        if capability not in ('full', 'office') or exc.status_code not in (400, 404) or 'list_capabilities' not in sandbox_ops:
+            return
+        if capability == 'full' and exc.status_code != 400:
+            return
+        try:
+            caps = sandbox_ops['list_capabilities']()
+        except SandboxBoundaryError:
+            return
+        if not any(c.get('id') == capability and c.get('enabled') is not False for c in caps):
+            code = 'sandbox-full-capability-unavailable' if capability == 'full' else 'sandbox-office-capability-unavailable'
+            raise SandboxBoundaryError(400, code) from exc
 
     def _ensure_slot(capability: str, **kwargs: Any) -> dict:
         try:
             return sandbox_ops['ensure_capability'](capability=capability, **kwargs)
         except SandboxBoundaryError as exc:
-            # Only diagnose a rejected full slot. Never retry execution on another slot.
-            if capability == 'full' and exc.status_code == 400 and 'list_capabilities' in sandbox_ops:
-                try:
-                    caps = sandbox_ops['list_capabilities']()
-                except SandboxBoundaryError:
-                    raise exc
-                if not any(c.get('id') == 'full' and c.get('enabled') is not False for c in caps):
-                    raise SandboxBoundaryError(400, 'sandbox-full-capability-unavailable') from exc
+            # Only diagnose a rejected optional slot. Never retry execution on another slot.
+            _diagnose_unavailable_slot(capability, exc)
             raise
 
     def _execute_browser_tool(tool_name: str, args: dict, ops: Dict[str, Callable[..., Any]]) -> dict:
@@ -957,15 +1082,25 @@ def build_autonomous_tool_dispatcher(
                             'constraint': c_class,
                             'guidance': build_sandbox_constraint_guidance(c_class, matched_tool),
                         })
-                    cap = validate_sandbox_capability(args['capability']) if args.get('capability') else 'coding'
+                    default_cap_fn = sandbox_ops.get('default_capability')
+                    default_cap = (
+                        validate_sandbox_capability(str(default_cap_fn()))
+                        if callable(default_cap_fn)
+                        else 'coding'
+                    )
+                    cap = validate_sandbox_capability(args['capability']) if args.get('capability') else default_cap
                     cwd = args.get('cwd')
                     timeout_sec = args.get('timeout_seconds', 30)
-                    res = sandbox_ops['exec'](
-                        command=cmd,
-                        capability=cap,
-                        cwd=cwd,
-                        timeout_seconds=timeout_sec,
-                    )
+                    try:
+                        res = sandbox_ops['exec'](
+                            command=cmd,
+                            capability=cap,
+                            cwd=cwd,
+                            timeout_seconds=timeout_sec,
+                        )
+                    except SandboxBoundaryError as exc:
+                        _diagnose_unavailable_slot(cap, exc)
+                        raise
                     inner = res.get('exec') if isinstance(res, dict) else None
                     r = inner.get('result') if isinstance(inner, dict) else None
                     normalized = normalize_bounded_exec_output(
@@ -1004,8 +1139,16 @@ def build_autonomous_tool_dispatcher(
                     code = args.get('code')
                     if not isinstance(code, str) or not code.strip():
                         return _attach_replan_hint({'ok': False, 'error': 'sandbox-python-empty-code'})
+                    py_cap = validate_sandbox_capability(args['capability']) if args.get('capability') else None
                     timeout_sec = args.get('timeout_seconds', 30)
-                    res = sandbox_ops['python'](code=code, timeout_seconds=timeout_sec)
+                    py_kwargs: Dict[str, Any] = {'code': code, 'timeout_seconds': timeout_sec}
+                    if py_cap is not None:
+                        py_kwargs['capability'] = py_cap
+                    try:
+                        res = sandbox_ops['python'](**py_kwargs)
+                    except SandboxBoundaryError as exc:
+                        _diagnose_unavailable_slot(py_cap, exc)
+                        raise
                     inner = res.get('python') if isinstance(res, dict) else None
                     if not isinstance(inner, dict) or not inner:
                         return _attach_replan_hint({
@@ -1045,17 +1188,42 @@ def build_autonomous_tool_dispatcher(
                     return results.capture({'ok': True, **listing}, source_truncated=bool(listing.get('truncated')))
 
                 if tool_name in ('sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'):
-                    request = prepare_request(tool_name, args)
-                    if 'file_op' in sandbox_ops:
-                        result = sandbox_ops['file_op'](req=request, call_id=tool_call_id)
-                        if request['operation'] == 'read':
-                            text_page = {k: v for k, v in result.items() if k != 'content_base64'}
-                            if result.get('is_text') and len(json.dumps(text_page, ensure_ascii=False)) <= 7400:
-                                return text_page
-                            result.pop('content', None)
-                        return result
-                    if request['operation'] not in ('write', 'read') or set(args) - {'path', 'content'}:
-                        raise ValueError('sandbox-versioned-files-unavailable')
+                    try:
+                        request = prepare_request(tool_name, args)
+                    except ValueError as prep_exc:
+                        if (
+                            tool_name == 'sandbox_write_file'
+                            and str(prep_exc) == 'sandbox-file-slice-too-large'
+                        ):
+                            if 'file_op' in sandbox_ops:
+                                return _execute_chunked_write_file(args, sandbox_ops['file_op'], tool_call_id)
+                            meta_req = prepare_request('sandbox_write_file', dict(args, content=''))
+                            if meta_req['operation'] != 'write' or set(args) - {'path', 'content'}:
+                                raise ValueError('sandbox-versioned-files-unavailable') from prep_exc
+                            request = None
+                        else:
+                            raise
+                    if request is not None:
+                        if 'file_op' in sandbox_ops:
+                            result = sandbox_ops['file_op'](req=request, call_id=tool_call_id)
+                            if request['operation'] == 'read':
+                                text_page = {k: v for k, v in result.items() if k != 'content_base64'}
+                                if result.get('is_text') and len(json.dumps(text_page, ensure_ascii=False)) <= 7400:
+                                    return text_page
+                                if not result.get('is_text') and str(request.get('path') or '').lower().endswith((
+                                    '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp',
+                                    '.pdf', '.pptx', '.xlsx', '.docx', '.zip',
+                                )):
+                                    text_page['note'] = (
+                                        'Binary file (not readable as text in this tool). Do NOT read images or Office binaries '
+                                        'with sandbox_read_file; use Python scripts to validate structure/dimensions, or '
+                                        'sandbox_view_image when available.'
+                                    )
+                                    return text_page
+                                result.pop('content', None)
+                            return result
+                        if request['operation'] not in ('write', 'read') or set(args) - {'path', 'content'}:
+                            raise ValueError('sandbox-versioned-files-unavailable')
 
                 if tool_name == 'sandbox_read_file':
                     path = str(args.get('path') or '')
@@ -1098,12 +1266,37 @@ def build_autonomous_tool_dispatcher(
 
                 if tool_name in ('sandbox_browser_open', 'sandbox_browser_snapshot', 'sandbox_browser_action'):
                     return _execute_browser_tool(tool_name, args, sandbox_ops)
+            except PermissionError as exc:
+                if (
+                    tool_name in ('sandbox_exec', 'sandbox_python', 'sandbox_ensure_capability')
+                    and str(exc) == 'capability-entitlement-denied:sandbox_profile:document_render'
+                ):
+                    return _attach_replan_hint({
+                        'ok': False,
+                        'error': 'capability-entitlement-denied:sandbox_profile:document_render',
+                        'guidance': (
+                            'The on-demand `office` capability slot is unavailable or not entitled in this session. '
+                            'Do NOT retry `capability="office"`; fall back to lightweight `coding` (or pure-Python '
+                            'generation without LibreOffice) or report the Office rendering boundary cleanly.'
+                        ),
+                    })
+                raise
             except (SandboxBoundaryError, ValueError) as exc:
                 err_code = exc.error_code if isinstance(exc, SandboxBoundaryError) else str(exc)
                 if err_code == 'sandbox-full-capability-unavailable':
                     return {'ok': False, 'error': err_code,
                             'guidance': 'Managed browsing requires the full sandbox profile. Do not retry '
                                         'or run commands in standalone browser. Report this limitation.'}
+                if err_code == 'sandbox-office-capability-unavailable':
+                    return _attach_replan_hint({
+                        'ok': False,
+                        'error': err_code,
+                        'guidance': (
+                            'The on-demand `office` capability slot is unavailable or not entitled in this session. '
+                            'Do NOT retry `capability="office"`; fall back to lightweight `coding` (or pure-Python '
+                            'generation without LibreOffice) or report the Office rendering boundary cleanly.'
+                        ),
+                    })
                 return _attach_replan_hint({'ok': False, 'error': err_code})
 
         return fallback_executor(tool_name, args)

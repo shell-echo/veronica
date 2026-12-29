@@ -599,7 +599,7 @@ def build_sandbox_constraint_guidance(constraint_class: str, detail: str = '') -
             'and available runtime alternatives: '
             '(1) use already-installed binaries & Python libraries (check with `python3 -c "import ..."` or `which ...`); '
             '(2) if egress proxy is enabled and a pure-Python/Node package is required, install into user space '
-            '(`pip install --user` or `python3 -m venv /mnt/user-data/workspace/.venv` / `npm --prefix /mnt/user-data/workspace/.npm`); '
+            '(`pip install --user` or `python3 -m venv /mnt/user-data/.venv` / `npm --prefix /mnt/user-data/.npm`); '
             '(3) for web screenshots or HTML-to-image/PDF visual checks, use `sandbox_browser_open` + '
             '`sandbox_browser_action(kind="screenshot", full_page=true)` instead of installing browser/PDF system packages; '
             '(4) generate deliverables with pure Python/HTML/SVG/Markdown/CSV/Office libraries and publish via `present_files`.'

@@ -124,6 +124,56 @@ export function generateIdempotencyKey(prefix = 'pedit'): string {
   return `${prefix}_${rand}`;
 }
 
+const MAX_PREVIEW_DESCRIPTOR_CACHE = 48;
+const PREVIEW_DESCRIPTOR_CACHE_TTL_MS = 120_000;
+const previewDescriptorCache = new Map<string, { descriptor: PreviewDescriptor; expiresAt: number }>();
+
+export function buildPreviewDescriptorCacheKey(source: PreviewSource, appId?: string): string {
+  return `${appId ?? ''}:${JSON.stringify(source)}`;
+}
+
+export function getCachedPreviewDescriptor(
+  source: PreviewSource,
+  appId?: string,
+): PreviewDescriptor | null {
+  const key = buildPreviewDescriptorCacheKey(source, appId);
+  const hit = previewDescriptorCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    previewDescriptorCache.delete(key);
+    return null;
+  }
+  return hit.descriptor;
+}
+
+export function setCachedPreviewDescriptor(
+  source: PreviewSource,
+  descriptor: PreviewDescriptor,
+  appId?: string,
+): void {
+  const key = buildPreviewDescriptorCacheKey(source, appId);
+  previewDescriptorCache.delete(key);
+  previewDescriptorCache.set(key, {
+    descriptor,
+    expiresAt: Date.now() + PREVIEW_DESCRIPTOR_CACHE_TTL_MS,
+  });
+  while (previewDescriptorCache.size > MAX_PREVIEW_DESCRIPTOR_CACHE) {
+    const oldest = previewDescriptorCache.keys().next().value;
+    if (oldest !== undefined) previewDescriptorCache.delete(oldest);
+    else break;
+  }
+}
+
+export function invalidatePreviewDescriptorCache(source?: PreviewSource, appId?: string): void {
+  if (!source) {
+    previewDescriptorCache.clear();
+    return;
+  }
+  previewDescriptorCache.delete(buildPreviewDescriptorCacheKey(source, appId));
+}
+
+export { isSamePreviewContent } from './contract';
+
 export async function resolvePreviewDescriptor(
   source: PreviewSource,
   options?: { csrfToken?: string; appId?: string; asyncConversion?: boolean; signal?: AbortSignal },
@@ -143,6 +193,9 @@ export async function resolvePreviewDescriptor(
   }
   try {
     const descriptor = parsePreviewDescriptor(res.data);
+    if (!descriptor.job || descriptor.job.state === 'completed') {
+      setCachedPreviewDescriptor(source, descriptor, options?.appId);
+    }
     return { ok: true, descriptor };
   } catch (err) {
     return {

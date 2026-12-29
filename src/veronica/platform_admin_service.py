@@ -976,7 +976,7 @@ class PlatformAdminServiceMixin:
             raise ValueError('platform-provider-payload-must-be-object')
         allowed_keys = {
             'provider_id', 'display_name', 'provider_kind', 'base_url',
-            'api_key_env_var', 'models', 'tenant_scope', 'enabled', 'timeout_seconds',
+            'api_key_env_var', 'models', 'tenant_scope', 'enabled', 'timeout_seconds', 'icon',
         }
         unknown_keys = sorted(set(payload.keys()) - allowed_keys)
         if unknown_keys:
@@ -995,6 +995,7 @@ class PlatformAdminServiceMixin:
                     tenant_scope=payload.get('tenant_scope'),
                     enabled=payload.get('enabled', True),
                     timeout_seconds=payload.get('timeout_seconds', 30.0),
+                    icon=payload.get('icon'),
                     actor=actor,
                     request_digest=_cp_canonical_digest(payload),
                 )
@@ -1014,7 +1015,7 @@ class PlatformAdminServiceMixin:
             raise ValueError('platform-provider-payload-must-be-object')
         allowed_keys = {
             'expected_version', 'display_name', 'base_url', 'api_key_env_var',
-            'models', 'enabled', 'timeout_seconds', 'reason',
+            'models', 'enabled', 'timeout_seconds', 'icon', 'reason',
         }
         unknown_keys = sorted(set(payload.keys()) - allowed_keys)
         if unknown_keys:
@@ -1034,6 +1035,7 @@ class PlatformAdminServiceMixin:
                     models=payload.get('models'),
                     enabled=payload.get('enabled'),
                     timeout_seconds=payload.get('timeout_seconds'),
+                    icon=payload['icon'] if 'icon' in payload else CONTROL_PLANE_UNSET,
                     actor=actor,
                     reason=payload.get('reason', ''),
                     request_digest=_cp_canonical_digest(payload),
@@ -1308,7 +1310,7 @@ class PlatformAdminServiceMixin:
             'offering_id', 'provider_id', 'model_id', 'display_name', 'model_role',
             'input_modalities', 'output_modalities', 'completion_mode', 'usage_dimension',
             'context_window', 'priority', 'allow_tool_calls', 'tier',
-            'cost_per_1k_tokens', 'latency_ms_p50', 'tenant_scope', 'enabled', 'metadata',
+            'cost_per_1k_tokens', 'latency_ms_p50', 'tenant_scope', 'enabled', 'metadata', 'icon',
         }
         unknown_keys = sorted(set(payload.keys()) - allowed_keys)
         if unknown_keys:
@@ -1336,6 +1338,7 @@ class PlatformAdminServiceMixin:
                     tenant_scope=payload.get('tenant_scope'),
                     enabled=payload.get('enabled', True),
                     metadata=payload.get('metadata'),
+                    icon=payload.get('icon'),
                     actor=actor,
                     request_digest=_cp_canonical_digest(payload),
                 )
@@ -1357,7 +1360,7 @@ class PlatformAdminServiceMixin:
             'expected_version', 'provider_id', 'model_id', 'display_name', 'model_role',
             'input_modalities', 'output_modalities', 'completion_mode', 'usage_dimension',
             'context_window', 'priority', 'allow_tool_calls', 'tier',
-            'cost_per_1k_tokens', 'latency_ms_p50', 'enabled', 'metadata', 'reason',
+            'cost_per_1k_tokens', 'latency_ms_p50', 'enabled', 'metadata', 'icon', 'reason',
         }
         unknown_keys = sorted(set(payload.keys()) - allowed_keys)
         if unknown_keys:
@@ -1387,6 +1390,7 @@ class PlatformAdminServiceMixin:
                     latency_ms_p50=payload.get('latency_ms_p50'),
                     enabled=payload.get('enabled'),
                     metadata=payload.get('metadata'),
+                    icon=payload['icon'] if 'icon' in payload else CONTROL_PLANE_UNSET,
                     actor=actor,
                     reason=payload.get('reason', ''),
                     request_digest=_cp_canonical_digest(payload),

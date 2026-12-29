@@ -81,7 +81,7 @@ class TestLlmProviderAdapter(unittest.TestCase):
     def test_stream_overflow_drains_to_length_or_rejects_normal_completion(self):
         def handler(path, raw):
             events = [{'choices': [{'index': 0, 'delta': {'content': 'fragment'}}]}]
-            for n in range(5):
+            for n in range(34):
                 call = {'index': 0, 'id': 'c', 'function': {'name': 'write', 'arguments': 'a' * 8000}}
                 events.append({'choices': [{'index': 0, 'delta': {'tool_calls': [call]}}]})
             events.append({'choices': [{'index': 0, 'delta': {}, 'finish_reason': reason}],

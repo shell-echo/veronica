@@ -43,6 +43,13 @@ function formatBytesCompact(bytes: number): string {
 
 // ── Image & Media Viewers ───────────────────────────────────────────────────
 
+export const VERONICA_CHECKERBOARD_STYLE: React.CSSProperties = {
+  backgroundImage:
+    'linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)',
+  backgroundSize: '16px 16px',
+  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+};
+
 const MIN_IMAGE_SCALE = 0.1;
 const MAX_IMAGE_SCALE = 8;
 
@@ -528,16 +535,7 @@ export function ProImageViewer({
           'relative flex min-h-0 flex-1 select-none items-center justify-center overflow-hidden touch-none',
           interacting ? 'cursor-grabbing' : 'cursor-grab',
         )}
-        style={
-          checkerboard
-            ? {
-                backgroundImage:
-                  'linear-gradient(45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(-45deg, rgba(128,128,128,0.12) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.12) 75%), linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.12) 75%)',
-                backgroundSize: '16px 16px',
-                backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-              }
-            : undefined
-        }
+        style={checkerboard ? VERONICA_CHECKERBOARD_STYLE : undefined}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -750,10 +748,16 @@ export function ProMediaPlayer({
 
   if (mediaMetadata.browser_playable === false) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-muted/10 p-6 text-center">
-        <AlertTriangle className="size-7 text-amber-500" />
-        <div className="text-xs font-medium">
-          {zh ? '当前媒体编解码器不支持浏览器原生播放，请受权下载观看。' : 'Codec not directly playable in browser. Please download.'}
+      <div
+        data-checkerboard="true"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center bg-muted/20 p-6 text-center dark:bg-zinc-950"
+        style={VERONICA_CHECKERBOARD_STYLE}
+      >
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-border/80 bg-card/95 px-6 py-5 shadow-md backdrop-blur-xs">
+          <AlertTriangle className="size-7 text-amber-500" />
+          <div className="text-xs font-medium">
+            {zh ? '当前媒体编解码器不支持浏览器原生播放，请受权下载观看。' : 'Codec not directly playable in browser. Please download.'}
+          </div>
         </div>
       </div>
     );
@@ -803,7 +807,12 @@ export function ProMediaPlayer({
           <span>{zh ? '源媒体版本已变更或访问已失效，请刷新文件预览后重试。' : 'Media version changed or access expired — please refresh preview.'}</span>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-5">
+      <div
+        data-testid="media-checkerboard-stage"
+        data-checkerboard="true"
+        className="flex min-h-0 flex-1 flex-col items-center justify-center bg-muted/20 p-5 dark:bg-zinc-950"
+        style={VERONICA_CHECKERBOARD_STYLE}
+      >
         {kind === 'video' ? (
           <div className="flex max-h-full max-w-full flex-col items-center gap-2">
             <video
@@ -829,7 +838,10 @@ export function ProMediaPlayer({
                 e.currentTarget.playbackRate = rate;
                 setDurationSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0);
               }}
-              className={cn('max-h-[calc(100%-3rem)] max-w-full bg-black', enforcedWatermark && 'cursor-pointer')}
+              className={cn(
+                'max-h-[calc(100%-3rem)] max-w-full rounded-lg bg-black shadow-lg ring-1 ring-black/15 dark:ring-white/15',
+                enforcedWatermark && 'cursor-pointer',
+              )}
             />
             {enforcedWatermark && (
               <div
@@ -883,7 +895,7 @@ export function ProMediaPlayer({
             )}
           </div>
         ) : (
-          <div className="w-full max-w-lg space-y-3 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="w-full max-w-lg space-y-3 rounded-xl border border-border/80 bg-card/95 p-5 shadow-md backdrop-blur-xs">
             <div className="flex items-center gap-2 text-xs font-medium">
               <FileAudio className="size-4 text-fuchsia-500" />
               <span className="truncate">{filename}</span>

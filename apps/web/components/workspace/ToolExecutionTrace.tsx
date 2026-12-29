@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -30,10 +30,14 @@ import {
 import { cn } from '@/lib/utils';
 import {
   extractPlanFromSteps,
-  getToolDisplayName,
+  formatTerminalStdout,
+  getSemanticStepTitle,
+  resolveTraceSummaryState,
   type ExecutionStepItem,
 } from '@/lib/workspace/toolPresentation';
 import { isComputerToolName } from '@/lib/workspace/turnScope';
+import { computeStepsScrollSignature } from '@/lib/workspace/stickyScroll';
+import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 
 function ToolStepIcon({ toolName, className }: { toolName: string; className?: string }) {
   switch (toolName) {
@@ -66,164 +70,80 @@ function ToolStepIcon({ toolName, className }: { toolName: string; className?: s
 export function ToolExecutionTrace({
   steps,
   live = false,
+  interrupted = false,
   defaultExpanded = false,
   elapsedMs,
   onInspectStep,
   onReplayTurn,
+  onUserInteract,
 }: {
   steps: ExecutionStepItem[];
   live?: boolean;
+  interrupted?: boolean;
   defaultExpanded?: boolean;
   elapsedMs?: number;
   onInspectStep?: (step: ExecutionStepItem) => void;
   onReplayTurn?: () => void;
+  onUserInteract?: (keepExpanded: boolean) => void;
 }) {
   const { locale, t } = useI18n();
   const [expanded, setExpanded] = useState(live || defaultExpanded);
   const [liveSec, setLiveSec] = useState(0);
   const prevLiveRef = useRef(live);
-  const userPinnedOpenRef = useRef(false);
+  const userPinnedOpenRef = useRef(defaultExpanded && !live);
+  const onUserInteractRef = useRef(onUserInteract);
+  onUserInteractRef.current = onUserInteract;
   // A manual toggle applies only to this phase. Finishing a call folds its details.
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const listRef = useRef<HTMLOListElement | null>(null);
-  const pinnedToBottomRef = useRef(live);
-  const [pinnedToBottom, setPinnedToBottom] = useState(live);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const programmaticTargetRef = useRef<number | null>(null);
-  const smoothToBottomRef = useRef(false);
 
-  const BOTTOM_SNAP_PX = 24;
-
-  const isNearBottom = (el: HTMLElement) =>
-    el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SNAP_PX;
-
-  const hasOverflow = (el: HTMLElement) =>
-    el.scrollHeight - el.clientHeight > 8;
-
-  const syncScrollIndicators = useCallback((el: HTMLElement) => {
-    const near = isNearBottom(el);
-    const overflow = hasOverflow(el);
-    pinnedToBottomRef.current = near;
-    setPinnedToBottom(near);
-    setShowJumpToLatest(!near && overflow);
+  const markUserKeptOpen = useCallback(() => {
+    userPinnedOpenRef.current = true;
+    onUserInteractRef.current?.(true);
   }, []);
 
-  const snapToBottom = useCallback((smooth = false) => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
-    pinnedToBottomRef.current = true;
-    setPinnedToBottom(true);
-    setShowJumpToLatest(false);
-    if (smooth) {
-      if (isNearBottom(el)) {
-        smoothToBottomRef.current = false;
-        programmaticTargetRef.current = null;
-        return;
-      }
-      smoothToBottomRef.current = true;
-      programmaticTargetRef.current = maxTop;
-      el.scrollTo({ top: maxTop, behavior: 'smooth' });
-      return;
+  const handleUserScrollUnpin = useCallback(() => {
+    if (live) {
+      markUserKeptOpen();
     }
-    smoothToBottomRef.current = false;
-    if (Math.abs(el.scrollTop - maxTop) > 1) {
-      programmaticTargetRef.current = maxTop;
-      el.scrollTop = maxTop;
-    }
-  }, []);
+  }, [live, markUserKeptOpen]);
 
-  const handleTraceScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    if (smoothToBottomRef.current) {
-      if (isNearBottom(el)) {
-        smoothToBottomRef.current = false;
-        programmaticTargetRef.current = null;
-        pinnedToBottomRef.current = true;
-        setPinnedToBottom(true);
-        setShowJumpToLatest(false);
-      }
-      return;
-    }
-    if (programmaticTargetRef.current !== null) {
-      if (Math.abs(el.scrollTop - programmaticTargetRef.current) <= 4 || isNearBottom(el)) {
-        if (isNearBottom(el)) {
-          programmaticTargetRef.current = null;
-          pinnedToBottomRef.current = true;
-          setPinnedToBottom(true);
-          setShowJumpToLatest(false);
-        }
-        return;
-      }
-      programmaticTargetRef.current = null;
-    }
-    syncScrollIndicators(el);
-  }, [syncScrollIndicators]);
+  const traceScroll = useStickyScroll<HTMLDivElement, HTMLOListElement>({
+    enabled: expanded,
+    initialPinned: live,
+    bottomThresholdPx: 24,
+    overflowThresholdPx: 8,
+    onUserUnpin: handleUserScrollUnpin,
+  });
 
-  const unlockManualScroll = useCallback(() => {
-    smoothToBottomRef.current = false;
-    programmaticTargetRef.current = null;
-  }, []);
-
-  const handleTraceWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.deltaY < 0) {
-      unlockManualScroll();
-      const el = scrollRef.current;
-      if (el && hasOverflow(el)) {
-        pinnedToBottomRef.current = false;
-        setPinnedToBottom(false);
-        setShowJumpToLatest(true);
-      }
+  // Preserve expanded state if parent promotes defaultExpanded after live -> committed handoff
+  useEffect(() => {
+    if (defaultExpanded && !live) {
+      userPinnedOpenRef.current = true;
+      setExpanded(true);
     }
-  }, [unlockManualScroll]);
+  }, [defaultExpanded, live]);
 
-  // Auto-fold intermediate tool traces cleanly when live execution completes (unless user pinned open)
+  // Auto-fold intermediate tool traces cleanly when live execution completes (unless user inspected/scrolled)
   useEffect(() => {
     if (!prevLiveRef.current && live) {
-      pinnedToBottomRef.current = true;
-      setPinnedToBottom(true);
+      userPinnedOpenRef.current = false;
+      setExpanded(true);
+      traceScroll.pin(true);
     }
     if (prevLiveRef.current && !live && !userPinnedOpenRef.current) {
       setExpanded(false);
     }
     prevLiveRef.current = live;
-  }, [live]);
+  }, [live, traceScroll.pin]);
 
-  const lastStep = steps[steps.length - 1];
-  const stepsTailSignature = `${steps.length}:${lastStep?.id ?? ''}:${lastStep?.status ?? ''}:${lastStep?.summary?.length ?? 0}:${lastStep?.detailText?.length ?? 0}`;
+  const stepsSignature = useMemo(() => computeStepsScrollSignature(steps), [steps]);
 
-  // Keep trace stuck to latest step while pinned; update jump pill when manually scrolled up
+  // Reconcile scroll position on any step update (including parallel updates to earlier indices)
   useEffect(() => {
-    if (!expanded) {
-      setShowJumpToLatest(false);
-      return;
-    }
-    const el = scrollRef.current;
-    const listEl = listRef.current;
-    if (!el) return;
-
-    const reconcile = () => {
-      if (pinnedToBottomRef.current) {
-        snapToBottom(false);
-      } else {
-        setShowJumpToLatest(hasOverflow(el) && !isNearBottom(el));
-      }
-    };
-
-    const rafId = window.requestAnimationFrame(reconcile);
-    if (typeof ResizeObserver === 'undefined' || !listEl) {
-      return () => window.cancelAnimationFrame(rafId);
-    }
-    const observer = new ResizeObserver(reconcile);
-    observer.observe(listEl);
-    observer.observe(el);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer.disconnect();
-    };
-  }, [expanded, live, stepsTailSignature, snapToBottom]);
+    if (!expanded) return;
+    const rafId = window.requestAnimationFrame(() => traceScroll.reconcile());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [expanded, live, stepsSignature, traceScroll.reconcile]);
 
   useEffect(() => {
     if (!live) {
@@ -239,9 +159,8 @@ export function ToolExecutionTrace({
 
   if (!steps.length) return null;
   const active = steps.find(step => step.status === 'running');
-  const failed = steps.filter(step => step.status === 'error').length;
   const zh = locale === 'zh-CN';
-  const count = steps.length;
+  const summaryState = resolveTraceSummaryState({ steps, live, interrupted, locale });
   const duration = elapsedMs != null && Number.isFinite(elapsedMs) && elapsedMs >= 0
     ? `${elapsedMs < 1000 ? '<1' : Math.round(elapsedMs / 1000)}${zh ? 's' : 's'}`
     : live && liveSec > 0
@@ -255,28 +174,41 @@ export function ToolExecutionTrace({
       <TraceCollapsible
         open={expanded}
         onOpenChange={(next) => {
-          if (!live && next) userPinnedOpenRef.current = true;
+          userPinnedOpenRef.current = next;
+          onUserInteractRef.current?.(next);
           setExpanded(next);
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TraceCollapsibleTrigger className="flex-wrap gap-2 py-1">
-            {!live && failed === 0 && (
+            {summaryState.tone === 'completed' && (
               <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
             )}
-            <span className="font-medium text-foreground/85">
-              {live
-                ? (zh ? '执行过程' : 'Running steps')
-                : duration
-                  ? (zh ? `已工作 ${duration}` : `Worked for ${duration}`)
-                  : t(expanded ? 'workspace.toolTrace.collapse' : 'workspace.toolTrace.expand')}
+            {summaryState.tone === 'interrupted' && (
+              <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />
+            )}
+            {summaryState.tone === 'warning' && (
+              <AlertTriangle className="size-3.5 shrink-0 text-amber-500/80" />
+            )}
+            <span
+              className={cn(
+                'font-medium',
+                summaryState.tone === 'interrupted'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-foreground/85',
+              )}
+            >
+              {summaryState.label}
             </span>
-            <span>· {zh ? `${count} 步` : `${count} steps`}</span>
+            {!live && duration && <span>· {zh ? `用时 ${duration}` : duration}</span>}
+            <span>· {summaryState.stepCountLabel}</span>
             {live && duration && <span>· {duration}</span>}
-            {failed > 0 && <span className="text-amber-600 dark:text-amber-400">· {zh ? `${failed} 项未成功` : `${failed} failed`}</span>}
+            {summaryState.failedLabel && (
+              <span className="text-amber-600 dark:text-amber-400">· {summaryState.failedLabel}</span>
+            )}
             {live && <span className="inline-flex min-w-0 items-center gap-1.5">
               <Loader2 className="size-3 shrink-0 animate-spin" />
-              <span className="truncate">{active ? getToolDisplayName(active.toolName, locale) : t('workspace.streamingLabel')}</span>
+              <span className="truncate">{active ? getSemanticStepTitle(active, locale) : t('workspace.streamingLabel')}</span>
             </span>}
           </TraceCollapsibleTrigger>
           {!live && onReplayTurn && hasComputerSteps && (
@@ -294,20 +226,17 @@ export function ToolExecutionTrace({
         <TraceCollapsibleContent className="space-y-3">
           <div className="relative">
             <div
-              ref={scrollRef}
-              onScroll={handleTraceScroll}
-              onWheel={handleTraceWheel}
-              onPointerDown={unlockManualScroll}
-              onTouchStart={unlockManualScroll}
+              ref={traceScroll.scrollRef}
+              tabIndex={-1}
               data-testid="tool-trace-scroll"
-              data-pinned={pinnedToBottom ? 'true' : 'false'}
-              className="max-h-[min(42vh,340px)] overflow-y-auto overscroll-contain pr-1.5"
+              data-pinned={traceScroll.pinned ? 'true' : 'false'}
+              className="max-h-[min(42vh,340px)] overflow-y-auto overscroll-contain [overflow-anchor:none] pr-1.5 outline-none"
             >
-              <ol ref={listRef} className="space-y-3 pb-1">
+              <ol ref={traceScroll.contentRef} className="space-y-3 pb-1">
             {steps.map((step, index) => {
               const running = Boolean(live && step.status === 'running');
               const phase = `${index}:${step.id}:${step.status}`;
-              const failedStep = step.status === 'error';
+              const failedStep = step.status === 'error' || (!live && step.status === 'running');
               const plan = step.plan ?? (step.toolName === 'update_plan' ? extractPlanFromSteps([step]) : null);
               const showArgs = ['sandbox_write_file', 'sandbox_read_file', 'sandbox_str_replace', 'sandbox_list_files', 'web_search'].includes(step.toolName);
               const previous = steps.slice(0, index).findLast(other => other.toolName === step.toolName);
@@ -315,6 +244,15 @@ export function ToolExecutionTrace({
               const hasLaterPlan = steps.slice(index + 1).some(
                 (other) => other.plan || other.toolName === 'update_plan',
               );
+              const semanticTitle = getSemanticStepTitle(step, locale);
+              const showInlineArgs =
+                ['sandbox_list_files', 'web_search'].includes(step.toolName) &&
+                Boolean(step.argsPreview) &&
+                !semanticTitle.includes(step.argsPreview.slice(0, 16));
+              const formattedDetail =
+                !running && step.detailText?.trim() && step.toolName !== 'spawn_subagent'
+                  ? formatTerminalStdout(step.detailText, locale)
+                  : null;
               return (
                 <li key={step.id + ':' + index} className="space-y-1.5 [overflow-wrap:anywhere]">
                   {plan ? (
@@ -325,18 +263,33 @@ export function ToolExecutionTrace({
                         inline
                         defaultCollapsed={!live || hasLaterPlan}
                         active={Boolean(live && !hasLaterPlan)}
+                        onOpenChange={(open) => {
+                          if (!open) return;
+                          if (live) markUserKeptOpen();
+                          if (index < steps.length - 1) {
+                            traceScroll.unpin();
+                          }
+                        }}
                       />
                     </>
                   ) : (
                     <TraceCollapsible
                       open={overrides[phase] ?? running}
-                      onOpenChange={open => setOverrides(prev => ({ ...prev, [phase]: open }))}
+                      onOpenChange={(open) => {
+                        setOverrides((prev) => ({ ...prev, [phase]: open }));
+                        if (open) {
+                          if (live) markUserKeptOpen();
+                          if (index < steps.length - 1) {
+                            traceScroll.unpin();
+                          }
+                        }
+                      }}
                     >
                       <TraceCollapsibleTrigger title={step.summary || undefined}>
                         <TraceLine className="text-xs" status={running ? 'running' : failedStep ? 'error' : undefined}>
                           <TraceIcon><ToolStepIcon toolName={step.toolName} /></TraceIcon>
-                          <TraceTitle className="font-medium">{getToolDisplayName(step.toolName, locale)}</TraceTitle>
-                          {showArgs && step.argsPreview && <span className="max-w-48 truncate text-muted-foreground">{step.argsPreview}</span>}
+                          <TraceTitle className="font-medium">{semanticTitle}</TraceTitle>
+                          {showInlineArgs && <span className="max-w-48 truncate text-muted-foreground">{step.argsPreview}</span>}
                           {repeated && <span>{zh ? '再次调用' : 'Called again'}</span>}
                           {running ? <Loader2 className="size-3 animate-spin" /> : failedStep
                             ? <AlertTriangle className="size-3" />
@@ -345,7 +298,7 @@ export function ToolExecutionTrace({
                       </TraceCollapsibleTrigger>
                       <TraceCollapsibleContent className="space-y-1.5">
                         {step.narration && <p className="leading-relaxed">{step.narration}</p>}
-                        {(showArgs || (step.toolName === 'spawn_subagent' && !live)) && step.argsPreview && <p>{step.argsPreview}</p>}
+                        {(showArgs || (step.toolName === 'spawn_subagent' && !live)) && step.argsPreview && <p className="font-mono text-[11px] text-muted-foreground/90">{step.argsPreview}</p>}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span className={cn('leading-relaxed', failedStep && 'text-destructive')}>
                             {running ? t('workspace.toolTrace.statusCalling') : step.summary}
@@ -359,7 +312,14 @@ export function ToolExecutionTrace({
                           )}
                         </div>
                         {!!step.sources?.length && (
-                          <TraceCollapsible defaultOpen={step.sources.length === 1}>
+                          <TraceCollapsible
+                            defaultOpen={step.sources.length === 1}
+                            onOpenChange={(open) => {
+                              if (!open) return;
+                              if (live) markUserKeptOpen();
+                              if (index < steps.length - 1) traceScroll.unpin();
+                            }}
+                          >
                             <TraceCollapsibleTrigger>{zh ? '查看来源' : 'View sources'}</TraceCollapsibleTrigger>
                             <TraceCollapsibleContent className="space-y-3">
                               {step.sources.map(source => (
@@ -374,18 +334,28 @@ export function ToolExecutionTrace({
                           </TraceCollapsible>
                         )}
                         {!running && step.detailText?.trim() && (
-                          <TraceCollapsible>
+                          <TraceCollapsible
+                            onOpenChange={(open) => {
+                              if (!open) return;
+                              if (live) markUserKeptOpen();
+                              if (index < steps.length - 1) traceScroll.unpin();
+                            }}
+                          >
                             <TraceCollapsibleTrigger>
                               {step.toolName === 'spawn_subagent'
                                 ? (zh ? '查看审查结果' : 'View review')
-                                : t('workspace.toolTrace.viewOutput')}
+                                : formattedDetail?.compactSummary
+                                  ? `${t('workspace.toolTrace.viewOutput')} · ${formattedDetail.compactSummary}`
+                                  : t('workspace.toolTrace.viewOutput')}
                             </TraceCollapsibleTrigger>
                             <TraceCollapsibleContent>
                               {step.toolName === 'spawn_subagent' ? (
                                 <p className="max-h-64 overflow-auto whitespace-pre-wrap text-foreground">{step.detailText}</p>
                               ) : (
                                 <CodeBlock size="sm" variant={failedStep ? 'destructive' : 'default'}>
-                                  <CodeBlockContent wrap className="max-h-40">{step.detailText}</CodeBlockContent>
+                                  <CodeBlockContent wrap className="max-h-48">
+                                    {formattedDetail ? formattedDetail.display : step.detailText}
+                                  </CodeBlockContent>
                                 </CodeBlock>
                               )}
                             </TraceCollapsibleContent>
@@ -399,11 +369,11 @@ export function ToolExecutionTrace({
             })}
               </ol>
             </div>
-            {showJumpToLatest && (
+            {traceScroll.showJumpToLatest && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-end bg-gradient-to-t from-background via-background/80 to-transparent pt-6 pb-1 pr-2">
                 <button
                   type="button"
-                  onClick={() => snapToBottom(true)}
+                  onClick={() => traceScroll.scrollToBottom()}
                   className="pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border/80 bg-card/95 px-2.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:bg-accent"
                 >
                   <ArrowDown className="size-3" />

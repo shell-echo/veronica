@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 import uuid
 
 from veronica import (
@@ -106,6 +106,423 @@ _SENSITIVE_ARG_TOKENS = ('secret', 'token', 'password', 'passwd', 'api_key', 'ap
 _SECRET_VALUE_RE = re.compile(
     r'(?i)(bearer\s+[A-Za-z0-9._\-]{8,}|(?:sk|pk|sbx|ghp|xox[baprs])-[A-Za-z0-9_\-]{8,}|(?:password|passwd|secret|token|api_key|apikey)\s*[=:]\s*[^\s\'";,&]+)'
 )
+
+
+_SANDBOX_MUTATING_TOOL_NAMES = frozenset((
+    'sandbox_exec',
+    'sandbox_python',
+    'sandbox_write_file',
+    'sandbox_str_replace',
+    'sandbox_browser_action',
+))
+
+
+_INCOMPLETE_COMPLETION_RE = re.compile(
+    r'(?i)(?:'
+    r'未完成(?:全部|交付)|(?:^|\n)#*\s*未完成\b|尚未.{0,12}生成|还没有生成|目前没有可交付|'
+    r'工具调用(?:次数|额度)已用(?:完|尽)|无法继续执行生成脚本|如果你希望我继续|'
+    r'未能(?:完成|生成)|因(?:工具|步骤|本轮).{0,10}(?:上限|额度|用尽)|'
+    r'未生成|下一轮补充|步数用尽|'
+    r'tool\s+(?:budget|limit|calls?)\s+(?:exhausted|reached)|'
+    r'not\s+(?:yet\s+)?generated|unable\s+to\s+(?:finish|complete)|out\s+of\s+steps'
+    r')'
+)
+
+
+def _reconcile_plan_on_clean_completion(
+    new_entries: List[Dict[str, Any]],
+    latest_plan: Optional[Dict[str, Any]],
+    *,
+    asked_clarification: bool,
+    turn_status: str,
+) -> Optional[Dict[str, Any]]:
+    """Mark remaining pending/in_progress plan steps done when a turn finishes cleanly."""
+    if asked_clarification or turn_status != 'completed':
+        return None
+    # Guard against falsely marking unfinished steps done when final prose admits incomplete delivery
+    # or the last substantive non-plan tool call failed without recovery.
+    for entry in reversed(new_entries):
+        if entry.get('role') == 'assistant' and not entry.get('tool_calls'):
+            if _INCOMPLETE_COMPLETION_RE.search(str(entry.get('content') or '')):
+                return None
+            break
+    call_names: Dict[str, str] = {}
+    for entry in new_entries:
+        if entry.get('role') == 'assistant':
+            for tc in entry.get('tool_calls') or ():
+                if isinstance(tc, dict) and tc.get('call_id') and tc.get('name'):
+                    call_names[str(tc['call_id'])] = str(tc['name'])
+    for entry in reversed(new_entries):
+        if entry.get('role') != 'tool':
+            continue
+        tname = call_names.get(str(entry.get('tool_call_id') or ''), '')
+        if tname == 'update_plan':
+            continue
+        try:
+            last_res = json.loads(entry.get('content') or '')
+        except (ValueError, TypeError):
+            break
+        if isinstance(last_res, dict) and (
+            last_res.get('ok') is False
+            or (isinstance(last_res.get('exit_code'), int) and last_res['exit_code'] != 0)
+        ):
+            return None
+        break
+    # Prefer the most recent update_plan tool result inside this turn so persisted branch history stays synchronized.
+    target_entry_idx: Optional[int] = None
+    target_payload: Optional[Dict[str, Any]] = None
+    plan_call_ids: set[str] = set()
+    for idx, entry in enumerate(new_entries):
+        if entry.get('role') == 'assistant':
+            for tc in entry.get('tool_calls') or ():
+                if isinstance(tc, dict) and tc.get('name') == 'update_plan' and tc.get('call_id'):
+                    plan_call_ids.add(str(tc['call_id']))
+        elif entry.get('role') == 'tool' and str(entry.get('tool_call_id') or '') in plan_call_ids:
+            try:
+                parsed = json.loads(entry.get('content') or '')
+            except (ValueError, TypeError):
+                continue
+            if isinstance(parsed, dict) and parsed.get('ok') is True and isinstance(parsed.get('plan'), dict):
+                target_entry_idx = idx
+                target_payload = parsed
+
+    source_plan = (
+        target_payload['plan']
+        if isinstance(target_payload, dict) and isinstance(target_payload.get('plan'), dict)
+        else (latest_plan if isinstance(latest_plan, dict) else None)
+    )
+    if not isinstance(source_plan, dict):
+        return None
+    raw_steps = source_plan.get('steps')
+    if not isinstance(raw_steps, list) or not raw_steps:
+        return None
+
+    changed = False
+    reconciled_steps: List[Dict[str, Any]] = []
+    for st in raw_steps:
+        if not isinstance(st, dict):
+            continue
+        item = dict(st)
+        if item.get('status') in ('pending', 'in_progress'):
+            item['status'] = 'done'
+            changed = True
+        reconciled_steps.append(item)
+    if not changed:
+        return None
+
+    reconciled = dict(source_plan)
+    reconciled['steps'] = reconciled_steps
+    reconciled['updated_at'] = int(time.time())
+    reconciled['reconciled'] = True
+
+    if target_entry_idx is not None and isinstance(target_payload, dict):
+        updated_payload = dict(target_payload)
+        updated_payload['plan'] = reconciled
+        new_entries[target_entry_idx]['content'] = json.dumps(
+            updated_payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False
+        )
+    return reconciled
+
+
+def _collect_presented_signatures(
+    entries: Sequence[Mapping[str, Any]],
+) -> List[Tuple[str, Optional[int], Optional[str]]]:
+    """Collect (path, byte_length, sha256) tuples for files actually published as available by present_files in this turn."""
+    req_by_call: Dict[str, List[str]] = {}
+    sigs: List[Tuple[str, Optional[int], Optional[str]]] = []
+    for entry in entries:
+        role = entry.get('role')
+        if role == 'assistant':
+            for tc in entry.get('tool_calls') or ():
+                if isinstance(tc, dict) and tc.get('name') == 'present_files' and tc.get('call_id'):
+                    try:
+                        p_args = json.loads(tc.get('arguments_json') or '{}')
+                    except (ValueError, TypeError):
+                        p_args = {}
+                    paths: List[str] = []
+                    for f_item in (p_args.get('files') or ()) if isinstance(p_args, dict) else ():
+                        if isinstance(f_item, dict) and isinstance(f_item.get('path'), str):
+                            paths.append(f_item['path'].strip())
+                        else:
+                            paths.append('')
+                    req_by_call[str(tc['call_id'])] = paths
+        elif role == 'tool':
+            cid = str(entry.get('tool_call_id') or '')
+            req_paths = req_by_call.get(cid)
+            if not req_paths:
+                continue
+            try:
+                parsed = json.loads(entry.get('content') or '{}')
+            except (ValueError, TypeError):
+                continue
+            res_files = parsed.get('files') if isinstance(parsed, dict) else None
+            if not isinstance(res_files, list):
+                continue
+            for idx, item in enumerate(res_files):
+                if (
+                    isinstance(item, dict)
+                    and item.get('status') == 'available'
+                    and idx < len(req_paths)
+                    and req_paths[idx]
+                ):
+                    bl = item.get('byte_length')
+                    raw_sha = item.get('sha256')
+                    sha = raw_sha.strip().lower() if isinstance(raw_sha, str) and raw_sha.strip() else None
+                    sigs.append((req_paths[idx], bl if isinstance(bl, int) and bl >= 0 else None, sha))
+    return sigs
+
+
+def _try_auto_harvest_outputs(
+    new_entries: List[Dict[str, Any]],
+    *,
+    tool_executor: Any,
+    model: str,
+    turn_id: str,
+    execution_id: str,
+    ran_sandbox_mutation: bool,
+    waiting_clarification: bool = False,
+    already_presented_paths: Iterable[Any] = (),
+) -> List[Dict[str, Any]]:
+    """Auto-publish unpresented files from /mnt/user-data/outputs via governed ArtifactDelivery before CAS commit."""
+    if waiting_clarification or not ran_sandbox_mutation or not turn_id or tool_executor is None:
+        return []
+    harvest_fn = getattr(tool_executor, 'harvest_outputs', None)
+    if not callable(harvest_fn):
+        return []
+    if not new_entries:
+        return []
+    last_entry = new_entries[-1]
+    ends_with_final_assistant = last_entry.get('role') == 'assistant' and not last_entry.get('tool_calls')
+    ends_with_tool_result = last_entry.get('role') == 'tool'
+    if not ends_with_final_assistant and not ends_with_tool_result:
+        return []
+
+    presented_sigs = list(already_presented_paths) or _collect_presented_signatures(new_entries)
+    harvest_call_id = f'auto-harvest-{uuid.uuid4().hex[:12]}'
+    try:
+        harvested = harvest_fn(
+            turn_id=turn_id,
+            call_id=harvest_call_id,
+            execution_id=execution_id,
+            already_presented=tuple(presented_sigs),
+        )
+    except Exception:
+        return []
+    if not isinstance(harvested, dict):
+        return []
+    files_req = harvested.get('files_requested')
+    res_obj = harvested.get('result')
+    if not isinstance(files_req, list) or not files_req or not isinstance(res_obj, dict):
+        return []
+    files_out = res_obj.get('files')
+    if not isinstance(files_out, list):
+        return []
+    published_items = [
+        dict(item, auto_harvested=True)
+        for item in files_out
+        if isinstance(item, dict) and item.get('delivery_id') and item.get('status') == 'available'
+    ]
+    if not published_items:
+        return []
+
+    args_json = json.dumps({'files': files_req}, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    res_json = json.dumps(res_obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    harvest_pair = [
+        {
+            'role': 'assistant',
+            'content': '',
+            'tool_call_id': '',
+            'tool_calls': [{'call_id': harvest_call_id, 'name': 'present_files', 'arguments_json': args_json}],
+            'turn_id': turn_id,
+            'model': model,
+        },
+        {
+            'role': 'tool',
+            'content': res_json,
+            'tool_call_id': harvest_call_id,
+            'tool_calls': [],
+            'turn_id': turn_id,
+        },
+    ]
+    if ends_with_final_assistant:
+        insert_idx = len(new_entries) - 1
+        new_entries[insert_idx:insert_idx] = harvest_pair
+    else:
+        new_entries.extend(harvest_pair)
+    return published_items
+
+
+_CJK_RE = re.compile(r'[\u4e00-\u9fff]')
+
+
+def _collect_sandbox_file_inventory(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    tool_executor: Any = None,
+    harvested_items: Sequence[Mapping[str, Any]] = (),
+) -> Dict[str, List[str]]:
+    """Collect deduplicated non-dotfile paths under /mnt/user-data/outputs and /mnt/user-data/workspace."""
+    outputs: List[str] = []
+    workspace: List[str] = []
+
+    def _add(raw_path: Any) -> None:
+        if not isinstance(raw_path, str):
+            return
+        p = raw_path.strip()
+        if not p.startswith('/mnt/user-data/'):
+            return
+        parts = [seg for seg in p[len('/mnt/user-data/'):].split('/') if seg]
+        if len(parts) < 2 or any(seg.startswith('.') for seg in parts[1:]):
+            return
+        if parts[0] == 'outputs' and p not in outputs and len(outputs) < 20:
+            outputs.append(p)
+        elif parts[0] == 'workspace' and p not in workspace and len(workspace) < 20:
+            workspace.append(p)
+
+    for item in harvested_items:
+        if isinstance(item, Mapping):
+            status = str(item.get('status') or '').strip().lower()
+            if status in ('', 'available', 'published', 'ok'):
+                _add(item.get('path'))
+
+    used_live_summary = False
+    summary_fn = getattr(tool_executor, 'list_sandbox_summary', None)
+    if callable(summary_fn):
+        try:
+            snap = summary_fn()
+            if isinstance(snap, Mapping):
+                used_live_summary = True
+                for p in snap.get('outputs') or ():
+                    _add(p)
+                for p in snap.get('workspace') or ():
+                    _add(p)
+        except Exception:
+            pass
+
+    if not used_live_summary:
+        for entry in entries:
+            if not isinstance(entry, Mapping):
+                continue
+            if entry.get('role') == 'tool':
+                try:
+                    parsed = json.loads(entry.get('content') or '{}')
+                except (ValueError, TypeError):
+                    continue
+                if not isinstance(parsed, dict) or parsed.get('ok') is False:
+                    continue
+                _add(parsed.get('path'))
+                for f_item in parsed.get('files') or ():
+                    if isinstance(f_item, dict):
+                        f_status = str(f_item.get('status') or '').strip().lower()
+                        if f_status in ('', 'available', 'published', 'ok'):
+                            _add(f_item.get('path'))
+                for list_item in parsed.get('entries') or ():
+                    if isinstance(list_item, dict) and not list_item.get('is_dir'):
+                        _add(list_item.get('path'))
+    return {'outputs': outputs, 'workspace': workspace}
+
+
+def _build_final_synthesis_prompt(inventory: Mapping[str, Sequence[str]], *, stop_reason: str = '') -> str:
+    reason_clause = f' ({stop_reason})' if stop_reason else ''
+    outputs = list(inventory.get('outputs') or ())
+    workspace = list(inventory.get('workspace') or ())
+    parts = [
+        f'[System] Tool execution for this turn has ended{reason_clause}. Do NOT call any tools. '
+        "Write a concise, helpful final Markdown response in the user's language summarizing "
+        'all verified results completed so far, any constraints or unfinished items transparently, '
+        'and the exact files currently available.'
+    ]
+    if outputs:
+        parts.append('Files currently in /mnt/user-data/outputs/: ' + ', '.join(outputs))
+    if workspace:
+        parts.append('Files currently in /mnt/user-data/workspace/: ' + ', '.join(workspace))
+    return '\n'.join(parts)
+
+
+def _build_concrete_fallback_summary(
+    entries: Sequence[Mapping[str, Any]],
+    inventory: Mapping[str, Sequence[str]],
+    *,
+    user_message: str = '',
+    stop_reason: str = '',
+) -> str:
+    """Build a concrete, grounded Markdown summary when a turn ends after tool steps without assistant prose."""
+    is_zh = bool(_CJK_RE.search(user_message or ''))
+    outputs = list(inventory.get('outputs') or ())
+    workspace = list(inventory.get('workspace') or ())
+    tool_count = sum(1 for e in entries if isinstance(e, Mapping) and e.get('role') == 'tool')
+    last_err = ''
+    for e in reversed(entries):
+        if isinstance(e, Mapping) and e.get('role') == 'tool':
+            try:
+                parsed = json.loads(e.get('content') or '{}')
+            except (ValueError, TypeError):
+                continue
+            if isinstance(parsed, dict) and parsed.get('ok') is False and parsed.get('error'):
+                last_err = str(parsed.get('error'))[:160]
+                break
+
+    reason_map_zh = {
+        'step-cap': '达到单轮最大步骤上限',
+        'stagnation-handoff': '触发进展保护上限',
+        'no-effective-progress': '连续多步未产生新的有效交付进展',
+    }
+    reason_map_en = {
+        'step-cap': 'reached the per-turn step limit',
+        'stagnation-handoff': 'reached the progress protection limit',
+        'no-effective-progress': 'reached the stagnation limit without new delivery evidence',
+    }
+    if is_zh:
+        reason_txt = reason_map_zh.get(stop_reason, '已完成当前工具步骤但未返回额外正文说明')
+        lines = [f'本轮共执行了 {tool_count} 次工具调用，因{reason_txt}而结束；所有已完成的工作与文件均已保留。']
+        if outputs:
+            lines.append('')
+            lines.append('**输出目录文件 (`/mnt/user-data/outputs/`)**')
+            for p in outputs:
+                fname = p.rsplit('/', 1)[-1]
+                lines.append(f'- `{fname}` (`{p}`)')
+        if workspace:
+            lines.append('')
+            lines.append('**工作区文件 (`/mnt/user-data/workspace/`)**')
+            for p in workspace:
+                fname = p.rsplit('/', 1)[-1]
+                lines.append(f'- `{fname}` (`{p}`)')
+        if not outputs and not workspace:
+            lines.append('')
+            lines.append('当前 `outputs/` 与 `workspace/` 目录中尚未检测到新的交付文件。')
+        if last_err:
+            lines.append('')
+            lines.append(f'最近一次工具错误：`{last_err}`')
+        lines.append('')
+        lines.append('你可以直接查看或下载上述文件；如需在此基础上继续完善，请直接回复下一步要求。')
+        return '\n'.join(lines)
+
+    reason_txt = reason_map_en.get(stop_reason, 'tool execution completed without an extra prose summary')
+    lines = [
+        f'Executed {tool_count} tool call(s) and stopped because {reason_txt}; '
+        'all completed work and files have been preserved.'
+    ]
+    if outputs:
+        lines.append('')
+        lines.append('**Output Files (`/mnt/user-data/outputs/`)**')
+        for p in outputs:
+            fname = p.rsplit('/', 1)[-1]
+            lines.append(f'- `{fname}` (`{p}`)')
+    if workspace:
+        lines.append('')
+        lines.append('**Workspace Files (`/mnt/user-data/workspace/`)**')
+        for p in workspace:
+            fname = p.rsplit('/', 1)[-1]
+            lines.append(f'- `{fname}` (`{p}`)')
+    if not outputs and not workspace:
+        lines.append('')
+        lines.append('No new deliverable files were detected under `outputs/` or `workspace/` yet.')
+    if last_err:
+        lines.append('')
+        lines.append(f'Last tool error observed: `{last_err}`')
+    lines.append('')
+    lines.append('You can inspect or download any files listed above, or reply with your next instruction to continue.')
+    return '\n'.join(lines)
 
 
 def _model_tool_output(name, raw):
@@ -387,6 +804,16 @@ class AgentToolLoopMixin:
         calibration_ratio = 1.0
         last_prompt_tokens: Optional[int] = None
         compaction_rev = max(0, int(initial_compaction_rev))
+        soft_landing_nudged_limit = 0
+        length_recoveries = 0
+        cap_stop_reason = ''
+        last_turn: Optional[dict] = None
+        last_step_tools: Tuple[LlmToolDefinition, ...] = tools
+        user_msg_hint = ''
+        for orig_m in reversed(messages):
+            if orig_m.role == 'user' and orig_m.content:
+                user_msg_hint = orig_m.content
+                break
         summarizer_fn = (
             self._make_governed_compaction_summarizer(
                 caller_tenant_id=caller_tenant_id,
@@ -447,7 +874,41 @@ class AgentToolLoopMixin:
                     'fallback_reason': c_out.fallback_reason,
                 })
 
-            step_tools = () if guard.handoff_required or (max_steps >= 4 and step_idx == guard.step_limit(max_steps)) else tools
+            cur_step_limit = guard.step_limit(max_steps)
+            is_final_wrapup = max_steps >= 4 and step_idx == cur_step_limit and step_idx > 1
+            remaining_tool_steps = cur_step_limit - step_idx
+            is_delivery_nudge = (
+                not guard.handoff_required
+                and not is_final_wrapup
+                and soft_landing_nudged_limit != cur_step_limit
+                and max_steps >= 6
+                and step_idx > 1
+                and 1 <= remaining_tool_steps <= 3
+            )
+            step_tools = () if guard.handoff_required or is_final_wrapup else tools
+            last_step_tools = step_tools
+            if is_delivery_nudge:
+                soft_landing_nudged_limit = cur_step_limit
+                nudge_note = (
+                    f'[System] Tool budget soft-landing: only {remaining_tool_steps} tool step(s) remain in this turn. '
+                    'STOP further exploration, package installs, or retries immediately. '
+                    'Finalize deliverable(s) into /mnt/user-data/outputs/, call present_files to publish them, '
+                    'mark completed steps done via update_plan, and prepare your concise final summary.'
+                )
+                if history and history[-1].role == 'user':
+                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
+                else:
+                    history.append(LlmMessage(role='user', content=nudge_note))
+            if is_final_wrapup:
+                wrapup_note = (
+                    '[System] Final execution step reached for this turn. Do NOT call any more tools. '
+                    'Provide a clear, complete final response summarizing all verified results, findings, '
+                    'and output files created under /mnt/user-data/outputs/.'
+                )
+                if history and history[-1].role == 'user':
+                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{wrapup_note}')
+                else:
+                    history.append(LlmMessage(role='user', content=wrapup_note))
             overflow_recoveries = 0
             while True:
                 est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
@@ -538,12 +999,37 @@ class AgentToolLoopMixin:
             })
             total_tokens_in_loop += int(turn['response']['usage']['total_tokens'])
 
+            last_turn = turn
             raw_tcs = turn['response'].get('tool_calls') or []
+            if (
+                str(turn['response'].get('finish_reason') or '') == 'length'
+                and not raw_tcs
+                and bool(step_tools)
+                and not guard.handoff_required
+                and step_idx < guard.step_limit(max_steps)
+                and length_recoveries < 2
+            ):
+                length_recoveries += 1
+                recovery_note = (
+                    '[System] Your previous response hit max_tokens (finish_reason=length) before finishing '
+                    'its tool call, so it was truncated and NOT executed. '
+                    'Split the deliverable into compact, modular calls (under ~200 lines / ~8 KiB each) '
+                    'via `sandbox_write_file`, then run, verify, and call `present_files`.'
+                )
+                if history and history[-1].role == 'user':
+                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
+                else:
+                    history.append(LlmMessage(role='user', content=recovery_note))
+                last_prompt_tokens = None
+                continue
             waiting = _clarification(turn, raw_tcs, declared_names, allowed_set)
             if waiting:
                 waiting_calls = raw_tcs
                 turn, raw_tcs = waiting, []
             if not raw_tcs:
+                if not waiting and tool_invocations and not str(turn['response'].get('content') or '').strip():
+                    cap_stop_reason = 'stagnation-handoff' if guard.handoff_required else ('step-cap' if is_final_wrapup else '')
+                    break
                 if _appended_messages_out is not None:
                     for msg, source_turn in zip(generated_messages, generated_turns, strict=True):
                         _appended_messages_out.append({
@@ -592,12 +1078,21 @@ class AgentToolLoopMixin:
                 }
                 if waiting:
                     loop_body['clarification'] = waiting['clarification']
+                    loop_body['pending_clarification'] = {
+                        'request_id': str(waiting.get('clarification_request_id') or ''),
+                        'work_order_id': str(waiting.get('work_order_id') or work_order_id),
+                        'turn_id': str(waiting.get('turn_id') or ''),
+                        'questions': waiting['clarification'],
+                    }
                 return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
 
             # Clear stale prompt_tokens as soon as new assistant/tool messages are about to be appended
             last_prompt_tokens = None
 
             if guard.handoff_required or step_idx >= guard.step_limit(max_steps):
+                if tool_invocations and max_steps >= 4:
+                    cap_stop_reason = 'stagnation-handoff' if guard.handoff_required else 'step-cap'
+                    break
                 raise ValueError('agent-tool-loop-max-steps-exceeded')
 
             parsed_tcs = tuple(
@@ -771,31 +1266,41 @@ class AgentToolLoopMixin:
                         'guidance': post_dec.guidance,
                     })
                 elif post_dec.action == 'blocked':
-                    if (
-                        post_dec.reason == 'no-effective-progress'
-                        and guard.has_progress
-                        and not guard.handoff_required
-                        and step_idx < guard.step_limit(max_steps)
-                    ):
-                        guard.handoff_required = True
-                        wrapup_guidance = (
-                            '[System] Tool progress limit reached. Do NOT invoke any more tools. '
-                            'Immediately present a clear, complete final Markdown response based strictly '
-                            'on the verified data already collected above, and transparently note any items '
-                            'that could not be fetched. Never fabricate missing figures or sources.'
-                        )
-                        step_guard_warnings.append(wrapup_guidance)
-                        _emit_observer(event_observer, {
-                            'kind': 'loop.warning',
-                            'step': step_idx,
-                            'turn_id': turn_id_for_claims,
-                            'call_id': tc.call_id,
-                            'tool_name': tc.name,
-                            'reason': post_dec.reason,
-                            'attempts': post_dec.attempts,
-                            'guidance': wrapup_guidance,
-                        })
-                        break
+                    if post_dec.reason == 'no-effective-progress' and not guard.handoff_required:
+                        if guard.has_progress and step_idx < guard.step_limit(max_steps):
+                            guard.handoff_required = True
+                            wrapup_guidance = (
+                                '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                'Immediately present a clear, complete final Markdown response based strictly '
+                                'on the verified data already collected above, and transparently note any items '
+                                'that could not be fetched. Never fabricate missing figures or sources.'
+                            )
+                            step_guard_warnings.append(wrapup_guidance)
+                            _emit_observer(event_observer, {
+                                'kind': 'loop.warning',
+                                'step': step_idx,
+                                'turn_id': turn_id_for_claims,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': wrapup_guidance,
+                            })
+                            continue
+                        if tool_invocations and max_steps >= 4:
+                            guard.handoff_required = True
+                            cap_stop_reason = 'no-effective-progress'
+                            _emit_observer(event_observer, {
+                                'kind': 'loop.warning',
+                                'step': step_idx,
+                                'turn_id': turn_id_for_claims,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'reason': post_dec.reason,
+                                'attempts': post_dec.attempts,
+                                'guidance': post_dec.guidance,
+                            })
+                            continue
                     _emit_observer(event_observer, {
                         'kind': 'loop.blocked',
                         'step': step_idx,
@@ -807,8 +1312,140 @@ class AgentToolLoopMixin:
                         'guidance': post_dec.guidance,
                     })
                     raise ValueError(f'agent-tool-loop-blocked:{post_dec.reason}')
+            if cap_stop_reason:
+                break
             if step_guard_warnings:
                 history.append(LlmMessage(role='user', content='\n'.join(step_guard_warnings)))
+
+        if last_turn is not None and tool_invocations:
+            gen_entry_dicts = [
+                {
+                    'turn_id': source_turn,
+                    'role': msg.role,
+                    'content': msg.content,
+                    'tool_call_id': msg.tool_call_id,
+                    'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
+                    'model': model if msg.role == 'assistant' else '',
+                }
+                for msg, source_turn in zip(generated_messages, generated_turns, strict=True)
+            ]
+            inventory = _collect_sandbox_file_inventory(gen_entry_dicts, tool_executor=tool_executor)
+            synth_note = _build_final_synthesis_prompt(inventory, stop_reason=cap_stop_reason)
+            if history and history[-1].role == 'user':
+                history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{synth_note}')
+            else:
+                history.append(LlmMessage(role='user', content=synth_note))
+            synth_max_tokens = min(max_tokens, 1024)
+            cur_plan_synth = active_plan_getter() if callable(active_plan_getter) else None
+            synth_c_out = compact_history_tiered(
+                history,
+                model=model,
+                context_window=context_window,
+                max_output_tokens=synth_max_tokens,
+                tools=(),
+                calibration_ratio=calibration_ratio,
+                active_plan=cur_plan_synth,
+                checkpoint_revision=compaction_rev + 1,
+                summarizer_fn=None,
+            )
+            if synth_c_out.compacted:
+                if _trace is not None:
+                    _trace.record(history, synth_c_out, 'automatic')
+                history = synth_c_out.history
+                if synth_c_out.compacted_messages > 0:
+                    compaction_rev += 1
+                last_prompt_tokens = None
+            synth_turn: Optional[dict] = None
+            try:
+                synth_req = LlmCompletionRequest(
+                    model=model,
+                    messages=tuple(history),
+                    max_tokens=synth_max_tokens,
+                    temperature=temperature,
+                    tenant_id=caller_tenant_id,
+                    work_order_id=work_order_id,
+                    tools=(),
+                )
+                synth_turn = self.execute_turn(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    grant_id=grant_id,
+                    work_order_id=work_order_id,
+                    request=synth_req,
+                    output_window=resolve_model_context_window(model, context_window),
+                )
+            except Exception:
+                synth_turn = None
+
+            if synth_turn is not None:
+                steps_out.append({
+                    'step': len(steps_out) + 1,
+                    'turn_id': synth_turn['turn_id'],
+                    'receipt_digest': synth_turn['receipt_digest'],
+                    'usage_entry_digest': synth_turn['usage_entry_digest'],
+                    'total_tokens': synth_turn['response']['usage']['total_tokens'],
+                })
+                total_tokens_in_loop += int(synth_turn['response']['usage']['total_tokens'])
+                last_turn = synth_turn
+                last_step_tools = ()
+
+            synth_text = (
+                str((synth_turn.get('response') or {}).get('content') or '')
+                if synth_turn is not None
+                else ''
+            )
+            final_resp = dict(last_turn['response'])
+            if synth_text.strip():
+                final_text = synth_text
+                final_resp['content'] = final_text
+                final_resp['tool_calls'] = []
+            else:
+                final_text = _build_concrete_fallback_summary(
+                    gen_entry_dicts,
+                    inventory,
+                    user_message=user_msg_hint,
+                    stop_reason=cap_stop_reason,
+                )
+                final_resp['content'] = final_text
+                final_resp['tool_calls'] = []
+
+            if _appended_messages_out is not None:
+                _appended_messages_out.extend(gen_entry_dicts)
+                _appended_messages_out.append({
+                    'role': 'assistant',
+                    'content': final_text,
+                    'tool_call_id': '',
+                    'tool_calls': [],
+                    'model': model,
+                })
+            final_budget = compute_context_budget(
+                history,
+                model=model,
+                context_window=context_window,
+                max_output_tokens=max_tokens,
+                tools=last_step_tools,
+                actual_prompt_tokens=last_prompt_tokens,
+                calibration_ratio=calibration_ratio,
+                checkpoint_active=compaction_rev > 0,
+                checkpoint_revision=compaction_rev,
+                **(_trace.summary_budget(history) if _trace else {}),
+            )
+            loop_body = {
+                'tenant_id': last_turn['tenant_id'],
+                'grant_id': last_turn['grant_id'],
+                'work_order_id': last_turn['work_order_id'],
+                'status': last_turn['status'],
+                'step_count': len(steps_out),
+                'steps': steps_out,
+                'tool_invocations': tool_invocations,
+                'final_response': final_resp,
+                'total_tokens_used_in_loop': total_tokens_in_loop,
+                'remaining_budget_tokens': last_turn['remaining_budget_tokens'],
+                'context_budget': final_budget.to_dict(),
+            }
+            if cap_stop_reason:
+                loop_body['cap_stop_reason'] = cap_stop_reason
+            return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
 
         raise ValueError('agent-tool-loop-max-steps-exceeded')
 
@@ -1303,6 +1940,46 @@ class AgentToolLoopMixin:
             turn_id_tag = result.get('turn_id', '')
             for m in new_msgs:
                 m.setdefault('turn_id', turn_id_tag)
+
+            auto_harvested_items: List[Dict[str, Any]] = []
+            if tools and tool_executor is not None:
+                invocations = result.get('tool_invocations') if isinstance(result.get('tool_invocations'), list) else []
+                ran_sb_mut = any(
+                    isinstance(inv, dict) and inv.get('tool_name') in _SANDBOX_MUTATING_TOOL_NAMES
+                    for inv in invocations
+                )
+                asked_clar = any(
+                    isinstance(inv, dict) and inv.get('tool_name') == 'ask_clarification'
+                    for inv in invocations
+                ) or str(result.get('status') or '') == 'waiting_for_clarification'
+                auto_harvested_items = _try_auto_harvest_outputs(
+                    new_msgs,
+                    tool_executor=tool_executor,
+                    model=model,
+                    turn_id=turn_id_tag,
+                    execution_id=str(result.get('execution_id') or ''),
+                    ran_sandbox_mutation=ran_sb_mut,
+                    waiting_clarification=asked_clar,
+                    already_presented_paths=_collect_presented_signatures(new_msgs),
+                )
+                reconciled_plan = (
+                    None
+                    if result.get('cap_stop_reason')
+                    else _reconcile_plan_on_clean_completion(
+                        new_msgs,
+                        active_plan_getter() if callable(active_plan_getter) else None,
+                        asked_clarification=asked_clar,
+                        turn_status=str(result.get('status') or 'completed'),
+                    )
+                )
+                if reconciled_plan is not None:
+                    _emit_observer(event_observer, {
+                        'kind': 'plan.updated',
+                        'turn_id': turn_id_tag,
+                        'plan': reconciled_plan,
+                    })
+                if auto_harvested_items:
+                    result = dict(result, auto_harvested_artifacts=auto_harvested_items)
 
             with self._lock, self._store_op_lock():
                 if is_tree:

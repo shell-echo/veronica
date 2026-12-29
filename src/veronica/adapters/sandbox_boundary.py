@@ -20,6 +20,7 @@ import re
 import secrets
 import shlex
 import tempfile
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -338,6 +339,7 @@ class SandboxProviderPort(Protocol):
         workspace_id: str,
         code: str,
         *,
+        capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
     ) -> Dict[str, Any]: ...
     def list_workspace_files(
@@ -580,6 +582,7 @@ class UnconfiguredSandboxAdapter:
         workspace_id: str,
         code: str,
         *,
+        capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         return self._fail()
@@ -724,6 +727,30 @@ class ShellEchoSandboxAdapter:
             if isinstance(extra_h, str) and extra_h.strip():
                 hosts.append(extra_h.strip().lower())
         self._live_allowed_hosts: Tuple[str, ...] = tuple(dict.fromkeys(hosts))
+        self._workspace_default_caps_lock = threading.Lock()
+        self._workspace_default_caps: Dict[str, str] = {}
+
+    @staticmethod
+    def _pick_base_exec_capability(cap_ids: Sequence[str]) -> Optional[str]:
+        if 'coding' in cap_ids:
+            return 'coding'
+        if 'full' in cap_ids:
+            return 'full'
+        return None
+
+    def _default_exec_cap(self, workspace_id: str) -> str:
+        with self._workspace_default_caps_lock:
+            return self._workspace_default_caps.get(workspace_id, 'coding')
+
+    def set_workspace_default_capability(self, workspace_id: str, capability: str) -> None:
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        cap = validate_sandbox_capability(capability)
+        # Only base workspace exec slots (`coding` or `full`) may serve as the default file-ops slot;
+        # ephemeral or non-exec slots (`office`, `browser`, `desktop`) must never poison workspace defaults.
+        if cap not in ('coding', 'full'):
+            return
+        with self._workspace_default_caps_lock:
+            self._workspace_default_caps[ws_id] = cap
 
     @property
     def base_url(self) -> str:
@@ -881,6 +908,10 @@ class ShellEchoSandboxAdapter:
         )
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-workspace-payload')
+        base_cap = self._pick_base_exec_capability(cap_list)
+        if base_cap is not None:
+            with self._workspace_default_caps_lock:
+                self._workspace_default_caps[ws_id] = base_cap
         out = dict(data)
         if resp_headers.get('etag'):
             out['etag'] = resp_headers['etag']
@@ -894,6 +925,20 @@ class ShellEchoSandboxAdapter:
         )
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-workspace-payload')
+        raw_slots = data.get('slots') if isinstance(data.get('slots'), list) else ()
+        slot_ids = [
+            str(s.get('capability') or '').strip()
+            for s in raw_slots
+            if isinstance(s, dict) and str(s.get('capability') or '').strip()
+        ]
+        base_cap = self._pick_base_exec_capability(slot_ids)
+        with self._workspace_default_caps_lock:
+            if base_cap is not None:
+                self._workspace_default_caps[ws_id] = base_cap
+            else:
+                cached = self._workspace_default_caps.get(ws_id)
+                if cached is not None and cached not in slot_ids:
+                    self._workspace_default_caps.pop(ws_id, None)
         out = dict(data)
         if resp_headers.get('etag'):
             out['etag'] = resp_headers['etag']
@@ -1051,11 +1096,19 @@ class ShellEchoSandboxAdapter:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         if_match_hdr = _format_if_match(if_match)
         headers = {'If-Match': if_match_hdr} if if_match_hdr else None
-        data, _ = self._request(
-            'DELETE',
-            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}',
-            headers=headers,
-        )
+        try:
+            data, _ = self._request(
+                'DELETE',
+                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}',
+                headers=headers,
+            )
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404:
+                with self._workspace_default_caps_lock:
+                    self._workspace_default_caps.pop(ws_id, None)
+            raise
+        with self._workspace_default_caps_lock:
+            self._workspace_default_caps.pop(ws_id, None)
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-destroy-payload')
         return dict(data)
@@ -1065,6 +1118,7 @@ class ShellEchoSandboxAdapter:
         workspace_id: str,
         code: str,
         *,
+        capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
     ) -> Dict[str, Any]:
         """Run Python code in the workspace's persistent stateful code interpreter context."""
@@ -1073,13 +1127,19 @@ class ShellEchoSandboxAdapter:
             raise ValueError('sandbox-python-empty-code')
         if len(code.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
             raise ValueError('sandbox-python-code-too-large')
+        target_cap = (
+            validate_sandbox_capability(capability)
+            if capability is not None and str(capability).strip()
+            else self._default_exec_cap(ws_id)
+        )
         clamped = 30
         if timeout_seconds is not None:
             if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
                 raise ValueError('sandbox-exec-invalid-timeout')
             clamped = max(1, min(timeout_seconds, MAX_EXEC_TIMEOUT_SECONDS))
 
-        # Reuse an existing python context if present, otherwise create one on demand
+        # Reuse an existing python context strictly matching the target capability if present,
+        # otherwise create one on demand (which lazily attaches the requested capability slot).
         ctx_id: Optional[str] = None
         try:
             existing, _ = self._request(
@@ -1088,30 +1148,54 @@ class ShellEchoSandboxAdapter:
             )
             if isinstance(existing, list):
                 for item in existing:
-                    if isinstance(item, dict) and item.get('language') == 'python' and item.get('context_id'):
+                    if not isinstance(item, dict) or item.get('language') != 'python' or not item.get('context_id'):
+                        continue
+                    item_cap = str(item.get('capability') or item.get('provided_by') or '').strip()
+                    if item_cap == target_cap:
                         ctx_id = str(item['context_id'])
                         break
         except SandboxBoundaryError:
             ctx_id = None
 
-        if not ctx_id:
+        reused_ctx = bool(ctx_id)
+
+        def _create_ctx() -> str:
             created, _ = self._request(
                 'POST',
                 f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
-                body={'language': 'python', 'capability': 'coding'},
+                body={'language': 'python', 'capability': target_cap},
             )
             if not isinstance(created, dict) or not created.get('context_id'):
                 raise SandboxBoundaryError(502, 'sandbox-invalid-code-context-payload')
-            ctx_id = str(created['context_id'])
+            return str(created['context_id'])
+
+        if not ctx_id:
+            ctx_id = _create_ctx()
 
         eff_timeout = max(self._timeout, float(clamped) + 15.0)
-        data, _ = self._request(
-            'POST',
-            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
-            f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
-            body={'code': code, 'timeout_seconds': clamped},
-            timeout=eff_timeout,
-        )
+        try:
+            data, _ = self._request(
+                'POST',
+                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+                f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
+                body={'code': code, 'timeout_seconds': clamped},
+                timeout=eff_timeout,
+            )
+        except SandboxBoundaryError as exc:
+            if exc.status_code == 404 and reused_ctx:
+                # Cached context or idle-detached slot disappeared before execution started;
+                # create a fresh context on target_cap and execute once (if workspace itself is
+                # gone, _create_ctx() surfaces the real workspace 404).
+                ctx_id = _create_ctx()
+                data, _ = self._request(
+                    'POST',
+                    f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+                    f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
+                    body={'code': code, 'timeout_seconds': clamped},
+                    timeout=eff_timeout,
+                )
+            else:
+                raise
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
         return dict(data)
@@ -1145,7 +1229,7 @@ class ShellEchoSandboxAdapter:
             'print(json.dumps({"path": p, "exists": os.path.exists(rp), "is_dir": os.path.isdir(rp), "entries": entries, "truncated": len(names) > 200}, ensure_ascii=False))',
         ])
         cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)}'
-        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability=self._default_exec_cap(ws_id), timeout_seconds=15)
         raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
         stdout = str(raw_res.get('stdout') or '').strip()
         if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
@@ -1199,10 +1283,11 @@ class ShellEchoSandboxAdapter:
         total_size = 0
         more = False
         offset = 0
+        exec_cap = self._default_exec_cap(ws_id)
         while len(collected) < limit:
             chunk_lim = min(_READ_CHUNK_RAW_BYTES, limit - len(collected))
             cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {offset} {chunk_lim}'
-            exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+            exec_res = self.exec_in_workspace(ws_id, cmd, capability=exec_cap, timeout_seconds=15)
             raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
             stdout = str(raw_res.get('stdout') or '').strip()
             if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
@@ -1284,7 +1369,7 @@ class ShellEchoSandboxAdapter:
             '    os.close(cur)',
         ])
         cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)}'
-        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability=self._default_exec_cap(ws_id), timeout_seconds=15)
         raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
         stdout = str(raw_res.get('stdout') or '').strip()
         if int(raw_res.get('exit_code', 1)) != 0 or not stdout:
@@ -1335,7 +1420,7 @@ class ShellEchoSandboxAdapter:
             '    os.close(cur)',
         ])
         cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {off} {lim}'
-        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=15)
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability=self._default_exec_cap(ws_id), timeout_seconds=15)
         raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
         rc = int(raw_res.get('exit_code', 1))
         if rc == 44:
@@ -1406,7 +1491,7 @@ class ShellEchoSandboxAdapter:
             '    os.close(cur)',
         ])
         cmd = f'python3 -c {shlex.quote(py_script)} {shlex.quote(norm_path)} {peek}'
-        exec_res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=30)
+        exec_res = self.exec_in_workspace(ws_id, cmd, capability=self._default_exec_cap(ws_id), timeout_seconds=30)
         raw_res = exec_res.get('result') if isinstance(exec_res.get('result'), dict) else {}
         rc = int(raw_res.get('exit_code', 1))
         if rc == 44:
@@ -1685,11 +1770,13 @@ class ShellEchoSandboxAdapter:
             '    os.close(top)',
         ])
 
+        exec_cap = self._default_exec_cap(ws_id)
+
         def _exec_tx(*args: str) -> Dict[str, Any]:
             cmd = 'python3 -c ' + ' '.join(shlex.quote(x) for x in (tx_script, *args))
             if len(cmd.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
                 raise ValueError('sandbox-exec-command-too-large')
-            res = self.exec_in_workspace(ws_id, cmd, capability='coding', timeout_seconds=20)
+            res = self.exec_in_workspace(ws_id, cmd, capability=exec_cap, timeout_seconds=20)
             rr = res.get('result') if isinstance(res.get('result'), dict) else {}
             rc = int(rr.get('exit_code', 1))
             if rc == 17:

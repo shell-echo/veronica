@@ -465,7 +465,8 @@ def dispatch_preview_http_request(
                 payload = _parse_json_object(raw_body)
                 mode = str(payload.get('mode') or 'view').strip()
                 theme = str(payload.get('theme') or 'dark').strip().lower()
-                ui_mode = str(payload.get('ui_mode') or 'compact').strip().lower()
+                raw_ui_mode = payload.get('ui_mode')
+                ui_mode = str(raw_ui_mode).strip().lower() if isinstance(raw_ui_mode, str) and raw_ui_mode.strip() else None
                 # P0-04: Never derive WOPI host URL from untrusted request Host header; use policy or env only.
                 env_host = os.environ.get('VERONICA_WOPI_HOST_BASE_URL', '').strip() or None
                 session_doc = svc.office_sessions.create_office_session(

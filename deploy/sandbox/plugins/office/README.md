@@ -1,0 +1,29 @@
+# `office` Sandbox Capability Plugin
+
+On-demand headless Office and document rendering slot conforming to `sandbox.capability/v1` (`adapter: exec`).
+
+## Included Capabilities
+
+- **Headless LibreOffice** (`soffice` for Impress/Calc/Writer conversions and formula recalculation, zero X11 dependencies via `-nogui` + `SAL_USE_VCLPLUGIN=svp`)
+- **Poppler** (`pdftoppm`, `pdfinfo`, `pdftotext`) for slide/page rasterization and PDF inspection
+- **CJK + Latin Fonts** (`WenQuanYi Zen Hei`, `WenQuanYi Micro Hei`, `Liberation`, `DejaVu`) pre-cached via `fc-cache`
+- **Python Office & Charting Stack** (`python-pptx`, `python-docx`, `openpyxl`, `Pillow`, `pypdf`, `matplotlib`, `pandas`, `numpy`, `lxml`)
+
+## Usage
+
+1. Validate manifest with `shell-echo/sandbox`:
+   ```bash
+   sandbox capability validate deploy/sandbox/plugins/office
+   ```
+2. Build local image:
+   ```bash
+   docker build -t sandbox/office:local deploy/sandbox/plugins/office
+   ```
+3. Enable in sandbox config:
+   ```toml
+   [composable]
+   plugins_dir = "/path/to/deploy/sandbox/plugins"
+   enabled_plugins = ["office"]
+   ```
+
+The plugin runs with `warm_min_ready = 0` and `idle_detach_ttl_seconds = 600`, so idle sessions incur zero container overhead until Office generation or rendering is explicitly requested.

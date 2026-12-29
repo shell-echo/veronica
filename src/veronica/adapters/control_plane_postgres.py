@@ -82,6 +82,7 @@ from veronica.adapters.control_plane_contract import (
     _validate_extensible_metadata,
     _validate_id,
     _validate_latency_ms,
+    _validate_model_icon,
     _validate_model_role_id,
     _validate_offering_model_id,
     _validate_optional_max_cost,
@@ -297,9 +298,13 @@ class PostgresControlPlaneStore:
                         timeout_seconds DOUBLE PRECISION NOT NULL DEFAULT 30.0,
                         version BIGINT NOT NULL CHECK (version >= 1),
                         created_at TEXT NOT NULL,
-                        updated_at TEXT NOT NULL
+                        updated_at TEXT NOT NULL,
+                        icon TEXT NOT NULL DEFAULT ''
                     )
                     """
+                )
+                await conn.execute(
+                    "ALTER TABLE veronica_cp_model_providers ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT ''"
                 )
                 await conn.execute(
                     """
@@ -345,7 +350,8 @@ class PostgresControlPlaneStore:
                         updated_at TEXT NOT NULL,
                         tier TEXT NOT NULL DEFAULT 'balanced',
                         cost_per_1k_tokens DOUBLE PRECISION NOT NULL DEFAULT 0.0 CHECK (cost_per_1k_tokens >= 0.0),
-                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0)
+                        latency_ms_p50 INTEGER NOT NULL DEFAULT 0 CHECK (latency_ms_p50 >= 0),
+                        icon TEXT NOT NULL DEFAULT ''
                     )
                     """
                 )
@@ -357,6 +363,9 @@ class PostgresControlPlaneStore:
                 )
                 await conn.execute(
                     'ALTER TABLE veronica_cp_model_offerings ADD COLUMN IF NOT EXISTS latency_ms_p50 INTEGER NOT NULL DEFAULT 0'
+                )
+                await conn.execute(
+                    "ALTER TABLE veronica_cp_model_offerings ADD COLUMN IF NOT EXISTS icon TEXT NOT NULL DEFAULT ''"
                 )
                 await conn.execute(
                     """
@@ -1081,6 +1090,8 @@ class PostgresControlPlaneStore:
     @staticmethod
     def _provider_row_to_dict(row: Any) -> dict:
         scope = str(row['tenant_scope'])
+        keys = set(row.keys()) if hasattr(row, 'keys') else set()
+        raw_icon = str(row['icon']) if 'icon' in keys and row['icon'] is not None else ''
         return {
             'provider_id': str(row['provider_id']),
             'display_name': str(row['display_name']),
@@ -1094,6 +1105,7 @@ class PostgresControlPlaneStore:
             'version': int(row['version']),
             'created_at': str(row['created_at']),
             'updated_at': str(row['updated_at']),
+            'icon': raw_icon if raw_icon else None,
         }
 
     def create_model_provider(
@@ -1108,6 +1120,7 @@ class PostgresControlPlaneStore:
         tenant_scope: Optional[str] = None,
         enabled: bool = True,
         timeout_seconds: float = 30.0,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -1121,6 +1134,7 @@ class PostgresControlPlaneStore:
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-provider-enabled')
         timeout = _validate_timeout_seconds(timeout_seconds)
+        clean_icon = _validate_model_icon(icon)
         actor_id = _validate_id(actor, 'actor')
         now = _utc_now_iso()
 
@@ -1142,13 +1156,13 @@ class PostgresControlPlaneStore:
                         """
                         INSERT INTO veronica_cp_model_providers (
                             provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                            models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $10)
+                            models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $10, $11)
                         RETURNING provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                         """,
                         p_id, d_name, kind, clean_url, clean_env,
-                        _canonical_json(clean_models), scope, enabled, timeout, now,
+                        _canonical_json(clean_models), scope, enabled, timeout, now, clean_icon,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -1172,7 +1186,7 @@ class PostgresControlPlaneStore:
                 row = await conn.fetchrow(
                     """
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM veronica_cp_model_providers WHERE provider_id = $1
                     """,
                     p_id,
@@ -1203,7 +1217,7 @@ class PostgresControlPlaneStore:
                 rows = await conn.fetch(
                     f"""
                     SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                           models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                     FROM veronica_cp_model_providers {where_sql}
                     ORDER BY provider_id ASC
                     """,
@@ -1225,6 +1239,7 @@ class PostgresControlPlaneStore:
         models: Optional[List[str]] = None,
         enabled: Optional[bool] = None,
         timeout_seconds: Optional[float] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -1246,7 +1261,7 @@ class PostgresControlPlaneStore:
                     row = await conn.fetchrow(
                         """
                         SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                         FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE
                         """,
                         p_id,
@@ -1266,19 +1281,20 @@ class PostgresControlPlaneStore:
                         raise ValueError('control-plane-invalid-provider-enabled')
                     new_enabled = enabled if enabled is not None else cur['enabled']
                     new_timeout = _validate_timeout_seconds(timeout_seconds) if timeout_seconds is not None else cur['timeout_seconds']
+                    new_icon = _validate_model_icon(icon) if icon is not CONTROL_PLANE_UNSET else (cur.get('icon') or '')
                     new_ver = cur['version'] + 1
                     now = _utc_now_iso()
                     updated = await conn.fetchrow(
                         """
                         UPDATE veronica_cp_model_providers
                         SET display_name = $1, base_url = $2, api_key_env_var = $3, models_json = $4,
-                            enabled = $5, timeout_seconds = $6, version = $7, updated_at = $8
-                        WHERE provider_id = $9 AND version = $10
+                            enabled = $5, timeout_seconds = $6, version = $7, updated_at = $8, icon = $9
+                        WHERE provider_id = $10 AND version = $11
                         RETURNING provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                                  models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                         """,
                         new_display, new_url, new_env, _canonical_json(new_models),
-                        new_enabled, new_timeout, new_ver, now, p_id, expected_version,
+                        new_enabled, new_timeout, new_ver, now, new_icon, p_id, expected_version,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -1322,7 +1338,7 @@ class PostgresControlPlaneStore:
                     row = await conn.fetchrow(
                         """
                         SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                         FROM veronica_cp_model_providers WHERE provider_id = $1 FOR UPDATE
                         """,
                         p_id,
@@ -1385,7 +1401,7 @@ class PostgresControlPlaneStore:
                                input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                context_window, priority, allow_tool_calls, tenant_scope, enabled,
                                version, metadata_json, created_at, updated_at,
-                               tier, cost_per_1k_tokens, latency_ms_p50
+                               tier, cost_per_1k_tokens, latency_ms_p50, icon
                         FROM veronica_cp_model_offerings
                         ORDER BY priority ASC, offering_id ASC
                         """
@@ -1393,7 +1409,7 @@ class PostgresControlPlaneStore:
                     prov_rows = await conn.fetch(
                         """
                         SELECT provider_id, display_name, provider_kind, base_url, api_key_env_var,
-                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at
+                               models_json, tenant_scope, enabled, timeout_seconds, version, created_at, updated_at, icon
                         FROM veronica_cp_model_providers
                         ORDER BY provider_id ASC
                         """
@@ -1450,6 +1466,7 @@ class PostgresControlPlaneStore:
     def _model_offering_row_to_dict(row: Any) -> dict:
         scope = str(row['tenant_scope'])
         keys = set(row.keys()) if hasattr(row, 'keys') else set()
+        raw_icon = str(row['icon']) if 'icon' in keys and row['icon'] is not None else ''
         return {
             'offering_id': str(row['offering_id']),
             'provider_id': str(row['provider_id']),
@@ -1472,6 +1489,7 @@ class PostgresControlPlaneStore:
             'tier': str(row['tier']) if 'tier' in keys else 'balanced',
             'cost_per_1k_tokens': float(row['cost_per_1k_tokens']) if 'cost_per_1k_tokens' in keys else 0.0,
             'latency_ms_p50': int(row['latency_ms_p50']) if 'latency_ms_p50' in keys else 0,
+            'icon': raw_icon if raw_icon else None,
         }
 
     @staticmethod
@@ -1853,6 +1871,7 @@ class PostgresControlPlaneStore:
         tier: str = 'balanced',
         cost_per_1k_tokens: float = 0.0,
         latency_ms_p50: int = 0,
+        icon: Optional[str] = None,
         actor: str,
         request_digest: str,
     ) -> dict:
@@ -1866,6 +1885,7 @@ class PostgresControlPlaneStore:
         norm_tier = _validate_tier(tier)
         norm_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens)
         norm_lat = _validate_latency_ms(latency_ms_p50)
+        clean_icon = _validate_model_icon(icon)
         scope = _validate_optional_tenant_scope(tenant_scope)
         if type(enabled) is not bool:
             raise ValueError('control-plane-invalid-offering-enabled')
@@ -1944,18 +1964,18 @@ class PostgresControlPlaneStore:
                             input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                             context_window, priority, allow_tool_calls, tenant_scope, enabled,
                             version, metadata_json, created_at, updated_at,
-                            tier, cost_per_1k_tokens, latency_ms_p50
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16, $17, $18, $19)
+                            tier, cost_per_1k_tokens, latency_ms_p50, icon
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 1, $15, $16, $16, $17, $18, $19, $20)
                         RETURNING offering_id, provider_id, model_id, display_name, model_role,
                                   input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                   context_window, priority, allow_tool_calls, tenant_scope, enabled,
                                   version, metadata_json, created_at, updated_at,
-                                  tier, cost_per_1k_tokens, latency_ms_p50
+                                  tier, cost_per_1k_tokens, latency_ms_p50, icon
                         """,
                         o_id, p_id, m_id, d_name, r_id,
                         _canonical_json(in_mods), _canonical_json(out_mods), comp_mode, u_dim,
                         ctx_win, prio, eff_tools, scope, enabled, _canonical_json(norm_meta), now,
-                        norm_tier, norm_cost, norm_lat,
+                        norm_tier, norm_cost, norm_lat, clean_icon,
                     )
                     await self._append_audit_in_tx(
                         conn,
@@ -1989,7 +2009,7 @@ class PostgresControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM veronica_cp_model_offerings WHERE offering_id = $1
                     """,
                     o_id,
@@ -2033,7 +2053,7 @@ class PostgresControlPlaneStore:
                            input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                            context_window, priority, allow_tool_calls, tenant_scope, enabled,
                            version, metadata_json, created_at, updated_at,
-                           tier, cost_per_1k_tokens, latency_ms_p50
+                           tier, cost_per_1k_tokens, latency_ms_p50, icon
                     FROM veronica_cp_model_offerings {where_sql}
                     ORDER BY priority ASC, offering_id ASC
                     """,
@@ -2065,6 +2085,7 @@ class PostgresControlPlaneStore:
         tier: Optional[str] = None,
         cost_per_1k_tokens: Optional[float] = None,
         latency_ms_p50: Optional[int] = None,
+        icon: Any = CONTROL_PLANE_UNSET,
         actor: str,
         reason: str = '',
         request_digest: str,
@@ -2089,7 +2110,7 @@ class PostgresControlPlaneStore:
                                input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                context_window, priority, allow_tool_calls, tenant_scope, enabled,
                                version, metadata_json, created_at, updated_at,
-                               tier, cost_per_1k_tokens, latency_ms_p50
+                               tier, cost_per_1k_tokens, latency_ms_p50, icon
                         FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE
                         """,
                         o_id,
@@ -2166,6 +2187,7 @@ class PostgresControlPlaneStore:
                     new_tier = _validate_tier(tier) if tier is not None else cur['tier']
                     new_cost = _validate_cost_per_1k_tokens(cost_per_1k_tokens) if cost_per_1k_tokens is not None else cur['cost_per_1k_tokens']
                     new_lat = _validate_latency_ms(latency_ms_p50) if latency_ms_p50 is not None else cur['latency_ms_p50']
+                    new_icon = _validate_model_icon(icon) if icon is not CONTROL_PLANE_UNSET else (cur.get('icon') or '')
                     new_ver = cur['version'] + 1
                     now = _utc_now_iso()
                     updated = await conn.fetchrow(
@@ -2175,19 +2197,19 @@ class PostgresControlPlaneStore:
                             input_modalities_json = $5, output_modalities_json = $6, completion_mode = $7,
                             usage_dimension = $8, context_window = $9, priority = $10, allow_tool_calls = $11,
                             enabled = $12, version = $13, metadata_json = $14, updated_at = $15,
-                            tier = $16, cost_per_1k_tokens = $17, latency_ms_p50 = $18
-                        WHERE offering_id = $19 AND version = $20
+                            tier = $16, cost_per_1k_tokens = $17, latency_ms_p50 = $18, icon = $19
+                        WHERE offering_id = $20 AND version = $21
                         RETURNING offering_id, provider_id, model_id, display_name, model_role,
                                   input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                   context_window, priority, allow_tool_calls, tenant_scope, enabled,
                                   version, metadata_json, created_at, updated_at,
-                                  tier, cost_per_1k_tokens, latency_ms_p50
+                                  tier, cost_per_1k_tokens, latency_ms_p50, icon
                         """,
                         new_prov, new_model, new_display, new_role,
                         _canonical_json(new_in), _canonical_json(new_out), new_mode,
                         new_usage, new_ctx, new_prio, new_tools,
                         new_enabled, new_ver, _canonical_json(new_meta), now,
-                        new_tier, new_cost, new_lat,
+                        new_tier, new_cost, new_lat, new_icon,
                         o_id, expected_version,
                     )
                     if new_prov != cur['provider_id'] or new_model != cur['model_id']:
@@ -2239,7 +2261,8 @@ class PostgresControlPlaneStore:
                         SELECT offering_id, provider_id, model_id, display_name, model_role,
                                input_modalities_json, output_modalities_json, completion_mode, usage_dimension,
                                context_window, priority, allow_tool_calls, tenant_scope, enabled,
-                               version, metadata_json, created_at, updated_at
+                               version, metadata_json, created_at, updated_at,
+                               tier, cost_per_1k_tokens, latency_ms_p50, icon
                         FROM veronica_cp_model_offerings WHERE offering_id = $1 FOR UPDATE
                         """,
                         o_id,

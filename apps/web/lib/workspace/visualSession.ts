@@ -102,6 +102,24 @@ export function isOverlaySurface(surface: ActivitySurface | undefined | null): b
 }
 
 /**
+ * Decide whether the Computer panel stage should switch cleanly into a full-height styled
+ * Terminal / Code Output view instead of showing an empty "no visual frame" placeholder box.
+ */
+export function shouldUseAdaptiveFullHeightTerminal(params: {
+  hasVisualFrame: boolean;
+  hasLiveVisualConnection: boolean;
+  screenMode: 'timeline' | 'browser' | 'desktop' | 'terminal';
+  surface?: ActivitySurface | null;
+  viewMode?: 'live' | 'replay';
+}): boolean {
+  if (params.hasVisualFrame || params.hasLiveVisualConnection) return false;
+  if (params.viewMode !== 'replay' && (params.screenMode === 'browser' || params.screenMode === 'desktop')) {
+    return false;
+  }
+  return params.surface !== 'browser';
+}
+
+/**
  * Format a clean localized chapter title for both VideoReplayPlayer and timeline cards.
  */
 export function formatReplayChapterTitle(

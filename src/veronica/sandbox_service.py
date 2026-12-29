@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import base64
 from .branch_results import branch_plan, visual_verdicts
 from collections import OrderedDict
@@ -16,6 +17,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -68,6 +70,7 @@ from veronica.adapters.openai_gateway_boundary import (
 )
 from veronica.adapters.sandbox_boundary import (
     MAX_CHUNKED_FILE_WRITE_BYTES,
+    MAX_EXEC_COMMAND_BYTES,
     MAX_FILE_READ_BYTES,
     MAX_FILE_WRITE_BYTES,
     MAX_INTERNAL_STAGE_WRITE_BYTES,
@@ -324,6 +327,417 @@ from veronica.tenant_authz import (
     artifact_route,
     is_v2_required_route,
 )
+
+
+SANDBOX_WRITABLE_TMP_DIR = '/mnt/user-data/.tmp'
+SANDBOX_VENV_DIR = '/mnt/user-data/.venv'
+SANDBOX_WRITABLE_TMP_EXPORTS: Tuple[Tuple[str, str], ...] = (
+    ('TMPDIR', '/mnt/user-data/.tmp'),
+    ('TEMP', '/mnt/user-data/.tmp'),
+    ('TMP', '/mnt/user-data/.tmp'),
+    ('PIP_CACHE_DIR', '/mnt/user-data/.pip-cache'),
+    ('MPLCONFIGDIR', '/mnt/user-data/.mpl'),
+    ('XDG_CACHE_HOME', '/mnt/user-data/.cache'),
+)
+_SANDBOX_TMP_SHELL_PREAMBLE = (
+    'mkdir -p /mnt/user-data/.tmp /mnt/user-data/.pip-cache /mnt/user-data/.mpl /mnt/user-data/.cache '
+    '/mnt/user-data/workspace /mnt/user-data/outputs /mnt/user-data/uploads 2>/dev/null || true; '
+    'export TMPDIR=/mnt/user-data/.tmp TEMP=/mnt/user-data/.tmp TMP=/mnt/user-data/.tmp '
+    'PIP_CACHE_DIR=/mnt/user-data/.pip-cache MPLCONFIGDIR=/mnt/user-data/.mpl XDG_CACHE_HOME=/mnt/user-data/.cache; '
+    'if [ -x /mnt/user-data/.venv/bin/python3 ]; then export PATH="/mnt/user-data/.venv/bin:$PATH" VIRTUAL_ENV=/mnt/user-data/.venv; fi; '
+)
+_SANDBOX_TMP_PYTHON_PREAMBLE = (
+    "import os as _v_os, tempfile as _v_tf\n"
+    "for _v_k, _v_d in (('TMPDIR', '/mnt/user-data/.tmp'), ('TEMP', '/mnt/user-data/.tmp'), "
+    "('TMP', '/mnt/user-data/.tmp'), ('PIP_CACHE_DIR', '/mnt/user-data/.pip-cache'), "
+    "('MPLCONFIGDIR', '/mnt/user-data/.mpl'), ('XDG_CACHE_HOME', '/mnt/user-data/.cache')):\n"
+    "    try:\n"
+    "        _v_os.makedirs(_v_d, exist_ok=True)\n"
+    "        if _v_os.environ.get(_v_k) in (None, '', '/tmp', '/var/tmp'):\n"
+    "            _v_os.environ[_v_k] = _v_d\n"
+    "    except OSError:\n"
+    "        pass\n"
+    "if _v_os.path.isdir('/mnt/user-data/.tmp'):\n"
+    "    _v_tf.tempdir = '/mnt/user-data/.tmp'\n"
+    "for _v_vp in ('/mnt/user-data/.venv', '/mnt/user-data/workspace/.venv'):\n"
+    "    if _v_os.path.isdir(_v_vp):\n"
+    "        import glob as _v_gl, sys as _v_sys\n"
+    "        _v_sys.path.extend([_p for _p in _v_gl.glob(_v_vp + '/lib/python*/site-packages') if _p not in _v_sys.path])\n"
+    "        del _v_gl, _v_sys\n"
+    "del _v_os, _v_tf, _v_k, _v_d, _v_vp\n"
+)
+_SANDBOX_ENV_PROBE_LIBS: Tuple[Tuple[str, str], ...] = (
+    ('openpyxl', 'openpyxl'),
+    ('numpy', 'numpy'),
+    ('pandas', 'pandas'),
+    ('matplotlib', 'matplotlib'),
+    ('PIL', 'Pillow'),
+    ('docx', 'python-docx'),
+    ('pptx', 'python-pptx'),
+    ('pypdf', 'pypdf'),
+    ('weasyprint', 'weasyprint'),
+    ('reportlab', 'reportlab'),
+    ('bs4', 'beautifulsoup4'),
+    ('playwright', 'playwright'),
+)
+_SANDBOX_ENV_PROBE_SCRIPT = (
+    'import glob, importlib.util, json, os, platform, shutil, subprocess, sys\n'
+    'tmp_dir = "/mnt/user-data/.tmp"\n'
+    'try:\n'
+    '    os.makedirs(tmp_dir, exist_ok=True)\n'
+    'except OSError:\n'
+    '    pass\n'
+    'os_id = ""\n'
+    'libc_name = ""\n'
+    'try:\n'
+    '    if os.path.exists("/etc/alpine-release"):\n'
+    '        with open("/etc/alpine-release", "r", encoding="utf-8", errors="ignore") as f:\n'
+    '            ver = f.read().strip()\n'
+    '        os_id = f"alpine-{ver}" if ver else "alpine"\n'
+    '        libc_name = "musl"\n'
+    '    elif os.path.exists("/etc/os-release"):\n'
+    '        with open("/etc/os-release", "r", encoding="utf-8", errors="ignore") as f:\n'
+    '            for ln in f:\n'
+    '                if ln.startswith("ID="):\n'
+    '                    os_id = ln.split("=", 1)[1].strip().strip("\\"\'").lower()\n'
+    '                    break\n'
+    '    if not libc_name:\n'
+    '        lib, _ = platform.libc_ver()\n'
+    '        libc_name = (lib or "").lower()\n'
+    '    if not libc_name and ("alpine" in os_id or glob.glob("/lib/ld-musl-*.so*") or glob.glob("/usr/lib/ld-musl-*.so*")):\n'
+    '        libc_name = "musl"\n'
+    'except Exception:\n'
+    '    pass\n'
+    'node_bin = shutil.which("node")\n'
+    'node_ver = ""\n'
+    'if node_bin:\n'
+    '    try:\n'
+    '        node_ver = subprocess.check_output([node_bin, "-v"], text=True, timeout=2).strip()\n'
+    '    except Exception:\n'
+    '        node_ver = "available"\n'
+    'libs = ["openpyxl","numpy","pandas","matplotlib","PIL","docx","pptx","pypdf","weasyprint","reportlab","bs4","playwright"]\n'
+    'installed = [m for m in libs if importlib.util.find_spec(m) is not None]\n'
+    'venv_candidates = ("/mnt/user-data/.venv", "/mnt/user-data/workspace/.venv")\n'
+    'venv_path = next((vp for vp in venv_candidates if os.path.isdir(vp)), "")\n'
+    'venv_installed = []\n'
+    'for vp in reversed(venv_candidates):\n'
+    '    if os.path.isdir(vp):\n'
+    '        for sp in glob.glob(os.path.join(vp, "lib", "python*", "site-packages")):\n'
+    '            if sp not in sys.path:\n'
+    '                sys.path.insert(0, sp)\n'
+    'if venv_path:\n'
+    '    venv_installed = [m for m in libs if m not in installed and importlib.util.find_spec(m) is not None]\n'
+    'chromium = next((b for b in ("chromium","chromium-browser","google-chrome","chrome") if shutil.which(b)), "")\n'
+    'soffice = next((b for b in ("soffice","libreoffice") if shutil.which(b)), "")\n'
+    'pdftoppm = shutil.which("pdftoppm") or ""\n'
+    'zh_fonts = []\n'
+    'if shutil.which("fc-list"):\n'
+    '    try:\n'
+    '        fc_out = subprocess.check_output(["fc-list", ":lang=zh", "family"], text=True, timeout=3, stderr=subprocess.DEVNULL)\n'
+    '        seen_f = []\n'
+    '        for ln in fc_out.splitlines():\n'
+    '            fam = ln.split(",")[0].strip()\n'
+    '            if fam and fam not in seen_f:\n'
+    '                seen_f.append(fam)\n'
+    '                if len(seen_f) >= 6:\n'
+    '                    break\n'
+    '        zh_fonts = seen_f\n'
+    '    except Exception:\n'
+    '        zh_fonts = []\n'
+    'free_mb = None\n'
+    'try:\n'
+    '    du = shutil.disk_usage("/mnt/user-data")\n'
+    '    free_mb = int(du.free // (1024 * 1024))\n'
+    'except OSError:\n'
+    '    pass\n'
+    'print(json.dumps({\n'
+    '    "python": sys.version.split()[0],\n'
+    '    "node": node_ver,\n'
+    '    "os": os_id,\n'
+    '    "libc": libc_name,\n'
+    '    "installed": installed,\n'
+    '    "venv_path": venv_path,\n'
+    '    "venv_installed": venv_installed,\n'
+    '    "chromium": bool(chromium),\n'
+    '    "soffice": bool(soffice),\n'
+    '    "pdftoppm": bool(pdftoppm),\n'
+    '    "zh_fonts": zh_fonts,\n'
+    '    "tmp_dir": tmp_dir,\n'
+    '    "free_mb": free_mb,\n'
+    '    "egress_proxy": bool(os.environ.get("HTTP_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("http_proxy") or os.environ.get("https_proxy")),\n'
+    '}, separators=(",", ":")))\n'
+)
+_SANDBOX_ENV_CACHE_TTL_SECONDS = 600.0
+_SANDBOX_ENV_CACHE_MAX_ENTRIES = 256
+
+
+def wrap_sandbox_shell_command_with_tmp_env(command: str) -> str:
+    """Ensure writable user-data temp/cache directories are prepared and exported before shell execution."""
+    if not isinstance(command, str) or not command.strip():
+        return command
+    if command.startswith(_SANDBOX_TMP_SHELL_PREAMBLE):
+        return command
+    wrapped = _SANDBOX_TMP_SHELL_PREAMBLE + command
+    if len(wrapped.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
+        return command
+    return wrapped
+
+
+def wrap_sandbox_python_with_tmp_env(code: str) -> str:
+    """Inject writable user-data TMPDIR/cache setup into Python code while preserving leading docstrings & __future__ imports."""
+    if not isinstance(code, str) or not code.strip():
+        return code
+    if 'import os as _v_os, tempfile as _v_tf' in code:
+        return code
+    lines = code.splitlines(keepends=True)
+    insert_idx = 0
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        # Leave syntactically invalid user code unmodified so the sandbox surfaces the original SyntaxError line numbers.
+        return code
+    body = tree.body
+    if body:
+        pos = 0
+        first = body[0]
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            insert_idx = max(insert_idx, int(first.end_lineno or first.lineno))
+            pos = 1
+        while pos < len(body):
+            stmt = body[pos]
+            if isinstance(stmt, ast.ImportFrom) and stmt.module == '__future__':
+                insert_idx = max(insert_idx, int(stmt.end_lineno or stmt.lineno))
+                pos += 1
+            else:
+                break
+    prefix = ''.join(lines[:insert_idx])
+    if prefix and not prefix.endswith(('\n', '\r')):
+        prefix += '\n'
+    wrapped = prefix + _SANDBOX_TMP_PYTHON_PREAMBLE + ''.join(lines[insert_idx:])
+    if len(wrapped.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
+        return code
+    return wrapped
+
+
+def format_sandbox_environment_summary(
+    probe: Mapping[str, Any],
+    *,
+    available_capabilities: Iterable[str] = (),
+) -> str:
+    """Format a concise, actionable sandbox environment summary for agent system context."""
+    avail_caps = {str(c).strip() for c in available_capabilities if isinstance(c, str) and c.strip()}
+    has_office_cap = 'office' in avail_caps
+    has_full_cap = 'full' in avail_caps
+    py_ver = str(probe.get('python') or 'unknown').strip()
+    node_ver = str(probe.get('node') or '').strip() or 'unavailable'
+    os_id = str(probe.get('os') or '').strip()
+    libc_name = str(probe.get('libc') or '').strip().lower()
+    is_alpine_musl = ('alpine' in os_id.lower()) or ('musl' in libc_name)
+    os_label = ''
+    if os_id and libc_name:
+        os_label = f' | OS: {os_id} ({libc_name})'
+    elif os_id:
+        os_label = f' | OS: {os_id}'
+    elif libc_name:
+        os_label = f' | libc: {libc_name}'
+    raw_installed = probe.get('installed')
+    installed_set = {str(x) for x in raw_installed} if isinstance(raw_installed, list) else set()
+    raw_venv_installed = probe.get('venv_installed')
+    venv_installed_set = {str(x) for x in raw_venv_installed} if isinstance(raw_venv_installed, list) else set()
+    all_installed = installed_set | venv_installed_set
+    present_labels = [label for mod, label in _SANDBOX_ENV_PROBE_LIBS if mod in installed_set]
+    venv_labels = [label for mod, label in _SANDBOX_ENV_PROBE_LIBS if mod in venv_installed_set]
+    missing_labels = [label for mod, label in _SANDBOX_ENV_PROBE_LIBS if mod not in all_installed]
+    free_mb = probe.get('free_mb')
+    space_note = ''
+    if isinstance(free_mb, int) and free_mb >= 0:
+        space_note = f'; ~{free_mb / 1024:.1f} GB free' if free_mb >= 1024 else f'; ~{free_mb} MB free'
+    tmp_dir = str(probe.get('tmp_dir') or SANDBOX_WRITABLE_TMP_DIR)
+    venv_path = str(probe.get('venv_path') or '').strip()
+    has_chromium = bool(probe.get('chromium'))
+    has_playwright = 'playwright' in all_installed
+    has_soffice = bool(probe.get('soffice'))
+    has_pdftoppm = bool(probe.get('pdftoppm'))
+    raw_zh_fonts = probe.get('zh_fonts')
+    zh_fonts = [str(f).strip() for f in raw_zh_fonts if isinstance(f, str) and f.strip()] if isinstance(raw_zh_fonts, list) else []
+    egress_note = (
+        'egress proxy active'
+        if probe.get('egress_proxy')
+        else 'no HTTP_PROXY env (direct or policy-controlled egress)'
+    )
+    if has_playwright and has_chromium:
+        browser_note = 'Chromium + playwright present (prefer sandbox_browser_* for visible browsing/screenshots)'
+    elif has_chromium:
+        browser_note = 'Chromium present (prefer sandbox_browser_* for live browsing/screenshots; do NOT pip install playwright)'
+    elif has_full_cap:
+        browser_note = 'on-demand `full` slot available with Chromium + X11 (attach via `sandbox_browser_open` or `sandbox_exec(capability="full", ...)` ONLY when visual browsing or local HTML screenshots are needed; do NOT pip install playwright)'
+    else:
+        browser_note = 'no local Chromium binary (do NOT waste steps installing Playwright or Chromium)'
+    if zh_fonts:
+        fonts_note = f'{", ".join(zh_fonts)} (already installed — do NOT download Google Fonts / NotoSansSC!)'
+    elif has_office_cap:
+        fonts_note = 'not in minimal `coding` slot, but pre-installed in on-demand `office` slot (WenQuanYi Zen Hei / Micro Hei + Liberation/DejaVu — run Office/chart scripts with `capability="office"` and NEVER download webfont packs)'
+    else:
+        fonts_note = 'no CJK font reported by fc-list (use clean system font stacks in HTML/CSS; avoid downloading 50MB font packs unless explicitly required)'
+    if has_soffice and has_pdftoppm:
+        office_render_note = 'LibreOffice + pdftoppm present'
+    elif has_office_cap:
+        office_render_note = (
+            'On-demand `office` capability slot available (pre-installed: headless LibreOffice `soffice`, Poppler `pdftoppm`/`pdfinfo`, '
+            'CJK fonts, `python-pptx`, `python-docx`, `openpyxl`, `matplotlib`, `pandas`, `numpy`, `Pillow`, `pypdf`) — '
+            'pass `capability="office"` to `sandbox_exec` or `sandbox_python` (or `sandbox_ensure_capability(capability="office")`); '
+            'it dynamically hot-attaches and shares `/mnt/user-data` with zero pip install wait!'
+        )
+    elif has_soffice:
+        office_render_note = 'LibreOffice present (no pdftoppm)'
+    else:
+        office_render_note = 'no LibreOffice/soffice (skip soffice conversion; do NOT activate ppt-generation skill which requires soffice+pdftoppm — build .pptx directly + interactive HTML deck and visually verify HTML via Chromium screenshot if available)'
+    lines = [
+        '[Sandbox Runtime Environment (Minimal `coding` Slot Verified — do not waste steps re-probing)]',
+        f'- Base Slot (`coding`): Python {py_ver} | Node {node_ver}{os_label} | Network: {egress_note}',
+        f'- Writable Temp/Cache: {tmp_dir} (TMPDIR/TEMP/TMP/PIP_CACHE_DIR/MPLCONFIGDIR pre-exported{space_note}; workspace/outputs/uploads auto-created)',
+        f'- Pre-installed Python libs in `coding`: {", ".join(present_labels) if present_labels else "stdlib only"}',
+    ]
+    if venv_path and venv_labels:
+        lines.append(f'- Sandbox venv ({venv_path}) libs: {", ".join(venv_labels)}')
+    if not has_office_cap:
+        lines.append(f'- Missing Python libs in `coding`: {", ".join(missing_labels) if missing_labels else "none"}')
+    lines.extend([
+        f'- CJK Fonts: {fonts_note}',
+        f'- Office Render & Data-Science: {office_render_note}',
+        f'- Browser: {browser_note}',
+    ])
+    if is_alpine_musl and has_office_cap:
+        lines.append(
+            '- Dynamic Capability Routing (CRITICAL): The base `coding` slot is intentionally minimal Alpine/musl for fast startup. '
+            'NEVER `pip install` `python-pptx`, `openpyxl`, `python-docx`, `matplotlib`, `pandas`, `numpy`, `Pillow`, or `pypdf` inside `coding` — '
+            'they are ALL already pre-installed in the on-demand `office` slot (`capability="office"`), which shares `/mnt/user-data` directly!'
+        )
+    elif is_alpine_musl:
+        lines.append(
+            '- Alpine/musl Packaging Constraint: Pure-Python and musl-wheel packages (e.g. openpyxl, Pillow, pypdf, numpy) install cleanly '
+            'into `/mnt/user-data/.venv` (outside workspace/ and outputs/ so packages never consume the 64 MiB session file quota), '
+            'but heavy C/C++ packages without Alpine musl wheels (especially `matplotlib`, `pandas`, `scipy`, `weasyprint`, `playwright`) '
+            'FAIL or stall during pip sdist builds. '
+            'Do NOT attempt `pip install matplotlib` OR `pip install pandas`, bundle them into a shared pip command, or retry them on Alpine/musl '
+            '(install only wheel-friendly packages such as `openpyxl Pillow pypdf` or `numpy`) — immediately use pure-Python `csv` for tabular data '
+            'and generate crisp standalone SVG charts (pure Python, zero dependencies, native Chinese text), '
+            'Pillow PNG charts, and/or native openpyxl embedded charts inside .xlsx workbooks instead.'
+        )
+    return '\n'.join(lines)
+
+
+def build_autonomous_execution_guidance(
+    *,
+    sandbox_enabled: bool,
+    planner_enabled: bool,
+    available_capabilities: Iterable[str] = (),
+) -> str:
+    """Return concise built-in execution playbooks for autonomous sandbox & planning turns."""
+    if not sandbox_enabled and not planner_enabled:
+        return ''
+    avail_caps = {str(c).strip() for c in available_capabilities if isinstance(c, str) and c.strip()}
+    has_office_cap = 'office' in avail_caps
+    has_full_cap = 'full' in avail_caps
+    sections: List[str] = ['[Veronica Execution Playbooks]']
+    if sandbox_enabled:
+        if has_office_cap:
+            ppt_playbook = (
+                '- 16:9 Presentations (PPTX & Interactive HTML): Write your scripts with `sandbox_write_file` (fast minimal `coding` slot), '
+                'then run PPTX generation and visual slide verification directly in the on-demand `office` slot '
+                '(`sandbox_exec(capability="office", ...)` or `sandbox_python(capability="office", ...)` — pre-installed with `python-pptx`, `Pillow`, `matplotlib`, CJK fonts, headless `soffice`, and `pdftoppm`/`pdfinfo`; ZERO pip install needed and shares `/mnt/user-data`!). '
+                'NEVER call `sandbox_read_file` on binary `.png`/`.jpg`/`.pptx` files (use `sandbox_view_image` on rendered slide PNGs or programmatic checks instead). '
+                'Build crisp 16:9 widescreen slides (`13.333 × 7.5 in`) with strong visual hierarchy, consistent margins, high-contrast typography, '
+                'zero out-of-bounds shapes, and native PowerPoint transitions/animations when requested. '
+                'After generating `.pptx`, verify rendered slides in `capability="office"` via `soffice --headless --convert-to pdf` + `pdftoppm -png -r 144` (and check page count via `pdfinfo`), saving temporary PDF/PNG check files to `/tmp` or `/mnt/user-data/workspace/` (NOT `/mnt/user-data/outputs/`, so outputs stays clean for final user deliverables). '
+                'When animations or interactivity are requested, ship BOTH a verified native `.pptx` AND a polished single-file interactive HTML deck (`/mnt/user-data/outputs/index.html`) '
+                'within ~10-14 tool steps total, then publish ALL outputs with `present_files`.'
+            )
+            data_playbook = (
+                '- Data Analysis, Spreadsheets & Charts: For any `.xlsx`/`.docx`/`.pdf` generation, `matplotlib`/`pandas`/`numpy` analysis, '
+                'or chart rendering, execute directly in the on-demand `office` slot (`sandbox_exec(capability="office", ...)` or `sandbox_python(capability="office", ...)`) — '
+                'all libraries (`openpyxl`, `python-docx`, `python-pptx`, `matplotlib`, `pandas`, `numpy`, `Pillow`, `pypdf`), CJK fonts, and headless `soffice` are pre-installed with zero pip overhead! '
+                'Keep everyday shell/file/Node/JSON/API scripts in the fast minimal `coding` slot. '
+                'For Excel models, include real dynamic formulas (`SUM`, `SUMIFS`, `IFERROR`, YoY/QoQ %, margins), clean formatting (currency, %, borders, frozen headers, generous column widths), and native embedded charts. '
+                'ALWAYS use high-contrast dark ink (`#18181B` / `#0F172A`) with explicit cell background fills (`#FFFFFF` / `#F8FAFC`, including title and note rows) so every row stays crisp in both light and dark spreadsheet editors—NEVER leave dark-ink title/note cells with transparent fill or put light-gray text on white cells! '
+                'NEVER concatenate a text label with a formula string in the same cell (e.g. never `"YoY =IFERROR(...)"` — put label and formula in separate cells), '
+                'and NEVER write self-referencing totals (e.g. `SUM(C18:C22)` in cell `C22`, which causes `Err:522`). '
+                'After saving `.xlsx`, run real LibreOffice Calc formula recalculation in `capability="office"` (`soffice --headless --convert-to xlsx --outdir /tmp/recalc /mnt/user-data/outputs/<file>.xlsx`) '
+                'and verify with `openpyxl.load_workbook(..., data_only=True)` that EVERY formula cell evaluates cleanly with ZERO `#REF!`, `#NAME?`, `#DIV/0!`, `#VALUE!`, `#N/A`, or `Err:` values!'
+            )
+        else:
+            ppt_playbook = (
+                '- 16:9 Presentations (PPTX & Interactive HTML): Use pre-installed CJK fonts (see verified environment above) and NEVER waste steps '
+                'downloading huge webfont files. Install `python-pptx` once into `/mnt/user-data/.venv` only if missing (pure-Python, ~2s). '
+                'NEVER call `sandbox_read_file` on binary `.png`/`.jpg`/`.pptx` files (text-only tools cannot see images; validate dimensions/layout in Python instead). '
+                'Build crisp 16:9 widescreen slides (`13.333 × 7.5 in`) with strong visual hierarchy, consistent margins, high-contrast typography, '
+                'zero out-of-bounds shapes (validate bounding boxes in Python), and native PowerPoint transitions/animations when requested. '
+                'When animations or interactivity are requested, aim to ship BOTH a clean native `.pptx` AND a polished single-file interactive HTML deck (`/mnt/user-data/outputs/index.html`) '
+                'within ~12-16 tool steps total (keep each builder script concise and modular, skip unnecessary extra probing or `pip install playwright`), '
+                'with keyboard/button navigation, smooth transitions, dynamic Canvas/CSS visuals, and click interactions. '
+                'If LibreOffice/pdftoppm is unavailable, do NOT activate `ppt-generation` (its validator requires soffice+pdftoppm); '
+                'instead visually inspect `index.html` via `sandbox_browser_open` + screenshot (when Chromium is present) or programmatic checks, then publish ALL outputs with `present_files`.'
+            )
+            data_playbook = (
+                '- Data Analysis, Spreadsheets & Charts: Consult the verified Sandbox Runtime Environment above before running commands. '
+                'If a required Python package is missing and egress is active, install once into `/mnt/user-data/.venv` '
+                '(NEVER inside `/mnt/user-data/workspace/.venv`, which eats the 64 MiB workspace+outputs file quota and clutters the file tree) '
+                'using the pre-exported $TMPDIR and $PIP_CACHE_DIR — without bundling incompatible C/C++ packages like `matplotlib` or `pandas` '
+                'alongside `openpyxl`/`Pillow`/`pypdf`/`numpy`, and NEVER retry a failed `pip install <pkg>` more than once. '
+                'On Alpine/musl containers, do NOT attempt `pip install matplotlib` OR `pip install pandas` (neither has Alpine musl wheels): '
+                'install `openpyxl` + `Pillow` (and `pypdf` if needed) in 1 step and use pure-Python `csv` plus crisp standalone SVG charts '
+                '(pure Python, zero dependencies, native Chinese text), Pillow PNG charts, and/or native `openpyxl` embedded charts inside `.xlsx` workbooks. '
+                'For Excel models, include real dynamic formulas (`SUM`, `SUMIFS`, `IFERROR`, YoY/QoQ %, margins), clean formatting (currency, %, borders, '
+                'frozen headers, generous column widths), native embedded charts, and verify zero formula syntax/reference errors before publishing. '
+                'NEVER concatenate a text label with a formula string in the same cell (e.g. never `"YoY =IFERROR(...)"` — put label and formula in separate cells so Excel/Calc actually evaluates it), '
+                'and NEVER write self-referencing totals (e.g. `SUM(C18:C22)` in cell `C22`, which causes `Err:522` circular reference in Calc/Excel — sum only detail rows above the total row and check for circular references and undefined named ranges in Python).'
+            )
+        web_verify_hint = (
+            'When visual Chromium verification of a local HTML app is needed, run headless Chromium on-demand in `capability="full"` (do NOT attach `full` for simple text/code tasks); '
+            if has_full_cap
+            else ''
+        )
+        chart_hint = (
+            'Generate crisp charts (using `capability="office"` with matplotlib + WenQuanYi Zen Hei, or standalone SVG) saved to /mnt/user-data/outputs/. '
+            if has_office_cap
+            else 'Generate crisp pure-Python standalone SVG charts saved to /mnt/user-data/outputs/. '
+        )
+        sections.extend([
+            '- Minimal-Start & Dynamic Capabilities: Workspaces start minimal in the fast `coding` slot. Keep file authoring, Git, Node, JSON/API fetching, and lightweight Python in `coding`. '
+            'Attach heavy capabilities ONLY on demand via `sandbox_exec(capability="<id>", ...)`, `sandbox_python(capability="<id>", ...)`, or `sandbox_ensure_capability(capability="<id>")` — all slots share `/mnt/user-data`.',
+            '- File Authoring & Tool Call Size Discipline: Always write scripts, reports, and HTML apps directly with `sandbox_write_file` '
+            'rather than pasting giant multi-KB heredocs inside `sandbox_exec`. Keep EACH individual tool call concise '
+            '(under ~200 lines / ~8 KiB of code or HTML per call) so it never hits `max_tokens` truncation — for ambitious deliverables, '
+            'split cleanly into 2-3 small modular calls (e.g., data/theme -> builder script -> run -> compact interactive `index.html`). '
+            'Run scripts via `python3 /mnt/user-data/workspace/<script>.py` and print concise structured summaries to stdout. '
+            'Trust the verified Sandbox Runtime Environment above and do NOT spend extra steps re-probing already-listed tools or fonts.',
+            ppt_playbook,
+            data_playbook,
+            '- Interactive Web Prototypes (Single-File HTML / Projects): Write the complete, working application directly to '
+            '/mnt/user-data/outputs/<name>.html EARLY in 1 `sandbox_write_file` call before verification. '
+            'Keep HTML 100% self-contained with inline `<style>` and `<script>` ONLY (zero external CDN `<script src>`, `<link href>`, `<img src="https://...">`, CSS `url("data:image/svg+xml,...")` grain/noise textures, `<iframe>`, `<form action>`, or `<meta http-equiv>`; use pure CSS gradients or `<canvas>` noise; citation links `<a href="https://...">` are fine). '
+            "Use system UI font stacks (`-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'WenQuanYi Zen Hei', sans-serif`) "
+            'and NEVER waste steps downloading Google Fonts / webfont files. '
+            'Validate inline script syntax with `node --check` (or Python html.parser), '
+            'guard every `localStorage`/`sessionStorage` call with `try { ... } catch {}` and an in-memory fallback so sandboxed previews never throw SecurityError, '
+            'do NOT call `sandbox_browser_open` on `file://` or `localhost`/`127.0.0.1` URLs (blocked by egress policy; use local headless Chromium in shell to screenshot local HTML files), '
+            f'wait >= 800ms after switching slides/tabs before taking verification screenshots so CSS fade transitions finish cleanly without ghosting, {web_verify_hint}'
+            'and NEVER spend steps trying to `pip install playwright`.',
+            '- Deep Research & Reports: Batch multi-endpoint HTTP/API queries (e.g., GitHub API for 5 repos) into ONE concise Python script in `coding` instead of 1 call per URL so you keep plenty of steps for report generation and publishing. '
+            'Extract compact structured notes and metrics rather than printing raw HTML/JSON. '
+            f'{chart_hint}'
+            'Include clickable numbered citations `[1]`, `[2]` backed by verified URLs and retrieval dates, save BOTH Markdown and standalone HTML reports when requested to /mnt/user-data/outputs/, and publish them.',
+            '- Delivery Closure: Complete verification promptly and publish ALL final user-facing files in /mnt/user-data/outputs/ via `present_files` BEFORE concluding (never spend your final steps polishing instead of publishing).',
+        ])
+    if planner_enabled:
+        sections.append(
+            '- Plan Discipline: Keep `update_plan` synchronized with real progress; before your final answer, accurately mark completed steps `done` and leave unfinished steps honest (`pending`/`blocked`).'
+        )
+    return '\n'.join(sections)
 
 
 class SandboxServiceMixin:
@@ -892,15 +1306,25 @@ class SandboxServiceMixin:
                 binding = dict(persisted)
         raw_caps: List[str] = []
         if isinstance(workspace, Mapping):
+            ws_slots = workspace.get('slots')
+            if isinstance(ws_slots, list):
+                for item in ws_slots:
+                    if isinstance(item, Mapping):
+                        cap_val = item.get('capability') or item.get('id')
+                        if isinstance(cap_val, str) and cap_val.strip():
+                            raw_caps.append(cap_val.strip())
             ws_caps = workspace.get('capabilities')
             if isinstance(ws_caps, list):
                 for item in ws_caps:
-                    if isinstance(item, str):
-                        raw_caps.append(item)
-                    elif isinstance(item, Mapping) and isinstance(item.get('id'), str):
-                        raw_caps.append(item['id'])
+                    if isinstance(item, str) and item.strip():
+                        raw_caps.append(item.strip())
+                    elif isinstance(item, Mapping):
+                        cap_val = item.get('id') or item.get('capability')
+                        if isinstance(cap_val, str) and cap_val.strip():
+                            raw_caps.append(cap_val.strip())
         legacy_slot_map = {
             'coding': ('exec', 'files', 'code_interpreter'),
+            'office': ('exec', 'code_interpreter', 'document_render'),
             'full': ('exec', 'files', 'code_interpreter', 'browser', 'observation', 'takeover', 'recording'),
             'browser': ('browser', 'observation', 'takeover'),
             'desktop': ('observation', 'takeover', 'recording'),
@@ -2240,42 +2664,263 @@ class SandboxServiceMixin:
                 }
             raise
 
-    def _default_sandbox_capabilities(self) -> List[str]:
-        """Prefer composite `full` when enabled so coding/browser/desktop share one container."""
+    def _list_enabled_sandbox_capabilities(self) -> List[Dict[str, Any]]:
+        if not self._sandbox_provider.is_configured():
+            return []
         try:
             caps = self._sandbox_provider.list_capabilities()
         except SandboxBoundaryError:
-            return ['coding']
-        if any(isinstance(c, dict) and c.get('id') == 'full' and c.get('enabled') is not False for c in caps):
-            return ['full']
+            return []
+        return [c for c in caps if isinstance(c, dict) and c.get('id') and c.get('enabled') is not False]
+
+    def _default_sandbox_capabilities(self) -> List[str]:
+        """Start minimal with lightweight `coding`; attach heavier capabilities dynamically on demand."""
         return ['coding']
 
+    def _preferred_exec_capability(self, tenant_id: str = '', session_id: str = '') -> str:
+        """Default exec slot is lightweight `coding`; heavier slots (`office`, `full`) attach on demand."""
+        return 'coding'
+
     @staticmethod
-    def _build_runtime_date_context(payload: Mapping[str, Any]) -> Optional[str]:
-        """Build a server-clock date/time context note when `client_timezone` is supplied."""
-        raw_tz = payload.get('client_timezone')
-        if raw_tz is None:
-            return None
-        if not isinstance(raw_tz, str):
-            raise ValueError('agent-invalid-client-timezone')
-        tz_clean = raw_tz.strip()
-        if not tz_clean or len(tz_clean) > 64 or any(ord(c) < 32 or ord(c) == 127 for c in tz_clean):
-            raise ValueError('agent-invalid-client-timezone')
-        try:
-            tz_obj = ZoneInfo(tz_clean)
-            now = datetime.now(tz_obj)
-            tz_label = tz_clean
-        except (ZoneInfoNotFoundError, ValueError):
+    def _require_sandbox_capability_entitlement(
+        eff: EffectiveCapabilityPolicy,
+        capability: str,
+    ) -> None:
+        """Fail closed when a tenant/application capability policy disallows the requested slot."""
+        if not eff.enforced:
+            return
+        if capability == 'office' and not eff.allows_sandbox_profile('document_render'):
+            raise PermissionError('capability-entitlement-denied:sandbox_profile:document_render')
+
+    def _preferred_office_capability(self, tenant_id: str = '', session_id: str = '') -> str:
+        """Select on-demand `office` slot when entitled & enabled, otherwise fail closed to `coding`."""
+        if tenant_id and session_id:
+            try:
+                eff = self._resolve_effective_capability_policy(tenant_id, session_id=session_id)
+            except Exception:
+                return self._preferred_exec_capability(tenant_id, session_id)
+            if eff.enforced and not eff.allows_sandbox_profile('document_render'):
+                return self._preferred_exec_capability(tenant_id, session_id)
+        caps = self._list_enabled_sandbox_capabilities()
+        if any(c.get('id') == 'office' for c in caps):
+            return 'office'
+        return self._preferred_exec_capability(tenant_id, session_id)
+
+    @staticmethod
+    def _build_runtime_date_context(payload: Mapping[str, Any]) -> str:
+        """Build an authoritative server-clock date/time context note (always present; fails closed on invalid client_timezone)."""
+        if 'client_timezone' not in payload:
             now = datetime.now().astimezone()
             tz_label = now.tzname() or 'UTC'
+        else:
+            raw_tz = payload['client_timezone']
+            if not isinstance(raw_tz, str):
+                raise ValueError('agent-invalid-client-timezone')
+            tz_clean = raw_tz.strip()
+            if not tz_clean or len(tz_clean) > 64 or any(ord(c) < 32 or ord(c) == 127 for c in tz_clean):
+                raise ValueError('agent-invalid-client-timezone')
+            try:
+                tz_obj = ZoneInfo(tz_clean)
+                now = datetime.now(tz_obj)
+                tz_label = tz_clean
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ValueError('agent-invalid-client-timezone') from exc
         offset = now.strftime('%z')
         offset_fmt = f'UTC{offset[:3]}:{offset[3:]}' if len(offset) == 5 else 'UTC'
         weekday = now.strftime('%A')
+        year = now.strftime('%Y')
         return (
-            f'[Runtime Clock Context: Current local date and time is '
+            f'[Runtime Clock Context: Authoritative current date and time is '
             f'{now.strftime("%Y-%m-%d")} ({weekday}) {now.strftime("%H:%M")} {tz_label} ({offset_fmt}). '
-            f'Use this verified date to evaluate "today", trading day status, and recency of retrieved market data.]'
+            f'Always use {year} and this verified date for "today", recency checks, filenames, trading status, '
+            f'and reports—never default to outdated training-cutoff years.]'
         )
+
+    def _sandbox_env_cache_state(
+        self,
+    ) -> Tuple[threading.Lock, OrderedDict[str, Tuple[float, Dict[str, Any]]], Dict[str, int]]:
+        lock = getattr(self, '_sandbox_env_cache_lock', None)
+        cache = getattr(self, '_sandbox_env_cache', None)
+        gens = getattr(self, '_sandbox_env_cache_gen', None)
+        if lock is None or cache is None or gens is None:
+            lock = threading.Lock()
+            cache = OrderedDict()
+            gens = {}
+            self._sandbox_env_cache_lock = lock
+            self._sandbox_env_cache = cache
+            self._sandbox_env_cache_gen = gens
+        return lock, cache, gens
+
+    def _invalidate_sandbox_env_cache(self, tenant_id: str, session_id: str) -> None:
+        ws_key = derive_sandbox_workspace_id(tenant_id, session_id)
+        lock, cache, gens = self._sandbox_env_cache_state()
+        with lock:
+            cache.pop(ws_key, None)
+            gens[ws_key] = gens.get(ws_key, 0) + 1
+
+    def _probe_sandbox_environment_summary(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        available_capabilities: Optional[Iterable[str]] = None,
+    ) -> Optional[str]:
+        if not self._sandbox_provider.is_configured():
+            return None
+        try:
+            if self._resolve_session_neutral_connection(
+                target_tenant_id, session_id, for_execution=False
+            ) is not None:
+                return None
+        except Exception:
+            return None
+        if hasattr(self, '_assert_no_human_control_takeover'):
+            try:
+                self._assert_no_human_control_takeover(target_tenant_id, session_id)
+            except Exception:
+                return None
+        if available_capabilities is None:
+            avail_cap_ids = [str(c.get('id') or '') for c in self._list_enabled_sandbox_capabilities() if c.get('id')]
+        else:
+            avail_cap_ids = [str(c).strip() for c in available_capabilities if isinstance(c, str) and c.strip()]
+
+        ws_key = derive_sandbox_workspace_id(target_tenant_id, session_id)
+        now = time.monotonic()
+        lock, cache, gens = self._sandbox_env_cache_state()
+        with lock:
+            cached = cache.get(ws_key)
+            if cached is not None:
+                exp, probe_data = cached
+                if now < exp and isinstance(probe_data, dict):
+                    cache.move_to_end(ws_key)
+                    return format_sandbox_environment_summary(
+                        probe_data,
+                        available_capabilities=avail_cap_ids,
+                    )
+                cache.pop(ws_key, None)
+            probe_gen = gens.get(ws_key, 0)
+
+        cmd = f'python3 -c {shlex.quote(_SANDBOX_ENV_PROBE_SCRIPT)}'
+        preferred_cap = self._preferred_exec_capability(target_tenant_id, session_id)
+        try:
+            exec_res = self.exec_session_sandbox(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                {'command': cmd, 'capability': preferred_cap, 'timeout_seconds': 20},
+                auto_create=False,
+            )
+        except Exception:
+            return None
+
+        inner = exec_res.get('exec') if isinstance(exec_res, dict) else None
+        raw_res = inner.get('result') if isinstance(inner, dict) else None
+        if not isinstance(raw_res, dict) or raw_res.get('exit_code') != 0:
+            return None
+        stdout = str(raw_res.get('stdout') or '').strip()
+        if not stdout:
+            return None
+        # Parse the last JSON line in case of any shell banner
+        last_line = stdout.splitlines()[-1].strip()
+        try:
+            parsed = json.loads(last_line)
+        except ValueError:
+            return None
+        if not isinstance(parsed, dict) or not isinstance(parsed.get('python'), str):
+            return None
+
+        with lock:
+            if gens.get(ws_key, 0) == probe_gen:
+                cache[ws_key] = (now + _SANDBOX_ENV_CACHE_TTL_SECONDS, parsed)
+                cache.move_to_end(ws_key)
+                while len(cache) > _SANDBOX_ENV_CACHE_MAX_ENTRIES:
+                    cache.popitem(last=False)
+        return format_sandbox_environment_summary(
+            parsed,
+            available_capabilities=avail_cap_ids,
+        )
+
+    def _build_turn_runtime_context(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        payload: Mapping[str, Any],
+        *,
+        sandbox_enabled: bool,
+        planner_enabled: bool,
+    ) -> Optional[str]:
+        parts: List[str] = []
+        has_client_tz = 'client_timezone' in payload
+        web_search_enabled = bool(payload.get('enable_web_search'))
+        if has_client_tz or sandbox_enabled or planner_enabled or web_search_enabled:
+            parts.append(self._build_runtime_date_context(payload))
+        avail_cap_ids: List[str] = []
+        if sandbox_enabled:
+            has_neutral_conn = False
+            try:
+                has_neutral_conn = (
+                    self._resolve_session_neutral_connection(
+                        target_tenant_id, session_id, for_execution=False
+                    )
+                    is not None
+                )
+            except Exception:
+                has_neutral_conn = False
+            if not has_neutral_conn:
+                avail_caps = self._list_enabled_sandbox_capabilities()
+                avail_cap_ids = [str(c.get('id') or '') for c in avail_caps if c.get('id')]
+                try:
+                    eff = self._resolve_effective_capability_policy(target_tenant_id, session_id=session_id)
+                except Exception:
+                    eff = None
+                if eff is None or (eff.enforced and not eff.allows_sandbox_profile('document_render')):
+                    avail_cap_ids = [c for c in avail_cap_ids if c != 'office']
+            env_summary = self._probe_sandbox_environment_summary(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                available_capabilities=avail_cap_ids,
+            )
+            if env_summary:
+                parts.append(env_summary)
+            else:
+                hint_lines = [
+                    '[Sandbox Minimal Cold-Start Mode & On-Demand Capabilities]',
+                    '- Workspaces start minimal in the fast lightweight `coding` slot (bash, git, curl, jq, Node.js, stdlib Python 3) for instant startup and low memory overhead.',
+                    '- All capability slots share `/mnt/user-data` (workspace/uploads/outputs) and attach dynamically on demand via `sandbox_exec(capability="<id>", ...)`, `sandbox_python(capability="<id>", ...)`, or `sandbox_ensure_capability(capability="<id>")`:',
+                ]
+                if 'office' in avail_cap_ids:
+                    hint_lines.append(
+                        '  * `office` (exec, on-demand): Headless LibreOffice (`soffice`), Poppler (`pdftoppm`, `pdfinfo`), CJK fonts (WenQuanYi Zen Hei/Micro Hei), '
+                        '`python-pptx`, `python-docx`, `openpyxl`, `matplotlib`, `pandas`, `numpy`, `Pillow`, `pypdf`. '
+                        'Use `capability="office"` directly for `.pptx`/`.xlsx`/`.docx`/PDF generation, chart rendering, PPTX slide rasterization (`soffice` + `pdftoppm`), and Excel formula recalculation — NEVER `pip install` these packages inside `coding`!'
+                    )
+                if 'full' in avail_cap_ids:
+                    hint_lines.append(
+                        '  * `full` (exec + Chromium + X11, on-demand): Attach ONLY when live visible browsing (`sandbox_browser_open`), headless Chromium screenshots of local HTML apps, or desktop GUI is needed.'
+                    )
+                other_caps = [c for c in avail_cap_ids if c not in ('coding', 'office', 'full')]
+                if other_caps:
+                    hint_lines.append(f'  * Additional attachable capabilities: {", ".join(other_caps)}.')
+                hint_lines.append(
+                    '- Do NOT spend multiple steps probing packages, NEVER `pip install playwright`, and NEVER call `sandbox_read_file` on binary `.png`/`.jpg`/`.pptx` files.'
+                )
+                parts.append('\n'.join(hint_lines))
+        guidance = build_autonomous_execution_guidance(
+            sandbox_enabled=sandbox_enabled,
+            planner_enabled=planner_enabled,
+            available_capabilities=avail_cap_ids,
+        )
+        if guidance:
+            parts.append(guidance)
+        joined = '\n\n'.join(p for p in parts if p)
+        return joined or None
 
     def ensure_session_sandbox(
         self,
@@ -2300,6 +2945,8 @@ class SandboxServiceMixin:
         if type(raw_reset) is not bool:
             raise ValueError('sandbox-invalid-reset-flag')
         reset_requested = raw_reset
+        if reset_requested:
+            self._invalidate_sandbox_env_cache(t_tenant, sid)
         raw_conn_id = (payload or {}).get('connection_id')
         requested_conn_id = _validate_identifier(raw_conn_id, 'connection_id') if raw_conn_id is not None and str(raw_conn_id).strip() else None
         eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
@@ -2448,9 +3095,13 @@ class SandboxServiceMixin:
             deduped = list(dict.fromkeys(validate_sandbox_capability(x) for x in raw_caps))
             if len(deduped) > 16:
                 raise ValueError('sandbox-too-many-capabilities')
+            if deduped and 'coding' not in deduped and 'full' not in deduped:
+                deduped = ['coding', *deduped]
             caps = deduped or self._default_sandbox_capabilities()
         else:
             raise ValueError('sandbox-invalid-capabilities-list')
+        for cap_item in caps:
+            self._require_sandbox_capability_entitlement(eff, cap_item)
         raw_np = (payload or {}).get('network_policy_ref')
         np_ref: Optional[str] = None
         if raw_np is not None:
@@ -2514,6 +3165,8 @@ class SandboxServiceMixin:
             sandbox_permission='sandbox:use',
         )
         cap = validate_sandbox_capability(capability)
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        self._require_sandbox_capability_entitlement(eff, cap)
         body = payload or {}
         access_mode = validate_sandbox_access_mode(body.get('access_mode')) if body.get('access_mode') is not None else None
         if_match = body.get('if_match')
@@ -2526,7 +3179,8 @@ class SandboxServiceMixin:
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
                 self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                self._sandbox_provider.create_workspace(ws_id, [cap])
+                init_caps = ['full'] if cap == 'full' else list(dict.fromkeys([*self._default_sandbox_capabilities(), cap]))
+                self._sandbox_provider.create_workspace(ws_id, init_caps)
                 self._mark_session_sandbox_bound(
                     t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
                 )
@@ -2574,6 +3228,16 @@ class SandboxServiceMixin:
             'maturity': _honest_maturity(),
         }
 
+    def _sync_provider_default_cap(self, ws_id: str, tenant_id: str, session_id: str, explicit_cap: Optional[str] = None) -> str:
+        base_cap = self._preferred_exec_capability(tenant_id, session_id)
+        set_default_cap = getattr(self._sandbox_provider, 'set_workspace_default_capability', None)
+        if callable(set_default_cap):
+            try:
+                set_default_cap(ws_id, base_cap)
+            except Exception:
+                pass
+        return explicit_cap if explicit_cap is not None else base_cap
+
     def exec_session_sandbox(
         self,
         caller_tenant_id: str,
@@ -2581,6 +3245,8 @@ class SandboxServiceMixin:
         target_tenant_id: str,
         session_id: str,
         payload: dict,
+        *,
+        auto_create: bool = True,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id,
@@ -2608,18 +3274,33 @@ class SandboxServiceMixin:
         eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
         if eff.enforced and not eff.allows_sandbox_profile('exec'):
             raise PermissionError('capability-entitlement-denied:sandbox_profile:exec')
+        if cap is not None:
+            self._require_sandbox_capability_entitlement(eff, cap)
         neutral_conn = self._resolve_session_neutral_connection(
             t_tenant, sid, requested_connection_id=eff.default_sandbox_connection_id
         )
         if neutral_conn is not None:
-            store = self._get_sandbox_state_store(create=True)
-            assert store is not None
+            if cap == 'office':
+                raise SandboxBoundaryError(
+                    400,
+                    'sandbox-office-capability-unavailable',
+                    'neutral sandbox connection does not support composable office slot routing',
+                )
+            store = self._get_sandbox_state_store(create=auto_create)
+            if store is None:
+                raise SandboxBoundaryError(
+                    404, 'sandbox-workspace-not-found', 'workspace not created and auto_create is disabled'
+                )
             binding = store.get_binding(tenant_id=t_tenant, session_id=sid)
             if binding is not None and binding['state'] == 'workspace_lost':
                 raise SandboxBoundaryError(
                     409, 'sandbox-workspace-lost', 'workspace was lost after binding; explicit reset required'
                 )
             if binding is None or binding['state'] != 'active' or not binding['remote_workspace_id']:
+                if not auto_create:
+                    raise SandboxBoundaryError(
+                        404, 'sandbox-workspace-not-found', 'workspace not created and auto_create is disabled'
+                    )
                 ensured = self.ensure_session_sandbox(
                     caller_tenant_id,
                     caller_principal_id,
@@ -2754,20 +3435,26 @@ class SandboxServiceMixin:
                 'maturity': _honest_maturity(),
             }
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        eff_cap = self._sync_provider_default_cap(ws_id, t_tenant, sid, cap)
         try:
             res = self._sandbox_provider.exec_in_workspace(
                 ws_id,
                 command,
-                capability=cap,
+                capability=eff_cap,
                 cwd=cwd,
                 timeout_seconds=timeout_seconds,
                 if_match=payload.get('if_match'),
             )
             self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
-            if exc.status_code == 404:
+            if exc.status_code == 404 and auto_create:
                 self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                init_caps = self._default_sandbox_capabilities() if cap is None else [cap]
+                if cap is None:
+                    init_caps = self._default_sandbox_capabilities()
+                elif cap == 'full':
+                    init_caps = ['full']
+                else:
+                    init_caps = list(dict.fromkeys([*self._default_sandbox_capabilities(), cap]))
                 self._sandbox_provider.create_workspace(ws_id, init_caps)
                 self._mark_session_sandbox_bound(
                     t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
@@ -2775,7 +3462,7 @@ class SandboxServiceMixin:
                 res = self._sandbox_provider.exec_in_workspace(
                     ws_id,
                     command,
-                    capability=cap,
+                    capability=eff_cap,
                     cwd=cwd,
                     timeout_seconds=timeout_seconds,
                 )
@@ -2819,6 +3506,8 @@ class SandboxServiceMixin:
             sandbox_permission=('sandbox:takeover' if access_mode == 'control' else None),
             required_profile=('takeover' if access_mode == 'control' else None),
         )
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        self._require_sandbox_capability_entitlement(eff, cap)
         with self._sandbox_grants_lock:
             owned = self._prune_expired_sandbox_grants_locked((t_tenant, sid))
             if len(owned) >= 32:
@@ -2835,7 +3524,7 @@ class SandboxServiceMixin:
             except SandboxBoundaryError as exc:
                 if exc.status_code == 404 and auto_attach:
                     self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                    self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                    self._sandbox_provider.create_workspace(ws_id, self._default_sandbox_capabilities())
                     self._mark_session_sandbox_bound(
                         t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
                     )
@@ -2982,6 +3671,7 @@ class SandboxServiceMixin:
             sandbox_permission='sandbox:cleanup',
             allow_cleanup_when_disabled=True,
         )
+        self._invalidate_sandbox_env_cache(t_tenant, sid)
         neutral_conn = self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False)
         if neutral_conn is not None:
             store = self._get_sandbox_state_store(create=True)
@@ -3099,6 +3789,7 @@ class SandboxServiceMixin:
         session_id: str,
         *,
         code: str,
+        capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
@@ -3112,17 +3803,54 @@ class SandboxServiceMixin:
             required_profile='code_interpreter',
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        cap = validate_sandbox_capability(capability) if capability is not None and str(capability).strip() else None
+        eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+        if cap is not None:
+            self._require_sandbox_capability_entitlement(eff, cap)
+        eff_cap = self._sync_provider_default_cap(ws_id, t_tenant, sid, cap)
+        # Only inject Alpine `/mnt/user-data/.venv` & `.tmp` overrides on the lightweight `coding` slot;
+        # Debian-based `office` / `full` slots have pre-installed native libraries and dedicated tmpfs.
+        effective_code = wrap_sandbox_python_with_tmp_env(code) if eff_cap == 'coding' else code
+        py_call_kw: Dict[str, Any] = {'timeout_seconds': timeout_seconds}
+        if cap is not None:
+            import inspect
+            fn = self._sandbox_provider.execute_workspace_python
+            try:
+                sig = inspect.signature(fn)
+                accepts_cap = (
+                    'capability' in sig.parameters
+                    or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+                )
+            except (TypeError, ValueError):
+                accepts_cap = True
+            if accepts_cap:
+                py_call_kw['capability'] = eff_cap
+
+        def _run_py() -> Dict[str, Any]:
+            return self._sandbox_provider.execute_workspace_python(ws_id, effective_code, **py_call_kw)
+
         try:
-            res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
+            res = _run_py()
             self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
+                # Confirm the workspace itself is missing before declaring `workspace_lost` or recreating;
+                # a 404 from an unloaded slot or expired Python context must not poison a healthy workspace.
+                workspace_alive = False
+                try:
+                    self._sandbox_provider.inspect_workspace(ws_id)
+                    workspace_alive = True
+                except SandboxBoundaryError as insp_exc:
+                    if insp_exc.status_code != 404:
+                        raise
+                if workspace_alive:
+                    raise
                 self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 self._sandbox_provider.create_workspace(ws_id, self._default_sandbox_capabilities())
                 self._mark_session_sandbox_bound(
                     t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
                 )
-                res = self._sandbox_provider.execute_workspace_python(ws_id, code, timeout_seconds=timeout_seconds)
+                res = _run_py()
             else:
                 raise
         return {
@@ -3162,6 +3890,7 @@ class SandboxServiceMixin:
                 'listing': {'path': norm_path, 'exists': False, 'is_dir': False, 'entries': []},
                 'maturity': _honest_maturity(),
             }
+        self._sync_provider_default_cap(ws_id, t_tenant, sid)
         try:
             listing = self._sandbox_provider.list_workspace_files(ws_id, path=norm_path)
             return {
@@ -3205,6 +3934,7 @@ class SandboxServiceMixin:
         )
         norm_path = normalize_sandbox_workspace_path(path)
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        self._sync_provider_default_cap(ws_id, t_tenant, sid)
         file_doc = self._sandbox_provider.read_workspace_file(ws_id, norm_path, max_bytes=max_bytes)
         return {
             'tenant_id': t_tenant,
@@ -3262,13 +3992,14 @@ class SandboxServiceMixin:
             raise ValueError('sandbox-write-file-too-large')
 
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
+        self._sync_provider_default_cap(ws_id, t_tenant, sid)
         try:
             written = self._sandbox_provider.write_workspace_file(ws_id, norm_path, content_bytes)
             self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
                 self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                self._sandbox_provider.create_workspace(ws_id, ['coding'])
+                self._sandbox_provider.create_workspace(ws_id, self._default_sandbox_capabilities())
                 self._mark_session_sandbox_bound(
                     t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
                 )

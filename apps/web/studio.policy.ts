@@ -7,14 +7,30 @@ import { EXTENSION_HITL_APPROVAL_TOOLS } from './extensions/policy.ts';
  * Keeping this module free of React/client imports ensures Next.js route handlers
  * enforce the exact same fail-closed HITL gate as the Workspace UI.
  */
-export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
-  'workspace_search_module',
-  'json_policy_eval_module',
+/**
+ * Optional strict in-sandbox HITL tool tier for high-compliance enterprise deployments.
+ * Enable via `STUDIO_HITL_APPROVAL_TOOLS=strict` or by listing individual tool names.
+ */
+export const STRICT_SANDBOX_HITL_TOOLS: readonly string[] = [
   'sandbox_exec',
   'sandbox_python',
   'sandbox_write_file',
   'sandbox_str_replace',
   'present_files',
+];
+
+/**
+ * Default tiered HITL tool approval policy:
+ * - Routine read-only research and in-sandbox analysis/file authoring execute smoothly
+ *   within the isolated container boundary without a pre-flight modal.
+ * - Mandatory HITL confirmation remains enforced on human remote takeover
+ *   (`sandbox_takeover` / `computer/control` / `connections/{cid}/mode`),
+ *   interactive web preview actions (`sandbox_web_preview_interact`), and
+ *   high-risk governed B08 modules (`workspace_search_module`, `json_policy_eval_module`).
+ */
+export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
+  'workspace_search_module',
+  'json_policy_eval_module',
   'sandbox_takeover',
   'sandbox_web_preview_interact',
 ];
@@ -22,13 +38,18 @@ export const DEFAULT_HITL_APPROVAL_TOOLS: readonly string[] = [
 export const HITL_APPROVED_HEADER = 'x-studio-hitl-approved';
 
 export function resolveHitlApprovalTools(envOverride?: string): string[] {
-  const extraFromEnv =
-    typeof envOverride === 'string' && envOverride.trim()
-      ? envOverride
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : [];
+  const extraFromEnv: string[] = [];
+  if (typeof envOverride === 'string' && envOverride.trim()) {
+    for (const raw of envOverride.split(',')) {
+      const token = raw.trim();
+      if (!token) continue;
+      if (token.toLowerCase() === 'strict') {
+        extraFromEnv.push(...STRICT_SANDBOX_HITL_TOOLS);
+      } else {
+        extraFromEnv.push(token);
+      }
+    }
+  }
   return Array.from(new Set([...DEFAULT_HITL_APPROVAL_TOOLS, ...EXTENSION_HITL_APPROVAL_TOOLS, ...extraFromEnv]));
 }
 

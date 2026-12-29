@@ -12,6 +12,8 @@
 
 ```bash
 cd apps/web && pnpm install && pnpm bootstrap
+# 启动完整本地开发栈（极简按需可组合沙箱 + 动态 office 能力槽 + 主题化 Collabora 专业 Office 套件）：
+node scripts/bootstrap.mjs --with-sandbox
 ```
 
 ### 受治理 Agent 工作区（`/workspace`）
@@ -105,7 +107,19 @@ DEMO_PASSED: Provider routing, tenant override, suspension (423), and audit chai
 
 ---
 
-## 4. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
+## 4. 可运行示例三：Office 套件主题契约、按需 `office` 能力槽与受控只读分享
+
+零第三方依赖纯 Python 3.14+ 验证按需加载的 `office` 沙箱能力清单（`deploy/sandbox/plugins/office/`）、默认 fail-closed 预览策略与 Office 套件预设、按文档类型区分的 Collabora WOPI 启动参数（`v_doctype=spreadsheet|presentation|text`、只读与编辑权限围栏），以及不泄露租户/会话/路径的受控对外只读分享：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/office_and_preview_studio_demo.py
+```
+
+源码路径：[examples/office_and_preview_studio_demo.py](../examples/office_and_preview_studio_demo.py)
+
+---
+
+## 5. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
 
 业务团队无需修改任何 BFF 认证或 Sig v2 签名代码，即可快速定制品牌视觉、插件工具渲染器与 HITL 审批门禁工具列表：
 
@@ -145,7 +159,7 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 5. Python + Go 跨语言离线审计验真示例
+## 6. Python + Go 跨语言离线审计验真示例
 
 通过 `/ui`、`/admin` 或 `GET /v1/tenants/{tenant}/agent/audit` 导出任意租户审计快照后，可在完全断网环境下使用双语言独立复核：
 

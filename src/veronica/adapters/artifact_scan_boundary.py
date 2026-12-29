@@ -8,6 +8,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 import posixpath
+import struct
 import zlib
 from zipfile import BadZipFile
 from veronica.safe_archive import (
@@ -43,18 +44,175 @@ DENY = re.compile(rb'EICAR-STANDARD-ANTIVIRUS-TEST-FILE|-----BEGIN [A-Z ]*PRIVAT
 PRIVATE = re.compile(rb'(?:AKIA[A-Z0-9]{16}|Bearer [A-Za-z0-9._-]{24,}|-----BEGIN .*?PRIVATE KEY)', re.I)
 
 
-def valid_image(data, fmt):
+_PRINTER_SETTINGS_MEMBER_RE = re.compile(r'^ppt/printerSettings/printerSettings[0-9]+\.bin$')
+_PRINTER_SETTINGS_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.printerSettings'
+_PRINTER_SETTINGS_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings'
+_APPLE_PLIST_DOCTYPE = (
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+    '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+)
+
+
+def _strip_jpeg_zero_padding(data: bytes, *, allow_standard_meta: bool) -> bytes:
+    """Allow at most 2 trailing NUL pad bytes after JPEG EOI (used by python-docx default thumbnail)."""
+    if allow_standard_meta and len(data) >= 34 and data[-1] == 0:
+        trimmed = data.rstrip(b'\x00')
+        if len(data) - len(trimmed) <= 2 and trimmed.endswith(b'\xff\xd9'):
+            return trimmed
+    return data
+
+
+def _valid_jpeg_stdlib(data, *, allow_standard_meta=False):
+    """Strict pure-stdlib JPEG validator for zero-dependency runtimes without Pillow."""
+    data = _strip_jpeg_zero_padding(data, allow_standard_meta=allow_standard_meta)
+    if len(data) < 32 or not data.startswith(b'\xff\xd8') or not data.endswith(b'\xff\xd9'):
+        return False
+    if data.find(b'\xff\xd9') != len(data) - 2:
+        return False
+    pos = 2
+    n = len(data)
+    saw_sof = False
+    meta_bytes = 0
+    while pos < n - 2:
+        if data[pos] != 0xFF:
+            return False
+        while pos < n and data[pos] == 0xFF:
+            pos += 1
+        if pos >= n - 1:
+            return False
+        marker = data[pos]
+        pos += 1
+        if marker in (0x00, 0xD8, 0xD9):
+            return False
+        if pos + 2 > n:
+            return False
+        seg_len = int.from_bytes(data[pos:pos + 2], 'big')
+        if seg_len < 2 or pos + seg_len > n - 2:
+            return False
+        payload = data[pos + 2:pos + seg_len]
+        if marker == 0xE0:
+            if not payload.startswith(b'JFIF\0') or len(payload) != 14:
+                return False
+        elif allow_standard_meta and marker == 0xE1 and payload.startswith((b'Exif\0\0MM\0*', b'Exif\0\0II*\0')):
+            meta_bytes += len(payload)
+            if meta_bytes > 8192 or DENY.search(payload) or PRIVATE.search(payload):
+                return False
+        elif allow_standard_meta and marker == 0xE2 and payload.startswith(b'ICC_PROFILE\0'):
+            meta_bytes += len(payload)
+            if meta_bytes > 8192 or DENY.search(payload) or PRIVATE.search(payload):
+                return False
+        elif marker in (0xC0, 0xC1, 0xC2):
+            if seg_len < 8 or payload[0] != 8:
+                return False
+            height = int.from_bytes(payload[1:3], 'big')
+            width = int.from_bytes(payload[3:5], 'big')
+            comps = payload[5]
+            if (
+                not width or not height
+                or width * height > 12_000_000
+                or max(width, height) > 32768
+                or comps not in (1, 3)
+                or seg_len != 8 + 3 * comps
+            ):
+                return False
+            saw_sof = True
+        elif marker == 0xDD:
+            if seg_len != 4:
+                return False
+        elif marker in (0xDB, 0xC4):
+            pass
+        elif marker == 0xDA:
+            if not saw_sof or seg_len < 6:
+                return False
+            ns = payload[0]
+            if ns not in (1, 3) or seg_len != 6 + 2 * ns:
+                return False
+            return pos + seg_len < n - 2
+        else:
+            # Reject unexpected APP1..APP15, COM, or unknown marker payloads conservatively.
+            return False
+        pos += seg_len
+    return False
+
+
+def _valid_ooxml_printer_settings(raw, member_name, declared_printer_parts, referenced_printer_parts):
+    """Validate exact macOS PrintSettingsTicket plist blobs bundled by python-pptx default.pptx."""
+    if not _PRINTER_SETTINGS_MEMBER_RE.fullmatch(member_name):
+        return False
+    if len(raw) == 0 or len(raw) > 65536:
+        return False
+    if member_name not in referenced_printer_parts:
+        return False
+    if 'default:bin' not in declared_printer_parts and member_name not in declared_printer_parts:
+        return False
+    if DENY.search(raw) or PRIVATE.search(raw):
+        return False
+    offset = 0
+    chunks = 0
+    while offset < len(raw):
+        if chunks == 0:
+            if offset + 12 > len(raw):
+                return False
+            ver, _idx, chunk_len = struct.unpack_from('<3I', raw, offset)
+            offset += 12
+        else:
+            if offset + 8 > len(raw):
+                return False
+            ver, chunk_len = struct.unpack_from('<2I', raw, offset)
+            offset += 8
+        if ver != 2 or chunk_len <= 0 or offset + chunk_len > len(raw):
+            return False
+        chunk = raw[offset:offset + chunk_len]
+        offset += chunk_len
+        chunks += 1
+        try:
+            text = chunk.decode('utf-8')
+        except UnicodeDecodeError:
+            return False
+        if not text.lstrip().startswith('<?xml') or '\x00' in text:
+            return False
+        if re.search(r'<!ENTITY|SYSTEM\b|<!\[CDATA\[', text, re.I):
+            return False
+        if '<!DOCTYPE' in text:
+            if text.count('<!DOCTYPE') != 1 or _APPLE_PLIST_DOCTYPE not in text:
+                return False
+            sanitized = text.replace(_APPLE_PLIST_DOCTYPE, '', 1)
+        else:
+            sanitized = text
+        try:
+            root = ET.fromstring(sanitized)
+        except ET.ParseError:
+            return False
+        if root.tag != 'plist':
+            return False
+        # Only passive Apple plist scalar/container tags are allowed.
+        for el in root.iter():
+            if el.tag not in ('plist', 'dict', 'array', 'key', 'string', 'integer', 'real', 'true', 'false', 'data', 'date'):
+                return False
+    return chunks >= 1 and offset == len(raw)
+
+
+def valid_image(data, fmt, *, allow_standard_meta=False):
     """Decode only bounded, inspectable image representations."""
     if fmt == 'jpeg':
+        data = _strip_jpeg_zero_padding(data, allow_standard_meta=allow_standard_meta)
         try:
             from PIL import Image
         except ImportError:
-            return False
+            return _valid_jpeg_stdlib(data, allow_standard_meta=allow_standard_meta)
         try:
             with Image.open(BytesIO(data), formats=['JPEG']) as image:
+                def _allowed_app(marker, raw):
+                    if marker == 'APP0' and raw.startswith(b'JFIF\0') and len(raw) == 14:
+                        return True
+                    if allow_standard_meta and marker == 'APP1' and len(raw) <= 4096 and raw.startswith((b'Exif\0\0MM\0*', b'Exif\0\0II*\0')):
+                        return not DENY.search(raw) and not PRIVATE.search(raw)
+                    if allow_standard_meta and marker == 'APP2' and len(raw) <= 4096 and raw.startswith(b'ICC_PROFILE\0'):
+                        return not DENY.search(raw) and not PRIVATE.search(raw)
+                    return False
+
                 if (image.width * image.height > 12_000_000 or image.mode not in ('RGB', 'L')
-                        or any(marker != 'APP0' or not raw.startswith(b'JFIF\0') or len(raw) != 14
-                               for marker, raw in image.applist)
+                        or any(not _allowed_app(marker, raw) for marker, raw in image.applist)
                         or data.find(b'\xff\xd9') != len(data) - 2):
                     return False
                 image.load()
@@ -102,20 +260,22 @@ CSS_REFERENCE = re.compile(
 
 
 class StaticReferences(HTMLParser):
-    def __init__(self):
+    def __init__(self, *, allow_self_contained_html=False):
         super().__init__()
         self.paths = set()
         self.unsafe = False
         self.in_style = False
+        self.allow_self_contained_html = allow_self_contained_html
 
     def css(self, text):
-        if re.search(r'\\|/\*|image-set|expression\s*\(|-moz-binding', text, re.I):
+        work = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S) if self.allow_self_contained_html else text
+        if re.search(r'\\|/\*|image-set|expression\s*\(|-moz-binding', work, re.I):
             self.unsafe = True
-        for match in CSS_REFERENCE.finditer(text):
+        for match in CSS_REFERENCE.finditer(work):
             ref = match[1] or match[2]
             if not ref.startswith('#'):
                 self.paths.add(ref)
-        remaining = CSS_REFERENCE.sub(' asset ', text)
+        remaining = CSS_REFERENCE.sub(' asset ', work)
         if re.search(r'url\s*\(|@import(?!\s+asset\s)', remaining, re.I):
             self.unsafe = True
 
@@ -134,13 +294,25 @@ class StaticReferences(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == 'style':
             self.in_style = True
-        if ':' in tag or tag in {'script', 'iframe', 'embed', 'object', 'base', 'form', 'frame', 'portal', 'animate', 'set'}:
+        is_inline_script = (
+            self.allow_self_contained_html
+            and tag == 'script'
+            and not any(
+                n in {'src', 'href', 'xlink:href', 'integrity', 'crossorigin', 'http-equiv', 'srcdoc'}
+                for n, _ in attrs
+            )
+        )
+        if ':' in tag or (
+            tag in {'script', 'iframe', 'embed', 'object', 'base', 'form', 'frame', 'portal', 'animate', 'set'}
+            and not is_inline_script
+        ):
             self.unsafe = True
         for name, value in attrs:
             if ':' in name and name not in {'xlink:href', 'xmlns:xlink', 'xml:lang', 'xml:space'}:
                 self.unsafe = True
-            if name.startswith('on') or name in {'http-equiv', 'srcdoc', 'ping', 'action',
-                                                  'formaction', 'archive', 'codebase', 'manifest'}:
+            if (name.startswith('on') and not self.allow_self_contained_html) or name in {
+                'http-equiv', 'srcdoc', 'ping', 'action', 'formaction', 'archive', 'codebase', 'manifest',
+            }:
                 self.unsafe = True
             if name in {'style', 'fill', 'stroke', 'filter', 'mask', 'clip-path', 'cursor',
                         'marker', 'marker-start', 'marker-mid', 'marker-end'}:
@@ -154,11 +326,22 @@ class StaticReferences(HTMLParser):
                         self.paths.add(fields[0])
             if name in {'src', 'href', 'xlink:href', 'background', 'poster', 'data', 'lowsrc', 'dynsrc'}:
                 if value and not value.startswith('#'):
+                    if (
+                        self.allow_self_contained_html
+                        and tag == 'a'
+                        and name == 'href'
+                    ):
+                        low = value.strip().lower()
+                        if low.startswith(('https://', 'http://', 'mailto:')):
+                            continue
+                        if low.startswith(('javascript:', 'data:', 'vbscript:', 'file:', 'blob:')):
+                            self.unsafe = True
+                            continue
                     self.paths.add(value)
 
 
 def references(data, fmt):
-    markup = StaticReferences()
+    markup = StaticReferences(allow_self_contained_html=(fmt in ('utf8-html', 'utf8-htm')))
     text = data.decode('utf-8-sig')
     if fmt == 'utf8-css':
         markup.css(text)
@@ -194,6 +377,30 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
             with SafeZipArchive(data, limits=limits) as package:
                 members = package.infolist()
                 member_names = set(package.namelist())
+                declared_printer_parts = set()
+                referenced_printer_parts = set()
+                if representation == 'ooxml-pptx':
+                    if '[Content_Types].xml' in member_names:
+                        try:
+                            ct_tree = parse_xml_strict(package.read_member('[Content_Types].xml'), '[Content_Types].xml')
+                            for el in ct_tree.iter():
+                                tag_name = el.tag.split('}')[-1]
+                                if tag_name == 'Default' and el.get('Extension', '').lower() == 'bin' and el.get('ContentType') == _PRINTER_SETTINGS_CONTENT_TYPE:
+                                    declared_printer_parts.add('default:bin')
+                                elif tag_name == 'Override' and el.get('ContentType') == _PRINTER_SETTINGS_CONTENT_TYPE:
+                                    declared_printer_parts.add(el.get('PartName', '').lstrip('/'))
+                        except (SafeArchiveError, SafeXmlError, ET.ParseError, BadZipFile, ValueError, OSError):
+                            pass
+                    if 'ppt/_rels/presentation.xml.rels' in member_names:
+                        try:
+                            rel_tree = parse_xml_strict(package.read_member('ppt/_rels/presentation.xml.rels'), 'ppt/_rels/presentation.xml.rels')
+                            for el in rel_tree.iter():
+                                if el.tag.split('}')[-1] == 'Relationship' and el.get('Type') == _PRINTER_SETTINGS_REL_TYPE:
+                                    target = el.get('Target', '')
+                                    if el.get('TargetMode', 'Internal') == 'Internal' and target and ':' not in target:
+                                        referenced_printer_parts.add(posixpath.normpath(posixpath.join('ppt', target)).lstrip('/'))
+                        except (SafeArchiveError, SafeXmlError, ET.ParseError, BadZipFile, ValueError, OSError):
+                            pass
                 for member in members:
                     if time.monotonic() - start >= timeout:
                         return observed('unresolved', 'timeout')
@@ -226,7 +433,15 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
                                 if (node.get('TargetMode', 'Internal') != 'Internal' or ':' in target
                                         or not target or member_path not in member_names):
                                     return observed('unresolved', 'missing-relationship')
-                    elif not valid_image(raw, {'.png': 'png', '.jpeg': 'jpeg', '.jpg': 'jpeg'}.get(path.suffix.lower())):
+                    elif representation == 'ooxml-pptx' and _valid_ooxml_printer_settings(
+                        raw, member.filename, declared_printer_parts, referenced_printer_parts
+                    ):
+                        pass
+                    elif not valid_image(
+                        raw,
+                        {'.png': 'png', '.jpeg': 'jpeg', '.jpg': 'jpeg'}.get(path.suffix.lower()),
+                        allow_standard_meta=True,
+                    ):
                         return observed('unresolved', 'unknown-member')
                     closure.update(sha256(member.filename.encode()).digest() + sha256(raw).digest())
         except SafeArchiveError as exc:

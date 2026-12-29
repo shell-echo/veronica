@@ -270,8 +270,12 @@ def validate_set(revision, files, execute):
                                 raise ValueError('missing-slide-title')
                         script = Path(__file__).with_name('adapters').joinpath('slide_render_worker.py').read_text()
                         cmd = shlex.join(['python3', '-B', '-I', '-c', script, names[name]['path'], digest(data), str(len(ids))])
-                        run = execute(command=cmd, capability='coding', timeout_seconds=90)['exec']['result']
-                        if (run.get('exit_code') != 0 or run.get('truncated') or json.loads(run['stdout']) !=
+                        run = execute(command=cmd, capability='office', timeout_seconds=90)['exec']['result']
+                        try:
+                            rendered = json.loads(run.get('stdout') or '')
+                        except (ValueError, TypeError) as exc:
+                            raise ValueError('slide-render-unverified') from exc
+                        if (run.get('exit_code') != 0 or run.get('truncated') or rendered !=
                                 dict(source=digest(data), pages=len(ids), preview=digest(parts['preview.png']))):
                             raise ValueError('slide-render-unverified')
                     else:

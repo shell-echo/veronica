@@ -111,13 +111,16 @@ flowchart LR
    - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；仅具备完整 BP03R3 扫描的 OOXML（`docx`/`pptx`/`xlsx`）允许开启在线编辑，ODF（`odt`/`odp`/`ods`）在完整扫描能力落地前保持只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + BP03R3 全字节安全扫描 + 原子幂等预约。
    - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
    - **BP03R2 级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
-3. **统一 Office 编辑入口（无独立「快捷编辑」拆分）**：
-   - 前端对 Office 套件（`docx` / `pptx` / `xlsx`）仅保留**单一「编辑」入口**，UI 视觉与交互与 Veronica Web Studio 整体设计语言保持一致：当部署启用并授权 Boundary-4 Office 引擎（Collabora Online / ONLYOFFICE）时，点击「编辑」直接进入主题化编辑模式；在零外部依赖部署或仅允许另存的交付修订场景下，点击「编辑」进入 Veronica 原生无损 OOXML 专业编辑视图（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)，DOCX 分栏/专注纸面文档画布、PPTX 幻灯片同步编辑台、XLSX 全键盘导航与撤销栈表格编辑器），未改动 ZIP 部件按原字节直通保留，与 WOPI 共享源级写互斥锁并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重 BP03R3 扫描。
-4. **统一前端全格式专业查看器（`PreviewHost` + `ProViewers` + `FileTypeIcon`）**：
-   - **PDF 连续滚动阅读器**：采用类 Chrome 连续垂直滑动交互（`IntersectionObserver` 懒预载 + 顶栏实时页码联动与输入直达 + 可折叠缩略图/大纲抽屉 + `Ctrl/Cmd` 滚轮与双指捏合缩放 + 柔和圆角与阴影）。
-   - **PPTX / DOCX / ODP / ODT**：零闪烁同文档页缓存 + 邻页预取、16:9 实景胶片缩略图、柔和圆角投影、受控文本搜索复制、PPTX 全屏放映与演讲者备注计时器，以及统一的 Office 编辑工作台。
-   - **图片 / SVG**：统一采用 `ProImageViewer`（SVG 通过浏览器零脚本、零外链的 `image/svg+xml` Blob URL 渲染并支持自动沙箱回退），提供触控板/移动端双指捏合缩放、拖拽平移（带安全可视边界）、双击居中/缩放、90° 旋转、透明棋盘格、悬浮「居中复位」胶囊、全屏与键盘快捷键。
-   - **音视频**：256 KiB 分块校验 + HTTP Range 断点拖动、0.5x–2x 倍速、静音/画中画、隔离 `ffprobe` 编解码与分辨率元数据展示。
+3. **统一 Office 编辑入口与 Veronica 原生极简视觉定制（`deploy/office/`）**：
+   - 前端对 Office 套件（`docx` / `pptx` / `xlsx` / `odt` / `odp` / `ods`）仅保留**单一「预览 / 编辑 / 放映」统一切换入口**（不强制自动全屏，无独立「快捷编辑」拆分）。启用 Boundary-4 Collabora Online 时，挂载 `deploy/office/` 主题资产（`veronica-collabora-theme.css`、`veronica-collabora-branding.js`、`veronica-collabora-fonts.conf` 与深色补全图标 `dark-icons/`），去除第三方品牌与红/绿/橙旧色头，对齐 Veronica Zinc 中性设计令牌与简体中文 `Noto Sans SC` 字体映射，并通过版本化主题目录名实现静态资源强缓存失效控制。
+   - **预览与编辑双模式原地深浅色同步**：切换 Studio 深浅色模式时通过源校验 `Veronica_SetTheme` PostMessage 在 Collabora 内部确定性切换主题，**零 iframe 重载**（完整保留未保存修改、撤销栈、活动工作表页签与滚动位置，并免疫历史 `localStorage` 偏好失步）；表格（`xlsx`/`ods`）在深色模式下自动切换为 `#141417` 深色网格画布、`#71717a` 清晰网格线与 `#18181b` 滚动条轨道，而文档与演示（`docx`/`odt`/`pptx`/`odp`）保持 WYSIWYG 纸张/幻灯片渲染并在外围绘制统一 16×16 棋盘格与四边对称页框；只读预览态自动隐藏闪烁文字光标，编辑态保持完整编辑体验与确定性保存/重连状态机（`officeSessionState.ts`）。
+   - 在零外部依赖部署或仅允许另存的交付修订场景下，仍支持 Veronica 原生无损 OOXML 编辑视图（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)），与 WOPI 共享源级写互斥锁并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重 BP03R3 扫描。
+4. **统一前端全格式专业查看器与 16×16 网格画布（`PreviewHost` + `ProViewers` + `FileTypeIcon`）**：
+   - 所有**居中内容 + 外围背景**类查看器（图片、SVG、PDF、视频、音频、Word/ODT 与 PPT/ODP）统一使用 16×16 棋盘格背景（浅色 `#f4f4f5` / 深色 `#09090b` 基底 + 柔光描边与投影），全站视觉体验高度一致。
+   - **PDF 连续滚动阅读器**：采用类 Chrome 连续垂直滑动交互（`IntersectionObserver` 懒预载 + 顶栏实时页码联动与输入直达 + 可折叠缩略图/大纲抽屉 + `Ctrl/Cmd` 滚轮与双指捏合缩放 + 16×16 棋盘格画布 + 四边柔和描边投影）。
+   - **PPTX / DOCX / ODP / ODT**：Collabora 原生高保真预览编辑（含 16×16 棋盘格与四边对称页/片框、只读隐藏光标与无重载主题切换），以及降级零闪烁分页缓存、PPTX 全屏放映与演讲者备注计时器。
+   - **图片 / SVG**：统一采用 `ProImageViewer`（SVG 通过浏览器零脚本、零外链的 `image/svg+xml` Blob URL 渲染并支持自动沙箱回退），提供触控板/移动端双指捏合缩放、拖拽平移（带安全可视边界）、双击居中/缩放、90° 旋转、16×16 透明棋盘格、悬浮「居中复位」胶囊、全屏与键盘快捷键。
+   - **音视频**：256 KiB 分块校验 + HTTP Range 断点拖动、0.5x–2x 倍速、静音/画中画、隔离 `ffprobe` 编解码与分辨率元数据展示，统一居中呈现于 16×16 棋盘格舞台之上。
    - **代码 / Markdown / JSON / YAML / CSV / TSV / HTML**：Monaco 自动换行与保存前逐行 Diff 对比、CAS 409/412 冲突对比保留草稿、Markdown 分栏预览/目录大纲与 Mermaid 流程图（支持暗/亮色同步与安全换行规范化）、JSON/YAML 交互式折叠树与路径搜索、CSV/TSV/XLSX 筛选排序与表格编辑、HTML 全屏演示模式；全站统一采用行业共识配色与符号的文件图标（`FileTypeIcon.tsx`）。
 5. **当前大文件与超大文件容量边界（诚实声明）**：
    - **已落地流式主链路与窗口化渲染**：单文件流式摄入硬上限提升至 `4 GiB`（默认 `64 MiB`，默认 Worker 输入上限 `256 MiB`），通过 `put_chunked_stream`、`PinnedEgressHttpClient.request_stream`（校验长度一致性与拒绝冲突长度头）、自适应 `256 KiB / 1 MiB` 加密分块、分段密封索引（每 `256` 块一页；摄入时仅驻留密封页句柄列表而非原始数据）、大端整数高速 XOR 与有状态 `StreamingContentScanner`（覆盖大小写不敏感 `AKIA`/`Bearer` 与跨块无界 `BEGIN..PRIVATE KEY` / `<!DOCTYPE..SYSTEM` / `TargetMode..External`，确认的 `failed` 结论不被超时覆盖，未全量验证格式诚实返回 `unresolved`）。流式 Office 文件在进入预览/转换/编辑前复用 `inspect_zip_office_file` 执行有界中央目录与 XML 闭包检查。

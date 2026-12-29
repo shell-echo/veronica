@@ -48,6 +48,8 @@ export interface PlanProgressCardProps {
   defaultCollapsed?: boolean;
   /** True only while this exact plan revision is actively executing right now. */
   active?: boolean;
+  /** Optional callback fired when user expands/collapses the plan card. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function PlanProgressCard({
@@ -56,6 +58,7 @@ export function PlanProgressCard({
   inline = false,
   defaultCollapsed = false,
   active = false,
+  onOpenChange,
 }: PlanProgressCardProps) {
   const { t } = useI18n();
 
@@ -79,7 +82,7 @@ export function PlanProgressCard({
   const isAdapted = revision > 1;
 
   return (
-    <TraceCollapsible defaultOpen={!defaultCollapsed}
+    <TraceCollapsible defaultOpen={!defaultCollapsed} onOpenChange={onOpenChange}
       className={cn(
         'rounded-xl border shadow-2xs',
         inline ? 'border-border/70 bg-muted/20' : 'mx-4 mt-2.5 bg-card/95 lg:mx-6',

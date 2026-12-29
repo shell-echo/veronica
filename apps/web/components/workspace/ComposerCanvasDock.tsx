@@ -15,6 +15,8 @@ import {
 import type { StudioLocale } from '@/plugins/registry';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
+import { findActiveDockStepIndex } from '@/lib/workspace/stickyScroll';
+import { useActiveItemAutoScroll } from '@/lib/workspace/useStickyScroll';
 
 export interface ComposerDockStep {
   id: string;
@@ -46,7 +48,7 @@ export interface ComposerCanvasDockProps {
 }
 
 /**
- * Manus-style integrated top tray hugging the composer input box when the right
+ * Integrated top tray hugging the composer input box when the right
  * Computer/Canvas pane is collapsed:
  * - Left: live or final mini computer screen thumbnail + status icon + active/completed task title
  * - Right: expandable `步骤 X/Y ⌄` progress drawer + clickable deliverables counter (`N 个创作`)
@@ -92,6 +94,17 @@ export function ComposerCanvasDock({
   useEffect(() => {
     setStepsExpanded(false);
   }, [sessionId]);
+
+  const activeStepIndex = findActiveDockStepIndex(steps);
+  const activeStepKey =
+    activeStepIndex >= 0
+      ? `${activeStepIndex}:${steps[activeStepIndex]?.id ?? ''}:${steps[activeStepIndex]?.status ?? ''}:${steps.length}`
+      : null;
+  const stepsListRef = useActiveItemAutoScroll<HTMLDivElement>({
+    open: stepsExpanded,
+    activeKey: activeStepKey,
+    activeSelector: '[data-active-dock-step="true"]',
+  });
 
   const hasContent =
     visible &&
@@ -240,13 +253,19 @@ export function ComposerCanvasDock({
 
       {/* Expandable Inline Steps Checklist */}
       {stepsExpanded && steps.length > 0 && (
-        <div className="mx-1.5 mb-1.5 max-h-40 space-y-0.5 overflow-y-auto rounded-xl border border-border/55 bg-background/70 p-1.5 text-[11.5px]">
+        <div
+          ref={stepsListRef}
+          tabIndex={-1}
+          data-testid="composer-dock-steps-list"
+          className="mx-1.5 mb-1.5 max-h-40 space-y-0.5 overflow-y-auto overscroll-contain rounded-xl border border-border/55 bg-background/70 p-1.5 text-[11.5px] outline-none"
+        >
           {steps.map((st, idx) => {
             const clickable = Boolean(onInspectStep && (st.callId || st.toolName));
             return (
               <button
                 key={st.id || `dock-step-${idx}`}
                 type="button"
+                data-active-dock-step={idx === activeStepIndex ? 'true' : undefined}
                 disabled={!clickable}
                 onClick={() => {
                   if (clickable) onInspectStep?.(st);

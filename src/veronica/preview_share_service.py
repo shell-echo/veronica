@@ -2153,6 +2153,15 @@ class PreviewShareService(PreviewShareAuditMixin):
                 )
         if derived is None:
             raise PreviewNotFoundError('preview-pages-unavailable')
+        wm_cfg_pg = getattr(live_pol_pg, 'watermark', None)
+        if (
+            wm_cfg_pg is not None
+            and getattr(wm_cfg_pg, 'enabled', False)
+            and getattr(wm_cfg_pg, 'apply_to_share', True)
+            and getattr(wm_cfg_pg, 'enforced', False)
+            and str(getattr(wm_cfg_pg, 'mode', '')) == 'server_rasterized'
+        ):
+            raise PreviewForbiddenError('preview-server-watermark-required-for-share')
         text_pages = derived.get('text_pages') or []
         if text_pages:
             if page_index < 1 or page_index > len(text_pages):
@@ -2309,6 +2318,18 @@ class PreviewShareService(PreviewShareAuditMixin):
         safe_offset = max(0, int(offset))
         safe_limit = max(1, min(int(limit), 500))
         tenant_id = str(grant_row['tenant_id'])
+        live_pol_sh, _, _, _, _ = self._preview.governance.resolve_effective_policy(
+            tenant_id, app_id=grant_row['app_id']
+        )
+        wm_cfg_sh = getattr(live_pol_sh, 'watermark', None)
+        if (
+            wm_cfg_sh is not None
+            and getattr(wm_cfg_sh, 'enabled', False)
+            and getattr(wm_cfg_sh, 'apply_to_share', True)
+            and getattr(wm_cfg_sh, 'enforced', False)
+            and str(getattr(wm_cfg_sh, 'mode', '')) == 'server_rasterized'
+        ):
+            raise PreviewForbiddenError('preview-server-watermark-required-for-share')
         if fmt in ('csv', 'tsv'):
             if sheet_index != 0:
                 raise PreviewNotFoundError('preview-sheet-not-found')
@@ -2430,6 +2451,32 @@ class PreviewShareService(PreviewShareAuditMixin):
         live_policy, _, _, _, _ = self._preview.governance.resolve_effective_policy(
             tenant_id, app_id=grant_row['app_id']
         )
+        wm_cfg_sc = getattr(live_policy, 'watermark', None)
+        if (
+            wm_cfg_sc is not None
+            and getattr(wm_cfg_sc, 'enabled', False)
+            and getattr(wm_cfg_sc, 'apply_to_share', True)
+            and getattr(wm_cfg_sc, 'enforced', False)
+            and str(getattr(wm_cfg_sc, 'mode', '')) == 'server_rasterized'
+        ):
+            # Presentation scene only supplies overlay metadata; deny if rasterized watermarked pages do not exist
+            cache_key_pg = desc_row['derived_cache_key']
+            has_raster = False
+            if cache_key_pg:
+                dp_check = self._preview.derived.get_derived_page(
+                    cache_key=cache_key_pg, page_num=1, variant='page',
+                    tenant_id=tenant_id, scope_id=share_scope, generation=gen,
+                )
+                if dp_check is not None:
+                    has_raster = True
+                else:
+                    d_pay = self._preview.derived.get_derived_payload(
+                        cache_key=cache_key_pg, tenant_id=tenant_id, scope_id=share_scope, generation=gen,
+                    )
+                    if d_pay and (d_pay.get('rendered_pages') or d_pay.get('render_pdf_object_id')):
+                        has_raster = True
+            if not has_raster:
+                raise PreviewForbiddenError('preview-server-watermark-required-for-share')
         eff_max_pages = min(int(rep.get('page_count') or live_policy.max_pages), int(live_policy.max_pages), HARD_MAX_PAGES)
         closure_or_sha = str(rep.get('closure_digest') or doc.get('_raw_sha256') or '')
         sk_tag = hashlib.sha256(src_key.encode('utf-8')).hexdigest()[:16]

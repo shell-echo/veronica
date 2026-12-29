@@ -3,8 +3,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
-  AlertCircle,
-  CheckCircle2,
   Cloud,
   HardDrive,
   Plus,
@@ -15,7 +13,6 @@ import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,8 +41,9 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
   const [effectiveManage, setEffectiveManage] = useState(canManage);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const setError = useCallback((msg: string | null) => {
+    if (msg) toast.error(msg);
+  }, []);
 
   // Registration form
   const [connId, setConnId] = useState('');
@@ -87,7 +85,6 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
     e.preventDefault();
     if (!effectiveManage) return;
     setError(null);
-    setNotice(null);
 
     const ops: StorageAllowedOperation[] = [];
     if (allowRead) ops.push('read');
@@ -150,7 +147,6 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
   const handleProbe = async (id: string) => {
     setBusyId(id);
     setError(null);
-    setNotice(null);
     const res = await apiJson<{ probe?: { ok?: boolean; error?: string | null; latency_ms?: number } }>(
       `/api/tenant/storage/connections/${encodeURIComponent(id)}/probe`,
       { method: 'POST', csrfToken: csrf, body: {} },
@@ -180,7 +176,6 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
   const handleTransition = async (conn: StorageConnWithMeta, targetState: string) => {
     setBusyId(conn.connection_id);
     setError(null);
-    setNotice(null);
     const res = await apiJson(`/api/tenant/storage/connections/${encodeURIComponent(conn.connection_id)}/transition`, {
       method: 'POST',
       csrfToken: csrf,
@@ -221,19 +216,6 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive" className="py-2">
-            <AlertCircle className="size-3.5" />
-            <AlertDescription className="text-xs">{error}</AlertDescription>
-          </Alert>
-        )}
-        {notice && (
-          <Alert className="border-emerald-500/30 bg-emerald-500/10 py-2 text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-3.5" />
-            <AlertDescription className="text-xs">{notice}</AlertDescription>
-          </Alert>
-        )}
-
         {/* Existing Connections List */}
         <div className="space-y-2.5">
           {items.length === 0 ? (

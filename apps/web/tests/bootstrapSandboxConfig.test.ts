@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 import {
   appendEnabledPlugins,
@@ -137,7 +140,7 @@ test('buildSandboxDevToml preserves plugins_dir and other enabled_plugins when o
 });
 
 test('assertNoSymlinksInPluginsPath rejects symlinks and top-level non-manifest files (P2-02)', () => {
-  const realPluginsDir = path.resolve(process.cwd(), 'deploy/sandbox/plugins');
+  const realPluginsDir = path.resolve(REPO_ROOT, 'deploy/sandbox/plugins');
   assert.equal(assertNoSymlinksInPluginsPath(realPluginsDir), realPluginsDir);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'veronica-plugins-symlink-test-'));

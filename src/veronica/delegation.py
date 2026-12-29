@@ -16,6 +16,8 @@ from execution_lifecycle_r36 import execution_store as es
 from evidence_trust_r36.model import Ref
 from .trust_runtime import LocalHmacTrustRuntime, make_ref, seal_with
 from .adapters.llm_provider_boundary import LlmCompletionRequest, LlmMessage
+from .telemetry.context import current_telemetry_pipeline, current_trace_handle
+from .telemetry.pipeline import safe_span_scope
 
 
 def digest(value):
@@ -263,36 +265,45 @@ def delegate(runtime, runner, session, work_order, dispatcher, args, turn, call,
     if not route or route.primary.completion_mode != 'sse' or route.primary.model_id != model:
         raise PermissionError('delegation-requires-streaming-route')
     with parent_slot(runtime.data_dir, child), child.trust.frame_scope():
-        result = None
-        try:
-            child.start(tenant=tenant, principal=principal, session=sid, version=session['version'],
-                        work_order=work_order, grant=session['grant_id'], turn=turn, call=call, model=model,
-                        offering=route.primary.offering_id,
-                        provider=route.primary.provider_record['provider_id'],
-                        mode=args['mode'], prompt_digest=digest(prompt), token_limit=limit)
-            request = LlmCompletionRequest(model=model, messages=messages, max_tokens=maximum)
-            with runtime._pin_route_for_runner(runner, dispatcher.child_route):
-                for event in runner.stream_turn(**auth, grant_id=session['grant_id'], work_order_id=work_order,
-                        request=request, cancel_event=cancel, parent_run_id=parent_run, run_id=child.proposal.child,
-                        output_window=limit, delegation=child):
-                    if event.event_type == 'turn_end':
-                        result = event.payload['turn_result']
-                    elif event.event_type in ('error', 'cancelled'):
-                        raise PermissionError('delegation-interrupted')
-            child.validate()
-            if (not result or result['response']['finish_reason'] != 'stop' or result['response'].get('tool_calls')
-                    or result['response']['usage']['total_tokens'] > limit or result['response']['model'] != model):
-                raise ValueError('delegation-invalid-result')
-        except BaseException:
-            if child.active:
-                child.settle('failed' if result or not child.dispatched else 'unresolved')
-            raise
-        try:
-            child.settle('succeeded')
-        except ValueError as exc:
-            if str(exc) in ('execution-stale-head', 'execution-cancelled-cannot-succeed'):
-                child.settle('failed')
-            raise
-        return dict(ok=True, child=child.proposal.child, proposal=child.proposal.reference.digest,
-                    child_grant=child.grant.digest, review=result['response']['content'],
-                    usage=result['response']['usage'], usage_receipt=result['usage_entry_digest'])
+        t_scope = safe_span_scope(
+            current_telemetry_pipeline(),
+            current_trace_handle(),
+            name='veronica.delegation.run',
+            stage='delegation.run',
+            anchor_key='delegation.run',
+            attrs={'veronica.surface': 'delegation'},
+        )
+        with t_scope:
+            result = None
+            try:
+                child.start(tenant=tenant, principal=principal, session=sid, version=session['version'],
+                            work_order=work_order, grant=session['grant_id'], turn=turn, call=call, model=model,
+                            offering=route.primary.offering_id,
+                            provider=route.primary.provider_record['provider_id'],
+                            mode=args['mode'], prompt_digest=digest(prompt), token_limit=limit)
+                request = LlmCompletionRequest(model=model, messages=messages, max_tokens=maximum)
+                with runtime._pin_route_for_runner(runner, dispatcher.child_route):
+                    for event in runner.stream_turn(**auth, grant_id=session['grant_id'], work_order_id=work_order,
+                            request=request, cancel_event=cancel, parent_run_id=parent_run, run_id=child.proposal.child,
+                            output_window=limit, delegation=child):
+                        if event.event_type == 'turn_end':
+                            result = event.payload['turn_result']
+                        elif event.event_type in ('error', 'cancelled'):
+                            raise PermissionError('delegation-interrupted')
+                child.validate()
+                if (not result or result['response']['finish_reason'] != 'stop' or result['response'].get('tool_calls')
+                        or result['response']['usage']['total_tokens'] > limit or result['response']['model'] != model):
+                    raise ValueError('delegation-invalid-result')
+            except BaseException:
+                if child.active:
+                    child.settle('failed' if result or not child.dispatched else 'unresolved')
+                raise
+            try:
+                child.settle('succeeded')
+            except ValueError as exc:
+                if str(exc) in ('execution-stale-head', 'execution-cancelled-cannot-succeed'):
+                    child.settle('failed')
+                raise
+            return dict(ok=True, child=child.proposal.child, proposal=child.proposal.reference.digest,
+                        child_grant=child.grant.digest, review=result['response']['content'],
+                        usage=result['response']['usage'], usage_receipt=result['usage_entry_digest'])

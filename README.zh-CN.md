@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-更多界面说明、可直接运行的零依赖 Python 示例脚本（`governed_openai_sse_demo.py`、`provider_routing_and_rbac_demo.py`）与 `studio.config.ts` 二次定制示例，请参阅 [实机演示与可运行示例](docs/EXAMPLES.zh-CN.md) 与 [examples/](examples/README.md)。
+更多界面说明、可直接运行的零依赖 Python 示例脚本（`governed_openai_sse_demo.py`、`provider_routing_and_rbac_demo.py`、`office_and_preview_studio_demo.py`）与 `studio.config.ts` 二次定制示例，请参阅 [实机演示与可运行示例](docs/EXAMPLES.zh-CN.md) 与 [examples/](examples/README.md)。
 
 ---
 
@@ -144,9 +144,9 @@ docker compose up --build
 |---|---|
 | `src/veronica/` | 平台核心运行时、企业控制平面、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
 | `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Node.js 26 Active LTS、Next.js 16、React 19、TypeScript 7、**shadcn/ui** + Radix UI 浅/深色主题、服务端 Sig v2 BFF、OIDC PKCE + 原生 JWKS、`/workspace`、`/admin`、插件与 HITL 策略） |
-| `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除，多模型动态路由 + 租户冻结 + 哈希链审计） |
+| `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
-| `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
+| `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）、Collabora 极简 Zinc 主题包（`deploy/office/`）、按需沙箱能力插件（`deploy/sandbox/plugins/office/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
 | `tools/runtime/` | Option A2/A3 容器依赖锁清单与 SHA-256 校验安装器 |
 | `tools/contract/` | 契约基线制品还原工具（支持 `--download-artifacts-only` 干净检出还原） |

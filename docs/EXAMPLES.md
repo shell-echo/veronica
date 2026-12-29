@@ -12,6 +12,8 @@ Run the one-command local bootstrap (requires **Node.js 26+ Active LTS** and **p
 
 ```bash
 cd apps/web && pnpm install && pnpm bootstrap
+# Full local experience with minimal-start composable sandbox, dynamic `office` capability & themed Collabora Office Studio:
+node scripts/bootstrap.mjs --with-sandbox
 ```
 
 ### Governed Agent Workspace (`/workspace`)
@@ -105,7 +107,19 @@ DEMO_PASSED: Provider routing, tenant override, suspension (423), and audit chai
 
 ---
 
-## 4. Customizing Web Studio in 15 Lines (`studio.config.ts`)
+## 4. Runnable Example 3: Office Studio Theming, On-Demand `office` Capability & Governed Sharing
+
+Verifies the on-demand composable `office` sandbox capability plugin (`deploy/sandbox/plugins/office/`), fail-closed preview defaults vs the Office Studio product preset, doc-type-aware Collabora Online WOPI session launches (`v_doctype=spreadsheet|presentation|text` with `UITheme` and readonly/edit fencing), and governed read-only share snapshot isolation:
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/office_and_preview_studio_demo.py
+```
+
+Source: [examples/office_and_preview_studio_demo.py](../examples/office_and_preview_studio_demo.py)
+
+---
+
+## 5. Customizing Web Studio in 15 Lines (`studio.config.ts`)
 
 Teams can white-label the Web Studio, add custom tool-result cards, and configure HITL-gated tools without touching BFF authentication or Sig v2 signing:
 
@@ -145,7 +159,7 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 5. Offline Dual-Language Audit Verification (Python + Go)
+## 6. Offline Dual-Language Audit Verification (Python + Go)
 
 Export any tenant audit snapshot (via `/ui`, `/admin`, or `GET /v1/tenants/{tenant}/agent/audit`) and verify it completely offline with both independent implementations:
 

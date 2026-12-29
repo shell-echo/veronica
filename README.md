@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
+See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`, `office_and_preview_studio_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
 
 ---
 
@@ -144,10 +144,10 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
 | `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Node.js 26 Active LTS, Next.js 16, React 19, TypeScript 7, **shadcn/ui** + Radix UI Light/Dark theme, server-side Sig v2 BFF, OIDC PKCE + pure-Node JWKS, `/workspace`, `/admin`, plugin & HITL policy) |
-| `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain) |
+| `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain, and Office Studio theming + on-demand `office` sandbox plugin + governed share isolation) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `extensions/` | Upgrade-safe downstream extension zone for isolated custom B08 modules (`extensions/modules/`, loaded via `VERONICA_EXTRA_MODULES_DIR`) |
-| `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
+| `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), native Collabora Office Studio theme package (`deploy/office/`), on-demand sandbox capability plugins (`deploy/sandbox/plugins/office/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
 | `tools/witness_go/` | Zero-dependency Go offline verifier (13 independent subcommands) |
 | `tools/runtime/` | Locked optional A2/A3 container wheel manifests and SHA-256 verified installer |
 | `tools/contract/` | Locked contract source inputs hydration helper (`--download-artifacts-only` for clean checkouts) |

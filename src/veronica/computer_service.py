@@ -495,10 +495,18 @@ class ComputerServiceMixin:
                     slots = ws.get('slots') if isinstance(ws, dict) else None
                     slot_names: List[str] = []
                     if isinstance(slots, dict):
-                        slot_names = list(slots.keys())
+                        slot_names = [
+                            str(k)
+                            for k, v in slots.items()
+                            if isinstance(v, Mapping) and v.get('state') == 'ready'
+                        ]
                     elif isinstance(slots, list):
                         for s_item in slots:
-                            if isinstance(s_item, dict) and s_item.get('capability'):
+                            if (
+                                isinstance(s_item, dict)
+                                and s_item.get('capability')
+                                and s_item.get('state') == 'ready'
+                            ):
                                 slot_names.append(str(s_item['capability']))
                     graphical_slot = next((s for s in ('full', 'browser', 'desktop') if s in slot_names), None)
                     if graphical_slot:
@@ -1510,10 +1518,18 @@ class ComputerServiceMixin:
             slots = ws.get('slots') if isinstance(ws, dict) else None
             slot_names: List[str] = []
             if isinstance(slots, dict):
-                slot_names = list(slots.keys())
+                slot_names = [
+                    str(k)
+                    for k, v in slots.items()
+                    if isinstance(v, Mapping) and v.get('state') == 'ready'
+                ]
             elif isinstance(slots, list):
                 for s_item in slots:
-                    if isinstance(s_item, dict) and s_item.get('capability'):
+                    if (
+                        isinstance(s_item, dict)
+                        and s_item.get('capability')
+                        and s_item.get('state') == 'ready'
+                    ):
                         slot_names.append(str(s_item['capability']))
             slot = next((s for s in ('full', 'browser', 'desktop') if s in slot_names), '')
             if not slot:

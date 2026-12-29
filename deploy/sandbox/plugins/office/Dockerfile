@@ -10,19 +10,21 @@
 #   docker build -t sandbox/office:local deploy/sandbox/plugins/office
 #
 # Validate manifest:
-#   sandbox capability validate deploy/sandbox/plugins/office
+#   sandbox capability validate ./deploy/sandbox/plugins --workload-user 1001:1001
 
 ARG BASE_IMAGE=docker.io/library/debian:bookworm-slim
 FROM ${BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    HOME=/tmp/sandbox-home \
+    HOME=/home/sandbox \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     TMPDIR=/tmp \
-    XDG_CONFIG_HOME=/tmp/sandbox-home/.config \
-    XDG_CACHE_HOME=/tmp/sandbox-home/.cache \
-    MPLCONFIGDIR=/tmp/sandbox-home/.cache/matplotlib \
+    XDG_CONFIG_HOME=/home/sandbox/.config \
+    XDG_CACHE_HOME=/home/sandbox/.cache \
+    MPLCONFIGDIR=/home/sandbox/.cache/matplotlib \
+    PIP_CACHE_DIR=/home/sandbox/.cache/pip \
     SAL_USE_VCLPLUGIN=svp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -55,16 +57,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* /root/.cache \
     && groupadd --gid 1000 sandbox \
     && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash sandbox \
-    && mkdir -p /mnt/user-data/workspace /mnt/user-data/uploads /mnt/user-data/outputs /tmp \
-    && chown -R 1000:1000 /mnt/user-data /home/sandbox \
-    && chmod 0770 /mnt/user-data /mnt/user-data/workspace /mnt/user-data/uploads /mnt/user-data/outputs \
+    && mkdir -p /home/sandbox/.config /home/sandbox/.cache /mnt/user-data /tmp \
+    && chmod 0755 /home/sandbox /home/sandbox/.config /home/sandbox/.cache /mnt/user-data \
     && chmod 1777 /tmp
 
 # Read-only-rootfs and arbitrary non-root UID wrapper for LibreOffice:
 # prepares isolated per-invocation ephemeral profile under /tmp, forwards signals
 # cleanly to prevent orphaned soffice.bin processes, and avoids shared-cache DoS.
 RUN printf '%s\n' \
-      '#!/bin/sh' \
+      '#!/bin/bash' \
       'set -eu' \
       'has_profile=0' \
       'for arg in "$@"; do' \
@@ -80,11 +81,22 @@ RUN printf '%s\n' \
       '  export XDG_CACHE_HOME="${lo_prof}/cache"' \
       '  child=""' \
       '  cleanup() {' \
-      '    if [ -n "$child" ]; then kill -TERM "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi' \
+      '    if [ -n "$child" ]; then' \
+      '      kill -TERM -- -"$child" 2>/dev/null || kill -TERM "$child" 2>/dev/null || true' \
+      '      i=0' \
+      '      while (kill -0 -- -"$child" 2>/dev/null || kill -0 "$child" 2>/dev/null) && [ "$i" -lt 25 ]; do' \
+      '        sleep 0.2' \
+      '        i=$((i + 1))' \
+      '      done' \
+      '      if kill -0 -- -"$child" 2>/dev/null || kill -0 "$child" 2>/dev/null; then' \
+      '        kill -KILL -- -"$child" 2>/dev/null || kill -KILL "$child" 2>/dev/null || true' \
+      '      fi' \
+      '      wait "$child" 2>/dev/null || true' \
+      '    fi' \
       '    rm -rf "$lo_prof"' \
       '  }' \
       '  trap cleanup INT TERM' \
-      '  /usr/bin/soffice "-env:UserInstallation=file://${lo_prof}" "$@" &' \
+      '  setsid /usr/bin/soffice "-env:UserInstallation=file://${lo_prof}" "$@" &' \
       '  child=$!' \
       '  rc=0' \
       '  wait "$child" || rc=$?' \
@@ -98,6 +110,6 @@ RUN printf '%s\n' \
     && ln -sf /usr/local/bin/soffice /usr/local/bin/libreoffice
 
 USER 1000:1000
-WORKDIR /mnt/user-data/workspace
+WORKDIR /mnt/user-data
 
 CMD ["/bin/sh", "-c", "trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done"]

@@ -185,7 +185,7 @@ class SandboxBrowserCdpTests(unittest.TestCase):
         body = {'Result': {'code': 403, 'isCaptchaEnabled': True, 'msg': 'hit risk'}}
         executor = build_autonomous_tool_dispatcher(
             sandbox_ops={'exec': lambda **kw: {'exec': {'result': {'exit_code': 0, 'stdout': kw['command']}}},
-                         'python': lambda **kw: {'python': {'result': body}}},
+                         'python': lambda **kw: {'python': {'stdout': '', 'stderr': '', 'result': json.dumps(body)}}},
             on_plan_update=lambda p: p, fallback_executor=lambda *a: {}, enable_sandbox=True)
         for response in ('403 111\n' + json.dumps(body), '403 ' + json.dumps(body, indent=2),
                          '<title>安全验证码-独立验证</title>'):

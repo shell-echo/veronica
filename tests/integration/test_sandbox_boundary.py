@@ -142,7 +142,7 @@ class _MockShellEchoSandboxServer:
                                 {
                                     'capability': cap,
                                     'slot_id': f'slot-{cap}',
-                                    'state': 'running',
+                                    'state': 'ready',
                                     'web_accessible': cap in ('browser', 'desktop', 'vscode'),
                                     'created_at': '2026-12-19T00:00:00Z',
                                     'access_mode': 'control',
@@ -171,7 +171,7 @@ class _MockShellEchoSandboxServer:
                             existing = {
                                 'capability': cap,
                                 'slot_id': f'slot-{cap}',
-                                'state': 'running',
+                                'state': 'ready',
                                 'web_accessible': cap in ('browser', 'desktop', 'vscode'),
                                 'created_at': '2026-12-19T00:00:01Z',
                                 'access_mode': body.get('access_mode') or 'view',

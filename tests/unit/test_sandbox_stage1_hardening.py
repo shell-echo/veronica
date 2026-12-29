@@ -46,8 +46,9 @@ class _FakeSandboxProvider:
         self.create_calls.append((workspace_id, list(capabilities)))
         ws = {
             'id': workspace_id,
-            'capabilities': list(capabilities),
+            'slots': [{'capability': c, 'state': 'ready'} for c in capabilities],
             'network_policy_ref': network_policy_ref if network_policy_ref is not None else self.default_network_policy_ref,
+            'generation': len(self.create_calls),
         }
         self.workspaces[workspace_id] = ws
         return dict(ws)
@@ -63,9 +64,9 @@ class _FakeSandboxProvider:
     def ensure_capability(self, workspace_id: str, capability: str, *, access_mode=None, if_match=None) -> dict:
         if workspace_id not in self.workspaces:
             raise SandboxBoundaryError(404, 'sandbox-workspace-not-found')
-        caps = self.workspaces[workspace_id].setdefault('capabilities', [])
-        if capability not in caps:
-            caps.append(capability)
+        slots = self.workspaces[workspace_id].setdefault('slots', [])
+        if not any(isinstance(s, dict) and s.get('capability') == capability for s in slots):
+            slots.append({'capability': capability, 'state': 'ready'})
         return {'capability': capability, 'attached': True}
 
     def detach_capability(self, workspace_id: str, capability: str, *, if_match=None) -> dict:

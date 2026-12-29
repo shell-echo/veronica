@@ -909,7 +909,15 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
 
             # Neutral view parses `slots` DTO and maps `office` -> `document_render`
             nv = rt._build_neutral_sandbox_view(
-                'acme', 'sess-ent', attached=True, workspace={'slots': [{'capability': 'coding'}, {'capability': 'office'}]}
+                'acme',
+                'sess-ent',
+                attached=True,
+                workspace={
+                    'slots': [
+                        {'capability': 'coding', 'state': 'ready'},
+                        {'capability': 'office', 'state': 'ready'},
+                    ]
+                },
             )
             self.assertIn('veronica.sandbox.document_render@1.0.0/document-render-v1', nv['enabled_profiles'])
 

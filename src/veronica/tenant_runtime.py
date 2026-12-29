@@ -4102,6 +4102,9 @@ class MultiTenantPlatformRuntime(
         def _fenced_python(**kw: Any) -> dict:
             with self._session_control_lock(t_tenant, sid):
                 self._assert_no_human_control_takeover(t_tenant, sid)
+                raw_retry = kw.get('retry_on_kernel_restart', False)
+                if type(raw_retry) is not bool:
+                    raise ValueError('sandbox-python-invalid-retry-flag')
                 res = self.exec_session_sandbox_python(
                     caller_tenant_id,
                     caller_principal_id,
@@ -4110,6 +4113,9 @@ class MultiTenantPlatformRuntime(
                     code=kw['code'],
                     capability=kw.get('capability'),
                     timeout_seconds=kw.get('timeout_seconds'),
+                    cwd=kw.get('cwd'),
+                    state_replay_code=kw.get('state_replay_code'),
+                    retry_on_kernel_restart=raw_retry,
                 )
                 self._assert_no_human_control_takeover(t_tenant, sid)
                 return res

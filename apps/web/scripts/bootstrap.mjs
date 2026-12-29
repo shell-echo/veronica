@@ -286,6 +286,325 @@ async function waitForSandboxReady(token, timeoutMs = 20000) {
   throw new Error(`Timed out waiting for Sandbox API at ${sandboxBase}/composable/capabilities`);
 }
 
+const OFFICE_MANIFEST_DEFAULT_IMAGE = 'sandbox/office:local';
+const WORKLOAD_USER_RE = /^([1-9][0-9]{0,9}):([1-9][0-9]{0,9})$/;
+const MAX_POSIX_ID = 2147483647;
+const MACOS_ROOT_SYMLINK_TARGETS = new Map([
+  ['/var', '/private/var'],
+  ['/tmp', '/private/tmp'],
+]);
+
+export function assertNoSymlinksInPluginsPath(rawPluginsDir) {
+  const absDir = path.resolve(String(rawPluginsDir || ''));
+  if (!absDir || !fs.existsSync(absDir)) {
+    throw new Error(`Sandbox plugins_dir does not exist: ${absDir}`);
+  }
+  // Check every path component from root down to plugins_dir (matching sandbox LoadDir: exempt only macOS /var -> /private/var and /tmp -> /private/tmp).
+  const parts = absDir.split(path.sep).filter(Boolean);
+  let cur = path.sep;
+  for (const part of parts) {
+    cur = path.join(cur, part);
+    const st = fs.lstatSync(cur);
+    if (st.isSymbolicLink()) {
+      const allowedTarget = process.platform === 'darwin' ? MACOS_ROOT_SYMLINK_TARGETS.get(cur) : undefined;
+      if (allowedTarget && path.resolve(path.dirname(cur), fs.readlinkSync(cur)) === allowedTarget) {
+        continue;
+      }
+      throw new Error(`Sandbox plugins_dir contains disallowed symlink component: ${cur}`);
+    }
+  }
+  const dirStat = fs.lstatSync(absDir);
+  if (!dirStat.isDirectory()) {
+    throw new Error(`Sandbox plugins_dir must be a directory: ${absDir}`);
+  }
+  // Verify zero symlinks FIRST (including hidden top-level entries), matching sandbox capabilities.LoadDir().
+  const walk = (dir, isTopLevel) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const st = fs.lstatSync(full);
+      if (st.isSymbolicLink()) {
+        throw new Error(`Sandbox plugins_dir contains disallowed symlink: ${full}`);
+      }
+      if (isTopLevel && entry.name.startsWith('.')) continue;
+      if (st.isDirectory()) {
+        walk(full, false);
+      } else if (isTopLevel) {
+        const lower = entry.name.toLowerCase();
+        if (!lower.endsWith('.yaml') && !lower.endsWith('.yml') && !lower.endsWith('.json')) {
+          throw new Error(`Sandbox plugins_dir top-level contains non-manifest file: ${full}`);
+        }
+      }
+    }
+  };
+  walk(absDir, true);
+  return absDir;
+}
+
+export function validateComposableSandboxConfig({
+  workloadUser,
+  workspaceStorageMode = 'posix',
+  processEuid,
+}) {
+  const mode = String(workspaceStorageMode || 'posix').trim().toLowerCase();
+  if (mode === 's3') {
+    throw new Error(
+      'Invalid sandbox workspace_storage.mode="s3": Composable mode forbids s3 storage (use "posix" or "docker_volume").',
+    );
+  }
+  if (mode !== 'posix' && mode !== 'docker_volume') {
+    throw new Error(
+      `Invalid sandbox workspace_storage.mode=${JSON.stringify(mode)}: expected "posix" or "docker_volume".`,
+    );
+  }
+  const userStr = String(workloadUser || '').trim();
+  const match = WORKLOAD_USER_RE.exec(userStr);
+  if (!match) {
+    throw new Error(
+      `Invalid sandbox workload user ${JSON.stringify(userStr)}: must be "<uid>:<gid>" with uid > 0 and gid > 0.`,
+    );
+  }
+  const uid = Number.parseInt(match[1], 10);
+  const gid = Number.parseInt(match[2], 10);
+  if (
+    !Number.isInteger(uid) ||
+    !Number.isInteger(gid) ||
+    uid <= 0 ||
+    gid <= 0 ||
+    uid > MAX_POSIX_ID ||
+    gid > MAX_POSIX_ID
+  ) {
+    throw new Error(
+      `Invalid sandbox workload user ${JSON.stringify(userStr)}: uid and gid must be in 1..${MAX_POSIX_ID}.`,
+    );
+  }
+  if (mode === 'posix' && typeof processEuid === 'number') {
+    if (!Number.isInteger(processEuid) || processEuid <= 0) {
+      throw new Error(
+        `Invalid sandbox serve process euid ${String(processEuid)} for POSIX workspace storage: must be > 0.`,
+      );
+    }
+    if (uid !== processEuid) {
+      throw new Error(
+        `POSIX workspace storage requires workload user UID (${uid}) to match sandbox serve process euid (${processEuid}).`,
+      );
+    }
+  }
+  return { workloadUser: `${uid}:${gid}`, uid, gid, workspaceStorageMode: mode };
+}
+
+export function appendEnabledPlugins(existingPlugins, pluginId) {
+  const result = [];
+  for (const raw of existingPlugins || []) {
+    const trimmed = String(raw || '').trim();
+    if (trimmed && !result.includes(trimmed)) {
+      result.push(trimmed);
+    }
+  }
+  const target = String(pluginId || '').trim();
+  if (target && !result.includes(target)) {
+    result.push(target);
+  }
+  return result;
+}
+
+export function buildSandboxDevToml({
+  authPath,
+  statePath,
+  wsRoot,
+  images,
+  pluginsDir,
+  enableOfficePlugin,
+  existingEnabledPlugins = [],
+  workloadUser,
+  workspaceStorageMode = 'posix',
+  processEuid,
+  allowedOrigins,
+  apiPort = sandboxPort,
+  livePort = sandboxLivePort,
+  slotIdleTtlSeconds,
+}) {
+  const validated = validateComposableSandboxConfig({
+    workloadUser,
+    workspaceStorageMode,
+    processEuid,
+  });
+  const officeEnabled =
+    typeof enableOfficePlugin === 'boolean'
+      ? Boolean(enableOfficePlugin && pluginsDir)
+      : Boolean(pluginsDir && images.hasOfficeImage !== false);
+  const enabledPlugins = officeEnabled
+    ? appendEnabledPlugins(existingEnabledPlugins, 'office')
+    : appendEnabledPlugins(existingEnabledPlugins, '');
+  const enableFullComposite = Boolean(images.hasFullImage && images.hasBrowserImage);
+  const needsOfficeImageOverride = Boolean(
+    officeEnabled &&
+      images.officeImage &&
+      String(images.officeImage).trim() !== OFFICE_MANIFEST_DEFAULT_IMAGE,
+  );
+  const rawTtl =
+    slotIdleTtlSeconds !== undefined
+      ? String(slotIdleTtlSeconds).trim()
+      : (
+          process.env.VERONICA_SANDBOX_SLOT_IDLE_TTL_SECONDS ||
+          process.env.VERONICA_SANDBOX_OFFICE_IDLE_TTL_SECONDS ||
+          '600'
+        ).trim();
+  const parsedTtl = /^\d+$/.test(rawTtl) ? Number.parseInt(rawTtl, 10) : 600;
+  const safeTtl = Number.isInteger(parsedTtl) && parsedTtl >= 30 && parsedTtl <= 86400 ? parsedTtl : 600;
+
+  return [
+    '[application]',
+    'name = "sandbox"',
+    'mode = "development"',
+    '',
+    '[server.api]',
+    'host = "127.0.0.1"',
+    `port = ${apiPort}`,
+    '',
+    '[server.api_auth]',
+    'mode = "bearer_file"',
+    `credentials_file = ${JSON.stringify(authPath)}`,
+    '',
+    '[repository]',
+    'driver = "file"',
+    '',
+    '[repository.file]',
+    `path = ${JSON.stringify(statePath)}`,
+    '',
+    '[runtime]',
+    'driver = "docker"',
+    '',
+    '[runtime.docker]',
+    `image = ${JSON.stringify(images.codingImage)}`,
+    'pull_policy = "never"',
+    'memory_bytes = 1073741824',
+    'nano_cpus = 2000000000',
+    'pids_limit = 512',
+    'operation_timeout_seconds = 30',
+    'pull_timeout_seconds = 120',
+    'stop_timeout_seconds = 5',
+    `user = ${JSON.stringify(validated.workloadUser)}`,
+    'command = ["/bin/sh", "-c", "trap \'exit 0\' TERM INT; while :; do sleep 3600 & wait $!; done"]',
+    'namespace = "veronica-local"',
+    'controller_id = "veronica-local-dev"',
+    '',
+    '[runtime.docker.workspace_storage]',
+    `mode = ${JSON.stringify(validated.workspaceStorageMode)}`,
+    ...(validated.workspaceStorageMode === 'posix'
+      ? [
+          '',
+          '[runtime.docker.workspace_storage.posix]',
+          `root = ${JSON.stringify(wsRoot)}`,
+          'require_mount = false',
+        ]
+      : []),
+    '',
+    '[composable]',
+    'enabled = true',
+    `default_workload_user = ${JSON.stringify(validated.workloadUser)}`,
+    ...(pluginsDir ? [`plugins_dir = ${JSON.stringify(pluginsDir)}`] : []),
+    ...(pluginsDir && enabledPlugins.length > 0 ? [`enabled_plugins = ${JSON.stringify(enabledPlugins)}`] : []),
+    'max_total_slots = 16',
+    'max_total_memory_bytes = 17179869184',
+    'max_workspace_slots = 4',
+    'max_workspace_memory_bytes = 6442450944',
+    `slot_idle_ttl_seconds = ${safeTtl}`,
+    'slot_idle_protected_capabilities = ["coding"]',
+    '',
+    '[composable.egress_gateway]',
+    'enabled = true',
+    `image = ${JSON.stringify(images.egressImage)}`,
+    `uplink_network = ${JSON.stringify(images.uplinkNet)}`,
+    'supernet = "10.220.0.0/16"',
+    'drain_timeout_seconds = 3',
+    'memory_bytes = 67108864',
+    'nano_cpus = 500000000',
+    'pids_limit = 128',
+    '',
+    '[composable.network_policies.public-web]',
+    'mode = "public_web"',
+    'allowed_ports = [80, 443]',
+    'allow_redirects = true',
+    'max_response_bytes = 33554432',
+    'timeout_seconds = 30',
+    '',
+    '[composable.live]',
+    'enabled = true',
+    'rfb_enabled = true',
+    'webrtc_enabled = true',
+    'host = "127.0.0.1"',
+    `port = ${livePort}`,
+    `allowed_origins = ${JSON.stringify(allowedOrigins)}`,
+    'ticket_ttl_seconds = 60',
+    'control_lease_ttl_seconds = 30',
+    'max_connections_per_slot = 8',
+    'max_total_connections = 64',
+    'idle_timeout_seconds = 120',
+    '',
+    '[composable.frame_capture]',
+    'enabled = true',
+    'max_fps_per_slot = 2',
+    'max_concurrent_per_tenant = 4',
+    'max_concurrent_global = 8',
+    'default_max_width = 1280',
+    'max_frame_bytes = 2097152',
+    'timeout_seconds = 10',
+    '',
+    '[composable.recording]',
+    'enabled = true',
+    '',
+    '[capabilities.coding]',
+    `image = ${JSON.stringify(images.codingImage)}`,
+    'enabled = true',
+    `user = ${JSON.stringify(validated.workloadUser)}`,
+    'warm_min_ready = 0',
+    'warm_max_idle = 0',
+    '',
+    // Enable/disable external plugins strictly via [composable].enabled_plugins.
+    // Never set enabled/user/lifecycle/env/tmpfs here; only override `image` when switching image ref/digest.
+    ...(needsOfficeImageOverride
+      ? [
+          '[capabilities.office]',
+          `image = ${JSON.stringify(images.officeImage)}`,
+          '',
+        ]
+      : []),
+    ...(images.hasBrowserImage
+      ? [
+          '[capabilities.browser]',
+          `image = ${JSON.stringify(images.browserImage)}`,
+          'enabled = true',
+          `user = ${JSON.stringify(validated.workloadUser)}`,
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+        ]
+      : []),
+    ...(enableFullComposite
+      ? [
+          '[capabilities.desktop]',
+          'enabled = true',
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+          '[capabilities.full]',
+          'enabled = true',
+          `image = ${JSON.stringify(images.fullImage)}`,
+          `user = ${JSON.stringify(validated.workloadUser)}`,
+          'workspace_mount_mode = "rw"',
+          'memory_bytes = 2147483648',
+          'env = { FULL_ENABLE_X11 = "1", FULL_ENABLE_CDP = "1", FULL_SCREEN = "1280x800x24" }',
+          'warm_min_ready = 0',
+          'warm_max_idle = 0',
+          'idle_detach_ttl_seconds = 600',
+          '',
+        ]
+      : []),
+  ].join('\n');
+}
+
 function writeSandboxDevConfig(sbDir, images, token) {
   fs.mkdirSync(path.join(sbDir, 'state'), { recursive: true });
   fs.mkdirSync(path.join(sbDir, 'workspaces'), { recursive: true });
@@ -311,9 +630,24 @@ function writeSandboxDevConfig(sbDir, images, token) {
     { mode: 0o600 },
   );
 
-  const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
-  const gid = typeof process.getgid === 'function' ? process.getgid() : 1000;
-  const workloadUser = process.env.VERONICA_SANDBOX_USER || `${uid}:${gid}`;
+  const processEuid =
+    typeof process.geteuid === 'function'
+      ? process.geteuid()
+      : typeof process.getuid === 'function'
+        ? process.getuid()
+        : 1000;
+  const processEgid =
+    typeof process.getegid === 'function'
+      ? process.getegid()
+      : typeof process.getgid === 'function'
+        ? process.getgid()
+        : 1000;
+  const workloadUser = process.env.VERONICA_SANDBOX_USER || `${processEuid}:${processEgid}`;
+  const workspaceStorageMode = process.env.VERONICA_SANDBOX_WORKSPACE_STORAGE_MODE || 'posix';
+  const existingEnabledPlugins = String(process.env.VERONICA_SANDBOX_ENABLED_PLUGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const statePath = path.join(sbDir, 'state', 'instances.json');
   const wsRoot = path.join(sbDir, 'workspaces');
   const allowedOrigins = Array.from(
@@ -321,166 +655,27 @@ function writeSandboxDevConfig(sbDir, images, token) {
   );
   const rawPluginsDir = path.join(repoRoot, 'deploy', 'sandbox', 'plugins');
   const officeManifest = path.join(rawPluginsDir, 'office', 'capability.yaml');
-  const pluginsDir =
-    images.hasOfficeImage && fs.existsSync(officeManifest) ? fs.realpathSync(rawPluginsDir) : '';
-  const enabledPlugins = pluginsDir ? ['office'] : [];
-  const enableFullComposite = Boolean(images.hasFullImage && images.hasBrowserImage);
+  const pluginsDir = fs.existsSync(rawPluginsDir) ? assertNoSymlinksInPluginsPath(rawPluginsDir) : '';
+  const enableOfficePlugin = Boolean(pluginsDir && images.hasOfficeImage && fs.existsSync(officeManifest));
   if (images.hasFullImage && !images.hasBrowserImage) {
     console.warn(
-      `[bootstrap] Skipping composite "full" capability because required dependency image "${images.browserImage}" is missing; minimal "coding"${pluginsDir ? ' and "office"' : ''} remain enabled.`,
+      `[bootstrap] Skipping composite "full" capability because required dependency image "${images.browserImage}" is missing; minimal "coding"${enableOfficePlugin ? ' and "office"' : ''} remain enabled.`,
     );
   }
   const configPath = path.join(sbDir, 'sandbox-dev.toml');
-  const toml = [
-    '[application]',
-    'name = "sandbox"',
-    'mode = "development"',
-    '',
-    '[server.api]',
-    'host = "127.0.0.1"',
-    `port = ${sandboxPort}`,
-    '',
-    '[server.api_auth]',
-    'mode = "bearer_file"',
-    `credentials_file = ${JSON.stringify(authPath)}`,
-    '',
-    '[repository]',
-    'driver = "file"',
-    '',
-    '[repository.file]',
-    `path = ${JSON.stringify(statePath)}`,
-    '',
-    '[runtime]',
-    'driver = "docker"',
-    '',
-    '[runtime.docker]',
-    `image = ${JSON.stringify(images.codingImage)}`,
-    'pull_policy = "never"',
-    'memory_bytes = 1073741824',
-    'nano_cpus = 2000000000',
-    'pids_limit = 512',
-    'operation_timeout_seconds = 30',
-    'pull_timeout_seconds = 120',
-    'stop_timeout_seconds = 5',
-    `user = ${JSON.stringify(workloadUser)}`,
-    'command = ["/bin/sh", "-c", "trap \'exit 0\' TERM INT; while :; do sleep 3600 & wait $!; done"]',
-    'namespace = "veronica-local"',
-    'controller_id = "veronica-local-dev"',
-    '',
-    '[runtime.docker.workspace_storage]',
-    'mode = "posix"',
-    '',
-    '[runtime.docker.workspace_storage.posix]',
-    `root = ${JSON.stringify(wsRoot)}`,
-    'require_mount = false',
-    '',
-    '[composable]',
-    'enabled = true',
-    `default_workload_user = ${JSON.stringify(workloadUser)}`,
-    ...(pluginsDir ? [`plugins_dir = ${JSON.stringify(pluginsDir)}`, `enabled_plugins = ${JSON.stringify(enabledPlugins)}`] : []),
-    'max_total_slots = 16',
-    'max_total_memory_bytes = 17179869184',
-    'max_workspace_slots = 4',
-    'max_workspace_memory_bytes = 6442450944',
-    'slot_idle_ttl_seconds = 600',
-    'slot_idle_protected_capabilities = ["coding"]',
-    '',
-    '[composable.egress_gateway]',
-    'enabled = true',
-    `image = ${JSON.stringify(images.egressImage)}`,
-    `uplink_network = ${JSON.stringify(images.uplinkNet)}`,
-    'supernet = "10.220.0.0/16"',
-    'drain_timeout_seconds = 3',
-    'memory_bytes = 67108864',
-    'nano_cpus = 500000000',
-    'pids_limit = 128',
-    '',
-    '[composable.network_policies.public-web]',
-    'mode = "public_web"',
-    'allowed_ports = [80, 443]',
-    'allow_redirects = true',
-    'max_response_bytes = 33554432',
-    'timeout_seconds = 30',
-    '',
-    '[composable.live]',
-    'enabled = true',
-    'rfb_enabled = true',
-    'webrtc_enabled = true',
-    'host = "127.0.0.1"',
-    `port = ${sandboxLivePort}`,
-    `allowed_origins = ${JSON.stringify(allowedOrigins)}`,
-    'ticket_ttl_seconds = 60',
-    'control_lease_ttl_seconds = 30',
-    'max_connections_per_slot = 8',
-    'max_total_connections = 64',
-    'idle_timeout_seconds = 120',
-    '',
-    '[composable.frame_capture]',
-    'enabled = true',
-    'max_fps_per_slot = 2',
-    'max_concurrent_per_tenant = 4',
-    'max_concurrent_global = 8',
-    'default_max_width = 1280',
-    'max_frame_bytes = 2097152',
-    'timeout_seconds = 10',
-    '',
-    '[composable.recording]',
-    'enabled = true',
-    '',
-    '[capabilities.coding]',
-    `image = ${JSON.stringify(images.codingImage)}`,
-    'enabled = true',
-    `user = ${JSON.stringify(workloadUser)}`,
-    'env = { PIP_CACHE_DIR = "/mnt/user-data/.pip-cache", MPLCONFIGDIR = "/mnt/user-data/.mpl" }',
-    'warm_min_ready = 0',
-    'warm_max_idle = 0',
-    '',
-    ...(pluginsDir
-      ? [
-          '[capabilities.office]',
-          `image = ${JSON.stringify(images.officeImage)}`,
-          'enabled = true',
-          `user = ${JSON.stringify(workloadUser)}`,
-          'warm_min_ready = 0',
-          'warm_max_idle = 0',
-          'idle_detach_ttl_seconds = 600',
-          '',
-        ]
-      : []),
-    ...(images.hasBrowserImage
-      ? [
-          '[capabilities.browser]',
-          `image = ${JSON.stringify(images.browserImage)}`,
-          'enabled = true',
-          `user = ${JSON.stringify(workloadUser)}`,
-          'warm_min_ready = 0',
-          'warm_max_idle = 0',
-          'idle_detach_ttl_seconds = 600',
-          '',
-        ]
-      : []),
-    ...(enableFullComposite
-      ? [
-          '[capabilities.desktop]',
-          'enabled = true',
-          'warm_min_ready = 0',
-          'warm_max_idle = 0',
-          'idle_detach_ttl_seconds = 600',
-          '',
-          '[capabilities.full]',
-          'enabled = true',
-          `image = ${JSON.stringify(images.fullImage)}`,
-          `user = ${JSON.stringify(workloadUser)}`,
-          'workspace_mount_mode = "rw"',
-          'memory_bytes = 2147483648',
-          'env = { FULL_ENABLE_X11 = "1", FULL_ENABLE_CDP = "1", FULL_SCREEN = "1280x800x24", PIP_CACHE_DIR = "/mnt/user-data/.pip-cache", MPLCONFIGDIR = "/mnt/user-data/.mpl" }',
-          'warm_min_ready = 0',
-          'warm_max_idle = 0',
-          'idle_detach_ttl_seconds = 600',
-          '',
-        ]
-      : []),
-  ].join('\n');
+  const toml = buildSandboxDevToml({
+    authPath,
+    statePath,
+    wsRoot,
+    images,
+    pluginsDir,
+    enableOfficePlugin,
+    existingEnabledPlugins,
+    workloadUser,
+    workspaceStorageMode,
+    processEuid,
+    allowedOrigins,
+  });
   fs.writeFileSync(configPath, toml, { mode: 0o600 });
   return configPath;
 }
@@ -1353,7 +1548,12 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('[bootstrap] Fatal error:', err);
-  process.exit(1);
-});
+const isDirectInvocation =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectInvocation) {
+  main().catch((err) => {
+    console.error('[bootstrap] Fatal error:', err);
+    process.exit(1);
+  });
+}

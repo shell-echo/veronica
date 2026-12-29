@@ -81,8 +81,11 @@ from veronica.adapters.sandbox_boundary import (
     SandboxRecordingPort,
     SandboxProviderPort,
     ShellEchoSandboxAdapter,
+    _validate_generation_guard,
     build_default_sandbox_provider_from_env,
     derive_sandbox_workspace_id,
+    is_workspace_slot_ready,
+    normalize_sandbox_exec_cwd,
     normalize_sandbox_workspace_path,
     validate_live_protocol_profile,
     validate_sandbox_access_mode,
@@ -1309,17 +1312,8 @@ class SandboxServiceMixin:
             ws_slots = workspace.get('slots')
             if isinstance(ws_slots, list):
                 for item in ws_slots:
-                    if isinstance(item, Mapping):
+                    if is_workspace_slot_ready(item):
                         cap_val = item.get('capability') or item.get('id')
-                        if isinstance(cap_val, str) and cap_val.strip():
-                            raw_caps.append(cap_val.strip())
-            ws_caps = workspace.get('capabilities')
-            if isinstance(ws_caps, list):
-                for item in ws_caps:
-                    if isinstance(item, str) and item.strip():
-                        raw_caps.append(item.strip())
-                    elif isinstance(item, Mapping):
-                        cap_val = item.get('id') or item.get('capability')
                         if isinstance(cap_val, str) and cap_val.strip():
                             raw_caps.append(cap_val.strip())
         legacy_slot_map = {
@@ -3217,8 +3211,13 @@ class SandboxServiceMixin:
         cap = validate_sandbox_capability(capability)
         body = payload or {}
         if_match = body.get('if_match')
+        expected_generation = body.get('expected_generation')
+        _validate_generation_guard(if_match, expected_generation)
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
-        detached = self._sandbox_provider.detach_capability(ws_id, cap, if_match=if_match)
+        detach_kwargs: Dict[str, Any] = {'if_match': if_match}
+        if expected_generation is not None:
+            detach_kwargs['expected_generation'] = expected_generation
+        detached = self._sandbox_provider.detach_capability(ws_id, cap, **detach_kwargs)
         return {
             'tenant_id': t_tenant,
             'session_id': sid,
@@ -3269,7 +3268,7 @@ class SandboxServiceMixin:
             if not isinstance(raw_cwd, str) or len(raw_cwd) > 512 or any(c in raw_cwd for c in ('\x00', '\r', '\n')):
                 raise ValueError('sandbox-exec-invalid-cwd')
             if raw_cwd.strip():
-                cwd = normalize_sandbox_workspace_path(raw_cwd.strip())
+                cwd = normalize_sandbox_exec_cwd(raw_cwd.strip())
         timeout_seconds = payload.get('timeout_seconds')
         eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
         if eff.enforced and not eff.allows_sandbox_profile('exec'):
@@ -3436,6 +3435,12 @@ class SandboxServiceMixin:
             }
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         eff_cap = self._sync_provider_default_cap(ws_id, t_tenant, sid, cap)
+        if_match = payload.get('if_match')
+        expected_generation = payload.get('expected_generation')
+        _validate_generation_guard(if_match, expected_generation)
+        exec_guard_kw: Dict[str, Any] = {'if_match': if_match}
+        if expected_generation is not None:
+            exec_guard_kw['expected_generation'] = expected_generation
         try:
             res = self._sandbox_provider.exec_in_workspace(
                 ws_id,
@@ -3443,11 +3448,17 @@ class SandboxServiceMixin:
                 capability=eff_cap,
                 cwd=cwd,
                 timeout_seconds=timeout_seconds,
-                if_match=payload.get('if_match'),
+                **exec_guard_kw,
             )
             self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
         except SandboxBoundaryError as exc:
             if exc.status_code == 404 and auto_create:
+                if if_match is not None or expected_generation is not None:
+                    raise SandboxBoundaryError(
+                        404,
+                        'sandbox-workspace-not-found',
+                        'workspace not found while conditional generation precondition was supplied',
+                    ) from exc
                 self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
                 if cap is None:
                     init_caps = self._default_sandbox_capabilities()
@@ -3791,6 +3802,9 @@ class SandboxServiceMixin:
         code: str,
         capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
+        cwd: Optional[str] = None,
+        state_replay_code: Optional[str] = None,
+        retry_on_kernel_restart: bool = False,
     ) -> dict:
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id,
@@ -3804,6 +3818,16 @@ class SandboxServiceMixin:
         )
         ws_id = derive_sandbox_workspace_id(t_tenant, sid)
         cap = validate_sandbox_capability(capability) if capability is not None and str(capability).strip() else None
+        if type(retry_on_kernel_restart) is not bool:
+            raise ValueError('sandbox-python-invalid-retry-flag')
+        if state_replay_code is not None:
+            if not isinstance(state_replay_code, str):
+                raise ValueError('sandbox-python-invalid-replay-code')
+            if len(state_replay_code.encode('utf-8')) > 256 * 1024:
+                raise ValueError('sandbox-python-replay-code-too-large')
+        norm_cwd: Optional[str] = None
+        if cwd is not None and str(cwd).strip():
+            norm_cwd = normalize_sandbox_exec_cwd(str(cwd).strip())
         eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
         if cap is not None:
             self._require_sandbox_capability_entitlement(eff, cap)
@@ -3811,20 +3835,29 @@ class SandboxServiceMixin:
         # Only inject Alpine `/mnt/user-data/.venv` & `.tmp` overrides on the lightweight `coding` slot;
         # Debian-based `office` / `full` slots have pre-installed native libraries and dedicated tmpfs.
         effective_code = wrap_sandbox_python_with_tmp_env(code) if eff_cap == 'coding' else code
+        effective_replay = (
+            wrap_sandbox_python_with_tmp_env(state_replay_code)
+            if (isinstance(state_replay_code, str) and state_replay_code.strip() and eff_cap == 'coding')
+            else state_replay_code
+        )
         py_call_kw: Dict[str, Any] = {'timeout_seconds': timeout_seconds}
-        if cap is not None:
-            import inspect
-            fn = self._sandbox_provider.execute_workspace_python
-            try:
-                sig = inspect.signature(fn)
-                accepts_cap = (
-                    'capability' in sig.parameters
-                    or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-                )
-            except (TypeError, ValueError):
-                accepts_cap = True
-            if accepts_cap:
-                py_call_kw['capability'] = eff_cap
+        import inspect
+        fn = self._sandbox_provider.execute_workspace_python
+        try:
+            sig = inspect.signature(fn)
+            has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+            params = sig.parameters
+        except (TypeError, ValueError):
+            has_varkw = True
+            params = {}
+        if cap is not None and (has_varkw or 'capability' in params):
+            py_call_kw['capability'] = eff_cap
+        if norm_cwd is not None and (has_varkw or 'cwd' in params):
+            py_call_kw['cwd'] = norm_cwd
+        if effective_replay is not None and (has_varkw or 'state_replay_code' in params):
+            py_call_kw['state_replay_code'] = effective_replay
+        if retry_on_kernel_restart is True and (has_varkw or 'retry_on_kernel_restart' in params):
+            py_call_kw['retry_on_kernel_restart'] = True
 
         def _run_py() -> Dict[str, Any]:
             return self._sandbox_provider.execute_workspace_python(ws_id, effective_code, **py_call_kw)

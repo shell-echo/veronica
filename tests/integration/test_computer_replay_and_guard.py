@@ -233,7 +233,7 @@ def _start_fake_observation_sandbox() -> tuple[ThreadingHTTPServer, str, dict]:
                     'id': ws_id,
                     'generation': 1,
                     'state': 'ready',
-                    'slots': [{'capability': c, 'slot_id': f'sl-{c}', 'state': 'running', 'slot_generation': 1} for c in caps],
+                    'slots': [{'capability': c, 'slot_id': f'sl-{c}', 'state': 'ready', 'slot_generation': 1} for c in caps],
                 }
                 state['workspaces'][ws_id] = ws
                 self._send_json(200, {'success': True, 'data': ws})

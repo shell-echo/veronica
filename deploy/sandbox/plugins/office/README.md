@@ -13,17 +13,18 @@ On-demand headless Office and document rendering slot conforming to `sandbox.cap
 
 1. Validate manifest with `shell-echo/sandbox`:
    ```bash
-   sandbox capability validate deploy/sandbox/plugins/office
+   sandbox capability validate ./deploy/sandbox/plugins --workload-user 1000:1000
+   sandbox capability validate ./deploy/sandbox/plugins --workload-user 1001:1001
    ```
 2. Build local image:
    ```bash
    docker build -t sandbox/office:local deploy/sandbox/plugins/office
    ```
-3. Enable in sandbox config:
+3. Enable in sandbox config (append `"office"` to `enabled_plugins`; avoid overriding `enabled`, `user`, `env`, or `tmpfs` under `[capabilities.office]`):
    ```toml
    [composable]
    plugins_dir = "/path/to/deploy/sandbox/plugins"
    enabled_plugins = ["office"]
    ```
 
-The plugin runs with `warm_min_ready = 0` and `idle_detach_ttl_seconds = 600`, so idle sessions incur zero container overhead until Office generation or rendering is explicitly requested.
+The plugin runs with `working_directory: "/mnt/user-data"`, `warm_min_ready: 0`, and private tmpfs mounts for `/home/sandbox/.config` and `/home/sandbox/.cache`, so idle sessions incur zero container overhead until Office generation or rendering is explicitly requested.

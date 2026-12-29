@@ -24,20 +24,22 @@ spec:
       - "/bin/sh"
       - "-c"
       - "trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done"
-    working_directory: "/mnt/user-data/workspace"
+    working_directory: "/mnt/user-data"
     env:
       LANG: "C.UTF-8"
       LC_ALL: "C.UTF-8"
       TMPDIR: "/tmp"
-      XDG_CONFIG_HOME: "/tmp/sandbox-home/.config"
-      XDG_CACHE_HOME: "/tmp/sandbox-home/.cache"
-      MPLCONFIGDIR: "/tmp/sandbox-home/.cache/matplotlib"
-      PIP_CACHE_DIR: "/mnt/user-data/.pip-cache"
+      XDG_CONFIG_HOME: "/home/sandbox/.config"
+      XDG_CACHE_HOME: "/home/sandbox/.cache"
+      MPLCONFIGDIR: "/home/sandbox/.cache/matplotlib"
+      PIP_CACHE_DIR: "/home/sandbox/.cache/pip"
       SAL_USE_VCLPLUGIN: "svp"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     tmpfs:
       "/tmp": "rw,noexec,nosuid,nodev,size=512m,mode=1777"
+      "/home/sandbox/.config": "rw,noexec,nosuid,nodev,size=64m,mode=0700"
+      "/home/sandbox/.cache": "rw,noexec,nosuid,nodev,size=256m,mode=0700"
   resources:
     memory_bytes: 2147483648
     nano_cpus: 2000000000

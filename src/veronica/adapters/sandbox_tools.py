@@ -250,6 +250,18 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
                         'type': 'integer',
                         'description': 'Timeout in seconds (1..300, default 30).',
                     },
+                    'cwd': {
+                        'type': 'string',
+                        'description': 'Optional working directory inside container (/mnt/user-data or subdirectory).',
+                    },
+                    'state_replay_code': {
+                        'type': 'string',
+                        'description': 'Optional idempotent Python setup snippet replayed if the context is recreated after 404 or kernel restart.',
+                    },
+                    'retry_on_kernel_restart': {
+                        'type': 'boolean',
+                        'description': 'Set true ONLY when `code` is safe/idempotent to re-execute automatically after a kernel restart (default: false).',
+                    },
                 },
                 'required': ['code'],
                 'additionalProperties': False,
@@ -1122,6 +1134,7 @@ def build_autonomous_tool_dispatcher(
                         'exit_code': normalized['exit_code'],
                         'timed_out': normalized.get('timed_out', False),
                         'capability': inner.get('capability', cap) if isinstance(inner, dict) else cap,
+                        'auto_attached': bool(inner.get('auto_attached', False)) if isinstance(inner, dict) else False,
                         'stdout': normalized['stdout'],
                         'stderr': normalized['stderr'],
                         'output_complete': normalized['output_complete'],
@@ -1144,6 +1157,18 @@ def build_autonomous_tool_dispatcher(
                     py_kwargs: Dict[str, Any] = {'code': code, 'timeout_seconds': timeout_sec}
                     if py_cap is not None:
                         py_kwargs['capability'] = py_cap
+                    if args.get('cwd') is not None:
+                        py_kwargs['cwd'] = args['cwd']
+                    if 'state_replay_code' in args and args['state_replay_code'] is not None:
+                        raw_replay = args['state_replay_code']
+                        if not isinstance(raw_replay, str) or len(raw_replay.encode('utf-8')) > 256 * 1024:
+                            return _attach_replan_hint({'ok': False, 'error': 'sandbox-python-invalid-replay-code'})
+                        py_kwargs['state_replay_code'] = raw_replay
+                    if 'retry_on_kernel_restart' in args and args['retry_on_kernel_restart'] is not None:
+                        raw_retry = args['retry_on_kernel_restart']
+                        if type(raw_retry) is not bool:
+                            return _attach_replan_hint({'ok': False, 'error': 'sandbox-python-invalid-retry-flag'})
+                        py_kwargs['retry_on_kernel_restart'] = raw_retry
                     try:
                         res = sandbox_ops['python'](**py_kwargs)
                     except SandboxBoundaryError as exc:
@@ -1156,29 +1181,66 @@ def build_autonomous_tool_dispatcher(
                             'error': 'sandbox-python-invalid-result',
                             'outcome': 'unknown',
                         })
-                    raw_timed_out = inner.get('timed_out', False)
-                    if type(raw_timed_out) is not bool:
+                    if 'stdout' not in inner or 'stderr' not in inner:
                         return _attach_replan_hint({
                             'ok': False,
                             'error': 'sandbox-python-invalid-result',
                             'outcome': 'unknown',
                         })
-                    raw_stdout = inner.get('stdout', '')
-                    raw_stderr = inner.get('stderr', '')
+                    raw_stdout = inner['stdout']
+                    raw_stderr = inner['stderr']
                     if not isinstance(raw_stdout, str) or not isinstance(raw_stderr, str):
                         return _attach_replan_hint({
                             'ok': False,
                             'error': 'sandbox-python-invalid-result',
                             'outcome': 'unknown',
                         })
-                    return _capture_command({
-                        'ok': inner.get('error') is None and not raw_timed_out,
+                    raw_result_val = inner.get('result')
+                    if raw_result_val is not None and not isinstance(raw_result_val, str):
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-python-invalid-result',
+                            'outcome': 'unknown',
+                        })
+                    raw_timed_out = inner.get('timed_out', False)
+                    raw_truncated = inner.get('truncated', False)
+                    raw_restarted = inner.get('kernel_restarted', False)
+                    if (
+                        type(raw_timed_out) is not bool
+                        or type(raw_truncated) is not bool
+                        or type(raw_restarted) is not bool
+                    ):
+                        return _attach_replan_hint({
+                            'ok': False,
+                            'error': 'sandbox-python-invalid-result',
+                            'outcome': 'unknown',
+                        })
+                    raw_err = inner.get('error')
+                    if raw_err == '':
+                        raw_err = None
+                    outcome_uncertain = bool(inner.get('outcome_uncertain') is True)
+                    py_payload: Dict[str, Any] = {
+                        'ok': raw_err is None and not raw_timed_out and not outcome_uncertain,
                         'stdout': raw_stdout,
                         'stderr': raw_stderr,
-                        'result': inner.get('result') or '',
-                        'error': inner.get('error'),
+                        'result': '' if raw_result_val is None else raw_result_val,
+                        'error': raw_err,
                         'timed_out': raw_timed_out,
-                    }, bool(inner.get('truncated')))
+                        'truncated': raw_truncated,
+                        'kernel_restarted': raw_restarted,
+                    }
+                    if outcome_uncertain:
+                        py_payload['outcome'] = 'uncertain'
+                        py_payload['outcome_uncertain'] = True
+                    if inner.get('context_recreated') is True:
+                        py_payload['context_recreated'] = True
+                        if inner.get('recovery_reason'):
+                            py_payload['recovery_reason'] = str(inner['recovery_reason'])
+                        if 'state_restored' in inner:
+                            py_payload['state_restored'] = bool(inner['state_restored'])
+                    if isinstance(inner.get('display_data'), list) and inner['display_data']:
+                        py_payload['display_data'] = inner['display_data']
+                    return _capture_command(py_payload, raw_truncated)
 
                 if tool_name == 'sandbox_list_files':
                     path = str(args.get('path') or '/mnt/user-data/workspace')

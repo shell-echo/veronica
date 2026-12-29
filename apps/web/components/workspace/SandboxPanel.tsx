@@ -536,6 +536,7 @@ export function SandboxPanel({
   const attachedCapMap = useMemo(() => {
     const map = new Map<string, SandboxSlot>();
     for (const slot of workspace?.slots ?? []) {
+      if (slot.state !== 'ready') continue;
       map.set(slot.capability, slot);
     }
     return map;

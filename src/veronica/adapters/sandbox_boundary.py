@@ -32,12 +32,14 @@ SANDBOX_TIMEOUT_ENV_VAR = 'VERONICA_SANDBOX_TIMEOUT_SECONDS'
 SANDBOX_NETWORK_POLICY_REF_ENV_VAR = 'VERONICA_SANDBOX_NETWORK_POLICY_REF'
 SANDBOX_LIVE_ALLOWED_HOSTS_ENV_VAR = 'VERONICA_SANDBOX_LIVE_ALLOWED_HOSTS'
 
+WORKSPACE_ROOT = '/mnt/user-data'
 WORKSPACE_ALLOWED_ROOTS = (
     '/mnt/user-data/workspace',
     '/mnt/user-data/uploads',
     '/mnt/user-data/outputs',
 )
 MAX_EXEC_COMMAND_BYTES = 32 * 1024
+MAX_CODE_EXEC_BYTES = 256 * 1024
 MAX_EXEC_TIMEOUT_SECONDS = 300
 MAX_FILE_READ_BYTES = 256 * 1024
 MAX_PREVIEW_FILE_READ_BYTES = 1024 * 1024
@@ -52,7 +54,7 @@ MAX_INTERNAL_STAGE_WRITE_BYTES = 16 * 1024 * 1024     # 16 MiB trusted internal 
 MAX_LIST_FILES_ENTRIES = 200
 _WRITE_CHUNK_RAW_BYTES = 12 * 1024
 DEFAULT_HTTP_TIMEOUT_SECONDS = 30.0
-MAX_RESPONSE_BODY_BYTES = 2 * 1024 * 1024
+MAX_RESPONSE_BODY_BYTES = 4 * 1024 * 1024
 
 _CAPABILITY_ID_RE = re.compile(r'^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?$')
 _SAFE_SEGMENT_RE = re.compile(r'^[A-Za-z0-9._-]{1,128}$')
@@ -64,11 +66,19 @@ MAX_FRAME_BYTES = 2 * 1024 * 1024
 class SandboxBoundaryError(RuntimeError):
     """Structured error raised across the sandbox adapter boundary."""
 
-    def __init__(self, status_code: int, error_code: str, detail: str = '') -> None:
+    def __init__(
+        self,
+        status_code: int,
+        error_code: str,
+        detail: str = '',
+        *,
+        upstream_code: str = '',
+    ) -> None:
         super().__init__(detail or error_code)
         self.status_code = int(status_code)
         self.error_code = str(error_code)
         self.detail = str(detail or error_code)
+        self.upstream_code = str(upstream_code or '')
 
 
 def derive_sandbox_workspace_id(tenant_id: str, session_id: str) -> str:
@@ -117,6 +127,21 @@ def normalize_sandbox_workspace_path(
     if not any(normalized == root or normalized.startswith(root + '/') for root in allowed_roots):
         raise ValueError('sandbox-workspace-path-outside-roots')
     return normalized
+
+
+def normalize_sandbox_exec_cwd(path: str) -> str:
+    """Validate an exec/code-context working directory (`/mnt/user-data` or under workspace/uploads/outputs)."""
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError('sandbox-invalid-workspace-path')
+    raw = path.strip()
+    if '\x00' in raw or '\r' in raw or '\n' in raw or len(raw) > 512:
+        raise ValueError('sandbox-invalid-workspace-path')
+    normalized = posixpath.normpath(raw)
+    if normalized == WORKSPACE_ROOT:
+        return normalized
+    if any(normalized == root or normalized.startswith(root + '/') for root in WORKSPACE_ALLOWED_ROOTS):
+        return normalized
+    raise ValueError('sandbox-workspace-path-outside-roots')
 
 
 def _is_loopback_host(host: str) -> bool:
@@ -254,6 +279,25 @@ def _format_if_match(value: Optional[str | int]) -> Optional[str]:
     return trimmed
 
 
+def _validate_generation_guard(
+    if_match: Optional[str | int],
+    expected_generation: Optional[int],
+) -> Tuple[Optional[str], Optional[int]]:
+    if_match_hdr = _format_if_match(if_match)
+    exp_gen: Optional[int] = None
+    if expected_generation is not None:
+        if isinstance(expected_generation, bool) or not isinstance(expected_generation, int) or expected_generation <= 0:
+            raise ValueError('sandbox-invalid-expected-generation')
+        exp_gen = expected_generation
+    if if_match_hdr is not None and exp_gen is not None:
+        unquoted = if_match_hdr.strip()
+        if len(unquoted) >= 2 and unquoted[0] == '"' and unquoted[-1] == '"':
+            unquoted = unquoted[1:-1]
+        if unquoted.isdigit() and int(unquoted) != exp_gen:
+            raise ValueError('sandbox-conflicting-generation-guard')
+    return if_match_hdr, exp_gen
+
+
 class _DenyRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
         raise SandboxBoundaryError(502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected')
@@ -265,17 +309,151 @@ _NO_REDIRECT_OPENER = urllib.request.build_opener(
 )
 
 
+def _parse_upstream_error(payload: Any, *, default_detail: str) -> Tuple[str, str]:
+    """Parse both standard middleware error envelopes (`success:false, data:null`) and direct JSON `{code,message}` errors."""
+    if not isinstance(payload, Mapping):
+        return '', default_detail
+    raw_code = payload.get('code')
+    upstream_code = str(raw_code).strip() if isinstance(raw_code, str) and raw_code.strip() else ''
+    raw_msg = payload.get('message') or payload.get('error') or upstream_code or default_detail
+    detail = str(raw_msg).strip() or default_detail
+    return upstream_code, detail
+
+
 def _unwrap_envelope(payload: Any, *, status: int = 200) -> Any:
     if isinstance(payload, dict):
         if payload.get('success') is False:
-            msg = str(payload.get('message') or payload.get('code') or 'sandbox-upstream-error')
-            raise SandboxBoundaryError(status, 'sandbox-upstream-rejected', msg)
+            upstream_code, msg = _parse_upstream_error(payload, default_detail='sandbox-upstream-error')
+            raise SandboxBoundaryError(status, 'sandbox-upstream-rejected', msg, upstream_code=upstream_code)
         if 'data' in payload and (
             payload.get('success') is True
             or set(payload.keys()) <= {'code', 'message', 'success', 'data', 'time', 'latency'}
         ):
             return payload['data']
+        # Direct JSON error object (`{"code":"gateway_unavailable","message":"..."}`) without standard envelope fields.
+        if (
+            'data' not in payload
+            and 'code' in payload
+            and set(payload.keys()) <= {'code', 'message'}
+            and isinstance(payload.get('code'), str)
+            and payload['code'].strip()
+            and payload['code'].strip().lower() != 'ok'
+        ):
+            upstream_code, msg = _parse_upstream_error(payload, default_detail='sandbox-upstream-error')
+            raise SandboxBoundaryError(status, 'sandbox-upstream-rejected', msg, upstream_code=upstream_code)
     return payload
+
+
+def capability_catalog_has(capabilities: Sequence[Mapping[str, Any]], capability_id: str) -> bool:
+    """Check whether `capability_id` is enabled in `GET /composable/capabilities` (items omit `"enabled"`)."""
+    target = str(capability_id or '').strip()
+    if not target:
+        return False
+    for item in capabilities:
+        if not isinstance(item, Mapping):
+            continue
+        if str(item.get('id') or '').strip() != target:
+            continue
+        # Real `/composable/capabilities` omits `enabled` (presence means enabled); respect explicit False if provided.
+        if item.get('enabled', True) is False:
+            return False
+        return True
+    return False
+
+
+def is_workspace_slot_ready(slot: Mapping[str, Any], capability: Optional[str] = None) -> bool:
+    """Strictly check a single `GET /composable/workspaces/{id}` slot entry for exact `state == "ready"`."""
+    if not isinstance(slot, Mapping):
+        return False
+    if capability is not None and str(slot.get('capability') or '').strip() != capability:
+        return False
+    return slot.get('state') == 'ready'
+
+
+def workspace_has_ready_slot(workspace: Mapping[str, Any], capability: str) -> bool:
+    """Check `data["slots"]` for a ready slot matching `capability` (workspace DTO has no `capabilities` field)."""
+    if not isinstance(workspace, Mapping):
+        return False
+    slots = workspace.get('slots')
+    if not isinstance(slots, list):
+        return False
+    target = str(capability or '').strip()
+    if not target:
+        return False
+    return any(is_workspace_slot_ready(slot, target) for slot in slots)
+
+
+def deserialize_exec_response(data: Any, *, etag: Optional[str] = None) -> Dict[str, Any]:
+    """Deserialize `POST /composable/workspaces/{id}/exec` payload (`data.result.{stdout,stderr,exit_code}`)."""
+    if not isinstance(data, Mapping):
+        raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
+    result_obj = data.get('result')
+    if not isinstance(result_obj, Mapping) or type(result_obj.get('exit_code')) is not int:
+        raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
+    raw_stdout = result_obj.get('stdout', '')
+    raw_stderr = result_obj.get('stderr', '')
+    if not isinstance(raw_stdout, str) or not isinstance(raw_stderr, str):
+        raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
+    raw_auto = data.get('auto_attached', False)
+    if type(raw_auto) is not bool:
+        raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
+    norm_result = dict(result_obj)
+    norm_result['stdout'] = raw_stdout
+    norm_result['stderr'] = raw_stderr
+    norm_result['exit_code'] = result_obj['exit_code']
+    out = dict(data)
+    out['result'] = norm_result
+    out['auto_attached'] = raw_auto
+    if etag:
+        out['etag'] = etag
+    return out
+
+
+def deserialize_code_context_exec_response(data: Any) -> Dict[str, Any]:
+    """Deserialize flat `POST /composable/workspaces/{id}/code/contexts/{ctx_id}/execute` response.
+
+    Per §7.4, `stdout` and `stderr` are mandatory strings (rejecting empty `{}` and nested Exec DTOs
+    such as `{"result":{"exit_code":1}}`); remaining zero/empty fields are Go `omitempty`.
+    Missing booleans default to `False`; missing `error` defaults to `None` (Python exceptions still return HTTP 200).
+    """
+    if not isinstance(data, Mapping):
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    if 'stdout' not in data or 'stderr' not in data:
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    raw_stdout = data['stdout']
+    raw_stderr = data['stderr']
+    if not isinstance(raw_stdout, str) or not isinstance(raw_stderr, str):
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    raw_result = data.get('result')
+    if raw_result is not None and not isinstance(raw_result, str):
+        # Reject nested Exec DTO (`{"result": {"exit_code": ...}}`) or unexpected structured result.
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    for bool_key in ('truncated', 'timed_out', 'kernel_restarted'):
+        raw_flag = data.get(bool_key, False)
+        if type(raw_flag) is not bool:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    raw_error = data.get('error')
+    if raw_error is not None and not isinstance(raw_error, (str, dict)):
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    if raw_error == '':
+        raw_error = None
+    raw_display = data.get('display_data')
+    if raw_display is None:
+        display_data: List[Any] = []
+    elif isinstance(raw_display, list):
+        display_data = list(raw_display)
+    else:
+        raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
+    out = dict(data)
+    out['stdout'] = raw_stdout
+    out['stderr'] = raw_stderr
+    out['result'] = '' if raw_result is None else raw_result
+    out['error'] = raw_error
+    out['truncated'] = bool(data.get('truncated', False))
+    out['timed_out'] = bool(data.get('timed_out', False))
+    out['kernel_restarted'] = bool(data.get('kernel_restarted', False))
+    out['display_data'] = display_data
+    return out
 
 
 @runtime_checkable
@@ -308,6 +486,7 @@ class SandboxProviderPort(Protocol):
         capability: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]: ...
     def exec_in_workspace(
         self,
@@ -318,6 +497,7 @@ class SandboxProviderPort(Protocol):
         cwd: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]: ...
     def issue_slot_grant(
         self,
@@ -333,6 +513,7 @@ class SandboxProviderPort(Protocol):
         workspace_id: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]: ...
     def execute_workspace_python(
         self,
@@ -341,6 +522,10 @@ class SandboxProviderPort(Protocol):
         *,
         capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
+        cwd: Optional[str] = None,
+        context_id: Optional[str] = None,
+        state_replay_code: Optional[str] = None,
+        retry_on_kernel_restart: bool = False,
     ) -> Dict[str, Any]: ...
     def list_workspace_files(
         self,
@@ -541,6 +726,7 @@ class UnconfiguredSandboxAdapter:
         capability: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -553,6 +739,7 @@ class UnconfiguredSandboxAdapter:
         cwd: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -574,6 +761,7 @@ class UnconfiguredSandboxAdapter:
         workspace_id: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -584,6 +772,10 @@ class UnconfiguredSandboxAdapter:
         *,
         capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
+        cwd: Optional[str] = None,
+        context_id: Optional[str] = None,
+        state_replay_code: Optional[str] = None,
+        retry_on_kernel_restart: bool = False,
     ) -> Dict[str, Any]:
         return self._fail()
 
@@ -729,6 +921,9 @@ class ShellEchoSandboxAdapter:
         self._live_allowed_hosts: Tuple[str, ...] = tuple(dict.fromkeys(hosts))
         self._workspace_default_caps_lock = threading.Lock()
         self._workspace_default_caps: Dict[str, str] = {}
+        self._initialized_workspace_dirs: set[str] = set()
+        self._code_contexts: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        self._code_ctx_locks: Dict[Tuple[str, str], threading.RLock] = {}
 
     @staticmethod
     def _pick_base_exec_capability(cap_ids: Sequence[str]) -> Optional[str]:
@@ -809,23 +1004,23 @@ class ShellEchoSandboxAdapter:
                 except Exception:
                     pass
             detail = f'sandbox-http-{exc.code}'
+            upstream_code = ''
             if err_body:
                 try:
                     parsed_err = json.loads(err_body.decode('utf-8', errors='replace'))
-                    if isinstance(parsed_err, dict):
-                        detail = str(
-                            parsed_err.get('message')
-                            or parsed_err.get('error')
-                            or parsed_err.get('code')
-                            or detail
-                        )
+                    upstream_code, detail = _parse_upstream_error(parsed_err, default_detail=detail)
                 except Exception:
                     pass
             if exc.code in (301, 302, 303, 307, 308):
-                raise SandboxBoundaryError(502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected') from exc
+                raise SandboxBoundaryError(
+                    502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected', upstream_code=upstream_code
+                ) from exc
             if exc.code in (401, 403):
                 raise SandboxBoundaryError(
-                    502, 'sandbox-upstream-auth-failed', 'sandbox upstream authentication rejected'
+                    502,
+                    'sandbox-upstream-auth-failed',
+                    'sandbox upstream authentication rejected',
+                    upstream_code=upstream_code,
                 ) from exc
             code = (
                 'sandbox-not-found'
@@ -849,7 +1044,7 @@ class ShellEchoSandboxAdapter:
                 )
             )
             status_out = exc.code if exc.code in (400, 404, 409, 412, 422, 429, 503) else 502
-            raise SandboxBoundaryError(status_out, code, detail) from exc
+            raise SandboxBoundaryError(status_out, code, detail, upstream_code=upstream_code) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SandboxBoundaryError(502, 'sandbox-unreachable', 'sandbox upstream unreachable') from exc
         except json.JSONDecodeError as exc:
@@ -929,7 +1124,7 @@ class ShellEchoSandboxAdapter:
         slot_ids = [
             str(s.get('capability') or '').strip()
             for s in raw_slots
-            if isinstance(s, dict) and str(s.get('capability') or '').strip()
+            if is_workspace_slot_ready(s) and str(s.get('capability') or '').strip()
         ]
         base_cap = self._pick_base_exec_capability(slot_ids)
         with self._workspace_default_caps_lock:
@@ -951,6 +1146,7 @@ class ShellEchoSandboxAdapter:
         *,
         access_mode: Optional[str] = None,
         if_match: Optional[str | int] = None,
+        timeout_seconds: Optional[float] = None,
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         cap = validate_sandbox_capability(capability)
@@ -960,12 +1156,18 @@ class ShellEchoSandboxAdapter:
         if mode is not None:
             body['access_mode'] = mode
         headers = {'If-Match': if_match_hdr} if if_match_hdr else None
+        eff_timeout: Optional[float] = None
+        if timeout_seconds is not None:
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+                raise ValueError('sandbox-ensure-invalid-timeout')
+            eff_timeout = max(5.0, min(float(timeout_seconds), float(MAX_EXEC_TIMEOUT_SECONDS) + 15.0))
         data, resp_headers = self._request(
             'POST',
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
             f'/capabilities/{urllib.parse.quote(cap, safe="")}/ensure',
             body=body if body else None,
             headers=headers,
+            timeout=eff_timeout,
         )
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-ensure-payload')
@@ -980,21 +1182,103 @@ class ShellEchoSandboxAdapter:
         capability: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         cap = validate_sandbox_capability(capability)
-        if_match_hdr = _format_if_match(if_match)
+        if_match_hdr, exp_gen = _validate_generation_guard(if_match, expected_generation)
         headers = {'If-Match': if_match_hdr} if if_match_hdr else None
+        path = (
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+            f'/slots/{urllib.parse.quote(cap, safe="")}'
+        )
+        if exp_gen is not None:
+            path = f'{path}?expected_generation={exp_gen}'
         data, resp_headers = self._request(
             'DELETE',
-            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
-            f'/slots/{urllib.parse.quote(cap, safe="")}',
+            path,
             headers=headers,
         )
+        with self._workspace_default_caps_lock:
+            for key in [k for k in self._code_contexts if k[0] == ws_id and k[1] == cap]:
+                self._code_contexts.pop(key, None)
         out = dict(data) if isinstance(data, dict) else {'workspace_id': ws_id, 'capability': cap}
         if resp_headers.get('etag'):
             out['etag'] = resp_headers['etag']
         return out
+
+    def ensure_workspace_directories(
+        self,
+        workspace_id: str,
+        *,
+        capability: Optional[str] = None,
+        force: bool = False,
+        if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Initialize `/mnt/user-data/{workspace,uploads,outputs}` from `cwd="/mnt/user-data"` for POSIX storage.
+
+        Forwards optimistic concurrency guards (`if_match` / `expected_generation`) before any mutation or
+        cold-attach occurs, and returns the init response (or None if already initialized).
+        """
+        ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
+        _validate_generation_guard(if_match, expected_generation)
+        if not force:
+            with self._workspace_default_caps_lock:
+                if ws_id in self._initialized_workspace_dirs:
+                    return None
+        res = self._exec_in_workspace_raw(
+            ws_id,
+            'mkdir -p workspace uploads outputs',
+            capability=capability,
+            cwd=WORKSPACE_ROOT,
+            timeout_seconds=15,
+            if_match=if_match,
+            expected_generation=expected_generation,
+        )
+        result_obj = res.get('result') if isinstance(res, Mapping) else None
+        if not isinstance(result_obj, Mapping) or int(result_obj.get('exit_code', 1)) != 0:
+            stderr = str((result_obj or {}).get('stderr') or 'workspace dir init failed')
+            raise SandboxBoundaryError(502, 'sandbox-workspace-dir-init-failed', stderr)
+        with self._workspace_default_caps_lock:
+            self._initialized_workspace_dirs.add(ws_id)
+        return res
+
+    def _exec_in_workspace_raw(
+        self,
+        ws_id: str,
+        command: str,
+        *,
+        capability: Optional[str] = None,
+        cwd: Optional[str] = None,
+        timeout_seconds: Optional[int] = None,
+        if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {'command': command}
+        if capability is not None:
+            body['capability'] = validate_sandbox_capability(capability)
+        if cwd is not None and str(cwd).strip():
+            body['cwd'] = normalize_sandbox_exec_cwd(str(cwd).strip())
+        eff_timeout = max(self._timeout, 45.0)
+        if timeout_seconds is not None:
+            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
+                raise ValueError('sandbox-exec-invalid-timeout')
+            clamped = max(1, min(timeout_seconds, MAX_EXEC_TIMEOUT_SECONDS))
+            body['timeout_seconds'] = clamped
+            eff_timeout = max(self._timeout, float(clamped) + 15.0)
+        if_match_hdr, exp_gen = _validate_generation_guard(if_match, expected_generation)
+        headers = {'If-Match': if_match_hdr} if if_match_hdr else None
+        if exp_gen is not None:
+            body['expected_generation'] = exp_gen
+        data, resp_headers = self._request(
+            'POST',
+            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/exec',
+            body=body,
+            headers=headers,
+            timeout=eff_timeout,
+        )
+        return deserialize_exec_response(data, etag=resp_headers.get('etag'))
 
     def exec_in_workspace(
         self,
@@ -1005,41 +1289,51 @@ class ShellEchoSandboxAdapter:
         cwd: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         if not isinstance(command, str) or not command.strip():
             raise ValueError('sandbox-exec-empty-command')
         if len(command.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
             raise ValueError('sandbox-exec-command-too-large')
-        body: Dict[str, Any] = {'command': command}
-        if capability is not None:
-            body['capability'] = validate_sandbox_capability(capability)
+        # Validate optimistic generation guards upfront BEFORE any directory-init side effect.
+        _validate_generation_guard(if_match, expected_generation)
+        next_if_match = if_match
+        next_exp_gen = expected_generation
+        init_auto_attached = False
+        norm_cwd: Optional[str] = None
         if cwd is not None and str(cwd).strip():
-            body['cwd'] = normalize_sandbox_workspace_path(str(cwd).strip())
-        eff_timeout = max(self._timeout, 45.0)
-        if timeout_seconds is not None:
-            if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
-                raise ValueError('sandbox-exec-invalid-timeout')
-            clamped = max(1, min(timeout_seconds, MAX_EXEC_TIMEOUT_SECONDS))
-            body['timeout_seconds'] = clamped
-            eff_timeout = max(self._timeout, float(clamped) + 15.0)
-        if_match_hdr = _format_if_match(if_match)
-        headers = {'If-Match': if_match_hdr} if if_match_hdr else None
-        data, resp_headers = self._request(
-            'POST',
-            f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/exec',
-            body=body,
-            headers=headers,
-            timeout=eff_timeout,
+            norm_cwd = normalize_sandbox_exec_cwd(str(cwd).strip())
+            # POSIX workspaces do not auto-create workspace/uploads/outputs before exec cwd validation.
+            if norm_cwd != WORKSPACE_ROOT:
+                with self._workspace_default_caps_lock:
+                    needs_init = ws_id not in self._initialized_workspace_dirs
+                if needs_init:
+                    init_res = self.ensure_workspace_directories(
+                        ws_id,
+                        capability=capability,
+                        if_match=if_match,
+                        expected_generation=expected_generation,
+                    )
+                    if isinstance(init_res, Mapping):
+                        init_auto_attached = bool(init_res.get('auto_attached', False))
+                        # If the guarded init call cold-attached a slot and bumped generation, carry forward
+                        # the authoritative post-init generation so the follow-up exec stays fenced cleanly.
+                        post_gen = init_res.get('workspace_generation')
+                        if type(post_gen) is int and post_gen > 0 and (if_match is not None or expected_generation is not None):
+                            next_if_match = post_gen if if_match is not None else None
+                            next_exp_gen = post_gen if expected_generation is not None else None
+        out = self._exec_in_workspace_raw(
+            ws_id,
+            command,
+            capability=capability,
+            cwd=norm_cwd,
+            timeout_seconds=timeout_seconds,
+            if_match=next_if_match,
+            expected_generation=next_exp_gen,
         )
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
-        result_obj = data.get('result')
-        if not isinstance(result_obj, dict) or type(result_obj.get('exit_code')) is not int:
-            raise SandboxBoundaryError(502, 'sandbox-invalid-exec-payload')
-        out = dict(data)
-        if resp_headers.get('etag'):
-            out['etag'] = resp_headers['etag']
+        if init_auto_attached and not out.get('auto_attached'):
+            out['auto_attached'] = True
         return out
 
     def issue_slot_grant(
@@ -1092,26 +1386,47 @@ class ShellEchoSandboxAdapter:
         workspace_id: str,
         *,
         if_match: Optional[str | int] = None,
+        expected_generation: Optional[int] = None,
     ) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
-        if_match_hdr = _format_if_match(if_match)
+        if_match_hdr, exp_gen = _validate_generation_guard(if_match, expected_generation)
         headers = {'If-Match': if_match_hdr} if if_match_hdr else None
+        path = f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+        if exp_gen is not None:
+            path = f'{path}?expected_generation={exp_gen}'
+
+        def _clear_ws_cache() -> None:
+            with self._workspace_default_caps_lock:
+                self._workspace_default_caps.pop(ws_id, None)
+                self._initialized_workspace_dirs.discard(ws_id)
+                for key in [k for k in self._code_contexts if k[0] == ws_id]:
+                    self._code_contexts.pop(key, None)
+                for lkey in [k for k in self._code_ctx_locks if k[0] == ws_id]:
+                    self._code_ctx_locks.pop(lkey, None)
+
         try:
             data, _ = self._request(
                 'DELETE',
-                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}',
+                path,
                 headers=headers,
             )
         except SandboxBoundaryError as exc:
             if exc.status_code == 404:
-                with self._workspace_default_caps_lock:
-                    self._workspace_default_caps.pop(ws_id, None)
+                _clear_ws_cache()
             raise
-        with self._workspace_default_caps_lock:
-            self._workspace_default_caps.pop(ws_id, None)
+        _clear_ws_cache()
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-destroy-payload')
         return dict(data)
+
+    def _get_code_ctx_lock(self, ws_id: str, cap: str) -> threading.RLock:
+        key = (ws_id, cap)
+        with self._workspace_default_caps_lock:
+            lock = self._code_ctx_locks.get(key)
+            if lock is None:
+                lock = threading.RLock()
+                self._code_ctx_locks[key] = lock
+            return lock
 
     def execute_workspace_python(
         self,
@@ -1120,85 +1435,252 @@ class ShellEchoSandboxAdapter:
         *,
         capability: Optional[str] = None,
         timeout_seconds: Optional[int] = None,
+        cwd: Optional[str] = None,
+        context_id: Optional[str] = None,
+        state_replay_code: Optional[str] = None,
+        retry_on_kernel_restart: bool = False,
     ) -> Dict[str, Any]:
-        """Run Python code in the workspace's persistent stateful code interpreter context."""
+        """Run Python code in the workspace's persistent stateful code interpreter context.
+
+        Handles Go `omitempty` flat deserialization and serializes recovery per (workspace, capability):
+        - HTTP 404 (`instance.not_found`): rebuilds context, replays recovery state (failing closed on
+          replay error/timeout/restart before publishing to cache), then executes `code`.
+        - `kernel_restarted == True`: destroys dead context, rebuilds and restores state cleanly before
+          publishing to cache; by default (`retry_on_kernel_restart=False`) does NOT blindly re-run
+          arbitrary side-effectful code and instead reports `outcome_uncertain=True` so callers can
+          decide whether to retry idempotently.
+        """
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
         if not isinstance(code, str) or not code.strip():
             raise ValueError('sandbox-python-empty-code')
-        if len(code.encode('utf-8')) > MAX_EXEC_COMMAND_BYTES:
+        if len(code.encode('utf-8')) > MAX_CODE_EXEC_BYTES:
             raise ValueError('sandbox-python-code-too-large')
+        if type(retry_on_kernel_restart) is not bool:
+            raise ValueError('sandbox-python-invalid-retry-flag')
+        validated_replay_arg: Optional[str] = None
+        if state_replay_code is not None:
+            if not isinstance(state_replay_code, str):
+                raise ValueError('sandbox-python-invalid-replay-code')
+            if len(state_replay_code.encode('utf-8')) > MAX_CODE_EXEC_BYTES:
+                raise ValueError('sandbox-python-replay-code-too-large')
+            if state_replay_code.strip():
+                validated_replay_arg = state_replay_code
         target_cap = (
             validate_sandbox_capability(capability)
             if capability is not None and str(capability).strip()
             else self._default_exec_cap(ws_id)
         )
+        norm_cwd: Optional[str] = None
+        if cwd is not None and str(cwd).strip():
+            norm_cwd = normalize_sandbox_exec_cwd(str(cwd).strip())
+            if norm_cwd != WORKSPACE_ROOT:
+                with self._workspace_default_caps_lock:
+                    needs_init = ws_id not in self._initialized_workspace_dirs
+                if needs_init:
+                    self.ensure_workspace_directories(ws_id, capability=target_cap)
         clamped = 30
         if timeout_seconds is not None:
             if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
                 raise ValueError('sandbox-exec-invalid-timeout')
             clamped = max(1, min(timeout_seconds, MAX_EXEC_TIMEOUT_SECONDS))
 
-        # Reuse an existing python context strictly matching the target capability if present,
-        # otherwise create one on demand (which lazily attaches the requested capability slot).
-        ctx_id: Optional[str] = None
-        try:
-            existing, _ = self._request(
-                'GET',
-                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
+        ctx_key = (ws_id, target_cap, norm_cwd or '')
+        ctx_lock = self._get_code_ctx_lock(ws_id, target_cap)
+
+        with ctx_lock:
+            with self._workspace_default_caps_lock:
+                cached_entry = dict(self._code_contexts.get(ctx_key) or {})
+            effective_replay = (
+                validated_replay_arg
+                if validated_replay_arg is not None
+                else str(cached_entry.get('state_replay_code') or '')
             )
-            if isinstance(existing, list):
-                for item in existing:
-                    if not isinstance(item, dict) or item.get('language') != 'python' or not item.get('context_id'):
-                        continue
-                    item_cap = str(item.get('capability') or item.get('provided_by') or '').strip()
-                    if item_cap == target_cap:
-                        ctx_id = str(item['context_id'])
-                        break
-        except SandboxBoundaryError:
-            ctx_id = None
+            pending_recovery = bool(cached_entry.get('needs_recovery') is True)
 
-        reused_ctx = bool(ctx_id)
-
-        def _create_ctx() -> str:
-            created, _ = self._request(
-                'POST',
-                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
-                body={'language': 'python', 'capability': target_cap},
+            # Resolve target context: explicit context_id -> local cache -> remote GET /code/contexts -> create.
+            ctx_id: Optional[str] = (
+                validate_sandbox_segment(context_id, 'sandbox-invalid-context-id')
+                if context_id is not None and str(context_id).strip()
+                else None
             )
-            if not isinstance(created, dict) or not created.get('context_id'):
-                raise SandboxBoundaryError(502, 'sandbox-invalid-code-context-payload')
-            return str(created['context_id'])
+            reused_ctx = bool(ctx_id)
+            if not ctx_id and not pending_recovery and cached_entry.get('context_id'):
+                ctx_id = str(cached_entry['context_id'])
+                reused_ctx = True
+            if not ctx_id and not pending_recovery and norm_cwd is None:
+                try:
+                    existing, _ = self._request(
+                        'GET',
+                        f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
+                    )
+                    if isinstance(existing, list):
+                        for item in existing:
+                            if not isinstance(item, dict) or item.get('language') != 'python' or not item.get('context_id'):
+                                continue
+                            item_cap = str(item.get('capability') or item.get('provided_by') or '').strip()
+                            if item_cap == target_cap:
+                                ctx_id = str(item['context_id'])
+                                reused_ctx = True
+                                break
+                except SandboxBoundaryError:
+                    ctx_id = None
 
-        if not ctx_id:
-            ctx_id = _create_ctx()
+            def _cache_ctx(new_ctx_id: str, *, needs_recovery: bool = False) -> None:
+                with self._workspace_default_caps_lock:
+                    self._code_contexts[ctx_key] = {
+                        'context_id': new_ctx_id,
+                        'state_replay_code': effective_replay,
+                        'needs_recovery': bool(needs_recovery),
+                    }
 
-        eff_timeout = max(self._timeout, float(clamped) + 15.0)
-        try:
-            data, _ = self._request(
-                'POST',
-                f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
-                f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
-                body={'code': code, 'timeout_seconds': clamped},
-                timeout=eff_timeout,
-            )
-        except SandboxBoundaryError as exc:
-            if exc.status_code == 404 and reused_ctx:
-                # Cached context or idle-detached slot disappeared before execution started;
-                # create a fresh context on target_cap and execute once (if workspace itself is
-                # gone, _create_ctx() surfaces the real workspace 404).
-                ctx_id = _create_ctx()
-                data, _ = self._request(
+            def _evict_ctx(*, needs_recovery: bool = True) -> None:
+                with self._workspace_default_caps_lock:
+                    self._code_contexts[ctx_key] = {
+                        'context_id': '',
+                        'state_replay_code': effective_replay,
+                        'needs_recovery': bool(needs_recovery and bool(effective_replay)),
+                    }
+
+            def _delete_ctx_best_effort(target_ctx_id: str) -> None:
+                try:
+                    self._request(
+                        'DELETE',
+                        f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
+                        f'/code/contexts/{urllib.parse.quote(target_ctx_id, safe="")}',
+                    )
+                except SandboxBoundaryError:
+                    pass
+
+            def _create_ctx_uncached() -> str:
+                create_body: Dict[str, Any] = {'language': 'python', 'capability': target_cap}
+                if norm_cwd is not None:
+                    create_body['cwd'] = norm_cwd
+                created, _ = self._request(
+                    'POST',
+                    f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/code/contexts',
+                    body=create_body,
+                )
+                if not isinstance(created, dict) or not created.get('context_id'):
+                    raise SandboxBoundaryError(502, 'sandbox-invalid-code-context-payload')
+                return str(created['context_id'])
+
+            def _exec_on_ctx(target_ctx_id: str, snippet: str, *, exec_timeout: int) -> Dict[str, Any]:
+                eff_to = max(self._timeout, float(exec_timeout) + 15.0)
+                raw_data, _ = self._request(
                     'POST',
                     f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}'
-                    f'/code/contexts/{urllib.parse.quote(ctx_id, safe="")}/execute',
-                    body={'code': code, 'timeout_seconds': clamped},
-                    timeout=eff_timeout,
+                    f'/code/contexts/{urllib.parse.quote(target_ctx_id, safe="")}/execute',
+                    body={'code': snippet, 'timeout_seconds': exec_timeout},
+                    timeout=eff_to,
                 )
+                return deserialize_code_context_exec_response(raw_data)
+
+            def _create_and_restore_ctx() -> Tuple[str, bool]:
+                """Create a fresh context and run recovery replay BEFORE publishing to shared cache."""
+                _evict_ctx(needs_recovery=True)
+                new_id = _create_ctx_uncached()
+                restored = False
+                if effective_replay:
+                    try:
+                        replay_res = _exec_on_ctx(new_id, effective_replay, exec_timeout=min(clamped, 30))
+                    except Exception:
+                        _delete_ctx_best_effort(new_id)
+                        _evict_ctx(needs_recovery=True)
+                        raise
+                    if (
+                        replay_res.get('error') is not None
+                        or replay_res.get('timed_out') is True
+                        or replay_res.get('kernel_restarted') is True
+                    ):
+                        _delete_ctx_best_effort(new_id)
+                        _evict_ctx(needs_recovery=True)
+                        err_detail = str(
+                            replay_res.get('error')
+                            or ('timed_out' if replay_res.get('timed_out') else 'kernel_restarted')
+                        )[:240]
+                        raise SandboxBoundaryError(
+                            502,
+                            'sandbox-python-state-restore-failed',
+                            f'code context state recovery failed: {err_detail}',
+                        )
+                    restored = True
+                _cache_ctx(new_id, needs_recovery=False)
+                return new_id, restored
+
+            context_recreated = False
+            recovery_reason = ''
+            state_restored = False
+
+            if pending_recovery:
+                # Previous recovery failed: fail-closed until state replay actually succeeds,
+                # even if caller supplies an explicit `context_id` (P1-R02).
+                ctx_id, state_restored = _create_and_restore_ctx()
+                context_recreated = True
+                recovery_reason = 'pending_recovery'
+            elif not ctx_id:
+                ctx_id = _create_ctx_uncached()
+                _cache_ctx(ctx_id, needs_recovery=False)
             else:
-                raise
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-code-exec-payload')
-        return dict(data)
+                _cache_ctx(ctx_id, needs_recovery=False)
+
+            try:
+                result = _exec_on_ctx(ctx_id, code, exec_timeout=clamped)
+            except SandboxBoundaryError as exc:
+                is_not_found = exc.status_code == 404 and (
+                    not exc.upstream_code or exc.upstream_code == 'instance.not_found'
+                )
+                if is_not_found and reused_ctx:
+                    # Stale/evicted context or idle-detached slot returned 404 (`instance.not_found`):
+                    # rebuild context (lazily re-attaching slot; if workspace itself is gone, _create_ctx raises 404)
+                    # and restore state fail-closed BEFORE running `code`.
+                    ctx_id, state_restored = _create_and_restore_ctx()
+                    result = _exec_on_ctx(ctx_id, code, exec_timeout=clamped)
+                    context_recreated = True
+                    recovery_reason = 'instance.not_found'
+                else:
+                    raise
+
+            if result.get('kernel_restarted') is True:
+                old_ctx_id = ctx_id
+                _evict_ctx(needs_recovery=True)
+                _delete_ctx_best_effort(old_ctx_id)
+                new_ctx_id, state_restored = _create_and_restore_ctx()
+                context_recreated = True
+                recovery_reason = 'kernel_restarted'
+                if retry_on_kernel_restart is True and not result.get('timed_out'):
+                    # Caller explicitly authorized a single idempotent retry on the restored context.
+                    recovered = _exec_on_ctx(new_ctx_id, code, exec_timeout=clamped)
+                    retry_restarted = bool(recovered.get('kernel_restarted') is True)
+                    if retry_restarted:
+                        # Retry itself triggered another kernel restart: stop retrying, evict dead context,
+                        # require fresh recovery on the next call, and report uncertain outcome (P1-R01).
+                        _evict_ctx(needs_recovery=True)
+                        _delete_ctx_best_effort(new_ctx_id)
+                        recovered['kernel_restarted'] = True
+                        recovered['context_recreated'] = True
+                        recovered['recovery_reason'] = recovery_reason
+                        recovered['state_restored'] = False
+                        recovered['outcome_uncertain'] = True
+                        return recovered
+                    recovered['kernel_restarted'] = True
+                    recovered['context_recreated'] = True
+                    recovered['recovery_reason'] = recovery_reason
+                    recovered['state_restored'] = state_restored
+                    return recovered
+                # Safe default: never blindly re-execute arbitrary side-effectful code after a kernel restart;
+                # surface uncertain outcome while leaving a healthy restored context ready for the next call.
+                result['context_id'] = new_ctx_id
+                result['context_recreated'] = True
+                result['recovery_reason'] = recovery_reason
+                result['state_restored'] = state_restored
+                result['outcome_uncertain'] = True
+                return result
+
+            if context_recreated:
+                result['context_recreated'] = True
+                result['recovery_reason'] = recovery_reason
+                result['state_restored'] = state_restored
+            return result
 
     def list_workspace_files(
         self,
@@ -1948,17 +2430,24 @@ class ShellEchoSandboxAdapter:
                 except Exception:
                     pass
             detail = f'sandbox-http-{exc.code}'
+            upstream_code = ''
             if err_body:
                 try:
                     parsed_err = json.loads(err_body.decode('utf-8', errors='replace'))
-                    if isinstance(parsed_err, dict):
-                        detail = str(parsed_err.get('message') or parsed_err.get('error') or parsed_err.get('code') or detail)
+                    upstream_code, detail = _parse_upstream_error(parsed_err, default_detail=detail)
                 except Exception:
                     pass
             if exc.code in (301, 302, 303, 307, 308):
-                raise SandboxBoundaryError(502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected') from exc
+                raise SandboxBoundaryError(
+                    502, 'sandbox-redirect-rejected', 'sandbox upstream redirect rejected', upstream_code=upstream_code
+                ) from exc
             if exc.code in (401, 403):
-                raise SandboxBoundaryError(502, 'sandbox-upstream-auth-failed', 'sandbox upstream authentication rejected') from exc
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-upstream-auth-failed',
+                    'sandbox upstream authentication rejected',
+                    upstream_code=upstream_code,
+                ) from exc
             code = (
                 'sandbox-not-found'
                 if exc.code == 404

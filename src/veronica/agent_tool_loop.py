@@ -447,6 +447,28 @@ def _build_concrete_fallback_summary(
     stop_reason: str = '',
 ) -> str:
     """Build a concrete, grounded Markdown summary when a turn ends after tool steps without assistant prose."""
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        if _tp is not None and _tp.enabled and _th is not None and _th.sampled:
+            _now = _th.now_unix_nano()
+            _tp.record_span(
+                _th,
+                name='veronica.loop.fallback_summary',
+                stage='loop.fallback_summary',
+                observation_type='event',
+                start_time_unix_nano=_now,
+                end_time_unix_nano=_now,
+                status_code='error',
+                level='ERROR',
+                status_message='fallback_summary',
+                anomaly_code='DETERMINISTIC_FALLBACK_SUMMARY_EMITTED',
+                anchor_key='loop.fallback_summary',
+            )
+    except Exception:
+        pass
     is_zh = bool(_CJK_RE.search(user_message or ''))
     outputs = list(inventory.get('outputs') or ())
     workspace = list(inventory.get('workspace') or ())
@@ -529,21 +551,96 @@ def _model_tool_output(name, raw):
     # Publication receipts are already bounded by the server batch limit. A cut through
     # the middle of the array would silently hide rejected files.
     if name in ('present_files', 'update_plan', 'sandbox_view_image'):
-        return raw
-    return project_tool_result_for_model(raw, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+        out = raw
+    else:
+        out = project_tool_result_for_model(raw, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        if _tp is not None and _tp.enabled and _th is not None and _th.sampled:
+            raw_b = len(raw.encode('utf-8')) if isinstance(raw, str) else 0
+            proj_b = len(out.encode('utf-8')) if isinstance(out, str) else 0
+            src_trunc = False
+            ref_present = False
+            if isinstance(raw, str) and raw.startswith('{'):
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict):
+                        src_trunc = bool(parsed.get('source_truncated', False))
+                        ref_present = bool(parsed.get('result_ref'))
+                except Exception:
+                    pass
+            if proj_b < raw_b or src_trunc:
+                destructive = bool((proj_b < raw_b and not ref_present) or src_trunc)
+                _now = _th.now_unix_nano()
+                _tp.record_span(
+                    _th,
+                    name='veronica.tool.projection',
+                    stage='tool.projection',
+                    start_time_unix_nano=_now,
+                    end_time_unix_nano=_now,
+                    status_code='error' if destructive else 'ok',
+                    level='ERROR' if destructive else 'WARNING',
+                    status_message='tool_truncated',
+                    anomaly_code='TOOL_OUTPUT_DESTRUCTIVELY_TRUNCATED' if destructive else '',
+                    anchor_key='tool.inline_ref' if destructive else 'tool.projection',
+                    attrs={
+                        'veronica.tool_name': str(name),
+                        'veronica.tool_proj.raw_utf8_bytes': raw_b,
+                        'veronica.tool_proj.projected_utf8_bytes': proj_b,
+                        'veronica.tool_proj.result_ref_present': ref_present,
+                        'veronica.tool_proj.source_truncated': src_trunc,
+                        'veronica.tool_proj.destructive_truncation': destructive,
+                    },
+                )
+    except Exception:
+        pass
+    return out
 
 
 def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None, cancel=None, verify=None):
-    if tc.name == 'spawn_subagent' and _accepts_kwarg(executor, 'parent_run'):
-        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id,
-                        parent_run=parent_run, cancel=cancel, verify=verify)
-    if tc.name == 'present_files' and _accepts_kwarg(executor, 'execution_id'):
-        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id, execution_id=execution_id)
-    if tc.name == 'present_files' and _accepts_kwarg(executor, 'turn_id'):
-        return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id)
-    if tc.name in ('sandbox_write_file', 'sandbox_str_replace', 'present_files') and _accepts_kwarg(executor, 'tool_call_id'):
-        return executor(tc.name, args, tool_call_id=tc.call_id)
-    return executor(tc.name, args)
+    def _invoke():
+        if tc.name == 'spawn_subagent' and _accepts_kwarg(executor, 'parent_run'):
+            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id,
+                            parent_run=parent_run, cancel=cancel, verify=verify)
+        if tc.name == 'present_files' and _accepts_kwarg(executor, 'execution_id'):
+            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id, execution_id=execution_id)
+        if tc.name == 'present_files' and _accepts_kwarg(executor, 'turn_id'):
+            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id)
+        if tc.name in ('sandbox_write_file', 'sandbox_str_replace', 'present_files') and _accepts_kwarg(executor, 'tool_call_id'):
+            return executor(tc.name, args, tool_call_id=tc.call_id)
+        return executor(tc.name, args)
+
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+        from veronica.telemetry.pipeline import safe_span_scope
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+    except Exception:
+        return _invoke()
+    if _tp is None or not getattr(_tp, 'enabled', False) or _th is None or not getattr(_th, 'sampled', False):
+        return _invoke()
+    with safe_span_scope(
+        _tp,
+        _th,
+        name='veronica.tool.exec',
+        stage='tool.exec',
+        anchor_key='tool.exec',
+        attrs={'veronica.tool_name': str(tc.name)},
+    ) as (_child_h, span_attrs):
+        res = _invoke()
+        if isinstance(res, dict):
+            tool_ok = bool(res.get('ok', True))
+            span_attrs['veronica.tool_ok'] = tool_ok
+            if not tool_ok:
+                span_attrs['_span_status_code'] = 'error'
+                span_attrs['_span_level'] = 'ERROR'
+                span_attrs['_span_status_message'] = str(res.get('error') or 'tool_failed')
+                span_attrs['_span_anomaly_code'] = 'TOOL_EXEC_FAILED'
+        return res
 
 
 def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:

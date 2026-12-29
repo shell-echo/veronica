@@ -3,6 +3,8 @@ import json
 from dataclasses import replace
 from .adapters.llm_provider_boundary import LlmCompletionRequest, LlmMessage, ImageRef
 from .adapters.vision_boundary import checked_image, image_scope
+from .telemetry.context import current_telemetry_pipeline, current_trace_handle
+from .telemetry.pipeline import safe_span_scope
 
 
 def _unique(items):
@@ -59,17 +61,26 @@ def review_image(runtime, delivery, handle, work_order, price_limit):
             LlmMessage('user', prompt, image_refs=(ref,)),))
         quote = dict(revision_id=revision, offering_id=meta['offering_id'],
                      cost_per_1k_tokens=str(meta['cost_per_1k_tokens']))
-        with runtime._pin_route_for_runner(runner, route), image_scope(resolve, quote):
-            result = runner.execute_turn(**auth, grant_id=session['grant_id'], work_order_id=work_order,
-                request=request, output_window=runtime._resolve_offering_context_window(tenant, model, meta))
-        response = result['response']
-        if (not sent or sent[-1] != (response['model'], response['provider_id']) or response['finish_reason'] != 'stop'
-                or response.get('tool_calls') or current()['version'] != session['version']):
-            raise ValueError('vision-incomplete')
-        review = json.loads(response['content'], object_pairs_hook=_unique)
-        issues = review.get('defects') if type(review) is dict else None
-        if (type(issues) is not list or len(issues) > 16 or review.get('passed') is not (not issues)
-                or any(not isinstance(issue, str) or not issue.strip() or len(issue) > 512 for issue in issues)):
-            raise ValueError('vision-invalid-verdict')
-        return dict(ok=True, **result['vision_charge'], visual_passed=review['passed'], defects=issues,
-                    usage=response['usage'], vision_turn=result['turn_id'], usage_receipt=result['usage_entry_digest'])
+        t_scope = safe_span_scope(
+            current_telemetry_pipeline(),
+            current_trace_handle(),
+            name='veronica.vision.review',
+            stage='vision.review',
+            anchor_key='vision.review',
+            attrs={'veronica.surface': 'vision'},
+        )
+        with t_scope:
+            with runtime._pin_route_for_runner(runner, route), image_scope(resolve, quote):
+                result = runner.execute_turn(**auth, grant_id=session['grant_id'], work_order_id=work_order,
+                    request=request, output_window=runtime._resolve_offering_context_window(tenant, model, meta))
+            response = result['response']
+            if (not sent or sent[-1] != (response['model'], response['provider_id']) or response['finish_reason'] != 'stop'
+                    or response.get('tool_calls') or current()['version'] != session['version']):
+                raise ValueError('vision-incomplete')
+            review = json.loads(response['content'], object_pairs_hook=_unique)
+            issues = review.get('defects') if type(review) is dict else None
+            if (type(issues) is not list or len(issues) > 16 or review.get('passed') is not (not issues)
+                    or any(not isinstance(issue, str) or not issue.strip() or len(issue) > 512 for issue in issues)):
+                raise ValueError('vision-invalid-verdict')
+            return dict(ok=True, **result['vision_charge'], visual_passed=review['passed'], defects=issues,
+                        usage=response['usage'], vision_turn=result['turn_id'], usage_receipt=result['usage_entry_digest'])

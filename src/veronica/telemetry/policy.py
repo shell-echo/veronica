@@ -1,0 +1,928 @@
+"""BP03R2 export authorization contracts, closed-domain privacy projection, and fail-closed redaction.
+
+Core invariants:
+- External export is strictly FAIL-CLOSED: missing, unknown, expired, revoked, or mismatched
+  export eligibility / Data Handling / operation authorization drops export with zero bytes sent.
+- `prod_zero_pii` enforces strictly closed vocabularies across span names, attributes, events,
+  links, and status messages (zero free-form tenant-controlled strings).
+- `reasoning_content` / `thinking_delta` are STRICTLY FORBIDDEN in both `prod_zero_pii` and
+  `dev_whitebox`.
+"""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+import json
+import math
+import re
+import time
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+
+from veronica.context_compaction import redact_sensitive_text
+from veronica.telemetry.model import (
+    AttrPairs,
+    AttrValue,
+    BUILTIN_TOOL_NAMES,
+    SpanEvent,
+    SpanLink,
+    TelemetrySpan,
+    VALID_LEVELS,
+    VALID_OBS_TYPES,
+    VALID_PROFILES,
+    VALID_PROVIDER_KINDS,
+    VALID_SPAN_KINDS,
+    VALID_SPAN_NAMES,
+    VALID_STATUS_CODES,
+    VALID_SURFACES,
+    compute_field_set_digest,
+    freeze_attr_value,
+    freeze_attrs,
+    sanitize_anomaly_code,
+    sanitize_error_code,
+)
+
+VALID_EXPORT_PURPOSES: FrozenSet[str] = frozenset(('observability_trace_export',))
+VALID_CLASSIFICATION_REFS: FrozenSet[str] = frozenset((
+    'zero_pii_telemetry',
+    'redacted_dev_diagnostic',
+))
+VALID_REPRESENTATIONS: FrozenSet[str] = frozenset(('otlp_trace_json_v1',))
+SYNTHETIC_PROTOTYPE_SOURCE_PREFIXES: Tuple[str, ...] = ('proto:', 'dev:', 'test:')
+DEFAULT_PROTOTYPE_ELIGIBILITY_REFS: FrozenSet[str] = frozenset(('proto:elig:local-dev', 'proto:elig:e2e', 'proto:elig:live-smoke'))
+DEFAULT_PROTOTYPE_HANDLING_REFS: FrozenSet[str] = frozenset(('proto:hand:local-dev', 'proto:handling:local-dev', 'proto:hand:e2e', 'proto:hand:live-smoke'))
+DEFAULT_PROTOTYPE_OP_AUTH_REFS: FrozenSet[str] = frozenset(('proto:oad:local-dev', 'proto:oad:e2e', 'proto:oad:live-smoke'))
+_SAFE_DEV_KEY_RE = re.compile(r'^[a-z][a-z0-9_.-]{0,63}\Z')
+_DEV_ALLOWED_EXTRA_KEYS: FrozenSet[str] = frozenset((
+    'session.id',
+    'veronica.run_id',
+    'veronica.diag.input.summary',
+    'veronica.diag.input.note',
+    'veronica.diag.input.tool_name',
+    'veronica.diag.input.mode',
+    'veronica.diag.input.a',
+    'veronica.diag.input.b',
+    'veronica.diag.input.c',
+    'veronica.diag.input.arr',
+    'veronica.diag.input.x',
+    'veronica.diag.output.summary',
+    'veronica.diag.output.note',
+    'veronica.diag.output.status',
+    'veronica.diag.output.error_code',
+))
+
+# Strict allowlist of attribute keys permitted in prod_zero_pii.
+PROD_ZERO_PII_ALLOWED_ATTR_KEYS: FrozenSet[str] = frozenset((
+    'veronica.telemetry.non_authoritative',
+    'veronica.telemetry.maturity',
+    'veronica.telemetry.profile',
+    'veronica.surface',
+    'veronica.stage',
+    'veronica.step',
+    'veronica.anomaly_code',
+    'veronica.code_anchor',
+    'veronica.provider_kind',
+    'veronica.offering_id',
+    'veronica.provider_id',
+    'veronica.wire_protocol',
+    'veronica.failover_used',
+    'veronica.skipped_open_circuits',
+    'veronica.ttfe_ms',
+    'veronica.latency_ms',
+    'veronica.finish_reason',
+    'veronica.tool_calls_count',
+    'veronica.tool_name',
+    'veronica.tool_ok',
+    'veronica.parallel_batch_size',
+    'veronica.compaction.tier',
+    'veronica.compaction.mode',
+    'veronica.compaction.trigger',
+    'veronica.compaction.emergency',
+    'veronica.compaction.tokens_before',
+    'veronica.compaction.tokens_after',
+    'veronica.compaction.compacted_messages',
+    'veronica.compaction.pruned_tool_outputs',
+    'veronica.budget.requested_max_tokens',
+    'veronica.budget.effective_max_tokens',
+    'veronica.budget.estimated_prompt_tokens',
+    'veronica.budget.reserved_tokens',
+    'veronica.budget.grant_remaining_before_call',
+    'veronica.budget.clamped',
+    'veronica.budget.cap_constraints',
+    'veronica.tool_proj.raw_utf8_bytes',
+    'veronica.tool_proj.projected_utf8_bytes',
+    'veronica.tool_proj.result_ref_present',
+    'veronica.tool_proj.source_truncated',
+    'veronica.tool_proj.destructive_truncation',
+    'veronica.recovery.attempt',
+    'veronica.recovery.reason',
+    'veronica.routing.rules_evaluated',
+    'veronica.routing.rejected_count',
+    'veronica.routing.fallback_count',
+    'veronica.capability.tools_exposed_count',
+    'veronica.capability.sandbox_enabled',
+    'veronica.capability.planner_enabled',
+    'veronica.harvest.task_outcome',
+    'veronica.harvest.total_tokens',
+    'veronica.harvest.delivery_count',
+    'veronica.harvest.scan_rejected_count',
+    'veronica.guard.action',
+    'veronica.guard.reason',
+    'gen_ai.operation.name',
+    'gen_ai.provider.name',
+    'gen_ai.system',
+    'gen_ai.request.model',
+    'gen_ai.response.model',
+    'gen_ai.request.max_tokens',
+    'gen_ai.usage.input_tokens',
+    'gen_ai.usage.output_tokens',
+    'gen_ai.usage.total_tokens',
+    'gen_ai.response.finish_reasons',
+))
+
+# Keys strictly forbidden in ALL profiles (even dev_whitebox).
+ALWAYS_FORBIDDEN_KEY_SUBSTRINGS: Tuple[str, ...] = (
+    'reasoning_content',
+    'internal_reasoning',
+    'thinking_delta',
+    'reasoning_opaque',
+    'authorization',
+    'cookie',
+    'password',
+    'secret',
+    'api_key',
+    'private_key',
+    'csrf',
+)
+
+# Closed string enums for selected prod_zero_pii attributes.
+_PROD_CLOSED_ENUM_VALUES: Mapping[str, FrozenSet[str]] = {
+    'veronica.telemetry.maturity': frozenset(('application_internal_prototype',)),
+    'veronica.telemetry.profile': VALID_PROFILES,
+    'veronica.surface': VALID_SURFACES,
+    'veronica.provider_kind': VALID_PROVIDER_KINDS,
+    'veronica.wire_protocol': frozenset(('openai_chat', 'openai_responses', 'anthropic_messages', 'unknown')),
+    'veronica.finish_reason': frozenset(('stop', 'tool_calls', 'length', 'content_filter', 'cancelled', 'error', 'unknown')),
+    'veronica.compaction.tier': frozenset(('L1_micro', 'L2_structured', 'L3_emergency', 'manual', 'unknown')),
+    'veronica.compaction.mode': frozenset(('micro', 'llm', 'deterministic', 'unknown')),
+    'veronica.compaction.trigger': frozenset((
+        'automatic', 'overflow', 'overflow_recovery', 'pre_synthesis', 'manual', 'branch_checkpoint_splice', 'unknown',
+    )),
+    'veronica.recovery.reason': frozenset(('invalid_tool_calls', 'tool_args_too_large', 'output_truncated_length', 'unknown')),
+    'veronica.harvest.task_outcome': frozenset((
+        'completed', 'partial', 'needs_clarification', 'blocked', 'budget_exhausted', 'cancelled', 'failed', 'aborted', 'unknown',
+    )),
+    'veronica.guard.action': frozenset(('allow', 'warning', 'block', 'unknown')),
+    'gen_ai.operation.name': frozenset(('chat', 'execute_tool', 'invoke_agent', 'unknown')),
+    'gen_ai.provider.name': VALID_PROVIDER_KINDS,
+    'gen_ai.system': VALID_PROVIDER_KINDS,
+}
+
+_VALID_CAP_CONSTRAINTS: FrozenSet[str] = frozenset((
+    'model_compat', 'fallback_compat', 'context_window', 'grant_budget', 'hard_ceiling',
+))
+
+# Extra secret patterns layered on top of context_compaction.redact_sensitive_text.
+_MAX_RAW_REDACT_CHARS = 8192
+_PEM_RE = re.compile(r'-----BEGIN [A-Z0-9 ]+-----[\s\S]{0,4096}?-----END [A-Z0-9 ]+-----')
+_UNCLOSED_PEM_RE = re.compile(r'-----BEGIN [A-Z0-9 ]+-----')
+_JWT_RE = re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b')
+_AWS_KEY_RE = re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b')
+_GOOGLE_KEY_RE = re.compile(r'\bAIza[0-9A-Za-z_-]{20,}\b')
+_PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|xoxb|xoxp|glpat)-[A-Za-z0-9._-]{8,}\b')
+_AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
+_DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
+_QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
+_PROTECTED_REASONING_MARKER_RE = re.compile(
+    r'(?i)(?:reasoning_content|internal_reasoning|thinking_delta|reasoning_opaque)'
+)
+_SENSITIVE_STRUCTURED_KEY_RE = re.compile(
+    r'(?i)(?:^|[\s,{(\[;"\'])(?:'
+    r'[A-Za-z0-9._-]*?(?:password|passwd|secret|api[_-]?key|access[_-]?key|'
+    r'private[_-]?key|credential|authorization|cookie|bearer|'
+    r'access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|session[_-]?token)'
+    r'|token|pwd|apikey'
+    r')["\']?\s*[:=]'
+)
+_SENSITIVE_OBJECT_KEY_EXACT = frozenset((
+    'token', 'pwd', 'passwd', 'password', 'apikey', 'api_key', 'secret',
+    'authorization', 'cookie', 'set-cookie', 'credential', 'credentials',
+))
+_TOKEN_CHAR_RE = re.compile(r'[A-Za-z0-9+/=_-]')
+_TRAILING_PARTIAL_TOKEN_RE = re.compile(r'[A-Za-z0-9+/=_-]+\Z')
+_TRAILING_LONG_TOKEN_RE = re.compile(r'[A-Za-z0-9+/=_-]{12,}\Z')
+
+
+def _object_contains_sensitive_key(obj: Any, *, depth: int = 0) -> bool:
+    if depth > 16:
+        return True
+    if isinstance(obj, Mapping):
+        for k, v in obj.items():
+            ks = str(k).strip().lower()
+            if _is_always_forbidden_key(ks) or ks in _SENSITIVE_OBJECT_KEY_EXACT:
+                return True
+            if _object_contains_sensitive_key(v, depth=depth + 1):
+                return True
+    elif isinstance(obj, (list, tuple)):
+        for item in obj:
+            if _object_contains_sensitive_key(item, depth=depth + 1):
+                return True
+    return False
+
+
+_UNICODE_HEX_ESCAPE_RE = re.compile(r'\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')
+
+
+def _decode_unicode_hex_escapes(raw: str) -> str:
+    if '\\u' not in raw and '\\x' not in raw:
+        return raw
+    return _UNICODE_HEX_ESCAPE_RE.sub(
+        lambda m: chr(int(m.group(1) or m.group(2), 16)),
+        raw,
+    )
+
+
+def _has_structured_secret(raw: str) -> bool:
+    decoded = _decode_unicode_hex_escapes(raw)
+    if _SENSITIVE_STRUCTURED_KEY_RE.search(raw) or _SENSITIVE_STRUCTURED_KEY_RE.search(decoded):
+        return True
+    for candidate in (raw, decoded):
+        for open_ch, close_ch in (('{', '}'), ('[', ']')):
+            first = candidate.find(open_ch)
+            last = candidate.rfind(close_ch)
+            if first != -1 and last > first:
+                frag = candidate[first:last + 1]
+                parsed: Any = None
+                try:
+                    parsed = json.loads(frag)
+                except Exception:
+                    try:
+                        parsed = ast.literal_eval(frag)
+                    except Exception:
+                        parsed = None
+                if parsed is not None and _object_contains_sensitive_key(parsed):
+                    return True
+    return False
+
+
+def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool]:
+    """Bounded, fail-closed secret redaction and UTF-8 truncation for `dev_whitebox`.
+
+    Returns `(safe_text, dropped_uncertain)`.
+    - Fail-closed drops the entire field if `len(raw) > _MAX_RAW_REDACT_CHARS` (8192 chars),
+      ensuring no secret, PEM block, or reasoning marker straddling or past the scan limit can leak.
+    - Fail-closed drops the entire field if pre-clipping leaves an unclosed PEM block OR
+      if ANY protected reasoning marker (`reasoning_content`, `internal_reasoning`,
+      `thinking_delta`, `reasoning_opaque`) or structured credential key (`password`,
+      `api_key`, `secret`, `token`, `authorization`, `cookie`, etc.) appears anywhere in the text
+      (including inside prefixed strings or unicode/hex-escaped JSON/dict keys).
+    - When UTF-8 truncation slices across ANY token (even 1-11 chars before the cut point),
+      strips the ENTIRE partial trailing token (or drops the field if nothing safe remains).
+    """
+    if not isinstance(raw, str):
+        return '', True
+    if len(raw) > _MAX_RAW_REDACT_CHARS:
+        return '', True
+    eff_max = max(64, min(1024, int(max_bytes)))
+    decoded = _decode_unicode_hex_escapes(raw)
+    if (
+        _PROTECTED_REASONING_MARKER_RE.search(raw)
+        or _PROTECTED_REASONING_MARKER_RE.search(decoded)
+        or _has_structured_secret(raw)
+    ):
+        return '', True
+    text = redact_sensitive_text(raw)
+    text = _PEM_RE.sub('[REDACTED_PEM]', text)
+    # Fail-closed (P0-6): if an unclosed PEM header remains (e.g. END cut off by 8192 cap), drop entire field!
+    if _UNCLOSED_PEM_RE.search(text):
+        return '', True
+    text = _JWT_RE.sub('[REDACTED_JWT]', text)
+    text = _AWS_KEY_RE.sub('[REDACTED_AWS_KEY]', text)
+    text = _GOOGLE_KEY_RE.sub('[REDACTED_API_KEY]', text)
+    text = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', text)
+    text = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', text)
+    text = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', text)
+    text = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', text)
+    # Strip control characters except tab/newline
+    text = ''.join(ch for ch in text if ch in ('\n', '\t') or (ord(ch) >= 32 and ord(ch) != 127))
+
+    enc = text.encode('utf-8')
+    if len(enc) <= eff_max:
+        return text, False
+
+    budget = max(32, eff_max - 16)
+    prefix = enc[:budget].decode('utf-8', 'ignore')
+    # Determine the first character immediately following `prefix` in `text`.
+    next_char = text[len(prefix):len(prefix) + 1]
+    cut_mid_token = bool(prefix and next_char and _TOKEN_CHAR_RE.match(prefix[-1]) and _TOKEN_CHAR_RE.match(next_char))
+    if cut_mid_token or _TRAILING_LONG_TOKEN_RE.search(prefix):
+        stripped = _TRAILING_PARTIAL_TOKEN_RE.sub('', prefix).rstrip()
+        if not stripped:
+            return '', True
+        out = stripped + ' ...[truncated]'
+    else:
+        out = prefix.rstrip() + ' ...[truncated]'
+    if len(out.encode('utf-8')) > eff_max:
+        return '', True
+    return out, False
+
+
+@dataclass(frozen=True)
+class ExportAuthRequest:
+    """BP03R2 export authorization input binding exact source, tenant scope, classification, destination, and governance refs."""
+
+    source_id: str
+    source_cut: str
+    field_set_digest: str
+    purpose: str
+    classification_refs: Tuple[str, ...]
+    export_eligibility_ref: str
+    handling_decision_ref: str
+    operation_auth_ref: str
+    representation: str
+    profile: str
+    destination_id: str
+    policy_version: str
+    parent_allowed: bool
+    destination_is_local_or_private: bool = False
+    tenant_id: str = ''
+    tenant_bucket: str = ''
+
+    def estimated_bytes(self) -> int:
+        cls_bytes = sum(len(c.encode('utf-8')) + 8 for c in self.classification_refs)
+        return (
+            128
+            + cls_bytes
+            + len(self.source_id.encode('utf-8'))
+            + len(self.source_cut.encode('utf-8'))
+            + len(self.field_set_digest.encode('utf-8'))
+            + len(self.purpose.encode('utf-8'))
+            + len(self.representation.encode('utf-8'))
+            + len(self.profile.encode('utf-8'))
+            + len(self.policy_version.encode('utf-8'))
+            + len(self.export_eligibility_ref.encode('utf-8'))
+            + len(self.handling_decision_ref.encode('utf-8'))
+            + len(self.operation_auth_ref.encode('utf-8'))
+            + len(self.destination_id.encode('utf-8'))
+            + len(self.tenant_id.encode('utf-8'))
+            + len(self.tenant_bucket.encode('utf-8'))
+        )
+
+
+@dataclass(frozen=True)
+class ExportAuthDecision:
+    """Fail-closed export authorization outcome."""
+
+    allowed: bool
+    outcome: str  # 'eligible_and_allowed' | 'denied' | 'unresolved'
+    reason: str
+    policy_version: str
+    expires_at_monotonic: Optional[float] = None
+    bound_source_id: str = ''
+    bound_tenant_id: str = ''
+
+    def is_currently_valid(
+        self,
+        *,
+        expected_policy_version: str,
+        now_monotonic: Optional[float] = None,
+        expected_source_id: Optional[str] = None,
+        expected_tenant_id: Optional[str] = None,
+    ) -> bool:
+        if not self.allowed or self.outcome != 'eligible_and_allowed':
+            return False
+        if self.policy_version != expected_policy_version:
+            return False
+        if self.bound_source_id and expected_source_id is not None and self.bound_source_id != expected_source_id:
+            return False
+        if self.bound_tenant_id and expected_tenant_id is not None and self.bound_tenant_id != expected_tenant_id:
+            return False
+        if self.expires_at_monotonic is not None:
+            if (
+                isinstance(self.expires_at_monotonic, bool)
+                or not isinstance(self.expires_at_monotonic, (int, float))
+                or not math.isfinite(float(self.expires_at_monotonic))
+            ):
+                return False
+            now = time.monotonic() if now_monotonic is None else now_monotonic
+            if (
+                isinstance(now, bool)
+                or not isinstance(now, (int, float))
+                or not math.isfinite(float(now))
+                or float(now) >= float(self.expires_at_monotonic)
+            ):
+                return False
+        return True
+
+
+@runtime_checkable
+class TelemetryExportAuthorizer(Protocol):
+    """Port validating current BP03R2 export eligibility, handling, and final authorization."""
+
+    def authorize_export(self, request: ExportAuthRequest) -> ExportAuthDecision:
+        ...
+
+
+class DenyAllExportAuthorizer:
+    """Default fail-closed authorizer denying all external telemetry exports."""
+
+    def authorize_export(self, request: ExportAuthRequest) -> ExportAuthDecision:
+        return ExportAuthDecision(
+            allowed=False,
+            outcome='denied',
+            reason='denied_no_authorizer',
+            policy_version=request.policy_version,
+        )
+
+
+class PrototypeDeploymentExportAuthorizer:
+    """Explicit prototype-only authorizer restricted strictly to synthetic/local-dev scopes.
+
+    Invariant (unbypassable AND):
+    - `source_id` MUST start with a synthetic/prototype prefix (`proto:`, `dev:`, `test:`), AND
+    - `local_dev_prototype_opt_in` MUST be True, AND
+    - `destination_id` MUST be explicitly allowlisted, AND
+    - `export_eligibility_ref`, `handling_decision_ref`, `operation_auth_ref`, and
+      `classification_refs` MUST be non-empty and match expected policy bindings, AND
+    - `parent_allowed` MUST be True.
+    Production business data MUST NOT use this class and requires injecting a real BP03R2 authorizer.
+    """
+
+    prototype_only: bool = True
+
+    def __init__(
+        self,
+        *,
+        allowed_destination_ids: Sequence[str],
+        policy_version: str = 'v1',
+        local_dev_prototype_opt_in: bool = False,
+        allow_dev_whitebox: bool = False,
+        allowed_source_prefixes: Sequence[str] = SYNTHETIC_PROTOTYPE_SOURCE_PREFIXES,
+        allowed_eligibility_refs: Sequence[str] = tuple(DEFAULT_PROTOTYPE_ELIGIBILITY_REFS),
+        allowed_handling_refs: Sequence[str] = tuple(DEFAULT_PROTOTYPE_HANDLING_REFS),
+        allowed_operation_auth_refs: Sequence[str] = tuple(DEFAULT_PROTOTYPE_OP_AUTH_REFS),
+        ttl_seconds: Optional[float] = None,
+    ) -> None:
+        self._allowed_destinations = frozenset(d.strip() for d in allowed_destination_ids if str(d).strip())
+        self._policy_version = str(policy_version).strip() or 'v1'
+        self._opt_in = bool(local_dev_prototype_opt_in)
+        self._allow_dev_whitebox = bool(allow_dev_whitebox)
+        self._allowed_prefixes = tuple(
+            p for p in allowed_source_prefixes if p in SYNTHETIC_PROTOTYPE_SOURCE_PREFIXES
+        )
+        self._allowed_elig_refs = frozenset(r.strip() for r in allowed_eligibility_refs if str(r).strip())
+        self._allowed_hand_refs = frozenset(r.strip() for r in allowed_handling_refs if str(r).strip())
+        self._allowed_op_refs = frozenset(r.strip() for r in allowed_operation_auth_refs if str(r).strip())
+        if ttl_seconds is not None:
+            if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, (int, float)):
+                raise ValueError('telemetry-auth-invalid-ttl')
+            ttl_f = float(ttl_seconds)
+            if not math.isfinite(ttl_f) or ttl_f <= 0.0:
+                raise ValueError('telemetry-auth-invalid-ttl')
+            self._expires_at: Optional[float] = time.monotonic() + ttl_f
+        else:
+            self._expires_at = None
+        self._revoked = False
+        self._epoch = 0
+
+    def revocation_version(self) -> int:
+        """Monotonic version bumped on revocation so mixed-batch checks detect mid-loop revocations (P0-3)."""
+        return self._epoch
+
+    def revoke(self) -> None:
+        """Immediately revoke all subsequent and queued-batch exports."""
+        self._revoked = True
+        self._epoch += 1
+
+    def authorize_export(self, request: ExportAuthRequest) -> ExportAuthDecision:
+        if self._revoked:
+            return ExportAuthDecision(False, 'denied', 'denied_revoked', self._policy_version)
+        if not self._opt_in:
+            return ExportAuthDecision(False, 'denied', 'denied_prototype_opt_in_required', self._policy_version)
+        if not request.parent_allowed:
+            return ExportAuthDecision(False, 'denied', 'denied_parent_restricted', self._policy_version)
+        # P0-1: Prototype authorizer NEVER permits public internet destinations.
+        if not request.destination_is_local_or_private:
+            return ExportAuthDecision(False, 'denied', 'denied_prototype_public_destination_forbidden', self._policy_version)
+        if request.purpose not in VALID_EXPORT_PURPOSES:
+            return ExportAuthDecision(False, 'denied', 'denied_invalid_purpose', self._policy_version)
+        if request.representation not in VALID_REPRESENTATIONS:
+            return ExportAuthDecision(False, 'denied', 'denied_invalid_representation', self._policy_version)
+        if request.policy_version != self._policy_version:
+            return ExportAuthDecision(False, 'denied', 'denied_policy_version_mismatch', self._policy_version)
+        if request.destination_id not in self._allowed_destinations:
+            return ExportAuthDecision(False, 'denied', 'denied_destination_mismatch', self._policy_version)
+        # P0-2: Governance refs must match explicitly registered prototype decision refs.
+        expected_cls = ('zero_pii_telemetry',) if request.profile == 'prod_zero_pii' else ('redacted_dev_diagnostic',)
+        if not (
+            request.export_eligibility_ref in self._allowed_elig_refs
+            and request.handling_decision_ref in self._allowed_hand_refs
+            and request.operation_auth_ref in self._allowed_op_refs
+            and request.source_cut.strip()
+            and request.field_set_digest.strip()
+            and request.classification_refs == expected_cls
+        ):
+            return ExportAuthDecision(False, 'unresolved', 'denied_missing_or_unregistered_governance_binding', self._policy_version)
+        # Unbypassable synthetic/prototype scope requirement (AND, never bypassed by opt-in).
+        if not self._allowed_prefixes or not any(request.source_id.startswith(p) for p in self._allowed_prefixes):
+            return ExportAuthDecision(False, 'denied', 'denied_non_synthetic_prototype_source', self._policy_version)
+        if request.profile == 'dev_whitebox' and not self._allow_dev_whitebox:
+            return ExportAuthDecision(False, 'denied', 'denied_dev_whitebox_not_permitted', self._policy_version)
+        if self._expires_at is not None and time.monotonic() >= self._expires_at:
+            return ExportAuthDecision(False, 'denied', 'denied_expired', self._policy_version, self._expires_at)
+        return ExportAuthDecision(
+            allowed=True,
+            outcome='eligible_and_allowed',
+            reason='approved_prototype_synthetic_policy',
+            policy_version=self._policy_version,
+            expires_at_monotonic=self._expires_at,
+            bound_source_id=request.source_id,
+            bound_tenant_id=request.tenant_id,
+        )
+
+
+def _is_always_forbidden_key(key: str) -> bool:
+    low = key.lower()
+    return any(sub in low for sub in ALWAYS_FORBIDDEN_KEY_SUBSTRINGS)
+
+
+def _project_prod_attr(
+    key: str,
+    val: Any,
+    *,
+    known_safe_models: FrozenSet[str],
+    known_safe_offerings: FrozenSet[str],
+    known_safe_providers: FrozenSet[str],
+) -> Optional[AttrValue]:
+    if key not in PROD_ZERO_PII_ALLOWED_ATTR_KEYS or _is_always_forbidden_key(key):
+        return None
+    if key in ('gen_ai.request.model', 'gen_ai.response.model'):
+        s = str(val).strip()
+        return s if (s and s in known_safe_models) else 'unregistered_model'
+    if key == 'veronica.offering_id':
+        s = str(val).strip()
+        return s if (s and s in known_safe_offerings) else 'unregistered_offering'
+    if key == 'veronica.provider_id':
+        s = str(val).strip()
+        return s if (s and s in known_safe_providers) else 'unregistered_provider'
+    if key == 'veronica.tool_name':
+        s = str(val).strip()
+        return s if s in BUILTIN_TOOL_NAMES else 'custom_tool'
+    if key == 'veronica.anomaly_code':
+        ac = sanitize_anomaly_code(str(val))
+        return ac if ac else None
+    if key == 'veronica.code_anchor':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY.values() else None
+    if key == 'veronica.stage':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY else 'internal'
+    if key == 'veronica.guard.reason':
+        return sanitize_error_code(str(val))
+    if key == 'veronica.budget.cap_constraints':
+        if isinstance(val, (list, tuple)):
+            return tuple(str(x) for x in val if str(x) in _VALID_CAP_CONSTRAINTS)
+        return None
+    if key == 'gen_ai.response.finish_reasons':
+        allowed_fr = _PROD_CLOSED_ENUM_VALUES['veronica.finish_reason']
+        if isinstance(val, (list, tuple)):
+            return tuple(str(x) if str(x) in allowed_fr else 'unknown' for x in val[:4])
+        return None
+    if key in _PROD_CLOSED_ENUM_VALUES:
+        s = str(val).strip()
+        return s if s in _PROD_CLOSED_ENUM_VALUES[key] else 'unknown'
+    # Remaining allowed keys are strictly bool / int / float numeric telemetry.
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return freeze_attr_value(val)
+    return None
+
+
+def _is_allowed_dev_attr_key(key: str) -> bool:
+    """Restrict dev_whitebox attribute keys strictly to closed safe schema keys (no open suffixes, P0-6)."""
+    if not _SAFE_DEV_KEY_RE.match(key) or _is_always_forbidden_key(key):
+        return False
+    return key in PROD_ZERO_PII_ALLOWED_ATTR_KEYS or key in _DEV_ALLOWED_EXTRA_KEYS
+
+
+def _project_dev_attr(key: str, val: Any, *, max_attr_bytes: int) -> Optional[AttrValue]:
+    if not _is_allowed_dev_attr_key(key):
+        return None
+    eff_max = max(64, min(1024, int(max_attr_bytes)))
+    if key == 'veronica.anomaly_code':
+        ac = sanitize_anomaly_code(str(val))
+        return ac if ac else None
+    if isinstance(val, str):
+        safe, dropped = redact_and_bound_text(val, max_bytes=eff_max)
+        if dropped:
+            return None
+        return safe
+    if isinstance(val, (list, tuple)):
+        out = []
+        for item in val[:16]:
+            if isinstance(item, str):
+                safe, dropped = redact_and_bound_text(item, max_bytes=min(256, eff_max))
+                if not dropped:
+                    out.append(safe)
+            else:
+                f = freeze_attr_value(item)
+                if f is not None and not isinstance(f, tuple):
+                    out.append(f)
+        return tuple(out)
+    return freeze_attr_value(val)
+
+
+def project_span(
+    *,
+    trace_id: str,
+    span_id: str,
+    parent_span_id: str,
+    name: str,
+    stage: str,
+    kind: str,
+    observation_type: str,
+    start_time_unix_nano: int,
+    end_time_unix_nano: int,
+    status_code: str,
+    level: str,
+    status_message: str,
+    anomaly_code: str,
+    code_anchor: str,
+    profile: str,
+    is_root: bool,
+    tenant_bucket: str,
+    source_id: str,
+    source_cut: str,
+    raw_attrs: Optional[Mapping[str, Any]] = None,
+    raw_events: Sequence[Tuple[str, int, Mapping[str, Any]]] = (),
+    raw_links: Sequence[SpanLink] = (),
+    known_safe_models: FrozenSet[str] = frozenset(),
+    known_safe_offerings: FrozenSet[str] = frozenset(),
+    known_safe_providers: FrozenSet[str] = frozenset(),
+    max_attr_bytes: int = 1024,
+    max_attributes_per_span: int = 48,
+    max_events_per_span: int = 16,
+    max_links_per_span: int = 8,
+) -> TelemetrySpan:
+    """Create a deep-immutable, profile-projected `TelemetrySpan` safe for queueing & export."""
+    eff_profile = profile if profile in VALID_PROFILES else 'prod_zero_pii'
+    eff_name = name if name in VALID_SPAN_NAMES else 'veronica.internal.event'
+    eff_kind = kind if kind in VALID_SPAN_KINDS else 'internal'
+    eff_obs = observation_type if observation_type in VALID_OBS_TYPES else 'span'
+    eff_status = status_code if status_code in VALID_STATUS_CODES else 'unset'
+    eff_level = level if level in VALID_LEVELS else 'DEFAULT'
+    eff_end = max(int(start_time_unix_nano), int(end_time_unix_nano))
+    eff_anom = sanitize_anomaly_code(anomaly_code)
+
+    if eff_profile == 'prod_zero_pii':
+        eff_msg = sanitize_error_code(status_message) if status_message else ''
+    else:
+        eff_msg, dropped_msg = redact_and_bound_text(status_message or '', max_bytes=min(256, max_attr_bytes))
+        if dropped_msg:
+            eff_msg = sanitize_error_code(status_message)
+
+    projected: Dict[str, AttrValue] = {
+        'veronica.telemetry.non_authoritative': True,
+        'veronica.telemetry.maturity': 'application_internal_prototype',
+        'veronica.telemetry.profile': eff_profile,
+    }
+    if raw_attrs:
+        for k in sorted(raw_attrs.keys()):
+            if len(projected) >= max_attributes_per_span:
+                break
+            ks = str(k).strip()
+            if not ks or ks in projected:
+                continue
+            if eff_profile == 'prod_zero_pii':
+                pv = _project_prod_attr(
+                    ks,
+                    raw_attrs[k],
+                    known_safe_models=known_safe_models,
+                    known_safe_offerings=known_safe_offerings,
+                    known_safe_providers=known_safe_providers,
+                )
+            else:
+                pv = _project_dev_attr(ks, raw_attrs[k], max_attr_bytes=max_attr_bytes)
+            if pv is not None:
+                projected[ks] = pv
+
+    # Events: closed safe names in prod_zero_pii; projected attributes in both profiles.
+    events_out: List[SpanEvent] = []
+    for ev_name, ev_ts, ev_attrs in tuple(raw_events)[:max_events_per_span]:
+        clean_ev_name = ev_name if ev_name in VALID_SPAN_NAMES else 'veronica.internal.event'
+        ev_map: Dict[str, AttrValue] = {}
+        if ev_attrs:
+            for ek in sorted(ev_attrs.keys()):
+                if len(ev_map) >= 12:
+                    break
+                eks = str(ek).strip()
+                if not eks:
+                    continue
+                if eff_profile == 'prod_zero_pii':
+                    ev_val = _project_prod_attr(
+                        eks,
+                        ev_attrs[ek],
+                        known_safe_models=known_safe_models,
+                        known_safe_offerings=known_safe_offerings,
+                        known_safe_providers=known_safe_providers,
+                    )
+                else:
+                    ev_val = _project_dev_attr(eks, ev_attrs[ek], max_attr_bytes=min(256, max_attr_bytes))
+                if ev_val is not None:
+                    ev_map[eks] = ev_val
+        events_out.append(SpanEvent(
+            name=clean_ev_name,
+            time_unix_nano=max(int(start_time_unix_nano), int(ev_ts)),
+            attributes=freeze_attrs(ev_map, max_attrs=12),
+        ))
+
+    # Links: strip arbitrary attributes in prod_zero_pii; sanitize in dev_whitebox.
+    links_out: List[SpanLink] = []
+    for lk in tuple(raw_links)[:max_links_per_span]:
+        lk_attrs: Dict[str, AttrValue] = {}
+        for lk_k, lk_v in lk.attributes:
+            if eff_profile == 'prod_zero_pii':
+                pv = _project_prod_attr(
+                    lk_k,
+                    lk_v,
+                    known_safe_models=known_safe_models,
+                    known_safe_offerings=known_safe_offerings,
+                    known_safe_providers=known_safe_providers,
+                )
+            else:
+                pv = _project_dev_attr(lk_k, lk_v, max_attr_bytes=min(256, max_attr_bytes))
+            if pv is not None:
+                lk_attrs[lk_k] = pv
+        links_out.append(SpanLink(
+            trace_id=lk.trace_id,
+            span_id=lk.span_id,
+            attributes=freeze_attrs(lk_attrs, max_attrs=8),
+        ))
+
+    from veronica.telemetry.model import ANCHOR_REGISTRY, is_valid_span_id
+
+    eff_stage = stage if stage in ANCHOR_REGISTRY else 'internal'
+    eff_anchor = code_anchor if code_anchor in ANCHOR_REGISTRY.values() else ''
+    return TelemetrySpan(
+        trace_id=trace_id,
+        span_id=span_id,
+        parent_span_id=parent_span_id,
+        name=eff_name,
+        stage=eff_stage,
+        kind=eff_kind,
+        observation_type=eff_obs,
+        start_time_unix_nano=int(start_time_unix_nano),
+        end_time_unix_nano=eff_end,
+        status_code=eff_status,
+        level=eff_level,
+        status_message=eff_msg,
+        anomaly_code=eff_anom,
+        code_anchor=eff_anchor,
+        profile=eff_profile,
+        is_root=is_root,
+        tenant_bucket=tenant_bucket[:64],
+        source_id=source_id,
+        source_cut=source_cut,
+        attributes=freeze_attrs(projected, max_attrs=max_attributes_per_span),
+        events=tuple(events_out),
+        links=tuple(links_out),
+    )
+
+
+def _span_wire_structure(span: TelemetrySpan) -> Tuple[
+    bool,
+    List[Tuple[str, Tuple[str, ...]]],
+    List[Tuple[str, ...]],
+]:
+    from veronica.telemetry.model import is_valid_span_id, is_valid_trace_id
+
+    has_parent = bool(not span.is_root and span.parent_span_id and is_valid_span_id(span.parent_span_id))
+    ev_schema = [(e.name, tuple(k for k, _ in e.attributes)) for e in span.events]
+    lk_schema = [
+        tuple(k for k, _ in lk.attributes)
+        for lk in span.links
+        if is_valid_trace_id(lk.trace_id) and is_valid_span_id(lk.span_id)
+    ]
+    return has_parent, ev_schema, lk_schema
+
+
+def build_export_auth_request_for_span(
+    span: TelemetrySpan,
+    *,
+    destination_id: str,
+    policy_version: str,
+    export_eligibility_ref: str,
+    handling_decision_ref: str,
+    operation_auth_ref: str,
+    parent_allowed: bool,
+    destination_is_local_or_private: bool = False,
+    tenant_id: str = '',
+    extra_attr_keys: Sequence[str] = (),
+    resource_attr_keys: Sequence[str] = (),
+) -> ExportAuthRequest:
+    cls_ref = 'zero_pii_telemetry' if span.profile == 'prod_zero_pii' else 'redacted_dev_diagnostic'
+    has_parent, ev_schema, lk_schema = _span_wire_structure(span)
+    digest = compute_field_set_digest(
+        span_name=span.name,
+        profile=span.profile,
+        attr_keys=[k for k, _ in span.attributes],
+        event_schema=ev_schema,
+        link_schema=lk_schema,
+        has_parent_span_id=has_parent,
+        has_status_message=bool(span.status_message),
+        extra_attr_keys=extra_attr_keys,
+        resource_attr_keys=resource_attr_keys,
+    )
+    return ExportAuthRequest(
+        source_id=span.source_id,
+        source_cut=span.source_cut,
+        field_set_digest=digest,
+        purpose='observability_trace_export',
+        classification_refs=(cls_ref,),
+        export_eligibility_ref=export_eligibility_ref,
+        handling_decision_ref=handling_decision_ref,
+        operation_auth_ref=operation_auth_ref,
+        representation='otlp_trace_json_v1',
+        profile=span.profile,
+        destination_id=destination_id,
+        policy_version=policy_version,
+        parent_allowed=parent_allowed,
+        destination_is_local_or_private=bool(destination_is_local_or_private),
+        tenant_id=str(tenant_id or ''),
+        tenant_bucket=span.tenant_bucket,
+    )
+
+
+def verify_and_rebind_auth_request(
+    span: TelemetrySpan,
+    incoming: ExportAuthRequest,
+    *,
+    expected_destination_id: str,
+    expected_profile: Optional[str] = None,
+    expected_policy_version: str,
+    destination_is_local_or_private: bool,
+    extra_attr_keys: Sequence[str] = (),
+    resource_attr_keys: Sequence[str] = (),
+) -> Optional[ExportAuthRequest]:
+    """Fail-closed sink-side binding check tying `ExportAuthRequest` strictly to `span` & exact wire schema (P0-2)."""
+    if not isinstance(incoming, ExportAuthRequest):
+        return None
+    if incoming.source_id != span.source_id or incoming.source_cut != span.source_cut:
+        return None
+    if incoming.tenant_bucket and incoming.tenant_bucket != span.tenant_bucket:
+        return None
+    if incoming.destination_id != expected_destination_id:
+        return None
+    if incoming.policy_version != expected_policy_version:
+        return None
+    if incoming.profile != span.profile:
+        return None
+    if expected_profile is not None and span.profile != expected_profile:
+        return None
+    expected_cls = ('zero_pii_telemetry',) if span.profile == 'prod_zero_pii' else ('redacted_dev_diagnostic',)
+    if incoming.classification_refs != expected_cls:
+        return None
+    has_parent, ev_schema, lk_schema = _span_wire_structure(span)
+    base_digest = compute_field_set_digest(
+        span_name=span.name,
+        profile=span.profile,
+        attr_keys=[k for k, _ in span.attributes],
+        event_schema=ev_schema,
+        link_schema=lk_schema,
+        has_parent_span_id=has_parent,
+        has_status_message=bool(span.status_message),
+    )
+    full_digest = compute_field_set_digest(
+        span_name=span.name,
+        profile=span.profile,
+        attr_keys=[k for k, _ in span.attributes],
+        event_schema=ev_schema,
+        link_schema=lk_schema,
+        has_parent_span_id=has_parent,
+        has_status_message=bool(span.status_message),
+        extra_attr_keys=extra_attr_keys,
+        resource_attr_keys=resource_attr_keys,
+    )
+    if incoming.field_set_digest not in (base_digest, full_digest):
+        return None
+    return ExportAuthRequest(
+        source_id=span.source_id,
+        source_cut=span.source_cut,
+        field_set_digest=full_digest,
+        purpose=incoming.purpose,
+        classification_refs=expected_cls,
+        export_eligibility_ref=incoming.export_eligibility_ref,
+        handling_decision_ref=incoming.handling_decision_ref,
+        operation_auth_ref=incoming.operation_auth_ref,
+        representation=incoming.representation,
+        profile=span.profile,
+        destination_id=expected_destination_id,
+        policy_version=expected_policy_version,
+        parent_allowed=incoming.parent_allowed,
+        destination_is_local_or_private=bool(destination_is_local_or_private),
+        tenant_id=incoming.tenant_id,
+        tenant_bucket=span.tenant_bucket,
+    )

@@ -167,6 +167,8 @@ class AgentStreamOrchestratorMixin:
                 cancel_check=_is_cancelled,
                 defer_dispatch=True,
             )
+            from veronica.agent_turn_fencing import _record_budget_fence_telemetry
+            _record_budget_fence_telemetry(ctx)
             request = ctx['request']
         except BaseException as exc:
             try:
@@ -977,6 +979,12 @@ class AgentStreamOrchestratorMixin:
                                 else:
                                     history.append(LlmMessage(role='user', content=recovery_note))
                                 last_prompt_tokens = None
+                                _emit_observer(event_observer, {
+                                    'kind': 'llm.tool_call_recovery',
+                                    'step': step_idx,
+                                    'recovery_attempt': invalid_tc_recoveries,
+                                    'reason': 'tool_args_too_large' if is_tool_args_too_large else 'invalid_tool_calls',
+                                })
                                 yield AgentEvent(
                                     event_type='tool_call_recovered',
                                     turn_id=tev.turn_id,
@@ -1049,6 +1057,12 @@ class AgentStreamOrchestratorMixin:
                     else:
                         history.append(LlmMessage(role='user', content=recovery_note))
                     last_prompt_tokens = None
+                    _emit_observer(event_observer, {
+                        'kind': 'llm.tool_call_recovery',
+                        'step': step_idx,
+                        'recovery_attempt': length_recoveries,
+                        'reason': 'output_truncated_length',
+                    })
                     yield AgentEvent(
                         event_type='tool_call_recovered',
                         turn_id=step_turn_res.get('turn_id', ''),

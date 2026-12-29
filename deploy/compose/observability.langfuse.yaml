@@ -1,0 +1,194 @@
+# Optional self-hosted Langfuse v3 observability overlay for `deploy/compose/multitenant.yaml`.
+#
+# Honesty & security boundary:
+# - Local / staging prototype observability overlay only (`application_internal_prototype`).
+# - Telemetry export is non-authoritative and NEVER substitutes for BP01/BP02/BP03 governance
+#   audit snapshots, usage settlement, or BP03R2 erasure proofs.
+# - Backend data stores (Postgres, ClickHouse, Redis, MinIO) stay isolated on an internal Docker
+#   network with ZERO host-published ports. Only Langfuse Web binds to 127.0.0.1.
+# - Zero hardcoded secrets: set all required secrets in `.env` or shell environment before startup.
+#
+# Usage:
+#   docker compose -f deploy/compose/multitenant.yaml \
+#                  -f deploy/compose/observability.langfuse.yaml up -d --build
+
+services:
+  multitenant:
+    networks:
+      - default
+      - langfuse_egress
+    environment:
+      VERONICA_OTLP_EXPORT_ENABLED: ${VERONICA_OTLP_EXPORT_ENABLED:-false}
+      VERONICA_OTLP_ENDPOINT: http://langfuse-web:3000/api/public/otel/v1/traces
+      VERONICA_OTLP_PROJECTION: langfuse_v3
+      VERONICA_OTLP_PROFILE: ${VERONICA_OTLP_PROFILE:-prod_zero_pii}
+      VERONICA_OTLP_DESTINATION_ID: langfuse_local_compose
+      VERONICA_OTLP_POLICY_VERSION: ${VERONICA_OTLP_POLICY_VERSION:-v1}
+      VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP: "true"
+      VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS: ${VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS:-172.30.240.0/24}
+      VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN: ${VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN:-false}
+      VERONICA_LANGFUSE_PUBLIC_KEY: ${VERONICA_LANGFUSE_PUBLIC_KEY:-}
+      VERONICA_LANGFUSE_SECRET_KEY: ${VERONICA_LANGFUSE_SECRET_KEY:-}
+      VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-}
+
+  langfuse-web:
+    image: docker.io/langfuse/langfuse:3.227.3
+    restart: on-failure:5
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LANGFUSE_PORT:-3000}:3000"
+    networks:
+      - langfuse_egress
+      - langfuse_internal
+    environment:
+      HOSTNAME: "0.0.0.0"
+      NEXTAUTH_URL: http://127.0.0.1:${LANGFUSE_PORT:-3000}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?set LANGFUSE_NEXTAUTH_SECRET}
+      SALT: ${LANGFUSE_SALT:?set LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?set LANGFUSE_ENCRYPTION_KEY (64 hex chars)}
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_POSTGRES_PASSWORD:?set LANGFUSE_POSTGRES_PASSWORD}@langfuse-postgres:5432/langfuse
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?set LANGFUSE_CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?set LANGFUSE_REDIS_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:?set LANGFUSE_MINIO_ROOT_USER}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:?set LANGFUSE_MINIO_ROOT_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      TELEMETRY_ENABLED: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  langfuse-worker:
+    image: docker.io/langfuse/langfuse-worker:3.227.3
+    restart: on-failure:5
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio:
+        condition: service_healthy
+    networks:
+      - langfuse_internal
+    environment:
+      SALT: ${LANGFUSE_SALT:?set LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?set LANGFUSE_ENCRYPTION_KEY (64 hex chars)}
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_POSTGRES_PASSWORD:?set LANGFUSE_POSTGRES_PASSWORD}@langfuse-postgres:5432/langfuse
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?set LANGFUSE_CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?set LANGFUSE_REDIS_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:?set LANGFUSE_MINIO_ROOT_USER}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:?set LANGFUSE_MINIO_ROOT_PASSWORD}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      TELEMETRY_ENABLED: "false"
+
+  langfuse-postgres:
+    image: docker.io/library/postgres:17-alpine
+    restart: on-failure:5
+    networks:
+      - langfuse_internal
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:?set LANGFUSE_POSTGRES_PASSWORD}
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  langfuse-clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:24.12-alpine
+    restart: on-failure:5
+    networks:
+      - langfuse_internal
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?set LANGFUSE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - langfuse_clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  langfuse-redis:
+    image: docker.io/library/redis:7.4-alpine
+    restart: on-failure:5
+    networks:
+      - langfuse_internal
+    environment:
+      REDISCLI_AUTH: ${LANGFUSE_REDIS_PASSWORD:?set LANGFUSE_REDIS_PASSWORD}
+    command:
+      - --requirepass
+      - ${LANGFUSE_REDIS_PASSWORD:?set LANGFUSE_REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  langfuse-minio:
+    # Follows upstream Langfuse compose (Chainguard free tier publishes `:latest`).
+    image: cgr.dev/chainguard/minio:latest
+    restart: on-failure:5
+    networks:
+      - langfuse_internal
+    entrypoint: sh
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: ${LANGFUSE_MINIO_ROOT_USER:?set LANGFUSE_MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_ROOT_PASSWORD:?set LANGFUSE_MINIO_ROOT_PASSWORD}
+    volumes:
+      - langfuse_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  langfuse_internal:
+    internal: true
+  langfuse_egress:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${LANGFUSE_EGRESS_SUBNET:-172.30.240.0/24}
+
+volumes:
+  langfuse_postgres_data:
+  langfuse_clickhouse_data:
+  langfuse_minio_data:

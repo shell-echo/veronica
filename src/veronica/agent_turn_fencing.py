@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 import uuid
 
 from veronica import (
@@ -237,6 +237,50 @@ def _emit_observer(observer: Optional[Callable[[Dict[str, Any]], None]], event: 
         return
     try:
         observer(event)
+    except Exception:
+        pass
+
+
+def _record_budget_fence_telemetry(ctx: Mapping[str, Any]) -> None:
+    """Record lock-free `veronica.budget.fence` telemetry span outside governance locks."""
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        pipeline = current_telemetry_pipeline()
+        handle = current_trace_handle()
+        if pipeline is None or not pipeline.enabled or handle is None or not handle.sampled:
+            return
+        bt = ctx.get('budget_telemetry')
+        if not isinstance(bt, Mapping):
+            return
+        req_max = int(bt.get('requested_max_tokens') or 0)
+        eff_max = int(bt.get('effective_output_tokens_after_fencing') or 0)
+        raw_c = bt.get('cap_constraints') or ()
+        constraints = tuple(str(x) for x in raw_c) if isinstance(raw_c, (list, tuple)) else ()
+        clamped = bool(req_max > 0 and eff_max < req_max)
+        runtime_tightened = clamped and any(c in ('context_window', 'grant_budget') for c in constraints)
+        now_ns = handle.now_unix_nano()
+        pipeline.record_span(
+            handle,
+            name='veronica.budget.fence',
+            stage='budget.fence',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='ok',
+            level='WARNING' if runtime_tightened else 'DEFAULT',
+            status_message='budget_clamped' if runtime_tightened else '',
+            anomaly_code='MAX_TOKENS_SILENTLY_CLAMPED' if runtime_tightened else '',
+            anchor_key='budget.fence',
+            attrs={
+                'veronica.budget.requested_max_tokens': req_max,
+                'veronica.budget.effective_max_tokens': eff_max,
+                'veronica.budget.estimated_prompt_tokens': int(bt.get('estimated_prompt_tokens') or 0),
+                'veronica.budget.reserved_tokens': int(bt.get('reserved_tokens') or 0),
+                'veronica.budget.grant_remaining_before_call': int(bt.get('grant_remaining_before_call') or 0),
+                'veronica.budget.clamped': clamped,
+                'veronica.budget.cap_constraints': constraints,
+            },
+        )
     except Exception:
         pass
 
@@ -862,21 +906,47 @@ class AgentTurnFencingMixin:
                     raise ValueError('agent-invalid-prompt-token-estimate')
                 est_prompt_tokens = max(est_prompt_tokens, custom_est)
             # Explicit single-turn requests retain strict reservation semantics.
-            cap = min(request.max_tokens, compat.max_output_tokens, 32768)
+            requested_max_tokens = int(request.max_tokens)
+            cap_constraints: List[str] = []
+            cap = requested_max_tokens
+            if compat.max_output_tokens < cap:
+                cap = compat.max_output_tokens
+                cap_constraints.append('model_compat')
+            if 32768 < cap:
+                cap = 32768
+                cap_constraints.append('hard_ceiling')
             targets = getattr(self._provider, 'pinned_targets', lambda: ())()
             for target in targets:
-                cap = min(cap, self.resolve_compat(target.model_id).max_output_tokens)
+                t_max = self.resolve_compat(target.model_id).max_output_tokens
+                if t_max < cap:
+                    cap = t_max
+                    if 'fallback_compat' not in cap_constraints:
+                        cap_constraints.append('fallback_compat')
                 if output_window is not None:
                     output_window = min(output_window, resolve_model_context_window(
                         target.model_id, target.context_window))
             if output_window is not None:
-                cap = min(cap, output_window - est_prompt_tokens,
-                          budget_limit - used_before - reserved_before - est_prompt_tokens)
+                ctx_cap = output_window - est_prompt_tokens
+                bud_cap = budget_limit - used_before - reserved_before - est_prompt_tokens
+                if ctx_cap < cap:
+                    cap = ctx_cap
+                    cap_constraints.append('context_window')
+                if bud_cap < cap:
+                    cap = bud_cap
+                    cap_constraints.append('grant_budget')
                 if cap < 1:
                     raise PermissionError('agent-budget-exceeded' if budget_limit - used_before
                                           - reserved_before <= est_prompt_tokens else 'context_length_exceeded')
             request = replace(request, max_tokens=cap)
             reserve_amount = est_prompt_tokens + request.max_tokens
+            budget_telemetry = {
+                'requested_max_tokens': requested_max_tokens,
+                'effective_output_tokens_after_fencing': int(cap),
+                'estimated_prompt_tokens': int(est_prompt_tokens),
+                'reserved_tokens': int(reserve_amount),
+                'grant_remaining_before_call': max(0, int(budget_limit - used_before - reserved_before)),
+                'cap_constraints': tuple(cap_constraints),
+            }
             if used_before + reserved_before + reserve_amount > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
 
@@ -1016,6 +1086,7 @@ class AgentTurnFencingMixin:
             'request': request,
             'used_before': used_before,
             'reserve_amount': reserve_amount,
+            'budget_telemetry': budget_telemetry,
         }
 
     def _authorize_deferred_dispatch(self, ctx: dict) -> None:
@@ -1396,6 +1467,7 @@ class AgentTurnFencingMixin:
             request=request,
             output_window=output_window,
         )
+        _record_budget_fence_telemetry(ctx)
         request = ctx['request']
 
         hb: Optional[_LeaseHeartbeat] = None

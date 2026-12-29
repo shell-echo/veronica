@@ -20,7 +20,8 @@ import re
 import socket
 import ssl
 import threading
-from typing import Any, Callable, Dict, Iterable, Iterator, Mapping, Optional, Sequence, Tuple
+import time
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 
 
@@ -239,14 +240,37 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self._sni_host = host
         self._connect_timeout = float(connect_timeout)
         self._read_timeout = float(read_timeout)
+        self._raw_sock: Optional[socket.socket] = None
+        self._aborted: bool = False
 
     def connect(self) -> None:
+        if self._aborted:
+            raise TimeoutError('egress-connection-aborted')
         raw_sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
+        self._raw_sock = raw_sock
+        self.sock = raw_sock
         try:
-            self.sock = self._context.wrap_socket(raw_sock, server_hostname=self._sni_host)
-            self.sock.settimeout(self._read_timeout)
+            wrapped = self._context.wrap_socket(
+                raw_sock,
+                server_hostname=self._sni_host,
+                do_handshake_on_connect=False,
+            )
+            self._raw_sock = wrapped
+            self.sock = wrapped
+            if self._aborted:
+                raise TimeoutError('egress-connection-aborted')
+            wrapped.settimeout(self._connect_timeout)
+            wrapped.do_handshake()
+            wrapped.settimeout(self._read_timeout)
         except Exception:
-            raw_sock.close()
+            for s in (self.sock, raw_sock):
+                if s is not None:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+            self._raw_sock = None
+            self.sock = None
             raise
 
 
@@ -266,9 +290,20 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
         self._pinned_ip = pinned_ip
         self._connect_timeout = float(connect_timeout)
         self._read_timeout = float(read_timeout)
+        self._raw_sock: Optional[socket.socket] = None
+        self._aborted: bool = False
 
     def connect(self) -> None:
-        self.sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
+        if self._aborted:
+            raise TimeoutError('egress-connection-aborted')
+        raw_sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
+        self._raw_sock = raw_sock
+        self.sock = raw_sock
+        if self._aborted:
+            raw_sock.close()
+            self._raw_sock = None
+            self.sock = None
+            raise TimeoutError('egress-connection-aborted')
         self.sock.settimeout(self._read_timeout)
 
 
@@ -440,7 +475,37 @@ class PinnedEgressHttpClient:
         timeout: Optional[float] = None,
     ) -> Tuple[int, Dict[str, str], bytes]:
         target = self._policy.validate_and_resolve(url, resolver=self._resolver)
-        read_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
+        return self.request_resolved_bytes(
+            method,
+            target,
+            body=body,
+            headers=headers,
+            timeout=timeout,
+        )
+
+    def request_resolved_bytes(
+        self,
+        method: str,
+        target: ResolvedEgressTarget,
+        *,
+        body: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        timeout: Optional[float] = None,
+        deadline_monotonic: Optional[float] = None,
+        on_conn_open: Optional[Callable[[http.client.HTTPConnection], None]] = None,
+        on_conn_close: Optional[Callable[[http.client.HTTPConnection], None]] = None,
+    ) -> Tuple[int, Dict[str, str], bytes]:
+        """Dial an already validated & DNS-pinned `ResolvedEgressTarget` with absolute deadline enforcement."""
+        base_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
+        eff_deadline = (
+            float(deadline_monotonic)
+            if deadline_monotonic is not None
+            else (time.monotonic() + max(0.05, base_timeout))
+        )
+        rem_start = eff_deadline - time.monotonic()
+        if rem_start <= 0.0:
+            raise TimeoutError('egress-deadline-exceeded')
+        read_timeout = min(base_timeout, rem_start)
         connect_timeout = min(float(self._policy.connect_timeout_seconds), read_timeout)
         authority_host = f'[{target.host}]' if ':' in target.host and not target.host.startswith('[') else target.host
         host_header = (
@@ -478,19 +543,80 @@ class PinnedEgressHttpClient:
                 connect_timeout=connect_timeout,
                 read_timeout=read_timeout,
             )
+        if on_conn_open is not None:
+            on_conn_open(conn)
         try:
             conn.request(method.upper(), target.path_and_query, body=body, headers=req_headers)
+            rem_resp = eff_deadline - time.monotonic()
+            if rem_resp <= 0.0:
+                raise TimeoutError('egress-deadline-exceeded')
+            if conn.sock is not None:
+                conn.sock.settimeout(rem_resp)
             resp = conn.getresponse()
             status = int(resp.status)
             resp_headers = {k.lower(): v for k, v in resp.getheaders()}
-            if 300 <= status < 400:
+            if 300 <= status < 400 and status != 304:
                 raise SandboxEgressError('egress-redirect-forbidden', f'status={status}')
-            raw = resp.read(self._policy.max_response_bytes + 1)
-            if len(raw) > self._policy.max_response_bytes:
-                raise SandboxEgressError('egress-response-too-large', f'max={self._policy.max_response_bytes}')
-            return status, resp_headers, raw
+            if method.upper() == 'HEAD' or status in (204, 304) or (100 <= status < 200):
+                return status, resp_headers, b''
+            max_bytes = self._policy.max_response_bytes
+            expected_len: Optional[int] = None
+            raw_cl = resp_headers.get('content-length')
+            if raw_cl is not None and not resp.chunked:
+                cl_s = raw_cl.strip()
+                if cl_s.isdigit():
+                    expected_len = int(cl_s)
+            chunks: List[bytes] = []
+            total = 0
+            try:
+                while not resp.isclosed():
+                    rem_read = eff_deadline - time.monotonic()
+                    if rem_read <= 0.0:
+                        raise TimeoutError('egress-deadline-exceeded')
+                    live_sock = conn.sock or getattr(conn, '_raw_sock', None)
+                    if live_sock is not None:
+                        try:
+                            if live_sock.fileno() >= 0:
+                                live_sock.settimeout(rem_read)
+                        except OSError:
+                            pass
+                    to_read = min(4096, (max_bytes + 1) - total)
+                    if to_read <= 0:
+                        break
+                    chunk = resp.read1(to_read)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise SandboxEgressError('egress-response-too-large', f'max={max_bytes}')
+            except http.client.IncompleteRead as exc:
+                raise SandboxEgressError('egress-truncated-response', f'incomplete_read:{len(exc.partial)}') from exc
+            if expected_len is not None and total < expected_len:
+                raise SandboxEgressError('egress-truncated-response', f'expected={expected_len},got={total}')
+            if getattr(resp, 'length', None) not in (None, 0):
+                raise SandboxEgressError('egress-truncated-response', f'remaining={resp.length}')
+            if resp.chunked and not resp.isclosed():
+                raise SandboxEgressError('egress-truncated-response', 'chunked-not-closed')
+            return status, resp_headers, b''.join(chunks)
         finally:
-            conn.close()
+            if on_conn_close is not None:
+                try:
+                    on_conn_close(conn)
+                except Exception:
+                    pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+            if hasattr(conn, '_raw_sock'):
+                try:
+                    raw_s = getattr(conn, '_raw_sock', None)
+                    if raw_s is not None:
+                        raw_s.close()
+                except Exception:
+                    pass
+                conn._raw_sock = None
 
     def request_json(
         self,

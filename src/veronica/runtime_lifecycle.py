@@ -15,9 +15,10 @@ after finalization completes.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import math
 import threading
-from typing import Callable, Iterator, List, Optional
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
 
 class BackgroundLease:
@@ -51,7 +52,12 @@ class RuntimeLifecycleManager:
         self._drain_hooks_fired: bool = False
         self._foreground_leases: int = 0
         self._interruptible_leases: int = 0
-        self._tls = threading.local()
+        # Live outer-lease tokens bound to owner thread ID so copied ContextVars cannot bypass DRAINING/CLOSED.
+        self._active_lease_tokens: Dict[object, int] = {}
+        self._lease_tokens_var: contextvars.ContextVar[Tuple[object, ...]] = contextvars.ContextVar(
+            f'veronica_lifecycle_lease_tokens_{id(self)}',
+            default=(),
+        )
         self._stop_event = threading.Event()
         self._closed_event = threading.Event()
         self._drain_hooks: List[Callable[[], None]] = []
@@ -91,7 +97,12 @@ class RuntimeLifecycleManager:
             return self._state
 
     def has_current_thread_lease(self) -> bool:
-        return int(getattr(self._tls, 'lease_depth', 0)) > 0
+        tokens = self._lease_tokens_var.get()
+        if not tokens:
+            return False
+        tid = threading.get_ident()
+        with self._lock:
+            return any(self._active_lease_tokens.get(tok) == tid for tok in tokens)
 
     def active_lease_count(self) -> int:
         with self._lock:
@@ -122,20 +133,31 @@ class RuntimeLifecycleManager:
 
     @contextlib.contextmanager
     def lease_operation(self) -> Iterator[None]:
-        depth = int(getattr(self._tls, 'lease_depth', 0))
-        if depth == 0:
-            with self._lock:
+        tid = threading.get_ident()
+        tokens = self._lease_tokens_var.get()
+        owned_token: Optional[object] = None
+        with self._lock:
+            is_live_nested = any(self._active_lease_tokens.get(tok) == tid for tok in tokens)
+            if not is_live_nested:
                 if self._draining or self._close_requested or self._state != 'RUNNING':
                     raise RuntimeError('multitenant-runtime-closed')
+                owned_token = object()
+                self._active_lease_tokens[owned_token] = tid
                 self._foreground_leases += 1
-        self._tls.lease_depth = depth + 1
+        cv_tok = (
+            self._lease_tokens_var.set((*tokens, owned_token))
+            if owned_token is not None
+            else None
+        )
         try:
             yield
         finally:
-            self._tls.lease_depth = depth
-            if depth == 0:
+            if cv_tok is not None:
+                self._lease_tokens_var.reset(cv_tok)
+            if owned_token is not None:
                 run_finalizer = False
                 with self._lock:
+                    self._active_lease_tokens.pop(owned_token, None)
                     self._foreground_leases = max(0, self._foreground_leases - 1)
                     if (
                         self._close_requested

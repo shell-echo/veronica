@@ -410,6 +410,13 @@ class RuntimeCompositionMixin:
             self._preview_service = None
             self._preview_share_service = None
 
+        tel_pipe = getattr(self, '_telemetry_pipeline', None) if getattr(self, '_owns_telemetry_pipeline', False) else None
+        if tel_pipe is not None:
+            try:
+                tel_pipe.close(timeout_seconds=0.5)
+            except Exception:
+                pass
+
         with self._project_store_lock:
             proj_store = self._project_store
             self._project_store = None
@@ -1700,6 +1707,13 @@ class RuntimeCompositionMixin:
                     pass
         rt_counters = self._routing_telemetry.counters()
         open_cb_count = len(self._provider_circuit_breaker.open_provider_ids())
+        tel_pipe = getattr(self, '_telemetry_pipeline', None)
+        tel_stats: dict = {}
+        if tel_pipe is not None:
+            try:
+                tel_stats = dict(tel_pipe.stats())
+            except Exception:
+                tel_stats = {}
         return {
             'tenant_count': len(tenants),
             'work_order_count': work_order_count,
@@ -1717,6 +1731,13 @@ class RuntimeCompositionMixin:
             'routing_failovers_total': int(rt_counters.get('failovers_total', 0)),
             'routing_auto_routed_total': int(rt_counters.get('auto_routed_total', 0)),
             'routing_rule_rejections_total': int(rt_counters.get('rule_rejections_total', 0)),
+            'telemetry_spans_exported_total': int(tel_stats.get('spans_exported_total', 0)),
+            'telemetry_spans_dropped_total': int(tel_stats.get('spans_dropped_total', 0)),
+            'telemetry_export_failures_total': int(tel_stats.get('export_failures_total', 0)),
+            'telemetry_auth_denied_total': int(tel_stats.get('auth_denied_total', 0)),
+            'telemetry_partial_rejected_total': int(tel_stats.get('partial_rejected_total', 0)),
+            'telemetry_queue_bytes': int(tel_stats.get('queue_bytes', 0)),
+            'telemetry_circuit_open': int(tel_stats.get('circuit_open', 0)),
             'lifecycle_state': lifecycle_state,
         }
 

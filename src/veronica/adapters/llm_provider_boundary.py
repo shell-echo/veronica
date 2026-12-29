@@ -13,6 +13,8 @@ from __future__ import annotations
 import codecs
 from collections import deque
 import contextlib
+import contextvars
+import copy
 from .vision_boundary import ImageRef, wire_message
 from dataclasses import dataclass, replace
 import hashlib
@@ -2120,6 +2122,121 @@ def _validate_structured_json_object(content: str, *, role: str) -> None:
         raise LlmProviderError(f'llm-provider-structured-output-not-object:{role or "unknown"}')
 
 
+def _normalize_provider_kind_for_telemetry(kind: str) -> str:
+    k = str(kind or '').strip().lower()
+    if k in ('openai_compat', 'anthropic', 'deterministic_stub'):
+        return k
+    if k == 'stub':
+        return 'deterministic_stub'
+    return 'unknown'
+
+
+def _safe_telemetry_start_ns(pipeline: Any, handle: Any) -> int:
+    try:
+        if handle is not None and pipeline is not None and getattr(pipeline, 'enabled', False):
+            return int(handle.now_unix_nano())
+    except Exception:
+        return 0
+    return 0
+
+
+def _record_llm_generation_span(
+    pipeline: Any,
+    handle: Any,
+    *,
+    start_ns: int,
+    req_model: str,
+    resp_model: str,
+    req_max_tokens: int,
+    provider_id: str,
+    provider_kind: str,
+    offering_id: str,
+    wire_protocol: str,
+    failover_used: bool,
+    skipped_open: int,
+    latency_ms: int,
+    ttfe_ms: Optional[int],
+    finish_reason: str,
+    input_tokens: Optional[int],
+    output_tokens: Optional[int],
+    total_tokens: Optional[int],
+    tool_calls_count: int,
+    status_code: str,
+    level: str,
+    status_message: str,
+    anomaly_code: str,
+) -> None:
+    try:
+        if pipeline is None or not getattr(pipeline, 'enabled', False) or handle is None or not getattr(handle, 'sampled', False):
+            return
+        pk = _normalize_provider_kind_for_telemetry(provider_kind)
+        attrs: Dict[str, Any] = {
+            'gen_ai.operation.name': 'chat',
+            'gen_ai.provider.name': pk,
+            'gen_ai.system': pk,
+            'gen_ai.request.model': req_model,
+            'gen_ai.response.model': resp_model or req_model,
+            'gen_ai.request.max_tokens': int(req_max_tokens),
+            'veronica.provider_kind': pk,
+            'veronica.provider_id': provider_id,
+            'veronica.offering_id': offering_id,
+            'veronica.wire_protocol': wire_protocol or 'unknown',
+            'veronica.failover_used': bool(failover_used),
+            'veronica.skipped_open_circuits': int(skipped_open),
+            'veronica.latency_ms': int(latency_ms),
+            'veronica.tool_calls_count': int(tool_calls_count),
+        }
+        if ttfe_ms is not None:
+            attrs['veronica.ttfe_ms'] = int(ttfe_ms)
+        if finish_reason:
+            attrs['veronica.finish_reason'] = finish_reason
+            attrs['gen_ai.response.finish_reasons'] = (finish_reason,)
+        if input_tokens is not None:
+            attrs['gen_ai.usage.input_tokens'] = int(input_tokens)
+        if output_tokens is not None:
+            attrs['gen_ai.usage.output_tokens'] = int(output_tokens)
+        if total_tokens is not None:
+            attrs['gen_ai.usage.total_tokens'] = int(total_tokens)
+        pipeline.record_span(
+            handle,
+            name='veronica.llm.generation',
+            stage='llm.generation',
+            kind='client',
+            observation_type='generation',
+            start_time_unix_nano=start_ns,
+            end_time_unix_nano=handle.now_unix_nano(),
+            status_code=status_code,
+            level=level,
+            status_message=status_message,
+            anomaly_code=anomaly_code,
+            anchor_key='llm.generation',
+            attrs=attrs,
+        )
+    except Exception:
+        pass
+
+
+class _ContextBackedLocal:
+    """ContextVar-backed compatibility facade for `RoutingLlmProviderAdapter._local`."""
+
+    __slots__ = ('_adapter',)
+
+    def __init__(self, adapter: 'RoutingLlmProviderAdapter') -> None:
+        object.__setattr__(self, '_adapter', adapter)
+
+    @property
+    def last_receipt(self) -> Optional[dict]:
+        return self._adapter.last_execution_receipt()
+
+    @last_receipt.setter
+    def last_receipt(self, value: Optional[dict]) -> None:
+        self._adapter._set_last_receipt(value)
+
+    @property
+    def route_stack(self) -> Tuple[Optional[PinnedModelRoute], ...]:
+        return self._adapter._route_stack_var.get()
+
+
 class RoutingLlmProviderAdapter:
     """Tenant-aware dynamic LLM provider router implementing both `LlmProviderPort` and `StreamingLlmProviderPort`.
 
@@ -2143,10 +2260,18 @@ class RoutingLlmProviderAdapter:
         self._fallback = fallback_provider
         self._circuit_breaker = circuit_breaker
         self._telemetry = telemetry
-        self._local = threading.local()
+        self._route_stack_var: contextvars.ContextVar[Tuple[Optional[PinnedModelRoute], ...]] = contextvars.ContextVar(
+            f'veronica_route_stack_{id(self)}',
+            default=(),
+        )
+        self._last_receipt_var: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar(
+            f'veronica_last_receipt_{id(self)}',
+            default=None,
+        )
+        self._local = _ContextBackedLocal(self)
 
     def _current_pinned_route(self) -> Optional[PinnedModelRoute]:
-        stack = getattr(self._local, 'route_stack', None)
+        stack = self._route_stack_var.get()
         if stack:
             return stack[-1]
         return None
@@ -2156,23 +2281,27 @@ class RoutingLlmProviderAdapter:
         return route.all_targets() if route else ()
 
     def last_execution_receipt(self) -> Optional[dict]:
-        rec = getattr(self._local, 'last_receipt', None)
-        return dict(rec) if isinstance(rec, dict) else None
+        rec = self._last_receipt_var.get()
+        return copy.deepcopy(rec) if isinstance(rec, dict) else None
+
+    def _set_last_receipt(self, rec: Optional[dict]) -> None:
+        if rec is None:
+            self._last_receipt_var.set(None)
+        else:
+            self._last_receipt_var.set(copy.deepcopy(rec))
 
     @contextlib.contextmanager
     def pin_route(self, route: Optional[PinnedModelRoute]) -> Iterator[None]:
-        stack = getattr(self._local, 'route_stack', None)
-        if stack is None:
-            stack = []
-            self._local.route_stack = stack
-        prev_receipt = getattr(self._local, 'last_receipt', None)
-        self._local.last_receipt = None
-        stack.append(route)
+        prev_stack = self._route_stack_var.get()
+        prev_receipt = self._last_receipt_var.get()
+        self._route_stack_var.set((*prev_stack, route))
+        self._last_receipt_var.set(None)
         try:
             yield
         finally:
-            stack.pop()
-            self._local.last_receipt = prev_receipt
+            cur_s = self._route_stack_var.get()
+            self._route_stack_var.set(cur_s[:-1] if len(cur_s) > 1 else ())
+            self._last_receipt_var.set(prev_receipt)
 
     def _build_adapter_from_record(self, rec: Optional[dict]) -> LlmProviderPort:
         if rec is None:
@@ -2195,39 +2324,84 @@ class RoutingLlmProviderAdapter:
         return replace(request, model=target.model_id, response_format=new_fmt)
 
     def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        tp = current_telemetry_pipeline()
+        th = current_trace_handle()
         pinned = self._current_pinned_route()
         if pinned is None:
             rec = self._resolve_provider_fn(self._tenant_id, request.model)
             pid = str(rec.get('provider_id', '')) if isinstance(rec, dict) else ''
+            pkind = str(rec.get('provider_kind', 'stub')) if isinstance(rec, dict) else 'stub'
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 raise LlmProviderCircuitOpenError(f'llm-provider-circuit-open:{pid}')
+            t0 = time.monotonic()
+            s_ns = _safe_telemetry_start_ns(tp, th)
             try:
                 resp_unpinned = self._build_adapter_from_record(rec).complete(request)
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.record_success(pid)
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=request.model, resp_model=resp_unpinned.model,
+                    req_max_tokens=request.max_tokens, provider_id=pid or resp_unpinned.provider_id,
+                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=lat_ms,
+                    finish_reason=resp_unpinned.finish_reason,
+                    input_tokens=resp_unpinned.usage.prompt_tokens,
+                    output_tokens=resp_unpinned.usage.completion_tokens,
+                    total_tokens=resp_unpinned.usage.total_tokens,
+                    tool_calls_count=len(resp_unpinned.tool_calls),
+                    status_code='ok', level='DEFAULT', status_message='', anomaly_code='',
+                )
                 return resp_unpinned
             except LlmProviderError as exc:
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.record_failure(pid, str(exc))
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                    req_max_tokens=request.max_tokens, provider_id=pid,
+                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=None,
+                    finish_reason='error', input_tokens=None, output_tokens=None, total_tokens=None,
+                    tool_calls_count=0, status_code='error', level='ERROR',
+                    status_message=str(exc), anomaly_code='PROVIDER_ERROR',
+                )
                 raise
-            except BaseException:
+            except BaseException as exc:
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                    req_max_tokens=request.max_tokens, provider_id=pid,
+                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=None,
+                    finish_reason='cancelled', input_tokens=None, output_tokens=None, total_tokens=None,
+                    tool_calls_count=0, status_code='error', level='WARNING',
+                    status_message=str(exc) or type(exc).__name__, anomaly_code='GENERATION_ABORTED',
+                )
                 raise
         targets = pinned.all_targets()
         if any(m.image_refs for m in request.messages):
             targets = targets[:1]
         last_exc: Optional[LlmProviderError] = None
         selected_target: Optional[PinnedRouteTarget] = None
+        selected_lat_ms = 0
+        selected_start_ns = 0
+        selected_failover = False
         resp: Optional[LlmCompletionResponse] = None
         skipped_open = 0
         for idx, target in enumerate(targets):
             pid = str(target.provider_record.get('provider_id', ''))
+            pkind = str(target.provider_record.get('provider_kind', 'stub'))
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 skipped_open += 1
                 continue
             eff_req = self._prepare_target_request(request, target)
             t0 = time.monotonic()
+            s_ns = _safe_telemetry_start_ns(tp, th)
             try:
                 resp = self._build_adapter_from_record(target.provider_record).complete(eff_req)
                 lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
@@ -2244,13 +2418,16 @@ class RoutingLlmProviderAdapter:
                         failover_used=failover_used,
                     )
                 selected_target = target
-                self._local.last_receipt = {
+                selected_lat_ms = lat_ms
+                selected_start_ns = s_ns
+                selected_failover = failover_used
+                self._set_last_receipt({
                     'executed_provider_id': pid,
                     'executed_model_id': target.model_id,
                     'executed_offering_id': target.offering_id,
                     'executed_latency_ms': lat_ms,
                     'failover_used': failover_used,
-                }
+                })
                 break
             except LlmProviderError as exc:
                 lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
@@ -2265,19 +2442,69 @@ class RoutingLlmProviderAdapter:
                         success=False,
                         failover_used=False,
                     )
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                    req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                    offering_id=target.offering_id, wire_protocol='openai_chat',
+                    failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
+                    latency_ms=lat_ms, ttfe_ms=None, finish_reason='error',
+                    input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                    status_code='error', level='ERROR', status_message=str(exc),
+                    anomaly_code='PROVIDER_ATTEMPT_FAILED',
+                )
                 last_exc = exc
                 continue
-            except BaseException:
+            except BaseException as exc:
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                    req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                    offering_id=target.offering_id, wire_protocol='openai_chat',
+                    failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
+                    latency_ms=lat_ms, ttfe_ms=None, finish_reason='cancelled',
+                    input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                    status_code='error', level='WARNING',
+                    status_message=str(exc) or type(exc).__name__, anomaly_code='GENERATION_ABORTED',
+                )
                 raise
         if resp is None or selected_target is None:
             if last_exc is not None:
                 raise last_exc
             raise LlmProviderCircuitOpenError('llm-provider-all-circuits-open')
         # Validate structured output AFTER breaking out of failover loop so a billable response never double-bills.
-        if selected_target.require_structured_output and resp.finish_reason != 'length' and not resp.tool_calls:
-            _validate_structured_json_object(resp.content, role=selected_target.model_role)
+        sel_pid = str(selected_target.provider_record.get('provider_id', ''))
+        sel_pkind = str(selected_target.provider_record.get('provider_kind', 'stub'))
+        try:
+            if selected_target.require_structured_output and resp.finish_reason != 'length' and not resp.tool_calls:
+                _validate_structured_json_object(resp.content, role=selected_target.model_role)
+        except BaseException:
+            _record_llm_generation_span(
+                tp, th, start_ns=selected_start_ns, req_model=request.model, resp_model=resp.model,
+                req_max_tokens=request.max_tokens, provider_id=sel_pid, provider_kind=sel_pkind,
+                offering_id=selected_target.offering_id, wire_protocol='openai_chat',
+                failover_used=selected_failover, skipped_open=skipped_open,
+                latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
+                input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
+                total_tokens=resp.usage.total_tokens, tool_calls_count=len(resp.tool_calls),
+                status_code='error', level='ERROR', status_message='structured_output_invalid',
+                anomaly_code='STRUCTURED_OUTPUT_VALIDATION_FAILED',
+            )
+            raise
+        _record_llm_generation_span(
+            tp, th, start_ns=selected_start_ns, req_model=request.model, resp_model=resp.model,
+            req_max_tokens=request.max_tokens, provider_id=sel_pid, provider_kind=sel_pkind,
+            offering_id=selected_target.offering_id, wire_protocol='openai_chat',
+            failover_used=selected_failover, skipped_open=skipped_open,
+            latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
+            input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
+            total_tokens=resp.usage.total_tokens, tool_calls_count=len(resp.tool_calls),
+            status_code='ok',
+            level='WARNING' if selected_failover else 'DEFAULT',
+            status_message='',
+            anomaly_code='ROUTE_FAILOVER' if selected_failover else '',
+        )
         return resp
 
     def stream(
@@ -2287,32 +2514,121 @@ class RoutingLlmProviderAdapter:
         cancel_event: Optional[threading.Event] = None,
         compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
     ) -> Iterator[LlmStreamEvent]:
+        """Synchronous entry capturing trace & pinned route BEFORE returning generator."""
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        tp = current_telemetry_pipeline()
+        th = current_trace_handle()
         pinned = self._current_pinned_route()
+        return self._stream_impl(
+            request,
+            cancel_event=cancel_event,
+            compat=compat,
+            pinned=pinned,
+            telemetry_pipeline=tp,
+            trace_handle=th,
+        )
+
+    def _stream_impl(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        cancel_event: Optional[threading.Event] = None,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+        pinned: Optional[PinnedModelRoute] = None,
+        telemetry_pipeline: Any = None,
+        trace_handle: Any = None,
+    ) -> Iterator[LlmStreamEvent]:
+        tp = telemetry_pipeline
+        th = trace_handle
         if pinned is None:
             rec = self._resolve_provider_fn(self._tenant_id, request.model)
             pid = str(rec.get('provider_id', '')) if isinstance(rec, dict) else ''
+            pkind = str(rec.get('provider_kind', 'stub')) if isinstance(rec, dict) else 'stub'
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 raise LlmProviderCircuitOpenError(f'llm-provider-circuit-open:{pid}')
             selected = self._build_adapter_from_record(rec)
             yielded_unpinned = False
+            t0 = time.monotonic()
+            s_ns = _safe_telemetry_start_ns(tp, th)
+            ttfe_ms: Optional[int] = None
+            comp_ev: Optional[LlmStreamEvent] = None
+            last_usage: Optional[LlmUsageRecord] = None
+            span_emitted = False
             try:
                 for ev in self._stream_single(selected, request, cancel_event=cancel_event, compat=compat):
+                    is_client_visible = (
+                        ev.event_type in ('text_delta', 'tool_call_delta', 'completed')
+                        or (
+                            ev.event_type == 'thinking_delta'
+                            and compat.capture_reasoning
+                            and compat.expose_reasoning_to_client
+                        )
+                    )
+                    if ttfe_ms is None and is_client_visible:
+                        ttfe_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    if ev.event_type in ('usage', 'completed') and ev.usage is not None:
+                        last_usage = ev.usage
+                    if ev.event_type == 'completed':
+                        comp_ev = ev
                     yielded_unpinned = True
                     yield ev
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                cancelled_u = cancel_event is not None and cancel_event.is_set()
                 if self._circuit_breaker is not None and pid:
-                    if cancel_event is not None and cancel_event.is_set():
+                    if cancelled_u:
                         self._circuit_breaker.release_probe(pid)
                     else:
                         self._circuit_breaker.record_success(pid)
+                u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else last_usage)
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=request.model,
+                    resp_model=(comp_ev.model if comp_ev and comp_ev.model else request.model),
+                    req_max_tokens=request.max_tokens, provider_id=pid, provider_kind=pkind,
+                    offering_id='', wire_protocol=compat.wire_protocol,
+                    failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=ttfe_ms,
+                    finish_reason=('cancelled' if cancelled_u else (comp_ev.finish_reason if comp_ev else 'unknown')),
+                    input_tokens=(u.prompt_tokens if u else None),
+                    output_tokens=(u.completion_tokens if u else None),
+                    total_tokens=(u.total_tokens if u else None),
+                    tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
+                    status_code=('error' if cancelled_u or comp_ev is None else 'ok'),
+                    level=('WARNING' if cancelled_u or comp_ev is None else 'DEFAULT'),
+                    status_message=('cancelled' if cancelled_u else ('' if comp_ev is not None else 'unknown_error')),
+                    anomaly_code=('GENERATION_CANCELLED' if cancelled_u else ('' if comp_ev is not None else 'STREAM_EOF_WITHOUT_COMPLETED')),
+                )
+                span_emitted = True
             except LlmProviderError as exc:
+                lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if not yielded_unpinned and self._circuit_breaker is not None and pid and not (cancel_event is not None and cancel_event.is_set()):
                     self._circuit_breaker.record_failure(pid, str(exc))
                 elif self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                _record_llm_generation_span(
+                    tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                    req_max_tokens=request.max_tokens, provider_id=pid, provider_kind=pkind,
+                    offering_id='', wire_protocol=compat.wire_protocol,
+                    failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=ttfe_ms,
+                    finish_reason='error', input_tokens=None, output_tokens=None, total_tokens=None,
+                    tool_calls_count=0, status_code='error', level='ERROR',
+                    status_message=str(exc), anomaly_code='PROVIDER_ERROR',
+                )
+                span_emitted = True
                 raise
             except BaseException:
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                if not span_emitted:
+                    lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    _record_llm_generation_span(
+                        tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                        req_max_tokens=request.max_tokens, provider_id=pid, provider_kind=pkind,
+                        offering_id='', wire_protocol=compat.wire_protocol,
+                        failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=ttfe_ms,
+                        finish_reason='cancelled', input_tokens=None, output_tokens=None, total_tokens=None,
+                        tool_calls_count=0, status_code='error', level='WARNING',
+                        status_message='cancelled', anomaly_code='STREAM_CLOSED_EARLY',
+                    )
                 raise
             return
 
@@ -2323,6 +2639,7 @@ class RoutingLlmProviderAdapter:
         skipped_open = 0
         for idx, target in enumerate(targets):
             pid = str(target.provider_record.get('provider_id', ''))
+            pkind = str(target.provider_record.get('provider_kind', 'stub'))
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 skipped_open += 1
                 continue
@@ -2330,10 +2647,29 @@ class RoutingLlmProviderAdapter:
             yielded_any = False
             recorded_success = False
             recorded_telemetry = False
+            span_emitted = False
+            ttfe_ms = None
+            comp_ev = None
+            last_usage = None
             t0 = time.monotonic()
+            s_ns = _safe_telemetry_start_ns(tp, th)
             try:
                 adapter = self._build_adapter_from_record(target.provider_record)
                 for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
+                    is_client_visible = (
+                        ev.event_type in ('text_delta', 'tool_call_delta', 'completed')
+                        or (
+                            ev.event_type == 'thinking_delta'
+                            and compat.capture_reasoning
+                            and compat.expose_reasoning_to_client
+                        )
+                    )
+                    if ttfe_ms is None and is_client_visible:
+                        ttfe_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    if ev.event_type in ('usage', 'completed') and ev.usage is not None:
+                        last_usage = ev.usage
+                    if ev.event_type == 'completed':
+                        comp_ev = ev
                     if ev.event_type == 'completed' and target.require_structured_output and ev.finish_reason != 'length' and not ev.tool_calls:
                         yielded_any = True
                         lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
@@ -2351,15 +2687,35 @@ class RoutingLlmProviderAdapter:
                                     success=True,
                                     failover_used=failover_used,
                                 )
-                            self._local.last_receipt = {
+                            self._set_last_receipt({
                                 'executed_provider_id': pid,
                                 'executed_model_id': target.model_id,
                                 'executed_offering_id': target.offering_id,
                                 'executed_latency_ms': lat_ms,
                                 'failover_used': failover_used,
-                            }
+                            })
                             recorded_telemetry = True
-                        _validate_structured_json_object(ev.content, role=target.model_role)
+                        try:
+                            _validate_structured_json_object(ev.content, role=target.model_role)
+                        except BaseException:
+                            u = ev.usage if ev.usage is not None else last_usage
+                            _record_llm_generation_span(
+                                tp, th, start_ns=s_ns, req_model=eff_req.model,
+                                resp_model=ev.model or target.model_id,
+                                req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                                offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                                failover_used=failover_used, skipped_open=skipped_open,
+                                latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason=ev.finish_reason,
+                                input_tokens=(u.prompt_tokens if u else None),
+                                output_tokens=(u.completion_tokens if u else None),
+                                total_tokens=(u.total_tokens if u else None),
+                                tool_calls_count=len(ev.tool_calls),
+                                status_code='error', level='ERROR',
+                                status_message='structured_output_invalid',
+                                anomaly_code='STRUCTURED_OUTPUT_VALIDATION_FAILED',
+                            )
+                            span_emitted = True
+                            raise
                     yielded_any = True
                     yield ev
                 cancelled = cancel_event is not None and cancel_event.is_set()
@@ -2381,14 +2737,38 @@ class RoutingLlmProviderAdapter:
                             success=True,
                             failover_used=failover_used,
                         )
-                    self._local.last_receipt = {
+                    self._set_last_receipt({
                         'executed_provider_id': pid,
                         'executed_model_id': target.model_id,
                         'executed_offering_id': target.offering_id,
                         'executed_latency_ms': lat_ms,
                         'failover_used': failover_used,
-                    }
+                    })
                     recorded_telemetry = True
+                if not span_emitted:
+                    u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else last_usage)
+                    missing_comp = (not cancelled and comp_ev is None)
+                    _record_llm_generation_span(
+                        tp, th, start_ns=s_ns, req_model=eff_req.model,
+                        resp_model=(comp_ev.model if comp_ev and comp_ev.model else target.model_id),
+                        req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        failover_used=failover_used, skipped_open=skipped_open,
+                        latency_ms=lat_ms, ttfe_ms=ttfe_ms,
+                        finish_reason=('cancelled' if cancelled else (comp_ev.finish_reason if comp_ev else 'unknown')),
+                        input_tokens=(u.prompt_tokens if u else None),
+                        output_tokens=(u.completion_tokens if u else None),
+                        total_tokens=(u.total_tokens if u else None),
+                        tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
+                        status_code=('error' if (cancelled or missing_comp) else 'ok'),
+                        level=('WARNING' if (cancelled or missing_comp or failover_used) else 'DEFAULT'),
+                        status_message=('cancelled' if cancelled else ('unknown_error' if missing_comp else '')),
+                        anomaly_code=(
+                            'GENERATION_CANCELLED' if cancelled else
+                            ('STREAM_EOF_WITHOUT_COMPLETED' if missing_comp else ('ROUTE_FAILOVER' if failover_used else ''))
+                        ),
+                    )
+                    span_emitted = True
                 return
             except LlmProviderError as exc:
                 cancelled = cancel_event is not None and cancel_event.is_set()
@@ -2406,6 +2786,18 @@ class RoutingLlmProviderAdapter:
                         success=False,
                         failover_used=False,
                     )
+                if not span_emitted:
+                    _record_llm_generation_span(
+                        tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                        req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
+                        latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='error',
+                        input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                        status_code='error', level='ERROR', status_message=str(exc),
+                        anomaly_code='PROVIDER_ATTEMPT_FAILED',
+                    )
+                    span_emitted = True
                 if yielded_any or cancelled:
                     raise
                 last_exc = exc
@@ -2413,6 +2805,18 @@ class RoutingLlmProviderAdapter:
             except BaseException:
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                if not span_emitted:
+                    lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    _record_llm_generation_span(
+                        tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                        req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
+                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
+                        latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='cancelled',
+                        input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                        status_code='error', level='WARNING', status_message='cancelled',
+                        anomaly_code='STREAM_CLOSED_EARLY',
+                    )
                 raise
         if last_exc is not None:
             raise last_exc

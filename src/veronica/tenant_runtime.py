@@ -406,6 +406,7 @@ class MultiTenantPlatformRuntime(
         delivery_batch_limit: int = 16,
         delivery_rules: AcceptanceRules = AcceptanceRules(),
         delivery_task_rules: Optional[Dict[Tuple[str, str, str], AcceptanceRules]] = None,
+        telemetry_pipeline: Optional[Any] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -520,6 +521,24 @@ class MultiTenantPlatformRuntime(
         self._delivery_rules = delivery_rules
         self._delivery_task_rules = dict(delivery_task_rules or {})
         self._lifecycle = RuntimeLifecycleManager(finalizer=self._finalize_all_resources)
+        if telemetry_pipeline is not None:
+            self._telemetry_pipeline: Any = telemetry_pipeline
+            self._owns_telemetry_pipeline: bool = False
+        else:
+            from veronica.adapters.otlp_http_sink import build_telemetry_pipeline_from_env
+            from veronica.telemetry.model import TelemetryConfig
+            from veronica.telemetry.pipeline import TelemetryPipeline
+            from veronica.telemetry.ports import NoopTelemetrySink
+
+            try:
+                self._telemetry_pipeline = build_telemetry_pipeline_from_env(lifecycle=self._lifecycle)
+            except Exception:
+                # Fail-open: misconfigured telemetry env MUST NEVER prevent runtime startup.
+                self._telemetry_pipeline = TelemetryPipeline(
+                    config=TelemetryConfig(enabled=False),
+                    sink=NoopTelemetrySink(),
+                )
+            self._owns_telemetry_pipeline = True
         self._uploads: Any = (
             self._uploads_custom
             if self._uploads_custom is not None
@@ -655,7 +674,7 @@ class MultiTenantPlatformRuntime(
         self._lifecycle_state = 'RUNNING'
         self._drain_done_event = self._lifecycle._closed_event
         self._inflight_ops = 0
-        self._op_thread_local = self._lifecycle._tls
+        self._op_thread_local = getattr(self._lifecycle, '_tls', threading.local())
         self._model_compat_map: Dict[str, ModelCompatibility] = dict(model_compat_map or {})
         self._max_streams_per_principal = max(1, int(max_streams_per_principal))
         self._max_streams_per_tenant = max(1, int(max_streams_per_tenant))
@@ -2392,6 +2411,8 @@ class MultiTenantPlatformRuntime(
         maturity = _honest_maturity()
         created_unix = int(time.time())
 
+        chat_trace_state: Dict[str, Any] = {'outcome': 'aborted', 'error_code': '', 'terminal_sent': False}
+
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
@@ -2429,13 +2450,13 @@ class MultiTenantPlatformRuntime(
                     max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens') if isinstance(payload, dict) else None,
                     max_latency_ms=payload.get('max_latency_ms') if isinstance(payload, dict) else None,
                 )
+                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
                 grant_id, work_order_id, req, _ = parse_openai_chat_completions_stream_request(headers or {}, effective_payload)
                 turn_id = ''
                 model_out = req.model
                 role_sent = False
-                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -2523,6 +2544,9 @@ class MultiTenantPlatformRuntime(
                             outcome = 'completed'
                             route_outcome['outcome'] = 'succeeded'
                             route_outcome['error_code'] = ''
+                            chat_trace_state['outcome'] = 'completed'
+                            chat_trace_state['error_code'] = ''
+                            chat_trace_state['terminal_sent'] = True
                             yield format_sse_frame(end_chunk)
                             yield format_sse_frame('[DONE]')
                         elif ev.event_type in ('error', 'cancelled'):
@@ -2531,6 +2555,11 @@ class MultiTenantPlatformRuntime(
                             route_outcome['error_code'] = err_msg[:160]
                             if ev.event_type == 'cancelled':
                                 outcome = 'cancelled'
+                                chat_trace_state['outcome'] = 'cancelled'
+                            else:
+                                chat_trace_state['outcome'] = 'failed'
+                            chat_trace_state['error_code'] = err_msg[:160]
+                            chat_trace_state['terminal_sent'] = True
                             if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
                                 unresolved_flag = True
                             if not role_sent:
@@ -2543,7 +2572,51 @@ class MultiTenantPlatformRuntime(
                         pass
                     self._record_stream_outcome(outcome, unresolved=unresolved_flag)
 
-        return self._prime_byte_stream(_gen())
+        from veronica.telemetry.context import IsolatedStreamIterator
+
+        chat_tel = self._telemetry_pipeline
+        chat_th = None
+        try:
+            if chat_tel is not None and getattr(chat_tel, 'enabled', False):
+                chat_th = chat_tel.start_run(
+                    run_id=f'chat-{secrets.token_hex(8)}',
+                    tenant_id=target_tenant_id,
+                    surface='openai_chat_sse',
+                )
+        except Exception:
+            chat_th = None
+
+        def _finalize_chat_trace(st: str, err: Optional[BaseException]) -> None:
+            if chat_tel is None or chat_th is None:
+                return
+            try:
+                biz = str(chat_trace_state.get('outcome') or 'aborted')
+                term_sent = bool(chat_trace_state.get('terminal_sent', False))
+                if term_sent:
+                    ok = (biz == 'completed')
+                    lvl = 'DEFAULT' if ok else ('WARNING' if biz == 'cancelled' else 'ERROR')
+                    msg = '' if ok else (str(chat_trace_state.get('error_code') or biz))
+                else:
+                    ok = False
+                    lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
+                    msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else 'aborted')
+                chat_tel.finish_run(
+                    chat_th,
+                    status_code='ok' if ok else 'error',
+                    level=lvl,
+                    status_message=msg,
+                )
+            except Exception:
+                pass
+
+        return self._prime_byte_stream(
+            IsolatedStreamIterator(
+                _gen,
+                trace_handle=chat_th,
+                telemetry_pipeline=chat_tel,
+                on_finalize=_finalize_chat_trace,
+            )
+        )
 
     def execute_openai_responses(
         self,
@@ -2621,6 +2694,8 @@ class MultiTenantPlatformRuntime(
         maturity = _honest_maturity()
         created_unix = int(time.time())
 
+        resp_trace_state: Dict[str, Any] = {'outcome': 'aborted', 'error_code': '', 'terminal_sent': False}
+
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
@@ -2658,6 +2733,8 @@ class MultiTenantPlatformRuntime(
                     max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens') if isinstance(payload, dict) else None,
                     max_latency_ms=payload.get('max_latency_ms') if isinstance(payload, dict) else None,
                 )
+                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
                 grant_id, work_order_id, req, _ = parse_openai_responses_request(headers or {}, effective_payload)
                 seq_num = 0
@@ -2669,8 +2746,6 @@ class MultiTenantPlatformRuntime(
                 output_order: list = []
                 fc_started: Dict[int, dict] = {}
                 text_acc: list = []
-                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 ev_gen = runner.stream_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -2828,6 +2903,9 @@ class MultiTenantPlatformRuntime(
                             outcome = 'completed'
                             route_outcome['outcome'] = 'succeeded'
                             route_outcome['error_code'] = ''
+                            resp_trace_state['outcome'] = 'partial' if partial else 'completed'
+                            resp_trace_state['error_code'] = ''
+                            resp_trace_state['terminal_sent'] = True
                             yield format_responses_sse_event(
                                 event_type='response.incomplete' if partial else 'response.completed',
                                 sequence_number=seq_num,
@@ -2839,6 +2917,11 @@ class MultiTenantPlatformRuntime(
                             route_outcome['error_code'] = err_msg[:160]
                             if ev.event_type == 'cancelled':
                                 outcome = 'cancelled'
+                                resp_trace_state['outcome'] = 'cancelled'
+                            else:
+                                resp_trace_state['outcome'] = 'failed'
+                            resp_trace_state['error_code'] = err_msg[:160]
+                            resp_trace_state['terminal_sent'] = True
                             if ev.event_type == 'error' and self._is_unresolved_stream_error(err_msg):
                                 unresolved_flag = True
                             ev_name = 'response.incomplete' if ev.event_type == 'cancelled' else 'response.failed'
@@ -2854,7 +2937,51 @@ class MultiTenantPlatformRuntime(
                         pass
                     self._record_stream_outcome(outcome, unresolved=unresolved_flag)
 
-        return self._prime_byte_stream(_gen())
+        from veronica.telemetry.context import IsolatedStreamIterator
+
+        resp_tel = self._telemetry_pipeline
+        resp_th = None
+        try:
+            if resp_tel is not None and getattr(resp_tel, 'enabled', False):
+                resp_th = resp_tel.start_run(
+                    run_id=f'resp-{secrets.token_hex(8)}',
+                    tenant_id=target_tenant_id,
+                    surface='openai_responses_sse',
+                )
+        except Exception:
+            resp_th = None
+
+        def _finalize_resp_trace(st: str, err: Optional[BaseException]) -> None:
+            if resp_tel is None or resp_th is None:
+                return
+            try:
+                biz = str(resp_trace_state.get('outcome') or 'aborted')
+                term_sent = bool(resp_trace_state.get('terminal_sent', False))
+                if term_sent:
+                    ok = (biz in ('completed', 'partial'))
+                    lvl = 'DEFAULT' if biz == 'completed' else ('WARNING' if biz in ('partial', 'cancelled') else 'ERROR')
+                    msg = '' if ok else (str(resp_trace_state.get('error_code') or biz))
+                else:
+                    ok = False
+                    lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
+                    msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else 'aborted')
+                resp_tel.finish_run(
+                    resp_th,
+                    status_code='ok' if ok else 'error',
+                    level=lvl,
+                    status_message=msg,
+                )
+            except Exception:
+                pass
+
+        return self._prime_byte_stream(
+            IsolatedStreamIterator(
+                _gen,
+                trace_handle=resp_th,
+                telemetry_pipeline=resp_tel,
+                on_finalize=_finalize_resp_trace,
+            )
+        )
 
     def handle_mcp_jsonrpc(
         self,
@@ -4624,26 +4751,92 @@ class MultiTenantPlatformRuntime(
                     self._record_tenant_skill_invocation_audit(
                         target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
                     )
-                    res = runner.execute_session_turn(
-                        caller_tenant_id=caller_tenant_id,
-                        caller_principal_id=caller_principal_id,
-                        session_id=session_id,
-                        work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                        model=resolved_model,
-                        user_message=effective_user_message,  # type: ignore[arg-type]
-                        max_tokens=max_tokens,
-                        temperature=float(temperature),
-                        tools=tool_defs,
-                        allowed_tools=allowed_tools,
-                        tool_executor=tool_executor,
-                        max_steps=max_steps,
-                        event_observer=comp_observer,
-                        context_window=eff_ctx_window,
-                        active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                        branch_checkpoint=projection,
-                        checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                        runtime_context=runtime_turn_ctx,
+                    from veronica.telemetry.context import bind_telemetry_context
+                    from veronica.telemetry.observers import compose_telemetry_observer
+
+                    raw_sync_run_id = payload.get('run_id')
+                    sync_run_id = (
+                        raw_sync_run_id.strip()
+                        if isinstance(raw_sync_run_id, str) and raw_sync_run_id.strip()
+                        else f'run-{secrets.token_hex(8)}'
                     )
+                    sync_tel = self._telemetry_pipeline
+                    sync_th = None
+                    try:
+                        if sync_tel is not None and getattr(sync_tel, 'enabled', False):
+                            sync_th = sync_tel.start_run(
+                                run_id=sync_run_id,
+                                tenant_id=target_tenant_id,
+                                session_id=session_id,
+                                surface='session_sync',
+                            )
+                            if sync_th is not None:
+                                _now_ing = sync_th.now_unix_nano()
+                                sync_tel.record_span(
+                                    sync_th,
+                                    name='veronica.ingress.route_and_policy',
+                                    stage='ingress.route_and_policy',
+                                    start_time_unix_nano=_now_ing,
+                                    end_time_unix_nano=_now_ing,
+                                    anchor_key='ingress.route_and_policy',
+                                    attrs={
+                                        'gen_ai.request.model': str(resolved_model or ''),
+                                        'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                        'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                                        'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                        'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
+                                    },
+                                )
+                    except Exception:
+                        sync_th = None
+                    eff_sync_observer = compose_telemetry_observer(sync_tel, sync_th, comp_observer)
+                    sync_trace_status = 'ok'
+                    sync_trace_level = 'DEFAULT'
+                    sync_trace_msg = ''
+                    sync_trace_attrs: Dict[str, Any] = {}
+                    try:
+                        with bind_telemetry_context(sync_tel, sync_th):
+                            res = runner.execute_session_turn(
+                                caller_tenant_id=caller_tenant_id,
+                                caller_principal_id=caller_principal_id,
+                                session_id=session_id,
+                                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                                model=resolved_model,
+                                user_message=effective_user_message,  # type: ignore[arg-type]
+                                max_tokens=max_tokens,
+                                temperature=float(temperature),
+                                tools=tool_defs,
+                                allowed_tools=allowed_tools,
+                                tool_executor=tool_executor,
+                                max_steps=max_steps,
+                                event_observer=eff_sync_observer,
+                                context_window=eff_ctx_window,
+                                active_plan_getter=getattr(tool_executor, 'current_plan', None),
+                                branch_checkpoint=projection,
+                                checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                                runtime_context=runtime_turn_ctx,
+                            )
+                        sync_trace_attrs = {
+                            'veronica.harvest.task_outcome': str(res.get('task_outcome') or res.get('status') or 'completed'),
+                            'veronica.harvest.total_tokens': int(res.get('total_tokens_used_in_loop') or 0),
+                        }
+                    except BaseException as turn_exc:
+                        sync_trace_status = 'error'
+                        sync_trace_level = 'ERROR'
+                        sync_trace_msg = str(turn_exc) or type(turn_exc).__name__
+                        raise
+                    finally:
+                        if sync_tel is not None and sync_th is not None:
+                            try:
+                                sync_tel.finish_run(
+                                    sync_th,
+                                    status_code=sync_trace_status,
+                                    level=sync_trace_level,
+                                    status_message=sync_trace_msg,
+                                    attrs=sync_trace_attrs,
+                                )
+                            except Exception:
+                                pass
                 finally:
                     self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
                 if (
@@ -4784,6 +4977,31 @@ class MultiTenantPlatformRuntime(
             caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
         )
 
+        from veronica.telemetry.context import IsolatedStreamIterator
+        from veronica.telemetry.observers import compose_telemetry_observer
+
+        effective_stream_run_id = (
+            run_id.strip() if isinstance(run_id, str) and run_id.strip() else f'run-{secrets.token_hex(8)}'
+        )
+        stream_tel = self._telemetry_pipeline
+        stream_th = None
+        try:
+            if stream_tel is not None and getattr(stream_tel, 'enabled', False):
+                stream_th = stream_tel.start_run(
+                    run_id=effective_stream_run_id,
+                    tenant_id=target_tenant_id,
+                    session_id=session_id,
+                    surface='session_sse',
+                )
+        except Exception:
+            stream_th = None
+        stream_trace_summary: Dict[str, Any] = {
+            'task_outcome': 'aborted',
+            'total_tokens': 0,
+            'last_error': '',
+            'terminal_sent': False,
+        }
+
         def _gen() -> Iterator[bytes]:
             outcome = 'interrupted'
             unresolved_flag = False
@@ -4842,12 +5060,15 @@ class MultiTenantPlatformRuntime(
                     outcome = 'cancelled'
                     route_outcome['outcome'] = 'failed'
                     route_outcome['error_code'] = 'cancelled'
+                    stream_trace_summary['task_outcome'] = 'cancelled'
+                    stream_trace_summary['last_error'] = 'cancelled'
+                    stream_trace_summary['terminal_sent'] = True
                     self._record_stream_outcome(outcome, unresolved=False)
                     yield format_sse_frame(
                         {
                             'event_type': 'cancelled',
                             'seq': 1,
-                            'payload': {'run_id': run_id or '', 'error': 'agent-turn-cancelled'},
+                            'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
                         },
                         event='cancelled',
                     )
@@ -4866,12 +5087,15 @@ class MultiTenantPlatformRuntime(
                     outcome = 'cancelled'
                     route_outcome['outcome'] = 'failed'
                     route_outcome['error_code'] = 'cancelled'
+                    stream_trace_summary['task_outcome'] = 'cancelled'
+                    stream_trace_summary['last_error'] = 'cancelled'
+                    stream_trace_summary['terminal_sent'] = True
                     self._record_stream_outcome(outcome, unresolved=False)
                     yield format_sse_frame(
                         {
                             'event_type': 'cancelled',
                             'seq': 1,
-                            'payload': {'run_id': run_id or '', 'error': 'agent-turn-cancelled'},
+                            'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
                         },
                         event='cancelled',
                     )
@@ -4880,6 +5104,27 @@ class MultiTenantPlatformRuntime(
                 self._record_tenant_skill_invocation_audit(
                     target_tenant_id, caller_principal_id, session_id, _skill_invocation_meta
                 )
+                if stream_tel is not None and stream_th is not None:
+                    try:
+                        _now_sing = stream_th.now_unix_nano()
+                        stream_tel.record_span(
+                            stream_th,
+                            name='veronica.ingress.route_and_policy',
+                            stage='ingress.route_and_policy',
+                            start_time_unix_nano=_now_sing,
+                            end_time_unix_nano=_now_sing,
+                            anchor_key='ingress.route_and_policy',
+                            attrs={
+                                'gen_ai.request.model': str(resolved_model or ''),
+                                'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                                'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
+                            },
+                        )
+                    except Exception:
+                        pass
+                stream_observer = compose_telemetry_observer(stream_tel, stream_th, comp_observer)
                 ev_gen = runner.stream_session_turn(
                     caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id,
@@ -4894,30 +5139,55 @@ class MultiTenantPlatformRuntime(
                     tool_executor=tool_executor,
                     max_steps=max_steps,
                     cancel_event=cancel_event,
-                    run_id=run_id,
-                    event_observer=comp_observer,
+                    run_id=effective_stream_run_id,
+                    event_observer=stream_observer,
                     context_window=eff_ctx_window,
                     active_plan_getter=getattr(tool_executor, 'current_plan', None),
                     branch_checkpoint=projection,
                     checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
                     runtime_context=runtime_turn_ctx,
                 )
+                stream_final_status = 'aborted'
+                stream_final_tokens = 0
+                stream_last_err = ''
                 try:
                     published = set()
                     seq = 0
                     for ev in ev_gen:
+                        if isinstance(ev.payload, Mapping):
+                            ev_tu = ev.payload.get('turn_usage')
+                            if isinstance(ev_tu, Mapping):
+                                raw_tot = ev_tu.get('total') if 'total' in ev_tu else ev_tu.get('total_tokens')
+                                if isinstance(raw_tot, int) and not isinstance(raw_tot, bool) and raw_tot > stream_final_tokens:
+                                    stream_final_tokens = raw_tot
                         if ev.event_type == 'agent_end':
                             outcome = 'completed'
                             route_outcome['outcome'] = 'succeeded'
                             route_outcome['error_code'] = ''
+                            if isinstance(ev.payload, Mapping):
+                                stream_final_status = str(ev.payload.get('task_outcome') or ev.payload.get('status') or 'completed')
+                            else:
+                                stream_final_status = 'completed'
+                            stream_trace_summary['task_outcome'] = stream_final_status
+                            stream_trace_summary['total_tokens'] = stream_final_tokens
+                            stream_trace_summary['terminal_sent'] = True
                         elif ev.event_type == 'cancelled':
                             outcome = 'cancelled'
+                            stream_final_status = 'cancelled'
                             route_outcome['outcome'] = 'failed'
                             route_outcome['error_code'] = 'cancelled'
+                            stream_trace_summary['task_outcome'] = 'cancelled'
+                            stream_trace_summary['last_error'] = 'cancelled'
+                            stream_trace_summary['terminal_sent'] = True
                         elif ev.event_type == 'error':
                             err_s = str((ev.payload or {}).get('error', ''))
+                            stream_final_status = 'failed'
+                            stream_last_err = err_s[:240]
                             route_outcome['outcome'] = 'failed'
                             route_outcome['error_code'] = err_s[:160] or 'error'
+                            stream_trace_summary['task_outcome'] = 'failed'
+                            stream_trace_summary['last_error'] = stream_last_err
+                            stream_trace_summary['terminal_sent'] = True
                             if self._is_unresolved_stream_error(err_s):
                                 unresolved_flag = True
                         ev_doc = ev.to_dict()
@@ -4950,10 +5220,47 @@ class MultiTenantPlatformRuntime(
                         ev_gen.close()  # type: ignore[attr-defined]
                     except Exception:
                         pass
+                    stream_trace_summary['task_outcome'] = stream_final_status
+                    stream_trace_summary['total_tokens'] = stream_final_tokens
+                    stream_trace_summary['last_error'] = stream_last_err
                     self._finalize_session_recording_async(target_tenant_id, session_id, reason=outcome)
                     self._record_stream_outcome(outcome, unresolved=unresolved_flag)
 
-        return self._prime_byte_stream(_gen())
+        def _finalize_stream_trace(st: str, err: Optional[BaseException]) -> None:
+            if stream_tel is None or stream_th is None:
+                return
+            try:
+                t_out = str(stream_trace_summary.get('task_outcome') or 'aborted')
+                term_sent = bool(stream_trace_summary.get('terminal_sent', False))
+                if term_sent:
+                    ok = (t_out not in ('failed', 'aborted', 'cancelled'))
+                    lvl = 'DEFAULT' if ok else ('WARNING' if t_out == 'cancelled' else 'ERROR')
+                    msg = '' if ok else (str(stream_trace_summary.get('last_error') or t_out))
+                else:
+                    ok = False
+                    lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
+                    msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else t_out)
+                stream_tel.finish_run(
+                    stream_th,
+                    status_code='ok' if ok else 'error',
+                    level=lvl,
+                    status_message=msg,
+                    attrs={
+                        'veronica.harvest.task_outcome': t_out,
+                        'veronica.harvest.total_tokens': int(stream_trace_summary.get('total_tokens') or 0),
+                    },
+                )
+            except Exception:
+                pass
+
+        return self._prime_byte_stream(
+            IsolatedStreamIterator(
+                _gen,
+                trace_handle=stream_th,
+                telemetry_pipeline=stream_tel,
+                on_finalize=_finalize_stream_trace,
+            )
+        )
 
     def get_agent_audit_snapshot(
         self,
@@ -5465,6 +5772,13 @@ class _MultiTenantMetrics:
                 'routing_failovers_total': counts.get('routing_failovers_total', 0),
                 'routing_auto_routed_total': counts.get('routing_auto_routed_total', 0),
                 'routing_rule_rejections_total': counts.get('routing_rule_rejections_total', 0),
+                'telemetry_spans_exported_total': counts.get('telemetry_spans_exported_total', 0),
+                'telemetry_spans_dropped_total': counts.get('telemetry_spans_dropped_total', 0),
+                'telemetry_export_failures_total': counts.get('telemetry_export_failures_total', 0),
+                'telemetry_auth_denied_total': counts.get('telemetry_auth_denied_total', 0),
+                'telemetry_partial_rejected_total': counts.get('telemetry_partial_rejected_total', 0),
+                'telemetry_queue_bytes': counts.get('telemetry_queue_bytes', 0),
+                'telemetry_circuit_open': counts.get('telemetry_circuit_open', 0),
                 'requests_total': self._requests_total,
                 'requests_by_status': dict(self._requests_by_status),
                 'auth_rejections_401': self._auth_rejections_401,
@@ -5564,6 +5878,27 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_routing_rule_rejections_total Total auto-route requests rejected fail-closed by routing rules or guardrails.',
         '# TYPE veronica_routing_rule_rejections_total counter',
         f"veronica_routing_rule_rejections_total {int(snapshot.get('routing_rule_rejections_total', 0))}",
+        '# HELP veronica_telemetry_spans_exported_total Total non-authoritative telemetry spans exported.',
+        '# TYPE veronica_telemetry_spans_exported_total counter',
+        f"veronica_telemetry_spans_exported_total {int(snapshot.get('telemetry_spans_exported_total', 0))}",
+        '# HELP veronica_telemetry_spans_dropped_total Total non-authoritative telemetry spans dropped fail-open.',
+        '# TYPE veronica_telemetry_spans_dropped_total counter',
+        f"veronica_telemetry_spans_dropped_total {int(snapshot.get('telemetry_spans_dropped_total', 0))}",
+        '# HELP veronica_telemetry_export_failures_total Total OTLP export batch failures.',
+        '# TYPE veronica_telemetry_export_failures_total counter',
+        f"veronica_telemetry_export_failures_total {int(snapshot.get('telemetry_export_failures_total', 0))}",
+        '# HELP veronica_telemetry_auth_denied_total Total telemetry spans withheld by fail-closed export authorization.',
+        '# TYPE veronica_telemetry_auth_denied_total counter',
+        f"veronica_telemetry_auth_denied_total {int(snapshot.get('telemetry_auth_denied_total', 0))}",
+        '# HELP veronica_telemetry_partial_rejected_total Total spans reported rejected in OTLP partialSuccess responses.',
+        '# TYPE veronica_telemetry_partial_rejected_total counter',
+        f"veronica_telemetry_partial_rejected_total {int(snapshot.get('telemetry_partial_rejected_total', 0))}",
+        '# HELP veronica_telemetry_queue_bytes Approximate queued bytes waiting in OTLP exporter.',
+        '# TYPE veronica_telemetry_queue_bytes gauge',
+        f"veronica_telemetry_queue_bytes {int(snapshot.get('telemetry_queue_bytes', 0))}",
+        '# HELP veronica_telemetry_circuit_open Whether OTLP exporter circuit breaker is open (1=open, 0=closed).',
+        '# TYPE veronica_telemetry_circuit_open gauge',
+        f"veronica_telemetry_circuit_open {int(snapshot.get('telemetry_circuit_open', 0))}",
         '# HELP veronica_formal_gate_passed Honest formal gate status (0=not_executed, 1=passed).',
         '# TYPE veronica_formal_gate_passed gauge',
     ])

@@ -2619,19 +2619,24 @@ class TestCompactionBudgetFullSlotAndGuards(unittest.TestCase):
                 )
 
             # Case D (Persisted branch catalog A -> B -> A revert across turns, ordered by branch messages)
-            mock_sess = {
-                'messages': [
-                    {'entry_id': 'ent-1', 'role': 'tool'},
-                    {'entry_id': 'ent-2', 'role': 'tool'},
-                ]
-            }
+            from veronica.agent_tool_loop import AgentToolLoopMixin
+            orig_get_session = AgentToolLoopMixin.get_session
+            branch_messages = [
+                {'entry_id': 'ent-1', 'role': 'tool'},
+                {'entry_id': 'ent-2', 'role': 'tool'},
+            ]
+
+            def _get_session_with_branch_messages(runner_self, *args, **kwargs):
+                real_sess = orig_get_session(runner_self, *args, **kwargs)
+                return {**real_sess, 'messages': branch_messages}
+
             mock_catalog_rows = [
                 # Intentionally out of order to verify ordering by branch message position
                 {'entry_id': 'ent-2', 'status': 'available', 'path': '/mnt/user-data/outputs/report.csv', 'byte_length': 3, 'sha256': sha_v2},
                 {'entry_id': 'ent-1', 'status': 'available', 'path': '/mnt/user-data/outputs/report.csv', 'byte_length': 3, 'sha256': sha_v1},
             ]
             with patch('veronica.artifact_delivery.ArtifactDelivery.catalog', return_value=mock_catalog_rows), \
-                 patch('veronica.agent_turn_fencing.AgentTurnFencingMixin.get_session', return_value=mock_sess), \
+                 patch('veronica.agent_tool_loop.AgentToolLoopMixin.get_session', new=_get_session_with_branch_messages), \
                  patch('veronica.artifact_delivery.ArtifactDelivery.present') as mock_present_hist:
                 mock_present_hist.return_value = {
                     'files': [{

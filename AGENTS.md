@@ -31,6 +31,7 @@
 - 任何垂直业务插件、技能、模块或定制页面在设计与实施前，必须先查阅 `docs/PLATFORM_EXTENSION_FOUNDATION.md`（或 `.zh-CN.md`）、`tools/platform_foundation_registry.py`（`CAP-01`–`CAP-14`）与 `docs/EXTENSION_SDK_GUIDE.md`（或 `.zh-CN.md`），严禁在业务插件内重复实现流式解析器、CoW 状态归约、安全预览框、权限判定、服务端动作审批、本地二维码/媒体交接或临时交付对账等平台底座能力。
 - 发现现有底座无法覆盖的通用能力缺口时，须按 `docs/PLATFORM_REQUIREMENT_INTAKE.md` 模板收敛为领域无关契约并先沉淀至平台底座，不得把垂直业务术语或特定领域逻辑反向注入 `src/veronica/`、`apps/web/studio.config.ts` 的 `corePlugins` 或 `apps/web/lib/workspace/`。
 - 官方可选插件包通过 `apps/web/plugins/packs/`（`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`）按需启用，上游 `apps/web/extensions/index.ts` 与 `policy.ts` 保持空桩；**每个官方可选插件包或独立垂直能力目录必须附带面向人类可读的 `README.md`（建议双语配 `README.zh-CN.md`）**，说明能力边界、启用方式、复用的 `CAP-*` 底座、目录结构与验证命令；新增或变更平台底座能力与插件包时，必须同步更新能力台账、文档与 `tests/integration/test_platform_foundation_sync.py` 门禁测试。
+- **可观测性与遥测词表防漂移**：在 `src/veronica/` 中新增或变更内置工具、LLM 线协议、子代理委托模式、产物验证状态、异常码或受追踪执行阶段时，必须同步更新 `src/veronica/telemetry/` 封闭词表与类型投影规则、`docs/OBSERVABILITY_OTLP_LANGFUSE.md`（及 `.zh-CN.md`）与 `examples/governed_otlp_langfuse_demo.py`，并通过 `tests/unit/test_telemetry_otlp.py` 的源码防漂移门禁。
 
 ## Git 与外部操作安全
 

@@ -3267,6 +3267,149 @@ class TestOtlpEgressPolicyAndSink(unittest.TestCase):
                     msg=f'Mismatch for {proj.dialect_name} case {(in_t, out_t, cache_t, tot_t)}',
                 )
 
+    def test_telemetry_vocabularies_stay_in_sync_with_runtime_sources(self) -> None:
+        """CI drift guard preventing future runtime tools/protocols/spans from silently dropping in telemetry."""
+        from veronica.adapters.llm_wire_core import _WIRE_PROTOCOLS
+        from veronica.adapters.sandbox_tools import (
+            builtin_planner_tool_definitions,
+            builtin_sandbox_tool_definitions,
+        )
+        from veronica.artifact_verifier import _VALID_VERIFICATION_STATUSES
+        from veronica.deferred_tools import TOOL_SEARCH_DEFINITION
+        from veronica.delegation import ALL_DELEGATION_MODES, SUBAGENT_READONLY_TOOLS
+        from veronica.telemetry.model import (
+            BUILTIN_TOOL_NAMES,
+            VALID_ANOMALY_CODES,
+            VALID_SPAN_NAMES,
+        )
+        from veronica.telemetry.policy import (
+            PROD_ZERO_PII_ALLOWED_ATTR_KEYS,
+            _DEV_ALLOWED_EXTRA_KEYS,
+            _PROD_CLOSED_ENUM_VALUES,
+            _STRICT_BOOL_ATTR_KEYS,
+            _STRICT_NONNEG_INT_ATTR_KEYS,
+            _STRICT_UNIT_RATIO_ATTR_KEYS,
+        )
+
+        # 1. All runtime builtin tools must be listed in BUILTIN_TOOL_NAMES
+        runtime_builtins = {
+            *(td.name for td in builtin_sandbox_tool_definitions(16)),
+            *(td.name for td in builtin_planner_tool_definitions()),
+            TOOL_SEARCH_DEFINITION.name,
+            *SUBAGENT_READONLY_TOOLS,
+            'present_files',
+            'activate_skill',
+            'web_search',
+            'web_fetch',
+            'ask_clarification',
+            'sandbox_view_image',
+            'artifact_lookup',
+            'update_plan',
+            'spawn_subagent',
+            'memory_search',
+            'memory_save',
+            'memory_delete',
+        }
+        missing_tools = sorted(runtime_builtins - set(BUILTIN_TOOL_NAMES))
+        self.assertEqual(
+            missing_tools,
+            [],
+            msg=f'New runtime builtin tools missing from telemetry BUILTIN_TOOL_NAMES: {missing_tools}',
+        )
+
+        # 2. All LLM wire protocols, delegation modes, and verifier statuses must stay in closed enums
+        missing_protos = sorted(set(_WIRE_PROTOCOLS) - set(_PROD_CLOSED_ENUM_VALUES['veronica.wire_protocol']))
+        self.assertEqual(missing_protos, [], msg=f'Wire protocols missing from telemetry policy: {missing_protos}')
+
+        missing_modes = sorted(set(ALL_DELEGATION_MODES) - set(_PROD_CLOSED_ENUM_VALUES['veronica.delegation.mode']))
+        self.assertEqual(missing_modes, [], msg=f'Delegation modes missing from telemetry policy: {missing_modes}')
+
+        missing_vstat = sorted(
+            set(_VALID_VERIFICATION_STATUSES) - set(_PROD_CLOSED_ENUM_VALUES['veronica.verifier.status'])
+        )
+        self.assertEqual(missing_vstat, [], msg=f'Verifier statuses missing from telemetry policy: {missing_vstat}')
+
+        # 3. PROD_ZERO_PII_ALLOWED_ATTR_KEYS must be 100% covered by disjoint explicit handlers
+        special_handlers = frozenset((
+            'gen_ai.request.model',
+            'gen_ai.response.model',
+            'veronica.offering_id',
+            'veronica.provider_id',
+            'veronica.tool_name',
+            'veronica.anomaly_code',
+            'veronica.code_anchor',
+            'veronica.stage',
+            'veronica.guard.reason',
+            'veronica.budget.cap_constraints',
+            'gen_ai.response.finish_reasons',
+            'veronica.completion_gate.unmet_reasons',
+        ))
+        enum_keys = frozenset(_PROD_CLOSED_ENUM_VALUES.keys())
+        buckets = (
+            ('bool', _STRICT_BOOL_ATTR_KEYS),
+            ('nonneg_int', _STRICT_NONNEG_INT_ATTR_KEYS),
+            ('unit_ratio', _STRICT_UNIT_RATIO_ATTR_KEYS),
+            ('enum', enum_keys),
+            ('special', special_handlers),
+        )
+        seen_all: set[str] = set()
+        for bname, bset in buckets:
+            extra_unlisted = sorted(bset - set(PROD_ZERO_PII_ALLOWED_ATTR_KEYS))
+            self.assertEqual(extra_unlisted, [], msg=f'Handler bucket {bname} has keys not in PROD_ZERO_PII_ALLOWED_ATTR_KEYS: {extra_unlisted}')
+            overlap = sorted(seen_all & set(bset))
+            self.assertEqual(overlap, [], msg=f'Overlapping handler bucket {bname}: {overlap}')
+            seen_all.update(bset)
+        unhandled = sorted(set(PROD_ZERO_PII_ALLOWED_ATTR_KEYS) - seen_all)
+        self.assertEqual(unhandled, [], msg=f'PROD_ZERO_PII_ALLOWED_ATTR_KEYS entries missing explicit type handler: {unhandled}')
+
+        # 4. AST drift scan across src/veronica/: emitted span names, anchors, anomaly codes & attr keys must be registered
+        all_known_attr_keys = set(PROD_ZERO_PII_ALLOWED_ATTR_KEYS) | set(_DEV_ALLOWED_EXTRA_KEYS)
+        src_root = Path(__file__).resolve().parents[2] / 'src' / 'veronica'
+        traced_call_names = frozenset(('record_span', 'span_scope', 'safe_span_scope', 'finish_run', '_record_llm_generation_span'))
+
+        def _iter_str_literals(node: ast.AST) -> list[str]:
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return [node.value]
+            if isinstance(node, ast.IfExp):
+                return _iter_str_literals(node.body) + _iter_str_literals(node.orelse)
+            return []
+
+        for py_file in sorted(src_root.rglob('*.py')):
+            tree = ast.parse(py_file.read_text(encoding='utf-8'), filename=str(py_file))
+            rel = py_file.relative_to(src_root)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fn_name = (
+                    node.func.id if isinstance(node.func, ast.Name)
+                    else (node.func.attr if isinstance(node.func, ast.Attribute) else '')
+                )
+                if fn_name not in traced_call_names:
+                    continue
+                for kw in node.keywords:
+                    if kw.arg == 'name':
+                        for lit in _iter_str_literals(kw.value):
+                            if lit.startswith('veronica.'):
+                                self.assertIn(lit, VALID_SPAN_NAMES, msg=f'Unregistered span name {lit!r} in {rel}:{kw.lineno}')
+                    elif kw.arg == 'anchor_key':
+                        for lit in _iter_str_literals(kw.value):
+                            if lit:
+                                self.assertIn(lit, ANCHOR_REGISTRY, msg=f'Unregistered anchor_key {lit!r} in {rel}:{kw.lineno}')
+                    elif kw.arg == 'anomaly_code':
+                        for lit in _iter_str_literals(kw.value):
+                            if lit:
+                                self.assertIn(lit, VALID_ANOMALY_CODES, msg=f'Unregistered anomaly_code {lit!r} in {rel}:{kw.lineno}')
+                    elif kw.arg == 'attrs' and isinstance(kw.value, ast.Dict):
+                        for k_node in kw.value.keys:
+                            if isinstance(k_node, ast.Constant) and isinstance(k_node.value, str):
+                                key_s = k_node.value
+                                if key_s.startswith(('veronica.', 'gen_ai.')):
+                                    self.assertIn(
+                                        key_s,
+                                        all_known_attr_keys,
+                                        msg=f'Unregistered telemetry attr key {key_s!r} in {rel}:{k_node.lineno}',
+                                    )
+
 
 if __name__ == '__main__':
     unittest.main()

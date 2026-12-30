@@ -163,6 +163,7 @@ import {
   resolveAuthorizedStudioCapabilities,
 } from '@/lib/workspace/pluginAuthorization';
 import {
+  createScopedStudioMutationClients,
   projectDeliveriesForPlugin,
   projectPendingDeliveriesForPlugin,
   type ProviderStreamMode,
@@ -1693,8 +1694,44 @@ export function WorkspaceClient({
     return [...extracted, ...liveSnippets, ...extras];
   }, [sessionDetail?.messages, scopedLiveArtifacts, pinnedArtifacts]);
 
-  const pluginHost = useMemo<StudioPluginHost>(
-    () => ({
+  const selectedSessionIdRef = useRef<string>(selectedSessionId);
+  selectedSessionIdRef.current = selectedSessionId;
+  const pluginScopeKey = [
+    selectedSessionId,
+    activeAppId ?? '',
+    sessionInfo.session?.tenantId ?? '',
+    sessionInfo.session?.principalId ?? '',
+    String(sessionInfo.authenticated),
+  ].join('|');
+  const pluginScopeKeyRef = useRef<string>(pluginScopeKey);
+  const pluginScopeEpochRef = useRef<number>(1);
+  if (pluginScopeKeyRef.current !== pluginScopeKey) {
+    pluginScopeKeyRef.current = pluginScopeKey;
+    pluginScopeEpochRef.current += 1;
+  }
+  const boundPluginScopeEpoch = pluginScopeEpochRef.current;
+
+  const pluginHost = useMemo<StudioPluginHost>(() => {
+    const scoped = createScopedStudioMutationClients({
+      boundSessionId: selectedSessionId,
+      getCurrentSessionId: () => selectedSessionIdRef.current,
+      boundScopeEpoch: boundPluginScopeEpoch,
+      getCurrentScopeEpoch: () => pluginScopeEpochRef.current,
+      request: async (path, init) => {
+        const res = await apiJson<Record<string, unknown>>(path, {
+          method: init.method,
+          body: init.body,
+          headers: init.headers,
+          csrfToken: init.method === 'GET' ? undefined : csrf,
+        });
+        return {
+          ok: res.ok,
+          status: res.status,
+          data: (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>,
+        };
+      },
+    });
+    return {
       view: {
         sessionId: selectedSessionId,
         activeBranchLeafId: activeLeafId,
@@ -1709,6 +1746,7 @@ export function WorkspaceClient({
         deliveries: projectDeliveriesForPlugin(deliveries),
         pendingDeliveries: projectPendingDeliveriesForPlugin(scopedPendingDeliveries),
       },
+      workspace: scoped.workspace,
       actions: {
         prefillComposer: (text: string) => {
           if (typeof text !== 'string') return;
@@ -1754,20 +1792,24 @@ export function WorkspaceClient({
             window.location.assign(targetUrl);
           }
         },
+        listActions: scoped.listActions,
+        requestAction: scoped.requestAction,
+        cancelAction: scoped.cancelAction,
       },
-    }),
-    [
-      selectedSessionId,
-      activeLeafId,
-      streaming,
-      liveStreamMode,
-      activeSkill,
-      sessionPlan?.steps,
-      deliveries,
-      scopedPendingDeliveries,
-      isDesktopLayout,
-    ],
-  );
+    };
+  }, [
+    selectedSessionId,
+    activeLeafId,
+    streaming,
+    liveStreamMode,
+    activeSkill,
+    sessionPlan?.steps,
+    deliveries,
+    scopedPendingDeliveries,
+    isDesktopLayout,
+    csrf,
+    boundPluginScopeEpoch,
+  ]);
 
   const canReadModules = !sessionInfo.rbacEnabled || perms.has('module:read') || platformPerms.has('module:read');
 

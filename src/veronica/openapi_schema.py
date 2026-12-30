@@ -86,6 +86,90 @@ def _response_profiles() -> Mapping[str, Dict[str, Any]]:
             '404': {'description': 'Share or item not found'},
             '429': {'description': 'Share visitor rate limit or passcode lockout active'},
         },
+        'public_handoff_meta': {
+            '200': {'description': 'Success'},
+            '401': {'description': 'Missing or invalid Sig v2 BFF signature or X-Veronica-Handoff-Access header'},
+            '403': {'description': 'Handoff revoked, policy disabled, or tenant inactive'},
+            '404': {'description': 'Handoff not found'},
+            '410': {'description': 'Handoff expired or origin session erased'},
+            '429': {'description': 'Prepare budget or rate limit exhausted'},
+        },
+        'public_handoff_head': {
+            '200': {'description': 'Verified media headers (does not debit GET fetch count)'},
+            '401': {'description': 'Missing or invalid Sig v2 BFF signature or X-Veronica-Handoff-Access header'},
+            '403': {'description': 'Handoff or media capability revoked, policy disabled, or tenant inactive'},
+            '404': {'description': 'Media capability or slot not found'},
+            '409': {'description': 'Source artifact digest or byte-length integrity mismatch'},
+            '410': {'description': 'Handoff or capability expired, or origin session erased'},
+            '429': {'description': 'Rate limit exhausted'},
+        },
+        'public_handoff_media': {
+            '200': {'description': 'Full verified PNG/JPEG handoff media'},
+            '206': {'description': 'Partial single byte range media content'},
+            '401': {'description': 'Missing or invalid Sig v2 BFF signature or X-Veronica-Handoff-Access header'},
+            '403': {'description': 'Handoff or media capability revoked, policy disabled, or tenant inactive'},
+            '404': {'description': 'Media capability or slot not found'},
+            '409': {'description': 'Source artifact digest or byte-length integrity mismatch'},
+            '410': {'description': 'Handoff or capability expired, or origin session erased'},
+            '416': {'description': 'Requested byte range not satisfiable'},
+            '429': {'description': 'Slot fetch, egress byte, or rate limit exhausted'},
+        },
+        'session_document_read': {
+            **tenant_auth,
+            '404': {'description': 'Session or structured document not found'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+        },
+        'session_document_write': {
+            **tenant_auth,
+            '404': {'description': 'Session or structured document not found'},
+            '409': {'description': 'Optimistic CAS revision, branch leaf, or idempotency payload conflict'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '412': {'description': 'Explicit strong If-Match precondition failed'},
+        },
+        'session_action_read': {
+            **tenant_auth,
+            '404': {'description': 'Session, action, or handoff not found'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+        },
+        'session_action_create': {
+            **tenant_auth,
+            '201': {'description': 'Created'},
+            '404': {'description': 'Session or referenced resource not found'},
+            '409': {'description': 'Idempotency payload conflict or state mismatch'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+        },
+        'session_action_mutate': {
+            **tenant_auth,
+            '404': {'description': 'Session, action, or handoff not found'},
+            '409': {'description': 'State transition, target/type/digest mismatch, document revision drift, or expiry conflict'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+        },
+        'handoff_create': {
+            '201': {'description': 'External media handoff created'},
+            '400': {'description': 'Invalid request parameters, TTL, or strict JSON violation'},
+            '401': {'description': 'Missing or invalid interservice signature'},
+            '403': {'description': 'Outbound preview policy, watermark, approval, or active share quota denied'},
+            '404': {'description': 'Session or active-branch artifact revision not found'},
+            '409': {'description': 'Source artifact digest drift or action approval conflict'},
+            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '413': {'description': 'Single image or total handoff media size exceeds policy limit'},
+            '415': {'description': 'Unsupported media representation (verified PNG/JPEG only)'},
+            '422': {'description': 'Image magic/trailer verification mismatch'},
+        },
+        'zip_binary': {
+            **tenant_auth,
+            '200': {
+                'description': 'Governed multi-artifact ZIP archive',
+                'content': {
+                    'application/zip': {
+                        'schema': {'type': 'string', 'format': 'binary'},
+                    },
+                },
+            },
+            '404': {'description': 'Session or active-branch artifact revision not found'},
+            '413': {'description': 'Artifact bundle item or total size limit exceeded'},
+            '429': {'description': 'Concurrent artifact bundle build limit reached'},
+        },
         'office_protocol': {
             '200': {'description': 'Success'},
             '401': {'description': 'Missing or invalid Office session token or JWT'},
@@ -133,6 +217,81 @@ def _build_component_schemas() -> Dict[str, Any]:
             'properties': {
                 'index': {'type': 'integer', 'minimum': 0, 'maximum': 511},
                 'content_base64': {'type': 'string', 'contentEncoding': 'base64', 'maxLength': 43692},
+            },
+        },
+        'ArtifactBundleRequest': {
+            'type': 'object',
+            'required': ['revision_ids'],
+            'properties': {
+                'revision_ids': {'type': 'array', 'minItems': 1, 'maxItems': 32, 'items': {'type': 'string'}},
+                'bundle_name': {'type': 'string', 'maxLength': 64},
+                'companion_text': {'type': 'string', 'maxLength': 65536},
+                'companion_filename': {'type': 'string', 'maxLength': 64},
+                'include_manifest': {'type': 'boolean', 'default': True},
+            },
+        },
+        'SessionDocumentPutRequest': {
+            'type': 'object',
+            'description': (
+                'Structured document upsert payload. Caller MUST supply `idempotency_key` in either '
+                'this JSON body or the `X-Veronica-Idempotency-Key` header (and both must match if both are sent).'
+            ),
+            'required': ['document_type', 'expected_revision', 'payload'],
+            'properties': {
+                'document_type': {'type': 'string', 'maxLength': 48},
+                'expected_revision': {'type': 'integer', 'minimum': 0},
+                'idempotency_key': {'type': 'string', 'minLength': 8, 'maxLength': 128},
+                'expected_branch_leaf_id': {'type': 'string', 'maxLength': 128},
+                'payload': {'type': 'object'},
+            },
+        },
+        'SessionActionCreateRequest': {
+            'type': 'object',
+            'description': (
+                'Session action creation payload. Caller MUST supply `idempotency_key` in either '
+                'this JSON body or the `X-Veronica-Idempotency-Key` header (and both must match if both are sent).'
+            ),
+            'required': ['action_type'],
+            'properties': {
+                'action_type': {'type': 'string', 'maxLength': 64},
+                'idempotency_key': {'type': 'string', 'minLength': 8, 'maxLength': 128},
+                'target_id': {'type': 'string', 'maxLength': 128},
+                'doc_id': {'type': 'string', 'maxLength': 64},
+                'expected_revision': {'type': 'integer', 'minimum': 0},
+                'expected_branch_leaf_id': {'type': 'string', 'maxLength': 128},
+                'requires_approval': {'type': 'boolean', 'default': False},
+                'enforce_sod': {'type': 'boolean', 'default': False},
+                'ttl_seconds': {'type': 'integer', 'minimum': 30, 'maximum': 3600},
+                'payload': {'type': 'object'},
+            },
+        },
+        'SessionActionDecisionRequest': {
+            'type': 'object',
+            'properties': {
+                'reason': {'type': 'string', 'maxLength': 256},
+            },
+        },
+        'SessionActionConsumeRequest': {
+            'type': 'object',
+            'properties': {
+                'approval_token': {'type': 'string', 'maxLength': 128},
+            },
+        },
+        'MediaHandoffCreateRequest': {
+            'type': 'object',
+            'required': ['revision_ids'],
+            'properties': {
+                'revision_ids': {'type': 'array', 'minItems': 1, 'maxItems': 18, 'items': {'type': 'string'}},
+                'title': {'type': 'string', 'maxLength': 160},
+                'plain_text': {'type': 'string', 'maxLength': 16384},
+                'ttl_seconds': {'type': 'integer', 'minimum': 60, 'maximum': 1800},
+                'action_approval': {
+                    'type': 'object',
+                    'properties': {
+                        'action_id': {'type': 'string'},
+                        'approval_token': {'type': 'string'},
+                    },
+                },
             },
         },
         'EmptyObjectRequest': {
@@ -925,9 +1084,27 @@ def build_openapi_schema(routes: Sequence[RouteSpec] = TENANT_HTTP_ROUTES) -> Di
             op['security'] = tenant_security
             if spec.require_caller_headers:
                 op['parameters'] = list(caller_params)
+            if spec.delegated_router in ('session_action', 'handoff'):
+                op.setdefault('parameters', []).append({'$ref': '#/components/parameters/VeronicaSigVersion'})
+            if spec.path_template.endswith('/documents/{doc_id}') and spec.method == 'PUT':
+                op.setdefault('parameters', []).extend([
+                    {'$ref': '#/components/parameters/IdempotencyKeyHeader'},
+                    {'$ref': '#/components/parameters/IfMatchHeader'},
+                ])
+            elif spec.path_template.endswith('/actions') and spec.method == 'POST':
+                op.setdefault('parameters', []).append({'$ref': '#/components/parameters/IdempotencyKeyHeader'})
         elif spec.auth_tier == 'platform':
             op['security'] = platform_security
             op['parameters'] = list(platform_params)
+        elif spec.auth_tier == 'public_handoff':
+            op['security'] = tenant_security
+            pub_params = [
+                {'$ref': '#/components/parameters/VeronicaSigVersion'},
+                {'$ref': '#/components/parameters/HandoffAccessHeader'},
+            ]
+            if spec.path_template.endswith('/media/{cap}/{filename}') and spec.method == 'GET':
+                pub_params.append({'$ref': '#/components/parameters/RangeHeader'})
+            op['parameters'] = pub_params
         if spec.request_body_schema is not None:
             op['requestBody'] = _json_body(spec.request_body_schema, required=spec.request_body_required)
         if spec.streaming:
@@ -1002,6 +1179,30 @@ def build_openapi_schema(routes: Sequence[RouteSpec] = TENANT_HTTP_ROUTES) -> Di
                     'in': 'header',
                     'required': True,
                     'schema': {'type': 'string', 'enum': ['2']},
+                },
+                'IdempotencyKeyHeader': {
+                    'name': 'X-Veronica-Idempotency-Key',
+                    'in': 'header',
+                    'required': False,
+                    'schema': {'type': 'string', 'minLength': 8, 'maxLength': 128},
+                },
+                'IfMatchHeader': {
+                    'name': 'If-Match',
+                    'in': 'header',
+                    'required': False,
+                    'schema': {'type': 'string', 'pattern': '^"(?:0|[1-9][0-9]{0,18}|sha256:[0-9a-f]{64})"$'},
+                },
+                'HandoffAccessHeader': {
+                    'name': 'X-Veronica-Handoff-Access',
+                    'in': 'header',
+                    'required': True,
+                    'schema': {'type': 'string', 'enum': ['public']},
+                },
+                'RangeHeader': {
+                    'name': 'Range',
+                    'in': 'header',
+                    'required': False,
+                    'schema': {'type': 'string', 'example': 'bytes=0-1023'},
                 },
             },
             'schemas': _build_component_schemas(),

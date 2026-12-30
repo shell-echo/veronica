@@ -399,7 +399,18 @@ class SandboxMaintenanceCoordinator:
                         pass
 
     def _run_full_session_outbox_cleanup(self, tenant_id: str, session_id: str) -> Tuple[bool, str]:
-        """Run all session cleanup scopes before acknowledging the durable deletion outbox."""
+        """Run all session cleanup scopes (incl. Wave 2 CAP-03/CAP-14) before acknowledging outbox."""
+        if hasattr(self._runtime, '_erase_wave2_session_state'):
+            try:
+                w2_rep = self._runtime._erase_wave2_session_state(tenant_id, session_id, reason='outbox-cleanup')
+            except Exception as exc:
+                return False, f'wave2_erasure_failed:{type(exc).__name__}'
+            if not (
+                isinstance(w2_rep, Mapping)
+                and w2_rep.get('barriers_written')
+                and w2_rep.get('physical_cleanup_complete')
+            ):
+                return False, 'wave2_erasure_incomplete'
         if hasattr(self._runtime, '_teardown_session_sandbox_with_handoff'):
             status, handoff_id = self._runtime._teardown_session_sandbox_with_handoff(tenant_id, session_id)
         else:

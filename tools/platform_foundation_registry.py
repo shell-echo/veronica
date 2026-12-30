@@ -73,12 +73,14 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
     ),
     PlatformCapabilityEntry(
         cap_id='CAP-02',
-        name='Plugin Workspace Host SDK (Read-Only View, Safe Nav/Prefill & Fullscreen /ext)',
+        name='Plugin Workspace Host SDK (Scoped View, CAS Workspace, Requester Actions & Fullscreen /ext)',
         status='partial',
         layer='frontend',
         owner_scope='application_internal_prototype',
         summary=(
             'Provides read-only `StudioPluginView`, safe navigation/composer-prefill `StudioPluginActions`, '
+            'session-scoped staleness-guarded `host.workspace` document CAS methods (`listDocuments`, `getDocument`, `saveDocument`), '
+            'requester-only action requests (`listActions`, `requestAction`, `cancelAction` without approval/consume privileges), '
             'shared keepAlive/non-keepAlive panel input construction, CSRF-free `sessionSummary` projection, '
             'and `layout: "fullscreen-studio"` `/ext/<slug>` extension pages.'
         ),
@@ -93,28 +95,45 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/plugins-and-workspace.test.ts',
+            'apps/web/tests/wave2-studio-primitives.test.ts',
         ),
         deferred_notes=(
-            'Writable `host.actions.requestAction()` and cross-route writable Host mutations are deferred '
-            'until CAP-03 server-side CAS, idempotency, cancellation, and HITL persistence land.'
+            'Approval and sensitive execution consumption remain strictly inside trusted Studio host UI and server routes; '
+            'real-browser end-to-end tests for concurrent document saves across keepAlive panels remain follow-up QA.'
         ),
     ),
     PlatformCapabilityEntry(
         cap_id='CAP-03',
-        name='Turn Action Protocol & Server-Side Action/HITL Persistence',
-        status='planned',
+        name='Session Structured Document CAS & Server-Side Turn Action/HITL Protocol',
+        status='partial',
         layer='cross_stack',
         owner_scope='application_internal_prototype',
         summary=(
-            'Planned server-side turn action persistence with explicit CAS, idempotency keys, cancellation semantics, '
-            'and server-issued HITL approval tokens. Existing BFF `X-Studio-Hitl-Approved: 1` interactive confirmation '
-            'gate remains unchanged until upstream endpoints consume and enforce these contracts.'
+            'Server-side session-scoped structured document persistence with strict JSON validation, monotonic CAS '
+            '(`expected_revision` + strong `If-Match`), bounded idempotency replay, and server-governed Action/HITL '
+            'state machine (`awaiting_approval | approved -> consumed | execution_failed | rejected | cancelled | expired`) '
+            'with one-time SHA-256 `approval_token`, optional RBAC-gated SoD with minimal redacted `approval-view`, '
+            'server-enforced `turn.execute` / `handoff.create` approval binding (type, session target, effective tool set, '
+            'canonical payload digest), and WAL-checked SQLite BP03R2 erasure barriers.'
         ),
-        code_refs=(),
-        rbac_refs=('agent:turn:execute',),
+        code_refs=(
+            'src/veronica/session_actions.py',
+            'src/veronica/adapters/session_action_store.py',
+            'src/veronica/session_action_http_router.py',
+            'src/veronica/wave2_runtime_mixin.py',
+            'apps/web/app/api/tenant/[...path]/route.ts',
+        ),
+        rbac_refs=('agent:turn:execute', 'agent:grant:read', 'agent:grant:write'),
+        verification_refs=(
+            'tests/integration/test_wave2_platform_foundation.py',
+            'apps/web/tests/wave2-studio-primitives.test.ts',
+        ),
         deferred_notes=(
-            'No generic BFF `If-Match`/`Idempotency-Key` pass-through or writable `requestAction` is claimed or shipped '
-            'in the current wave.'
+            'Mandatory server-side `action_approval` enforcement on `turn.execute` / `handoff.create` is opt-in via '
+            '`VERONICA_REQUIRE_TURN_ACTION_APPROVAL_TOOLS` and `VERONICA_REQUIRE_HANDOFF_ACTION_APPROVAL` while default '
+            'Studio UI cutover from BFF `X-Studio-Hitl-Approved: 1` remains follow-up work. PostgreSQL 18 store parity '
+            'uses `PostgresRuntimeLoop` and `pg_advisory_xact_lock` (offline fake-pool DDL and lock-order tests verified); '
+            'live PostgreSQL 18 multi-replica execution remains pending qualification in a live PostgreSQL environment.'
         ),
     ),
     PlatformCapabilityEntry(
@@ -142,31 +161,36 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
     ),
     PlatformCapabilityEntry(
         cap_id='CAP-05',
-        name='Compiler-Scoped Scriptless Preview Frame (Track 2) & Shared Canvas/Export Kit',
+        name='Compiler-Scoped Scriptless Preview Frame (Track 2) & Shared Canvas/Stage/QR Kit',
         status='ready',
         layer='frontend',
         owner_scope='application_internal_prototype',
         summary=(
             'Compiler-output-only scriptless HTML/SVG structural and browser-DOM safety verifier, isolated '
             'zero-capability `<iframe sandbox="" referrerPolicy="no-referrer">` with strict CSP, shared dual-MIME '
-            'clipboard/download helpers, and reusable `LiveCanvasShell` studio chrome.'
+            'clipboard/download helpers, reusable `LiveCanvasShell` studio chrome, domain-neutral '
+            '`PresentationStageChrome`, and zero-dependency offline QR SVG encoder (`qrSvg.ts`) + `LocalQrHandoffModal`.'
         ),
         code_refs=(
             'apps/web/lib/workspace/compilerOutputGuard.ts',
             'apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx',
             'apps/web/components/workspace/LiveCanvasShell.tsx',
+            'apps/web/components/workspace/PresentationStageChrome.tsx',
+            'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/LocalQrHandoffModal.tsx',
             'apps/web/lib/workspace/htmlCompileUtils.ts',
         ),
         entitlement_refs=('allowed_ui_extensions',),
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/wechat-live-studio.test.ts',
+            'apps/web/tests/wave2-studio-primitives.test.ts',
         ),
         deferred_notes=(
             'Track 2 strictly validates deterministic compiler-emitted HTML/SVG output and is NOT a general-purpose '
-            'untrusted HTML sanitizer. Structural guard and DOMParser validation gates are covered by automated tests; '
-            'automated real-browser sandboxed iframe rendering, cross-browser dual-MIME clipboard, and file-download '
-            'interaction tests remain follow-up QA.'
+            'untrusted HTML sanitizer. Structural guard, DOMParser validation, and independent ISO/IEC 18004 QR syndrome '
+            'gates are covered by automated tests; automated real-browser sandboxed iframe rendering, cross-browser '
+            'dual-MIME clipboard, and file-download interaction tests remain follow-up QA.'
         ),
     ),
     PlatformCapabilityEntry(
@@ -218,20 +242,31 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
     PlatformCapabilityEntry(
         cap_id='CAP-08',
         name='External Governed Skill Catalog & Publication Lifecycle',
-        status='planned',
+        status='partial',
         layer='backend',
         owner_scope='application_internal_prototype',
         summary=(
-            'Built-in five governed delivery skills and tenant prompt skills exist today; loading external filesystem '
-            'skill catalogs (`VERONICA_EXTRA_SKILLS_DIR`) is deferred pending dedicated B07/B14 catalog authority, '
-            'revision pinning, revocation, and `validate_set` publication verification.'
+            'Opt-in external declarative skill catalog (`VERONICA_EXTRA_SKILLS_DIR`) anchored by mandatory '
+            'deployment-pinned `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`, POSIX `O_NOFOLLOW` + `dir_fd` anti-symlink '
+            'file closure, `ext.<namespace>.<name>` anti-shadowing prefix, `revoked_revisions` re-checked at '
+            'discover/activate/publish, default-deny entitlement gating (never opened in compat mode), B07/B14 '
+            '`authorize_revision` binding explicit `catalog_source` and `catalog_digest`, and strict closed-set '
+            '`validate_set` output verification while leaving built-in five skills and `CATALOG_DIGEST` untouched.'
         ),
-        code_refs=(),
+        code_refs=(
+            'src/veronica/external_skills.py',
+            'src/veronica/skills.py',
+            'src/veronica/tenant_runtime.py',
+        ),
         rbac_refs=('agent:turn:execute',),
-        entitlement_refs=('allowed_skill_packages', 'allow_tenant_custom_skills'),
-        verification_refs=('tests/unit/test_skills.py',),
+        entitlement_refs=('allowed_skill_packages',),
+        verification_refs=(
+            'tests/unit/test_skills.py',
+            'tests/integration/test_wave2_platform_foundation.py',
+        ),
         deferred_notes=(
-            'Built-in skill discovery remains strictly at 5 built-in packages until external catalog governance lands.'
+            'Uses local prototype trust (`LocalHmacTrustRuntime`) and static deployment-pinned catalog digest; '
+            'signed remote catalog distribution and formal B07/B14 external authority qualification remain future milestones.'
         ),
     ),
     PlatformCapabilityEntry(
@@ -362,6 +397,45 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'authorizer is restricted strictly to synthetic/local-dev scopes; production export requires an '
             'authoritative BP03R2 export authorizer, and real Langfuse v3 container ingestion readback remains '
             'gated on executing `tests/integration/test_langfuse_live_smoke.py` against a live Langfuse v3 stack.'
+        ),
+    ),
+    PlatformCapabilityEntry(
+        cap_id='CAP-14',
+        name='Governed Multi-Artifact ZIP Bundle & Isolated Public External Media Handoff',
+        status='partial',
+        layer='cross_stack',
+        owner_scope='application_internal_prototype',
+        summary=(
+            'Pure-stdlib governed multi-artifact ZIP export (`POST .../artifacts/bundle.zip`) reusing active-branch '
+            '`ArtifactDelivery` verification with zip-slip/reserved-name neutralization and ID-redacted sanitized manifests, '
+            'plus an isolated `auth_tier = "public_handoff"` mobile media handoff surface (`/p/<token>`, `/api/handoff/*`) '
+            'inheriting default-closed `TenantPreviewPolicy` outbound rules (including live size limits), watermark-aware '
+            'raw export denial, strict PNG/JPEG verification, parent-bound prepare/fetch/egress budgets, single-range '
+            'serving, cross-origin media CORP headers, revocation, and WAL-checked SQLite BP03R2 erasure barriers.'
+        ),
+        code_refs=(
+            'src/veronica/artifact_bundle.py',
+            'src/veronica/media_handoff.py',
+            'src/veronica/adapters/media_handoff_store.py',
+            'src/veronica/handoff_http_router.py',
+            'apps/web/server/handoff/rateLimiter.ts',
+            'apps/web/app/api/handoff/[token]/route.ts',
+            'apps/web/app/api/handoff/[token]/prepare/route.ts',
+            'apps/web/app/api/handoff/media/[cap]/[filename]/route.ts',
+            'apps/web/app/p/[token]/page.tsx',
+        ),
+        rbac_refs=('agent:grant:read', 'agent:turn:execute'),
+        verification_refs=(
+            'tests/integration/test_wave2_platform_foundation.py',
+            'apps/web/tests/wave2-studio-primitives.test.ts',
+        ),
+        deferred_notes=(
+            'External media handoff is default-closed until tenant/app outbound `TenantPreviewPolicy` explicitly '
+            'permits external public image preview & download without share watermarking (inheriting `max_file_bytes`, '
+            '`max_share_total_bytes`, and single-node bidirectional atomic `max_active_shares_per_tenant` shared with '
+            '`PreviewShareService`), and initially admits verified PNG/JPEG only (WebP/MP4 deferred until '
+            '`artifact_acceptance.py` and scanner support land). PostgreSQL 18 store offline fake-pool DDL and lock-order '
+            'tests are verified; live PostgreSQL 18 multi-replica execution and cross-replica shared quota remain pending qualification.'
         ),
     ),
 )

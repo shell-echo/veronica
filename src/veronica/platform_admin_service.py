@@ -921,6 +921,16 @@ class PlatformAdminServiceMixin:
                     claim_status, claimed_ob = 'store_error', None
             ob_owner = str(claimed_ob['claim_owner']) if claimed_ob is not None else None
             ob_epoch = int(claimed_ob['claim_epoch']) if claimed_ob is not None else None
+            wave2_erasure = (
+                self._erase_wave2_session_state(t_id, session_id, reason=reason)
+                if hasattr(self, '_erase_wave2_session_state')
+                else {'barriers_written': True, 'physical_cleanup_complete': True}
+            )
+            wave2_done = bool(
+                isinstance(wave2_erasure, Mapping)
+                and wave2_erasure.get('barriers_written')
+                and wave2_erasure.get('physical_cleanup_complete')
+            )
             if claim_status in ('claimed_by_other', 'store_error'):
                 sandbox_teardown = (
                     'cleanup_claimed_by_other_owner'
@@ -943,7 +953,7 @@ class PlatformAdminServiceMixin:
                 or (sandbox_teardown == 'deferred_erasure_job' and bool(handoff_id))
             )
             if claimed_ob is not None:
-                if sandbox_done and tool_result_erasure == 'erased' and cleanup_error is None:
+                if sandbox_done and tool_result_erasure == 'erased' and cleanup_error is None and wave2_done:
                     self._mark_session_cleanup_outbox_completed(
                         t_id, actor, session_id, claim_owner=ob_owner, claim_epoch=ob_epoch
                     )
@@ -952,7 +962,11 @@ class PlatformAdminServiceMixin:
                         t_id,
                         actor,
                         session_id,
-                        last_error=f'sandbox={sandbox_teardown};tools={tool_result_erasure};ckpt={cleanup_error or "ok"}',
+                        last_error=(
+                            f'sandbox={sandbox_teardown};tools={tool_result_erasure};'
+                            f'ckpt={type(cleanup_error).__name__ if cleanup_error else "ok"};'
+                            f'wave2={"ok" if wave2_done else "incomplete"}'
+                        ),
                         claim_owner=ob_owner,
                         claim_epoch=ob_epoch,
                     )
@@ -969,11 +983,21 @@ class PlatformAdminServiceMixin:
                     'tombstone_digest': res.get('tombstone_digest'),
                     'context_cleanup': 'failed' if cleanup_error else 'completed',
                     'sandbox_teardown': sandbox_teardown,
+                    'wave2_cleanup': 'completed' if wave2_done else 'incomplete',
                 },
             )
             if cleanup_error:
                 raise OSError('session-erased-context-cleanup-failed') from cleanup_error
-        return {**res, 'sandbox_teardown': sandbox_teardown, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
+        out = {
+            **res,
+            'sandbox_teardown': sandbox_teardown,
+            'wave2_erasure': wave2_erasure,
+            'audit_event_id': audit_ev['event_id'],
+            'maturity': _honest_maturity(),
+        }
+        if not wave2_done:
+            out['erasure_cleanup_incomplete'] = True
+        return out
 
     def _decorate_provider_record(
         self,

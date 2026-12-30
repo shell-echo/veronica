@@ -1,6 +1,7 @@
 import { requireAuthenticatedRequest } from '@/server/auth/guard';
 import { readBoundedRequestText } from '@/server/http/boundedBody';
 import {
+  veronicaTenantBinaryPostRequest,
   veronicaTenantRawRequest,
   veronicaTenantRequest,
   veronicaTenantStreamRequest,
@@ -23,6 +24,7 @@ const MAX_PREVIEW_SEARCH_BODY_BYTES = 8 * 1024;
 const SAFE_HEADER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const SAFE_IDEMPOTENCY_RE = /^[A-Za-z0-9._:-]{8,128}$/;
 const SAFE_IF_MATCH_RE = /^(?:\*|(?:(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}"(?:\s*,\s*(?:W\/)?"[A-Za-z0-9._:~+=-]{4,256}")*)|[A-Za-z0-9._:~+=-]{4,256})$/;
+const SAFE_STRONG_CAS_IF_MATCH_RE = /^"(?:0|[1-9][0-9]{0,18}|sha256:[0-9a-f]{64})"$/;
 const SAFE_INLINE_PREVIEW_MIMES = new Set([
   'image/png',
   'image/jpeg',
@@ -82,6 +84,15 @@ async function handle(request: Request, context: RouteContext) {
       ? MAX_PREVIEW_SEARCH_BODY_BYTES
       : MAX_PROXY_BODY_BYTES;
   let body: unknown = undefined;
+  let rawJsonTextForPassthrough: string | undefined = undefined;
+  const preserveStrictRawJson =
+    segments.length >= 4 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    (segments[3] === 'documents' ||
+      segments[3] === 'actions' ||
+      segments[3] === 'handoffs' ||
+      (segments.length === 5 && segments[3] === 'artifacts' && segments[4] === 'bundle.zip'));
   const reqCt = (request.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (!['GET', 'HEAD'].includes(method)) {
     const readRes = await readBoundedRequestText(request, reqCt === 'text/plain' && isPreviewEditRoute ? MAX_PREVIEW_EDIT_PLAIN_BYTES : maxBodyBytes);
@@ -95,10 +106,16 @@ async function handle(request: Request, context: RouteContext) {
         content_utf8: rawText,
       };
     } else if (rawText.trim()) {
-      try {
-        body = JSON.parse(rawText);
-      } catch {
-        return Response.json({ error: 'invalid-json-body' }, { status: 400 });
+      if (preserveStrictRawJson) {
+        // Forward exact bounded bytes under Sig v2 so upstream strict JSON validation
+        // catches duplicate object keys / non-finite literals without BFF JSON.parse normalization.
+        rawJsonTextForPassthrough = rawText;
+      } else {
+        try {
+          body = JSON.parse(rawText);
+        } catch {
+          return Response.json({ error: 'invalid-json-body' }, { status: 400 });
+        }
       }
     }
   }
@@ -142,12 +159,30 @@ async function handle(request: Request, context: RouteContext) {
     extraHeaders['X-Veronica-Idempotency-Key'] = idemHeader;
   }
   const ifMatchHeader = request.headers.get('if-match')?.trim();
+  const isSessionDocOrActionRoute =
+    segments.length >= 4 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    (segments[3] === 'documents' || segments[3] === 'actions');
   if (ifMatchHeader && segments[0] === 'preview') {
     if (!SAFE_IF_MATCH_RE.test(ifMatchHeader)) {
       return Response.json({ error: 'invalid-if-match-header' }, { status: 400 });
     }
     extraHeaders['If-Match'] = ifMatchHeader;
+  } else if (ifMatchHeader && isSessionDocOrActionRoute) {
+    if (!SAFE_STRONG_CAS_IF_MATCH_RE.test(ifMatchHeader)) {
+      return Response.json({ error: 'invalid-if-match-header' }, { status: 400 });
+    }
+    extraHeaders['If-Match'] = ifMatchHeader;
   }
+
+  const isArtifactBundleRoute =
+    method === 'POST' &&
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'artifacts' &&
+    segments[4] === 'bundle.zip';
 
   const isPreviewStreamRoute =
     (method === 'GET' || method === 'HEAD') &&
@@ -174,6 +209,44 @@ async function handle(request: Request, context: RouteContext) {
     segments[6] === 'video';
 
   try {
+    if (isArtifactBundleRoute) {
+      const upstreamRes = await veronicaTenantBinaryPostRequest(identity, subPathWithQuery, body ?? {}, {
+        signal: request.signal,
+        extraHeaders,
+        rawBodyText: rawJsonTextForPassthrough,
+      });
+      const disposition = upstreamRes.headers.get('content-disposition') ?? '';
+      const upCt = (upstreamRes.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+      if (upstreamRes.status !== 200 || upCt !== 'application/zip' || !disposition.startsWith('attachment;')) {
+        let errJson: unknown = { error: 'artifact-bundle-unavailable' };
+        try {
+          const text = await upstreamRes.text();
+          if (text.trim()) errJson = JSON.parse(text);
+        } catch {
+          // keep generic error
+        }
+        return Response.json(errJson, {
+          status: upstreamRes.ok ? 502 : upstreamRes.status,
+          headers: {
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+          },
+        });
+      }
+      const outHeaders = new Headers({
+        'Content-Type': 'application/zip',
+        'Content-Disposition': disposition,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      });
+      for (const k of ['content-length', 'etag']) {
+        const val = upstreamRes.headers.get(k);
+        if (val && !/[\r\n]/.test(val)) outHeaders.set(k, val);
+      }
+      return new Response(upstreamRes.body, { status: 200, headers: outHeaders });
+    }
     if (isPreviewStreamRoute) {
       const upstreamRes = await veronicaTenantStreamRequest(
         identity,
@@ -348,6 +421,7 @@ async function handle(request: Request, context: RouteContext) {
     const upstream = await veronicaTenantRequest(identity, method, subPathWithQuery, body, {
       signal: request.signal,
       extraHeaders,
+      rawBodyText: rawJsonTextForPassthrough,
     });
     return Response.json(upstream.data, {
       status: upstream.status,

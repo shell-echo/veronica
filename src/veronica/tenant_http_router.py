@@ -82,6 +82,8 @@ def _r(
             response_profile = 'platform'
         elif auth_tier == 'public_share':
             response_profile = 'public_share'
+        elif auth_tier == 'public_handoff':
+            response_profile = 'public_handoff'
         elif auth_tier == 'office_protocol':
             response_profile = 'office_protocol'
         else:
@@ -179,6 +181,29 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts/{revision}/content', 'GET', 'Download delivered artifact revision bytes', 'artifacts', streaming=True),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts/{revision}/preview', 'GET', 'Fetch delivered artifact preview payload', 'artifacts', streaming=True),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts/{revision}/assets/{asset_id}', 'GET', 'Fetch delivered artifact derived asset bytes', 'artifacts', streaming=True),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts/bundle.zip', 'POST', 'Download governed multi-artifact ZIP bundle for active-branch verified revisions', 'artifacts', request_body_schema='ArtifactBundleRequest', response_profile='zip_binary', delegated_router='handoff'),
+
+    # ── 7b. Session Structured Documents & Server-Side Action/HITL Protocol (CAP-03) ──
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/documents', 'GET', 'List persisted session structured documents', 'session_documents', response_profile='session_document_read', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/documents/{doc_id}', 'GET', 'Get persisted session structured document by doc_id', 'session_documents', response_profile='session_document_read', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/documents/{doc_id}', 'PUT', 'Upsert session structured document with optimistic CAS and idempotency', 'session_documents', request_body_schema='SessionDocumentPutRequest', response_profile='session_document_write', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions', 'GET', 'List persisted session actions and approval state', 'session_actions', response_profile='session_action_read', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions', 'POST', 'Create a server-governed session action with idempotency and optional CAS', 'session_actions', request_body_schema='SessionActionCreateRequest', response_profile='session_action_create', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions/{action_id}/approval-view', 'GET', 'Inspect redacted minimal approval view for SoD review', 'session_actions', response_profile='session_action_read', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions/{action_id}/approve', 'POST', 'Approve awaiting session action and mint one-time approval_token', 'session_actions', request_body_schema='SessionActionDecisionRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions/{action_id}/reject', 'POST', 'Reject awaiting session action', 'session_actions', request_body_schema='SessionActionDecisionRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions/{action_id}/cancel', 'POST', 'Cancel non-terminal session action and invalidate any minted token', 'session_actions', request_body_schema='SessionActionDecisionRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='session_action'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/actions/{action_id}/consume', 'POST', 'Atomically verify and consume an approved session action', 'session_actions', request_body_schema='SessionActionConsumeRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='session_action'),
+
+    # ── 7c. Isolated External Media Handoff (CAP-14) ──
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs', 'GET', 'List session external media handoffs', 'media_handoff', response_profile='session_action_read', delegated_router='handoff'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs', 'POST', 'Create an isolated external media handoff under outbound governance policy', 'media_handoff', request_body_schema='MediaHandoffCreateRequest', response_profile='handoff_create', delegated_router='handoff'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs/{handoff_id}/revoke', 'POST', 'Revoke an external media handoff and invalidate all issued media caps', 'media_handoff', request_body_schema='SessionActionDecisionRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='handoff'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs/{handoff_id}/confirm', 'POST', 'Record caller self-reported completion of external media handoff', 'media_handoff', request_body_schema='EmptyObjectRequest', request_body_required=False, response_profile='session_action_mutate', delegated_router='handoff'),
+    _r('/v1/public/handoff/{token}', 'GET', 'Fetch redacted public external media handoff metadata (Sig v2 BFF-signed)', 'public_handoff', auth_tier='public_handoff', response_profile='public_handoff_meta', require_caller_headers=False, delegated_router='public_handoff'),
+    _r('/v1/public/handoff/{token}/prepare', 'POST', 'Mint short-lived per-slot media caps bounded by parent handoff budget', 'public_handoff', auth_tier='public_handoff', request_body_schema='EmptyObjectRequest', request_body_required=False, response_profile='public_handoff_meta', require_caller_headers=False, delegated_router='public_handoff'),
+    _r('/v1/public/handoff/media/{cap}/{filename}', 'GET', 'Fetch verified PNG/JPEG handoff media with single-range support and CORP cross-origin', 'public_handoff', auth_tier='public_handoff', response_profile='public_handoff_media', require_caller_headers=False, streaming=True, delegated_router='public_handoff'),
+    _r('/v1/public/handoff/media/{cap}/{filename}', 'HEAD', 'Probe verified PNG/JPEG handoff media headers without debiting GET fetch count', 'public_handoff', auth_tier='public_handoff', response_profile='public_handoff_head', require_caller_headers=False, streaming=True, delegated_router='public_handoff'),
 
     # ── 7. OpenAI-Compatible Gateway & MCP Host ──
     _r('/v1/tenants/{tenant_id}/openai/v1/models', 'GET', 'List OpenAI-compatible tenant models', 'openai'),

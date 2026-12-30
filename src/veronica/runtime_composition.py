@@ -421,6 +421,14 @@ class RuntimeCompositionMixin:
             proj_store = self._project_store
             self._project_store = None
 
+        with self._session_action_store_lock:
+            sa_store = self._session_action_store
+            self._session_action_store = None
+
+        with self._media_handoff_store_lock:
+            mh_store = self._media_handoff_store
+            self._media_handoff_store = None
+
         with self._delivery_store_lock:
             del_store = self._delivery_store
             self._delivery_store = None
@@ -457,6 +465,8 @@ class RuntimeCompositionMixin:
             sbx_store,
             prev_svc,
             proj_store,
+            sa_store,
+            mh_store,
             del_store,
             cap_store,
             cat_store,
@@ -1619,6 +1629,14 @@ class RuntimeCompositionMixin:
                     tenant_id=tid, session_id=sid, reason=rsn
                 )
             )
+            def _cascade_wave2_erasure(tid: str, sid: str, rsn: str) -> None:
+                rep = self._erase_wave2_session_state(tid, sid, reason=rsn)
+                if not rep.get('barriers_written') or not rep.get('physical_cleanup_complete'):
+                    raise RuntimeError(
+                        f"wave2-erasure-incomplete:sa={rep['session_actions'].get('error')}:mh={rep['media_handoffs'].get('error')}"
+                    )
+
+            self._preview_service.add_session_erasure_listener(_cascade_wave2_erasure)
             # P1-03: Replay persisted erasure dispositions ONLY AFTER share-cascade hook is registered
             self._preview_service.keys.replay_erasure_dispositions()
             return self._preview_service
@@ -1653,6 +1671,8 @@ class RuntimeCompositionMixin:
                 prev,
                 transcript_resolver=_resolve_transcript,
                 tenant_active_checker=_is_tenant_active,
+                outbound_quota_lock=self._outbound_share_quota_lock,
+                extra_active_share_counter=lambda tid: self.media_handoff_store.count_active_for_tenant(tenant_id=tid),
             )
             return self._preview_share_service
 

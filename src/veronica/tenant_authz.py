@@ -357,6 +357,8 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
     parts = [p for p in path.split('?', 1)[0].split('/') if p]
     if len(parts) >= 2 and parts[0] == 'v1' and parts[1] == 'platform':
         return True
+    if len(parts) >= 4 and parts[0] == 'v1' and parts[1] == 'public' and parts[2] == 'handoff':
+        return True
     if len(parts) < 4 or parts[0] != 'v1' or parts[1] != 'tenants':
         return False
     if m == 'POST' and len(parts) == 6 and parts[3:] == ['openai', 'v1', 'responses']:
@@ -386,7 +388,11 @@ def is_v2_required_route(method: str, path: str, body: bytes = b'') -> bool:
         return True
     if len(parts) >= 5 and parts[3] == 'capabilities' and parts[4] in ('catalog', 'definitions'):
         return True
-    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in ('sandbox', 'plan', 'computer', 'context'):
+    if len(parts) >= 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] in (
+        'sandbox', 'plan', 'computer', 'context', 'documents', 'actions', 'handoffs',
+    ):
+        return True
+    if m == 'POST' and len(parts) == 8 and parts[3:5] == ['agent', 'sessions'] and parts[6] == 'artifacts' and parts[7] == 'bundle.zip':
         return True
     if m == 'POST' and body and (
         (len(parts) == 7 and parts[3:] == ['openai', 'v1', 'chat', 'completions'])

@@ -286,7 +286,7 @@ export function PublicShareViewer({ token }: { token: string }) {
                 type="button"
                 onClick={() => setActiveTab('items')}
                 className={cn(
-                  'cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  'cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors',
                   activeTab === 'items' ? 'bg-background text-foreground shadow-2xs' : 'hover:text-foreground',
                 )}
               >
@@ -306,7 +306,7 @@ export function PublicShareViewer({ token }: { token: string }) {
               </button>
             </div>
           )}
-          <span className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px]">
+          <span className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] tabular-nums">
             <Clock className="size-3" />
             {zh ? `有效期至 ${formatExpiry(view.expires_at, zh)}` : `Expires ${formatExpiry(view.expires_at, zh)}`}
           </span>
@@ -317,8 +317,8 @@ export function PublicShareViewer({ token }: { token: string }) {
       {activeTab === 'transcript' && hasTranscript ? (
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <DynamicWatermarkOverlay watermark={view.watermark} />
-          <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-            <div className="mx-auto max-w-3xl space-y-3">
+          <main className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+            <div className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
               <Alert className="py-2 text-xs">
                 <ShieldCheck className="size-3.5" />
                 <AlertDescription className="text-xs">
@@ -355,8 +355,8 @@ export function PublicShareViewer({ token }: { token: string }) {
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Artifact List Sidebar */}
           {view.items.length > 1 && (
-            <aside className="w-60 shrink-0 overflow-y-auto border-r bg-muted/20 p-2.5">
-              <div className="mb-2 px-1.5 text-[11px] font-medium text-muted-foreground">
+            <aside className="app-scroll-viewport w-60 shrink-0 overflow-y-auto overflow-x-hidden border-r bg-muted/20 p-2.5">
+              <div className="mb-2 px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                 {zh ? `分享产物 (${view.items.length})` : `Shared Items (${view.items.length})`}
               </div>
               <div className="space-y-1">
@@ -378,7 +378,7 @@ export function PublicShareViewer({ token }: { token: string }) {
                         <FileTypeIcon filename={item.filename} format={item.format} className="size-3.5 shrink-0" />
                         <span className="truncate text-xs font-medium">{item.filename}</span>
                       </div>
-                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
                         <span className="uppercase">{item.format}</span>
                         <span>·</span>
                         <span>{formatByteSize(item.byte_length)}</span>

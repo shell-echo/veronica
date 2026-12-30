@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   LOCALE_STORAGE_KEY,
   SUPPORTED_LOCALES,
@@ -8,9 +8,37 @@ import {
   translate,
   type Locale,
   type LocaleInfo,
-  type MessageCatalog,
   type MessageKey,
 } from './index';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+function readLocaleCookie(): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  try {
+    for (const part of document.cookie.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      if (part.slice(0, idx).trim() === LOCALE_STORAGE_KEY) {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      }
+    }
+  } catch {
+    // ignore malformed cookie values
+  }
+  return null;
+}
+
+function persistLocaleCookie(locale: Locale): void {
+  if (typeof document === 'undefined') return;
+  try {
+    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${LOCALE_STORAGE_KEY}=${encodeURIComponent(locale)}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  } catch {
+    // ignore cookie errors in restricted environments
+  }
+}
 
 interface I18nContextValue {
   locale: Locale;
@@ -33,18 +61,26 @@ export function I18nProvider({
 }) {
   const [locale, setLocaleState] = useState<Locale>(defaultLocale);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     try {
       const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
       if (saved) {
         const resolved = normalizeLocale(saved, defaultLocale);
-        setLocaleState(resolved);
+        setLocaleState((prev) => (prev === resolved ? prev : resolved));
         document.documentElement.lang = resolved;
+        persistLocaleCookie(resolved);
+        return;
+      }
+      const fromCookie = readLocaleCookie();
+      if (fromCookie) {
+        const resolvedCookie = normalizeLocale(fromCookie, defaultLocale);
+        setLocaleState((prev) => (prev === resolvedCookie ? prev : resolvedCookie));
+        document.documentElement.lang = resolvedCookie;
         return;
       }
       const browserLang = navigator.language || navigator.languages?.[0];
       const detected = normalizeLocale(browserLang, defaultLocale);
-      setLocaleState(detected);
+      setLocaleState((prev) => (prev === detected ? prev : detected));
       document.documentElement.lang = detected;
     } catch {
       // storage unavailable; keep defaultLocale
@@ -56,6 +92,7 @@ export function I18nProvider({
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
       document.documentElement.lang = next;
+      persistLocaleCookie(next);
     } catch {
       // ignore
     }

@@ -205,11 +205,11 @@ export function ToolExecutionTrace({
             >
               {summaryState.label}
             </span>
-            {!live && duration && <span>· {zh ? `用时 ${duration}` : duration}</span>}
-            <span>· {summaryState.stepCountLabel}</span>
-            {live && duration && <span>· {duration}</span>}
+            {!live && duration && <span className="tabular-nums">· {zh ? `用时 ${duration}` : duration}</span>}
+            <span className="tabular-nums">· {summaryState.stepCountLabel}</span>
+            {live && duration && <span className="tabular-nums">· {duration}</span>}
             {summaryState.failedLabel && (
-              <span className="text-amber-600 dark:text-amber-400">· {summaryState.failedLabel}</span>
+              <span className="tabular-nums text-amber-600 dark:text-amber-400">· {summaryState.failedLabel}</span>
             )}
             {live && <span className="inline-flex min-w-0 items-center gap-1.5">
               <Loader2 className="size-3 shrink-0 animate-spin" />
@@ -235,7 +235,7 @@ export function ToolExecutionTrace({
               tabIndex={-1}
               data-testid="tool-trace-scroll"
               data-pinned={traceScroll.pinned ? 'true' : 'false'}
-              className="max-h-[min(42vh,340px)] overflow-y-auto overscroll-contain [overflow-anchor:none] pr-1.5 outline-none"
+              className="app-scroll-viewport max-h-[min(42vh,340px)] overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none] pr-1.5 outline-none"
             >
               <ol ref={traceScroll.contentRef} className="space-y-3 pb-1">
             {steps.map((step, index) => {

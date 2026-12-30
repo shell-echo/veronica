@@ -130,7 +130,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
             </h1>
           </div>
           {data && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-xs text-zinc-300">
+            <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-xs text-zinc-300 tabular-nums">
               <Clock className="size-3.5 text-sky-400" />
               {formatCountdown(data.expires_at, nowMs)}
             </span>
@@ -179,7 +179,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ImageIcon className="size-4 text-sky-400" />
-                  <span className="text-sm font-medium text-zinc-100">
+                  <span className="text-sm font-medium text-zinc-100 tabular-nums">
                     Media Assets ({data.slots.length})
                   </span>
                 </div>
@@ -199,7 +199,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
                   {data.slots.map((slot) => (
                     <li key={slot.slot_index} className="flex items-center justify-between py-2">
                       <span className="font-mono text-zinc-200">{slot.filename}</span>
-                      <span>
+                      <span className="tabular-nums">
                         {slot.media_type} · {formatBytes(slot.byte_length)}
                       </span>
                     </li>

@@ -46,7 +46,6 @@ import { SidebarBrandHeader } from '@/components/navigation/SidebarBrandHeader';
 import { SidebarSecondaryNav } from '@/components/navigation/SidebarSecondaryNav';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import {
-  DEFAULT_LEFT_RAIL_WIDTH,
   resolveSyncedLeftRailWidth,
 } from '@/lib/workspace/layoutStorage';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
@@ -160,7 +159,7 @@ export function AdminConsoleClient({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const layoutStorageKey = `veronica_ws_layout:${sessionInfo.session?.tenantId ?? 'anon'}:${sessionInfo.session?.principalId || 'anon'}`;
-  const [leftRailWidth, setLeftRailWidth] = useState<number>(DEFAULT_LEFT_RAIL_WIDTH);
+  const [leftRailWidth, setLeftRailWidth] = useState<number | null>(null);
 
   useIsomorphicLayoutEffect(() => {
     const syncWidth = () => {
@@ -759,9 +758,9 @@ export function AdminConsoleClient({
       {/* Left Control Plane Sidebar (shadcn/ui sidebar-08 inset pattern, width-synced with Workspace) */}
       <aside
         data-variant="inset"
-        style={{ '--resized-width': `${leftRailWidth}px` } as React.CSSProperties}
+        style={leftRailWidth !== null ? ({ '--resized-width': `${leftRailWidth}px` } as React.CSSProperties) : undefined}
         className={cn(
-          'peer fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:h-full lg:min-h-0 lg:w-[var(--resized-width)] lg:translate-x-0 lg:border-r-0 lg:shadow-none',
+          'peer fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:h-full lg:min-h-0 lg:w-[var(--resized-width,var(--ws-left-w,264px))] lg:translate-x-0 lg:border-r-0 lg:shadow-none',
           mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
           !sidebarOpen && 'lg:hidden',
         )}
@@ -878,9 +877,9 @@ export function AdminConsoleClient({
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 xl:px-8">
-          <div className="mx-auto max-w-6xl space-y-5">
-            <div className="space-y-1">
+        <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
+            <div className="min-w-0 space-y-1">
               <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{currentMeta.title}</h1>
               <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
             </div>
@@ -1031,7 +1030,13 @@ export function AdminConsoleClient({
 
                 {/* Desktop table */}
                 <div className="hidden md:block">
-                <Table>
+                <Table fixedLayout className="min-w-[680px]">
+                  <colgroup>
+                    <col className="w-[30%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[24%]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('admin.tenants.colTenant')}</TableHead>
@@ -1224,7 +1229,13 @@ export function AdminConsoleClient({
                 <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <Table>
+                <Table fixedLayout className="min-w-[760px]">
+                  <colgroup>
+                    <col className="w-[36%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[22%]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('admin.providers.colProvider')}</TableHead>
@@ -1261,7 +1272,7 @@ export function AdminConsoleClient({
                                         ? 'warning'
                                         : 'outline'
                                   }
-                                  className="font-mono text-[10px]"
+                                  className="font-mono text-[10px] tabular-nums"
                                 >
                                   {p.circuit.circuit_state === 'open'
                                     ? `${t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })}${p.circuit.cooldown_remaining_seconds > 0 ? ` · ${t('admin.providers.circuitCooldown', { seconds: Math.ceil(p.circuit.cooldown_remaining_seconds) })}` : ''}`
@@ -1347,7 +1358,7 @@ export function AdminConsoleClient({
                               {pr && (
                                 <div
                                   className={cn(
-                                    'font-mono text-[11px]',
+                                    'break-words font-mono text-[11px] tabular-nums',
                                     pr.reachable ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
                                   )}
                                 >
@@ -1359,7 +1370,7 @@ export function AdminConsoleClient({
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="inline-flex gap-1.5">
+                            <div className="inline-flex flex-wrap justify-end gap-1.5">
                               {isEditingProv ? (
                                 <>
                                   <Button
@@ -1562,7 +1573,13 @@ export function AdminConsoleClient({
 
             <Card>
               <CardContent className="p-0">
-                <Table>
+                <Table fixedLayout className="min-w-[680px]">
+                  <colgroup>
+                    <col className="w-[30%]" />
+                    <col className="w-[16%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[36%]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('admin.budget.colTurn')}</TableHead>
@@ -1575,16 +1592,16 @@ export function AdminConsoleClient({
                     {reservations.map((r) => (
                       <TableRow key={r.turn_id}>
                         <TableCell className="font-mono text-xs">
-                          <div className="font-medium">{r.turn_id}</div>
-                          <div className="text-muted-foreground">{r.grant_id}</div>
+                          <div className="truncate font-medium">{r.turn_id}</div>
+                          <div className="truncate text-muted-foreground">{r.grant_id}</div>
                         </TableCell>
                         <TableCell>
                           <Badge variant="warning" className="font-mono text-[10px]">
                             {r.state}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{r.reserved_tokens} tok</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
+                        <TableCell className="font-mono text-xs tabular-nums">{r.reserved_tokens} tok</TableCell>
+                        <TableCell className="truncate font-mono text-xs text-muted-foreground tabular-nums">
                           {r.execution_id} · epoch={r.owner_epoch}
                         </TableCell>
                       </TableRow>
@@ -1620,7 +1637,14 @@ export function AdminConsoleClient({
             )}
             <Card>
               <CardContent className="p-0">
-                <Table>
+                <Table fixedLayout className="min-w-[700px]">
+                  <colgroup>
+                    <col className="w-[72px]" />
+                    <col className="w-[24%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[26%]" />
+                    <col className="w-[20%]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>#</TableHead>
@@ -1633,17 +1657,17 @@ export function AdminConsoleClient({
                   <TableBody>
                     {platformAudit.map((ev) => (
                       <TableRow key={ev.event_id}>
-                        <TableCell className="font-mono text-xs">{ev.seq}</TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">{ev.seq}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="font-mono text-[11px]">
+                          <Badge variant="outline" className="max-w-full truncate font-mono text-[11px]">
                             {ev.action}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{ev.actor_principal_id}</TableCell>
-                        <TableCell className="max-w-[220px] truncate font-mono text-[11px] text-muted-foreground">
+                        <TableCell className="truncate font-mono text-xs">{ev.actor_principal_id}</TableCell>
+                        <TableCell className="truncate font-mono text-[11px] text-muted-foreground">
                           {ev.event_digest}
                         </TableCell>
-                        <TableCell className="font-mono text-[11px] text-muted-foreground">{ev.created_at}</TableCell>
+                        <TableCell className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">{ev.created_at}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -1778,7 +1802,13 @@ export function AdminConsoleClient({
             )}
             <Card>
               <CardContent className="p-0">
-                <Table>
+                <Table fixedLayout className="min-w-[680px]">
+                  <colgroup>
+                    <col className="w-[26%]" />
+                    <col className="w-[28%]" />
+                    <col className="w-[30%]" />
+                    <col className="w-[16%]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('admin.grants.colGrant')}</TableHead>
@@ -1791,14 +1821,14 @@ export function AdminConsoleClient({
                     {grants.map((g) => (
                       <TableRow key={g.grant_id}>
                         <TableCell>
-                          <div className="flex items-center gap-2 font-mono text-xs font-semibold">
-                            {g.grant_id}
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
+                            <span className="min-w-0 truncate">{g.grant_id}</span>
                             {g.revoked && <Badge variant="destructive">{t('common.revoked')}</Badge>}
                             {g.budget_frozen && <Badge variant="warning">{t('common.frozen')}</Badge>}
                           </div>
-                          <div className="font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
+                          <div className="truncate font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
+                        <TableCell className="break-words font-mono text-xs text-muted-foreground">
                           {g.allowed_models.join(', ')}
                         </TableCell>
                         <TableCell>
@@ -1807,8 +1837,8 @@ export function AdminConsoleClient({
                             const limit = Math.max(1, g.budget_token_limit);
                             const pct = Math.min(100, Math.round((used / limit) * 100));
                             return (
-                              <div className="w-44 space-y-1">
-                                <div className="flex items-center justify-between font-mono text-[11px]">
+                              <div className="w-full max-w-44 space-y-1">
+                                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                                   <span>{formatCompactTokens(used)} / {formatCompactTokens(g.budget_token_limit)}</span>
                                   <span className="text-muted-foreground">{pct}%</span>
                                 </div>
@@ -1867,19 +1897,19 @@ export function AdminConsoleClient({
                 </CardContent>
               </Card>
             </div>
-            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
               {modules.map((m) => {
                 const modKey = m.module_dir || m.module_id;
                 return (
-                  <Card key={modKey}>
+                  <Card key={modKey} className="min-w-0 overflow-hidden">
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="font-mono text-sm">{modKey}</CardTitle>
+                        <CardTitle className="min-w-0 truncate font-mono text-sm">{modKey}</CardTitle>
                         <Badge
                           variant={
                             m.state === 'active' ? 'success' : m.state === 'deprecated' ? 'warning' : 'secondary'
                           }
-                          className="font-mono text-[11px]"
+                          className="shrink-0 font-mono text-[11px]"
                         >
                           {m.state}
                         </Badge>

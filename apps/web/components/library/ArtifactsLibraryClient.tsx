@@ -703,7 +703,7 @@ export function ArtifactsLibraryClient({
           >
             <div
               className={cn(
-                'flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-background shadow-2xl transition-all duration-150',
+                'flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-background shadow-2xl transition-[border-color,box-shadow] duration-150',
                 previewFullscreen
                   ? 'h-[96dvh] w-[98vw]'
                   : 'h-[min(88dvh,860px)] w-[min(94vw,1240px)]',
@@ -737,7 +737,7 @@ export function ArtifactsLibraryClient({
                         <>
                           <span className="truncate">{resolveSessionLabel(previewTarget.sessionId)}</span>
                           <span>·</span>
-                          <span>{formatBytes(previewTarget.file.byte_length)}</span>
+                          <span className="tabular-nums">{formatBytes(previewTarget.file.byte_length)}</span>
                         </>
                       ) : (
                         <>
@@ -978,12 +978,12 @@ export function ArtifactsLibraryClient({
       : null;
 
   const mainContent = (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 py-6 sm:px-8">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t('library.title')}</h1>
-            <Badge variant="outline" className="font-mono text-[11px]">
+            <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
               {t('library.sessionsScanned', { count: String(sessionsIndexed) })}
             </Badge>
           </div>
@@ -1035,7 +1035,7 @@ export function ArtifactsLibraryClient({
             type="button"
             onClick={() => setLibrarySourceTab('deliveries')}
             className={cn(
-              'cursor-pointer rounded-md px-3 py-1 font-medium transition-colors',
+              'cursor-pointer rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
               librarySourceTab === 'deliveries'
                 ? 'bg-background text-foreground shadow-2xs'
                 : 'text-muted-foreground hover:text-foreground',
@@ -1047,7 +1047,7 @@ export function ArtifactsLibraryClient({
             type="button"
             onClick={() => setLibrarySourceTab('external')}
             className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors',
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
               librarySourceTab === 'external'
                 ? 'bg-background text-foreground shadow-2xs'
                 : 'text-muted-foreground hover:text-foreground',
@@ -1182,7 +1182,7 @@ export function ArtifactsLibraryClient({
                           isSelected && 'bg-primary/5 ring-1 ring-inset ring-primary/30',
                         )}
                       >
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           {entry.is_dir ? (
                             <Folder className="size-3.5 shrink-0 text-amber-500" />
                           ) : activeConn?.backend_kind === 'object_storage' ? (
@@ -1192,7 +1192,7 @@ export function ArtifactsLibraryClient({
                           )}
                           <span className="truncate font-mono">{entry.path}</span>
                           {!entry.is_dir && (
-                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
                               {formatBytes(entry.size)}
                             </span>
                           )}
@@ -1230,7 +1230,7 @@ export function ArtifactsLibraryClient({
                   type="button"
                   size="xs"
                   variant={category === cat ? 'secondary' : 'ghost'}
-                  className="h-7 text-xs"
+                  className="h-7 text-xs tabular-nums"
                   onClick={() => setCategory(cat)}
                 >
                   {t(`library.filter.${cat}` as Parameters<typeof t>[0])} ({counts[cat]})
@@ -1248,16 +1248,37 @@ export function ArtifactsLibraryClient({
             </div>
           </div>
 
-          {loading ? (
-            <div className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-              {t('common.loading')}
+          {loading && items.length === 0 ? (
+            <div
+              aria-busy="true"
+              aria-label={t('common.loading')}
+              className="grid grid-cols-[minmax(0,1fr)] gap-3.5 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex min-h-[144px] min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-2xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div className="size-9 shrink-0 animate-pulse rounded-xl bg-muted/60" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="h-4 w-3/4 animate-pulse rounded bg-muted/70" />
+                      <div className="h-3 w-1/2 animate-pulse rounded bg-muted/50" />
+                    </div>
+                  </div>
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-muted/45" />
+                  <div className="border-t border-border/50 pt-2.5">
+                    <div className="h-3 w-24 animate-pulse rounded bg-muted/50" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
               {t('library.empty')}
             </div>
           ) : viewMode === 'grid' ? (
-            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
               {filtered.map((entry) => {
                 const entryKey = `${entry.sessionId}:${entry.file.revision_id}`;
                 const isSelected = previewTarget?.kind === 'delivery' && previewTarget.key === entryKey;
@@ -1281,7 +1302,7 @@ export function ArtifactsLibraryClient({
                       }
                     }}
                     className={cn(
-                      'group flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border bg-card shadow-2xs transition-all hover:border-primary/50 hover:shadow-sm',
+                      'group flex min-w-0 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border bg-card shadow-2xs transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-sm',
                       isSelected && 'border-primary ring-2 ring-primary/25',
                     )}
                   >
@@ -1300,7 +1321,7 @@ export function ArtifactsLibraryClient({
                             <div className="truncate text-sm font-semibold group-hover:text-primary" title={entry.file.filename}>
                               {entry.file.filename}
                             </div>
-                            <div className="truncate font-mono text-[11px] text-muted-foreground">
+                            <div className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
                               {entry.file.media_type} · {formatBytes(entry.file.byte_length)}
                             </div>
                           </div>
@@ -1387,15 +1408,15 @@ export function ArtifactsLibraryClient({
                       isSelected && 'bg-primary/5 ring-1 ring-inset ring-primary/30',
                     )}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <FileTypeIcon
                         filename={entry.file.filename}
                         mediaType={entry.file.media_type}
-                        className="size-4.5"
+                        className="size-4.5 shrink-0"
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="truncate font-medium text-foreground">{entry.file.filename}</div>
-                        <div className="truncate font-mono text-[10px] text-muted-foreground">
+                        <div className="truncate font-mono text-[10px] text-muted-foreground tabular-nums">
                           {sessionLabel} · {entry.file.media_type} · {formatBytes(entry.file.byte_length)}
                         </div>
                       </div>
@@ -1502,7 +1523,7 @@ export function ArtifactsLibraryClient({
             </Button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{mainContent}</div>
+        <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{mainContent}</div>
       </div>
     );
   }
@@ -1523,7 +1544,7 @@ export function ArtifactsLibraryClient({
               <SidebarMenuItem key={cat}>
                 <SidebarMenuButton isActive={category === cat} onClick={() => setCategory(cat)}>
                   <span className="flex-1 truncate">{t(`library.filter.${cat}` as Parameters<typeof t>[0])}</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">{counts[cat]}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{counts[cat]}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ))}
@@ -1569,7 +1590,7 @@ export function ArtifactsLibraryClient({
         </SidebarFooter>
       </aside>
 
-      <SidebarInset className="m-0 min-h-0 flex-1 overflow-y-auto md:m-2 md:rounded-xl md:border md:shadow-xs">
+      <SidebarInset className="app-scroll-viewport m-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden md:m-2 md:rounded-xl md:border md:shadow-xs">
         {mainContent}
       </SidebarInset>
     </div>

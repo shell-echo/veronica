@@ -65,9 +65,94 @@ export function StudioShell({
   };
 
   if (loading || !sessionInfo) {
+    if (insetSidebar) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label={t('common.loading')}
+          data-testid="studio-shell-skeleton"
+          className={cn(
+            'flex min-h-screen flex-col bg-sidebar text-foreground',
+            viewportLock && 'h-dvh min-h-0 overflow-hidden',
+          )}
+        >
+          <span className="sr-only">{t('common.loading')}</span>
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <aside className="hidden shrink-0 flex-col gap-3 bg-sidebar p-2 lg:flex lg:w-[var(--ws-left-w,264px)]">
+              <div className="flex h-9 items-center gap-2.5 px-2">
+                <div className="size-7 animate-pulse rounded-lg bg-sidebar-accent/70" />
+                <div className="h-3.5 w-24 animate-pulse rounded bg-sidebar-accent/70" />
+              </div>
+              <div className="space-y-2 px-1">
+                <div className="h-8 w-full animate-pulse rounded-lg bg-sidebar-accent/60" />
+                <div className="h-7 w-full animate-pulse rounded-md bg-sidebar-accent/45" />
+                <div className="h-7 w-5/6 animate-pulse rounded-md bg-sidebar-accent/40" />
+                <div className="h-7 w-4/5 animate-pulse rounded-md bg-sidebar-accent/35" />
+              </div>
+              <div className="mt-auto border-t border-sidebar-border/60 px-1 pt-2.5">
+                <div className="h-9 w-full animate-pulse rounded-lg bg-sidebar-accent/50" />
+              </div>
+            </aside>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background lg:my-2 lg:mr-2 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-border/60">
+              <div className="flex h-11 shrink-0 items-center justify-between border-b border-border/60 px-3 sm:px-4">
+                <div className="flex items-center gap-2">
+                  <div className="size-6 animate-pulse rounded-md bg-muted/70" />
+                  <div className="h-3.5 w-32 animate-pulse rounded bg-muted/60" />
+                </div>
+                <div className="h-7 w-20 animate-pulse rounded-md bg-muted/50" />
+              </div>
+              <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
+                  <div className="space-y-2">
+                    <div className="h-6 w-48 animate-pulse rounded-md bg-muted/70" />
+                    <div className="h-4 w-80 max-w-full animate-pulse rounded bg-muted/45" />
+                  </div>
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+                    <div className="h-28 animate-pulse rounded-xl border bg-card/60" />
+                    <div className="h-28 animate-pulse rounded-xl border bg-card/60" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
-        {t('common.loading')}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label={t('common.loading')}
+        data-testid="studio-shell-skeleton"
+        className={cn(
+          'flex min-h-screen flex-col bg-background text-foreground',
+          viewportLock && 'h-dvh min-h-0 overflow-hidden',
+        )}
+      >
+        <span className="sr-only">{t('common.loading')}</span>
+        <header className="sticky top-0 z-30 shrink-0 border-b bg-background/95">
+          <div
+            className={cn(
+              'flex w-full items-center justify-between gap-3 px-3 sm:px-4 lg:px-5',
+              viewportLock ? 'h-12' : 'h-14',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <div className="size-8 animate-pulse rounded-lg bg-muted/70" />
+              <div className="h-4 w-28 animate-pulse rounded bg-muted/60" />
+            </div>
+            <div className="h-7 w-24 animate-pulse rounded-full bg-muted/50" />
+          </div>
+        </header>
+        <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-5 px-4 py-6 sm:px-8">
+          <div className="space-y-2">
+            <div className="h-6 w-48 animate-pulse rounded-md bg-muted/70" />
+            <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted/45" />
+          </div>
+          <div className="h-40 animate-pulse rounded-xl border bg-card/60" />
+        </main>
       </div>
     );
   }

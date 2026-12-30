@@ -633,7 +633,7 @@ export function ProjectsHubClient({
   }, [availableSessions, linkedSessionIds, erasedSessionIds]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* Compact Header */}
       <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-2.5 sm:gap-3 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
@@ -712,17 +712,17 @@ export function ProjectsHubClient({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {!activeProject ? (
           /* Projects Directory View */
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-3.5 py-4 sm:px-8 sm:py-6">
+          <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
+              <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-semibold tracking-tight text-foreground">
                     {zh ? '项目空间' : 'Projects'}
                   </h1>
-                  <Badge variant="outline" className="font-mono text-[11px]">
+                  <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
                     {projects.filter((p) => p.state !== 'archived').length} {zh ? '个活跃项目' : 'active'}
                   </Badge>
                 </div>
@@ -756,9 +756,31 @@ export function ProjectsHubClient({
               </div>
             </div>
 
-            {loading ? (
-              <div className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-                {t('common.loading')}
+            {loading && projects.length === 0 ? (
+              <div
+                aria-busy="true"
+                aria-label={t('common.loading')}
+                className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]"
+              >
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="flex min-h-[156px] min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-2xs"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className="size-2.5 shrink-0 animate-pulse rounded-full bg-muted/70" />
+                        <div className="h-4 w-3/5 animate-pulse rounded bg-muted/70" />
+                      </div>
+                      <div className="h-3 w-full animate-pulse rounded bg-muted/45" />
+                      <div className="h-3 w-2/3 animate-pulse rounded bg-muted/40" />
+                    </div>
+                    <div className="space-y-2 border-t border-border/50 pt-2.5">
+                      <div className="h-3 w-3/4 animate-pulse rounded bg-muted/50" />
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-muted/45" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : filteredProjects.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-12 text-center">
@@ -779,7 +801,7 @@ export function ProjectsHubClient({
                 </Button>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                 {filteredProjects.map((proj) => {
                   const accent = ACCENT_STYLES[proj.accent] ?? ACCENT_STYLES.slate;
                   const sessionCount = new Set([
@@ -802,7 +824,7 @@ export function ProjectsHubClient({
                         }
                       }}
                       className={cn(
-                        'group flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 shadow-2xs transition-all hover:border-primary/50 hover:shadow-sm',
+                        'group flex min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-sm',
                         proj.state === 'archived' && 'opacity-70',
                       )}
                     >
@@ -826,7 +848,7 @@ export function ProjectsHubClient({
                       </div>
 
                       <div className="space-y-2.5 border-t border-border/50 pt-2.5">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1">
                             <MessageSquare className="size-3" />
                             {sessionCount} {zh ? '会话' : 'sessions'}
@@ -901,13 +923,13 @@ export function ProjectsHubClient({
           </div>
         ) : (
           /* Project Detail Workspace */
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3.5 py-4 sm:gap-5 sm:px-8 sm:py-6">
+          <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
             <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 sm:gap-4 sm:p-5">
-              <div className="space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn('size-3 rounded-full', (ACCENT_STYLES[activeProject.accent] ?? ACCENT_STYLES.slate).dot)} />
-                  <h1 className="text-lg font-semibold text-foreground">{activeProject.name}</h1>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <span className={cn('size-3 shrink-0 rounded-full', (ACCENT_STYLES[activeProject.accent] ?? ACCENT_STYLES.slate).dot)} />
+                  <h1 className="truncate text-lg font-semibold text-foreground">{activeProject.name}</h1>
+                  <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
                     v{activeProject.version}
                   </Badge>
                   {activeProject.state === 'archived' && (
@@ -968,7 +990,7 @@ export function ProjectsHubClient({
                   type="button"
                   onClick={() => setDetailTab(id)}
                   className={cn(
-                    'inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition-colors sm:px-3',
+                    'inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium tabular-nums transition-colors sm:px-3',
                     detailTab === id
                       ? 'bg-secondary text-foreground shadow-2xs'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -1232,9 +1254,9 @@ export function ProjectsHubClient({
                     {zh ? '暂无项目资料。添加背景规范或术语口径后，项目内新对话可自动复用。' : 'No knowledge notes yet.'}
                   </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {activeProject.knowledge_notes.map((note) => (
-                      <div key={note.note_id} className="flex flex-col justify-between gap-2 rounded-xl border bg-card p-4">
+                      <div key={note.note_id} className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-xl border bg-card p-4">
                         <div className="space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -1282,7 +1304,7 @@ export function ProjectsHubClient({
                     {zh ? '当前项目关联的会话中尚未产生交付产物。' : 'No delivered artifacts across sessions in this project yet.'}
                   </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {projectArtifacts.map((item) => (
                       <div
                         key={`${item.sessionId}:${item.file.revision_id}`}
@@ -1296,7 +1318,7 @@ export function ProjectsHubClient({
                             void openArtifactPreview(item);
                           }
                         }}
-                        className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50"
+                        className="flex min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-4 transition-colors hover:border-primary/50"
                       >
                         <div className="flex items-start gap-2.5">
                           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
@@ -1349,7 +1371,7 @@ export function ProjectsHubClient({
 
       {/* Create Project Dialog (shadcn Radix Dialog: proper focus trap, Esc, scroll & crisp Label/Input spacing) */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="app-scroll-viewport max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{zh ? '新建项目空间' : 'Create Project'}</DialogTitle>
             <DialogDescription>

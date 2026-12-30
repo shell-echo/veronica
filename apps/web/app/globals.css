@@ -181,6 +181,15 @@
   }
 }
 
+/* Reserve scrollbar track space on app scroll hosts so overflow toggles never shift layout horizontally. */
+.app-scroll-viewport {
+  scrollbar-gutter: stable;
+}
+
+.app-scroll-viewport-symmetric {
+  scrollbar-gutter: stable both-edges;
+}
+
 /* Move the full rail off canvas so its labels never reflow during collapse. */
 .workspace-backdrop[data-open="false"],
 .workspace-rail[data-open="false"],
@@ -196,8 +205,12 @@
 }
 
 @media (width >= 64rem) {
-  .workspace-rail, .workspace-sandbox {
-    --pane-width: var(--resized-width);
+  .workspace-rail {
+    --pane-width: var(--resized-width, var(--ws-left-w, 264px));
+    width: var(--pane-width);
+  }
+  .workspace-sandbox {
+    --pane-width: var(--resized-width, var(--ws-right-w, 468px));
     width: var(--pane-width);
   }
   .workspace-rail[data-open="false"] { margin-left: calc(-1 * var(--pane-width)); }

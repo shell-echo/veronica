@@ -204,13 +204,21 @@ export function saveWorkspaceLayoutPrefs(
       }),
     );
     if (typeof document !== 'undefined') {
+      const responsive =
+        typeof window !== 'undefined' && window.innerWidth >= 1024
+          ? computeResponsiveWorkspaceWidths(window.innerWidth)
+          : null;
       if (leftCustom) {
         document.documentElement.style.setProperty('--ws-left-w', `${clampedLeft}px`);
+      } else if (responsive) {
+        document.documentElement.style.setProperty('--ws-left-w', `${responsive.left}px`);
       } else {
         document.documentElement.style.removeProperty('--ws-left-w');
       }
       if (rightCustom) {
         document.documentElement.style.setProperty('--ws-right-w', `${clampedRight}px`);
+      } else if (responsive) {
+        document.documentElement.style.setProperty('--ws-right-w', `${responsive.right}px`);
       } else {
         document.documentElement.style.removeProperty('--ws-right-w');
       }

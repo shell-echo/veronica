@@ -179,6 +179,41 @@ function categoryIconVisual(cat: SkillCategory | undefined): {
   }
 }
 
+function CatalogCardGridSkeleton({ cols = 2, count = 4 }: { cols?: 2 | 3; count?: number }) {
+  return (
+    <div
+      aria-busy="true"
+      data-testid="catalog-skeleton-grid"
+      className={cn(
+        'grid grid-cols-[minmax(0,1fr)] gap-3',
+        cols === 3
+          ? 'sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]'
+          : 'md:grid-cols-[repeat(2,minmax(0,1fr))]',
+      )}
+    >
+      {Array.from({ length: count }).map((_, idx) => (
+        <div
+          key={idx}
+          className="flex min-h-[112px] min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl border bg-card p-3.5 shadow-2xs sm:p-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-4 w-2/5 animate-pulse rounded bg-muted/70" />
+              <div className="h-3 w-3/5 animate-pulse rounded bg-muted/50" />
+            </div>
+            <div className="h-5 w-16 shrink-0 animate-pulse rounded-full bg-muted/60" />
+          </div>
+          <div className="h-3 w-4/5 animate-pulse rounded bg-muted/45" />
+          <div className="flex items-center gap-1.5 pt-1">
+            <div className="h-4 w-12 animate-pulse rounded bg-muted/50" />
+            <div className="h-4 w-14 animate-pulse rounded bg-muted/50" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export interface CapabilityHubClientProps {
   sessionInfo: SessionInfoResponse;
   onRefreshSession?: () => Promise<void>;
@@ -349,7 +384,9 @@ export function CapabilityHubClient({
   const stateLabel = (s: CatalogState) => t(`capabilities.state.${s}` as Parameters<typeof t>[0]);
 
   const uiPolicy = catalog?.ui_policy ?? null;
-  const catalogReady = catalog !== null && uiPolicy !== null && !loading && !loadFailed;
+  const hasCatalogData = catalog !== null && uiPolicy !== null && !loadFailed;
+  const initialLoading = loading && !hasCatalogData;
+  const catalogReady = hasCatalogData;
   const sandboxPolicyEnabled =
     catalogReady &&
     catalog.sections.sandboxes.sandbox_enabled !== false &&
@@ -610,10 +647,10 @@ export function CapabilityHubClient({
   ];
 
   const mainContent = (
-    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-3.5 py-4 sm:gap-6 sm:px-8 sm:py-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t('capabilities.title')}</h1>
             <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -764,7 +801,9 @@ export function CapabilityHubClient({
                   <h2 className="text-base font-semibold">{t('capabilities.tools.heading')}</h2>
                   <p className="text-xs text-muted-foreground">{t('capabilities.tools.desc')}</p>
                 </div>
-                {catalog && !catalog.sections.tools_and_integrations.authorized ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={2} count={4} />
+                ) : catalog && !catalog.sections.tools_and_integrations.authorized ? (
                   <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
                     {t('capabilities.sectionRestricted')}
                   </div>
@@ -773,7 +812,7 @@ export function CapabilityHubClient({
                     {t('capabilities.empty')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {filteredTools.map((tool) => (
                       <div
                         key={tool.id}
@@ -837,7 +876,9 @@ export function CapabilityHubClient({
                   )}
                 </div>
 
-                {catalog && !catalog.sections.sandboxes.authorized ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={2} count={2} />
+                ) : catalog && !catalog.sections.sandboxes.authorized ? (
                   <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
                     {t('capabilities.sectionRestricted')}
                   </div>
@@ -873,7 +914,7 @@ export function CapabilityHubClient({
                     )}
 
                     {filteredConnections.length > 0 && (
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                         {filteredConnections.map((conn) => (
                           <div
                             key={conn.connection_id}
@@ -886,16 +927,16 @@ export function CapabilityHubClient({
                                 setSelectedDetail({ kind: 'sandbox_connection', item: conn });
                               }
                             }}
-                            className="flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                            className="flex min-w-0 cursor-pointer flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <div className="text-sm font-semibold">{conn.connection_id}</div>
-                                <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-semibold">{conn.connection_id}</div>
+                                <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                                   {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
                                 </div>
                               </div>
-                              <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass(conn.catalog_state))}>
+                              <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(conn.catalog_state))}>
                                 {stateLabel(conn.catalog_state)}
                               </Badge>
                             </div>
@@ -947,7 +988,7 @@ export function CapabilityHubClient({
                           <h2 className="text-base font-semibold tracking-tight">{t('capabilities.sandboxes.profilesHeading')}</h2>
                           <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.profilesDesc')}</p>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                           {filteredProfiles.map((prof) => (
                             <div
                               key={prof.canonical_ref}
@@ -960,11 +1001,11 @@ export function CapabilityHubClient({
                                   setSelectedDetail({ kind: 'sandbox_profile', item: prof });
                                 }
                               }}
-                              className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                              className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <span className="text-sm font-semibold">{prof.alias}</span>
-                                <Badge variant="outline" className={cn('text-[10px]', stateBadgeClass(prof.catalog_state))}>
+                                <span className="min-w-0 truncate text-sm font-semibold">{prof.alias}</span>
+                                <Badge variant="outline" className={cn('shrink-0 text-[10px]', stateBadgeClass(prof.catalog_state))}>
                                   {stateLabel(prof.catalog_state)}
                                 </Badge>
                               </div>
@@ -1016,14 +1057,16 @@ export function CapabilityHubClient({
                     </Button>
                   )}
                 </div>
-                {tenantSkillItems.length === 0 ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={3} count={3} />
+                ) : tenantSkillItems.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-5 text-xs text-muted-foreground">
                     {uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills
                       ? t('capabilities.skills.tenantEmpty')
                       : t('capabilities.skills.tenantCeilingOff')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {tenantSkillItems.map((sk) => {
                       const vis = categoryIconVisual(sk.spec?.category);
                       const isLive = sk.state === 'active';
@@ -1131,7 +1174,9 @@ export function CapabilityHubClient({
                   <h2 className="text-base font-semibold">{t('capabilities.skills.governedHeading')}</h2>
                   <p className="text-xs text-muted-foreground">{t('capabilities.skills.governedDesc')}</p>
                 </div>
-                {catalog && !catalog.sections.skills.authorized ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={2} count={2} />
+                ) : catalog && !catalog.sections.skills.authorized ? (
                   <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
                     {t('capabilities.sectionRestricted')}
                   </div>
@@ -1140,7 +1185,7 @@ export function CapabilityHubClient({
                     {t('capabilities.empty')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {filteredBackendSkills.map((pkg) => (
                       <div
                         key={`${pkg.name}@${pkg.version}`}
@@ -1153,16 +1198,16 @@ export function CapabilityHubClient({
                             setSelectedDetail({ kind: 'backend_skill', item: pkg });
                           }
                         }}
-                        className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
+                        className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-semibold">{pkg.name}</div>
-                            <div className="font-mono text-[11px] text-muted-foreground">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-semibold">{pkg.name}</div>
+                            <div className="truncate font-mono text-[11px] text-muted-foreground">
                               v{pkg.version} · {pkg.source_kind}
                             </div>
                           </div>
-                          <Badge variant="outline" className={cn('text-[11px]', stateBadgeClass(pkg.catalog_state))}>
+                          <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(pkg.catalog_state))}>
                             {stateLabel(pkg.catalog_state)}
                           </Badge>
                         </div>
@@ -1200,12 +1245,14 @@ export function CapabilityHubClient({
                   <h2 className="text-base font-semibold">{t('capabilities.skills.templatesHeading')}</h2>
                   <p className="text-xs text-muted-foreground">{t('capabilities.skills.templatesDesc')}</p>
                 </div>
-                {filteredUiTemplates.length === 0 ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={3} count={3} />
+                ) : filteredUiTemplates.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
                     {t('capabilities.empty')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {filteredUiTemplates.map((sk) => {
                       const vis = categoryIconVisual(sk.category);
                       return (
@@ -1303,14 +1350,16 @@ export function CapabilityHubClient({
                     </Button>
                   )}
                 </div>
-                {tenantExtItems.length === 0 ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={2} count={2} />
+                ) : tenantExtItems.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-5 text-xs text-muted-foreground">
                     {uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions
                       ? t('capabilities.extensions.tenantEmpty')
                       : t('capabilities.extensions.tenantCeilingOff')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {tenantExtItems.map((ext) => {
                       const isLive = ext.state === 'active';
                       const opKey = `extension:${ext.resourceId}`;
@@ -1396,12 +1445,14 @@ export function CapabilityHubClient({
                   <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
                   <p className="text-xs text-muted-foreground">{t('capabilities.extensions.desc')}</p>
                 </div>
-                {filteredPlugins.length === 0 ? (
+                {initialLoading ? (
+                  <CatalogCardGridSkeleton cols={2} count={2} />
+                ) : filteredPlugins.length === 0 ? (
                   <div className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
                     {t('capabilities.empty')}
                   </div>
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {filteredPlugins.map((entry) => {
                       const { plugin: pl, allowedPanelsCount } = entry;
                       return (
@@ -1527,7 +1578,7 @@ export function CapabilityHubClient({
             </Button>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{mainContent}</div>
+        <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{mainContent}</div>
       </div>
     );
   }
@@ -1588,7 +1639,7 @@ export function CapabilityHubClient({
       </aside>
 
       {/* Main Inset Content Surface */}
-      <SidebarInset className="m-0 min-h-0 flex-1 overflow-y-auto md:m-2 md:rounded-xl md:border md:shadow-xs">
+      <SidebarInset className="app-scroll-viewport m-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden md:m-2 md:rounded-xl md:border md:shadow-xs">
         {mainContent}
       </SidebarInset>
     </div>

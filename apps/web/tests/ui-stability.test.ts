@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const webRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+function readWebFile(relPath: string): string {
+  return fs.readFileSync(path.join(webRoot, relPath), 'utf8');
+}
+
+test('globals.css defines stable scroll-gutter utilities and wires pre-paint splitter width vars', () => {
+  const css = readWebFile('app/globals.css');
+
+  assert.match(
+    css,
+    /\.app-scroll-viewport\s*\{[^}]*scrollbar-gutter:\s*stable\s*;/,
+    'globals.css must define .app-scroll-viewport with scrollbar-gutter: stable',
+  );
+  assert.match(
+    css,
+    /\.app-scroll-viewport-symmetric\s*\{[^}]*scrollbar-gutter:\s*stable both-edges\s*;/,
+    'globals.css must define .app-scroll-viewport-symmetric with scrollbar-gutter: stable both-edges',
+  );
+
+  assert.match(
+    css,
+    /\.workspace-rail\s*\{[^}]*--pane-width:\s*var\(--resized-width,\s*var\(--ws-left-w,\s*264px\)\)\s*;/,
+    'globals.css must wire --ws-left-w as fallback for .workspace-rail --resized-width',
+  );
+  assert.match(
+    css,
+    /\.workspace-sandbox\s*\{[^}]*--pane-width:\s*var\(--resized-width,\s*var\(--ws-right-w,\s*468px\)\)\s*;/,
+    'globals.css must wire --ws-right-w as fallback for .workspace-sandbox --resized-width',
+  );
+});
+
+test('Hub, Library, Projects, Admin, and PublicShare scroll hosts enforce app-scroll-viewport and unified page rails', () => {
+  const capabilitySrc = readWebFile('components/capabilities/CapabilityHubClient.tsx');
+  const librarySrc = readWebFile('components/library/ArtifactsLibraryClient.tsx');
+  const projectsSrc = readWebFile('components/projects/ProjectsHubClient.tsx');
+  const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
+  const shareSrc = readWebFile('components/share/PublicShareViewer.tsx');
+
+  // Both embedded and standalone scroll hosts in CapabilityHub and ArtifactsLibrary
+  const capScrollMatches = capabilitySrc.match(/app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/g) ?? [];
+  assert.ok(
+    capScrollMatches.length >= 2,
+    `CapabilityHubClient must apply app-scroll-viewport + overflow-x-hidden on both embedded and standalone hosts (found ${capScrollMatches.length})`,
+  );
+
+  const libScrollMatches = librarySrc.match(/app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/g) ?? [];
+  assert.ok(
+    libScrollMatches.length >= 2,
+    `ArtifactsLibraryClient must apply app-scroll-viewport + overflow-x-hidden on both embedded and standalone hosts (found ${libScrollMatches.length})`,
+  );
+
+  assert.match(
+    projectsSrc,
+    /app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/,
+    'ProjectsHubClient scroll host must use app-scroll-viewport and overflow-x-hidden',
+  );
+  assert.match(
+    adminSrc,
+    /app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/,
+    'AdminConsoleClient scroll host must use app-scroll-viewport and overflow-x-hidden',
+  );
+  assert.match(
+    shareSrc,
+    /<main className="app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/,
+    'PublicShareViewer main scroll host must use app-scroll-viewport and overflow-x-hidden',
+  );
+
+  // Unified cross-view inner page rail padding and width alignment
+  const unifiedRail = 'mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6';
+  for (const [label, src] of [
+    ['CapabilityHubClient', capabilitySrc],
+    ['ArtifactsLibraryClient', librarySrc],
+    ['ProjectsHubClient', projectsSrc],
+    ['AdminConsoleClient', adminSrc],
+  ] as const) {
+    assert.ok(
+      src.includes(unifiedRail),
+      `${label} must use unified inner rail "${unifiedRail}" to prevent cross-view horizontal/vertical shift`,
+    );
+  }
+});
+
+test('CapabilityHubClient contains all card types with min-w-0 + overflow-hidden, minmax(0,1fr) grids, and skeleton initial load', () => {
+  const src = readWebFile('components/capabilities/CapabilityHubClient.tsx');
+
+  // Verify initialLoading skeleton prevents false-empty flash while preserving stale-while-revalidate on refresh
+  assert.match(src, /const hasCatalogData = catalog !== null && uiPolicy !== null && !loadFailed;/);
+  assert.match(src, /const initialLoading = loading && !hasCatalogData;/);
+  assert.match(src, /const catalogReady = hasCatalogData;/);
+  assert.match(src, /function CatalogCardGridSkeleton\(/);
+  assert.match(
+    src,
+    /initialLoading \?\s*\(\s*<CatalogCardGridSkeleton cols=\{2\} count=\{4\} \/>\s*\)\s*:/,
+    'Tools section must render skeleton instead of capabilities.empty during initial loading',
+  );
+  assert.match(
+    src,
+    /initialLoading \?\s*\(\s*<CatalogCardGridSkeleton cols=\{2\} count=\{2\} \/>\s*\)\s*:\s*catalog && !catalog\.sections\.sandboxes\.authorized/,
+    'Sandboxes section must render skeleton instead of collapsing to null during initial loading',
+  );
+
+  // Verify explicit minmax(0,1fr) tracks on card grids
+  assert.match(src, /grid-cols-\[minmax\(0,1fr\)\][^"]*md:grid-cols-\[repeat\(2,minmax\(0,1fr\)\)\]/);
+  assert.match(src, /grid-cols-\[minmax\(0,1fr\)\][^"]*lg:grid-cols-\[repeat\(3,minmax\(0,1fr\)\)\]/);
+
+  // Verify filteredTools, filteredConnections, filteredProfiles, and filteredBackendSkills cards all enforce min-w-0 + overflow-hidden
+  const cardPatterns: Array<[string, RegExp]> = [
+    [
+      'filteredTools',
+      /filteredTools\.map\(\(tool\) => \([\s\S]{0,650}className="[^"]*min-w-0[^"]*overflow-hidden/,
+    ],
+    [
+      'filteredConnections',
+      /filteredConnections\.map\(\(conn\) => \([\s\S]{0,650}className="[^"]*min-w-0[^"]*overflow-hidden/,
+    ],
+    [
+      'filteredProfiles',
+      /filteredProfiles\.map\(\(prof\) => \([\s\S]{0,650}className="[^"]*min-w-0[^"]*overflow-hidden/,
+    ],
+    [
+      'filteredBackendSkills',
+      /filteredBackendSkills\.map\(\(pkg\) => \([\s\S]{0,650}className="[^"]*min-w-0[^"]*overflow-hidden/,
+    ],
+  ];
+  for (const [section, pattern] of cardPatterns) {
+    assert.match(src, pattern, `${section} card must include both min-w-0 and overflow-hidden`);
+  }
+});
+
+test('Cold-load locale sync, shell skeleton, and fixed-layout table support prevent first-frame and edit reflows', () => {
+  const layoutSrc = readWebFile('app/layout.tsx');
+  const i18nSrc = readWebFile('lib/i18n/I18nProvider.tsx');
+  const shellSrc = readWebFile('components/navigation/StudioShell.tsx');
+  const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
+  const tableSrc = readWebFile('components/ui/table.tsx');
+
+  // Server-side initial locale resolution avoids post-paint EN -> zh-CN flash and hydration mismatch
+  assert.match(layoutSrc, /cookies,\s*headers/);
+  assert.match(layoutSrc, /<html lang=\{initialLocale\}/);
+  assert.match(layoutSrc, /<I18nProvider defaultLocale=\{initialLocale\}/);
+  assert.ok(layoutSrc.includes('--ws-left-w'), 'layout.tsx init script must populate --ws-left-w');
+  assert.ok(layoutSrc.includes('--ws-right-w'), 'layout.tsx init script must populate --ws-right-w');
+
+  assert.match(i18nSrc, /useIsomorphicLayoutEffect/);
+  assert.match(i18nSrc, /persistLocaleCookie/);
+
+  // StudioShell renders layout-preserving skeleton using pre-paint --ws-left-w instead of bare loading text
+  assert.match(shellSrc, /data-testid="studio-shell-skeleton"/);
+  assert.match(shellSrc, /var\(--ws-left-w,264px\)/);
+
+  // AdminConsole uses --ws-left-w fallback on sidebar and opt-in fixedLayout tables
+  assert.match(adminSrc, /var\(--resized-width,var\(--ws-left-w,264px\)\)/);
+  assert.match(tableSrc, /fixedLayout\?: boolean/);
+  assert.match(tableSrc, /fixedLayout && 'table-fixed'/);
+  assert.match(adminSrc, /<Table fixedLayout/);
+});
+
+test('Dynamic counters/timers enforce tabular-nums and owned views eliminate broad transition-all', () => {
+  const handoffSrc = readWebFile('app/p/[token]/PublicHandoffClient.tsx');
+  const traceSrc = readWebFile('components/workspace/ToolExecutionTrace.tsx');
+  const librarySrc = readWebFile('components/library/ArtifactsLibraryClient.tsx');
+  const projectsSrc = readWebFile('components/projects/ProjectsHubClient.tsx');
+  const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
+  const shareSrc = readWebFile('components/share/PublicShareViewer.tsx');
+  const capabilitySrc = readWebFile('components/capabilities/CapabilityHubClient.tsx');
+  const shellSrc = readWebFile('components/navigation/StudioShell.tsx');
+
+  // tabular-nums on timers & dynamic numeric readouts
+  assert.match(handoffSrc, /tabular-nums[\s\S]{0,160}formatCountdown\(/);
+  assert.match(traceSrc, /className="tabular-nums">· \{summaryState\.stepCountLabel\}/);
+  assert.match(traceSrc, /live && duration && <span className="tabular-nums">/);
+  assert.match(librarySrc, /className="font-mono text-\[11px\] tabular-nums"/);
+  assert.match(librarySrc, /tabular-nums[\s\S]{0,120}counts\[cat\]/);
+  assert.match(projectsSrc, /text-\[11px\] text-muted-foreground tabular-nums/);
+  assert.match(adminSrc, /justify-between font-mono text-\[11px\] tabular-nums/);
+  assert.match(shareSrc, /tabular-nums[\s\S]{0,120}formatExpiry\(/);
+
+  // Zero broad transition-all in owned component files
+  const ownedComponents: Array<[string, string]> = [
+    ['CapabilityHubClient.tsx', capabilitySrc],
+    ['ArtifactsLibraryClient.tsx', librarySrc],
+    ['ProjectsHubClient.tsx', projectsSrc],
+    ['AdminConsoleClient.tsx', adminSrc],
+    ['PublicShareViewer.tsx', shareSrc],
+    ['PublicHandoffClient.tsx', handoffSrc],
+    ['ToolExecutionTrace.tsx', traceSrc],
+    ['StudioShell.tsx', shellSrc],
+  ];
+  for (const [name, src] of ownedComponents) {
+    assert.equal(
+      src.includes('transition-all'),
+      false,
+      `${name} must use narrow property transitions instead of transition-all`,
+    );
+  }
+});

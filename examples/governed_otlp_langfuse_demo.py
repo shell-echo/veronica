@@ -160,7 +160,7 @@ def _emit_synthetic_trace(
     *,
     run_id: str,
     include_secret_error: bool = False,
-) -> Tuple[str, str, List[str]]:
+) -> Tuple[str, str, List[str], Dict[str, str]]:
     h = pipe.start_run(
         run_id=run_id,
         tenant_id='demo-synthetic-tenant-001',
@@ -172,6 +172,7 @@ def _emit_synthetic_trace(
     # Keep all child spans strictly inside [root.start_time_unix_nano, root.end_time_unix_nano].
     base_ns = h.now_unix_nano()
     span_ids: List[str] = [h.root_span_id]
+    expected_parents: Dict[str, str] = {h.root_span_id: ''}
 
     sid_ing = pipe.record_span(
         h,
@@ -182,7 +183,16 @@ def _emit_synthetic_trace(
         anchor_key='ingress.route_and_policy',
         attrs={
             'gen_ai.request.model': 'veronica-stub-v1',
-            'veronica.capability.tools_exposed_count': 4,
+            'veronica.capability.tools_exposed_count': 6,
+            'veronica.capability.deferred_tools_count': 4,
+            'veronica.capability.sandbox_enabled': True,
+            'veronica.capability.planner_enabled': True,
+            'veronica.capability.external_mcp_enabled': True,
+            'veronica.capability.external_mcp_tools_count': 2,
+            'veronica.capability.external_mcp_errors_count': 0,
+            'veronica.capability.memory_enabled': True,
+            'veronica.memory.injected_count': 2,
+            'veronica.recovery.receipt_injected': False,
             'veronica.routing.fallback_count': 1,
         },
     )
@@ -212,16 +222,19 @@ def _emit_synthetic_trace(
         anchor_key='llm.generation',
         attrs={
             'gen_ai.operation.name': 'chat',
-            'gen_ai.provider.name': 'stub',
+            'gen_ai.provider.name': 'gemini',
             'gen_ai.request.model': 'veronica-stub-v1',
             'gen_ai.response.model': 'veronica-stub-v1',
+            'veronica.provider_kind': 'gemini',
+            'veronica.wire_protocol': 'gemini_generate',
             'gen_ai.usage.input_tokens': 142,
+            'gen_ai.usage.cache_read.input_tokens': 80,
             'gen_ai.usage.output_tokens': 58,
             'gen_ai.usage.total_tokens': 200,
             'veronica.ttfe_ms': 18,
             'veronica.finish_reason': 'tool_calls',
-            'veronica.diagnostic.input_summary': 'Synthetic prompt canary MUST_NOT_EXPORT_IN_PROD',
-            'veronica.diagnostic.output_summary': 'Synthetic tool plan summary',
+            'veronica.diag.input.summary': 'Synthetic prompt canary MUST_NOT_EXPORT_IN_PROD',
+            'veronica.diag.output.summary': 'Synthetic tool plan summary',
             'reasoning_content': 'FORBIDDEN_CHAIN_OF_THOUGHT_CANARY',
         },
     )
@@ -236,32 +249,91 @@ def _emit_synthetic_trace(
         name='veronica.tool.exec',
         stage='tool.exec',
         start_time_unix_nano=base_ns + 3_600_000,
-        end_time_unix_nano=base_ns + 5_000_000,
+        end_time_unix_nano=base_ns + 4_500_000,
         anchor_key='tool.exec',
         status_code='error' if include_secret_error else 'ok',
-        level='ERROR' if include_secret_error else 'DEFAULT',
+        level='ERROR' if include_secret_error else 'WARNING',
         status_message=tool_err,
+        anomaly_code='' if include_secret_error else 'VERIFICATION_BLOCKING_DEFECTS',
         attrs={
-            'veronica.tool_name': 'workspace_search',
+            'veronica.tool_name': 'sandbox_verify_artifact',
+            'veronica.tool.source': 'builtin',
             'veronica.tool_ok': not include_secret_error,
-            'veronica.diagnostic.input_summary': tool_err if include_secret_error else 'query=observability',
+            'veronica.parallel_batch_size': 2,
+            'veronica.verifier.status': 'failed',
+            'veronica.verifier.blocking_defect_count': 1,
+            'veronica.verifier.warning_defect_count': 0,
+            'veronica.diag.input.summary': tool_err if include_secret_error else 'path=/mnt/user-data/outputs/report.pdf',
+        },
+    )
+    sid_del = pipe.record_span(
+        h,
+        name='veronica.delegation.run',
+        stage='delegation.run',
+        start_time_unix_nano=base_ns + 4_600_000,
+        end_time_unix_nano=base_ns + 5_300_000,
+        anchor_key='delegation.run',
+        attrs={
+            'veronica.surface': 'delegation',
+            'veronica.delegation.mode': 'explorer',
+            'veronica.delegation.steps_used': 2,
+            'veronica.delegation.tools_attempted_count': 1,
+            'veronica.delegation.tools_completed_count': 1,
+            'veronica.delegation.total_tokens': 90,
+        },
+    )
+    sid_sub_tool = ''
+    if sid_del:
+        del_handle = h.child(sid_del)
+        sid_sub_tool = pipe.record_span(
+            del_handle,
+            name='veronica.tool.exec',
+            stage='tool.exec',
+            start_time_unix_nano=base_ns + 4_700_000,
+            end_time_unix_nano=base_ns + 5_100_000,
+            anchor_key='tool.exec',
+            attrs={
+                'veronica.tool_name': 'sandbox_grep',
+                'veronica.tool.source': 'builtin',
+                'veronica.tool_ok': True,
+                'veronica.delegation.is_subagent_tool': True,
+            },
+        )
+    sid_gate = pipe.record_span(
+        h,
+        name='veronica.completion.gate',
+        stage='completion.gate',
+        observation_type='event',
+        start_time_unix_nano=base_ns + 5_400_000,
+        end_time_unix_nano=base_ns + 5_400_000,
+        level='WARNING',
+        anomaly_code='COMPLETION_GATE_NUDGE',
+        anchor_key='completion.gate',
+        attrs={
+            'veronica.completion_gate.phase': 'nudge',
+            'veronica.completion_gate.unmet_reasons': ('unrepaired_verification_defects',),
+            'veronica.step': 1,
         },
     )
     sid_proj = pipe.record_span(
         h,
         name='veronica.tool.projection',
         stage='tool.projection',
-        start_time_unix_nano=base_ns + 5_100_000,
-        end_time_unix_nano=base_ns + 5_500_000,
+        start_time_unix_nano=base_ns + 5_500_000,
+        end_time_unix_nano=base_ns + 5_800_000,
         anchor_key='tool.projection',
         attrs={
-            'veronica.projection.bytes_before': 24576,
-            'veronica.projection.bytes_after': 2048,
-            'veronica.projection.has_result_ref': True,
+            'veronica.tool_name': 'sandbox_grep',
+            'veronica.tool_proj.raw_utf8_bytes': 24576,
+            'veronica.tool_proj.slimmed_utf8_bytes': 16384,
+            'veronica.tool_proj.projected_utf8_bytes': 2048,
+            'veronica.tool_proj.result_ref_present': True,
+            'veronica.tool_proj.source_truncated': False,
+            'veronica.tool_proj.destructive_truncation': False,
         },
     )
     # Wait past the synthetic child end timestamp so root end_time_unix_nano encloses all children.
-    while h.now_unix_nano() < (base_ns + 6_000_000):
+    while h.now_unix_nano() < (base_ns + 6_200_000):
         time.sleep(0.002)
     pipe.finish_run(
         h,
@@ -269,13 +341,20 @@ def _emit_synthetic_trace(
         level='DEFAULT',
         attrs={
             'veronica.harvest.task_outcome': 'completed',
-            'veronica.harvest.total_tokens': 200,
+            'veronica.harvest.total_tokens': 290,
+            'veronica.harvest.main_loop_prompt_tokens': 142,
+            'veronica.harvest.cached_prompt_tokens': 80,
+            'veronica.harvest.cache_hit_ratio': round(80 / 142, 4),
         },
     )
-    for sid in (sid_ing, sid_cmp, sid_llm, sid_tool, sid_proj):
+    for sid in (sid_ing, sid_cmp, sid_llm, sid_tool, sid_del, sid_gate, sid_proj):
         if sid:
             span_ids.append(sid)
-    return h.trace_id, h.root_span_id, span_ids
+            expected_parents[sid] = h.root_span_id
+    if sid_sub_tool and sid_del:
+        span_ids.append(sid_sub_tool)
+        expected_parents[sid_sub_tool] = sid_del
+    return h.trace_id, h.root_span_id, span_ids, expected_parents
 
 
 def run_offline_demo() -> None:
@@ -355,7 +434,9 @@ def run_offline_demo() -> None:
             source_prefix='test:',
         )
         try:
-            trace_id, root_id, expected_ids = _emit_synthetic_trace(pipe_prod, run_id='demo-prod-zero-pii-1')
+            trace_id, root_id, expected_ids, expected_parents = _emit_synthetic_trace(
+                pipe_prod, run_id='demo-prod-zero-pii-1'
+            )
             flushed = pipe_prod.flush(timeout_seconds=2.0)
             _require(flushed, 'Expected offline prod_zero_pii flush to succeed')
             st_prod = pipe_prod.stats()
@@ -367,7 +448,7 @@ def run_offline_demo() -> None:
         _require(hdrs_prod.get('x-langfuse-ingestion-version') == '4', 'Expected x-langfuse-ingestion-version=4')
         _require(hdrs_prod.get('authorization', '').startswith('Basic '), 'Expected Basic auth header')
         spans_prod = _extract_spans(collector.batches)
-        _require(len(spans_prod) == len(expected_ids) == 6, f'Expected 6 spans, got {len(spans_prod)}')
+        _require(len(spans_prod) == len(expected_ids) == 9, f'Expected 9 spans, got {len(spans_prod)}')
         by_id = {sp['spanId']: sp for sp in spans_prod}
         _require(set(by_id.keys()) == set(expected_ids), 'Exported span IDs mismatch')
         root_sp = by_id[root_id]
@@ -376,8 +457,14 @@ def run_offline_demo() -> None:
         root_end = int(root_sp['endTimeUnixNano'])
         for sid, sp in by_id.items():
             _require(sp['traceId'] == trace_id, 'Child span traceId mismatch')
-            if sid != root_id:
-                _require(sp.get('parentSpanId') == root_id, f'Child span {sp["name"]} missing parentSpanId=root')
+            exp_parent = expected_parents[sid]
+            if not exp_parent:
+                _require(not sp.get('parentSpanId'), 'Root span must not have parentSpanId')
+            else:
+                _require(
+                    sp.get('parentSpanId') == exp_parent,
+                    f'Span {sp["name"]} parentSpanId mismatch: {sp.get("parentSpanId")} != {exp_parent}',
+                )
                 _require(
                     root_start <= int(sp['startTimeUnixNano']) <= int(sp['endTimeUnixNano']) <= root_end,
                     f'Child span {sp["name"]} outside root timeline bounds',
@@ -395,11 +482,20 @@ def run_offline_demo() -> None:
         llm_attrs = _attr_map(llm_sp)
         _require(llm_attrs.get('langfuse.observation.type') == 'generation', 'Expected Langfuse generation type')
         _require(llm_attrs.get('gen_ai.request.model') == 'veronica-stub-v1', 'Expected allowlisted model')
-        _require(llm_attrs.get('gen_ai.usage.total_tokens') == 200, 'Expected total_tokens=200')
+        _require(llm_attrs.get('veronica.wire_protocol') == 'gemini_generate', 'Expected gemini_generate wire_protocol')
+        _require(llm_attrs.get('gen_ai.usage.cache_read.input_tokens') == 80, 'Expected cache_read=80')
+        _require(
+            json.loads(str(llm_attrs.get('langfuse.observation.usage_details') or '{}'))
+            == {'input': 62, 'input_cache_read': 80, 'output': 58, 'total': 200},
+            'Expected mutually exclusive Langfuse usage_details with input_cache_read',
+        )
+        del_sp = next(sp for sp in spans_prod if sp['name'] == 'veronica.delegation.run')
+        _require(_attr_map(del_sp).get('veronica.delegation.mode') == 'explorer', 'Expected delegation mode explorer')
         print(
             f"  Exported trace_id={trace_id[:12]}... spans={len(spans_prod)} "
             f"header(x-langfuse-ingestion-version)={hdrs_prod.get('x-langfuse-ingestion-version')} "
-            f"model={llm_attrs.get('gen_ai.request.model')} tokens={llm_attrs.get('gen_ai.usage.total_tokens')} "
+            f"model={llm_attrs.get('gen_ai.request.model')} wire={llm_attrs.get('veronica.wire_protocol')} "
+            f"usage_details={llm_attrs.get('langfuse.observation.usage_details')} "
             f"exported_total={st_prod['spans_exported_total']}"
         )
 
@@ -436,7 +532,9 @@ def run_offline_demo() -> None:
             source_prefix='test:',
         )
         try:
-            trace_wb, _root_wb, _ = _emit_synthetic_trace(pipe_wb, run_id='demo-whitebox-1', include_secret_error=True)
+            trace_wb, _root_wb, _, _ = _emit_synthetic_trace(
+                pipe_wb, run_id='demo-whitebox-1', include_secret_error=True
+            )
             flushed_wb = pipe_wb.flush(timeout_seconds=2.0)
             _require(flushed_wb, 'Expected offline dev_whitebox flush to succeed')
         finally:
@@ -527,7 +625,9 @@ def run_live_demo() -> None:
         source_prefix='test:',
     )
     try:
-        trace_id, root_id, expected_ids = _emit_synthetic_trace(pipe, run_id=f'demo-live-{int(time.time())}')
+        trace_id, root_id, expected_ids, expected_parents = _emit_synthetic_trace(
+            pipe, run_id=f'demo-live-{int(time.time())}'
+        )
         flushed_live = pipe.flush(timeout_seconds=5.0)
         _require(flushed_live, 'Expected live Langfuse v4 flush to succeed')
         st = pipe.stats()
@@ -583,12 +683,25 @@ def run_live_demo() -> None:
 
     _require(len(matched_rows) == len(expected_ids), f'Did not observe exact expected ID set ({len(expected_ids)}) in Langfuse v4')
     for row in matched_rows:
+        oid = str(row.get('id'))
         _require(str(row.get('traceId')) == trace_id, 'Readback observation traceId mismatch')
-        if str(row.get('id')) == root_id:
+        exp_parent = expected_parents[oid]
+        if not exp_parent:
             _require(not row.get('parentObservationId'), 'Readback root observation must not have a parentObservationId')
         else:
-            _require(str(row.get('parentObservationId')) == root_id, 'Readback child observation parent mismatch')
-    print(f'  Live Langfuse v4 readback verified: trace_id={trace_id} observations={len(matched_rows)}')
+            _require(
+                str(row.get('parentObservationId')) == exp_parent,
+                f'Readback observation {row.get("name")} parent mismatch',
+            )
+    gen_row = next(r for r in matched_rows if r.get('name') == 'veronica.llm.generation')
+    _require(
+        gen_row.get('usageDetails') == {'input': 62, 'input_cache_read': 80, 'output': 58, 'total': 200},
+        f'Unexpected live Langfuse v4 usageDetails: {gen_row.get("usageDetails")}',
+    )
+    print(
+        f'  Live Langfuse v4 readback verified: trace_id={trace_id} '
+        f'observations={len(matched_rows)} usageDetails={gen_row.get("usageDetails")}'
+    )
 
 
 def main(argv: List[str] | None = None) -> int:

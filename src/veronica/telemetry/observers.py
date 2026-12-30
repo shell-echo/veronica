@@ -218,19 +218,74 @@ def _record_observer_event(
         )
         return
 
-    if kind in ('completion.gate.nudge', 'plan.updated'):
-        sname = 'veronica.completion.gate' if kind == 'completion.gate.nudge' else 'veronica.plan.updated'
-        attrs = {}
-        if isinstance(step, int):
+    if kind == 'tool.claim_reconciliation_required':
+        raw_orphans = ev.get('orphan_call_ids')
+        orphan_count = len(raw_orphans) if isinstance(raw_orphans, (list, tuple)) else 0
+        attrs = {
+            'veronica.reconciliation.orphan_count': orphan_count,
+            'veronica.guard.reason': str(ev.get('reason') or 'claim-cleanup-failed'),
+        }
+        if isinstance(step, int) and not isinstance(step, bool) and step >= 0:
             attrs['veronica.step'] = step
         pipeline.record_span(
             handle,
-            name=sname,
-            stage='agent.run',
+            name='veronica.tool.claim_reconciliation',
+            stage='tool.claim_reconciliation',
+            observation_type='event',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='error',
+            level='ERROR',
+            status_message='tool_failed',
+            anomaly_code='TOOL_CLAIM_RECONCILIATION_REQUIRED',
+            anchor_key='tool.claim_reconciliation',
+            attrs=attrs,
+        )
+        return
+
+    if kind == 'completion.gate.nudge':
+        attrs = {
+            'veronica.completion_gate.phase': 'nudge',
+        }
+        raw_reasons = ev.get('unmet_reasons')
+        if isinstance(raw_reasons, (list, tuple)):
+            attrs['veronica.completion_gate.unmet_reasons'] = tuple(raw_reasons[:16])
+        if isinstance(step, int) and not isinstance(step, bool) and step >= 0:
+            attrs['veronica.step'] = step
+        pipeline.record_span(
+            handle,
+            name='veronica.completion.gate',
+            stage='completion.gate',
             observation_type='event',
             start_time_unix_nano=now_ns,
             end_time_unix_nano=now_ns,
             status_code='ok',
-            level='WARNING' if kind == 'completion.gate.nudge' else 'DEFAULT',
+            level='WARNING',
+            anomaly_code='COMPLETION_GATE_NUDGE',
+            anchor_key='completion.gate',
             attrs=attrs,
         )
+        return
+
+    if kind == 'plan.updated':
+        attrs = {}
+        if isinstance(step, int) and not isinstance(step, bool) and step >= 0:
+            attrs['veronica.step'] = step
+        pipeline.record_span(
+            handle,
+            name='veronica.plan.updated',
+            stage='plan.updated',
+            observation_type='event',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='ok',
+            level='DEFAULT',
+            anchor_key='plan.updated',
+            attrs=attrs,
+        )
+        return
+
+    # Intentionally ignore `tool.started`, `tool.completed`, and `tool.failed` here:
+    # real tool executions, pre-exec parallel rejections, undeclared rejections, and
+    # post-exec serialization errors are recorded strictly 1:1 at their execution sites
+    # (`_execute_tool`, parallel worker pre-check, undeclared guard, and serializer).

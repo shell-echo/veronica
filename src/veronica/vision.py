@@ -19,7 +19,18 @@ def _unique(items):
     return dict(items)
 
 
-def _execute_vision_review(runtime, *, tenant, principal, sid, ref, work_order, price_limit, load_snapshot):
+def _execute_vision_review(
+    runtime,
+    *,
+    tenant,
+    principal,
+    sid,
+    ref,
+    work_order,
+    price_limit,
+    load_snapshot,
+    is_draft: bool = False,
+):
     auth = dict(caller_tenant_id=tenant, caller_principal_id=principal)
     with runtime._lease_agent_runner(tenant, principal, tenant) as runner:
         def current():
@@ -70,7 +81,7 @@ def _execute_vision_review(runtime, *, tenant, principal, sid, ref, work_order, 
             name='veronica.vision.review',
             stage='vision.review',
             anchor_key='vision.review',
-            attrs={'veronica.surface': 'vision'},
+            attrs={'veronica.surface': 'vision', 'veronica.vision.is_draft': bool(is_draft)},
         )
         with t_scope:
             with runtime._pin_route_for_runner(runner, route), image_scope(resolve, quote):
@@ -106,7 +117,7 @@ def review_image(runtime, delivery, handle, work_order, price_limit):
 
     return _execute_vision_review(
         runtime, tenant=tenant, principal=principal, sid=sid, ref=ref,
-        work_order=work_order, price_limit=price_limit, load_snapshot=_load,
+        work_order=work_order, price_limit=price_limit, load_snapshot=_load, is_draft=False,
     )
 
 
@@ -146,6 +157,6 @@ def review_draft_image(runtime, delivery, draft_path, execute, work_order, price
     ref = ImageRef(draft_rev)
     res = _execute_vision_review(
         runtime, tenant=tenant, principal=principal, sid=sid, ref=ref,
-        work_order=work_order, price_limit=price_limit, load_snapshot=lambda: (frozen_row, raw),
+        work_order=work_order, price_limit=price_limit, load_snapshot=lambda: (frozen_row, raw), is_draft=True,
     )
     return dict(res, draft_path=norm_path, sha256=sha, is_draft=True)

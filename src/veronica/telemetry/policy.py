@@ -27,6 +27,7 @@ from veronica.telemetry.model import (
     AttrPairs,
     AttrValue,
     BUILTIN_TOOL_NAMES,
+    INT64_MAX,
     SpanEvent,
     SpanLink,
     TelemetrySpan,
@@ -59,6 +60,8 @@ _SAFE_DEV_KEY_RE = re.compile(r'^[a-z][a-z0-9_.-]{0,63}\Z')
 _DEV_ALLOWED_EXTRA_KEYS: FrozenSet[str] = frozenset((
     'session.id',
     'veronica.run_id',
+    'veronica.mcp.server_id',
+    'veronica.mcp.remote_tool_name',
     'veronica.diag.input.summary',
     'veronica.diag.input.note',
     'veronica.diag.input.tool_name',
@@ -96,6 +99,7 @@ PROD_ZERO_PII_ALLOWED_ATTR_KEYS: FrozenSet[str] = frozenset((
     'veronica.tool_calls_count',
     'veronica.tool_name',
     'veronica.tool_ok',
+    'veronica.tool.source',
     'veronica.parallel_batch_size',
     'veronica.compaction.tier',
     'veronica.compaction.mode',
@@ -113,22 +117,46 @@ PROD_ZERO_PII_ALLOWED_ATTR_KEYS: FrozenSet[str] = frozenset((
     'veronica.budget.clamped',
     'veronica.budget.cap_constraints',
     'veronica.tool_proj.raw_utf8_bytes',
+    'veronica.tool_proj.slimmed_utf8_bytes',
     'veronica.tool_proj.projected_utf8_bytes',
     'veronica.tool_proj.result_ref_present',
     'veronica.tool_proj.source_truncated',
     'veronica.tool_proj.destructive_truncation',
     'veronica.recovery.attempt',
     'veronica.recovery.reason',
+    'veronica.recovery.receipt_injected',
     'veronica.routing.rules_evaluated',
     'veronica.routing.rejected_count',
     'veronica.routing.fallback_count',
     'veronica.capability.tools_exposed_count',
+    'veronica.capability.deferred_tools_count',
     'veronica.capability.sandbox_enabled',
     'veronica.capability.planner_enabled',
+    'veronica.capability.external_mcp_enabled',
+    'veronica.capability.external_mcp_tools_count',
+    'veronica.capability.external_mcp_errors_count',
+    'veronica.capability.memory_enabled',
+    'veronica.memory.injected_count',
     'veronica.harvest.task_outcome',
     'veronica.harvest.total_tokens',
+    'veronica.harvest.main_loop_prompt_tokens',
+    'veronica.harvest.cached_prompt_tokens',
+    'veronica.harvest.cache_hit_ratio',
     'veronica.harvest.delivery_count',
     'veronica.harvest.scan_rejected_count',
+    'veronica.delegation.mode',
+    'veronica.delegation.steps_used',
+    'veronica.delegation.tools_attempted_count',
+    'veronica.delegation.tools_completed_count',
+    'veronica.delegation.total_tokens',
+    'veronica.delegation.is_subagent_tool',
+    'veronica.verifier.status',
+    'veronica.verifier.blocking_defect_count',
+    'veronica.verifier.warning_defect_count',
+    'veronica.vision.is_draft',
+    'veronica.completion_gate.phase',
+    'veronica.completion_gate.unmet_reasons',
+    'veronica.reconciliation.orphan_count',
     'veronica.guard.action',
     'veronica.guard.reason',
     'gen_ai.operation.name',
@@ -138,10 +166,87 @@ PROD_ZERO_PII_ALLOWED_ATTR_KEYS: FrozenSet[str] = frozenset((
     'gen_ai.response.model',
     'gen_ai.request.max_tokens',
     'gen_ai.usage.input_tokens',
+    'gen_ai.usage.cache_read.input_tokens',
     'gen_ai.usage.output_tokens',
     'gen_ai.usage.total_tokens',
     'gen_ai.response.finish_reasons',
 ))
+
+# Explicit per-key scalar type enforcement shared across BOTH prod_zero_pii and dev_whitebox.
+_STRICT_BOOL_ATTR_KEYS: FrozenSet[str] = frozenset((
+    'veronica.telemetry.non_authoritative',
+    'veronica.failover_used',
+    'veronica.tool_ok',
+    'veronica.compaction.emergency',
+    'veronica.budget.clamped',
+    'veronica.tool_proj.result_ref_present',
+    'veronica.tool_proj.source_truncated',
+    'veronica.tool_proj.destructive_truncation',
+    'veronica.capability.sandbox_enabled',
+    'veronica.capability.planner_enabled',
+    'veronica.capability.external_mcp_enabled',
+    'veronica.capability.memory_enabled',
+    'veronica.recovery.receipt_injected',
+    'veronica.delegation.is_subagent_tool',
+    'veronica.vision.is_draft',
+))
+
+_STRICT_NONNEG_INT_ATTR_KEYS: FrozenSet[str] = frozenset((
+    'veronica.step',
+    'veronica.skipped_open_circuits',
+    'veronica.ttfe_ms',
+    'veronica.latency_ms',
+    'veronica.tool_calls_count',
+    'veronica.parallel_batch_size',
+    'veronica.compaction.tokens_before',
+    'veronica.compaction.tokens_after',
+    'veronica.compaction.compacted_messages',
+    'veronica.compaction.pruned_tool_outputs',
+    'veronica.budget.requested_max_tokens',
+    'veronica.budget.effective_max_tokens',
+    'veronica.budget.estimated_prompt_tokens',
+    'veronica.budget.reserved_tokens',
+    'veronica.budget.grant_remaining_before_call',
+    'veronica.tool_proj.raw_utf8_bytes',
+    'veronica.tool_proj.slimmed_utf8_bytes',
+    'veronica.tool_proj.projected_utf8_bytes',
+    'veronica.recovery.attempt',
+    'veronica.routing.rules_evaluated',
+    'veronica.routing.rejected_count',
+    'veronica.routing.fallback_count',
+    'veronica.capability.tools_exposed_count',
+    'veronica.capability.deferred_tools_count',
+    'veronica.capability.external_mcp_tools_count',
+    'veronica.capability.external_mcp_errors_count',
+    'veronica.memory.injected_count',
+    'veronica.harvest.total_tokens',
+    'veronica.harvest.main_loop_prompt_tokens',
+    'veronica.harvest.cached_prompt_tokens',
+    'veronica.harvest.delivery_count',
+    'veronica.harvest.scan_rejected_count',
+    'veronica.delegation.steps_used',
+    'veronica.delegation.tools_attempted_count',
+    'veronica.delegation.tools_completed_count',
+    'veronica.delegation.total_tokens',
+    'veronica.verifier.blocking_defect_count',
+    'veronica.verifier.warning_defect_count',
+    'veronica.reconciliation.orphan_count',
+    'gen_ai.request.max_tokens',
+    'gen_ai.usage.input_tokens',
+    'gen_ai.usage.cache_read.input_tokens',
+    'gen_ai.usage.output_tokens',
+    'gen_ai.usage.total_tokens',
+))
+
+_STRICT_UNIT_RATIO_ATTR_KEYS: FrozenSet[str] = frozenset((
+    'veronica.harvest.cache_hit_ratio',
+))
+
+_HARVEST_CACHE_TRIO_KEYS: Tuple[str, str, str] = (
+    'veronica.harvest.main_loop_prompt_tokens',
+    'veronica.harvest.cached_prompt_tokens',
+    'veronica.harvest.cache_hit_ratio',
+)
 
 # Keys strictly forbidden in ALL profiles (even dev_whitebox).
 ALWAYS_FORBIDDEN_KEY_SUBSTRINGS: Tuple[str, ...] = (
@@ -158,13 +263,13 @@ ALWAYS_FORBIDDEN_KEY_SUBSTRINGS: Tuple[str, ...] = (
     'csrf',
 )
 
-# Closed string enums for selected prod_zero_pii attributes.
+# Closed string enums for selected structured telemetry attributes.
 _PROD_CLOSED_ENUM_VALUES: Mapping[str, FrozenSet[str]] = {
     'veronica.telemetry.maturity': frozenset(('application_internal_prototype',)),
     'veronica.telemetry.profile': VALID_PROFILES,
     'veronica.surface': VALID_SURFACES,
     'veronica.provider_kind': VALID_PROVIDER_KINDS,
-    'veronica.wire_protocol': frozenset(('openai_chat', 'openai_responses', 'anthropic_messages', 'unknown')),
+    'veronica.wire_protocol': frozenset(('openai_chat', 'openai_responses', 'anthropic_messages', 'gemini_generate', 'unknown')),
     'veronica.finish_reason': frozenset(('stop', 'tool_calls', 'length', 'content_filter', 'cancelled', 'error', 'unknown')),
     'veronica.compaction.tier': frozenset(('L1_micro', 'L2_structured', 'L3_emergency', 'manual', 'unknown')),
     'veronica.compaction.mode': frozenset(('micro', 'llm', 'deterministic', 'unknown')),
@@ -175,11 +280,46 @@ _PROD_CLOSED_ENUM_VALUES: Mapping[str, FrozenSet[str]] = {
     'veronica.harvest.task_outcome': frozenset((
         'completed', 'partial', 'needs_clarification', 'blocked', 'budget_exhausted', 'cancelled', 'failed', 'aborted', 'unknown',
     )),
+    'veronica.delegation.mode': frozenset(('isolated', 'snapshot', 'explorer', 'reviewer', 'unknown')),
+    'veronica.tool.source': frozenset(('builtin', 'external_mcp', 'module', 'unknown')),
+    'veronica.verifier.status': frozenset(('passed', 'failed', 'skipped', 'unsupported', 'unknown')),
+    'veronica.completion_gate.phase': frozenset(('nudge', 'final', 'unknown')),
     'veronica.guard.action': frozenset(('allow', 'warning', 'block', 'unknown')),
     'gen_ai.operation.name': frozenset(('chat', 'execute_tool', 'invoke_agent', 'unknown')),
     'gen_ai.provider.name': VALID_PROVIDER_KINDS,
     'gen_ai.system': VALID_PROVIDER_KINDS,
 }
+
+_VALID_GUARD_REASONS: FrozenSet[str] = frozenset((
+    'repeated_equivalent_failure',
+    'sandbox_env_constraint_loop',
+    'sandbox_env_constraint',
+    'source_access_blocked',
+    'repeated_same_error',
+    'oscillating_failure_loop',
+    'no_progress_streak',
+    'no_effective_progress',
+    'claim_cleanup_failed',
+    'tool_not_declared',
+    'unknown',
+))
+
+_VALID_COMPLETION_GATE_UNMET_REASONS: FrozenSet[str] = frozenset((
+    'unfinished_plan_steps',
+    'blocked_plan_steps',
+    'trailing_tool_failure',
+    'unrepaired_artifact_rejection',
+    'unrepaired_verification_defects',
+    'stale_verification_evidence',
+    'unverified_skill_deliverable',
+    'incomplete_prose_admitted',
+    'stop_reason_step_cap',
+    'stop_reason_stagnation_handoff',
+    'stop_reason_no_effective_progress',
+    'stop_reason_other',
+    'output_truncated',
+    'unknown',
+))
 
 _VALID_CAP_CONSTRAINTS: FrozenSet[str] = frozenset((
     'model_compat', 'fallback_compat', 'context_window', 'grant_budget', 'hard_ceiling',
@@ -1067,6 +1207,96 @@ def _is_always_forbidden_key(key: str) -> bool:
     return any(sub in low for sub in ALWAYS_FORBIDDEN_KEY_SUBSTRINGS)
 
 
+def normalize_guard_reason(raw: Any) -> str:
+    """Normalize loop-guard and claim-cleanup reasons into a closed zero-PII vocabulary."""
+    if not isinstance(raw, str):
+        return 'unknown'
+    norm = raw.strip().lower().replace('-', '_')
+    if norm in _VALID_GUARD_REASONS:
+        return norm
+    return 'unknown'
+
+
+def normalize_completion_gate_unmet_reasons(raw: Any) -> Optional[Tuple[str, ...]]:
+    """Normalize completion-gate unmet reasons strictly into a bounded closed tuple."""
+    if not isinstance(raw, (list, tuple)):
+        return None
+    out: List[str] = []
+    for item in raw[:16]:
+        if not isinstance(item, str):
+            mapped = 'unknown'
+        else:
+            s = item.strip().lower()
+            if s.startswith('stop_reason:'):
+                sub = s.removeprefix('stop_reason:').strip().replace('-', '_')
+                if sub == 'step_cap':
+                    mapped = 'stop_reason_step_cap'
+                elif sub == 'stagnation_handoff':
+                    mapped = 'stop_reason_stagnation_handoff'
+                elif sub == 'no_effective_progress':
+                    mapped = 'stop_reason_no_effective_progress'
+                else:
+                    mapped = 'stop_reason_other'
+            elif s in _VALID_COMPLETION_GATE_UNMET_REASONS:
+                mapped = s
+            else:
+                mapped = 'unknown'
+        if mapped not in out:
+            out.append(mapped)
+    return tuple(out)
+
+
+def _project_typed_structured_attr(key: str, val: Any) -> Tuple[bool, Optional[AttrValue]]:
+    """Enforce identical strict scalar/enum/tuple type rules across prod_zero_pii and dev_whitebox."""
+    if key in _STRICT_BOOL_ATTR_KEYS:
+        return True, (val if type(val) is bool else None)
+    if key in _STRICT_NONNEG_INT_ATTR_KEYS:
+        return True, (val if (type(val) is int and 0 <= val <= INT64_MAX) else None)
+    if key in _STRICT_UNIT_RATIO_ATTR_KEYS:
+        if type(val) in (int, float) and math.isfinite(float(val)):
+            return True, max(0.0, min(1.0, float(val)))
+        return True, None
+    if key == 'veronica.guard.reason':
+        return True, normalize_guard_reason(val)
+    if key == 'veronica.budget.cap_constraints':
+        if isinstance(val, (list, tuple)):
+            return True, tuple(str(x) for x in val[:16] if isinstance(x, str) and str(x) in _VALID_CAP_CONSTRAINTS)
+        return True, None
+    if key == 'gen_ai.response.finish_reasons':
+        allowed_fr = _PROD_CLOSED_ENUM_VALUES['veronica.finish_reason']
+        if isinstance(val, (list, tuple)):
+            return True, tuple(
+                str(x).strip() if (isinstance(x, str) and str(x).strip() in allowed_fr) else 'unknown'
+                for x in val[:4]
+            )
+        return True, None
+    if key == 'veronica.completion_gate.unmet_reasons':
+        return True, normalize_completion_gate_unmet_reasons(val)
+    if key in _PROD_CLOSED_ENUM_VALUES:
+        s = val.strip() if isinstance(val, str) else ''
+        return True, (s if s in _PROD_CLOSED_ENUM_VALUES[key] else 'unknown')
+    return False, None
+
+
+def _enforce_atomic_attr_groups(attrs_map: Dict[str, AttrValue]) -> None:
+    """Prevent `max_attributes_per_span` truncation from splitting correlated usage/cache groups."""
+    if 'gen_ai.usage.cache_read.input_tokens' in attrs_map:
+        in_val = attrs_map.get('gen_ai.usage.input_tokens')
+        cache_val = attrs_map.get('gen_ai.usage.cache_read.input_tokens')
+        if type(in_val) is not int or type(cache_val) is not int:
+            attrs_map.pop('gen_ai.usage.cache_read.input_tokens', None)
+        else:
+            clamped = min(cache_val, max(0, in_val))
+            if clamped <= 0:
+                attrs_map.pop('gen_ai.usage.cache_read.input_tokens', None)
+            else:
+                attrs_map['gen_ai.usage.cache_read.input_tokens'] = clamped
+    present_trio = [k for k in _HARVEST_CACHE_TRIO_KEYS if k in attrs_map]
+    if present_trio and len(present_trio) != len(_HARVEST_CACHE_TRIO_KEYS):
+        for k in _HARVEST_CACHE_TRIO_KEYS:
+            attrs_map.pop(k, None)
+
+
 def _project_prod_attr(
     key: str,
     val: Any,
@@ -1078,47 +1308,31 @@ def _project_prod_attr(
     if key not in PROD_ZERO_PII_ALLOWED_ATTR_KEYS or _is_always_forbidden_key(key):
         return None
     if key in ('gen_ai.request.model', 'gen_ai.response.model'):
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if (s and s in known_safe_models) else 'unregistered_model'
     if key == 'veronica.offering_id':
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if (s and s in known_safe_offerings) else 'unregistered_offering'
     if key == 'veronica.provider_id':
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if (s and s in known_safe_providers) else 'unregistered_provider'
     if key == 'veronica.tool_name':
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if s in BUILTIN_TOOL_NAMES else 'custom_tool'
     if key == 'veronica.anomaly_code':
         ac = sanitize_anomaly_code(str(val))
         return ac if ac else None
     if key == 'veronica.code_anchor':
         from veronica.telemetry.model import ANCHOR_REGISTRY
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if s in ANCHOR_REGISTRY.values() else None
     if key == 'veronica.stage':
         from veronica.telemetry.model import ANCHOR_REGISTRY
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if s in ANCHOR_REGISTRY else 'internal'
-    if key == 'veronica.guard.reason':
-        return sanitize_error_code(str(val))
-    if key == 'veronica.budget.cap_constraints':
-        if isinstance(val, (list, tuple)):
-            return tuple(str(x) for x in val if str(x) in _VALID_CAP_CONSTRAINTS)
-        return None
-    if key == 'gen_ai.response.finish_reasons':
-        allowed_fr = _PROD_CLOSED_ENUM_VALUES['veronica.finish_reason']
-        if isinstance(val, (list, tuple)):
-            return tuple(str(x) if str(x) in allowed_fr else 'unknown' for x in val[:4])
-        return None
-    if key in _PROD_CLOSED_ENUM_VALUES:
-        s = str(val).strip()
-        return s if s in _PROD_CLOSED_ENUM_VALUES[key] else 'unknown'
-    # Remaining allowed keys are strictly bool / int / float numeric telemetry.
-    if isinstance(val, bool):
-        return val
-    if isinstance(val, (int, float)):
-        return freeze_attr_value(val)
+    handled, typed_val = _project_typed_structured_attr(key, val)
+    if handled:
+        return typed_val
     return None
 
 
@@ -1132,22 +1346,22 @@ def _is_allowed_dev_attr_key(key: str) -> bool:
 def _project_dev_attr(key: str, val: Any, *, max_attr_bytes: int) -> Optional[AttrValue]:
     if not _is_allowed_dev_attr_key(key):
         return None
-    # Enforce closed-domain validation for authoritative platform routing/stage/anchor metadata even in dev_whitebox.
-    if key == 'veronica.surface':
-        s = str(val).strip()
-        return s if s in VALID_SURFACES else 'unknown'
+    # Enforce closed-domain & strict scalar/tuple type validation for shared platform fields even in dev_whitebox.
     if key == 'veronica.stage':
         from veronica.telemetry.model import ANCHOR_REGISTRY
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if s in ANCHOR_REGISTRY else 'internal'
     if key == 'veronica.code_anchor':
         from veronica.telemetry.model import ANCHOR_REGISTRY
-        s = str(val).strip()
+        s = val.strip() if isinstance(val, str) else ''
         return s if s in ANCHOR_REGISTRY.values() else None
-    eff_max = max(64, min(1024, int(max_attr_bytes)))
     if key == 'veronica.anomaly_code':
         ac = sanitize_anomaly_code(str(val))
         return ac if ac else None
+    handled, typed_val = _project_typed_structured_attr(key, val)
+    if handled:
+        return typed_val
+    eff_max = max(64, min(1024, int(max_attr_bytes)))
     if isinstance(val, str):
         if key in ('session.id', 'veronica.run_id'):
             if has_any_control_or_format_char(val):
@@ -1249,6 +1463,7 @@ def project_span(
                 pv = _project_dev_attr(ks, raw_attrs[k], max_attr_bytes=max_attr_bytes)
             if pv is not None:
                 projected[ks] = pv
+    _enforce_atomic_attr_groups(projected)
 
     # Events: closed safe names in prod_zero_pii; projected attributes in both profiles.
     events_out: List[SpanEvent] = []
@@ -1275,6 +1490,7 @@ def project_span(
                     ev_val = _project_dev_attr(eks, ev_attrs[ek], max_attr_bytes=min(256, max_attr_bytes))
                 if ev_val is not None:
                     ev_map[eks] = ev_val
+        _enforce_atomic_attr_groups(ev_map)
         events_out.append(SpanEvent(
             name=clean_ev_name,
             time_unix_nano=max(int(start_time_unix_nano), int(ev_ts)),
@@ -1285,7 +1501,9 @@ def project_span(
     links_out: List[SpanLink] = []
     for lk in tuple(raw_links)[:max_links_per_span]:
         lk_attrs: Dict[str, AttrValue] = {}
-        for lk_k, lk_v in lk.attributes:
+        for lk_k, lk_v in sorted(lk.attributes, key=lambda kv: str(kv[0])):
+            if len(lk_attrs) >= 8:
+                break
             raw_lk = str(lk_k)
             lks = raw_lk.strip()
             if not lks or raw_lk != lks or lks in lk_attrs:
@@ -1302,6 +1520,7 @@ def project_span(
                 pv = _project_dev_attr(lks, lk_v, max_attr_bytes=min(256, max_attr_bytes))
             if pv is not None:
                 lk_attrs[lks] = pv
+        _enforce_atomic_attr_groups(lk_attrs)
         links_out.append(SpanLink(
             trace_id=lk.trace_id,
             span_id=lk.span_id,

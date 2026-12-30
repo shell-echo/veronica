@@ -373,10 +373,13 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         summary=(
             'Pure-stdlib internal trace pipeline (`src/veronica/telemetry/`), per-stream isolated ContextVar '
             'execution for non-LIFO SSE interleaving, fail-closed BP03R2 export authorization hooks with '
-            'post-TLS pre-write verification, strict `prod_zero_pii` closed-domain projection, governed async '
-            'OTLP/HTTP JSON exporter over `PinnedEgressHttpClient`, explicit `standard` / `langfuse_v3` / '
-            '`langfuse_v4` projectors, optional self-hosted Langfuse v4 Compose overlay, backend-free external '
-            'OTLP overlay, and zero-dependency runnable demo.'
+            'post-TLS pre-write verification, strict typed `prod_zero_pii` closed-domain projection covering '
+            'multi-protocol LLM calls (`openai_chat`/`openai_responses`/`anthropic_messages`/`gemini_generate`), '
+            'prompt-cache accounting (`gen_ai.usage.cache_read.input_tokens` and mutually exclusive Langfuse '
+            '`input_cache_read` usage buckets), nested subagent tool spans, deterministic verifier and '
+            'completion-gate telemetry, governed async OTLP/HTTP JSON exporter over `PinnedEgressHttpClient`, '
+            'explicit `standard` / `langfuse_v3` / `langfuse_v4` projectors, optional self-hosted Langfuse v4 '
+            'Compose overlay, backend-free external OTLP overlay, and zero-dependency runnable demo.'
         ),
         code_refs=(
             'src/veronica/telemetry/model.py',

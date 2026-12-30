@@ -22,14 +22,15 @@ Veronica 仅基于 Python 3.14+ 标准库完成结构化执行链路采集与导
 
 每次受追踪执行（覆盖同步会话、SSE 会话、直接单轮执行、工具循环以及 OpenAI Chat/Responses 同步与流式网关）都会生成层级因果链路树：
 
-- `veronica.agent.run`（根节点，所有入口面均记录规范化后的 `veronica.harvest.task_outcome`，会话与同步入口同时汇总 `veronica.harvest.total_tokens`；OpenAI Chat/Responses SSE 流则在 `veronica.llm.generation` 子节点记录逐次尝试的 Token 用量）
-  - `veronica.ingress.route_and_policy`（入口面、暴露工具数、沙箱/规划开关、容灾候选数）
+- `veronica.agent.run`（根节点，所有入口面均记录规范化后的 `veronica.harvest.task_outcome`，会话与同步入口汇总 `veronica.harvest.total_tokens`；会话回合在主循环 `prompt_tokens > 0` 时原子附加主循环缓存三元组 `veronica.harvest.main_loop_prompt_tokens`、`veronica.harvest.cached_prompt_tokens` 与 `veronica.harvest.cache_hit_ratio`；OpenAI Chat/Responses SSE 流则在 `veronica.llm.generation` 子节点记录逐次尝试的 Token 用量）
+  - `veronica.ingress.route_and_policy`（入口面、暴露/延迟工具数、沙箱/规划/外部 MCP/长期记忆开关、外部 MCP 发现与错误数（无活跃工具时仍可上报）、过滤截断后的实际记忆注入数、恢复回执注入标志与容灾候选数）
   - `veronica.context.compaction`（L1/L2/L3 压缩层级、模式、触发原因、前后 Token 与紧急溢出标志）
   - `veronica.budget.fence`（请求与生效 `max_tokens`、约束来源、运行时截断告警）
-  - `veronica.llm.generation`（每次尝试的 Provider/模型、容灾标志、跳过的熔断通道、客户端可观测 TTFE、耗时、Token 用量、结束原因、结构化输出校验状态）
-  - `veronica.tool.exec`（串行与并行工具精确耗时，并作为嵌套视觉检查与子代理委派的父节点）
-  - `veronica.tool.projection`（仅在发生负载缩减或源截断时条件性生成：同单位 UTF-8 字节差、`result_ref` 存在性与破坏性截断标记）
-  - `veronica.loop.guard`、`veronica.llm.tool_call_recovery`、`veronica.loop.fallback_summary`
+  - `veronica.llm.generation`（每次尝试的 Provider/模型、线协议含 `openai_chat`/`openai_responses`/`anthropic_messages`/`gemini_generate`、容灾标志、跳过的熔断通道、客户端可观测 TTFE、耗时、包含缓存的完整 `gen_ai.usage.input_tokens`、命中缓存时的 `gen_ai.usage.cache_read.input_tokens`、面向 Langfuse v3/v4 计费互斥拆分的 `usage_details`（`input` 与 `input_cache_read`）、结束原因及结构化输出校验状态；注：Anthropic `cache_creation_input_tokens` 当前在非权威遥测中仍归入未命中缓存的 `input`）
+  - `veronica.tool.exec`（串行与并行只读工具批次的精确耗时与 `veronica.parallel_batch_size`、基于真实运行时绑定的 `veronica.tool.source`（`builtin` | `external_mcp` | `module`）、`sandbox_verify_artifact` 确定性验证状态与缺陷计数，并作为嵌套 `veronica.vision.review`（含进入 `_execute_vision_review` 后的 `veronica.vision.is_draft` 标识）与 `veronica.delegation.run` 的父节点；仅 `dev_whitebox` 下为外部 MCP 附加脱敏的 `veronica.mcp.server_id` 与 `veronica.mcp.remote_tool_name`）
+  - `veronica.delegation.run`（闭集 `veronica.delegation.mode`（`isolated` | `snapshot` | `explorer` | `reviewer`）、`steps_used`、`tools_attempted_count`、`tools_completed_count` 与 `total_tokens`，并作为子代理内部 `veronica.llm.generation` 与只读 `veronica.tool.exec`（`veronica.delegation.is_subagent_tool=true`）的父节点）
+  - `veronica.tool.projection`（在发生负载缩减或源截断时记录 `raw_utf8_bytes`、`slimmed_utf8_bytes`、`projected_utf8_bytes`、`result_ref` 与破坏性截断标记；或在 `veronica.tool.exec` 成功后发生严格序列化失败时互斥记录单次错误）
+  - `veronica.completion.gate`（循环中 `phase=nudge` 与终态 `phase=final` 的闭集 `unmet_reasons`）、`veronica.plan.updated`、`veronica.tool.claim_reconciliation`（有界 `orphan_count`，严禁外发原始 `call_id`）、`veronica.loop.guard`（独立闭集 `veronica.guard.reason` 词表）、`veronica.llm.tool_call_recovery`、`veronica.loop.fallback_summary`
 
 ## 导出模式与授权边界
 

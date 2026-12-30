@@ -1324,7 +1324,197 @@ def _model_tool_output(name, raw):
     return out
 
 
-def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None, cancel=None, verify=None):
+def _classify_tool_source_for_telemetry(executor: Any, tool_name: str) -> Tuple[str, str, str]:
+    """Resolve `(source_kind, mcp_server_id, mcp_remote_name)` from runtime binding or fallback."""
+    try:
+        classify_fn = getattr(executor, 'classify_tool_source', None)
+        if callable(classify_fn):
+            res = classify_fn(str(tool_name))
+            if isinstance(res, tuple) and len(res) == 3:
+                src = str(res[0] or 'unknown')
+                sid = str(res[1] or '')
+                rname = str(res[2] or '')
+                return src, sid, rname
+    except Exception:
+        pass
+    try:
+        from veronica.adapters.mcp_client_boundary import parse_qualified_mcp_tool_name
+        from veronica.telemetry.model import BUILTIN_TOOL_NAMES
+
+        parsed_mcp = parse_qualified_mcp_tool_name(str(tool_name))
+        if parsed_mcp is not None:
+            return 'external_mcp', parsed_mcp[0], parsed_mcp[1]
+        if str(tool_name) in BUILTIN_TOOL_NAMES:
+            return 'builtin', '', ''
+        return 'module', '', ''
+    except Exception:
+        return 'unknown', '', ''
+
+
+def _annotate_tool_result_telemetry(tool_name: str, res: Any, span_attrs: Dict[str, Any]) -> None:
+    """Fail-open post-execution telemetry annotation for `veronica.tool.exec` spans."""
+    try:
+        if not isinstance(res, dict):
+            span_attrs['veronica.tool_ok'] = False
+            span_attrs['_span_status_code'] = 'error'
+            span_attrs['_span_level'] = 'ERROR'
+            span_attrs['_span_status_message'] = 'validation_error'
+            span_attrs['_span_anomaly_code'] = 'TOOL_EXEC_FAILED'
+            return
+        tool_ok = bool(res.get('ok', True))
+        span_attrs['veronica.tool_ok'] = tool_ok
+        if not tool_ok:
+            span_attrs['_span_status_code'] = 'error'
+            span_attrs['_span_level'] = 'ERROR'
+            span_attrs['_span_status_message'] = str(res.get('error') or 'tool_failed')
+            span_attrs['_span_anomaly_code'] = 'TOOL_EXEC_FAILED'
+            return
+        if tool_name == 'sandbox_verify_artifact':
+            raw_vs = res.get('verification_status')
+            v_status = str(raw_vs).strip().lower() if isinstance(raw_vs, str) and raw_vs.strip() else 'unknown'
+            span_attrs['veronica.verifier.status'] = v_status
+            blk = res.get('blocking_defect_count')
+            warn_c = res.get('warning_defect_count')
+            if type(blk) is int and blk >= 0:
+                span_attrs['veronica.verifier.blocking_defect_count'] = blk
+            if type(warn_c) is int and warn_c >= 0:
+                span_attrs['veronica.verifier.warning_defect_count'] = warn_c
+            if (type(blk) is int and blk > 0) or v_status == 'failed':
+                span_attrs['_span_level'] = 'WARNING'
+                span_attrs['_span_anomaly_code'] = 'VERIFICATION_BLOCKING_DEFECTS'
+    except Exception:
+        pass
+
+
+def _record_tool_pre_exec_failure_telemetry(
+    tool_name: str,
+    exc_or_code: Any,
+    *,
+    parallel_batch_size: Optional[int] = None,
+    executor: Any = None,
+) -> None:
+    """Record a single fail-open event span when a tool is rejected BEFORE `_execute_tool` runs."""
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        if _tp is None or not getattr(_tp, 'enabled', False) or _th is None or not getattr(_th, 'sampled', False):
+            return
+        src_kind, mcp_sid, mcp_remote = _classify_tool_source_for_telemetry(executor, str(tool_name))
+        attrs: Dict[str, Any] = {
+            'veronica.tool_name': str(tool_name),
+            'veronica.tool.source': src_kind,
+            'veronica.tool_ok': False,
+        }
+        if mcp_sid:
+            attrs['veronica.mcp.server_id'] = mcp_sid
+        if mcp_remote:
+            attrs['veronica.mcp.remote_tool_name'] = mcp_remote
+        if type(parallel_batch_size) is int and parallel_batch_size >= 1:
+            attrs['veronica.parallel_batch_size'] = parallel_batch_size
+        msg = (
+            classify_run_error_code(exc_or_code)
+            if isinstance(exc_or_code, BaseException)
+            else str(exc_or_code or 'tool_failed')
+        )
+        now_ns = _th.now_unix_nano()
+        _tp.record_span(
+            _th,
+            name='veronica.tool.exec',
+            stage='tool.exec',
+            observation_type='event',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='error',
+            level='ERROR',
+            status_message=msg,
+            anomaly_code='TOOL_EXEC_FAILED',
+            anchor_key='tool.exec',
+            attrs=attrs,
+        )
+    except Exception:
+        pass
+
+
+def _record_undeclared_tool_guard_telemetry(tool_name: str) -> None:
+    """Record a single fail-open `veronica.loop.guard` block event for undeclared tool calls."""
+    try:
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        if _tp is None or not getattr(_tp, 'enabled', False) or _th is None or not getattr(_th, 'sampled', False):
+            return
+        now_ns = _th.now_unix_nano()
+        _tp.record_span(
+            _th,
+            name='veronica.loop.guard',
+            stage='loop.guard',
+            observation_type='event',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='error',
+            level='ERROR',
+            status_message='tool_blocked',
+            anomaly_code='LOOP_BLOCKED',
+            anchor_key='loop.guard',
+            attrs={
+                'veronica.guard.action': 'block',
+                'veronica.guard.reason': 'tool_not_declared',
+                'veronica.tool_name': str(tool_name),
+            },
+        )
+    except Exception:
+        pass
+
+
+def _record_tool_serialization_failure_telemetry(tool_name: str, tool_res: Any) -> None:
+    """Record post-execution strict-serialization failure ONLY when `veronica.tool.exec` succeeded.
+
+    Mutually exclusive with `veronica.tool.exec` failure so payloads such as
+    `{"ok": false, "value": NaN}` never double-count `TOOL_EXEC_FAILED`.
+    """
+    try:
+        if not isinstance(tool_res, dict) or not bool(tool_res.get('ok', True)):
+            return
+        from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        if _tp is None or not getattr(_tp, 'enabled', False) or _th is None or not getattr(_th, 'sampled', False):
+            return
+        now_ns = _th.now_unix_nano()
+        _tp.record_span(
+            _th,
+            name='veronica.tool.projection',
+            stage='tool.projection',
+            observation_type='event',
+            start_time_unix_nano=now_ns,
+            end_time_unix_nano=now_ns,
+            status_code='error',
+            level='ERROR',
+            status_message='validation_error',
+            anomaly_code='TOOL_EXEC_FAILED',
+            anchor_key='tool.projection',
+            attrs={'veronica.tool_name': str(tool_name)},
+        )
+    except Exception:
+        pass
+
+
+def _execute_tool(
+    executor,
+    tc,
+    args,
+    turn_id,
+    execution_id,
+    *,
+    parent_run=None,
+    cancel=None,
+    verify=None,
+    parallel_batch_size: Optional[int] = None,
+):
     def _invoke():
         if cancel is not None and cancel.is_set():
             raise PermissionError('agent-turn-cancelled')
@@ -1351,6 +1541,8 @@ def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None,
     _tp = None
     _th = None
     _should_trace = False
+    _init_attrs: Dict[str, Any] = {}
+    _safe_tool_name = ''
     try:
         from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
         from veronica.telemetry.pipeline import safe_span_scope
@@ -1363,6 +1555,19 @@ def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None,
             and _th is not None
             and getattr(_th, 'sampled', False)
         )
+        if _should_trace:
+            _safe_tool_name = str(tc.name)
+            src_kind, mcp_sid, mcp_remote = _classify_tool_source_for_telemetry(executor, _safe_tool_name)
+            _init_attrs = {
+                'veronica.tool_name': _safe_tool_name,
+                'veronica.tool.source': src_kind,
+            }
+            if mcp_sid:
+                _init_attrs['veronica.mcp.server_id'] = mcp_sid
+            if mcp_remote:
+                _init_attrs['veronica.mcp.remote_tool_name'] = mcp_remote
+            if type(parallel_batch_size) is int and parallel_batch_size >= 1:
+                _init_attrs['veronica.parallel_batch_size'] = parallel_batch_size
     except Exception:
         _should_trace = False
     if not _should_trace:
@@ -1373,17 +1578,13 @@ def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None,
         name='veronica.tool.exec',
         stage='tool.exec',
         anchor_key='tool.exec',
-        attrs={'veronica.tool_name': str(tc.name)},
+        attrs=_init_attrs,
     ) as (_child_h, span_attrs):
         res = _invoke()
-        if isinstance(res, dict):
-            tool_ok = bool(res.get('ok', True))
-            span_attrs['veronica.tool_ok'] = tool_ok
-            if not tool_ok:
-                span_attrs['_span_status_code'] = 'error'
-                span_attrs['_span_level'] = 'ERROR'
-                span_attrs['_span_status_message'] = str(res.get('error') or 'tool_failed')
-                span_attrs['_span_anomaly_code'] = 'TOOL_EXEC_FAILED'
+        try:
+            _annotate_tool_result_telemetry(_safe_tool_name, res, span_attrs)
+        except Exception:
+            pass
         return res
 
 
@@ -2308,6 +2509,7 @@ class AgentToolLoopMixin:
                             gate_ev.wait()
                             if not gate_allowed[0]:
                                 return idx_k, None, None
+                            exec_entered = False
                             try:
                                 if cancel_event is not None and cancel_event.is_set():
                                     raise PermissionError('agent-turn-cancelled')
@@ -2318,14 +2520,23 @@ class AgentToolLoopMixin:
                                     raise ValueError('agent-session-cas-conflict')
                                 if cancel_event is not None and cancel_event.is_set():
                                     raise PermissionError('agent-turn-cancelled')
+                                exec_entered = True
                                 res_k = _execute_tool(
                                     tool_executor, tc_k, args_k, turn_id_for_claims, exec_id_for_claims,
                                     cancel=cancel_event, verify=_session_verify_fn,
+                                    parallel_batch_size=len(call_batch),
                                 )
                                 if not isinstance(res_k, dict):
                                     raise ValueError(f'agent-tool-invalid-result:{tc_k.name}')
                                 return idx_k, res_k, None
                             except BaseException as exc_k:
+                                if not exec_entered:
+                                    _record_tool_pre_exec_failure_telemetry(
+                                        tc_k.name,
+                                        exc_k,
+                                        parallel_batch_size=len(call_batch),
+                                        executor=tool_executor,
+                                    )
                                 return idx_k, None, exc_k
 
                         # Track submitted futures with per-task permit gates so a partially failed
@@ -2369,6 +2580,7 @@ class AgentToolLoopMixin:
                                     r_json, r_dig = _serialize_tool_result_strict(res_k)
                                     serialized_batch[idx_k] = (r_json, r_dig)
                                 except (TypeError, ValueError) as ser_err:
+                                    _record_tool_serialization_failure_telemetry(tc.name, res_k)
                                     batch_outcomes[idx_k] = (None, ser_err)
                                     if tc.call_id in unfinalized_claims:
                                         unfinalized_claims[tc.call_id] = (None, ser_err)
@@ -2602,6 +2814,7 @@ class AgentToolLoopMixin:
                     'tool_name': tc.name,
                     'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                 })
+                exec_entered_serial = False
                 try:
                     if cancel_event is not None and cancel_event.is_set():
                         raise PermissionError('agent-turn-cancelled')
@@ -2611,12 +2824,15 @@ class AgentToolLoopMixin:
                         raise PermissionError('agent-turn-cancelled')
                     if is_undeclared_call:
                         # Fail-closed non-dispatch recovery: tool_executor is NEVER called for undeclared or delivery-locked tools.
+                        exec_entered_serial = True
+                        _record_undeclared_tool_guard_telemetry(tc.name)
                         tool_res = _build_undeclared_tool_error_result(
                             tc.name,
                             cur_permitted_names,
                             locked_delivery=(tc.call_id in locked_delivery_calls),
                         )
                     else:
+                        exec_entered_serial = True
                         tool_res = _execute_tool(
                             tool_executor, tc, args_obj, turn_id_for_claims, exec_id_for_claims,
                             cancel=cancel_event, verify=_session_verify_fn,
@@ -2625,8 +2841,15 @@ class AgentToolLoopMixin:
                             raise ValueError(f'agent-tool-invalid-result:{tc.name}')
                         if tc.name == 'update_plan':
                             tool_res.pop('_veronica_plan', None)
-                    res_json, res_digest = _serialize_tool_result_strict(tool_res)
+                    try:
+                        res_json, res_digest = _serialize_tool_result_strict(tool_res)
+                    except (TypeError, ValueError):
+                        if not is_undeclared_call:
+                            _record_tool_serialization_failure_telemetry(tc.name, tool_res)
+                        raise
                 except BaseException as exc:
+                    if not exec_entered_serial:
+                        _record_tool_pre_exec_failure_telemetry(tc.name, exc, executor=tool_executor)
                     err_code = classify_run_error_code(exc)
                     _emit_observer(event_observer, {
                         'kind': 'tool.failed',

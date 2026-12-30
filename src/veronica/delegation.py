@@ -1093,6 +1093,63 @@ def _validate_delegation_args(args: Any) -> Tuple[str, str, str, int, Optional[i
     return task_s, criteria_s, mode, raw_steps, budget_slice, focus_paths
 
 
+def _invoke_subagent_readonly_tool(
+    readonly_executor: Callable[[str, Dict[str, Any]], Any],
+    tool_name: str,
+    parsed_args: Dict[str, Any],
+) -> Any:
+    """Invoke a subagent read-only tool once with strict fail-open `veronica.tool.exec` tracing."""
+    _tp = None
+    _th = None
+    _should_trace = False
+    _init_attrs: Dict[str, Any] = {}
+    _annotate_fn = None
+    _safe_tool_name = ''
+    try:
+        from .agent_tool_loop import _annotate_tool_result_telemetry, _classify_tool_source_for_telemetry
+
+        _tp = current_telemetry_pipeline()
+        _th = current_trace_handle()
+        _should_trace = bool(
+            _tp is not None
+            and getattr(_tp, 'enabled', False)
+            and _th is not None
+            and getattr(_th, 'sampled', False)
+        )
+        if _should_trace:
+            _safe_tool_name = str(tool_name)
+            src_kind, mcp_sid, mcp_remote = _classify_tool_source_for_telemetry(readonly_executor, _safe_tool_name)
+            _init_attrs = {
+                'veronica.tool_name': _safe_tool_name,
+                'veronica.tool.source': src_kind,
+                'veronica.delegation.is_subagent_tool': True,
+            }
+            if mcp_sid:
+                _init_attrs['veronica.mcp.server_id'] = mcp_sid
+            if mcp_remote:
+                _init_attrs['veronica.mcp.remote_tool_name'] = mcp_remote
+            _annotate_fn = _annotate_tool_result_telemetry
+    except Exception:
+        _should_trace = False
+    if not _should_trace:
+        return readonly_executor(tool_name, parsed_args)
+    with safe_span_scope(
+        _tp,
+        _th,
+        name='veronica.tool.exec',
+        stage='tool.exec',
+        anchor_key='tool.exec',
+        attrs=_init_attrs,
+    ) as (_ch, span_attrs):
+        t_res = readonly_executor(tool_name, parsed_args)
+        try:
+            if _annotate_fn is not None:
+                _annotate_fn(_safe_tool_name, t_res, span_attrs)
+        except Exception:
+            pass
+        return t_res
+
+
 def delegate(
     runtime,
     runner,
@@ -1228,7 +1285,7 @@ def delegate(
             anchor_key='delegation.run',
             attrs={'veronica.surface': 'delegation', 'veronica.delegation.mode': mode},
         )
-        with t_scope:
+        with t_scope as (_del_h, del_attrs):
             last_step_result: Optional[dict] = None
             step_settled = True
             total_prompt_tokens = 0
@@ -1236,168 +1293,179 @@ def delegate(
             total_tokens_used = 0
             usage_receipts: List[str] = []
             tools_invoked: List[Dict[str, Any]] = []
+            tools_attempted = 0
             steps_used = 0
             final_review_text = ''
             try:
-                child.start(
-                    max_uses=max_steps,
-                    tenant=tenant,
-                    principal=principal,
-                    session=sid,
-                    version=session['version'],
-                    work_order=work_order,
-                    grant=session['grant_id'],
-                    turn=turn,
-                    call=call,
-                    model=model,
-                    offering=route.primary.offering_id,
-                    provider=route.primary.provider_record['provider_id'],
-                    mode=mode,
-                    prompt_digest=prompt_digest_val,
-                    token_limit=limit,
-                )
-                with runtime._pin_route_for_runner(runner, dispatcher.child_route):
-                    for step_idx in range(1, max_steps + 1):
-                        if step_idx > 1:
-                            child.validate()
-                        remaining_child = limit - total_tokens_used
-                        if remaining_child < 1:
-                            raise PermissionError('delegation-budget-exhausted')
-                        # Force final step to produce a final tool-less response.
-                        step_tools = subagent_tool_defs if (is_tool_mode and step_idx < max_steps) else ()
-                        step_est = _estimate_prompt_tokens(
-                            LlmCompletionRequest(model=model, messages=tuple(messages), tools=step_tools)
-                        )
-                        cap_out = 768 if not is_tool_mode else 1024
-                        step_max_tokens = min(cap_out, grant['max_tokens_per_call'], remaining_child - step_est)
-                        if step_max_tokens < 1:
-                            raise PermissionError(
-                                'delegation-insufficient-budget' if step_idx == 1 else 'delegation-budget-exhausted'
+                try:
+                    child.start(
+                        max_uses=max_steps,
+                        tenant=tenant,
+                        principal=principal,
+                        session=sid,
+                        version=session['version'],
+                        work_order=work_order,
+                        grant=session['grant_id'],
+                        turn=turn,
+                        call=call,
+                        model=model,
+                        offering=route.primary.offering_id,
+                        provider=route.primary.provider_record['provider_id'],
+                        mode=mode,
+                        prompt_digest=prompt_digest_val,
+                        token_limit=limit,
+                    )
+                    with runtime._pin_route_for_runner(runner, dispatcher.child_route):
+                        for step_idx in range(1, max_steps + 1):
+                            if step_idx > 1:
+                                child.validate()
+                            remaining_child = limit - total_tokens_used
+                            if remaining_child < 1:
+                                raise PermissionError('delegation-budget-exhausted')
+                            # Force final step to produce a final tool-less response.
+                            step_tools = subagent_tool_defs if (is_tool_mode and step_idx < max_steps) else ()
+                            step_est = _estimate_prompt_tokens(
+                                LlmCompletionRequest(model=model, messages=tuple(messages), tools=step_tools)
                             )
-                        step_run_id = child.proposal.child if step_idx == 1 else f'{child.proposal.child}-s{step_idx}'
-                        request = LlmCompletionRequest(
-                            model=model,
-                            messages=tuple(messages),
-                            max_tokens=step_max_tokens,
-                            tools=step_tools,
-                        )
-                        child.dispatched = False
-                        step_settled = False
-                        last_step_result = None
-                        for event in runner.stream_turn(
-                            **auth,
-                            grant_id=session['grant_id'],
-                            work_order_id=work_order,
-                            request=request,
-                            cancel_event=cancel,
-                            parent_run_id=parent_run,
-                            run_id=step_run_id,
-                            output_window=remaining_child,
-                            delegation=child,
-                        ):
-                            if event.event_type == 'turn_end':
-                                last_step_result = event.payload['turn_result']
-                                step_settled = True
-                            elif event.event_type in ('error', 'cancelled'):
-                                raise PermissionError('delegation-interrupted')
+                            cap_out = 768 if not is_tool_mode else 1024
+                            step_max_tokens = min(cap_out, grant['max_tokens_per_call'], remaining_child - step_est)
+                            if step_max_tokens < 1:
+                                raise PermissionError(
+                                    'delegation-insufficient-budget' if step_idx == 1 else 'delegation-budget-exhausted'
+                                )
+                            step_run_id = child.proposal.child if step_idx == 1 else f'{child.proposal.child}-s{step_idx}'
+                            request = LlmCompletionRequest(
+                                model=model,
+                                messages=tuple(messages),
+                                max_tokens=step_max_tokens,
+                                tools=step_tools,
+                            )
+                            child.dispatched = False
+                            step_settled = False
+                            last_step_result = None
+                            for event in runner.stream_turn(
+                                **auth,
+                                grant_id=session['grant_id'],
+                                work_order_id=work_order,
+                                request=request,
+                                cancel_event=cancel,
+                                parent_run_id=parent_run,
+                                run_id=step_run_id,
+                                output_window=remaining_child,
+                                delegation=child,
+                            ):
+                                if event.event_type == 'turn_end':
+                                    last_step_result = event.payload['turn_result']
+                                    step_settled = True
+                                elif event.event_type in ('error', 'cancelled'):
+                                    raise PermissionError('delegation-interrupted')
 
-                        child.validate()
-                        if not last_step_result or last_step_result['response']['model'] != model:
-                            raise ValueError('delegation-invalid-result')
-                        step_usage = last_step_result['response']['usage']
-                        step_total = int(step_usage['total_tokens'])
-                        total_prompt_tokens += int(step_usage['prompt_tokens'])
-                        total_completion_tokens += int(step_usage['completion_tokens'])
-                        total_tokens_used += step_total
-                        steps_used = step_idx
-                        if total_tokens_used > limit:
-                            raise ValueError('delegation-invalid-result')
-                        usage_receipts.append(str(last_step_result['usage_entry_digest']))
-
-                        resp_obj = last_step_result['response']
-                        finish_r = resp_obj['finish_reason']
-                        raw_tcs = resp_obj.get('tool_calls') or ()
-
-                        if not is_tool_mode:
-                            if finish_r != 'stop' or raw_tcs:
+                            child.validate()
+                            if not last_step_result or last_step_result['response']['model'] != model:
                                 raise ValueError('delegation-invalid-result')
-                            final_review_text = str(resp_obj.get('content') or '')
-                            break
+                            step_usage = last_step_result['response']['usage']
+                            step_total = int(step_usage['total_tokens'])
+                            total_prompt_tokens += int(step_usage['prompt_tokens'])
+                            total_completion_tokens += int(step_usage['completion_tokens'])
+                            total_tokens_used += step_total
+                            steps_used = step_idx
+                            if total_tokens_used > limit:
+                                raise ValueError('delegation-invalid-result')
+                            usage_receipts.append(str(last_step_result['usage_entry_digest']))
 
-                        if finish_r == 'stop' and not raw_tcs:
-                            final_review_text = str(resp_obj.get('content') or '')[:MAX_SUBAGENT_REVIEW_CHARS]
-                            break
+                            resp_obj = last_step_result['response']
+                            finish_r = resp_obj['finish_reason']
+                            raw_tcs = resp_obj.get('tool_calls') or ()
 
-                        if finish_r != 'tool_calls' or not raw_tcs or step_idx >= max_steps:
-                            raise ValueError('delegation-invalid-result')
-                        if len(raw_tcs) > MAX_SUBAGENT_TOOL_CALLS_PER_STEP:
-                            raise ValueError('delegation-too-many-tool-calls')
+                            if not is_tool_mode:
+                                if finish_r != 'stop' or raw_tcs:
+                                    raise ValueError('delegation-invalid-result')
+                                final_review_text = str(resp_obj.get('content') or '')
+                                break
 
-                        from .adapters.llm_provider_boundary import LlmToolCall
+                            if finish_r == 'stop' and not raw_tcs:
+                                final_review_text = str(resp_obj.get('content') or '')[:MAX_SUBAGENT_REVIEW_CHARS]
+                                break
 
-                        parsed_child_tcs: List[Tuple[LlmToolCall, Dict[str, Any]]] = []
-                        for raw_tc in raw_tcs:
-                            tc_obj = (
-                                raw_tc
-                                if isinstance(raw_tc, LlmToolCall)
-                                else LlmToolCall(
-                                    call_id=str(raw_tc.get('call_id') or ''),
-                                    name=str(raw_tc.get('name') or ''),
-                                    arguments_json=str(raw_tc.get('arguments_json') or '{}'),
+                            if finish_r != 'tool_calls' or not raw_tcs or step_idx >= max_steps:
+                                raise ValueError('delegation-invalid-result')
+                            if len(raw_tcs) > MAX_SUBAGENT_TOOL_CALLS_PER_STEP:
+                                raise ValueError('delegation-too-many-tool-calls')
+
+                            from .adapters.llm_provider_boundary import LlmToolCall
+
+                            parsed_child_tcs: List[Tuple[LlmToolCall, Dict[str, Any]]] = []
+                            for raw_tc in raw_tcs:
+                                tc_obj = (
+                                    raw_tc
+                                    if isinstance(raw_tc, LlmToolCall)
+                                    else LlmToolCall(
+                                        call_id=str(raw_tc.get('call_id') or ''),
+                                        name=str(raw_tc.get('name') or ''),
+                                        arguments_json=str(raw_tc.get('arguments_json') or '{}'),
+                                    )
+                                )
+                                if tc_obj.name not in subagent_allowed_names or tc_obj.name not in SUBAGENT_READONLY_TOOLS:
+                                    raise PermissionError(f'delegation-tool-not-permitted:{tc_obj.name}')
+                                parsed_args = strict_parse_json_object(tc_obj.arguments_json)
+                                # Disallow heavy render_check inside read-only subagent turns.
+                                if tc_obj.name == 'sandbox_verify_artifact' and bool(parsed_args.get('render_check')):
+                                    raise PermissionError('delegation-tool-not-permitted:render_check')
+                                parsed_child_tcs.append((tc_obj, parsed_args))
+
+                            messages.append(
+                                LlmMessage(
+                                    role='assistant',
+                                    content=str(resp_obj.get('content') or ''),
+                                    tool_calls=tuple(tc for tc, _ in parsed_child_tcs),
                                 )
                             )
-                            if tc_obj.name not in subagent_allowed_names or tc_obj.name not in SUBAGENT_READONLY_TOOLS:
-                                raise PermissionError(f'delegation-tool-not-permitted:{tc_obj.name}')
-                            parsed_args = strict_parse_json_object(tc_obj.arguments_json)
-                            # Disallow heavy render_check inside read-only subagent turns.
-                            if tc_obj.name == 'sandbox_verify_artifact' and bool(parsed_args.get('render_check')):
-                                raise PermissionError('delegation-tool-not-permitted:render_check')
-                            parsed_child_tcs.append((tc_obj, parsed_args))
-
-                        messages.append(
-                            LlmMessage(
-                                role='assistant',
-                                content=str(resp_obj.get('content') or ''),
-                                tool_calls=tuple(tc for tc, _ in parsed_child_tcs),
-                            )
-                        )
-                        for tc_obj, parsed_args in parsed_child_tcs:
-                            child.validate()
-                            assert callable(readonly_executor)
-                            t_res = readonly_executor(tc_obj.name, parsed_args)
-                            if not isinstance(t_res, dict):
-                                raise ValueError(f'delegation-invalid-tool-result:{tc_obj.name}')
-                            t_json = json.dumps(
-                                t_res,
-                                sort_keys=True,
-                                separators=(',', ':'),
-                                ensure_ascii=False,
-                                allow_nan=False,
-                            )
-                            projected = project_tool_result_for_model(
-                                t_json,
-                                max_chars=MAX_SUBAGENT_TOOL_RESULT_CHARS,
-                            )
-                            tools_invoked.append({
-                                'step': step_idx,
-                                'call_id': tc_obj.call_id,
-                                'tool_name': tc_obj.name,
-                                'ok': bool(t_res.get('ok', True)),
-                            })
-                            messages.append(LlmMessage(role='tool', content=projected, tool_call_id=tc_obj.call_id))
-                    else:
-                        raise ValueError('delegation-invalid-result')
-            except BaseException:
-                if child.active:
-                    is_settled_or_not_dispatched = step_settled or not child.dispatched
-                    child.settle('failed' if is_settled_or_not_dispatched else 'unresolved')
-                raise
-            try:
-                child.settle('succeeded')
-            except ValueError as exc:
-                if str(exc) in ('execution-stale-head', 'execution-cancelled-cannot-succeed'):
-                    child.settle('failed')
-                raise
+                            for tc_obj, parsed_args in parsed_child_tcs:
+                                child.validate()
+                                assert callable(readonly_executor)
+                                tools_attempted += 1
+                                t_res = _invoke_subagent_readonly_tool(readonly_executor, tc_obj.name, parsed_args)
+                                if not isinstance(t_res, dict):
+                                    raise ValueError(f'delegation-invalid-tool-result:{tc_obj.name}')
+                                t_json = json.dumps(
+                                    t_res,
+                                    sort_keys=True,
+                                    separators=(',', ':'),
+                                    ensure_ascii=False,
+                                    allow_nan=False,
+                                )
+                                projected = project_tool_result_for_model(
+                                    t_json,
+                                    max_chars=MAX_SUBAGENT_TOOL_RESULT_CHARS,
+                                )
+                                tools_invoked.append({
+                                    'step': step_idx,
+                                    'call_id': tc_obj.call_id,
+                                    'tool_name': tc_obj.name,
+                                    'ok': bool(t_res.get('ok', True)),
+                                })
+                                messages.append(LlmMessage(role='tool', content=projected, tool_call_id=tc_obj.call_id))
+                        else:
+                            raise ValueError('delegation-invalid-result')
+                except BaseException:
+                    if child.active:
+                        is_settled_or_not_dispatched = step_settled or not child.dispatched
+                        child.settle('failed' if is_settled_or_not_dispatched else 'unresolved')
+                    raise
+                try:
+                    child.settle('succeeded')
+                except ValueError as exc:
+                    if str(exc) in ('execution-stale-head', 'execution-cancelled-cannot-succeed'):
+                        child.settle('failed')
+                    raise
+            finally:
+                try:
+                    del_attrs['veronica.delegation.steps_used'] = int(steps_used)
+                    del_attrs['veronica.delegation.tools_attempted_count'] = int(tools_attempted)
+                    del_attrs['veronica.delegation.tools_completed_count'] = int(len(tools_invoked))
+                    del_attrs['veronica.delegation.total_tokens'] = int(total_tokens_used)
+                except Exception:
+                    pass
 
             if not is_tool_mode:
                 assert last_step_result is not None

@@ -18,6 +18,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
 import logging
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -125,6 +126,7 @@ from veronica.memory_store import (
     PostgresMemoryStore,
     SqliteMemoryStore,
     build_untrusted_memory_context,
+    build_untrusted_memory_context_with_count,
 )
 from veronica.run_execution_log import (
     PostgresRunExecutionLogStore,
@@ -4348,19 +4350,19 @@ class MultiTenantPlatformRuntime(
                 'memory_erasure_failures': tenant_failures,
             }
 
-    def _resolve_long_term_memory_context(
+    def _resolve_long_term_memory_context_with_count(
         self,
         tenant_id: str,
         principal_id: str,
         session_id: str,
         *,
         query_hint: str = '',
-    ) -> Tuple[str, str]:
-        """Return `(static_system_rule, untrusted_memory_block)` for the caller's isolated scope."""
+    ) -> Tuple[str, str, int]:
+        """Return `(static_system_rule, untrusted_memory_block, retained_count)` for the caller's isolated scope."""
         try:
             store = self._get_memory_store()
         except Exception:
-            return '', ''
+            return '', '', 0
         proj_id = self._resolve_active_project_id_for_session(tenant_id, principal_id, session_id)
         if proj_id and not self._enforce_project_memory_erasure_gate(tenant_id, proj_id, raise_on_block=False):
             proj_id = None
@@ -4388,11 +4390,28 @@ class MultiTenantPlatformRuntime(
                     limit=12,
                 )
         except Exception:
-            return '', ''
-        block = build_untrusted_memory_context(matched)
-        if not block:
-            return '', ''
-        return STATIC_LONG_TERM_MEMORY_SYSTEM_RULE, block
+            return '', '', 0
+        block, retained_count = build_untrusted_memory_context_with_count(matched)
+        if not block or retained_count <= 0:
+            return '', '', 0
+        return STATIC_LONG_TERM_MEMORY_SYSTEM_RULE, block, retained_count
+
+    def _resolve_long_term_memory_context(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        query_hint: str = '',
+    ) -> Tuple[str, str]:
+        """Return `(static_system_rule, untrusted_memory_block)` for the caller's isolated scope."""
+        sys_rule, block, _count = self._resolve_long_term_memory_context_with_count(
+            tenant_id,
+            principal_id,
+            session_id,
+            query_hint=query_hint,
+        )
+        return sys_rule, block
 
     def register_external_mcp_server(
         self,
@@ -5411,9 +5430,12 @@ class MultiTenantPlatformRuntime(
         target_tenant_id: str,
         session_id: str,
         payload: dict,
+        *,
+        telemetry_meta_out: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Tuple[LlmToolDefinition, ...], Optional[List[str]], Optional[Any]]:
         tool_defs: List[LlmToolDefinition] = []
         seen_names: set[str] = set()
+        module_tool_names: set[str] = set()
         reserved_builtin_names = {
             'present_files',
             'activate_skill',
@@ -5468,6 +5490,7 @@ class MultiTenantPlatformRuntime(
                     continue
                 if td.name not in seen_names:
                     seen_names.add(td.name)
+                    module_tool_names.add(td.name)
                     tool_defs.append(td)
 
         enable_sandbox = payload.get('enable_sandbox_tools', False)
@@ -5750,16 +5773,20 @@ class MultiTenantPlatformRuntime(
             allowed_mcp_servers = [s.strip() for s in allowed_mcp_servers_raw]
 
         deferred_entries: List[DeferredToolEntry] = list(deferred_builtin_entries)
+        mcp_discovered_count = 0
+        mcp_errors_count = 0
         if enable_external_mcp:
-            mcp_tools, _mcp_errs = self._mcp_client_registry.discover_tools(
+            mcp_tools, mcp_errs = self._mcp_client_registry.discover_tools(
                 t_tenant_for_policy,
                 allowed_server_ids=allowed_mcp_servers,
             )
+            mcp_errors_count = len(mcp_errs) if isinstance(mcp_errs, (list, tuple, dict)) else 0
             for dt in mcp_tools:
                 if dt.qualified_name in reserved_builtin_names or dt.qualified_name in seen_names:
                     continue
                 if explicit_allow_set is not None and dt.qualified_name not in explicit_allow_set:
                     continue
+                mcp_discovered_count += 1
                 deferred_entries.append(
                     DeferredToolEntry(
                         definition=dt.to_tool_definition(),
@@ -5984,6 +6011,15 @@ class MultiTenantPlatformRuntime(
             builtin('web_fetch', ['url'], 'Read a public HTTP(S) document via controlled egress.' + note)
             if research[1].search is not None:
                 builtin('web_search', ['query'], 'Search the public web for research.' + note)
+
+        if isinstance(telemetry_meta_out, dict):
+            telemetry_meta_out.update({
+                'deferred_tools_count': len(deferred_entries),
+                'external_mcp_enabled': bool(enable_external_mcp),
+                'external_mcp_tools_count': int(mcp_discovered_count),
+                'external_mcp_errors_count': int(mcp_errors_count),
+                'memory_enabled': bool(enable_memory),
+            })
 
         if not tool_defs:
             return (), allowed_tools, None
@@ -6492,6 +6528,8 @@ class MultiTenantPlatformRuntime(
                     raise PermissionError(f'delegation-tool-not-permitted:{t_name}')
                 return dispatcher(t_name, t_args)
 
+            _subagent_ro_exec.classify_tool_source = getattr(dispatcher, 'classify_tool_source', None)
+
             with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                 session = runner.get_session(caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id, session_id=sid)
@@ -6737,6 +6775,21 @@ class MultiTenantPlatformRuntime(
                                 bucket.append(spath)
             return {'outputs': out_paths, 'workspace': ws_paths}
 
+        def _classify_tool_source(t_name: str) -> Tuple[str, str, str]:
+            if deferred_catalog is not None:
+                entry = deferred_catalog.get_entry(t_name)
+                if entry is not None and entry.server_id:
+                    return 'external_mcp', str(entry.server_id), str(entry.remote_name)
+            if t_name in module_tool_names:
+                return 'module', '', ''
+            if t_name in reserved_builtin_names:
+                return 'builtin', '', ''
+            parsed_mcp = parse_qualified_mcp_tool_name(t_name)
+            if parsed_mcp is not None:
+                return 'external_mcp', parsed_mcp[0], parsed_mcp[1]
+            return 'module', '', ''
+
+        dispatcher.classify_tool_source = _classify_tool_source
         dispatcher.sandbox_enabled = eff_sandbox_enabled
         dispatcher.planner_enabled = enable_planner
         if eff_sandbox_enabled:
@@ -6749,6 +6802,62 @@ class MultiTenantPlatformRuntime(
             dispatcher.active_deferred_tools = deferred_catalog.active_definitions
             dispatcher.is_readonly_deferred_tool = deferred_catalog.is_read_only
         return tuple(tool_defs), allowed_tools, dispatcher
+
+    @staticmethod
+    def _extract_main_loop_cache_telemetry(summary: Any) -> Dict[str, Any]:
+        """Extract atomic main-loop prompt cache trio ONLY when `prompt_tokens > 0`."""
+        if not isinstance(summary, Mapping):
+            return {}
+        pt = summary.get('prompt_tokens')
+        cpt = summary.get('cached_prompt_tokens')
+        ratio = summary.get('cache_hit_ratio')
+        if type(pt) is not int or pt <= 0:
+            return {}
+        if type(cpt) is not int or cpt < 0:
+            return {}
+        eff_cpt = min(cpt, pt)
+        if type(ratio) in (int, float) and math.isfinite(float(ratio)):
+            eff_ratio = max(0.0, min(1.0, float(ratio)))
+        else:
+            eff_ratio = round(eff_cpt / pt, 4)
+        return {
+            'veronica.harvest.main_loop_prompt_tokens': pt,
+            'veronica.harvest.cached_prompt_tokens': eff_cpt,
+            'veronica.harvest.cache_hit_ratio': eff_ratio,
+        }
+
+    @staticmethod
+    def _record_final_completion_gate_telemetry(pipeline: Any, handle: Any, gate: Any) -> None:
+        """Record final closed-domain `veronica.completion.gate` event when final gate did not pass."""
+        try:
+            if pipeline is None or not getattr(pipeline, 'enabled', False) or handle is None or not getattr(handle, 'sampled', False):
+                return
+            if not isinstance(gate, Mapping):
+                return
+            passed = gate.get('passed')
+            raw_reasons = gate.get('unmet_reasons')
+            reasons_tuple = tuple(raw_reasons[:16]) if isinstance(raw_reasons, (list, tuple)) else ()
+            if passed is True and not reasons_tuple:
+                return
+            now_ns = handle.now_unix_nano()
+            attrs: Dict[str, Any] = {'veronica.completion_gate.phase': 'final'}
+            if reasons_tuple:
+                attrs['veronica.completion_gate.unmet_reasons'] = reasons_tuple
+            pipeline.record_span(
+                handle,
+                name='veronica.completion.gate',
+                stage='completion.gate',
+                observation_type='event',
+                start_time_unix_nano=now_ns,
+                end_time_unix_nano=now_ns,
+                status_code='error' if passed is False else 'ok',
+                level='WARNING',
+                anomaly_code='COMPLETION_GATE_FAILED',
+                anchor_key='completion.gate',
+                attrs=attrs,
+            )
+        except Exception:
+            pass
 
     def execute_agent_session_turn(
         self,
@@ -6781,8 +6890,14 @@ class MultiTenantPlatformRuntime(
         effective_user_message, skill_invocation_meta = self._resolve_session_turn_message_and_skill(
             target_tenant_id, caller_principal_id, session_id, payload
         )
+        sync_tool_tel_meta: Dict[str, Any] = {}
         tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            payload,
+            telemetry_meta_out=sync_tool_tel_meta,
         )
 
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
@@ -6877,7 +6992,7 @@ class MultiTenantPlatformRuntime(
                             def_hint = def_cat.summary_hint()
                             if def_hint:
                                 runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + def_hint).strip() if runtime_turn_ctx else def_hint
-                        mem_sys_rule, mem_user_block = self._resolve_long_term_memory_context(
+                        mem_sys_rule, mem_user_block, sync_mem_injected_count = self._resolve_long_term_memory_context_with_count(
                             target_tenant_id,
                             caller_principal_id,
                             session_id,
@@ -6941,8 +7056,15 @@ class MultiTenantPlatformRuntime(
                                         attrs={
                                             'gen_ai.request.model': str(resolved_model or ''),
                                             'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                            'veronica.capability.deferred_tools_count': int(sync_tool_tel_meta.get('deferred_tools_count', 0)),
                                             'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
                                             'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                            'veronica.capability.external_mcp_enabled': bool(sync_tool_tel_meta.get('external_mcp_enabled', False)),
+                                            'veronica.capability.external_mcp_tools_count': int(sync_tool_tel_meta.get('external_mcp_tools_count', 0)),
+                                            'veronica.capability.external_mcp_errors_count': int(sync_tool_tel_meta.get('external_mcp_errors_count', 0)),
+                                            'veronica.capability.memory_enabled': bool(sync_tool_tel_meta.get('memory_enabled', False)),
+                                            'veronica.memory.injected_count': int(sync_mem_injected_count),
+                                            'veronica.recovery.receipt_injected': bool(rec_user_receipt),
                                             'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
                                         },
                                     )
@@ -6983,7 +7105,9 @@ class MultiTenantPlatformRuntime(
                             sync_trace_attrs = {
                                 'veronica.harvest.task_outcome': res_outcome_tel,
                                 'veronica.harvest.total_tokens': self._extract_result_total_tokens(res),
+                                **self._extract_main_loop_cache_telemetry(res.get('token_usage_summary')),
                             }
+                            self._record_final_completion_gate_telemetry(sync_tel, sync_th, res.get('completion_gate'))
                             sync_trace_status, sync_trace_level = self._classify_telemetry_outcome(res_outcome_tel)
                             if sync_trace_status != 'ok':
                                 sync_trace_msg = str(res.get('error') or res_outcome_tel)
@@ -7201,8 +7325,14 @@ class MultiTenantPlatformRuntime(
         effective_user_message, _skill_invocation_meta = self._resolve_session_turn_message_and_skill(
             target_tenant_id, caller_principal_id, session_id, payload
         )
+        stream_tool_tel_meta: Dict[str, Any] = {}
         tool_defs, allowed_tools, tool_executor = self._resolve_session_tools_and_executor(
-            caller_tenant_id, caller_principal_id, target_tenant_id, session_id, payload
+            caller_tenant_id,
+            caller_principal_id,
+            target_tenant_id,
+            session_id,
+            payload,
+            telemetry_meta_out=stream_tool_tel_meta,
         )
 
         from veronica.telemetry.context import IsolatedStreamIterator
@@ -7360,7 +7490,7 @@ class MultiTenantPlatformRuntime(
                         def_hint_s = def_cat_s.summary_hint()
                         if def_hint_s:
                             runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + def_hint_s).strip() if runtime_turn_ctx else def_hint_s
-                    mem_sys_rule_s, mem_user_block_s = self._resolve_long_term_memory_context(
+                    mem_sys_rule_s, mem_user_block_s, stream_mem_injected_count = self._resolve_long_term_memory_context_with_count(
                         target_tenant_id,
                         caller_principal_id,
                         session_id,
@@ -7404,8 +7534,15 @@ class MultiTenantPlatformRuntime(
                                 attrs={
                                     'gen_ai.request.model': str(resolved_model or ''),
                                     'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                    'veronica.capability.deferred_tools_count': int(stream_tool_tel_meta.get('deferred_tools_count', 0)),
                                     'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
                                     'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                    'veronica.capability.external_mcp_enabled': bool(stream_tool_tel_meta.get('external_mcp_enabled', False)),
+                                    'veronica.capability.external_mcp_tools_count': int(stream_tool_tel_meta.get('external_mcp_tools_count', 0)),
+                                    'veronica.capability.external_mcp_errors_count': int(stream_tool_tel_meta.get('external_mcp_errors_count', 0)),
+                                    'veronica.capability.memory_enabled': bool(stream_tool_tel_meta.get('memory_enabled', False)),
+                                    'veronica.memory.injected_count': int(stream_mem_injected_count),
+                                    'veronica.recovery.receipt_injected': bool(rec_user_receipt),
                                     'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
                                 },
                             )
@@ -7492,6 +7629,16 @@ class MultiTenantPlatformRuntime(
                                     route_outcome['error_code'] = outcome[:160]
                                 stream_trace_summary['task_outcome'] = stream_final_status
                                 stream_trace_summary['total_tokens'] = stream_final_tokens
+                                stream_trace_summary['token_usage_summary'] = (
+                                    ev.payload.get('token_usage_summary')
+                                    if isinstance(ev.payload, Mapping)
+                                    else None
+                                )
+                                stream_trace_summary['completion_gate'] = (
+                                    ev.payload.get('completion_gate')
+                                    if isinstance(ev.payload, Mapping)
+                                    else None
+                                )
                                 stream_trace_summary['terminal_sent'] = True
                             elif ev.event_type == 'cancelled':
                                 outcome = 'cancelled'
@@ -7592,6 +7739,11 @@ class MultiTenantPlatformRuntime(
                     status_code = 'error'
                     lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
                     msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else t_out)
+                self._record_final_completion_gate_telemetry(
+                    stream_tel,
+                    stream_th,
+                    stream_trace_summary.get('completion_gate'),
+                )
                 stream_tel.finish_run(
                     stream_th,
                     status_code=status_code,
@@ -7600,6 +7752,7 @@ class MultiTenantPlatformRuntime(
                     attrs={
                         'veronica.harvest.task_outcome': t_out,
                         'veronica.harvest.total_tokens': int(stream_trace_summary.get('total_tokens') or 0),
+                        **self._extract_main_loop_cache_telemetry(stream_trace_summary.get('token_usage_summary')),
                     },
                 )
             except Exception:

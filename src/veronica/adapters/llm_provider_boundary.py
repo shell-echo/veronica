@@ -1515,7 +1515,7 @@ def _validate_structured_json_object(content: str, *, role: str) -> None:
 
 def _normalize_provider_kind_for_telemetry(kind: str) -> str:
     k = str(kind or '').strip().lower()
-    if k in ('openai_compat', 'anthropic', 'deterministic_stub'):
+    if k in ('openai_compat', 'anthropic', 'gemini', 'deterministic_stub'):
         return k
     if k == 'stub':
         return 'deterministic_stub'
@@ -1556,6 +1556,7 @@ def _record_llm_generation_span(
     level: str,
     status_message: str,
     anomaly_code: str,
+    cached_prompt_tokens: Optional[int] = None,
 ) -> None:
     try:
         if pipeline is None or not getattr(pipeline, 'enabled', False) or handle is None or not getattr(handle, 'sampled', False):
@@ -1583,7 +1584,12 @@ def _record_llm_generation_span(
             attrs['veronica.finish_reason'] = finish_reason
             attrs['gen_ai.response.finish_reasons'] = (finish_reason,)
         if input_tokens is not None:
-            attrs['gen_ai.usage.input_tokens'] = int(input_tokens)
+            in_i = int(input_tokens)
+            attrs['gen_ai.usage.input_tokens'] = in_i
+            if cached_prompt_tokens is not None and type(cached_prompt_tokens) is int and cached_prompt_tokens > 0:
+                eff_cached = min(cached_prompt_tokens, max(0, in_i))
+                if eff_cached > 0:
+                    attrs['gen_ai.usage.cache_read.input_tokens'] = eff_cached
         if output_tokens is not None:
             attrs['gen_ai.usage.output_tokens'] = int(output_tokens)
         if total_tokens is not None:
@@ -1838,6 +1844,7 @@ class RoutingLlmProviderAdapter:
                     input_tokens=resp_unpinned.usage.prompt_tokens,
                     output_tokens=resp_unpinned.usage.completion_tokens,
                     total_tokens=resp_unpinned.usage.total_tokens,
+                    cached_prompt_tokens=resp_unpinned.usage.cached_prompt_tokens,
                     tool_calls_count=len(resp_unpinned.tool_calls),
                     status_code='ok', level='DEFAULT', status_message='', anomaly_code='',
                 )
@@ -1992,7 +1999,8 @@ class RoutingLlmProviderAdapter:
                 failover_used=selected_failover, skipped_open=skipped_open,
                 latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
                 input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
-                total_tokens=resp.usage.total_tokens, tool_calls_count=len(resp.tool_calls),
+                total_tokens=resp.usage.total_tokens, cached_prompt_tokens=resp.usage.cached_prompt_tokens,
+                tool_calls_count=len(resp.tool_calls),
                 status_code='error', level='ERROR', status_message='structured_output_invalid',
                 anomaly_code='STRUCTURED_OUTPUT_VALIDATION_FAILED',
             )
@@ -2004,7 +2012,8 @@ class RoutingLlmProviderAdapter:
             failover_used=selected_failover, skipped_open=skipped_open,
             latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
             input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
-            total_tokens=resp.usage.total_tokens, tool_calls_count=len(resp.tool_calls),
+            total_tokens=resp.usage.total_tokens, cached_prompt_tokens=resp.usage.cached_prompt_tokens,
+            tool_calls_count=len(resp.tool_calls),
             status_code='ok',
             level='WARNING' if selected_failover else 'DEFAULT',
             status_message='',
@@ -2092,6 +2101,7 @@ class RoutingLlmProviderAdapter:
                     input_tokens=(u.prompt_tokens if u else None),
                     output_tokens=(u.completion_tokens if u else None),
                     total_tokens=(u.total_tokens if u else None),
+                    cached_prompt_tokens=(u.cached_prompt_tokens if u else None),
                     tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
                     status_code=('error' if cancelled_u or comp_ev is None else 'ok'),
                     level=('WARNING' if cancelled_u or comp_ev is None else 'DEFAULT'),
@@ -2105,13 +2115,24 @@ class RoutingLlmProviderAdapter:
                     self._circuit_breaker.record_failure(pid, str(exc))
                 elif self._circuit_breaker is not None and pid:
                     self._circuit_breaker.release_probe(pid)
+                u_err = (
+                    (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
+                    if yielded_unpinned
+                    else None
+                )
                 _record_llm_generation_span(
-                    tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                    tp, th, start_ns=s_ns, req_model=request.model,
+                    resp_model=(comp_ev.model if comp_ev and comp_ev.model else request.model),
                     req_max_tokens=request.max_tokens, provider_id=pid, provider_kind=pkind,
                     offering_id='', wire_protocol=compat.wire_protocol,
                     failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=ttfe_ms,
-                    finish_reason='error', input_tokens=None, output_tokens=None, total_tokens=None,
-                    tool_calls_count=0, status_code='error', level='ERROR',
+                    finish_reason='error',
+                    input_tokens=(u_err.prompt_tokens if u_err else None),
+                    output_tokens=(u_err.completion_tokens if u_err else None),
+                    total_tokens=(u_err.total_tokens if u_err else None),
+                    cached_prompt_tokens=(u_err.cached_prompt_tokens if u_err else None),
+                    tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
+                    status_code='error', level='ERROR',
                     status_message=str(exc), anomaly_code='PROVIDER_ERROR',
                 )
                 span_emitted = True
@@ -2121,13 +2142,24 @@ class RoutingLlmProviderAdapter:
                     self._circuit_breaker.release_probe(pid)
                 if not span_emitted:
                     lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    u_abort = (
+                        (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
+                        if yielded_unpinned
+                        else None
+                    )
                     _record_llm_generation_span(
-                        tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
+                        tp, th, start_ns=s_ns, req_model=request.model,
+                        resp_model=(comp_ev.model if comp_ev and comp_ev.model else request.model),
                         req_max_tokens=request.max_tokens, provider_id=pid, provider_kind=pkind,
                         offering_id='', wire_protocol=compat.wire_protocol,
                         failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=ttfe_ms,
-                        finish_reason='cancelled', input_tokens=None, output_tokens=None, total_tokens=None,
-                        tool_calls_count=0, status_code='error', level='WARNING',
+                        finish_reason='cancelled',
+                        input_tokens=(u_abort.prompt_tokens if u_abort else None),
+                        output_tokens=(u_abort.completion_tokens if u_abort else None),
+                        total_tokens=(u_abort.total_tokens if u_abort else None),
+                        cached_prompt_tokens=(u_abort.cached_prompt_tokens if u_abort else None),
+                        tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
+                        status_code='error', level='WARNING',
                         status_message='cancelled', anomaly_code='STREAM_CLOSED_EARLY',
                     )
                 raise
@@ -2229,6 +2261,7 @@ class RoutingLlmProviderAdapter:
                                 input_tokens=(u.prompt_tokens if u else None),
                                 output_tokens=(u.completion_tokens if u else None),
                                 total_tokens=(u.total_tokens if u else None),
+                                cached_prompt_tokens=(u.cached_prompt_tokens if u else None),
                                 tool_calls_count=len(ev.tool_calls),
                                 status_code='error', level='ERROR',
                                 status_message='structured_output_invalid',
@@ -2280,6 +2313,7 @@ class RoutingLlmProviderAdapter:
                         input_tokens=(u.prompt_tokens if u else None),
                         output_tokens=(u.completion_tokens if u else None),
                         total_tokens=(u.total_tokens if u else None),
+                        cached_prompt_tokens=(u.cached_prompt_tokens if u else None),
                         tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
                         status_code=('error' if (cancelled or missing_comp) else 'ok'),
                         level=('WARNING' if (cancelled or missing_comp or failover_used) else 'DEFAULT'),
@@ -2308,13 +2342,23 @@ class RoutingLlmProviderAdapter:
                         failover_used=False,
                     )
                 if not span_emitted:
+                    u_err_p = (
+                        (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
+                        if yielded_any
+                        else None
+                    )
                     _record_llm_generation_span(
-                        tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                        tp, th, start_ns=s_ns, req_model=eff_req.model,
+                        resp_model=(comp_ev.model if comp_ev and comp_ev.model else target.model_id),
                         req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
                         offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                         failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                         latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='error',
-                        input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                        input_tokens=(u_err_p.prompt_tokens if u_err_p else None),
+                        output_tokens=(u_err_p.completion_tokens if u_err_p else None),
+                        total_tokens=(u_err_p.total_tokens if u_err_p else None),
+                        cached_prompt_tokens=(u_err_p.cached_prompt_tokens if u_err_p else None),
+                        tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
                         status_code='error', level='ERROR', status_message=str(exc),
                         anomaly_code='PROVIDER_ATTEMPT_FAILED',
                     )
@@ -2328,13 +2372,23 @@ class RoutingLlmProviderAdapter:
                     self._circuit_breaker.release_probe(pid)
                 if not span_emitted:
                     lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
+                    u_abort_p = (
+                        (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
+                        if yielded_any
+                        else None
+                    )
                     _record_llm_generation_span(
-                        tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
+                        tp, th, start_ns=s_ns, req_model=eff_req.model,
+                        resp_model=(comp_ev.model if comp_ev and comp_ev.model else target.model_id),
                         req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
                         offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                         failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                         latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='cancelled',
-                        input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
+                        input_tokens=(u_abort_p.prompt_tokens if u_abort_p else None),
+                        output_tokens=(u_abort_p.completion_tokens if u_abort_p else None),
+                        total_tokens=(u_abort_p.total_tokens if u_abort_p else None),
+                        cached_prompt_tokens=(u_abort_p.cached_prompt_tokens if u_abort_p else None),
+                        tool_calls_count=(len(comp_ev.tool_calls) if comp_ev else 0),
                         status_code='error', level='WARNING', status_message='cancelled',
                         anomaly_code='STREAM_CLOSED_EARLY',
                     )

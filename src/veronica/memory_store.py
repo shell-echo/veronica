@@ -184,12 +184,12 @@ def _pg_memory_lock_key(tenant_id: str, principal_id: str) -> int:
     return int(struct.unpack('>q', h[:8])[0])
 
 
-def build_untrusted_memory_context(
+def build_untrusted_memory_context_with_count(
     memories: Sequence[Mapping[str, Any]],
     *,
     max_chars: int = MAX_MEMORY_CONTEXT_CHARS,
-) -> str:
-    """Render retrieved long-term memories as strictly sanitized untrusted JSON."""
+) -> Tuple[str, int]:
+    """Render retrieved long-term memories as strictly sanitized untrusted JSON plus retained count."""
     items: List[Dict[str, Any]] = []
     for m in memories[:24]:
         if not isinstance(m, Mapping):
@@ -226,7 +226,7 @@ def build_untrusted_memory_context(
         items.append(entry)
 
     if not items:
-        return ''
+        return '', 0
 
     open_tag = '<untrusted_memory_context>\n'
     close_tag = '\n</untrusted_memory_context>'
@@ -238,8 +238,18 @@ def build_untrusted_memory_context(
         payload['truncated'] = True
         encoded = json.dumps(payload, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
     if not payload['memories']:
-        return ''
-    return open_tag + encoded + close_tag
+        return '', 0
+    return open_tag + encoded + close_tag, len(payload['memories'])
+
+
+def build_untrusted_memory_context(
+    memories: Sequence[Mapping[str, Any]],
+    *,
+    max_chars: int = MAX_MEMORY_CONTEXT_CHARS,
+) -> str:
+    """Render retrieved long-term memories as strictly sanitized untrusted JSON."""
+    block, _count = build_untrusted_memory_context_with_count(memories, max_chars=max_chars)
+    return block
 
 
 def _memory_matches_query(rec: Mapping[str, Any], query: str) -> int:

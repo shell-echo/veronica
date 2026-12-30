@@ -127,6 +127,9 @@ from veronica.agent_tool_loop import (
     _persist_skill_activation_summary,
     _read_bound_skills,
     _reconcile_plan_on_clean_completion,
+    _record_tool_pre_exec_failure_telemetry,
+    _record_tool_serialization_failure_telemetry,
+    _record_undeclared_tool_guard_telemetry,
     _redact_secret_patterns,
     _sanitize_tool_args_for_telemetry,
     _serialize_tool_result_strict,
@@ -1583,6 +1586,7 @@ class AgentStreamOrchestratorMixin:
                                 gate_ev.wait()
                                 if not gate_allowed[0]:
                                     return idx_k, None, None
+                                exec_entered = False
                                 try:
                                     # Worker-entry re-check before AND after grant/CAS checks
                                     if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
@@ -1596,17 +1600,26 @@ class AgentStreamOrchestratorMixin:
                                         raise ValueError('agent-session-cas-conflict')
                                     if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
                                         raise PermissionError('agent-turn-cancelled')
+                                    exec_entered = True
                                     res_k = measured(
                                         usage, _execute_tool, tool_executor, tc_k, args_k, turn_id_claims, exec_id_claims,
                                         parent_run=eff_run_id, cancel=ev_cancel,
                                         verify=lambda: slot_acquired and s_store.verify_session_turn_slot(
                                             session_id=sid, execution_id=session_exec_id, expected_version=expected_version
                                         ),
+                                        parallel_batch_size=len(call_batch),
                                     )
                                     if not isinstance(res_k, dict):
                                         raise ValueError(f'agent-tool-invalid-result:{tc_k.name}')
                                     return idx_k, res_k, None
                                 except BaseException as exc_k:
+                                    if not exec_entered:
+                                        _record_tool_pre_exec_failure_telemetry(
+                                            tc_k.name,
+                                            exc_k,
+                                            parallel_batch_size=len(call_batch),
+                                            executor=tool_executor,
+                                        )
                                     return idx_k, None, exc_k
 
                             # Track submitted futures with per-task permit gates so a partially failed
@@ -1651,6 +1664,7 @@ class AgentStreamOrchestratorMixin:
                                         r_json, r_dig = _serialize_tool_result_strict(res_k)
                                         serialized_stream_batch[idx_k] = (r_json, r_dig)
                                     except (TypeError, ValueError) as ser_err:
+                                        _record_tool_serialization_failure_telemetry(tc.name, res_k)
                                         stream_outcomes[idx_k] = (None, ser_err)
                                         if tc.call_id in unfinalized_stream_claims:
                                             unfinalized_stream_claims[tc.call_id] = (None, ser_err)
@@ -2015,6 +2029,7 @@ class AgentStreamOrchestratorMixin:
                                 elif ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
                                     pre_exec_err = 'agent-turn-cancelled'
                         if pre_exec_err is not None:
+                            _record_tool_pre_exec_failure_telemetry(tc.name, pre_exec_err, executor=tool_executor)
                             if has_claim:
                                 try:
                                     self._store.complete_tool_call_execution(
@@ -2039,6 +2054,7 @@ class AgentStreamOrchestratorMixin:
                             return
                         if tc.call_id in undeclared_calls:
                             # Fail-closed non-dispatch recovery: tool_executor is NEVER called for undeclared or delivery-locked tools.
+                            _record_undeclared_tool_guard_telemetry(tc.name)
                             tool_res = _build_undeclared_tool_error_result(
                                 tc.name,
                                 cur_permitted_names,
@@ -2057,7 +2073,12 @@ class AgentStreamOrchestratorMixin:
                                 if tc.name == 'update_plan' and isinstance(tool_res.get('_veronica_plan'), dict)
                                 else None
                             )
-                        res_json, res_digest = _serialize_tool_result_strict(tool_res)
+                        try:
+                            res_json, res_digest = _serialize_tool_result_strict(tool_res)
+                        except (TypeError, ValueError):
+                            if tc.call_id not in undeclared_calls:
+                                _record_tool_serialization_failure_telemetry(tc.name, tool_res)
+                            raise
                     except BaseException as exc:
                         is_gen_exit = isinstance(exc, GeneratorExit)
                         err_code = 'agent-stream-client-disconnected' if is_gen_exit else classify_run_error_code(exc)

@@ -136,15 +136,27 @@ class LangfuseV3Projection:
             in_tok = amap.get('gen_ai.usage.input_tokens')
             out_tok = amap.get('gen_ai.usage.output_tokens')
             tot_tok = amap.get('gen_ai.usage.total_tokens')
+            cache_read = amap.get('gen_ai.usage.cache_read.input_tokens')
+            has_in = isinstance(in_tok, int) and not isinstance(in_tok, bool) and in_tok >= 0
+            has_out = isinstance(out_tok, int) and not isinstance(out_tok, bool) and out_tok >= 0
+            has_tot = isinstance(tot_tok, int) and not isinstance(tot_tok, bool) and tot_tok >= 0
+            has_cache = isinstance(cache_read, int) and not isinstance(cache_read, bool) and cache_read > 0
             usage_obj: Dict[str, int] = {}
-            if isinstance(in_tok, int) and not isinstance(in_tok, bool):
-                usage_obj['input'] = in_tok
-            if isinstance(out_tok, int) and not isinstance(out_tok, bool):
+            if has_in:
+                eff_cache = min(cache_read, in_tok) if has_cache else 0
+                if eff_cache > 0:
+                    # Langfuse usage_details buckets are mutually exclusive; `input_cache_read` matches
+                    # OpenAI, Anthropic, Gemini, and DeepSeek cache-read pricing tiers in Langfuse v3/v4.
+                    usage_obj['input'] = in_tok - eff_cache
+                    usage_obj['input_cache_read'] = eff_cache
+                else:
+                    usage_obj['input'] = in_tok
+            if has_out:
                 usage_obj['output'] = out_tok
-            if isinstance(tot_tok, int) and not isinstance(tot_tok, bool):
+            if has_tot:
                 usage_obj['total'] = tot_tok
-            elif 'input' in usage_obj or 'output' in usage_obj:
-                usage_obj['total'] = usage_obj.get('input', 0) + usage_obj.get('output', 0)
+            elif has_in and has_out:
+                usage_obj['total'] = in_tok + out_tok
             if usage_obj:
                 extras['langfuse.observation.usage_details'] = json.dumps(
                     usage_obj, separators=(',', ':'), sort_keys=True

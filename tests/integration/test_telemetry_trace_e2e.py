@@ -207,17 +207,19 @@ def _make_otlp_pipeline(
 
 def _make_inmemory_pipeline(
     *,
+    profile: str = 'prod_zero_pii',
     known_safe_models: frozenset[str] = frozenset(('veronica-stub-v1', 'model-a', 'model-b', 'vision-m1')),
 ) -> tuple[TelemetryPipeline, InMemoryTelemetrySink]:
     mem = InMemoryTelemetrySink(destination_id='mem_e2e')
     auth = PrototypeDeploymentExportAuthorizer(
         allowed_destination_ids=('mem_e2e',),
         local_dev_prototype_opt_in=True,
+        allow_dev_whitebox=(profile == 'dev_whitebox'),
     )
     pipe = TelemetryPipeline(
         config=TelemetryConfig(
             enabled=True,
-            profile='prod_zero_pii',
+            profile=profile,
             known_safe_models=known_safe_models,
             known_safe_providers=frozenset(('stub', 'prov-a', 'prov-b', 'prov-primary', 'prov-fallback', 'prov-vision')),
             known_safe_offerings=frozenset(('off-a', 'off-b', 'off-primary', 'off-fallback', 'off-vision')),
@@ -1230,6 +1232,309 @@ class TestTelemetryTraceEndToEnd(unittest.TestCase):
                     self.assertIn('veronica_telemetry_dropped_auth_revoked_total 0', prom)
                 finally:
                     rt_bad.close()
+
+    def test_wave1_3_fail_open_fault_injection_dedup_verifier_and_streaming_cache(self) -> None:
+        """E2E tests for P1-3 fault injection, P2-12 dedup, verifier attrs, streaming cache, and ingress/harvest."""
+        from veronica.agent_tool_loop import (
+            _record_tool_pre_exec_failure_telemetry,
+            _record_tool_serialization_failure_telemetry,
+            _record_undeclared_tool_guard_telemetry,
+        )
+
+        # 1. P1-3: Telemetry attr extraction / scope enter / scope exit / simultaneous business+telemetry failures
+        pipe, mem = _make_inmemory_pipeline(profile='dev_whitebox')
+        h = pipe.start_run(run_id='fault-1', tenant_id='t1', surface='session_sync')
+        exec_calls: list[str] = []
+
+        class _ExplodingStr:
+            def __str__(self) -> str:
+                raise RuntimeError('str-exploded')
+
+        def _bad_str_exec(name: str, args: dict) -> dict:
+            exec_calls.append(name)
+            return {'ok': False, 'error': _ExplodingStr()}
+
+        _bad_str_exec.classify_tool_source = lambda _n: (_ for _ in ()).throw(RuntimeError('classify-exploded'))  # type: ignore[attr-defined]
+        tc = LlmToolCall('c-fault', 'sandbox_verify_artifact', '{}')
+        with bind_telemetry_context(pipe, h):
+            res_f = _execute_tool(_bad_str_exec, tc, {}, 'turn-1', 'exec-1', parallel_batch_size=3)
+        self.assertFalse(res_f['ok'])
+        self.assertEqual(exec_calls, ['sandbox_verify_artifact'])
+
+        # Simultaneous business exception + exploding span_scope enter/exit -> business exception preserved, single call
+        exec_calls.clear()
+
+        class _BrokenScopePipe:
+            enabled = True
+
+            def span_scope(self, *args, **kwargs):
+                raise RuntimeError('scope-enter-boom')
+
+        def _biz_raise_exec(name: str, args: dict) -> dict:
+            exec_calls.append(name)
+            raise ValueError('real-business-error')
+
+        with bind_telemetry_context(_BrokenScopePipe(), h):
+            with self.assertRaisesRegex(ValueError, 'real-business-error'):
+                _execute_tool(_biz_raise_exec, tc, {}, 'turn-2', 'exec-2')
+        self.assertEqual(exec_calls, ['sandbox_verify_artifact'])
+
+        # Post-execution str(tool_name) explosion MUST NOT overwrite a successful tool or subagent tool result!
+        from veronica.delegation import _invoke_subagent_readonly_tool
+
+        post_exec_calls: list[int] = []
+
+        class _PostExecExplodingName(str):
+            def __str__(self) -> str:
+                if post_exec_calls:
+                    raise RuntimeError('post-exec-str-exploded')
+                return super().__str__()
+
+        tc_boom_name = LlmToolCall('c-name-boom', _PostExecExplodingName('sandbox_grep'), '{}')
+
+        def _ok_once(name: str, args: dict) -> dict:
+            post_exec_calls.append(1)
+            return {'ok': True}
+
+        with bind_telemetry_context(pipe, h):
+            post_exec_calls.clear()
+            self.assertEqual(_execute_tool(_ok_once, tc_boom_name, {}, 'turn-3', 'exec-3'), {'ok': True})
+            self.assertEqual(len(post_exec_calls), 1)
+            post_exec_calls.clear()
+            self.assertEqual(_invoke_subagent_readonly_tool(_ok_once, tc_boom_name.name, {}), {'ok': True})
+            self.assertEqual(len(post_exec_calls), 1)
+
+        # 2. P2-12 mutual exclusion: {"ok": False, "v": NaN} -> 1 failure; {"ok": True, "v": NaN} -> 1 proj failure
+        mem.clear()
+        with bind_telemetry_context(pipe, h):
+            _execute_tool(lambda n, a: {'ok': False, 'v': float('nan')}, LlmToolCall('c1', 'sandbox_exec', '{}'), {}, 't', 'e')
+            _record_tool_serialization_failure_telemetry('sandbox_exec', {'ok': False, 'v': float('nan')})
+        err_spans_false = [s for s in mem.snapshot() if s.anomaly_code == 'TOOL_EXEC_FAILED']
+        self.assertEqual(len(err_spans_false), 1)
+        self.assertEqual(err_spans_false[0].name, 'veronica.tool.exec')
+
+        mem.clear()
+        with bind_telemetry_context(pipe, h):
+            _execute_tool(lambda n, a: {'ok': True, 'v': float('nan')}, LlmToolCall('c2', 'sandbox_exec', '{}'), {}, 't', 'e')
+            _record_tool_serialization_failure_telemetry('sandbox_exec', {'ok': True, 'v': float('nan')})
+        err_spans_true = [s for s in mem.snapshot() if s.anomaly_code == 'TOOL_EXEC_FAILED']
+        self.assertEqual(len(err_spans_true), 1)
+        self.assertEqual(err_spans_true[0].name, 'veronica.tool.projection')
+
+        # Non-dict return covered inside veronica.tool.exec; pre-exec & undeclared events
+        mem.clear()
+        with bind_telemetry_context(pipe, h):
+            _execute_tool(lambda n, a: 'not-a-dict', LlmToolCall('c3', 'sandbox_exec', '{}'), {}, 't', 'e')
+            _record_tool_pre_exec_failure_telemetry('sandbox_grep', PermissionError('agent-turn-cancelled'), parallel_batch_size=2)
+            _record_undeclared_tool_guard_telemetry('rogue_tool')
+        snaps_m = mem.snapshot()
+        self.assertEqual(len([s for s in snaps_m if s.name == 'veronica.tool.exec' and s.status_code == 'error']), 2)
+        guard_sp = next(s for s in snaps_m if s.name == 'veronica.loop.guard')
+        self.assertEqual(dict(guard_sp.attributes).get('veronica.guard.reason'), 'tool_not_declared')
+
+        # 3. Verifier statuses (`failed`, `skipped`, `unsupported`) + parallel_batch_size + MCP binding source
+        mem.clear()
+        ver_calls: list[dict] = []
+
+        def _ver_exec(name: str, args: dict) -> dict:
+            ver_calls.append(dict(args))
+            if args.get('case') == 'failed':
+                return {'ok': True, 'verification_status': 'failed', 'blocking_defect_count': 2, 'warning_defect_count': 1}
+            return {'ok': True, 'verification_status': 'skipped', 'blocking_defect_count': 0, 'warning_defect_count': 0}
+
+        _ver_exec.classify_tool_source = lambda n: ('external_mcp', 'srv-docs', 'lookup') if n == 'mcp__srv-docs__lookup' else ('builtin', '', '')  # type: ignore[attr-defined]
+        with bind_telemetry_context(pipe, h):
+            _execute_tool(_ver_exec, LlmToolCall('v1', 'sandbox_verify_artifact', '{}'), {'case': 'failed'}, 't', 'e', parallel_batch_size=4)
+            _execute_tool(_ver_exec, LlmToolCall('v2', 'sandbox_verify_artifact', '{}'), {'case': 'skipped'}, 't', 'e')
+            _execute_tool(_ver_exec, LlmToolCall('m1', 'mcp__srv-docs__lookup', '{}'), {}, 't', 'e')
+        ver_spans = [s for s in mem.snapshot() if s.name == 'veronica.tool.exec']
+        self.assertEqual(len(ver_spans), 3)
+        self.assertEqual(ver_spans[0].level, 'WARNING')
+        self.assertEqual(ver_spans[0].anomaly_code, 'VERIFICATION_BLOCKING_DEFECTS')
+        v0 = dict(ver_spans[0].attributes)
+        self.assertEqual(v0['veronica.verifier.status'], 'failed')
+        self.assertEqual(v0['veronica.verifier.blocking_defect_count'], 2)
+        self.assertEqual(v0['veronica.parallel_batch_size'], 4)
+        self.assertEqual(dict(ver_spans[1].attributes)['veronica.verifier.status'], 'skipped')
+        vm = dict(ver_spans[2].attributes)
+        self.assertEqual(vm['veronica.tool.source'], 'external_mcp')
+        self.assertEqual(vm['veronica.mcp.server_id'], 'srv-docs')
+        self.assertEqual(vm['veronica.mcp.remote_tool_name'], 'lookup')
+
+        # 4. Streaming unpinned & pinned mid-stream error/early-close preserve cached usage & comp_ev.usage (P2-9)
+        mem.clear()
+        usage_mid = LlmUsageRecord(
+            prompt_tokens=200, completion_tokens=30, total_tokens=230,
+            provider_id='p-stream', model='gemini-2.5-flash', cached_prompt_tokens=120,
+        )
+
+        class _MidErrStreamAdapter:
+            def stream(self, req, cancel_event=None, compat=DEFAULT_MODEL_COMPATIBILITY):
+                yield LlmStreamEvent('usage', usage=usage_mid, model='gemini-2.5-flash')
+                yield LlmStreamEvent('text_delta', text_delta='partial')
+                raise LlmProviderError('mid-stream-dropped')
+
+        router = RoutingLlmProviderAdapter(
+            tenant_id='t1',
+            resolve_provider_fn=lambda _t, _m: {'provider_id': 'p-stream', 'provider_kind': 'gemini', 'base_url': 'https://example.invalid'},
+            fallback_provider=_MidErrStreamAdapter(),  # type: ignore[arg-type]
+        )
+        router._build_adapter_from_record = lambda _rec, **_kw: _MidErrStreamAdapter()  # type: ignore[method-assign]
+        compat_gem = ModelCompatibility(compat_id='gem', wire_protocol='gemini_generate')
+        req_gem = LlmCompletionRequest(model='gemini-2.5-flash', messages=(LlmMessage('user', 'hi'),), max_tokens=64)
+        with bind_telemetry_context(pipe, h):
+            with self.assertRaises(LlmProviderError):
+                list(router.stream(req_gem, compat=compat_gem))
+            # Pinned early close (GeneratorExit) preserves usage too
+            pin_route = PinnedModelRoute(primary=PinnedRouteTarget(
+                offering_id='off-gem', model_id='gemini-2.5-flash',
+                provider_record={'provider_id': 'p-stream', 'provider_kind': 'gemini', 'base_url': 'https://example.invalid'},
+                compat=compat_gem,
+            ))
+            with router.pin_route(pin_route):
+                g_pin = router.stream(req_gem, compat=compat_gem)
+                next(g_pin)
+                next(g_pin)
+                g_pin.close()
+        gen_spans = [s for s in mem.snapshot() if s.name == 'veronica.llm.generation']
+        self.assertEqual(len(gen_spans), 2)
+        for gs in gen_spans:
+            ga = dict(gs.attributes)
+            self.assertEqual(ga['veronica.wire_protocol'], 'gemini_generate')
+            self.assertEqual(ga['gen_ai.usage.input_tokens'], 200)
+            self.assertEqual(ga['gen_ai.usage.cache_read.input_tokens'], 120)
+            self.assertEqual(ga['gen_ai.usage.output_tokens'], 30)
+
+        # 5. Subagent multi-step explorer mode: nested child veronica.tool.exec + attempted/completed counts
+        import sys
+        source_inputs = str(Path(__file__).resolve().parents[2] / 'spec' / 'contract' / 'source_inputs')
+        if source_inputs not in sys.path:
+            sys.path.insert(0, source_inputs)
+        from tests.integration.delegation_fixture import admitted_parent
+        from veronica.delegation import delegate
+
+        mem.clear()
+        with TemporaryDirectory() as td:
+            td_path = Path(td)
+            authority = admitted_parent(td_path, lambda _prop: True)
+            rt = MultiTenantPlatformRuntime(
+                td_path / 'rt',
+                telemetry_pipeline=pipe,
+                delegation_parent=lambda *_a: authority,
+            )
+            try:
+                rt.issue_agent_grant('acme', 'alice', 'acme', {'grant_id': 'g-del', 'allowed_models': ['m'], 'budget_token_limit': 20000})
+                sess = rt.create_agent_session('acme', 'alice', 'acme', {'session_id': 's-del', 'grant_id': 'g-del'})
+                step_n = [0]
+
+                class _ExplorerAdapter:
+                    def stream(self, req, cancel_event=None, compat=DEFAULT_MODEL_COMPATIBILITY):
+                        step_n[0] += 1
+                        if step_n[0] == 1:
+                            tc_sub = LlmToolCall('sub-c1', 'sandbox_grep', '{"pattern":"TODO"}')
+                            u1 = LlmUsageRecord(prompt_tokens=40, completion_tokens=10, total_tokens=50, provider_id='prov-a', model='m')
+                            yield LlmStreamEvent('usage', usage=u1, model='m', provider_id='prov-a')
+                            yield LlmStreamEvent(
+                                'completed', finish_reason='tool_calls', model='m', provider_id='prov-a',
+                                tool_calls=(tc_sub,), usage=u1, response_digest='sha256:' + ('1' * 64),
+                            )
+                        else:
+                            u2 = LlmUsageRecord(prompt_tokens=50, completion_tokens=12, total_tokens=62, provider_id='prov-a', model='m')
+                            yield LlmStreamEvent('usage', usage=u2, model='m', provider_id='prov-a')
+                            yield LlmStreamEvent(
+                                'completed', finish_reason='stop', content='Subagent summary', model='m', provider_id='prov-a',
+                                usage=u2, response_digest='sha256:' + ('2' * 64),
+                            )
+
+                del_route = PinnedModelRoute(primary=PinnedRouteTarget(
+                    offering_id='off-del', model_id='m',
+                    provider_record={'provider_id': 'prov-a', 'provider_kind': 'stub'},
+                    completion_mode='sse',
+                ))
+
+                class _Disp:
+                    resolved_model = 'm'
+                    child_route = del_route
+
+                def _ro_exec(name: str, args: dict) -> dict:
+                    return {'ok': True, 'matches': ['a.py:1']}
+
+                _ro_exec.classify_tool_source = lambda _n: ('builtin', '', '')  # type: ignore[attr-defined]
+                from veronica.adapters.llm_wire_core import LlmToolDefinition
+
+                ro_defs = (LlmToolDefinition(name='sandbox_grep', description='grep', parameters_json='{"type":"object"}'),)
+                with rt._lease_agent_runner('acme', 'alice', 'acme') as runner:
+                    orig_build = runner._provider._build_adapter_from_record
+                    runner._provider._build_adapter_from_record = lambda _rec, **_kw: _ExplorerAdapter()
+                    try:
+                        sess_obj = runner.get_session(caller_tenant_id='acme', caller_principal_id='alice', session_id=sess['session_id'])
+                        with mock.patch.object(rt, '_require_session_for_sandbox', return_value=None), \
+                             bind_telemetry_context(pipe, h):
+                            del_res = delegate(
+                                rt, runner, sess_obj, 'wo', _Disp(),
+                                {'mode': 'explorer', 'task': 'find TODOs', 'acceptance_criteria': 'list matching lines', 'max_steps': 3},
+                                'turn-del-1', 'call-del-1', None, None, lambda: True,
+                                readonly_tools=ro_defs, readonly_executor=_ro_exec,
+                            )
+                        self.assertTrue(del_res['ok'])
+                    finally:
+                        runner._provider._build_adapter_from_record = orig_build
+
+                snaps_del = mem.snapshot()
+                del_span = next(s for s in snaps_del if s.name == 'veronica.delegation.run')
+                sub_tool = next(s for s in snaps_del if s.name == 'veronica.tool.exec')
+                self.assertEqual(sub_tool.parent_span_id, del_span.span_id)
+                da = dict(del_span.attributes)
+                self.assertEqual(da['veronica.delegation.mode'], 'explorer')
+                self.assertEqual(da['veronica.delegation.steps_used'], 2)
+                self.assertEqual(da['veronica.delegation.tools_attempted_count'], 1)
+                self.assertEqual(da['veronica.delegation.tools_completed_count'], 1)
+                self.assertEqual(da['veronica.delegation.total_tokens'], 112)
+                sta = dict(sub_tool.attributes)
+                self.assertEqual(sta['veronica.tool_name'], 'sandbox_grep')
+                self.assertTrue(sta['veronica.delegation.is_subagent_tool'])
+                self.assertTrue(sta['veronica.tool_ok'])
+
+                # 6. Runtime ingress (including MCP error count when tool_executor is None!) + SSE cache trio omitted on cancel
+                mem.clear()
+                rt.issue_agent_grant('acme', 'alice', 'acme', {'grant_id': 'g-stub', 'allowed_models': ['veronica-stub-v1'], 'budget_token_limit': 20000})
+                sess_stub = rt.create_agent_session('acme', 'alice', 'acme', {'session_id': 's-stub', 'grant_id': 'g-stub'})
+                orig_discover = rt._mcp_client_registry.discover_tools
+                rt._mcp_client_registry.discover_tools = lambda *_a, **_kw: ((), [{'server_id': 'bad-mcp', 'error': 'down'}])
+                try:
+                    rt.execute_agent_session_turn('acme', 'alice', 'acme', sess_stub['session_id'], {
+                        'work_order_id': 'wo-mcp-err',
+                        'model': 'veronica-stub-v1',
+                        'message': 'hello without tools',
+                        'enable_external_mcp': True,
+                    })
+                finally:
+                    rt._mcp_client_registry.discover_tools = orig_discover
+                ing_sp = next(s for s in mem.snapshot() if s.name == 'veronica.ingress.route_and_policy')
+                ia = dict(ing_sp.attributes)
+                self.assertTrue(ia['veronica.capability.external_mcp_enabled'])
+                self.assertEqual(ia['veronica.capability.external_mcp_errors_count'], 1)
+                self.assertEqual(ia['veronica.capability.external_mcp_tools_count'], 0)
+                self.assertEqual(ia['veronica.memory.injected_count'], 0)
+                self.assertFalse(ia['veronica.recovery.receipt_injected'])
+
+                # SSE cancelled before agent_end MUST omit main-loop cache trio
+                mem.clear()
+                ev_c = threading.Event()
+                ev_c.set()
+                c_b, it_b = rt.open_agent_session_turn_stream(
+                    'acme', 'alice', 'acme', sess_stub['session_id'],
+                    {'work_order_id': 'wo-can-cache', 'model': 'veronica-stub-v1', 'message': 'cancel', 'stream': True},
+                    cancel_event=ev_c,
+                )
+                _ = c_b + b''.join(it_b)
+                root_c = next(s for s in mem.snapshot() if s.name == 'veronica.agent.run')
+                rc_attrs = dict(root_c.attributes)
+                self.assertNotIn('veronica.harvest.cached_prompt_tokens', rc_attrs)
+                self.assertNotIn('veronica.harvest.cache_hit_ratio', rc_attrs)
+                self.assertNotIn('veronica.harvest.main_loop_prompt_tokens', rc_attrs)
+            finally:
+                rt.close()
 
 
 if __name__ == '__main__':

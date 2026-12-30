@@ -2965,6 +2965,308 @@ class TestOtlpEgressPolicyAndSink(unittest.TestCase):
         finally:
             gate_d.set()
 
+    def test_wave1_3_closed_vocabularies_strict_typing_and_atomic_groups(self) -> None:
+        """Verify Wave 1-3 vocabularies, strict prod/dev scalar typing, and atomic attr group caps."""
+        from veronica.memory_store import build_untrusted_memory_context_with_count
+        from veronica.telemetry.model import BUILTIN_TOOL_NAMES, VALID_ANOMALY_CODES, VALID_PROVIDER_KINDS
+
+        # 1. All Wave 1-3 builtin tools, gemini provider/protocol, and anomaly codes registered
+        for tool_name in (
+            'sandbox_exec', 'sandbox_glob', 'sandbox_str_replace', 'sandbox_verify_artifact',
+            'sandbox_read_tool_result', 'sandbox_list_capabilities', 'sandbox_ensure_capability',
+            'sandbox_browser_snapshot', 'sandbox_browser_action', 'sandbox_view_image',
+            'present_files', 'artifact_lookup', 'ask_clarification', 'tool_search',
+            'memory_search', 'memory_save', 'memory_delete',
+        ):
+            self.assertIn(tool_name, BUILTIN_TOOL_NAMES)
+        self.assertIn('gemini', VALID_PROVIDER_KINDS)
+        for anom in (
+            'GENERATION_ABORTED', 'TOOL_CLAIM_RECONCILIATION_REQUIRED',
+            'VERIFICATION_BLOCKING_DEFECTS', 'COMPLETION_GATE_NUDGE', 'COMPLETION_GATE_FAILED',
+        ):
+            self.assertIn(anom, VALID_ANOMALY_CODES)
+
+        # 2. Prod vs dev projection: new fields, strict scalar typing, MCP PII stripping, guard & gate enums
+        raw_attrs = {
+            'veronica.wire_protocol': 'gemini_generate',
+            'veronica.provider_kind': 'gemini',
+            'veronica.delegation.mode': 'explorer',
+            'veronica.delegation.steps_used': 2,
+            'veronica.delegation.tools_attempted_count': 3,
+            'veronica.delegation.tools_completed_count': 2,
+            'veronica.delegation.total_tokens': 450,
+            'veronica.delegation.is_subagent_tool': True,
+            'veronica.tool_name': 'sandbox_verify_artifact',
+            'veronica.tool.source': 'external_mcp',
+            'veronica.mcp.server_id': 'acme-jira-prod',
+            'veronica.mcp.remote_tool_name': 'search_issues',
+            'veronica.tool_proj.slimmed_utf8_bytes': 1024,
+            'veronica.verifier.status': 'failed',
+            'veronica.verifier.blocking_defect_count': 2,
+            'veronica.verifier.warning_defect_count': 1,
+            'veronica.vision.is_draft': True,
+            'veronica.guard.reason': 'repeated-equivalent-failure',
+            'veronica.completion_gate.phase': 'final',
+            'veronica.completion_gate.unmet_reasons': [
+                'unfinished_plan_steps',
+                'stop_reason:step-cap',
+                'stop_reason:no-effective-progress',
+                'stop_reason:custom-secret-leak',
+                'totally-untrusted-string',
+            ] + ['output_truncated'] * 20,
+            'veronica.harvest.main_loop_prompt_tokens': 100,
+            'veronica.harvest.cached_prompt_tokens': 60,
+            'veronica.harvest.cache_hit_ratio': 1.75,
+            'gen_ai.usage.input_tokens': 100,
+            'gen_ai.usage.cache_read.input_tokens': 140,  # clamped to input_tokens=100
+        }
+        sp_prod = project_span(
+            trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+            name='veronica.tool.exec', stage='tool.exec', kind='internal', observation_type='span',
+            start_time_unix_nano=1000, end_time_unix_nano=2000, status_code='ok', level='DEFAULT',
+            status_message='', anomaly_code='GENERATION_ABORTED', code_anchor=ANCHOR_REGISTRY['tool.exec'],
+            profile='prod_zero_pii', is_root=False, tenant_bucket='tb', source_id='test:1', source_cut='c1',
+            raw_attrs=raw_attrs,
+        )
+        ap = dict(sp_prod.attributes)
+        self.assertEqual(sp_prod.anomaly_code, 'GENERATION_ABORTED')
+        self.assertEqual(ap['veronica.wire_protocol'], 'gemini_generate')
+        self.assertEqual(ap['veronica.delegation.mode'], 'explorer')
+        self.assertEqual(ap['veronica.tool_proj.slimmed_utf8_bytes'], 1024)
+        self.assertEqual(ap['veronica.tool_name'], 'sandbox_verify_artifact')
+        self.assertEqual(ap['veronica.tool.source'], 'external_mcp')
+        self.assertNotIn('veronica.mcp.server_id', ap)
+        self.assertNotIn('veronica.mcp.remote_tool_name', ap)
+        self.assertEqual(ap['veronica.guard.reason'], 'repeated_equivalent_failure')
+        self.assertEqual(
+            ap['veronica.completion_gate.unmet_reasons'],
+            (
+                'unfinished_plan_steps',
+                'stop_reason_step_cap',
+                'stop_reason_no_effective_progress',
+                'stop_reason_other',
+                'unknown',
+                'output_truncated',
+            ),
+        )
+        self.assertEqual(ap['veronica.harvest.cache_hit_ratio'], 1.0)
+        self.assertEqual(ap['gen_ai.usage.cache_read.input_tokens'], 100)
+
+        # dev_whitebox exposes redacted MCP ids AND enforces identical strict scalar types
+        sp_dev = project_span(
+            trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+            name='veronica.tool.exec', stage='tool.exec', kind='internal', observation_type='span',
+            start_time_unix_nano=1000, end_time_unix_nano=2000, status_code='ok', level='DEFAULT',
+            status_message='', anomaly_code='', code_anchor='',
+            profile='dev_whitebox', is_root=False, tenant_bucket='tb', source_id='test:1', source_cut='c1',
+            raw_attrs={
+                'veronica.mcp.server_id': 'acme-jira-prod',
+                'veronica.mcp.remote_tool_name': 'search_issues',
+                'veronica.step': True,  # bool rejected for non-neg int!
+                'veronica.latency_ms': -5,  # negative rejected!
+                'veronica.vision.is_draft': 'yes',  # str rejected for bool!
+                'veronica.harvest.main_loop_prompt_tokens': 100,
+                'veronica.harvest.cached_prompt_tokens': 50,
+                'veronica.harvest.cache_hit_ratio': float('nan'),  # NaN rejected -> trio atomically dropped!
+                'veronica.guard.reason': 'no-effective-progress',
+            },
+            raw_events=[(
+                'veronica.completion.gate',
+                1500,
+                {
+                    'veronica.step': -1,
+                    'veronica.completion_gate.unmet_reasons': 'not-a-list',
+                    'veronica.delegation.is_subagent_tool': 1,
+                },
+            )],
+            raw_links=(SpanLink(
+                trace_id=generate_trace_id(),
+                span_id=generate_span_id(),
+                attributes=(('veronica.verifier.blocking_defect_count', -3), ('veronica.vision.is_draft', True)),
+            ),),
+        )
+        ad = dict(sp_dev.attributes)
+        self.assertEqual(ad['veronica.mcp.server_id'], 'acme-jira-prod')
+        self.assertEqual(ad['veronica.mcp.remote_tool_name'], 'search_issues')
+        self.assertEqual(ad['veronica.guard.reason'], 'no_effective_progress')
+        self.assertNotIn('veronica.step', ad)
+        self.assertNotIn('veronica.latency_ms', ad)
+        self.assertNotIn('veronica.vision.is_draft', ad)
+        for k_trio in ('veronica.harvest.main_loop_prompt_tokens', 'veronica.harvest.cached_prompt_tokens', 'veronica.harvest.cache_hit_ratio'):
+            self.assertNotIn(k_trio, ad)
+        ev_attrs = dict(sp_dev.events[0].attributes)
+        self.assertEqual(ev_attrs, {})
+        lk_attrs = dict(sp_dev.links[0].attributes)
+        self.assertEqual(lk_attrs, {'veronica.vision.is_draft': True})
+
+        # 3. Tight max_attributes_per_span MUST NOT split atomic cache groups
+        sp_tight_cache = project_span(
+            trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+            name='veronica.llm.generation', stage='llm.generation', kind='client', observation_type='generation',
+            start_time_unix_nano=1000, end_time_unix_nano=2000, status_code='ok', level='DEFAULT',
+            status_message='', anomaly_code='', code_anchor='',
+            profile='prod_zero_pii', is_root=False, tenant_bucket='tb', source_id='test:1', source_cut='c1',
+            raw_attrs={
+                'gen_ai.operation.name': 'chat',
+                'gen_ai.usage.cache_read.input_tokens': 40,
+                'gen_ai.usage.input_tokens': 100,
+            },
+            max_attributes_per_span=5,  # 3 base + gen_ai.operation.name + cache_read (cuts off input_tokens!)
+        )
+        self.assertNotIn('gen_ai.usage.cache_read.input_tokens', dict(sp_tight_cache.attributes))
+
+        sp_tight_trio = project_span(
+            trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+            name='veronica.agent.run', stage='agent.run', kind='server', observation_type='span',
+            start_time_unix_nano=1000, end_time_unix_nano=2000, status_code='ok', level='DEFAULT',
+            status_message='', anomaly_code='', code_anchor='',
+            profile='prod_zero_pii', is_root=True, tenant_bucket='tb', source_id='test:1', source_cut='c1',
+            raw_attrs={
+                'veronica.harvest.cache_hit_ratio': 0.5,
+                'veronica.harvest.cached_prompt_tokens': 50,
+                'veronica.harvest.main_loop_prompt_tokens': 100,
+            },
+            max_attributes_per_span=5,  # Only 2 of 3 fit -> entire trio dropped atomically
+        )
+        for k_trio in ('veronica.harvest.main_loop_prompt_tokens', 'veronica.harvest.cached_prompt_tokens', 'veronica.harvest.cache_hit_ratio'):
+            self.assertNotIn(k_trio, dict(sp_tight_trio.attributes))
+
+        # SpanLink 8-attribute cap MUST NOT leave orphaned cache_read or split harvest trio in either profile
+        for prof in ('prod_zero_pii', 'dev_whitebox'):
+            lk_split_cache = SpanLink(
+                trace_id=generate_trace_id(),
+                span_id=generate_span_id(),
+                attributes=(
+                    ('gen_ai.operation.name', 'chat'),
+                    ('gen_ai.provider.name', 'gemini'),
+                    ('gen_ai.request.max_tokens', 512),
+                    ('gen_ai.request.model', 'veronica-stub-v1'),
+                    ('gen_ai.response.finish_reasons', ('stop',)),
+                    ('gen_ai.response.model', 'veronica-stub-v1'),
+                    ('gen_ai.system', 'gemini'),
+                    ('gen_ai.usage.cache_read.input_tokens', 40),
+                    ('gen_ai.usage.input_tokens', 100),  # 9th sorted key -> truncated by 8-attr cap
+                ),
+            )
+            lk_split_trio = SpanLink(
+                trace_id=generate_trace_id(),
+                span_id=generate_span_id(),
+                attributes=(
+                    ('gen_ai.operation.name', 'chat'),
+                    ('gen_ai.provider.name', 'gemini'),
+                    ('gen_ai.request.max_tokens', 512),
+                    ('gen_ai.request.model', 'veronica-stub-v1'),
+                    ('gen_ai.response.finish_reasons', ('stop',)),
+                    ('gen_ai.response.model', 'veronica-stub-v1'),
+                    ('veronica.harvest.cache_hit_ratio', 0.5),
+                    ('veronica.harvest.cached_prompt_tokens', 50),
+                    ('veronica.harvest.main_loop_prompt_tokens', 100),  # 9th sorted key -> truncated by 8-attr cap
+                ),
+            )
+            sp_lk = project_span(
+                trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+                name='veronica.agent.run', stage='agent.run', kind='server', observation_type='span',
+                start_time_unix_nano=1000, end_time_unix_nano=2000, status_code='ok', level='DEFAULT',
+                status_message='', anomaly_code='', code_anchor='',
+                profile=prof, is_root=True, tenant_bucket='tb', source_id='test:1', source_cut='c1',
+                raw_links=(lk_split_cache, lk_split_trio),
+            )
+            self.assertNotIn('gen_ai.usage.cache_read.input_tokens', dict(sp_lk.links[0].attributes))
+            lk1_attrs = dict(sp_lk.links[1].attributes)
+            for k_trio in ('veronica.harvest.main_loop_prompt_tokens', 'veronica.harvest.cached_prompt_tokens', 'veronica.harvest.cache_hit_ratio'):
+                self.assertNotIn(k_trio, lk1_attrs)
+
+        # 4. expose_code_anchors=False omits code_anchor even for newly added stages
+        mem_no_anchor = InMemoryTelemetrySink(destination_id='mem_na')
+        auth_na = PrototypeDeploymentExportAuthorizer(allowed_destination_ids=('mem_na',), local_dev_prototype_opt_in=True)
+        pipe_na = TelemetryPipeline(
+            config=TelemetryConfig(enabled=True, expose_code_anchors=False),
+            sink=mem_no_anchor, authorizer=auth_na,
+            default_export_eligibility_ref='proto:elig:e2e',
+            default_handling_decision_ref='proto:hand:e2e',
+            default_operation_auth_ref='proto:oad:e2e',
+            source_prefix='test:',
+        )
+        h_na = pipe_na.start_run(run_id='na-1', tenant_id='t1')
+        obs = compose_telemetry_observer(pipe_na, h_na, None)
+        assert obs is not None
+        obs({'kind': 'completion.gate.nudge', 'step': 1, 'unmet_reasons': ['unfinished_plan_steps', 'stop_reason:step-cap']})
+        obs({'kind': 'plan.updated', 'step': 1})
+        obs({'kind': 'tool.claim_reconciliation_required', 'step': 1, 'call_id': 'raw-secret-call-1', 'orphan_call_ids': ['c1', 'c2'], 'reason': 'claim-cleanup-failed'})
+        obs({'kind': 'tool.started', 'step': 1, 'tool_name': 'sandbox_exec'})
+        obs({'kind': 'tool.completed', 'step': 1, 'tool_name': 'sandbox_exec'})
+        obs({'kind': 'tool.failed', 'step': 1, 'tool_name': 'sandbox_exec', 'error': 'boom'})
+        pipe_na.finish_run(h_na)
+        snaps_na = mem_no_anchor.snapshot()
+        by_name_na = {s.name: s for s in snaps_na}
+        self.assertEqual(
+            set(by_name_na.keys()),
+            {'veronica.agent.run', 'veronica.completion.gate', 'veronica.plan.updated', 'veronica.tool.claim_reconciliation'},
+        )
+        for s in snaps_na:
+            self.assertEqual(s.code_anchor, '')
+        cg_attrs = dict(by_name_na['veronica.completion.gate'].attributes)
+        self.assertEqual(cg_attrs['veronica.completion_gate.phase'], 'nudge')
+        self.assertEqual(cg_attrs['veronica.completion_gate.unmet_reasons'], ('unfinished_plan_steps', 'stop_reason_step_cap'))
+        rec_sp = by_name_na['veronica.tool.claim_reconciliation']
+        rec_attrs = dict(rec_sp.attributes)
+        self.assertEqual(rec_attrs['veronica.reconciliation.orphan_count'], 2)
+        self.assertEqual(rec_attrs['veronica.guard.reason'], 'claim_cleanup_failed')
+        self.assertNotIn('veronica.tool_name', rec_attrs)
+        self.assertNotIn('raw-secret-call-1', str(rec_sp))
+
+        # 5. build_untrusted_memory_context_with_count reflects exact post-filter, post-truncation count
+        block, cnt = build_untrusted_memory_context_with_count(
+            [
+                {'memory_key': 'good-1', 'scope': 'principal', 'category': 'preference', 'value': 'A' * 120},
+                {'memory_key': 'bad-secret', 'scope': 'principal', 'category': 'preference', 'value': 'sk-1234567890abcdef1234'},
+                {'memory_key': 'good-2', 'scope': 'principal', 'category': 'preference', 'value': 'B' * 120},
+                {'memory_key': 'good-3', 'scope': 'principal', 'category': 'preference', 'value': 'C' * 120},
+            ],
+            max_chars=340,
+        )
+        self.assertTrue(block)
+        self.assertEqual(cnt, 1)
+
+    def test_langfuse_cache_usage_details_six_row_truth_table(self) -> None:
+        """Verify all 6 edge cases of mutually exclusive Langfuse v3/v4 usage_details."""
+        cases = (
+            # (in, out, cached, total, expected_usage_details)
+            (100, 20, 40, 120, {'input': 60, 'input_cache_read': 40, 'output': 20, 'total': 120}),
+            (100, 20, 40, None, {'input': 60, 'input_cache_read': 40, 'output': 20, 'total': 120}),
+            (100, 20, 40, 135, {'input': 60, 'input_cache_read': 40, 'output': 20, 'total': 135}),
+            (None, 20, 40, None, {'output': 20}),
+            (0, 20, 40, 20, {'input': 0, 'output': 20, 'total': 20}),
+            (100, None, 40, None, {'input': 60, 'input_cache_read': 40}),
+            (0, 0, 0, 0, {'input': 0, 'output': 0, 'total': 0}),
+            (100, 20, 0, 120, {'input': 100, 'output': 20, 'total': 120}),
+        )
+        for proj in (LangfuseV3Projection(), LangfuseV4Projection()):
+            for in_t, out_t, cache_t, tot_t, expected in cases:
+                attrs = {'gen_ai.request.model': 'gpt-4o-mini'}
+                if in_t is not None:
+                    attrs['gen_ai.usage.input_tokens'] = in_t
+                if out_t is not None:
+                    attrs['gen_ai.usage.output_tokens'] = out_t
+                if cache_t is not None:
+                    attrs['gen_ai.usage.cache_read.input_tokens'] = cache_t
+                if tot_t is not None:
+                    attrs['gen_ai.usage.total_tokens'] = tot_t
+                sp = TelemetrySpan(
+                    trace_id=generate_trace_id(), span_id=generate_span_id(), parent_span_id='',
+                    name='veronica.llm.generation', stage='llm.generation', kind='client',
+                    observation_type='generation', start_time_unix_nano=1000, end_time_unix_nano=2000,
+                    status_code='ok', level='DEFAULT', status_message='', anomaly_code='',
+                    code_anchor='', profile='prod_zero_pii', is_root=False, tenant_bucket='tb',
+                    source_id='test:1', source_cut='c1', attributes=tuple(sorted(attrs.items())),
+                )
+                extras = dict(proj.project_span_extras(sp))
+                self.assertEqual(
+                    json.loads(str(extras['langfuse.observation.usage_details'])),
+                    expected,
+                    msg=f'Mismatch for {proj.dialect_name} case {(in_t, out_t, cache_t, tot_t)}',
+                )
+
 
 if __name__ == '__main__':
     unittest.main()

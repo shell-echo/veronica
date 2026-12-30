@@ -136,7 +136,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_lan
   Verified fail-closed external runtime export: enabled=1 authorizer_configured=0 auth_denied_total=1 exported=0
 
 === 2. Offline Loopback Langfuse v4 Trace Tree (`prod_zero_pii`) ===
-  Exported trace_id=... spans=6 header(x-langfuse-ingestion-version)=4 model=veronica-stub-v1 tokens=200 exported_total=6
+  Exported trace_id=... spans=9 header(x-langfuse-ingestion-version)=4 model=veronica-stub-v1 wire=gemini_generate usage_details={"input":62,"input_cache_read":80,"output":58,"total":200} exported_total=9
 
 === 3. `dev_whitebox` URL Credential Stripping & Reasoning Isolation ===
   Exported redacted dev_whitebox trace_id=... verified URL credentials stripped ([REDACTED_QUERY]) and zero secret/reasoning leaks.

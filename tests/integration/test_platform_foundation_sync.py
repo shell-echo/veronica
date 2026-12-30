@@ -1339,6 +1339,8 @@ class TestPlatformFoundationSync(unittest.TestCase):
         self.assertIn('langfuse_v3', cap13.summary)
         self.assertIn('langfuse_v4', cap13.summary)
         self.assertIn('Langfuse v4', cap13.summary)
+        self.assertIn('gemini_generate', cap13.summary)
+        self.assertIn('input_cache_read', cap13.summary)
         self.assertIn('Langfuse v4', cap13.deferred_notes)
         self.assertIn('test_langfuse_live_smoke.py', cap13.deferred_notes)
         self.assertIn('BP03R2', cap13.deferred_notes)

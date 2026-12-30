@@ -548,6 +548,119 @@ class TestTelemetryCoreAndCodec(unittest.TestCase):
                     )
                     pipe.finish_run(h)
 
+                # Also verify interleaved escape+ZWSP reasoning, NUL+TAB Bearer, & >4-round nested escape across ALL 3 projections (P1)!
+                deep_nested_escape = 'rea\\x5c' + ('x5c' * 40) + 'u0073oning_content: NESTCANARY'
+                five_round_escape = 'rea\\x5c' + ('x5c' * 6) + 'u0073oning_content: NESTCANARY'
+                for proj_name in ('standard', 'langfuse_v3', 'langfuse_v4'):
+                    proj_inst = build_otlp_projector(proj_name)
+                    h_inter = pipe.start_run(run_id=f'run-inter-{proj_name}', tenant_id='smoke-tenant', surface='session_sync')
+                    pipe.record_span(
+                        h_inter,
+                        name='veronica.llm.generation',
+                        stage='llm.generation',
+                        kind='client',
+                        observation_type='generation',
+                        attrs={
+                            'veronica.diag.input.a': 'rea\\u00\u200b73oning_content: COT_CANARY',
+                            'veronica.diag.input.b': 'prefix\x00Bea\x00rer AUTHCANARY123456',
+                            'veronica.diag.input.c': 'prefix\x00Bea\trer\tMIXC\tANARY123456',
+                            'veronica.diag.input.x': five_round_escape,
+                            ' veronica.surface': 'vision',
+                            'veronica.surface ': 'vision',
+                            ' veronica.stage': 'FORGED',
+                            ' veronica.code_anchor': 'FORGED',
+                        },
+                    )
+                    pipe.finish_run(h_inter)
+                    # Direct projector + OTLP JSON wire check for every dialect!
+                    sp_inter = _make_sample_span(
+                        profile='dev_whitebox',
+                        raw_attrs={
+                            'veronica.diag.input.a': 'rea\\u00\u200b73oning_content: COT_CANARY',
+                            'veronica.diag.input.b': 'prefix\x00Bea\x00rer AUTHCANARY123456',
+                            'veronica.diag.input.c': 'prefix\x00Bea\trer\tMIXC\tANARY123456',
+                            'veronica.diag.input.x': deep_nested_escape,
+                            ' veronica.surface': 'vision',
+                            'veronica.surface ': 'vision',
+                            ' veronica.stage': 'FORGED',
+                            ' veronica.code_anchor': 'FORGED',
+                        },
+                    )
+                    wire_p = serialize_otlp_payload(
+                        encode_otlp_trace_request(
+                            [(sp_inter, proj_inst.project_span_extras(sp_inter))],
+                            resource_attributes=proj_inst.project_resource(
+                                service_name='veronica-runtime', environment='development', profile='dev_whitebox',
+                            ),
+                        )
+                    ).decode('utf-8')
+                    for tok_leak in ('COT_CANARY', 'AUTHCANARY123456', 'MIXC', 'ANARY123456', 'NESTCANARY', 'FORGED'):
+                        self.assertNotIn(tok_leak, wire_p, msg=f'{tok_leak} leaked under {proj_name}')
+
+                # Short tenant_id collision + whitespace-alias check (P2): tenant_id='dev'/'prototype' preserve platform metadata & reject FORGED!
+                mem_short = InMemoryTelemetrySink(destination_id='local_test', authorizer=auth)
+                pipe_short = TelemetryPipeline(
+                    config=TelemetryConfig(enabled=True, profile='dev_whitebox'),
+                    sink=mem_short,
+                    authorizer=auth,
+                    default_export_eligibility_ref='proto:elig:e2e',
+                    default_handling_decision_ref='proto:hand:e2e',
+                    default_operation_auth_ref='proto:oad:e2e',
+                    source_prefix='test:',
+                )
+                for short_tid in ('dev', 'prototype'):
+                    h_sh = pipe_short.start_run(run_id=f'run-short-{short_tid}', tenant_id=short_tid, surface='session_sync')
+                    pipe_short.record_span(
+                        h_sh,
+                        name='veronica.llm.generation',
+                        stage='llm.generation',
+                        attrs={
+                            'veronica.diag.input.note': f'contains {short_tid} leak',
+                            ' veronica.surface': 'vision',
+                            'veronica.surface ': 'vision',
+                            ' veronica.stage': 'FORGED',
+                            ' veronica.code_anchor': 'FORGED',
+                        },
+                        events=[(
+                            'veronica.plan.updated',
+                            1500,
+                            {'veronica.surface': 'session_sync', 'veronica.surface ': 'vision', ' veronica.surface': 'vision'},
+                        )],
+                        links=[SpanLink(
+                            generate_trace_id(),
+                            generate_span_id(),
+                            (('veronica.surface', 'session_sync'), ('veronica.surface ', 'vision')),
+                        )],
+                    )
+                    pipe_short.finish_run(h_sh)
+                for sp_sh in mem_short.snapshot():
+                    am = dict(sp_sh.attributes)
+                    self.assertEqual(am.get('veronica.telemetry.profile'), 'dev_whitebox')
+                    self.assertEqual(am.get('veronica.telemetry.maturity'), 'application_internal_prototype')
+                    self.assertEqual(am.get('veronica.telemetry.non_authoritative'), True)
+                    self.assertEqual(am.get('veronica.surface'), 'session_sync')
+                    self.assertNotEqual(am.get('veronica.stage'), 'FORGED')
+                    self.assertNotEqual(am.get('veronica.code_anchor'), 'FORGED')
+                    self.assertNotIn('veronica.diag.input.note', am)
+                    for ev in sp_sh.events:
+                        self.assertEqual(dict(ev.attributes).get('veronica.surface'), 'session_sync')
+                    for lk in sp_sh.links:
+                        self.assertEqual(dict(lk.attributes).get('veronica.surface'), 'session_sync')
+
+                # Oversized input, secret_token, & container budget check (P2): sub-millisecond fail-closed!
+                from veronica.telemetry.policy import contains_normalized_token
+
+                big_str = 'x' * 1_000_000
+                wide_list = ['a'] * 100_000
+                medium_list = ['a' * 999 + '\t'] * 30
+                big_tok = 't' * 1_000_000
+                t0_big = time.monotonic()
+                self.assertTrue(contains_normalized_token(big_str, 'smoke-tenant'))
+                self.assertTrue(contains_normalized_token(wide_list, 'smoke-tenant'))
+                self.assertTrue(contains_normalized_token(medium_list, 'smoke-tenant'))
+                self.assertTrue(contains_normalized_token('ok', big_tok))
+                self.assertLess(time.monotonic() - t0_big, 0.005)
+
                 # Also verify numeric tenant_id scrubbing across int / list / event / link attributes (P1-1)!
                 h_num = pipe.start_run(run_id='run-num-tid', tenant_id='123456789', surface='session_sync')
                 pipe.record_span(
@@ -577,6 +690,8 @@ class TestTelemetryCoreAndCodec(unittest.TestCase):
                 'ijklmnop',
                 'sk-lf-esc123456789',
                 'HIDDEN_COT_SECRET',
+                'COT_CANARY',
+                'AUTHCANARY123456',
             )
             for req in collector.requests:
                 doc = json.loads(req['body'].decode('utf-8'))

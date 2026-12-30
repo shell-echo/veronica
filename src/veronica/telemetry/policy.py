@@ -191,18 +191,33 @@ _JWT_RE = re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{
 _AWS_KEY_RE = re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b')
 _GOOGLE_KEY_RE = re.compile(r'\bAIza[0-9A-Za-z_-]{20,}\b')
 _PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}\b')
+_AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
+_DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
+_QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
 # Unanchored high-signal token patterns used ONLY when obfuscation (control/format chars or escapes) is present,
-# preventing control-char removal from defeating leading word-boundary anchors (`prefix\x00sk-...`, `prefix\ngh\tp_...`).
+# preventing control-char removal from defeating leading word-boundary anchors (`prefix\x00sk-...`, `prefix\ngh\tp_...`,
+# `prefix\x00Bea\x00rer ...`).
+_CTRL_OPT = r'[\x00-\x1f\x7f]*'
 _OBFUSCATED_INLINE_SECRET_RES = (
     re.compile(r'(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}'),
     re.compile(r'(?:AKIA|ASIA)[0-9A-Z]{16}'),
     re.compile(r'AIza[0-9A-Za-z_-]{20,}'),
     re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'),
+    re.compile(r'(?i)(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}'),
+    re.compile(
+        r'(?i)(?:'
+        + f'b{_CTRL_OPT}e{_CTRL_OPT}a{_CTRL_OPT}r{_CTRL_OPT}e{_CTRL_OPT}r'
+        + '|'
+        + f'b{_CTRL_OPT}a{_CTRL_OPT}s{_CTRL_OPT}i{_CTRL_OPT}c'
+        + r')[\s\x00-\x1f\x7f]+(?:[A-Za-z0-9+/=._-][\x00-\x1f\x7f]*){8,}'
+    ),
+    _DSN_CRED_RE,
+    _QUERY_SECRET_RE,
     _UNCLOSED_PEM_RE,
 )
-_AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
-_DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
-_QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
+_MAX_TOKEN_SCAN_NODES = 64
+_MAX_TOKEN_SCAN_LEAF_CHARS = 4096
+_MAX_TOKEN_SCAN_TOTAL_CHARS = 4096
 _PROTECTED_REASONING_MARKER_RE = re.compile(
     r'(?i)(?:reasoning_content|internal_reasoning|thinking_delta|reasoning_opaque)'
 )
@@ -296,54 +311,171 @@ def has_any_control_or_format_char(raw: str) -> bool:
     return any(_is_ctrl_or_format_char(ch) for ch in raw)
 
 
-def _expand_inspection_variants(raw: str) -> Tuple[str, ...]:
-    """Generate deduplicated inspection variants covering raw, space-separated, per-line stripped, full stripped, and bounded-decoded forms."""
-    decoded = _decode_unicode_hex_escapes(raw)
+def _expand_inspection_variants_checked(raw: str) -> Tuple[Tuple[str, ...], bool]:
+    """Generate deduplicated inspection variants and report `unconverged=True` if nested escapes exceed 4 rounds."""
+    if '\\' not in raw and not has_any_control_or_format_char(raw):
+        return (raw,), False
+
     seen: List[str] = []
-    for base in (raw, decoded):
+    unconverged = False
+
+    def _add(val: str) -> None:
+        if val not in seen:
+            seen.append(val)
+
+    def _fixed_point(transform: Any) -> str:
+        nonlocal unconverged
+        cur = raw
+        converged = False
+        for _ in range(4):
+            dec_pre = _decode_unicode_hex_escapes(cur)
+            nxt = transform(dec_pre)
+            dec_post = _decode_unicode_hex_escapes(nxt)
+            _add(dec_pre)
+            _add(nxt)
+            _add(dec_post)
+            if dec_post == cur:
+                converged = True
+                break
+            cur = dec_post
+        if not converged:
+            # Verify whether one extra step still changes the string (true non-convergence -> fail-closed).
+            probe = _decode_unicode_hex_escapes(transform(_decode_unicode_hex_escapes(cur)))
+            if probe != cur:
+                unconverged = True
+        return cur
+
+    cur_strip = _fixed_point(strip_all_control_and_format_chars)
+    _fixed_point(normalize_control_chars)
+    _fixed_point(_replace_control_and_format_with_space)
+
+    for base in (raw, _decode_unicode_hex_escapes(raw), cur_strip):
         per_line = '\n'.join(
             strip_all_control_and_format_chars(line)
             for line in base.replace('\r', '\n').split('\n')
         )
-        for cand in (
-            base,
-            _replace_control_and_format_with_space(base),
-            per_line,
-            strip_all_control_and_format_chars(base),
-        ):
-            if cand not in seen:
-                seen.append(cand)
-    return tuple(seen)
+        _add(base)
+        _add(per_line)
+        _add(_decode_unicode_hex_escapes(per_line))
+    return tuple(seen), unconverged
 
 
-def contains_normalized_token(candidate: Any, secret_token: str, *, _depth: int = 0) -> bool:
-    """Recursively check whether `secret_token` appears in `candidate` under raw, control-stripped, or decoded forms."""
-    raw_tok = str(secret_token or '').strip()
-    if not raw_tok:
-        return False
-    if _depth > 16:
+def _expand_inspection_variants(raw: str) -> Tuple[str, ...]:
+    variants, _ = _expand_inspection_variants_checked(raw)
+    return variants
+
+
+def _exceeds_scan_budget(candidate: Any, budget: List[int], *, depth: int = 0) -> bool:
+    """Pure O(1)-per-node length/size pre-check running BEFORE any string normalization."""
+    if depth > 16 or budget[0] <= 0 or budget[1] < 0:
         return True
+    budget[0] -= 1
     if candidate is None or isinstance(candidate, bool):
         return False
     if isinstance(candidate, Mapping):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
         for k, v in candidate.items():
-            if contains_normalized_token(k, raw_tok, _depth=_depth + 1):
+            if _exceeds_scan_budget(k, budget, depth=depth + 1):
                 return True
-            if contains_normalized_token(v, raw_tok, _depth=_depth + 1):
+            if _exceeds_scan_budget(v, budget, depth=depth + 1):
                 return True
         return False
     if isinstance(candidate, (list, tuple, set, frozenset)):
-        return any(contains_normalized_token(item, raw_tok, _depth=_depth + 1) for item in candidate)
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for item in candidate:
+            if _exceeds_scan_budget(item, budget, depth=depth + 1):
+                return True
+        return False
+    if isinstance(candidate, str):
+        n = len(candidate)
+    else:
+        n = len(str(candidate))
+    if n > _MAX_TOKEN_SCAN_LEAF_CHARS:
+        return True
+    budget[1] -= n
+    return budget[1] < 0
 
-    s = candidate if isinstance(candidate, str) else str(candidate)
+
+def contains_normalized_token(
+    candidate: Any,
+    secret_token: str,
+    *,
+    _depth: int = 0,
+    _budget: Optional[List[int]] = None,
+    _tok_variants: Optional[Tuple[str, ...]] = None,
+) -> bool:
+    """Recursively check whether `secret_token` appears in `candidate` with strict O(1) size/work bounds.
+
+    Fail-closed on oversized `secret_token` or string leaves, unconverged nested escapes,
+    deep nesting (`> 16`), or containers exceeding cumulative node/character budgets BEFORE
+    running any string normalization so optional telemetry can never stall synchronous callers.
+    """
+    if _tok_variants is None:
+        if isinstance(secret_token, str):
+            if len(secret_token) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+                return True
+            raw_tok = secret_token.strip()
+        else:
+            if secret_token is None:
+                return False
+            s_tok = str(secret_token)
+            if len(s_tok) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+                return True
+            raw_tok = s_tok.strip()
+        if not raw_tok:
+            return False
+        if has_any_control_or_format_char(raw_tok):
+            stripped_tok = strip_all_control_and_format_chars(raw_tok).strip()
+            _tok_variants = tuple(dict.fromkeys((raw_tok, stripped_tok)))
+        else:
+            _tok_variants = (raw_tok,)
+        # Pre-validate total container node + char budget BEFORE performing any string normalization!
+        if _exceeds_scan_budget(candidate, [_MAX_TOKEN_SCAN_NODES, _MAX_TOKEN_SCAN_TOTAL_CHARS]):
+            return True
+    if _budget is None:
+        _budget = [_MAX_TOKEN_SCAN_NODES, _MAX_TOKEN_SCAN_TOTAL_CHARS]
+    if _depth > 16 or _budget[0] <= 0 or _budget[1] < 0:
+        return True
+    _budget[0] -= 1
+    if candidate is None or isinstance(candidate, bool):
+        return False
+    if isinstance(candidate, Mapping):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for k, v in candidate.items():
+            if contains_normalized_token(k, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+            if contains_normalized_token(v, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+        return False
+    if isinstance(candidate, (list, tuple, set, frozenset)):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for item in candidate:
+            if contains_normalized_token(item, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+        return False
+
+    if isinstance(candidate, str):
+        if len(candidate) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+            return True
+        s = candidate
+    else:
+        s = str(candidate)
+        if len(s) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+            return True
     if not s:
         return False
-    tok_variants = tuple(dict.fromkeys((
-        raw_tok,
-        strip_all_control_and_format_chars(raw_tok).strip(),
-    )))
-    for cand_v in _expand_inspection_variants(s):
-        for tok in tok_variants:
+    _budget[1] -= len(s)
+    if _budget[1] < 0:
+        return True
+    variants, unconverged = _expand_inspection_variants_checked(s)
+    if unconverged:
+        return True
+    for cand_v in variants:
+        for tok in _tok_variants:
             if tok and tok in cand_v:
                 return True
     return False
@@ -410,7 +542,9 @@ def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool
     if len(raw) > _MAX_RAW_REDACT_CHARS:
         return '', True
     eff_max = max(64, min(1024, int(max_bytes)))
-    variants = _expand_inspection_variants(raw)
+    variants, unconverged = _expand_inspection_variants_checked(raw)
+    if unconverged:
+        return '', True
     for cand in variants:
         if _PROTECTED_REASONING_MARKER_RE.search(cand):
             return '', True
@@ -742,6 +876,18 @@ def _is_allowed_dev_attr_key(key: str) -> bool:
 def _project_dev_attr(key: str, val: Any, *, max_attr_bytes: int) -> Optional[AttrValue]:
     if not _is_allowed_dev_attr_key(key):
         return None
+    # Enforce closed-domain validation for authoritative platform routing/stage/anchor metadata even in dev_whitebox.
+    if key == 'veronica.surface':
+        s = str(val).strip()
+        return s if s in VALID_SURFACES else 'unknown'
+    if key == 'veronica.stage':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY else 'internal'
+    if key == 'veronica.code_anchor':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY.values() else None
     eff_max = max(64, min(1024, int(max_attr_bytes)))
     if key == 'veronica.anomaly_code':
         ac = sanitize_anomaly_code(str(val))
@@ -831,8 +977,9 @@ def project_span(
         for k in sorted(raw_attrs.keys()):
             if len(projected) >= max_attributes_per_span:
                 break
-            ks = str(k).strip()
-            if not ks or ks in projected:
+            raw_ks = str(k)
+            ks = raw_ks.strip()
+            if not ks or raw_ks != ks or ks in projected:
                 continue
             if eff_profile == 'prod_zero_pii':
                 pv = _project_prod_attr(
@@ -856,8 +1003,9 @@ def project_span(
             for ek in sorted(ev_attrs.keys()):
                 if len(ev_map) >= 12:
                     break
-                eks = str(ek).strip()
-                if not eks:
+                raw_ek = str(ek)
+                eks = raw_ek.strip()
+                if not eks or raw_ek != eks or eks in ev_map:
                     continue
                 if eff_profile == 'prod_zero_pii':
                     ev_val = _project_prod_attr(
@@ -882,18 +1030,22 @@ def project_span(
     for lk in tuple(raw_links)[:max_links_per_span]:
         lk_attrs: Dict[str, AttrValue] = {}
         for lk_k, lk_v in lk.attributes:
+            raw_lk = str(lk_k)
+            lks = raw_lk.strip()
+            if not lks or raw_lk != lks or lks in lk_attrs:
+                continue
             if eff_profile == 'prod_zero_pii':
                 pv = _project_prod_attr(
-                    lk_k,
+                    lks,
                     lk_v,
                     known_safe_models=known_safe_models,
                     known_safe_offerings=known_safe_offerings,
                     known_safe_providers=known_safe_providers,
                 )
             else:
-                pv = _project_dev_attr(lk_k, lk_v, max_attr_bytes=min(256, max_attr_bytes))
+                pv = _project_dev_attr(lks, lk_v, max_attr_bytes=min(256, max_attr_bytes))
             if pv is not None:
-                lk_attrs[lk_k] = pv
+                lk_attrs[lks] = pv
         links_out.append(SpanLink(
             trace_id=lk.trace_id,
             span_id=lk.span_id,

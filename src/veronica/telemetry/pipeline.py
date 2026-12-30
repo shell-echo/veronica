@@ -19,6 +19,7 @@ from veronica.telemetry.model import (
     TelemetryConfig,
     TelemetrySpan,
     TraceHandle,
+    VALID_SURFACES,
     generate_span_id,
     generate_trace_id,
 )
@@ -31,6 +32,18 @@ from veronica.telemetry.policy import (
     project_span,
 )
 from veronica.telemetry.ports import CompositeTelemetrySink, NoopTelemetrySink, TelemetrySinkPort
+
+# Closed platform-generated metadata keys set exclusively by telemetry core/projection;
+# exempt from substring tenant_id scrubbing so short tenant IDs like "dev" or "prototype"
+# never delete `veronica.telemetry.profile` / `veronica.telemetry.maturity` / `veronica.stage`.
+_PLATFORM_TRUSTED_METADATA_KEYS = frozenset((
+    'veronica.telemetry.non_authoritative',
+    'veronica.telemetry.maturity',
+    'veronica.telemetry.profile',
+    'veronica.surface',
+    'veronica.stage',
+    'veronica.code_anchor',
+))
 
 
 def _hash_bucket(value: str, salt: bytes) -> str:
@@ -212,17 +225,37 @@ class TelemetryPipeline:
             s_ns = int(start_time_unix_nano) if start_time_unix_nano is not None else now_ns
             e_ns = int(end_time_unix_nano) if end_time_unix_nano is not None else now_ns
 
-            merged_attrs: Dict[str, Any] = dict(attrs or {})
-            merged_attrs.setdefault('veronica.surface', handle.surface)
-            merged_attrs.setdefault('veronica.stage', stage)
+            # Reject whitespace-padded attribute key aliases (e.g. ' veronica.surface') uniformly
+            # with `project_span` so callers cannot forge or override authoritative platform keys.
+            merged_attrs: Dict[str, Any] = {}
+            if attrs:
+                for raw_k, raw_v in attrs.items():
+                    raw_ks = str(raw_k)
+                    ck = raw_ks.strip()
+                    if not ck or raw_ks != ck:
+                        continue
+                    if ck in _PLATFORM_TRUSTED_METADATA_KEYS:
+                        if ck == 'veronica.surface' and str(raw_v).strip() in VALID_SURFACES:
+                            merged_attrs['veronica.surface'] = str(raw_v).strip()
+                        continue
+                    merged_attrs[ck] = raw_v
+            raw_surface = str(merged_attrs.get('veronica.surface') or '').strip()
+            merged_attrs['veronica.surface'] = (
+                raw_surface
+                if raw_surface in VALID_SURFACES
+                else (handle.surface if handle.surface in VALID_SURFACES else 'unknown')
+            )
+            merged_attrs['veronica.stage'] = stage if stage in ANCHOR_REGISTRY else 'internal'
             if anomaly_code:
                 merged_attrs.setdefault('veronica.anomaly_code', anomaly_code)
             code_anchor = ''
             if self._config.expose_code_anchors:
                 ak = anchor_key or stage
                 code_anchor = str(ANCHOR_REGISTRY.get(ak, ''))
-                if code_anchor:
-                    merged_attrs.setdefault('veronica.code_anchor', code_anchor)
+            if code_anchor:
+                merged_attrs['veronica.code_anchor'] = code_anchor
+            else:
+                merged_attrs.pop('veronica.code_anchor', None)
             eff_status_message = status_message
             eff_events = events
             eff_links = links
@@ -246,6 +279,8 @@ class TelemetryPipeline:
                     merged_attrs.setdefault('veronica.run_id', handle.run_id)
                 if raw_tid:
                     for ak_key in list(merged_attrs.keys()):
+                        if ak_key in _PLATFORM_TRUSTED_METADATA_KEYS:
+                            continue
                         if _has_raw_tid(merged_attrs[ak_key]):
                             merged_attrs.pop(ak_key, None)
                     if _has_raw_tid(eff_status_message):
@@ -302,12 +337,13 @@ class TelemetryPipeline:
             )
 
             # Post-projection verification pass (defense in depth): guarantee no normalization
-            # inside `project_span` ever reconstituted raw `tenant_id` across attrs, events, links, or status.
+            # inside `project_span` ever reconstituted raw `tenant_id` across caller-supplied attrs, events, links, or status,
+            # while preserving trusted platform-generated metadata (`veronica.telemetry.*`, `veronica.surface`, `veronica.stage`, `veronica.code_anchor`).
             if handle.profile == 'dev_whitebox' and handle.tenant_id:
                 raw_tid_post = str(handle.tenant_id).strip()
                 clean_attrs = tuple(
                     (k, v) for k, v in span.attributes
-                    if not contains_normalized_token(v, raw_tid_post)
+                    if k in _PLATFORM_TRUSTED_METADATA_KEYS or not contains_normalized_token(v, raw_tid_post)
                 )
                 clean_status_msg = '' if contains_normalized_token(span.status_message, raw_tid_post) else span.status_message
                 clean_events = tuple(
